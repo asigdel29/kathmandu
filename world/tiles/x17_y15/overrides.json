@@ -1,0 +1,233 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a248960332": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Everest Hospital (New Baneshwor)"
+    },
+    "a451319712": {
+      "levels": 6,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Centre for Liver Disease"
+    },
+    "a368218310": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Rudreshwor Temple"
+    },
+    "a413679244": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Chhakku Bakku Bhagawati Temple"
+    },
+    "a452673066": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Durga Devi Mandir"
+    },
+    "a249395386": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "New Baneshwor Plaza"
+    },
+    "a423481060": {
+      "levels": 6,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "Everest Hotel"
+    },
+    "a409812544": {
+      "style": "institutional"
+    },
+    "a409812570": {
+      "style": "institutional"
+    },
+    "a409812608": {
+      "style": "institutional"
+    },
+    "a409812698": {
+      "style": "institutional"
+    },
+    "a409812756": {
+      "style": "institutional"
+    },
+    "a409812796": {
+      "style": "institutional"
+    },
+    "a409812806": {
+      "style": "institutional"
+    },
+    "a409812910": {
+      "style": "institutional"
+    },
+    "a413525290": {
+      "style": "institutional"
+    },
+    "a413525352": {
+      "style": "institutional"
+    },
+    "a413525406": {
+      "style": "institutional"
+    },
+    "a413525410": {
+      "style": "institutional"
+    },
+    "a413525472": {
+      "style": "institutional"
+    },
+    "a413525580": {
+      "style": "institutional"
+    },
+    "a413621356": {
+      "style": "institutional"
+    },
+    "a414539376": {
+      "style": "institutional"
+    },
+    "a423492694": {
+      "style": "institutional"
+    },
+    "a438536928": {
+      "style": "institutional"
+    },
+    "a438552588": {
+      "style": "institutional"
+    },
+    "a438552600": {
+      "style": "institutional"
+    },
+    "a438552606": {
+      "style": "institutional"
+    },
+    "a438808506": {
+      "style": "institutional"
+    },
+    "a438808510": {
+      "style": "institutional"
+    },
+    "a439255506": {
+      "style": "institutional"
+    },
+    "a439255518": {
+      "style": "institutional"
+    },
+    "a439255520": {
+      "style": "institutional"
+    },
+    "a439257954": {
+      "style": "institutional"
+    },
+    "a439257956": {
+      "style": "institutional"
+    },
+    "a439257958": {
+      "style": "institutional"
+    },
+    "a439257962": {
+      "style": "institutional"
+    },
+    "a439257964": {
+      "style": "institutional"
+    },
+    "a439262730": {
+      "style": "institutional"
+    },
+    "a439281832": {
+      "style": "institutional"
+    },
+    "a439281834": {
+      "style": "institutional"
+    },
+    "a439281838": {
+      "style": "institutional"
+    },
+    "a439281840": {
+      "style": "institutional"
+    },
+    "a439281842": {
+      "style": "institutional"
+    },
+    "a439281844": {
+      "style": "institutional"
+    },
+    "a439281848": {
+      "style": "institutional"
+    },
+    "a439281852": {
+      "style": "institutional"
+    },
+    "a439281854": {
+      "style": "institutional"
+    },
+    "a439281856": {
+      "style": "institutional"
+    },
+    "a439281858": {
+      "style": "institutional"
+    },
+    "a439281860": {
+      "style": "institutional"
+    },
+    "a439288294": {
+      "style": "institutional"
+    },
+    "a439288296": {
+      "style": "institutional"
+    },
+    "a439288298": {
+      "style": "institutional"
+    },
+    "a439793598": {
+      "style": "institutional"
+    },
+    "a439793600": {
+      "style": "institutional"
+    },
+    "a439793602": {
+      "style": "institutional"
+    },
+    "a439796754": {
+      "style": "institutional"
+    },
+    "a439796756": {
+      "style": "institutional"
+    },
+    "a440453080": {
+      "style": "institutional"
+    },
+    "a440453082": {
+      "style": "institutional"
+    },
+    "a441395254": {
+      "style": "institutional"
+    },
+    "a444935000": {
+      "style": "institutional"
+    },
+    "a448174688": {
+      "style": "institutional"
+    },
+    "a452054598": {
+      "style": "institutional"
+    },
+    "a1303873482": {
+      "style": "institutional"
+    },
+    "a1820154942": {
+      "remove": true
+    },
+    "a1839997860": {
+      "remove": true
+    }
+  },
+  "roads": {},
+  "notes": "Dense reinforced-concrete blocks of four to six storeys around New Baneshwor. Schools and colleges are styled as institutional; temples are brick with pitched roofs; the plaza and hotel on Madan Bhandari Path are glass-fronted. Two small footprints whose centres lie on a narrow lane are removed."
+}
