@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import type { VehicleTuning, VehicleType } from '@ktm/schema';
 import type { Physics } from '../physics/Physics.ts';
 import { VEHICLE_COLORS, wheelLayout } from '../vehicles/Vehicle.ts';
@@ -419,7 +419,7 @@ export class Traffic {
     this.sim = new TrafficSim(graph, tunings, simOpts);
     const max = { ...TRAFFIC_DEFAULTS, ...simOpts }.max;
     this.sim.onDespawn = (a) => { this.dropCollider(a.id); this.headings.delete(a.id); this.wheelState.delete(a.id); };
-    const wheelMat = new THREE.MeshStandardNodeMaterial({ color: 0x1b1b1b, roughness: 0.9 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.9 });
     this.disposables.push(wheelMat);
     for (const type of Object.keys(tunings) as VehicleType[]) {
       const t = tunings[type];
@@ -434,7 +434,7 @@ export class Traffic {
 
   /** The placeholder: a box body and cylinder wheels, positioned like the drivable vehicle's. */
   private boxMeshes(type: VehicleType, t: VehicleTuning, wheelMat: THREE.Material, max: number): TypeMeshes {
-    const bodyMat = new THREE.MeshStandardNodeMaterial({ color: VEHICLE_COLORS[type], roughness: 0.6, metalness: 0.1 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: VEHICLE_COLORS[type], roughness: 0.6, metalness: 0.1 });
     const bodyGeo = new THREE.BoxGeometry(t.width, t.height, t.length);
     const wheelWidth = type === 'motorbike' ? 0.12 : 0.2;
     const wheelGeo = new THREE.CylinderGeometry(t.wheelRadius, t.wheelRadius, wheelWidth, 12).rotateZ(Math.PI / 2);

@@ -72,17 +72,30 @@ kathmandu/
 - `main` is protected: required checks `ci / test` and `ci / tiles`; squash merge; linear history; no force-push. Branch names: `kathmandu/<change-id>`.
 - One PR per tile or landmark. PR title names the tile or landmark. PR body: `## Why`, `## What`, `## How to Review`, `## Test Evidence`, last line `Human author: Anubhav Sigdel (anu@getlora.com)`.
 
-## 7. Art direction — "GTA VI style" made concrete
+## 7. Art direction: a pop-up paper diorama
 
-Target: dense, lived-in, sun-drenched realism with a cinematic third-person camera. Kathmandu-specific identity comes from density and clutter, not from individual building quality.
+The look is set by `docs/paper-spec.md`, the project's paper spec (brief, palette, light, lens, ground, layout,
+motion, life, structure types, sound, banned list, QA frames). It replaces the realistic target this section used to
+describe; change the look only through a reviewed PR to that file that says why.
 
-- **Light:** physically based sun (`DirectionalLight`, intensity 2.0–3.0 at midday scaling with elevation, colour 0xfff2dc warming towards the horizon), hemisphere fill 0.5–0.8 by day (sky `#bfd4ff`, ground `#8a7a66`) plus a sky environment map (PMREM of the `SkyMesh`, rebuilt every 30 game minutes), ACES filmic tone mapping, exposure 0.55–0.75. Night: moon 0.15, ambient 0.08–0.12, up to 24 warm streetlight `PointLight`s (18 m, decay 2) within 60 m of the player. Default demo time 16:30 local (long warm shadows). Shadow map 4096 following the player, 300 m radius. Every constant lives in `apps/game/src/world/lighting.ts`.
-- **Air:** exponential fog `FogExp2` with density 0.0001 whose colour follows the sampled sky horizon colour for the time of day (dust haze), sky via `SkyMesh` with turbidity 5, rayleigh 1.6, mie 0.012 plus a blue twilight/night layer (the Preetham sky is black below the horizon).
-- **Post** (`apps/game/src/post/Pipeline.ts`, in this order): temporal AA (MSAA 4x with `?taa=0`), GTAO (radius 1.2) with denoise, screen-space reflections at half resolution on surfaces with roughness < 0.35 (wet asphalt with `?wet=1` or at night, glass, water), bloom (threshold 1.0 in display-white units, strength 0.18, radius 0.6), 3D LUT grade (two procedural 32³ tables, day and night, blended by the `night` uniform), depth of field (50 mm f/2.8 on the player, after 3 s idle on the follow camera, never while driving), vignette 0.25, film grain 0.03, chromatic aberration 0.6 px at the frame edge, and a camera-rotation radial blur while driving above 40 km/h. `?quality=low|med|high` (default: chosen from the first 2 s of frame time; `freeze=1` and `autodrive=1` runs are pinned to `high`): `low` = temporal AA + grade, `med` adds GTAO, bloom, vignette, grain, aberration, `high` adds denoise, reflections, depth of field and the driving blur.
-- **Palette** (`world/style/palette.json`): Newari brick `#8b3a2a`, old wood `#4a2e1c`, plaster white `#e8e2d6`, pastels `#d9c8b4 #c6d3dc #e3cfc0 #cdd8c3`, unfinished RCC grey `#9a9790`, blue tin roof `#3b6ea5`, marigold `#f2a81d`, saffron `#e07a1f`, asphalt `#3b3b3b`, dust `#b89f7e`.
+- **Code:** one look, `LookMode = 'paper'` (`apps/game/src/paper/`): `WebGLRenderer` with shadow maps, the paper kit's
+  light rig and lens (`PaperPost`), the spec's four moods blended by the game clock (`paper/moods.ts`). The paper
+  kit is vendored unchanged in `apps/game/src/paper/lib/` (MIT, `docs/credits.md`); every outline and print is
+  designed for this valley.
+- **Camera:** the diorama follow camera (`camera/FollowCamera.ts`): vertical FOV 28°, pitch 46° (wheel 40–54°),
+  36 m from the look-at point, spring lag 0.4 s, on foot and driving alike; `view=iso` is pitch 54°; `view=street`
+  is a debug flag only. The frame's top edge stays at least 20° below the horizon at every zoom.
+- **Review:** every `paper` PR attaches the spec's QA frames its scope touches, captured deterministically through
+  `window.__papercraft` (`restart(); step(T)`) at 1920x1080 and measured (`docs/runbooks/look.md`).
 - **Density rules** (pipeline defaults, deterministic from `hash01(feature id + role)`; `packages/pipeline/src/build/props.ts`): on commercial roads (within 15 m of trunk/primary/secondary/tertiary, and every road of a `*-core` zone) a `sign` every 4–6 m along the ground floor, alternating 0.1 / 0.6 m from the wall, an `awning` on 60 % and a `shutter` on 40 % of ground-floor units, clusters of 3–8 `parked_bike` every 25 m at the kerb; in `*-core` zones a `banner` across the street every 40 m and a `vendor_cart` every 60 m; a `powerpole` every 35 m on every vehicle road with a `wires` bundle between neighbours and a `transformer` on every 6th pole; on flat roofs a water tank on 70 % of RCC roofs (second tank on 20 %), `rebar` on 100 % of `rcc_unfinished`, `rooftop_clutter` on 50 %, `parapet_pots` on 25 %; a `rubbish_pile` every 80 m on residential roads, a `tree` every 30 m on residential roads 6 m wide or more, 2 `puddle` per 100 m on unpaved roads; streetlights every 30 m on tertiary and above; prayer flags within 150 m of a stupa hero; marigold garlands at shrines. A tile carries fewer than 6,000 props: over the limit the builder thins signs, awnings, shutters, bikes, roof clutter, pots, rubbish and carts by a common fraction, and `validate` rejects 6,000 or more.
-- **Camera:** over-the-shoulder, 2.4 m back, 1.6 m up, 50° FOV on foot; 6.5 m back, 2.4 m up, 60° FOV driving; soft lag (critically damped spring, 0.12 s).
-- **What we do not copy:** any Rockstar logo, font, HUD layout, radio station names, mission names, or character likeness.
+
+**Hard review criteria (the spec's BANNED line).** A PR that shows any of these in a review frame is sent back:
+every fake-paper tell in the paper look's ban list (gloss or sheen, plastic or felt surfaces, sticker halos, even
+pale rims, knife-thin edge-on cards, flat vector fills, stamped clones, straight ground edges, grey shadows, colour
+fog over the frame), plus PBR specular or reflections, bloom, screen-space reflections, film grain, chromatic
+aberration, a horizon or sky in frame, grey or black shadows, GLB sculpted models for anything the camera sees,
+photo textures, saturated video-game green, white paper, sticker halos, stamped clones (4–6 seeded variants per
+kind, twins 3+ widths apart), real brand names or legible signboard text.
 
 ## 8. Budgets
 

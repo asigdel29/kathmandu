@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { locomotionBlend, WALK_CLIP, type Blend } from './locomotion.ts';
 
 export type AnimState = 'ground' | 'takeoff' | 'air' | 'landing' | 'driving';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { WALK_CLIP, WALK_CLIP_FEMALE } from '../player/locomotion.ts';
 import {
   FIGURE_HYSTERESIS_M, PedFigure, phaseOf, pickFigures, variantOf, walkScale, type GltfLike,

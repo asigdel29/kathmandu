@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { HEIGHTMAP_N } from '@ktm/geo';
 import type { Nav } from '@ktm/schema';
 import { meshHeightAt } from '../../../../packages/pipeline/src/build/flatten.ts';
-import { ZEBRA_DEPTH_M, buildRoadMarkings, createRoadMaterials, meshY, roadMaterialFor, type MarkingGeometry, type RoadTextures } from './road.ts';
+import { ZEBRA_DEPTH_M, buildRoadMarkings, meshY, roadMaterialFor, type MarkingGeometry, type RoadMaterials } from './roadMarkings.ts';
 
-const tex = (): RoadTextures => ({ asphalt: new THREE.Texture(), dirt: new THREE.Texture(), cobble: new THREE.Texture() });
 const flat = (h: number) => new Float32Array(HEIGHTMAP_N * HEIGHTMAP_N).fill(h);
 
 const node = (id: string, x: number, z: number) => ({ id, x, y: 0, z, border: false });
@@ -97,8 +96,9 @@ describe('road markings', () => {
   });
 });
 
-describe('road materials', () => {
-  const mats = createRoadMaterials(tex());
+describe('road surfaces', () => {
+  const m = (name: string) => Object.assign(new THREE.MeshLambertMaterial(), { name });
+  const mats: RoadMaterials = { asphalt: m('a'), unpaved: m('u'), pathDirt: m('d'), pathCobble: m('c'), dash: m('-'), zebra: m('z') };
   it('uses cobbles for paths in the *-core zones and dirt elsewhere', () => {
     for (const z of ['old-core', 'patan-core', 'bhaktapur-core', 'kirtipur-core']) expect(roadMaterialFor('path', z, mats)).toBe(mats.pathCobble);
     for (const z of ['commercial', 'suburb', 'hills', 'industrial', 'airport']) expect(roadMaterialFor('path', z, mats)).toBe(mats.pathDirt);
@@ -107,8 +107,5 @@ describe('road materials', () => {
     expect(roadMaterialFor('asphalt', 'suburb', mats)).toBe(mats.asphalt);
     expect(roadMaterialFor('unpaved', 'old-core', mats)).toBe(mats.unpaved);
     expect(roadMaterialFor('terrain', 'old-core', mats)).toBeUndefined();
-  });
-  it('draws the paint as depth-offset, non-depth-writing decals', () => {
-    for (const m of [mats.dash, mats.zebra]) { expect(m.transparent).toBe(true); expect(m.depthWrite).toBe(false); expect(m.polygonOffset).toBe(true); }
   });
 });

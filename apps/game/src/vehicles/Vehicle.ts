@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import type { VehicleTuning, VehicleType } from '@ktm/schema';
 import type { Physics } from '../physics/Physics.ts';
 import { createRiderGeometry, type VehicleModel, type VehicleSkins } from './models.ts';
@@ -132,9 +132,9 @@ export class Vehicle {
     const model = this.skins?.models[this.type];
     if (model && this.skins) { this.buildModel(model, this.skins.material, content); return; }
 
-    const bodyMat = new THREE.MeshStandardNodeMaterial({ color: VEHICLE_COLORS[this.type], roughness: 0.6, metalness: 0.1 });
-    const wheelMat = new THREE.MeshStandardNodeMaterial({ color: 0x1b1b1b, roughness: 0.9 });
-    const hubMat = new THREE.MeshStandardNodeMaterial({ color: 0x9a9a9a, roughness: 0.5, metalness: 0.4 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: VEHICLE_COLORS[this.type], roughness: 0.6, metalness: 0.1 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.9 });
+    const hubMat = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.5, metalness: 0.4 });
     const bodyGeo = new THREE.BoxGeometry(t.width, t.height, t.length);
     const wheelWidth = this.type === 'motorbike' ? 0.12 : 0.2;
     const wheelGeo = new THREE.CylinderGeometry(t.wheelRadius, t.wheelRadius, wheelWidth, 16).rotateZ(Math.PI / 2);

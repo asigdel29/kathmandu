@@ -50,6 +50,11 @@ export class Clock {
     this.userPaused = !this.userPaused;
   }
 
+  /** Jump to a time of day (hours), paused or not (the capture hook's restart). */
+  setTime(hours: number): void {
+    this.t = wrapHours(hours);
+  }
+
   /** Advance by realSeconds of wall time (no-op when paused/frozen); returns the new time. */
   advance(realSeconds: number): number {
     if (this.paused) return this.t;
