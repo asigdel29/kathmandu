@@ -45,7 +45,7 @@ export function plinth(steps: number, o: PlinthOptions): Landmark {
   cheek(-1); cheek(1);
 
   return {
-    group, height: H + par, stats: { steps, treads: steps, risers: steps, cards: countMeshes(group), rise: Math.round(rise * 1000) / 1000 },
+    group, height: H + par, stats: { steps, treads: steps, risers: steps, cards: countMeshes(group), rise },
     heightAt: (x, z) => {
       const a = -((o.headingDeg ?? 0) * Math.PI) / 180, c = Math.cos(-a), s = Math.sin(-a);
       return stairHeightAt(steps, w, run, rise, x * c + z * s, -x * s + z * c);

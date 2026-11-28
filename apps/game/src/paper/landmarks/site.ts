@@ -25,7 +25,7 @@ export function terrace(ring: readonly Pt[], o: SiteOptions): Landmark {
   const g = prism({ ...o, seed: o.seed + 5000 }, { ring: r, h, roof: 'flat', wall: (L) => stoneWall(L, h, o.accents[1]), lid: () => pavingLid(o.accents[0]), seedOffset: 1, ppu: 40, effects: 0 });
   g.position.set(x, -o.below, z); g.name = 'site-terrace';
   const grp = new THREE.Group(); grp.add(g); grp.name = 'site';
-  return { group: grp, height: o.height, stats: { walls: r.length }, solids: [r.map((p) => [p[0], p[1]] as Pt)], heightAt: (px, pz) => (insideRing(r, px, pz) ? o.height : null) };
+  return { group: grp, height: o.height, stats: { walls: r.length }, solids: [], heightAt: (px, pz) => (insideRing(r, px, pz) ? o.height : null) };
 }
 
 /** Distance from a point to a polyline, and which side of it (signed by the cross product). */
@@ -95,7 +95,7 @@ export function printedPage(ring: readonly Pt[], o: SiteOptions): Landmark {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx); geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.name = 'site-page'; mesh.userData.ground = true;
+  const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.name = 'site-page'; mesh.userData.ground = true; mesh.userData.noCollide = true;
   const grp = new THREE.Group(); grp.add(mesh); grp.name = 'site';
   return { group: grp, height: 0, stats: { quads: nx * nz }, solids: [] };
 }

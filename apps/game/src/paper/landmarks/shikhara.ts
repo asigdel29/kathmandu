@@ -41,7 +41,7 @@ function tower(o: ShikharaOptions, width: number, height: number, layers: number
   amalaka.position.y = height; amalaka.name = 'amalaka'; g.add(amalaka);
   const fh = Math.max(1.2, height * 0.16), fw = Math.max(0.7, fh * 0.34);
   const kalasha = crossCard(finialOutline(fh, fw), { paint: finialPrint(fw, fh, o.accents[1]), paper: o.paper, thickness: o.thickness, edgeWidth: o.thickness * 1.1, seed: o.seed + seedOffset + 700, pxPerUnit: ppu(fw, fh, 64), back: 'mirror', contact: null }) as THREE.Group;
-  kalasha.position.y = height + ah + o.thickness; kalasha.rotation.y = 0.5; kalasha.name = 'kalasha'; g.add(kalasha);
+  kalasha.position.y = height + ah + o.thickness; kalasha.rotation.y = 0.5; kalasha.name = 'kalasha'; kalasha.userData.noCollide = true; g.add(kalasha);
   return { group: g, top: height + ah + fh };
 }
 
@@ -71,5 +71,5 @@ export function shikhara(plan: Pt[] | { w: number; d?: number }, height: number,
     c.group.position.set(sx * w * 0.36, y, sz * w * 0.36); c.group.name = `corner-tower-${i}`; group.add(c.group);
   }
   const total = y + main.top;
-  return { group, height: total, stats: { layers, cornerTowers: nCorner, cards: countMeshes(group) }, solids: [rectRing(width, width)] };
+  return { group, height: total, stats: { layers, cornerTowers: nCorner, cards: countMeshes(group) }, solids: [{ ring: rectRing(w * 0.86, w * 0.86), height: total }] };
 }

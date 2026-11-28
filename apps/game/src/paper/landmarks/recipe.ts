@@ -14,7 +14,7 @@ import { plinth } from './plinth.ts';
 import { shikhara } from './shikhara.ts';
 import { site } from './site.ts';
 import { stupa } from './stupa.ts';
-import type { KitContext, Landmark } from './types.ts';
+import type { KitContext, Landmark, Solid } from './types.ts';
 
 export interface BuildContext {
   paper: PaperTextures;
@@ -31,8 +31,8 @@ export interface PaperHero {
   stats: Record<string, number>;
   /** Walk surface over the anchor (a terrace top, a stair tread) at a point in the hero's frame; null where there is none. */
   heightAt(x: number, z: number): number | null;
-  /** Solid footprints (rings, hero frame) the walk must stop at. */
-  solids: Pt[][];
+  /** Solid volumes (a convex ring in the hero frame, the height it stands to over the anchor) the walk must stop at. */
+  solids: Solid[];
 }
 
 const CARD_THICKNESS_M = 0.06;
@@ -83,7 +83,7 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
   const kit: KitContext = { paper: ctx.paper, seed: recipe.seed, accents: recipe.accents, thickness: CARD_THICKNESS_M };
   const S = recipe.scale;
   const stats: Record<string, number> = {};
-  const solids: Pt[][] = [];
+  const solids: Solid[] = [];
   const walk: ((x: number, z: number) => number | null)[] = [];
   let height = 0, baseY = 0;
 
@@ -106,7 +106,8 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
       // world -> local: rotate by +yaw about the piece's origin
       walk.push((px, pz) => { const dx = (px - x) / scale, dz = (pz - z) / scale, v = h(dx * c - dz * sn, dx * sn + dz * c); return v === null ? null : y + v * scale; });
     }
-    for (const r of lm.solids ?? []) solids.push(r.map(([px, pz]) => { const lx = px * scale, lz = pz * scale; return [x + lx * Math.cos(-yawDeg * DEG) + lz * Math.sin(-yawDeg * DEG), z - lx * Math.sin(-yawDeg * DEG) + lz * Math.cos(-yawDeg * DEG)] as Pt; }));
+    const cy = Math.cos(-yawDeg * DEG), sy = Math.sin(-yawDeg * DEG);
+    for (const sol of lm.solids ?? []) solids.push({ ring: sol.ring.map(([px, pz]) => { const lx = px * scale, lz = pz * scale; return [x + lx * cy + lz * sy, z - lx * sy + lz * cy] as Pt; }), height: y + sol.height * scale });
   };
 
   if (recipe.kit === 'ensemble') {

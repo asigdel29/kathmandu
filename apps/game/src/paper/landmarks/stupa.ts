@@ -86,14 +86,14 @@ export function stupa(radius: number, o: StupaOptions): Landmark {
   const umbrella = crossCard(umb, {
     paint: umbrellaPrint(uW, uH, o.accents[0]), paper: o.paper, thickness: t, edgeWidth: t * 1.1, seed: o.seed + 700, pxPerUnit: ppu(uW, uH, 72), back: 'mirror', contact: null,
   }) as THREE.Group;
-  umbrella.position.y = top; umbrella.rotation.y = 0.45; umbrella.name = 'umbrella'; group.add(umbrella);
+  umbrella.position.y = top; umbrella.rotation.y = 0.45; umbrella.name = 'umbrella'; umbrella.userData.noCollide = true; group.add(umbrella);
   const pinH = Math.max(1.4, o.spireHeight * 0.3), pinW = Math.max(0.8, pinH * 0.3);
   const pin = crossCard(finialOutline(pinH, pinW), { paint: finialPrint(pinW, pinH, o.accents[1]), paper: o.paper, thickness: t, edgeWidth: t * 1.1, seed: o.seed + 710, pxPerUnit: ppu(pinW, pinH, 72), back: 'mirror', contact: null }) as THREE.Group;
-  pin.position.y = top + uH * 0.78; pin.rotation.y = 0.45; pin.name = 'pinnacle'; group.add(pin);
+  pin.position.y = top + uH * 0.78; pin.rotation.y = 0.45; pin.name = 'pinnacle'; pin.userData.noCollide = true; group.add(pin);
   const height = top + uH * 0.78 + pinH;
 
   // prayer flags: tissue lines strung from the spire down to poles at the terrace edge, each a few straight ribbons with a sag, fanned left and right of the camera axis
-  const nFlags = o.flags ?? 0, flagGroup = new THREE.Group(); flagGroup.name = 'flags';
+  const nFlags = o.flags ?? 0, flagGroup = new THREE.Group(); flagGroup.name = 'flags'; flagGroup.userData.noCollide = true;
   const reach = (o.plinth ? o.plinth.halfWidth * 0.85 : radius * 2), topY = top - stepH * 1.2, endY = Math.max(0.6, y * 0.5 + 0.6), fh = Math.max(0.4, o.spireHeight * 0.04), K = 4;
   for (let i = 0; i < nFlags; i++) {
     const side = i % 2 ? 1 : -1, phi = (((Math.floor(i / 2) + 0.5) / Math.max(1, nFlags / 2)) * 2 - 1) * 0.55;
@@ -110,6 +110,5 @@ export function stupa(radius: number, o: StupaOptions): Landmark {
   }
   if (nFlags) group.add(flagGroup);
 
-  const base = o.plinth ? o.plinth.halfWidth : radius * 1.04;
-  return { group, height, stats: { dome: 1, slices, harmikaFaces: 4, spireSteps: steps, plinthLevels: levels, cards: countMeshes(group) }, solids: [rectRing(base * 2, base * 2)] };
+  return { group, height, stats: { dome: 1, slices, harmikaFaces: 4, spireSteps: steps, plinthLevels: levels, cards: countMeshes(group) }, solids: [{ ring: ngon(14, radius * 0.96), height: Math.max(domeTop, harmika.position.y + hmH) }] };
 }
