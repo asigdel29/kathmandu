@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 
 /** The directory of the character models. */

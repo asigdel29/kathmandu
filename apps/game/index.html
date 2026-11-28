@@ -1,3 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"/><title>Kathmandu</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"/><link rel="stylesheet" href="/src/style.css"/></head>
-<body><div id="hud"></div><div id="mission"></div><div id="missions" hidden></div><script type="module" src="/src/main.ts"></script></body></html>
+<body><div id="hud"></div><div id="mission"></div><div id="missions" hidden></div><script type="module" src="/src/main.ts"></script>
+<script>
+// Served as plain files (the paper capture script serves this folder; docs/runbooks/look.md) the source entry above
+// cannot run: forward to the dev server (?dev=<origin>, default http://localhost:5173) with the same query, so the
+// capture hook runs against the real game. The dev server injects its client script and a build rewrites the entry,
+// so neither ever forwards.
+if (document.querySelector('script[src="/src/main.ts"]') && !document.querySelector('script[src="/@vite/client"]')) location.replace((new URLSearchParams(location.search).get('dev') || 'http://localhost:5173') + '/' + location.search);
+</script></body></html>

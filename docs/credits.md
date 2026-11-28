@@ -1,7 +1,39 @@
 # Credits
 
 Every asset that ships with the game is listed here with its source, author and licence. Map and terrain data attributions are in the README under "Data and credits".
-Only CC0 sources (Poly Haven, Kenney, Quaternius, ambientCG) or CC-BY assets credited here are allowed.
+Only CC0 sources (Poly Haven, Kenney, Quaternius, ambientCG) or CC-BY assets credited here are allowed. Code
+vendored under an MIT licence is listed with its notice.
+
+## Paper kit (`apps/game/src/paper/lib/*`, `apps/game/src/paper/lights.json`)
+
+The paper look's plumbing (paper textures and material, printed cards, hinges and springs, the light rig, the
+lens, sound and life helpers) is vendored unchanged from the papercraft kit by Shikhar, under the MIT licence.
+Everything the camera sees (outlines, prints, palette, moods) is designed in `apps/game/src/paper/` for this
+project against `docs/paper-spec.md`.
+
+```
+MIT License
+
+Copyright (c) 2026 Shikhar
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Building footprints
 

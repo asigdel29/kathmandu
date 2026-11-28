@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import type { TileMeta } from '@ktm/schema';
 import buildingStyles from '../../../../world/style/building-styles.json';
 import type { LoadedTile } from '../world/TileLoader.ts';

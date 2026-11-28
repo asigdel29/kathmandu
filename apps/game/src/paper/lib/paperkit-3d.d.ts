@@ -1,0 +1,60 @@
+// Type declarations for the vendored paperkit-3d.js (the kit itself is plain ESM JavaScript, kept unchanged).
+import type * as THREE from 'three';
+
+export interface PaperTextures { sheet: HTMLCanvasElement; map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture; unitsPerTile: number }
+export function paperTextures(renderer: THREE.WebGLRenderer, opts?: { color?: string; seed?: number; size?: number; unitsPerTile?: number; normalStrength?: number; fibres?: number; mottle?: number }): PaperTextures;
+
+export const PAPER_LIGHT: {
+  wrap: { value: number };
+  leak: { value: THREE.Color };
+  trans: { value: number };
+  transTint: { value: THREE.Color };
+};
+
+export function paperMaterial(opts?: {
+  color?: THREE.ColorRepresentation; map?: THREE.Texture | null; normalMap?: THREE.Texture | null; normalScale?: number;
+  side?: THREE.Side; emissive?: THREE.ColorRepresentation | null; emissiveIntensity?: number; vertexColors?: boolean; alphaTest?: number;
+}): THREE.MeshLambertMaterial;
+export function cloneMaterial<T extends THREE.Material>(m: T): T;
+export function edgeColorFor(printColor: string, core?: string): string;
+export function setPrintScale(k?: number): void;
+
+export interface PrintApi { fill(color: string): void; [k: string]: unknown }
+export function makeCard(pts: [number, number][], opts?: {
+  paint?: ((P: any) => void) | null; paper: PaperTextures; thickness?: number; edgeWidth?: number; edgeColor?: string; ink?: string;
+  contact?: { amount: number; height: number; color?: string } | null; pxPerUnit?: number; seed?: number; back?: string | false | ((P: any) => void);
+  rimLight?: [number, number]; folds?: string[]; effects?: number;
+}): THREE.Mesh;
+export class FlapSpring { constructor(opts?: { p?: number; size?: number; jitter?: number }); p: number; reset(p?: number): this; set(target: number): void; step(dt: number): number }
+export function hinge(child: THREE.Object3D, opts?: { at?: THREE.Vector3; yaw?: number; open?: number; size?: number; flat?: number; rest?: number; delay?: number; spring?: unknown }): any;
+export function cardClips(root: THREE.Object3D, opts?: { tol?: number; grid?: number }): { a: string; b: string; kind: string; depth: number }[];
+
+export function enableSoftShadows(light: THREE.DirectionalLight, opts?: { softness?: number; maxPenumbra?: number; minPenumbra?: number; sheet?: number; blockerSamples?: number; filterSamples?: number }): boolean;
+export interface PaperLightRig { key: THREE.DirectionalLight; fill: THREE.DirectionalLight; sky: THREE.HemisphereLight }
+export function paperLights(scene: THREE.Scene, opts?: {
+  key?: string; keyIntensity?: number; keyDir?: [number, number, number]; fill?: string; fillIntensity?: number; fillDir?: [number, number, number];
+  sky?: string; ground?: string; skyIntensity?: number; target?: THREE.Vector3; shadowExtent?: number; mapSize?: number; distance?: number;
+}): PaperLightRig;
+export function fitShadow(lights: PaperLightRig, center: THREE.Vector3): void;
+
+export interface LensOptions {
+  focusBand: number; ramp: number; maxBlur: number; nearGain: number; farGain: number; depthWeight: number; taps: number; highlightBoost: number;
+  falloff: number; falloffTint: number; edgeLine: number; edgeLineColor: string; edgeLinePx: number;
+  ao: number; aoRadius: number; aoBias: number; aoTint: string;
+  exposure: number; tint: [number, number, number]; saturation: number; contrast: number; greenDesat: number; shadowTint: string; shadowLift: number;
+  haze: string; hazeStart: number; hazeEnd: number; hazeAmount: number;
+  vignette: number; vignetteColor: string; grain: number; grainSize: number; chroma: number; sharpen: number;
+}
+export const LENS_DEFAULTS: LensOptions;
+export class PaperPost {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, opts?: Partial<LensOptions>);
+  o: LensOptions;
+  focus: THREE.Vector3;
+  view: number;
+  bandScale?: number;
+  magnify?: number;
+  apply(): void;
+  setSize(w: number, h: number): void;
+  render(time?: number): void;
+  dispose(): void;
+}
