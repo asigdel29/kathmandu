@@ -58,3 +58,16 @@ export class PaperPost {
   render(time?: number): void;
   dispose(): void;
 }
+
+// Structure-type constructors used by the landmark kits (apps/game/src/paper/landmarks).
+type Pt2 = [number, number];
+type PaintFn = (P: any) => void;
+export function crossCard(pts: Pt2[], opts?: Record<string, unknown>): THREE.Group;
+export function boxFold(opts?: Record<string, unknown>): THREE.Group;
+export function prismFold(footprint: Pt2[], opts?: {
+  h?: number; roof?: 'flat' | 'pyramid' | 'none'; roofH?: number; paper?: PaperTextures; seed?: number; thickness?: number; edgeWidth?: number;
+  paints?: { wall?: PaintFn | PaintFn[]; roof?: PaintFn | PaintFn[] }; holes?: Record<number, Pt2[][]>; rimLight?: [number, number];
+  print?: { pxPerUnit?: number; effects?: number }; center?: boolean;
+}): THREE.Group;
+export function layeredCard(layers: { pts: Pt2[]; paint?: PaintFn; z?: number }[], opts?: Record<string, unknown>): THREE.Group;
+export function platform(opts?: Record<string, unknown>): THREE.Group;
