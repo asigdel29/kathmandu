@@ -55,7 +55,7 @@ kathmandu/
 
 - `terrain.glb`: 65×65 vertex grid (12.5 m spacing), indexed triangles, `COLOR_0` landcover tint. ≤ 8,192 triangles.
 - `height.f32`: 65×65 little-endian Float32, row-major, rows from **north to south** (local z increasing), columns west→east, meters above sea level. 16,900 bytes.
-- `buildings.glb`: one mesh, primitive 0 = walls, primitive 1 = roofs. Attributes `POSITION`, `NORMAL`, `TEXCOORD_0` (u = meters along facade, v = meters up), `_STYLE` (float32 scalar, style index from `world/style/building-styles.json`). Buildings' base Y is baked in (no runtime terrain sampling). Budget ≤ 600k triangles, ≤ 8 MB before compression.
+- `buildings.glb`: one mesh, primitive 0 = walls, primitive 1 = roofs. Attributes `POSITION`, `NORMAL`, `TEXCOORD_0` (u = meters along facade, v = meters up), `_STYLE` (float32 scalar, style index from `world/style/building-styles.json`) and, since `PIPELINE_VERSION` 5, `_GRADE` (unsigned byte, index into `BUILDING_GRADES` of `@ktm/schema`: `osm`, `real`, `core`, `tall`, `detected`, `infill`; the same value on every vertex of one building). Buildings' base Y is baked in (no runtime terrain sampling). Budget ≤ 600k triangles, ≤ 12 MB before compression (8 MB before the footprint merge, see section 8).
 - `_STYLE` index 8 is `tile_roof` (`#6b3b2e`), used only on the roof slopes of gabled buildings: `overrides.buildings[id].roof === 'pitched'`, or a `*-core` zone with ≤ 6 footprint vertices and footprint/OBB fill > 0.8 (`roof: 'flat'` forces flat). Ridge along the OBB long axis, 0.35 × short side above the wall top; gable walls keep the facade style.
 - `roads.glb`: primitives grouped by material `asphalt | unpaved | path`. `TEXCOORD_0` u = meters along road, v ∈ [0,1] across. Budget ≤ 120k triangles.
 - `water.glb`: flat polygons at terrain min − 0.5 m.
@@ -90,7 +90,8 @@ Target: dense, lived-in, sun-drenched realism with a cinematic third-person came
 |---|---|
 | Frame time | ≤ 16.6 ms on M-series Mac at 1440p; ≤ 33 ms on a 2020 Intel laptop at 1080p |
 | Loaded tiles | 3×3 full (buildings+roads+props+physics), 7×7 terrain+buildings, 11×11 terrain only |
-| Per-tile download | ≤ 3 MB buildings after quantisation (meshopt compression comes later), ≤ 1 MB roads |
+| Per-tile download | ≤ 3 MB buildings (gzip; meshopt compression comes later), ≤ 1 MB roads |
+| Buildings per tile | ≤ 8,000 footprints (`validate` fails above it). Added with the footprint merge (section 10): the densest tile, x14_y17, holds about 6,500 footprints against about 1,000 from OpenStreetMap alone; 8,000 leaves about 20 % headroom, and the `buildings.glb` byte limit rose from 8 MB to 12 MB with it (section 5) |
 | Draw calls | ≤ 400 per frame (one mesh per tile per layer; props instanced) |
 | Hero models | Tier A ≤ 150k tris, Tier B ≤ 60k, Tier C ≤ 25k, textures ≤ 2048² KTX2 |
 | Time to first frame | ≤ 6 s on 50 Mbit/s |
@@ -109,6 +110,7 @@ Target: dense, lived-in, sun-drenched realism with a cinematic third-person came
 
 - OpenStreetMap extract: Geofabrik `asia/nepal-latest.osm.pbf`, `Last-Modified: Tue, 24 Nov 2026 23:41:27 GMT` (415,185,155 bytes), downloaded 2026-11-26.
 - Ingest (`bun run pipeline ingest`, osmium 1.19.1): `features: 1149194` in `data/raw/valley.geojsonl`.
+- Footprint merge (`bun run pipeline fetch-inputs --buildings`, then `bun run pipeline ingest`): OpenStreetMap first; Overture Maps `building` theme, release 2026-11-18.0 (ODbL / CDLA-Permissive-2.0 per record), added when no OpenStreetMap footprint overlaps it at IoU ≥ 0.3 (or covers half of it); Google Open Buildings v3 (CC BY 4.0, S2 level-6 cell `39eb`), added likewise against the merged set, 12–900 m² only. Added footprints are snapped to 0.5 m, simplified, and dropped under 8 m². Each building carries a `grade`: `tall` (known height over 20 m), `real` (height or storeys known), `core` (inside a historic-core zone circle), `detected` (Open Buildings), `infill` (Overture only), `osm` (the rest of OpenStreetMap). Sources, sizes and sha256 are recorded in `data/raw/buildings-manifest.json`; counts are in `data/partition-summary.json` (`buildings`, `buildingsByGrade`).
 - Partition (`bun run pipeline partition`): `tiles with features: 1530 / 1530`, `content tiles: 1419` (111 terrain tiles).
 - World base URL: `WORLD_BASE_URL=https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/` (bucket `kathmandu-world`; tiles under `tiles/<id>/<inputsHash>/`, inputs under `data/v1/`, manifest at `manifest.json`).
 - App: Cloudflare Pages project `kathmandu`, https://kathmandu-9av.pages.dev (custom domain later).

@@ -23,7 +23,11 @@ export async function writeGlb(path: string, prims: PrimSpec[]): Promise<{ bytes
       .setAttribute('NORMAL', acc(p.data.normals, 'VEC3'))
       .setAttribute('TEXCOORD_0', acc(p.data.uvs, 'VEC2'))
       .setIndices(acc(p.data.indices, 'SCALAR'));
-    if (p.withStyle) prim.setAttribute('_STYLE', acc(p.data.styles, 'SCALAR'));
+    if (p.withStyle) {
+      prim.setAttribute('_STYLE', acc(p.data.styles, 'SCALAR'));
+      // One byte per vertex: the building's grade index (BUILDING_GRADES).
+      prim.setAttribute('_GRADE', doc.createAccessor().setType('SCALAR').setArray(p.data.grades).setBuffer(buffer));
+    }
     if (p.withColor && p.data.colors) prim.setAttribute('COLOR_0', acc(p.data.colors, 'VEC3'));
     prim.setMaterial(doc.createMaterial(p.name).setBaseColorFactor(p.baseColor).setRoughnessFactor(p.roughness ?? 0.85).setMetallicFactor(p.metallic ?? 0));
     mesh!.addPrimitive(prim);
