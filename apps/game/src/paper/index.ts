@@ -6,7 +6,9 @@
 export { LOOK_MODE, PaperLook, UNIT, type LookMode } from './look.ts';
 export { keyDirection, LENS_DAY, MOODS, moodAt, parseMood, type Mood, type MoodName } from './moods.ts';
 export { PALETTE, PRACTICALS, STOCK } from './palette.ts';
-export { facadeMaterial, glowingPaper, groundPaper, PANE_GLOW, PaperMaterials, printGround } from './materials.ts';
+export { facadeMaterial, glowingPaper, PANE_GLOW, PaperMaterials } from './materials.ts';
+export { buildPage, type PageInput, type PageStats, type TilePage } from './page/tilePage.ts';
+export { PAGE_LIGHT, PAGE_TIME } from './page/pageMaterial.ts';
 export { countCards, type PaperHook, type WalkResult } from './hook.ts';
 export { runTestCard } from './testScene.ts';
 export { cloneMaterial } from './lib/paperkit-3d.js';

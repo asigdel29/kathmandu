@@ -23,7 +23,7 @@ import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } fro
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { createVehicleMaterial, loadVehicleModels, type VehicleSkins } from './vehicles/models.ts';
 import { Clock } from './world/Clock.ts';
-import { countCards, PaperLook, runTestCard, type PaperHook, type WalkResult } from './paper/index.ts';
+import { countCards, PAGE_TIME, PaperLook, runTestCard, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
 import { loadManifest } from './world/manifest.ts';
 import { PropsRenderer } from './world/PropsRenderer.ts';
@@ -342,7 +342,9 @@ async function main(): Promise<void> {
       peds.update(0, player.position);
     }
     const car: Vehicle | null = driving;
-    if (car) focus.copy(car.group.position); else focus.copy(player.position);
+    // The printed contour step under the player's feet (the physics surface stays smooth).
+    player.footLiftTarget = car ? 0 : streamer.stepOffsetAt(player.position.x, player.position.z);
+    if (car) focus.copy(car.group.position); else focus.copy(player.position).setY(player.position.y + player.footLift);
     if (held) { follow.dist = held.dist; follow.update(dt, held.at, input, lookAt, car ? car.yaw : 0); }
     else follow.update(dt, focus, input, lookAt, car ? car.yaw : 0);
     if (input.pausePressed) clock.togglePause();
@@ -400,6 +402,7 @@ async function main(): Promise<void> {
   };
   /** The lens focuses on the player's chest (or the held look-at point). */
   const render = () => {
+    PAGE_TIME.value = simTime; // the river's drift runs on the simulated clock
     if (held) lensFocus.copy(held.at); else lensFocus.copy(follow.look).setY(follow.look.y + 0.6);
     look.render(simTime, lensFocus);
   };
@@ -447,7 +450,7 @@ async function main(): Promise<void> {
   const hook: PaperHook = {
     restart, step: stepFixed,
     resume() { last = performance.now(); auto = true; },
-    cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain/i.test(o.name)),
+    cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain|relief/i.test(o.name)),
     clips: () => [],
     walkPath,
     look(x: number, z: number, dist = DIORAMA_DIST_M, y?: number) {
@@ -464,6 +467,8 @@ async function main(): Promise<void> {
     hasHero: true,
     frame: { w: innerWidth, h: innerHeight, fovY: camera.fov, aspect: camera.aspect },
     look_: look, scene, camera, post: look.post, clock,
+    /** Page build stats of every loaded tile: mask ms, build ms, hill layers, road triangles, mask px. */
+    pageStats: () => Object.fromEntries(loader.pageStats),
   };
   window.__papercraft = hook;
 

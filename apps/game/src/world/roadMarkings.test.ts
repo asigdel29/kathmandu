@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three';
 import { HEIGHTMAP_N } from '@ktm/geo';
 import type { Nav } from '@ktm/schema';
 import { meshHeightAt } from '../../../../packages/pipeline/src/build/flatten.ts';
-import { ZEBRA_DEPTH_M, buildRoadMarkings, meshY, roadMaterialFor, type MarkingGeometry, type RoadMaterials } from './roadMarkings.ts';
+import { ZEBRA_BAR_M, ZEBRA_DEPTH_M, buildRoadMarkings, meshY, type MarkingGeometry } from './roadMarkings.ts';
 
 const flat = (h: number) => new Float32Array(HEIGHTMAP_N * HEIGHTMAP_N).fill(h);
 
@@ -96,16 +95,19 @@ describe('road markings', () => {
   });
 });
 
-describe('road surfaces', () => {
-  const m = (name: string) => Object.assign(new THREE.MeshLambertMaterial(), { name });
-  const mats: RoadMaterials = { asphalt: m('a'), unpaved: m('u'), pathDirt: m('d'), pathCobble: m('c'), dash: m('-'), zebra: m('z') };
-  it('uses cobbles for paths in the *-core zones and dirt elsewhere', () => {
-    for (const z of ['old-core', 'patan-core', 'bhaktapur-core', 'kirtipur-core']) expect(roadMaterialFor('path', z, mats)).toBe(mats.pathCobble);
-    for (const z of ['commercial', 'suburb', 'hills', 'industrial', 'airport']) expect(roadMaterialFor('path', z, mats)).toBe(mats.pathDirt);
-  });
-  it('maps asphalt and unpaved by name and leaves unknown layers alone', () => {
-    expect(roadMaterialFor('asphalt', 'suburb', mats)).toBe(mats.asphalt);
-    expect(roadMaterialFor('unpaved', 'old-core', mats)).toBe(mats.unpaved);
-    expect(roadMaterialFor('terrain', 'old-core', mats)).toBeUndefined();
+describe('zebra bars', () => {
+  it('prints bars of ZEBRA_BAR_M with gaps between them, running along the road', () => {
+    const m = buildRoadMarkings(cross('primary', 'residential'), flat(1300));
+    // east arm: x runs along the road, z across it; read the quads back (4 vertices each)
+    const bars: { z0: number; z1: number }[] = [];
+    for (let i = 0; i + 3 < m.zebra.positions.length / 3; i += 4) {
+      const xs = [0, 1, 2, 3].map((k) => m.zebra.positions[(i + k) * 3]!), zs = [0, 1, 2, 3].map((k) => m.zebra.positions[(i + k) * 3 + 2]!);
+      if (Math.min(...xs) < 400) continue;
+      bars.push({ z0: Math.min(...zs), z1: Math.max(...zs) });
+    }
+    expect(bars.length).toBeGreaterThan(4);
+    for (const b of bars) expect(b.z1 - b.z0).toBeCloseTo(ZEBRA_BAR_M, 6);
+    bars.sort((a, b) => a.z0 - b.z0);
+    for (let i = 1; i < bars.length; i++) expect(bars[i]!.z0).toBeGreaterThan(bars[i - 1]!.z1 + 0.2);
   });
 });

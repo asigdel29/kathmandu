@@ -12,6 +12,12 @@ function disposeGroup(group: THREE.Object3D): void {
   group.removeFromParent();
 }
 
+/** Metres between the smooth surface and the printed step top under (x, z) in a tile (0 where it is not a hill). */
+function stepOffset(tile: LoadedTile, worldX: number, worldZ: number): number {
+  const o = tileOrigin(tile.id);
+  return tile.page.stepOffset(worldX - o.x, worldZ - o.z);
+}
+
 export class TileStreamer {
   private tiles = new Map<TileId, LoadedTile>();
   private pending?: Promise<void>;
@@ -62,7 +68,18 @@ export class TileStreamer {
     if (!tile) return;
     if (tile.lod === 0) { this.physics.removeTile(id); this.props.removeTile(id); }
     disposeGroup(tile.group);
+    tile.page.dispose();
     this.tiles.delete(id);
+  }
+
+  /**
+   * How far the printed ground differs from the smooth heightfield at (x, z): the offset that sets a figure's feet on the
+   * step top of a contour hill (physics and walking keep the smooth surface). 0 off the hills and where no tile is loaded.
+   */
+  stepOffsetAt(worldX: number, worldZ: number): number {
+    const c = tileIndexAt(worldX, worldZ);
+    const tile = this.tiles.get(tileId(c.i, c.j));
+    return tile ? stepOffset(tile, worldX, worldZ) : 0;
   }
 
   heightAt(worldX: number, worldZ: number): number | undefined {

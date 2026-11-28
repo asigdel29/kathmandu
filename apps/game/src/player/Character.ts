@@ -50,6 +50,10 @@ export class Character {
   private active = true;
   private _heading = 0;
   speed = 0;
+  /** Metres the figure is drawn above (or below) the physics body: the printed step under his feet (set by the game each frame). */
+  footLiftTarget = 0;
+  /** The lift as drawn: eased toward the target, so crossing a step edge never pops. */
+  footLift = 0;
   /** Facing, radians about +Y (forward = (sin h, cos h)); setting it turns the figure at once. */
   get heading(): number { return this._heading; }
   set heading(h: number) { this._heading = h; if (!this.vehicle) this.mesh.rotation.y = h; }
@@ -108,7 +112,9 @@ export class Character {
     this.grounded = this.ctl.computedGrounded();
     if (this.grounded && this.velY < 0) this.velY = -0.5;
     this.position.set(p.x + m.x, p.y + m.y, p.z + m.z);
-    this.mesh.position.copy(this.position); this.mesh.rotation.y = this.heading;
+    // On a printed contour step the feet stand on the step top: the smooth surface stays the physics truth.
+    this.footLift += (this.footLiftTarget - this.footLift) * Math.min(1, dt * 12);
+    this.mesh.position.copy(this.position); this.mesh.position.y += this.footLift; this.mesh.rotation.y = this.heading;
     this.animator?.update(dt, { speed: this.speed, grounded: this.grounded, jumpPressed: jump, driving: false });
   }
 
@@ -117,7 +123,7 @@ export class Character {
     this.body.setNextKinematicTranslation({ x, y, z });
     this.velY = 0;
     this.position.set(x, y, z);
-    this.mesh.position.copy(this.position);
+    this.mesh.position.copy(this.position); this.mesh.position.y += this.footLift;
   }
 
   /** Loads the rigged model in the background; the placeholder stays until it arrives, and stays if the load fails. */
