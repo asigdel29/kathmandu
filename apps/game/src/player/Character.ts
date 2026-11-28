@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { VehicleType } from '@ktm/schema';
 import type { Physics } from '../physics/Physics.ts';
@@ -42,7 +42,7 @@ export class Character {
   /** Root at the body centre. The figure hangs below it, or sits in the vehicle group while driving. */
   readonly mesh = new THREE.Group();
   /** Placeholder shown until the model loads, and if it fails to load. */
-  private readonly fallback = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 1.1, 4, 12), new THREE.MeshStandardNodeMaterial({ color: 0xe07a1f }));
+  private readonly fallback = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 1.1, 4, 12), new THREE.MeshStandardMaterial({ color: 0xe07a1f }));
   private model: THREE.Object3D | null = null;
   private animator: CharacterAnimator | null = null;
   private vehicle: THREE.Object3D | null = null;

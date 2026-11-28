@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CharacterAnimator } from './CharacterAnimator.ts';
 import { clipsOf, loadCharacter } from './glb.testutil.ts';

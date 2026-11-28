@@ -1,6 +1,5 @@
-import * as THREE from 'three/webgpu';
-import * as TSL from 'three/tsl';
-import type { UniformNode } from 'three/webgpu';
+import * as THREE from 'three';
+import { glowingPaper } from '../paper/index.ts';
 import { VehicleType } from '@ktm/schema';
 
 /**
@@ -21,8 +20,8 @@ export function steerableWheels(type: VehicleType): boolean[] {
   return WHEEL_NODES[type].map((n) => n.startsWith('wheel_f'));
 }
 
-/** Night glow multiplier of lamp vertices (colour x night x this). */
-const LAMP_GLOW = 3.5;
+/** Night glow multiplier of lamp vertices (vertex colour x pane glow x this). */
+const LAMP_GLOW = 2.2;
 
 export interface VehicleWheel { name: string; position: THREE.Vector3; geometry: THREE.BufferGeometry }
 
@@ -171,15 +170,9 @@ export function parseVehicleModel(type: VehicleType, scene: THREE.Object3D): Veh
   };
 }
 
-/** One lit material for every baked vehicle; lamps glow with the night uniform. */
-export function createVehicleMaterial(night: UniformNode<'float'>): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial();
-  m.vertexColors = true;
-  const surf = TSL.attribute('surf', 'vec3');
-  m.roughnessNode = surf.x;
-  m.metalnessNode = surf.y;
-  m.emissiveNode = TSL.attribute('color', 'vec3').mul(surf.z).mul(night).mul(LAMP_GLOW);
-  return m;
+/** One matte paper material for every baked vehicle (vertex colours); lamp vertices (surf.z) glow at night. */
+export function createVehicleMaterial(): THREE.Material {
+  return glowingPaper(null, { vertexColors: true, attr: 'surf', type: 'vec3', expr: 'surf.z', color: 'vertex', gain: LAMP_GLOW, key: 'vehicle' });
 }
 
 export type VehicleModels = Partial<Record<VehicleType, VehicleModel>>;

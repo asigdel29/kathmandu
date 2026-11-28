@@ -1,6 +1,5 @@
-import * as THREE from 'three/webgpu';
-import * as TSL from 'three/tsl';
-import type { UniformNode } from 'three/webgpu';
+import * as THREE from 'three';
+import { cloneMaterial, glowingPaper, PRACTICALS, type PaperMaterials } from '../paper/index.ts';
 import { tileOrigin, type TileId } from '@ktm/geo';
 import type { Prop } from '@ktm/schema';
 import type { LoadedTile } from './TileLoader.ts';
@@ -11,10 +10,10 @@ import type { Lamp } from './StreetLights.ts';
 const CAPACITY = 20_000;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
-/** Night glow of the `_lamp` vertex attribute: streetlight lens and shrine candle flame. */
-const GLOW: Partial<Record<PropType, { color: [number, number, number]; gain: number }>> = {
-  streetlight: { color: [1.0, 0.85, 0.55], gain: 4 },
-  shrine: { color: [1.0, 0.72, 0.38], gain: 2.5 },
+/** Night glow of the `_lamp` vertex attribute: streetlight lens and shrine butter lamp (the spec's practicals). */
+const GLOW: Partial<Record<PropType, { color: string; gain: number }>> = {
+  streetlight: { color: PRACTICALS.shopBulb, gain: 2.5 },
+  shrine: { color: PRACTICALS.butterLamp, gain: 1.6 },
 };
 /** Thin geometry that costs more in the shadow pass than it shows there. */
 const NO_SHADOW = new Set<PropType>(['wires', 'prayer_flags', 'puddle', 'banner']);
@@ -25,17 +24,16 @@ function fallbackGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * Build the instanced material for a loaded model: vertex colours (COLOR_0) and PBR scalars from the file,
- * plus an emissive channel driven by the night uniform where the model has a `_lamp` mask.
+ * The instanced material for a loaded model: matte paper in the file's vertex colours (COLOR_0) and the per-instance
+ * tint, plus a lit-pane glow where the model has a `_lamp` mask.
  */
-function modelMaterial(type: PropType, source: THREE.Material, geometry: THREE.BufferGeometry, night: UniformNode<'float'>): THREE.MeshStandardNodeMaterial {
-  const s = source as THREE.MeshStandardMaterial;
-  const material = new THREE.MeshStandardNodeMaterial({ vertexColors: geometry.hasAttribute('color'), roughness: s.roughness ?? 0.8, metalness: s.metalness ?? 0, side: THREE.FrontSide });
+function modelMaterial(type: PropType, geometry: THREE.BufferGeometry, mats: PaperMaterials): THREE.Material {
   const glow = GLOW[type];
+  const vertexColors = geometry.hasAttribute('color'), uv = geometry.hasAttribute('uv');
   if (glow && geometry.hasAttribute('_lamp')) {
-    material.emissiveNode = TSL.vec3(...glow.color).mul(TSL.attribute('_lamp', 'float')).mul(night).mul(glow.gain);
+    return glowingPaper(uv ? mats.paper : null, { vertexColors, attr: '_lamp', type: 'float', expr: '_lamp', color: glow.color, gain: glow.gain, key: `prop-${type}-${vertexColors}-${uv}` });
   }
-  return material;
+  return mats.matte('#ffffff', { vertexColors, uv });
 }
 
 interface Pool { key: string; type: PropType; mesh: THREE.InstancedMesh; free: number[]; next: number }
@@ -48,7 +46,7 @@ export class PropsRenderer {
   private models = new Map<string, Promise<THREE.Mesh | undefined>>();
   private color = new THREE.Color();
 
-  constructor(private scene: THREE.Scene, private night: UniformNode<'float'>, private modelsBase = '/models/props/') {}
+  constructor(private scene: THREE.Scene, private mats: PaperMaterials, private modelsBase = '/models/props/') {}
 
   /** Load public/models/props/<file>.glb once; the first mesh of the file is the prop. */
   private loadModel(file: string): Promise<THREE.Mesh | undefined> {
@@ -79,7 +77,7 @@ export class PropsRenderer {
       pool.mesh.geometry.dispose();
       pool.mesh.geometry = mesh.geometry;
       (pool.mesh.material as THREE.Material).dispose();
-      pool.mesh.material = modelMaterial(pool.type, mesh.material as THREE.Material, mesh.geometry, this.night);
+      pool.mesh.material = modelMaterial(pool.type, mesh.geometry, this.mats);
     }
     pool.mesh.visible = true;
   }
@@ -89,7 +87,7 @@ export class PropsRenderer {
     const key = `${type}:${variant}`;
     let p = this.pools.get(key);
     if (p) return p;
-    const material = new THREE.MeshStandardNodeMaterial({ color: 0x777777, roughness: 0.9 });
+    const material = cloneMaterial(this.mats.matte('#8a7f72', { uv: false }));
     const mesh = new THREE.InstancedMesh(fallbackGeometry(), material, CAPACITY);
     mesh.name = `props:${key}`;
     mesh.count = 0; mesh.castShadow = !NO_SHADOW.has(type); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false;

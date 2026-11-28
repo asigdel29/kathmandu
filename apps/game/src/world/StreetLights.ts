@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { LAMP_COLOR, LAMP_DECAY, LAMP_DISTANCE_M, LAMP_INTENSITY, LAMP_MAX_LIGHTS, LAMP_ON_NIGHT, LAMP_RADIUS_M, LAMP_REFRESH_S } from './lighting.ts';
 
 export interface Lamp { key: string; x: number; y: number; z: number }
