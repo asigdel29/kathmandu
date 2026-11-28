@@ -3,7 +3,7 @@ import { HEIGHTMAP_N } from '@ktm/geo';
 import { expect, it } from 'vitest';
 import { fixtureInputs } from '../../test/fixture-tile.ts';
 import { buildTile } from '../build/tile.ts';
-import { seamErrors, validateTile } from './validate.ts';
+import { MAX_BUILDINGS_PER_TILE, seamErrors, validateTile } from './validate.ts';
 
 async function builtFixture(): Promise<string> {
   const inp = fixtureInputs();
@@ -104,4 +104,17 @@ it('accepts real low-lying terrain but rejects NaN and no-data heights', async (
   expect((await validateTile(dir)).errors.some((e) => e.includes('height.f32'))).toBe(true);
   write(-32768);
   expect((await validateTile(dir)).errors.some((e) => e.includes('height.f32'))).toBe(true);
+});
+
+it('rejects a tile whose building count is over the budget and accepts one at the budget', async () => {
+  const dir = await builtFixture();
+  const meta = JSON.parse(readFileSync(`${dir}/meta.json`, 'utf8'));
+  meta.counts.buildings = MAX_BUILDINGS_PER_TILE;
+  writeFileSync(`${dir}/meta.json`, JSON.stringify(meta));
+  expect((await validateTile(dir)).errors).toEqual([]);
+  meta.counts.buildings = MAX_BUILDINGS_PER_TILE + 1;
+  writeFileSync(`${dir}/meta.json`, JSON.stringify(meta));
+  const res = await validateTile(dir);
+  expect(res.ok).toBe(false);
+  expect(res.errors).toEqual([`buildings: ${MAX_BUILDINGS_PER_TILE + 1} footprints > ${MAX_BUILDINGS_PER_TILE}`]);
 });
