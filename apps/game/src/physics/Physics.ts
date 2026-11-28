@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, TILE_SIZE_M, tileOrigin, type TileId } from '@ktm/geo';
 import type { LoadedTile } from '../world/TileLoader.ts';
 

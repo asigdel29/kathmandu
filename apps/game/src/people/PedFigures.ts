@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { pedWalkScale, WALK_CLIP, WALK_CLIP_FEMALE, type GaitClip } from '../player/locomotion.ts';

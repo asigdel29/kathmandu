@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { NavGraph } from '../traffic/NavGraph.ts';
 import { Pedestrians } from './Pedestrians.ts';
 

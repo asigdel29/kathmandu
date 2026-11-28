@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BASE_ELEVATION_M, lonLatToLocal } from '@ktm/geo';
 import type { Manifest, ManifestHero } from '@ktm/schema';

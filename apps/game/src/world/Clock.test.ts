@@ -58,3 +58,10 @@ it('a frozen clock never advances, even after togglePause', () => {
   c.togglePause();
   expect(c.advance(600)).toBe(16.5);
 });
+
+it('setTime jumps to a wrapped hour, frozen or not', () => {
+  const c = new Clock(10, { frozen: true });
+  c.setTime(26.5);
+  expect(c.time).toBe(2.5);
+  expect(c.advance(600)).toBe(2.5);
+});
