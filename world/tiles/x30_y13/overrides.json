@@ -1,0 +1,407 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2287136058": {
+      "remove": true
+    },
+    "a2300861186": {
+      "remove": true
+    },
+    "a2313262238": {
+      "remove": true
+    },
+    "a2314058092": {
+      "remove": true
+    },
+    "a2314058094": {
+      "remove": true
+    },
+    "a416059726": {
+      "remove": true
+    },
+    "a2313218170": {
+      "remove": true
+    },
+    "a2313249594": {
+      "remove": true
+    },
+    "a7061859": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Nawadurga Temple"
+    },
+    "a2283063588": {
+      "height": 12,
+      "style": "rcc_plaster_white"
+    },
+    "a2313926286": {
+      "style": "rcc_plaster_pastel"
+    },
+    "a466441568": {
+      "style": "newari_brick"
+    },
+    "a2297072212": {
+      "style": "newari_brick"
+    },
+    "a2297072226": {
+      "style": "newari_brick"
+    },
+    "a2297072228": {
+      "style": "newari_brick"
+    },
+    "a2297072230": {
+      "style": "newari_brick"
+    },
+    "a2297072232": {
+      "style": "newari_brick"
+    },
+    "a2297072234": {
+      "style": "newari_brick"
+    },
+    "a2297072236": {
+      "style": "newari_brick"
+    },
+    "a2297072238": {
+      "style": "newari_brick"
+    },
+    "a2297072240": {
+      "style": "newari_brick"
+    },
+    "a2297072242": {
+      "style": "newari_brick"
+    },
+    "a2297072244": {
+      "style": "newari_brick"
+    },
+    "a2297072246": {
+      "style": "newari_brick"
+    },
+    "a2297072248": {
+      "style": "newari_brick"
+    },
+    "a2297072250": {
+      "style": "newari_brick"
+    },
+    "a2297083112": {
+      "style": "newari_brick"
+    },
+    "a2297083114": {
+      "style": "newari_brick"
+    },
+    "a2297083116": {
+      "style": "newari_brick"
+    },
+    "a2297083118": {
+      "style": "newari_brick"
+    },
+    "a2297083120": {
+      "style": "newari_brick"
+    },
+    "a2297083122": {
+      "style": "newari_brick"
+    },
+    "a2297083124": {
+      "style": "newari_brick"
+    },
+    "a2297083126": {
+      "style": "newari_brick"
+    },
+    "a2297083128": {
+      "style": "newari_brick"
+    },
+    "a2297083130": {
+      "style": "newari_brick"
+    },
+    "a2297083132": {
+      "style": "newari_brick"
+    },
+    "a2297083134": {
+      "style": "newari_brick"
+    },
+    "a2297083138": {
+      "style": "newari_brick"
+    },
+    "a2297083140": {
+      "style": "newari_brick"
+    },
+    "a2297083142": {
+      "style": "newari_brick"
+    },
+    "a2297083144": {
+      "style": "newari_brick"
+    },
+    "a2297083146": {
+      "style": "newari_brick"
+    },
+    "a2297083148": {
+      "style": "newari_brick"
+    },
+    "a2297083150": {
+      "style": "newari_brick"
+    },
+    "a2297083152": {
+      "style": "newari_brick"
+    },
+    "a2297083154": {
+      "style": "newari_brick"
+    },
+    "a2297083156": {
+      "style": "newari_brick"
+    },
+    "a2297083158": {
+      "style": "newari_brick"
+    },
+    "a2297085670": {
+      "style": "newari_brick"
+    },
+    "a2297085672": {
+      "style": "newari_brick"
+    },
+    "a2297085674": {
+      "style": "newari_brick"
+    },
+    "a2297085678": {
+      "style": "newari_brick"
+    },
+    "a2297206060": {
+      "style": "newari_brick"
+    },
+    "a2297815394": {
+      "style": "newari_brick"
+    },
+    "a2297815396": {
+      "style": "newari_brick"
+    },
+    "a2297815398": {
+      "style": "newari_brick"
+    },
+    "a2297815400": {
+      "style": "newari_brick"
+    },
+    "a2297815402": {
+      "style": "newari_brick"
+    },
+    "a2297815404": {
+      "style": "newari_brick"
+    },
+    "a2297815406": {
+      "style": "newari_brick"
+    },
+    "a2297815408": {
+      "style": "newari_brick"
+    },
+    "a2313249624": {
+      "style": "newari_brick"
+    },
+    "a2313249626": {
+      "style": "newari_brick"
+    },
+    "a2313249628": {
+      "style": "newari_brick"
+    },
+    "a2313249630": {
+      "style": "newari_brick"
+    },
+    "a2313249632": {
+      "style": "newari_brick"
+    },
+    "a2313249636": {
+      "style": "newari_brick"
+    },
+    "a2313249638": {
+      "style": "newari_brick"
+    },
+    "a2313249640": {
+      "style": "newari_brick"
+    },
+    "a2313262206": {
+      "style": "newari_brick"
+    },
+    "a2313262208": {
+      "style": "newari_brick"
+    },
+    "a2313262210": {
+      "style": "newari_brick"
+    },
+    "a2313262212": {
+      "style": "newari_brick"
+    },
+    "a2313262214": {
+      "style": "newari_brick"
+    },
+    "a2313262216": {
+      "style": "newari_brick"
+    },
+    "a2313262232": {
+      "style": "newari_brick"
+    },
+    "a2313262234": {
+      "style": "newari_brick"
+    },
+    "a2313262236": {
+      "style": "newari_brick"
+    },
+    "a2313262244": {
+      "style": "newari_brick"
+    },
+    "a2313262246": {
+      "style": "newari_brick"
+    },
+    "a2313262248": {
+      "style": "newari_brick"
+    },
+    "a2313262250": {
+      "style": "newari_brick"
+    },
+    "a2313262252": {
+      "style": "newari_brick"
+    },
+    "a2313262254": {
+      "style": "newari_brick"
+    },
+    "a2313262256": {
+      "style": "newari_brick"
+    },
+    "a2313262258": {
+      "style": "newari_brick"
+    },
+    "a2313262260": {
+      "style": "newari_brick"
+    },
+    "a2313262262": {
+      "style": "newari_brick"
+    },
+    "a2313262264": {
+      "style": "newari_brick"
+    },
+    "a2313262266": {
+      "style": "newari_brick"
+    },
+    "a2313262268": {
+      "style": "newari_brick"
+    },
+    "a2313262270": {
+      "style": "newari_brick"
+    },
+    "a2313262272": {
+      "style": "newari_brick"
+    },
+    "a2313262274": {
+      "style": "newari_brick"
+    },
+    "a2313262276": {
+      "style": "newari_brick"
+    },
+    "a2313262278": {
+      "style": "newari_brick"
+    },
+    "a2313262280": {
+      "style": "newari_brick"
+    },
+    "a2313268128": {
+      "style": "newari_brick"
+    },
+    "a2313268130": {
+      "style": "newari_brick"
+    },
+    "a2313268132": {
+      "style": "newari_brick"
+    },
+    "a2313268134": {
+      "style": "newari_brick"
+    },
+    "a2313268136": {
+      "style": "newari_brick"
+    },
+    "a2313268138": {
+      "style": "newari_brick"
+    },
+    "a2313268140": {
+      "style": "newari_brick"
+    },
+    "a2313268142": {
+      "style": "newari_brick"
+    },
+    "a2313268144": {
+      "style": "newari_brick"
+    },
+    "a2313268154": {
+      "style": "newari_brick"
+    },
+    "a2313268156": {
+      "style": "newari_brick"
+    },
+    "a2313268158": {
+      "style": "newari_brick"
+    },
+    "a2313270628": {
+      "style": "newari_brick"
+    },
+    "a2313439096": {
+      "style": "newari_brick"
+    },
+    "a2313439098": {
+      "style": "newari_brick"
+    },
+    "a2313439102": {
+      "style": "newari_brick"
+    },
+    "a2313439104": {
+      "style": "newari_brick"
+    },
+    "a2313439106": {
+      "style": "newari_brick"
+    },
+    "a2313439108": {
+      "style": "newari_brick"
+    },
+    "a2313439110": {
+      "style": "newari_brick"
+    },
+    "a2313439112": {
+      "style": "newari_brick"
+    },
+    "a2313439126": {
+      "style": "newari_brick"
+    },
+    "a2313893602": {
+      "style": "newari_brick"
+    },
+    "a2313893630": {
+      "style": "newari_brick"
+    },
+    "a2313893646": {
+      "style": "newari_brick"
+    },
+    "a2313893648": {
+      "style": "newari_brick"
+    },
+    "a2313893658": {
+      "style": "newari_brick"
+    },
+    "a2313893660": {
+      "style": "newari_brick"
+    },
+    "a2313893662": {
+      "style": "newari_brick"
+    },
+    "a2313893664": {
+      "style": "newari_brick"
+    },
+    "a2313893672": {
+      "style": "newari_brick"
+    },
+    "a2313904940": {
+      "style": "newari_brick"
+    },
+    "a2317349588": {
+      "style": "newari_brick"
+    },
+    "a2317349590": {
+      "style": "newari_brick"
+    }
+  },
+  "roads": {},
+  "notes": "Dense low-rise quarter on the east side of Bhaktapur, kept as suburb with three storeys by default. Small footprints within 55 m of Nawadurga Temple and Dipankar Vihar are styled as Newar brick. Nawadurga Temple is styled by id; the Swastik Guesthouse keeps its tagged six storeys with a pastel finish; the round tower at the east side is set to 12 m. Eight footprints are removed: five slivers under 6 m2, a 11 m2 block inside the temple footprint, and two houses drawn across a footpath at the west edge."
+}

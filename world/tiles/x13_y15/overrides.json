@@ -1,0 +1,289 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 4,
+ "buildings": {
+  "a1805868288": {
+   "remove": true
+  },
+  "a1805868322": {
+   "remove": true
+  },
+  "a1805868346": {
+   "remove": true
+  },
+  "a1805868396": {
+   "remove": true
+  },
+  "a1806169420": {
+   "remove": true
+  },
+  "a1807703700": {
+   "remove": true
+  },
+  "a2112750904": {
+   "remove": true
+  },
+  "a412149216": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a412149228": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a412149236": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443211284": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443219362": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443219364": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443219366": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443219368": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443285476": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443285478": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443285480": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443285484": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443285486": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443371770": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a2381944984": {
+   "levels": 2,
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a412970522": {
+   "levels": 3,
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a386899680": {
+   "levels": 2,
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a386899724": {
+   "levels": 1,
+   "style": "tin_shed",
+   "roof": "flat"
+  },
+  "a674310128": {
+   "levels": 1,
+   "style": "tin_shed",
+   "roof": "flat"
+  },
+  "a674306670": {
+   "levels": 1,
+   "style": "tin_shed",
+   "roof": "flat"
+  },
+  "a1303027122": {
+   "levels": 2,
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445744262": {
+   "style": "rcc_plaster_white",
+   "roof": "flat"
+  },
+  "a991663208": {
+   "levels": 3,
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a674278384": {
+   "levels": 5,
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a1034369840": {
+   "levels": 5,
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a1034369842": {
+   "levels": 5,
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a412138474": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1301071774": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1301071792": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1301071798": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868300": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868332": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868334": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868336": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868338": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868340": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868344": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868348": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868350": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868354": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868356": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868358": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868360": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868364": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868366": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868368": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868370": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868372": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868374": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868378": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1805868382": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1806131962": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1806131964": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1807747924": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a595627058": {
+   "levels": 2,
+   "style": "rcc_plaster_white",
+   "roof": "flat"
+  }
+ },
+ "roads": {},
+ "notes": "Teku: dense four-storey RCC between the Bagmati and Bishnumati rivers. Schools, government offices and the college are styled institutional; the fruit market, glass works and workshop become low sheds; the three complexes on the university road get glass facades; the small footprints at the river confluence become one-storey brick shrines; slivers under 8 m2 and one footprint across a link road are removed."
+}
