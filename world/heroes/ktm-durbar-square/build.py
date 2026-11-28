@@ -886,27 +886,36 @@ def taleju():
     """Taleju (OSM 2829201616): three copper-gilt roofs, 35 m, on a twelve-stage plinth inside its walled compound."""
     rot = RAD(-12.5)
     low = place(94.5, 66.7, rot, 23.8, 22.6)
-    # compound wall with tiled coping and a tiled shop arcade along the south and west sides
+    _, top_ground = ground_rect(94.5, 66.7, rot, -23.8, -22.6, 23.8, 22.6)
+    # compound wall with tiled coping, and a tiled shop arcade along the south and west sides that
+    # follows the ground of the street outside
     hw, hd = 23.8, 22.6
     for (u0, v0, u1, v1) in ((-hw, -hd, hw, -hd + 0.6), (-hw, hd - 0.6, hw, hd), (-hw, -hd, -hw + 0.6, hd), (hw - 0.6, -hd, hw, hd)):
         rbox('brick', u0, v0, u1, v1, low - DIG, 3.0)
         hip_roof('tile_dark', u0, v0, u1, v1, 3.0, pitch=0.5, ov=0.25, soffit=None)
-    for (u0, v0, u1, v1, k) in ((-hw, -hd - 3.0, hw, -hd, 0), (-hw - 3.0, -hd, -hw, hd, 3)):
-        rbox('wood_dark', u0, v0, u1, v1, 2.6, 2.75)
+    for (u0, v0, u1, v1, k) in ((-hw, -hd - 3.0, -3.6, -hd, 0), (3.6, -hd - 3.0, hw, -hd, 0), (-hw - 3.0, -hd, -hw, hd, 3)):
+        _, ghi = ground_rect(94.5, 66.7, rot, u0, v0, u1, v1)
+        g = min(ghi - top_ground, 0.0)
+        e, t = g + 2.6, min(g + 3.4, 2.95)
+        rbox('wood_dark', u0, v0, u1, v1, e, e + 0.15)
         if k == 0:
-            face('tile', [(u0 - 0.3, v0 - 0.4, 2.55), (u1 + 0.3, v0 - 0.4, 2.55), (u1 + 0.3, v1, 3.3), (u0 - 0.3, v1, 3.3)])
-            for i in range(17):
-                box('wood', u0 + (u1 - u0) * i / 16, v0 + 0.3, 0.0 + low, 0.22, 0.22, 2.6 - low)
+            q = [(u0 - 0.3, v0 - 0.4, e - 0.05), (u1 + 0.3, v0 - 0.4, e - 0.05), (u1 + 0.3, v1, t), (u0 - 0.3, v1, t)]
+            for i in range(9):
+                box('wood', u0 + (u1 - u0) * i / 8, v0 + 0.3, low - DIG, 0.22, 0.22, e - low + DIG)
         else:
-            face('tile', [(u0 - 0.4, v1 + 0.3, 2.55), (u0 - 0.4, v0 - 0.3, 2.55), (u1, v0 - 0.3, 3.3), (u1, v1 + 0.3, 3.3)])
+            q = [(u0 - 0.4, v1 + 0.3, e - 0.05), (u0 - 0.4, v0 - 0.3, e - 0.05), (u1, v0 - 0.3, t), (u1, v1 + 0.3, t)]
             for i in range(16):
-                box('wood', u0 + 0.3, v0 + (v1 - v0) * i / 15, 0.0 + low, 0.22, 0.22, 2.6 - low)
-    # gate in the south wall
-    box('brick', 0, -hd + 0.3, 0.0, 6.0, 1.6, 5.0)
-    fr = (Vector((0, -hd - 0.5, 0.0)), Vector((1, 0, 0)), Vector((0, 0, 1)), Vector((0, -1, 0)))
+                box('wood', u0 + 0.3, v0 + (v1 - v0) * i / 15, low - DIG, 0.22, 0.22, e - low + DIG)
+        face('tile', q)
+        face('wood_dark', [(x, y, z - 0.03) for (x, y, z) in reversed(q)])
+    # gate in the south wall, at the level of the street outside
+    _, gh = ground_rect(94.5, 66.7, rot, -3.0, -hd - 3.0, 3.0, -hd)
+    gz = min(gh - top_ground, 0.0)
+    box('brick', 0, -hd + 0.3, low - DIG, 6.0, 1.6, gz + 5.4 - low + DIG)
+    fr = (Vector((0, -hd - 0.5, gz)), Vector((1, 0, 0)), Vector((0, 0, 1)), Vector((0, -1, 0)))
     panel('wood', rect2(-1.3, 0, 1.3, 3.0), fr, 0.06)
     panel('gilt', [(-1.6, 3.0), (1.6, 3.0)] + [(1.6 * math.cos(math.pi * j / 8), 3.0 + 1.1 * math.sin(math.pi * j / 8)) for j in range(1, 8)], fr, 0.08)
-    hip_roof('tile', -3.0, -hd - 0.5, 3.0, -hd + 1.1, 5.0, pitch=0.7, ov=0.8)
+    hip_roof('tile', -3.0, -hd - 0.5, 3.0, -hd + 1.1, gz + 5.4, pitch=0.7, ov=0.8)
     # twelve-stage plinth: eight broad steps, then four tall stages; the temple faces south
     st = [(38.0 - 1.6 * i, 36.0 - 1.6 * i, 0.72) for i in range(8)]
     st += [(22.4, 22.4, 1.25), (19.8, 19.8, 1.1), (17.4, 17.4, 1.0), (15.4, 15.4, 0.9)]
