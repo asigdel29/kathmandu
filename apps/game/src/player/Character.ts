@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { VehicleType } from '@ktm/schema';
 import type { Physics } from '../physics/Physics.ts';
 import type { Input } from '../input/Input.ts';
+import { seatOffset } from '../vehicles/seats.ts';
 import { CharacterAnimator } from './CharacterAnimator.ts';
 
 /** Exponentially damp angle a toward b along the shorter arc. */
@@ -17,25 +18,7 @@ export function dampAngle(a: number, b: number, lambda: number, dt: number): num
 /** Feet sit this far below the body centre: capsule half-height 0.55 plus radius 0.35. */
 const FEET_BELOW_CENTRE_M = 0.9;
 
-/**
- * Driver's seat per vehicle type, in the vehicle group's local frame (+Z forward, +X left, +Y up). Feet sit on the
- * cabin floor, estimated from the chassis height. The driver is on the right-hand side (Nepal drives on the left),
- * which is -X in this frame.
- */
-const SEAT_OFFSETS: Record<VehicleType, THREE.Vector3> = {
-  tempo: new THREE.Vector3(-0.25, -0.8, -0.05),
-  taxi: new THREE.Vector3(-0.3, -0.9, -0.15),
-  // Relative to the model's `rider` node, which the motorbike passes as the seat parent (see main.ts).
-  motorbike: new THREE.Vector3(0, -0.55, 0.15),
-  micro: new THREE.Vector3(-0.4, -0.79, 0.9),
-  bus: new THREE.Vector3(-0.6, -0.925, 4.3),
-  truck: new THREE.Vector3(-0.45, -0.825, 3.0),
-};
-
-/** A copy of the driver's seat offset for a vehicle type. */
-export function seatOffset(type: VehicleType): THREE.Vector3 {
-  return SEAT_OFFSETS[type].clone();
-}
+export { seatOffset };
 
 export class Character {
   readonly position = new THREE.Vector3();
@@ -83,7 +66,7 @@ export class Character {
   }
 
   /** Seats the figure in a vehicle group at `seat`, or with null returns it to the character and resumes locomotion. */
-  setDriving(vehicle: THREE.Object3D | null, seat: THREE.Vector3 = SEAT_OFFSETS.taxi): void {
+  setDriving(vehicle: THREE.Object3D | null, seat: THREE.Vector3 = seatOffset('taxi')): void {
     this.vehicle = vehicle;
     this.seat.copy(seat);
     this.speed = 0;
