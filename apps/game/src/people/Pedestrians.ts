@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import type { TileId } from '@ktm/geo';
 import palette from '../../../../world/style/palette.json';
 import { FOOT_CLASSES, type GraphEdge, type NavGraph } from '../traffic/NavGraph.ts';
@@ -413,7 +413,7 @@ export class Pedestrians {
   readonly sim: PedSim;
   private mesh: THREE.InstancedMesh;
   private geo: THREE.CapsuleGeometry;
-  private mat: THREE.MeshStandardNodeMaterial;
+  private mat: THREE.MeshStandardMaterial;
   private colours: THREE.Color[];
   private headings = new Map<number, number>();
   private groundY?: (x: number, z: number) => number | undefined;
@@ -428,7 +428,7 @@ export class Pedestrians {
     this.sim = new PedSim(graph, simOpts, zoneOf);
     const max = Math.max(1, { ...PED_DEFAULTS, ...simOpts }.max);
     this.geo = new THREE.CapsuleGeometry(BODY_RADIUS_M, BODY_HEIGHT_M - 2 * BODY_RADIUS_M, 4, 8);
-    this.mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.8 });
+    this.mat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
     this.mesh = new THREE.InstancedMesh(this.geo, this.mat, max);
     this.mesh.count = 0; this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.name = 'pedestrians';
     this.colours = COLOURS.map((c) => new THREE.Color(c));

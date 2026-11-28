@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { heightAt, parseTileId, tileId, tileIndexAt, tileOrigin, type TileId } from '@ktm/geo';
 import type { Physics } from '../physics/Physics.ts';
 import type { PropsRenderer } from './PropsRenderer.ts';

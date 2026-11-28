@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { BASE_ELEVATION_M, lonLatToLocal } from '@ktm/geo';
 import { Manifest } from '@ktm/schema';
 import { HERO_SPAWN_OFFSET_M, HeroLoader, applyHeroTransform, heroModelUrl, heroSpawn, heroTransform } from './HeroLoader.ts';

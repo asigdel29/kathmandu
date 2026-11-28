@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { AMBIENCES, ambienceForZone, crossfadeWeights, engineRate, nearestSource, nextBellDelay, templeCentroids, TempleSources, type Ambience, type Weights } from './Audio.ts';
 

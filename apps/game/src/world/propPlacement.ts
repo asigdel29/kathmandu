@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import type { Prop } from '@ktm/schema';
 import palette from '../../../../world/style/palette.json';
 

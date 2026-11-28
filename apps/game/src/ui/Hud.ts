@@ -1,4 +1,4 @@
-import type * as THREE from 'three/webgpu';
+import type * as THREE from 'three';
 import { localToLonLat, tileId, tileIndexAt } from '@ktm/geo';
 import { formatDistance } from '../map/waypoint.ts';
 

@@ -1,6 +1,8 @@
 import type { TileId } from '@ktm/geo';
 import { VehicleType } from '@ktm/schema';
-import { parseQuality, type Quality } from './post/quality.ts';
+import { parseMood, type MoodName } from './paper/moods.ts';
+
+/** `follow` is the diorama camera (default), `iso` the same camera at pitch 54; `street` is a debug flag only. */
 export type View = 'follow' | 'iso' | 'street';
 export interface Config {
   worldBase: string; tile: TileId; spawn?: { x: number; z: number }; view: View; timeOfDay: number; freeze: boolean;
@@ -14,16 +16,16 @@ export interface Config {
   traffic: boolean;
   /** Pedestrians; off with `peds=0`. */
   peds: boolean;
-  /** Post-processing tier; undefined = chosen from the first 2 s of frame time. */
-  quality?: Quality;
-  /** false (`taa=0`) uses MSAA 4x instead of the temporal resolve. */
-  taa: boolean;
-  /** `wet=1`: wet asphalt at any hour. */
-  wet: boolean;
   /** `tile=` was in the URL (otherwise `tile` is the default). */
   tileGiven: boolean;
   /** Debug: accept this mission id at ready and spawn at its start (missions/debug.ts). */
   mission?: string;
+  /** `?test`: the paper test card on a printed ground instead of the city (the material check). */
+  test: boolean;
+  /** `?diag=key`: the key light alone (fill, sky and shadow leak off): the cast-shadow check. */
+  diagKey: boolean;
+  /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
+  mood?: MoodName;
 }
 
 export function readConfig(search: string, worldBase: string): Config {
@@ -44,11 +46,10 @@ export function readConfig(search: string, worldBase: string): Config {
     hero: hero && /^[a-z0-9-]+$/.test(hero) ? hero : undefined,
     traffic: q.get('traffic') !== '0',
     peds: q.get('peds') !== '0',
-    // Frozen-clock and autodrive runs are scripted captures: pinned to `high` so a slow software renderer is not demoted.
-    quality: parseQuality(q.get('quality')) ?? (q.get('freeze') === '1' || q.get('autodrive') === '1' ? 'high' : undefined),
-    taa: q.get('taa') !== '0',
-    wet: q.get('wet') === '1',
     tileGiven: q.has('tile'),
     mission: q.get('mission') || undefined,
+    test: q.has('test'),
+    diagKey: q.get('diag') === 'key',
+    mood: parseMood(q.get('mood')),
   };
 }
