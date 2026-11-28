@@ -7,10 +7,12 @@ export type XZ = [number, number];
 export type RoofKind = 'flat' | 'pitched';
 export interface BuildingInput {
   rings: XZ[][]; baseY: number; height: number; style: number;
+  /** Index into BUILDING_GRADES, written per vertex as `_GRADE`. Defaults to 0. */
   /** Defaults to 'flat'. */
   roof?: RoofKind;
   /** Style index for pitched roof slopes; defaults to TILE_ROOF_STYLE. */
   roofStyle?: number;
+  grade?: number;
 }
 
 /** Ridge rise = ROOF_PITCH * OBB short side. */
@@ -66,7 +68,7 @@ function clipHalf(g: Gable, ring: XZ[], s: number): XZ[] {
 }
 
 /** One planar roof slope per side of the ridge, sloping down and away from it. */
-function emitSlopes(g: Gable, outer: XZ[], roofs: MeshBuilder, style: number): void {
+function emitSlopes(g: Gable, outer: XZ[], roofs: MeshBuilder, style: number, grade: number): void {
   if (g.half < 1e-9) return;
   const k = g.rise / g.half, slope = Math.hypot(1, k);
   for (const s of [1, -1]) {
@@ -77,7 +79,7 @@ function emitSlopes(g: Gable, outer: XZ[], roofs: MeshBuilder, style: number): v
     const ids = half.map((p) => {
       const along = (p[0] - g.center[0]) * g.axis[0] + (p[1] - g.center[1]) * g.axis[1];
       const fromEave = (g.half - Math.min(Math.abs(ridgeD(g, p)), g.half)) * slope;
-      return roofs.vertex([p[0], roofH(g, p), p[1]], n, [along, fromEave], style);
+      return roofs.vertex([p[0], roofH(g, p), p[1]], n, [along, fromEave], style, grade);
     });
     const tris = earcut(half.flat(), undefined, 2);
     for (let t = 0; t < tris.length; t += 3) roofs.triUp(ids[tris[t]!]!, ids[tris[t + 1]!]!, ids[tris[t + 2]!]!);
@@ -85,7 +87,7 @@ function emitSlopes(g: Gable, outer: XZ[], roofs: MeshBuilder, style: number): v
 }
 
 /** Wall extension between the eave line and the roof above edge p->q; wound like the wall quads below it. */
-function emitGableWall(g: Gable, p: XZ, q: XZ, n: V3, u: number, len: number, baseY: number, walls: MeshBuilder, style: number): void {
+function emitGableWall(g: Gable, p: XZ, q: XZ, n: V3, u: number, len: number, baseY: number, walls: MeshBuilder, style: number, grade: number): void {
   const pts: { p: XZ; y: number; u: number }[] = [{ p, y: g.top, u }];
   const hp = roofH(g, p), hq = roofH(g, q);
   if (hp - g.top > 1e-6) pts.push({ p, y: hp, u });
@@ -94,15 +96,20 @@ function emitGableWall(g: Gable, p: XZ, q: XZ, n: V3, u: number, len: number, ba
   if (hq - g.top > 1e-6) pts.push({ p: q, y: hq, u: u + len });
   pts.push({ p: q, y: g.top, u: u + len });
   if (pts.length < 3) return;
-  const ids = pts.map((v) => walls.vertex([v.p[0], v.y, v.p[1]], n, [v.u, v.y - baseY], style));
+  const ids = pts.map((v) => walls.vertex([v.p[0], v.y, v.p[1]], n, [v.u, v.y - baseY], style, grade));
   for (let i = 1; i + 1 < ids.length; i++) walls.tri(ids[0]!, ids[i]!, ids[i + 1]!);
 }
 
-export function buildingHeight(tags: Record<string, string | boolean>, ov: { levels?: number; height?: number } | undefined, zoneLevels: number): number {
+/**
+ * Height in metres: override height, then the `height` tag (unless an override states storeys), then storeys
+ * (override, `building:levels`, `levelsGuess` from the footprint merge, tile or zone default, in that order).
+ * Pass `guess` undefined when the tile curates `defaultLevels`: that value then wins over the merge's guess.
+ */
+export function buildingHeight(tags: Record<string, string | boolean>, ov: { levels?: number; height?: number } | undefined, zoneLevels: number, guess?: number): number {
   if (ov?.height) return ov.height;
   const h = parseFloat(String(tags.height ?? ''));
   if (ov?.levels === undefined && Number.isFinite(h) && h > 0) return h;
-  const levels = ov?.levels ?? (parseInt(String(tags['building:levels'] ?? ''), 10) || zoneLevels);
+  const levels = ov?.levels ?? (parseInt(String(tags['building:levels'] ?? ''), 10) || guess || zoneLevels);
   return levels * styles.levelHeightM + styles.parapetM;
 }
 
@@ -117,6 +124,7 @@ export function extrudeBuilding(b: BuildingInput, walls: MeshBuilder, roofs: Mes
   const rings = b.rings.map((r, i) => orient(r, i === 0)).filter((r) => r.length >= 3);
   if (!rings.length) return;
   const top = b.baseY + b.height;
+  const grade = b.grade ?? 0;
   const g = b.roof === 'pitched' ? gable(minAreaOBB(rings[0]!), top) : undefined;
   for (const ring of rings) {
     let u = 0;
@@ -125,21 +133,21 @@ export function extrudeBuilding(b: BuildingInput, walls: MeshBuilder, roofs: Mes
       const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz);
       if (len < 1e-6) continue;
       const n: V3 = [dz / len, 0, -dx / len];
-      const b0 = walls.vertex([p[0], b.baseY, p[1]], n, [u, 0], b.style);
-      const t0 = walls.vertex([p[0], top, p[1]], n, [u, b.height], b.style);
-      const t1 = walls.vertex([q[0], top, q[1]], n, [u + len, b.height], b.style);
-      const b1 = walls.vertex([q[0], b.baseY, q[1]], n, [u + len, 0], b.style);
+      const b0 = walls.vertex([p[0], b.baseY, p[1]], n, [u, 0], b.style, grade);
+      const t0 = walls.vertex([p[0], top, p[1]], n, [u, b.height], b.style, grade);
+      const t1 = walls.vertex([q[0], top, q[1]], n, [u + len, b.height], b.style, grade);
+      const b1 = walls.vertex([q[0], b.baseY, q[1]], n, [u + len, 0], b.style, grade);
       walls.tri(b0, t0, t1); walls.tri(b0, t1, b1);
-      if (g && ring === rings[0]) emitGableWall(g, p, q, n, u, len, b.baseY, walls, b.style);
+      if (g && ring === rings[0]) emitGableWall(g, p, q, n, u, len, b.baseY, walls, b.style, grade);
       u += len;
     }
   }
-  if (g) { emitSlopes(g, rings[0]!, roofs, b.roofStyle ?? TILE_ROOF_STYLE); return; }
+  if (g) { emitSlopes(g, rings[0]!, roofs, b.roofStyle ?? TILE_ROOF_STYLE, grade); return; }
   const flat: number[] = []; const holes: number[] = [];
   for (let i = 0; i < rings.length; i++) { if (i > 0) holes.push(flat.length / 2); for (const [x, z] of rings[i]!) flat.push(x, z); }
   const tris = earcut(flat, holes.length ? holes : undefined, 2);
   for (let t = 0; t < tris.length; t += 3) {
     const P = (k: number): V3 => [flat[tris[t + k]! * 2]!, top, flat[tris[t + k]! * 2 + 1]!];
-    roofs.pushTriUp(P(0), P(1), P(2), b.style);
+    roofs.pushTriUp(P(0), P(1), P(2), b.style, grade);
   }
 }
