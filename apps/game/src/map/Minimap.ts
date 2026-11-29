@@ -1,4 +1,6 @@
 import type { NavGraph } from '../traffic/NavGraph.ts';
+import { arrowPath, cardSheet, cutPiece, diamondPath, fibreFringe, markerPath, palette, pathOf, type MapPalette, type Tone } from '../ui/mapPaper.ts';
+import { tornRing } from '../ui/paperEdge.ts';
 import { edgeStyle, type EdgeStyle } from './edgeStyle.ts';
 import { MINIMAP_CSS_PX, MINIMAP_PX, MINIMAP_RADIUS_M, minimapView, worldToMap, type MapView, type XZ } from './projection.ts';
 
@@ -10,47 +12,52 @@ export interface MinimapState {
   traffic: Iterable<XZ>;
   markers: Iterable<XZ>;
   waypoint?: XZ;
+  /** The light the card is in (the HUD's tone); day when omitted. */
+  tone?: Tone;
 }
 
-export const MARIGOLD = '#f2a81d';
-export const SAFFRON = '#e07a1f';
-const BG = 'rgba(27,29,34,0.82)';
-const OUTLINE = '#111214';
+export const MARIGOLD = '#E8902B';
+export const SAFFRON = '#B0533A';
 const R = MINIMAP_PX / 2;
+/** The cut card, and the torn print edge inside it (backing px). */
+const CARD_R = R - 3;
+const PRINT_R = R - 26;
 /** Edges with both ends further than this from the player (per axis) are skipped. */
 const CULL_M = MINIMAP_RADIUS_M * 1.5;
 
-/** Player triangle (pointing up) centred on the origin. */
-export function drawPlayer(ctx: CanvasRenderingContext2D, px: number, py: number, headingDeg: number, size: number): void {
-  ctx.save();
-  ctx.translate(px, py);
-  ctx.rotate((headingDeg * Math.PI) / 180);
-  ctx.beginPath();
-  ctx.moveTo(0, -size); ctx.lineTo(size * 0.7, size * 0.75); ctx.lineTo(0, size * 0.4); ctx.lineTo(-size * 0.7, size * 0.75); ctx.closePath();
-  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = Math.max(1.5, size * 0.18);
-  ctx.fill(); ctx.stroke();
-  ctx.restore();
+const pathBuf = { player: undefined as Path2D | undefined, marker: undefined as Path2D | undefined, diamond: undefined as Path2D | undefined };
+const arrow = () => (pathBuf.player ??= arrowPath());
+const dot = () => (pathBuf.marker ??= markerPath());
+const diamond = () => (pathBuf.diamond ??= diamondPath());
+
+/** The player's arrow (pointing up when headingDeg is 0), cut from brick card with its cut edge and a short shadow. */
+export function drawPlayer(ctx: CanvasRenderingContext2D, px: number, py: number, headingDeg: number, size: number, pal: MapPalette = palette('day')): void {
+  cutPiece(ctx, arrow(), px, py, (headingDeg * Math.PI) / 180, size, pal.brick, { pal, lit: Math.max(1, size * 0.1), line: Math.max(1.4, size * 0.12), shadow: Math.max(1.5, size * 0.14) });
 }
 
-export function drawDiamond(ctx: CanvasRenderingContext2D, px: number, py: number, size: number, fill: string): void {
-  ctx.beginPath();
-  ctx.moveTo(px, py - size); ctx.lineTo(px + size, py); ctx.lineTo(px, py + size); ctx.lineTo(px - size, py); ctx.closePath();
-  ctx.fillStyle = fill; ctx.strokeStyle = OUTLINE; ctx.lineWidth = Math.max(1.5, size * 0.25);
-  ctx.fill(); ctx.stroke();
+export function drawDiamond(ctx: CanvasRenderingContext2D, px: number, py: number, size: number, pal: MapPalette = palette('day')): void {
+  cutPiece(ctx, diamond(), px, py, 0, size, pal.brickDeep, { pal, lit: Math.max(1, size * 0.1), line: Math.max(1.4, size * 0.14), shadow: Math.max(1.5, size * 0.16) });
 }
 
-export function drawMarker(ctx: CanvasRenderingContext2D, px: number, py: number, radius: number): void {
-  ctx.beginPath();
-  ctx.arc(px, py, radius, 0, Math.PI * 2);
-  ctx.fillStyle = MARIGOLD; ctx.strokeStyle = OUTLINE; ctx.lineWidth = Math.max(1.5, radius * 0.35);
-  ctx.fill(); ctx.stroke();
+/** A mission marker: a marigold disc with a dark punched centre. */
+export function drawMarker(ctx: CanvasRenderingContext2D, px: number, py: number, radius: number, pal: MapPalette = palette('day')): void {
+  cutPiece(ctx, dot(), px, py, 0, radius, pal.marigold, { pal, lit: Math.max(1, radius * 0.14), line: Math.max(1.4, radius * 0.16), shadow: Math.max(1.5, radius * 0.2) });
+  ctx.beginPath(); ctx.arc(px, py, radius * 0.3, 0, Math.PI * 2); ctx.fillStyle = `${pal.ink}cc`; ctx.fill();
 }
 
-/** Round, north-up minimap centred on the player, drawn on a 2D canvas fixed to the bottom-left corner. */
+interface Layers { bg: HTMLCanvasElement; fg: HTMLCanvasElement }
+
+/**
+ * Round, north-up minimap centred on the player: a cut card with the map printed on it inside a torn edge (a pale
+ * fibrous fringe where the print ends), the player as a cut-paper arrow, mission markers as marigold discs, the
+ * waypoint as a brick diamond and a small tab for north. Drawn on a 2D canvas fixed to the bottom-left corner.
+ */
 export class Minimap {
   readonly canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private batches = new Map<EdgeStyle, number[]>();
+  private layers = new Map<Tone, Layers>();
+  private printPath: Path2D | undefined;
 
   constructor(parent: HTMLElement) {
     this.canvas = document.createElement('canvas');
@@ -61,35 +68,78 @@ export class Minimap {
     this.ctx = this.canvas.getContext('2d')!;
   }
 
+  /** The static paper: the card with its torn print (bg, under the map) and its cut edge and north tab (fg, over it). */
+  private layersFor(tone: Tone): Layers {
+    let l = this.layers.get(tone);
+    if (l) return l;
+    const pal = palette(tone);
+    const mk = () => { const c = document.createElement('canvas'); c.width = MINIMAP_PX; c.height = MINIMAP_PX; return c; };
+    const bg = mk(); const fg = mk();
+    const cardPts = tornRing(11, R, R, CARD_R, { amp: 0.006, fibre: 0.002, step: 4 });
+    const printPts = tornRing(23, R, R, PRINT_R, { amp: 0.022, fibre: 0.02, step: 2.5 });
+    const card = pathOf(cardPts);
+    this.printPath = pathOf(printPts);
+
+    const g = bg.getContext('2d')!;
+    g.save(); g.clip(card);
+    g.drawImage(cardSheet(pal.card, 3), 0, 0, MINIMAP_PX, MINIMAP_PX);
+    g.restore();
+    fibreFringe(g, printPts, [R, R], pal, 7, 5);
+    g.save(); g.clip(this.printPath);
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = pal.print; g.fillRect(0, 0, MINIMAP_PX, MINIMAP_PX);
+    g.restore();
+
+    const f = fg.getContext('2d')!;
+    // the print's own edge: a faint ink bleed just inside the tear
+    f.save(); f.clip(this.printPath); f.lineJoin = 'round'; f.strokeStyle = `${pal.timber}40`; f.lineWidth = 3; f.stroke(this.printPath); f.restore();
+    // the cut edge: a pale lip on the upper-left only, a thin dark line all round
+    const lip = mk(); const lg = lip.getContext('2d')!;
+    lg.save(); lg.clip(card); lg.strokeStyle = pal.lip; lg.lineWidth = 7; lg.lineJoin = 'round'; lg.stroke(card); lg.restore();
+    lg.globalCompositeOperation = 'destination-in';
+    const grad = lg.createLinearGradient(0, 0, MINIMAP_PX, MINIMAP_PX);
+    grad.addColorStop(0, 'rgba(0,0,0,.95)'); grad.addColorStop(0.45, 'rgba(0,0,0,.6)'); grad.addColorStop(0.62, 'rgba(0,0,0,0)');
+    lg.fillStyle = grad; lg.fillRect(0, 0, MINIMAP_PX, MINIMAP_PX);
+    f.drawImage(lip, 0, 0);
+    f.lineJoin = 'round'; f.strokeStyle = `${pal.cut}d9`; f.lineWidth = 2.6; f.stroke(card);
+    // the north tab: a small brick tab glued to the card's top edge
+    const tab = new Path2D(); tab.roundRect(-17, -11, 34, 22, 4);
+    cutPiece(f, tab, R, 17, 0, 1, pal.brickDeep, { pal, lit: 1.4, line: 1.8, shadow: 2.2 });
+    f.font = '700 18px Georgia, "Times New Roman", serif'; f.textAlign = 'center'; f.textBaseline = 'middle';
+    f.fillStyle = pal.lip; f.fillText('N', R, 18);
+
+    l = { bg, fg };
+    this.layers.set(tone, l);
+    return l;
+  }
+
   draw(s: MinimapState): void {
     const ctx = this.ctx;
+    const tone = s.tone ?? 'day';
+    const pal = palette(tone);
+    const { bg, fg } = this.layersFor(tone);
     const v = minimapView(s.x, s.z);
     ctx.clearRect(0, 0, MINIMAP_PX, MINIMAP_PX);
+    ctx.drawImage(bg, 0, 0);
     ctx.save();
-    ctx.beginPath(); ctx.arc(R, R, R - 2, 0, Math.PI * 2); ctx.clip();
-    ctx.fillStyle = BG; ctx.fillRect(0, 0, MINIMAP_PX, MINIMAP_PX);
+    ctx.clip(this.printPath!);
 
     this.drawEdges(v, s);
 
-    ctx.fillStyle = '#7cc4ff'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5;
+    // Traffic: small flag-blue paper dots with a cream rim.
+    ctx.fillStyle = pal.flag; ctx.strokeStyle = `${pal.lip}cc`; ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (const c of s.traffic) {
       const p = worldToMap(v, c.x, c.z);
-      if ((p.px - R) ** 2 + (p.py - R) ** 2 > R * R) continue;
+      if ((p.px - R) ** 2 + (p.py - R) ** 2 > PRINT_R * PRINT_R) continue;
       ctx.moveTo(p.px + 4.5, p.py); ctx.arc(p.px, p.py, 4.5, 0, Math.PI * 2);
     }
     ctx.fill(); ctx.stroke();
 
-    for (const m of s.markers) { const p = this.clampToRim(v, m.x, m.z, 14); drawMarker(ctx, p.px, p.py, 10); }
-    if (s.waypoint) { const p = this.clampToRim(v, s.waypoint.x, s.waypoint.z, 16); drawDiamond(ctx, p.px, p.py, 13, SAFFRON); }
-    drawPlayer(ctx, R, R, s.headingDeg, 20);
+    for (const m of s.markers) { const p = this.clampToRim(v, m.x, m.z, 14); drawMarker(ctx, p.px, p.py, 10, pal); }
+    if (s.waypoint) { const p = this.clampToRim(v, s.waypoint.x, s.waypoint.z, 16); drawDiamond(ctx, p.px, p.py, 13, pal); }
+    drawPlayer(ctx, R, R, s.headingDeg, 25, pal);
     ctx.restore();
-
-    ctx.beginPath(); ctx.arc(R, R, R - 2, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(232,226,214,0.7)'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.beginPath(); ctx.arc(R, 26, 19, 0, Math.PI * 2); ctx.fillStyle = OUTLINE; ctx.fill();
-    ctx.font = 'bold 26px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff'; ctx.fillText('N', R, 27);
+    ctx.drawImage(fg, 0, 0);
   }
 
   private drawEdges(v: MapView, s: MinimapState): void {
@@ -115,15 +165,17 @@ export class Minimap {
       ctx.beginPath();
       for (let i = 0; i < b.length; i += 4) { ctx.moveTo(b[i]!, b[i + 1]!); ctx.lineTo(b[i + 2]!, b[i + 3]!); }
       ctx.setLineDash(st.dash); ctx.strokeStyle = st.color; ctx.lineWidth = st.width;
+      ctx.globalAlpha = st.kind === 'path' ? 0.85 : 0.92;
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     ctx.setLineDash([]);
   }
 
-  /** Map position of a world point, pulled in to the rim (inset px) when it lies outside the round map. */
+  /** Map position of a world point, pulled in to the print edge (inset px) when it lies outside the round map. */
   private clampToRim(v: MapView, x: number, z: number, inset: number): { px: number; py: number } {
     const p = worldToMap(v, x, z);
-    const dx = p.px - R; const dy = p.py - R; const d = Math.hypot(dx, dy); const max = R - inset;
+    const dx = p.px - R; const dy = p.py - R; const d = Math.hypot(dx, dy); const max = PRINT_R - inset;
     return d <= max ? p : { px: R + (dx / d) * max, py: R + (dy / d) * max };
   }
 }
