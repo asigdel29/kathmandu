@@ -23,7 +23,7 @@ export interface PrintApi { fill(color: string): void; [k: string]: unknown }
 export function makeCard(pts: [number, number][], opts?: {
   paint?: ((P: any) => void) | null; paper: PaperTextures; thickness?: number; edgeWidth?: number; edgeColor?: string; ink?: string;
   contact?: { amount: number; height: number; color?: string } | null; pxPerUnit?: number; seed?: number; back?: string | false | ((P: any) => void);
-  rimLight?: [number, number]; folds?: string[]; effects?: number;
+  rimLight?: [number, number]; folds?: string[]; effects?: number; geomPts?: [number, number][] | null; materials?: THREE.Material[] | null;
 }): THREE.Mesh;
 export class FlapSpring { constructor(opts?: { p?: number; size?: number; jitter?: number }); p: number; reset(p?: number): this; set(target: number): void; step(dt: number): number }
 export function hinge(child: THREE.Object3D, opts?: { at?: THREE.Vector3; yaw?: number; open?: number; size?: number; flat?: number; rest?: number; delay?: number; spring?: unknown }): any;
