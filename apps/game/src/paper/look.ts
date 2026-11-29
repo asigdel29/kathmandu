@@ -9,6 +9,7 @@ import { enableSoftShadows, fitShadow, PAPER_LIGHT, PaperPost, paperLights, pape
 import { keyDirection, LENS_DAY, MOODS, moodAt, type Mood, type MoodName } from './moods.ts';
 import { PAGE_LIGHT } from './page/pageMaterial.ts';
 import { PANE_GLOW, PaperMaterials } from './materials.ts';
+import { BuildingPaper } from './buildings/index.ts';
 import { PALETTE, STOCK } from './palette.ts';
 
 /** The only look mode: the realistic path (node materials, TSL post) is gone. */
@@ -30,6 +31,8 @@ export class PaperLook {
   readonly renderer: THREE.WebGLRenderer;
   readonly paper: PaperTextures;
   readonly materials: PaperMaterials;
+  /** The printed buildings: prints, materials and the rise clock. */
+  readonly buildings: BuildingPaper;
   readonly lights: PaperLightRig;
   readonly post: PaperPost;
   /** The lamp-pool multiplier of the current mood blend (StreetLights reads it), 0 by day. */
@@ -54,6 +57,7 @@ export class PaperLook {
     scene.fog = null;
     this.paper = paperTextures(r, { color: STOCK, unitsPerTile: 6 * UNIT });
     this.materials = new PaperMaterials(this.paper);
+    this.buildings = new BuildingPaper(this.paper, r);
     const d = MOODS.day;
     this.lights = paperLights(scene, {
       key: d.key, keyIntensity: d.ki, keyDir: keyDirection(d.az, d.elev), fill: d.fill, fillIntensity: d.fi, fillDir: [0.45, 0.5, 1.0],

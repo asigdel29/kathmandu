@@ -2,21 +2,23 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } from '@ktm/geo';
 import { Nav, PropsFile, TileMeta, type Manifest } from '@ktm/schema';
-import { buildPage, facadeMaterial, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
+import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
 export interface LoadedTile {
   id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[];
+  /** The dressed buildings of a full-detail tile (printed, rising). */
+  built?: BuiltTile;
   /** The printed page (ground, roads, river, contour hills): its meshes are in `group`. */
   page: TilePage;
 }
 
-/** Materials shared by every tile: the interim building paper (see paper/materials.ts) and the paper stock the page prints on. */
-export interface SurfaceMaterials { facade: THREE.Material; paper: PaperTextures }
+/** Shared by every tile: the printed building paper and the paper stock the page prints on. */
+export interface SurfaceMaterials { buildings: BuildingPaper; paper: PaperTextures }
 
-export function createSurfaceMaterials(mats: PaperMaterials): SurfaceMaterials {
-  return { facade: facadeMaterial(mats.paper), paper: mats.paper };
+export function createSurfaceMaterials(mats: PaperMaterials, buildings: BuildingPaper): SurfaceMaterials {
+  return { buildings, paper: mats.paper };
 }
 
 /** Terrain tints (rgb per vertex, row-major N x N) from terrain.glb's COLOR_0; urban where the file has none. */
@@ -75,11 +77,14 @@ export class TileLoader {
     if (lod <= 1) {
       [buildings, roads] = await Promise.all([this.glb(id, 'buildings.glb'), this.glb(id, 'roads.glb')]);
       tile.buildings = [];
+      buildings?.updateMatrixWorld(true);
       buildings?.traverse((m) => {
         if (!(m instanceof THREE.Mesh)) return;
         m.userData.layer = (m.material as THREE.Material).name; // the page reads the roofs for the footprints
-        m.material = this.surfaces.facade; m.castShadow = true; m.receiveShadow = true; tile.buildings!.push(m);
+        tile.buildings!.push(m);
       });
+      // Full-detail tiles get printed, rising buildings; the far ring plain card (no print, no rise).
+      tile.built = await this.surfaces.buildings.dress(tile.buildings, o.x, o.z, lod === 0 ? 0 : 1);
     }
     if (lod === 0) [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', PropsFile), this.json(id, 'nav.json', Nav)]);
     // The page prints the ground, roads, river and markings from the model files' geometry; those files are not drawn as meshes.
