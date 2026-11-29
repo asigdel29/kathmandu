@@ -65,7 +65,7 @@ export interface Puppet {
 /* ------------------------------------------------------------------------------------------------------- */
 
 /** Card thickness, the air between layers, the gap beside a neighbour (metres at the hero's 1.7 m). */
-const T = 0.03, GAP = 0.015, SIDE = 0.012;
+const T = 0.025, GAP = 0.015, SIDE = 0.012;
 const EDGE = 0.02;
 /** Print resolution, pixels per metre. */
 const PX = 210;
@@ -85,16 +85,17 @@ const AIR_ARM = -2.5, AIR_LEG = 0.5;
 
 type Pt = [number, number];
 
-/** Keep the part of a closed outline with lo <= y <= hi (Sutherland-Hodgman against two horizontal lines). */
-function bandY(pts: Pt[], lo: number, hi: number): Pt[] {
+/** Keep the part of a closed outline inside [x0, x1] x [y0, y1] (Sutherland-Hodgman against four lines). */
+function clipRect(pts: Pt[], x0: number, x1: number, y0: number, y1: number): Pt[] {
   let poly = pts;
-  for (const [v, s] of [[lo, 1], [hi, -1]] as const) {
+  const lines: [number, number, number][] = [[0, x0, 1], [0, x1, -1], [1, y0, 1], [1, y1, -1]]; // [axis, value, keep side]
+  for (const [k, v, s] of lines) {
     const out: Pt[] = [];
     poly.forEach((a, i) => {
       const b = poly[(i + 1) % poly.length]!;
-      const ok = (p: Pt) => s * (p[1] - v) >= 0;
+      const ok = (p: Pt) => s * (p[k]! - v) >= 0;
       if (ok(a)) out.push(a);
-      if (ok(a) !== ok(b)) { const t = (v - a[1]) / (b[1] - a[1]); out.push([a[0] + (b[0] - a[0]) * t, v]); }
+      if (ok(a) !== ok(b)) { const t = (v - a[k]!) / (b[k]! - a[k]!); out.push(k === 0 ? [v, a[1] + (b[1] - a[1]) * t] : [a[0] + (b[0] - a[0]) * t, v]); }
     });
     poly = out;
   }
@@ -143,7 +144,8 @@ function buildTemplate(kind: PuppetKind, paper: PaperTextures, bust: boolean): T
   card(torsoF, 'torso', { y: hemY, z: Z_TORSO, back: F.torsoBack(s) as never });
   const torsoS = F.torsoSide(s);
   const torsoSZ = behind(torsoS, Z_TORSO);
-  card(torsoS, 'torso side', { y: hemY, z: torsoSZ, ry: PROFILE });
+  // the torso's side card is kept shallow (a profile standing far behind its front card shows over the shoulders)
+  card(torsoS, 'torso side', { y: hemY, z: torsoSZ, ry: PROFILE, cut: clipRect(torsoS[0], -0.02, 9, -9, 99) });
 
   // the head: a face in front of the coat (hair printed on its back), its profile behind, trimmed to the band between
   // the collar and the headgear's brim so it shares the centre plane with neither the torso's side nor the hat's
@@ -151,9 +153,12 @@ function buildTemplate(kind: PuppetKind, paper: PaperTextures, bust: boolean): T
   card(F.faceFront(s), 'face', { y: HEAD_Y, z: Z_FACE, back: F.headBack(s) as never });
   const headS = F.headSide(s);
   const headSZ = behind(headS, Z_FACE);
-  card(headS, 'head side', { y: HEAD_Y, z: headSZ, ry: PROFILE, cut: bandY(headS[0], TOP_Y + GAP - HEAD_Y, (hat ? HAT_Y - GAP : HEAD_Y + 1) - HEAD_Y) });
+  // a profile card seen from above and in front stands up behind its front card, so its top is kept below the front card's
+  // top and its depth short: no stick rises over the silhouette
+  const headTop = (hat ? HAT_Y - GAP - HEAD_Y - 0.06 : 0.31);
+  card(headS, 'head side', { y: HEAD_Y, z: headSZ, ry: PROFILE, cut: clipRect(headS[0], -0.04, 9, TOP_Y + GAP - HEAD_Y, headTop) });
   if (hat) card(hat, 'headgear', { y: HAT_Y, z: Z_HAT });
-  if (hatS) card(hatS, 'headgear side', { y: HAT_Y, z: behind(hatS, Z_FACE), ry: PROFILE });
+  if (hatS) card(hatS, 'headgear side', { y: HAT_Y, z: behind(hatS, Z_FACE), ry: PROFILE, cut: clipRect(hatS[0], 0, 9, -9, 0.13) });
 
   // arms: a frontal and a profile card each, from shoulder pivots just outside the coat (a swinging arm never sweeps
   // through the body); the profile card behind
@@ -163,7 +168,7 @@ function buildTemplate(kind: PuppetKind, paper: PaperTextures, bust: boolean): T
     upper.add(pivot);
     const front = F.armFront(s, false), prof = F.armFront(s, true);
     card(front, `arm ${i}`, { y: -ARM_LEN, parent: pivot });
-    card(prof, `arm ${i} side`, { y: -ARM_LEN, z: behind(prof, 0), ry: PROFILE, parent: pivot });
+    card(prof, `arm ${i} side`, { y: -ARM_LEN, z: behind(prof, 0), ry: PROFILE, parent: pivot, cut: clipRect(prof[0], -9, 9, -9, ARM_LEN - 0.07) });
     return pivot;
   });
 
@@ -171,8 +176,8 @@ function buildTemplate(kind: PuppetKind, paper: PaperTextures, bust: boolean): T
   const bagF = bust ? null : F.bagFront(s), bagS = bust ? null : F.bagSide(s);
   if (bagF && bagS && s.bag) {
     // hung high enough that the legs' profile cards, swinging up behind the hip, pass under it
-    const bagY = HIP_Y + 0.27;
-    const bagSZ = rear(torsoS, torsoSZ) - GAP - ext(bagS).x1;
+    const bagY = HIP_Y + 0.2;
+    const bagSZ = torsoSZ - 0.02 - GAP - ext(bagS).x1;
     card(bagS, 'bag side', { y: bagY, z: bagSZ, ry: PROFILE });
     card(bagF, 'bag', { y: bagY, z: rear(bagS, bagSZ) - GAP - T / 2 });
   }

@@ -202,9 +202,9 @@ export function legSide(s: FigureSpec): Piece {
     if (b.kind === 'skirt' || b.kind === 'sari') { g.fillStyle = ink(b.trim); D.rect(g, -0.1, 0.16, 0.17, 0.05); }
     if (b.kind === 'suruwal') { g.fillStyle = ink(b.trim); D.rect(g, -0.1, 0.11, 0.17, 0.05); D.rect(g, -0.1, 0.3, 0.17, 0.03); }
     if (b.kind === 'jeans') { g.fillStyle = ink(b.trim); D.rect(g, -0.1, 0.1, 0.17, 0.035); }
-    g.fillStyle = ink(s.shoe); D.poly(g, [[-0.14, 0], [0.17, 0], [0.17, 0.05], [0.09, 0.12], [-0.12, 0.13], [-0.15, 0.07]]);
-    g.fillStyle = ink(shade(s.shoe, 0.25), 'print'); D.rect(g, -0.12, 0.012, 0.28, 0.018);
-  }, 0.34, h, `${s.kind} leg side`);
+    g.fillStyle = ink(s.shoe); D.poly(g, [[-0.1, 0], [0.17, 0], [0.17, 0.05], [0.09, 0.12], [-0.08, 0.13], [-0.11, 0.07]]);
+    g.fillStyle = ink(shade(s.shoe, 0.25), 'print'); D.rect(g, -0.08, 0.012, 0.24, 0.018);
+  }, 0.3, h, `${s.kind} leg side`);
 }
 
 /** An arm from the front: x -0.07..0.07, y 0 (hand) .. 0.54 (shoulder). */
@@ -241,7 +241,7 @@ export function faceFront(s: FigureSpec): Piece {
     g.fillStyle = ink('#E08A6A', 'print'); D.ell(g, -0.12, 0.13, 0.028, 0.02); D.ell(g, 0.12, 0.13, 0.028, 0.02);   // cheeks
     if (s.bindi) { g.fillStyle = ink(PALETTE.brick, 'print'); D.ell(g, 0, 0.275, 0.014, 0.014); }
     if (s.kind === 'kurta') { g.fillStyle = ink('#8E8A80', 'print'); D.rect(g, -0.12, 0.11, 0.24, 0.012, 0.005); }
-  }, 0.4, 0.4, `${s.kind} face`);
+  }, 0.46, 0.42, `${s.kind} face`);
 }
 
 /** The back of the head: hair all over (and the topi's or helmet's own back is a separate card). */
@@ -260,7 +260,7 @@ export function headSide(s: FigureSpec): Piece {
     if (s.head === 'braid') { g.fillStyle = ink(s.hair); D.rect(g, -0.19, 0.0, 0.07, 0.3, 0.03); g.fillStyle = ink(s.headTrim); D.rect(g, -0.19, 0.0, 0.07, 0.035); }
     if (s.head === 'helmet') { g.fillStyle = ink(s.headColor); D.ell(g, -0.01, 0.27, 0.19, 0.13); g.fillStyle = ink(s.headTrim); D.rect(g, -0.19, 0.26, 0.38, 0.03); }
     if (s.moustache) { g.fillStyle = ink('#2A1A12', 'print'); D.rect(g, 0.1, 0.11, 0.07, 0.02, 0.008); }
-  }, 0.4, 0.4, `${s.kind} head side`);
+  }, 0.54, 0.42, `${s.kind} head side`);
 }
 
 /** The topi (or cap) from the front: x -0.21..0.21, y 0 .. 0.22. A dhaka: marigold crown, brick and cream diamonds, a dark band. */
@@ -268,7 +268,7 @@ export function hatFront(s: FigureSpec): Piece | null {
   if (s.head !== 'topi' && s.head !== 'helmet') return null;
   if (s.head === 'helmet') {
     return piece((g, ink) => {
-      g.fillStyle = ink(s.headColor); D.ell(g, 0, 0.02, 0.21, 0.17);
+      g.fillStyle = ink(s.headColor); D.poly(g, Array.from({ length: 25 }, (_, i) => [Math.cos(Math.PI * i / 24) * 0.21, Math.sin(Math.PI * i / 24) * 0.19] as Pt));
       g.fillStyle = ink(s.headTrim); D.rect(g, -0.04, 0, 0.08, 0.19); D.rect(g, -0.21, 0.0, 0.42, 0.05);
       g.fillStyle = ink('#6B5A4C', 'print'); D.rect(g, -0.15, 0.1, 0.3, 0.05, 0.02);
     }, 0.42, 0.22, `${s.kind} helmet`);

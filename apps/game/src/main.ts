@@ -221,9 +221,11 @@ async function main(): Promise<void> {
     player.setActive(true);
     follow.setMode('foot', v.yaw);
   };
+  let startCar: Vehicle | null = null;
   if (startVehicle) {
     const v = new Vehicle(scene, physics, startVehicle, tunings.vehicles[startVehicle], new THREE.Vector3(start.x, groundY(start.x, start.z), start.z), yawTowards(start, lookAt), look.paper);
     vehicles.push(v);
+    startCar = v;
     enter(v);
   }
 
@@ -406,6 +408,8 @@ async function main(): Promise<void> {
   // ---- the capture hook (window.__papercraft): restart(); step(T) on a fixed clock -------------------------------
   const restart = () => {
     simTime = 0; acc = 0; held = null;
+    // a run that starts in a vehicle starts in it again: the driver sits back down once the world is reset
+    const reseat = driving !== null && driving === startCar;
     if (driving) exit(driving);
     player.teleport(startPos.x, startPos.y, startPos.z);
     player.heading = startHeading;
@@ -416,6 +420,7 @@ async function main(): Promise<void> {
     // every building lies flat again and the rise starts over from the clock's zero, nearest the start first
     look.buildings.rise.reset();
     streamer.rearm(startPos);
+    if (reseat && startCar) enter(startCar);
   };
   const stepFixed = (sec: number, fps = 60) => {
     auto = false;

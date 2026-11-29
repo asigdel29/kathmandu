@@ -65,7 +65,9 @@ describe('vehicle layouts (metres, ground frame)', () => {
   it('closes the passenger box or cabin behind the driver, never in front of the seat', () => {
     for (const type of CARS) {
       const L = layout(type);
-      for (const p of L.prisms.filter((q) => q.roof === 'flat')) expect(p.z1, `${type}.${p.name}`).toBeLessThanOrEqual(L.seat.z);
+      for (const p of L.prisms.filter((q) => q.roof === 'flat' && q.kind !== 'hood')) expect(p.z1, `${type}.${p.name}`).toBeLessThanOrEqual(L.seat.z);
+      // a bonnet is the one closed part ahead of the dashboard, never over the driver
+      for (const p of L.prisms.filter((q) => q.kind === 'hood')) expect(p.z0, `${type}.${p.name}`).toBeGreaterThan(L.dash!.z);
     }
     // bus and truck are the exceptions the brief names: the bus box is behind the cab, the truck has no closed box
     expect(layout('truck').prisms.some((p) => p.roof === 'flat')).toBe(false);

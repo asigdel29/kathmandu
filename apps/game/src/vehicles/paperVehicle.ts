@@ -121,11 +121,20 @@ function wallPaint(spec: VehicleSpec, p: Prism, wall: number): Paint {
   };
 }
 
-function roofPaint(spec: VehicleSpec): Paint {
+function roofPaint(spec: VehicleSpec, p: Prism): Paint {
   return (P: Print) => {
     const b = P.box;
+    const w = b.x1 - b.x0, d = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
     P.fill(spec.roof);
+    // an inset lid panel in the body colour, then ribs across it in the livery colour (one a half metre apart),
+    // a row of gilt rivets along the rim, and a vent hatch on the long lids
     P.layer(rect(b.x0 + 0.08, b.y0 + 0.08, b.x1 - 0.08, b.y1 - 0.08), spec.body, { rim: 0.3, depth: 0.5 });
+    const n = Math.max(2, Math.round(d / 0.55));
+    P.layer((g) => { for (let i = 0; i < n; i++) { const y = b.y0 + 0.2 + ((i + 0.5) * (d - 0.4)) / n; g.fillRect(b.x0 + 0.18, y - 0.05, w - 0.36, 0.1); } }, spec.trim, { depth: 0.4 });
+    P.layer((g) => { for (let x = b.x0 + 0.17; x < b.x1 - 0.1; x += 0.22) for (const y of [b.y0 + 0.125, b.y1 - 0.125]) { g.beginPath(); g.arc(x, y, 0.028, 0, Math.PI * 2); g.fill(); } }, spec.gilt, { depth: 0.4 });
+    if (d > 1.0 && w > 0.9) P.layer(rect(cx - 0.24, cy - 0.2, cx + 0.24, cy + 0.2), spec.ink, { rim: 0.2, depth: 0.5 });
+    if (d > 1.0 && w > 0.9) P.layer(rect(cx - 0.17, cy - 0.13, cx + 0.17, cy + 0.13), spec.accent, { depth: 0.3 });
+    void p;
     P.felt(0.25);
   };
 }
@@ -133,9 +142,11 @@ function roofPaint(spec: VehicleSpec): Paint {
 function floorPaint(spec: VehicleSpec): Paint {
   return (P: Print) => {
     const b = P.box;
+    const w = b.x1 - b.x0, cx = (b.x0 + b.x1) / 2;
+    // timber boards laid lengthwise in two tones, and (in the cabs) a runner of the accent colour down the middle
     P.fill('#5A3A28');
-    P.layer(rect(b.x0 + 0.05, b.y0 + 0.05, b.x1 - 0.05, b.y1 - 0.05), '#8F7259', { rim: 0.2, depth: 0.4 });
-    P.layer(rect(b.x0 + 0.1, b.y0 + 0.1, b.x1 - 0.1, b.y1 - 0.1), spec.accent, { depth: 0.3 });
+    P.layer((g) => { const n = Math.max(3, Math.round(w / 0.16)); for (let i = 0; i < n; i += 2) g.fillRect(b.x0 + 0.03 + i * (w - 0.06) / n, b.y0 + 0.03, (w - 0.06) / n - 0.02, b.y1 - b.y0 - 0.06); }, '#8F7259', { depth: 0.4 });
+    if (spec.type !== 'truck' && w > 0.6) P.layer(rect(cx - 0.15, b.y0 + 0.12, cx + 0.15, b.y1 - 0.12), spec.accent, { rim: 0.2, depth: 0.3 });
     P.felt(0.2);
   };
 }
@@ -220,7 +231,7 @@ function buildBody(L: VehicleLayout, spec: VehicleSpec, paper: PaperTextures, bo
     const walls = [0, 1, 2, 3].map((i) => wallPaint(spec, p, i));
     const g = prismFold(fp, {
       h: p.top - p.base, roof: p.roof, roofH: 0, paper, thickness: THICK, edgeWidth: EDGE,
-      paints: { wall: walls, roof: roofPaint(spec) }, print: { pxPerUnit: PX }, center: true, seed: 11 + body.children.length * 7,
+      paints: { wall: walls, roof: roofPaint(spec, p) }, print: { pxPerUnit: PX }, center: true, seed: 11 + body.children.length * 7,
     });
     g.position.set((p.x0 + p.x1) / 2, p.base, (p.z0 + p.z1) / 2);
     body.add(g);

@@ -16,7 +16,7 @@ export interface Prism extends Box2 {
   name: string;
   base: number; top: number;
   roof: 'none' | 'flat';
-  kind: 'tub' | 'cabin' | 'box' | 'bed' | 'cab' | 'tank';
+  kind: 'tub' | 'cabin' | 'box' | 'bed' | 'cab' | 'tank' | 'hood';
 }
 export interface VisualWheel { x: number; z: number; steer: boolean; ray: number }
 /** A lamp pane on a prism's front (head) or back (tail) wall: `s` = offset from the wall's centre line, `y` = height. */
@@ -55,7 +55,7 @@ const FLOOR_LIFT = 0.06;
 
 /** Seat points (m), the ground-frame floor point under the hips. Kept in step with the layouts below. */
 const SEATS: Record<VehicleType, Seat> = {
-  taxi: { x: -0.3, y: CAR_DECK + FLOOR_LIFT, z: -0.1 },
+  taxi: { x: -0.3, y: CAR_DECK + FLOOR_LIFT, z: 0.3 },
   micro: { x: -0.4, y: CAR_DECK + FLOOR_LIFT, z: 0.85 },
   tempo: { x: -0.2, y: 0.26 + FLOOR_LIFT, z: 0.35 },
   bus: { x: -0.6, y: 0.6 + FLOOR_LIFT, z: 3.7 },
@@ -81,24 +81,27 @@ export function vehicleLayout(type: VehicleType, t: VehicleTuning): VehicleLayou
       return {
         ...base, deck: CAR_DECK, floorY: SEATS.taxi.y, seat: seatPoint('taxi'), seatNode: { x: 0, y: 0, z: 0 },
         prisms: [
-          { name: 'tub', kind: 'tub', x0: -0.6, x1: 0.6, z0: -0.73, z1: 1.9, base: CAR_DECK, top: 0.98, roof: 'none' },
+          { name: 'tub', kind: 'tub', x0: -0.6, x1: 0.6, z0: -0.73, z1: 1.35, base: CAR_DECK, top: 0.98, roof: 'none' },
           { name: 'cabin', kind: 'cabin', x0: -0.6, x1: 0.6, z0: -2.0, z1: -0.77, base: CAR_DECK, top: 1.0, roof: 'flat' },
+          // the closed bonnet ahead of the dashboard
+          { name: 'hood', kind: 'hood', x0: -0.6, x1: 0.6, z0: 1.4, z1: 1.9, base: CAR_DECK, top: 0.8, roof: 'flat' },
         ],
-        floors: [{ x0: -0.55, x1: 0.55, z0: -0.7, z1: 1.85 }],
-        dash: { x0: -0.55, x1: 0.55, y0: SEATS.taxi.y + 0.05, y1: SEATS.taxi.y + 0.35, z: 1.55 },
-        wheels: visual(), head: [{ prism: 'tub', s: 0.5, y: 0.55 }, { prism: 'tub', s: -0.5, y: 0.55 }],
+        floors: [{ x0: -0.55, x1: 0.55, z0: -0.7, z1: 1.3 }],
+        dash: { x0: -0.55, x1: 0.55, y0: SEATS.taxi.y + 0.05, y1: SEATS.taxi.y + 0.35, z: 1.3 },
+        wheels: visual(), head: [{ prism: 'hood', s: 0.5, y: 0.5 }, { prism: 'hood', s: -0.5, y: 0.5 }],
         tail: [{ prism: 'cabin', s: 0.45, y: 0.6 }, { prism: 'cabin', s: -0.45, y: 0.6 }],
       };
     case 'micro':
       return {
         ...base, deck: CAR_DECK, floorY: SEATS.micro.y, seat: seatPoint('micro'), seatNode: { x: 0, y: 0, z: 0 },
         prisms: [
-          { name: 'tub', kind: 'tub', x0: -0.6, x1: 0.6, z0: 0.44, z1: 2.3, base: CAR_DECK, top: 0.98, roof: 'none' },
+          { name: 'tub', kind: 'tub', x0: -0.6, x1: 0.6, z0: 0.44, z1: 2.0, base: CAR_DECK, top: 0.98, roof: 'none' },
           { name: 'box', kind: 'box', x0: -0.6, x1: 0.6, z0: -2.3, z1: 0.4, base: CAR_DECK, top: 1.42, roof: 'flat' },
+          { name: 'hood', kind: 'hood', x0: -0.6, x1: 0.6, z0: 2.05, z1: 2.3, base: CAR_DECK, top: 0.8, roof: 'flat' },
         ],
-        floors: [{ x0: -0.55, x1: 0.55, z0: 0.5, z1: 2.22 }],
-        dash: { x0: -0.55, x1: 0.55, y0: SEATS.micro.y + 0.05, y1: SEATS.micro.y + 0.35, z: 2.0 },
-        wheels: visual(), head: [{ prism: 'tub', s: 0.5, y: 0.55 }, { prism: 'tub', s: -0.5, y: 0.55 }],
+        floors: [{ x0: -0.55, x1: 0.55, z0: 0.5, z1: 1.95 }],
+        dash: { x0: -0.55, x1: 0.55, y0: SEATS.micro.y + 0.05, y1: SEATS.micro.y + 0.35, z: 1.95 },
+        wheels: visual(), head: [{ prism: 'hood', s: 0.5, y: 0.5 }, { prism: 'hood', s: -0.5, y: 0.5 }],
         tail: [{ prism: 'box', s: 0.45, y: 0.8 }, { prism: 'box', s: -0.45, y: 0.8 }],
       };
     case 'tempo': {
