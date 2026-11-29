@@ -32,7 +32,7 @@ const SHRINE_BODY: [string, string][] = [[INK.brick, INK.brickDeep], [INK.plaste
 
 function layerCanvas(paper: BuildCtx['paper'], seed: number, paint: Paint): HTMLCanvasElement {
   const box: Pt[] = [[-SHRINE_W / 2, -SHRINE_H / 2], [SHRINE_W / 2, -SHRINE_H / 2], [SHRINE_W / 2, SHRINE_H / 2], [-SHRINE_W / 2, SHRINE_H / 2]];
-  return printCard(box, { pxPerUnit: 110, sheet: paper.sheet, seed, paint, effects: 1, bleed: '#d9c8a8' }).canvas;
+  return printCard(box, { pxPerUnit: 110, sheet: paper.sheet, seed, paint, effects: 1, bleed: '#d9c8a8' }).canvas as HTMLCanvasElement;
 }
 
 const shrine: Builder = {

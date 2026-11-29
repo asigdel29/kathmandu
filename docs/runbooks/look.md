@@ -23,7 +23,7 @@ uv run --with playwright python -m playwright install chromium
 | `step(sec, fps = 60)` | stops the live loop and advances the game on the fixed clock, then renders |
 | `resume()` | back to the live loop |
 | `cards()` | standing pieces whose origin is in frame (meshes and prop instances) |
-| `clips()` | the hero's card pairs that cut into each other (empty until the hero is a paper model) |
+| `clips()` | the hero's card pairs that cut into each other: idle, two stride cycles, the jump and seated (empty is the rule) |
 | `walkPath(points)` | walks the hero through waypoints on the fixed clock (`walk=` shots) |
 | `look(x, z, dist?, y?)` | holds the camera on a point until `restart()` |
 
@@ -79,3 +79,23 @@ frame at 100 % and at a 3x crop against the spec's BANNED line (`docs/contracts.
 - Lens defaults (`LENS_DAY`): focus band, blur, edge line, contact occlusion, grade, haze.
 - Camera: `apps/game/src/camera/FollowCamera.ts` (FOV, pitch range, distance, spring lag).
 - Material check: `?test` (`apps/game/src/paper/testCard.ts`) under the day light; fix the material there first.
+
+## Buildings (printed facades and the rise)
+
+`apps/game/src/paper/buildings/`. Each tile's `buildings.glb` is two merged meshes (walls, roofs). At load the buildings
+are recovered by welding vertices and taking connected components (`groups.ts`), and every vertex gets two attributes
+(`bake.ts`): `_bld` = print variant, eave height, rise start, fold start; `_bhg` = base height, seed. The materials
+(`material.ts`) read them: the facade picks its storeys from the building's height (the ground floor band once, the
+storey band repeated, the parapet band under the roof), the roof picks poured slab, corrugated tin or kraft tile.
+
+- Prints (`prints.ts`): 9 styles x 5 variants of facade (8 x 8 m cell, 36 px per metre) and 3 kinds x 5 variants of
+  roof, painted on first use, cached in two texture arrays (`atlas.ts`) so a tile still draws with two meshes. The
+  facade's alpha carries the pane mask; at night 42 % of the panes (chosen per building, column and storey) light up.
+- The rise (`rise.ts`): the kit's flap spring baked into a curve, read in the vertex shader. Each wall quad hinges on its
+  own base edge and falls inward, outer face up; the roof lid closes straight down last. Nearest the hero first, 0.07 s
+  apart; fold is the reverse. The streamer arms a tile when it is added and folds it when it is unloaded; far-ring
+  tiles (lod 1) get plain card and do not rise.
+- Frames: `time=0.12` and `time=0.2` shots show a tile mid-rise (the spring is at its first peak by 0.3 s, so the
+  `midrise` shot at 0.8 s shows only the quiver); `restart()` re-arms every tile on the rise clock's zero.
+- Tests: `prints.test.ts` (value steps, accent colour and pane mask per style and variant), `rise.test.ts` (curve,
+  nearest-first order on a synthetic tile, grouping, the pose of a folding wall).

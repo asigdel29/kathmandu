@@ -1,10 +1,26 @@
 import { z } from 'zod';
+import { PaperRecipe } from './paper.ts';
 
 export const TileIdSchema = z.string().regex(/^x\d{2}_y\d{2}$/, 'tile id like x14_y17');
 export const TileKind = z.enum(['content', 'terrain']);
 export const ZoneId = z.enum(['old-core', 'patan-core', 'bhaktapur-core', 'kirtipur-core', 'commercial', 'suburb', 'hills', 'industrial', 'airport']);
 export const StyleId = z.enum(['newari_brick', 'rcc_plaster_white', 'rcc_plaster_pastel', 'rcc_unfinished', 'commercial_glass', 'tin_shed', 'temple_brick', 'institutional']);
 export const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+
+/**
+ * Provenance grade of a building footprint. The array index is the byte stored per vertex in the
+ * `_GRADE` attribute of `buildings.glb`; never reorder, only append.
+ *  - osm: OpenStreetMap footprint with no measured height, outside the historic cores
+ *  - real: height or storey count known (OpenStreetMap or the second footprint set)
+ *  - core: inside a historic-core zone circle, height unknown
+ *  - tall: measured height over 20 m
+ *  - detected: building outline found in satellite imagery (the third footprint set), height guessed
+ *  - infill: second footprint set only (no OpenStreetMap building there), height unknown
+ */
+export const BUILDING_GRADES = ['osm', 'real', 'core', 'tall', 'detected', 'infill'] as const;
+export const BuildingGrade = z.enum(BUILDING_GRADES);
+export type BuildingGrade = z.infer<typeof BuildingGrade>;
+export const gradeIndex = (g: BuildingGrade): number => BUILDING_GRADES.indexOf(g);
 
 export const TileMeta = z.object({
   id: TileIdSchema,
@@ -18,6 +34,8 @@ export const TileMeta = z.object({
     roadSegments: z.number().int().nonnegative(),
     props: z.number().int().nonnegative(),
     navNodes: z.number().int().nonnegative(),
+    /** Buildings per grade; absent in tiles built before grades existed. */
+    buildingsByGrade: z.partialRecord(BuildingGrade, z.number().int().nonnegative()).optional(),
   }),
   triangles: z.object({ terrain: z.number().int(), buildings: z.number().int(), roads: z.number().int(), water: z.number().int() }),
   bytes: z.record(z.string(), z.number().int()),
@@ -34,9 +52,17 @@ export const Manifest = z.object({
   grid: z.object({ cols: z.number().int(), rows: z.number().int(), xMin: z.number(), zMax: z.number() }),
   tiles: z.record(TileIdSchema, z.object({ hash: Sha256, kind: TileKind, zone: ZoneId, buildings: z.number().int() })),
   heroes: z.record(z.string(), z.object({
-    tile: TileIdSchema, url: z.url(), sha256: Sha256,
+    tile: TileIdSchema,
+    /** The published model of a legacy hero (url and sha256 go together; a paper hero has neither). */
+    url: z.url().optional(), sha256: Sha256.optional(),
     lat: z.number(), lon: z.number(), rotationDeg: z.number().default(0), scale: z.number().positive().default(1),
-  })),
+    /** True for a hero still shipped as a model file (rebuilt as paper by its hero card). */
+    legacy: z.boolean().default(false),
+    /** The paper recipe (world/heroes/<slug>/paper.json) of a hero built from paper. */
+    paper: PaperRecipe.optional(),
+    /** The hero.json footprint ring in the hero's frame, metres [x east, z south] about the anchor (paper heroes only). */
+    footprint: z.array(z.tuple([z.number(), z.number()])).min(3).optional(),
+  }).refine((h) => !!h.paper || (!!h.url && !!h.sha256), { message: 'a hero needs a paper recipe or a published model (url and sha256)' })),
 });
 export type Manifest = z.infer<typeof Manifest>;
 export type ManifestHero = Manifest['heroes'][string];
