@@ -1,0 +1,81 @@
+# Runbook: a landmark (hero) in paper
+
+A hero is a landmark standing on its own site: a stupa, a pagoda, a shikhara, or a square of them. It is built in code
+from a recipe, `world/heroes/<slug>/paper.json`, with the landmark kit in `apps/game/src/paper/landmarks/`. There is no
+model file. A hero that still has a model file is flagged `legacy` in the manifest and stays loadable until its card is
+done. Target look: `docs/paper-spec.md`; method for the look: `docs/runbooks/look.md`.
+
+## 1. Read, then pick the kit
+
+1. Read the card, `docs/paper-spec.md` (STOCK, PALETTE, LIGHT, TYPES) and `docs/contracts.md` section 3.5 (the hero
+   frame: origin at the anchor, +x east, +z south, before `rotationDeg`).
+2. Pick the kit from the landmark's real form; nothing else is needed:
+
+| Landmark | `kit` | Built as |
+|---|---|---|
+| Stupa (Swayambhu, Boudha, Chabahil) | `stupa` | dome of slices, a harmika box with the printed eyes on four faces, a thirteen-step spire as a stepped stack, a printed umbrella, flags |
+| Pagoda (Pashupati, Taleju, Nyatapola) | `pagoda` | stacked prism-fold storeys, one layered-flat roof tier per storey (kraft or gilt), struts and carved-window prints, a printed gilt finial |
+| Shikhara (Krishna Mandir) | `shikhara` | a stepped stack of die-cut layers on a podium, optional arcaded storeys and corner towers |
+| A square or court | `ensemble` | `parts`: any of the above plus `plinth`, `lion` (a card pair), `column`, each placed in the hero frame |
+
+3. Stairs the hero climbs are `plinth` (thin treads on stepped stringers; the schema rejects a rise over 0.2125 m, an
+   eighth of the 1.7 m hero). `plinth.fit: "ground"` lengthens the stair until its foot lands on the terrain.
+4. The ground the landmark stands on is `site`: `terrace` (a flat lid over the anchor with stone walls), `page` (a printed
+   region of paving or ghats, plus an optional `river` polyline), or `none`. Its outline is the footprint in `hero.json`;
+   do not draw a second one.
+
+## 2. Write the recipe
+
+`world/heroes/<slug>/paper.json` (`PaperRecipe` in `packages/schema/src/paper.ts`; every field is documented there):
+
+- `kit`, `params`: sizes in metres at surveyed scale; `scale` is the toy scale (stupas are built nearer and chunkier,
+  0.4-0.5, so the spire stays in frame; squares 0.8).
+- `seed`: every print and every variant derives from it; change it to get another variant, never a hand-edit of a print.
+- `accents`: two palette hexes, each piece carries one against its base (marigold and flag blue by default).
+- `yawDeg`: the temple's own axis against north. `plinth`, `plinthAt`: the stair and where its top tread meets the site.
+
+Prints come from the kit and the palette. Photos and plans are references for motifs, proportions and silhouette only:
+read what a roof, a window or a band is made of, then say it in a few big inks and one ornament. Nothing is traced,
+nothing is pasted in, no image file enters the repository. The spec's BANNED line applies: no legible signboard text, no
+brand names, no gloss.
+
+Keep the photo links in `hero.json.references`, and state in the PR the tier count, roof pitch and stair steps you took
+from them.
+
+## 3. Check
+
+```sh
+bun run pipeline validate --heroes <slug>      # the recipe against the schema, the footprint, the stair rise
+bun run typecheck && bun run test
+WORLD_BASE_URL=http://localhost:5171/world/ bun run pipeline manifest
+```
+
+The manifest carries the recipe and its footprint in the hero frame, `legacy: false`. Run the game with
+`KTM_WORLD_DIR=<repo>/dist bun --cwd apps/game vite --port 5171` and open `?hero=<slug>&t=<time>`.
+
+## 4. The QA frame and the measure gate
+
+One frame per hero at the time of day the card names (12:00 by day, 16:45 dusk for hilltops), 1920x1080, from the capture
+hook on the fixed clock, never a grab of the running loop:
+
+```sh
+uv run --with playwright --with numpy --with pillow python $PAPER_KIT/scripts/capture.py apps/game \
+  "look=<x>,<z>,<dist>" --size 1920x1080 --page "index.html?dev=http://localhost:5171&hero=<slug>&t=12:00"
+uv run --with numpy --with pillow python $PAPER_KIT/scripts/measure.py <frame>.png --profile storybook   # dusk: --profile dusk
+```
+
+`<x>,<z>` is the anchor in world metres (`lonLatToLocal(lon, lat)`); `<dist>` 50-90 puts the landmark in the sharp band
+with its site. Tall landmarks are cut by the top edge unless the top is the point (a stupa spire: nearer, top in frame).
+Look at the frame at 100 % and at a 3x crop. It must show: the landmark as thin printed cards with visible thickness, a
+dark cut edge with a pale lip on the lit side only, a coloured contact shadow under every part, a printed site with a torn
+or stepped edge, no sky or horizon, nothing glossy, the hero reachable on the stair. Fix with the seed, the proportions
+and the kit parameters; if the kit cannot say it, extend the kit in a code card, not in the recipe.
+
+Attach: the frame, the measure table as text, a 3x crop, and a before/after pair of the same view (the previous build
+with the same `look=`). `__papercraft.clips()` must be empty when a hero stands on the stair.
+
+## 5. The PR
+
+Branch from the card, touch `world/heroes/<slug>/**` only, commit `feat(hero <slug>): paper recipe`, label `hero`.
+Body sections as in the worker rules, with the frame and the table under `## Test Evidence`. CI runs
+`pipeline validate --heroes`. Request review from `dot`; the reviewer merges.
