@@ -13,6 +13,12 @@ function disposeGroup(group: THREE.Object3D): void {
   group.removeFromParent();
 }
 
+/** Metres between the smooth surface and the printed step top under (x, z) in a tile (0 where it is not a hill). */
+function stepOffset(tile: LoadedTile, worldX: number, worldZ: number): number {
+  const o = tileOrigin(tile.id);
+  return tile.page.stepOffset(worldX - o.x, worldZ - o.z);
+}
+
 /**
  * Seconds a tile's rise starts after the nearest one: tiles farther from the hero than the one he stands in come in
  * a little later, so the flat-stack order (nearest first) holds across the whole ring and not only inside one tile.
@@ -95,6 +101,7 @@ export class TileStreamer {
 
   private finish(tile: LoadedTile): void {
     if (tile.built) this.buildings?.active.delete(tile.built);
+    tile.page.dispose();
     disposeGroup(tile.group);
   }
 
@@ -114,6 +121,16 @@ export class TileStreamer {
     for (const f of this.folding) this.finish(f.tile);
     this.folding = [];
     for (const tile of this.tiles.values()) this.armTile(tile);
+  }
+
+  /**
+   * How far the printed ground differs from the smooth heightfield at (x, z): the offset that sets a figure's feet on the
+   * step top of a contour hill (physics and walking keep the smooth surface). 0 off the hills and where no tile is loaded.
+   */
+  stepOffsetAt(worldX: number, worldZ: number): number {
+    const c = tileIndexAt(worldX, worldZ);
+    const tile = this.tiles.get(tileId(c.i, c.j));
+    return tile ? stepOffset(tile, worldX, worldZ) : 0;
   }
 
   heightAt(worldX: number, worldZ: number): number | undefined {

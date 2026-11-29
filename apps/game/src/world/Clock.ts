@@ -46,6 +46,11 @@ export class Clock {
     return this.frozen || this.userPaused;
   }
 
+  /** The player paused (P, Esc or the pause button); a frozen clock (`freeze=1`, a debug run) is not a pause the menus show. */
+  get pausedByPlayer(): boolean {
+    return this.userPaused;
+  }
+
   togglePause(): void {
     this.userPaused = !this.userPaused;
   }
