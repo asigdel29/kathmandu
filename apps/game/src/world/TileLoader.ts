@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { tileOrigin, type TileId } from '@ktm/geo';
-import { Nav, PropsFile, TileMeta, type Manifest } from '@ktm/schema';
+import { Nav, Places, PropsFile, TileMeta, Transit, type Manifest } from '@ktm/schema';
 import { groundPaper, PALETTE, printGround, type BuildingPaper, type BuiltTile, type PaperMaterials } from '../paper/index.ts';
 import { createRoadMarkings, roadMaterialFor, type RoadMaterials } from './roadMarkings.ts';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
-export interface LoadedTile { id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[]; /** The dressed buildings of a full-detail tile (printed, rising). */ built?: BuiltTile }
+export interface LoadedTile { id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; /** Optional activity data of a full-detail tile (docs/contracts.md section 14); absent on tiles published without it. */ places?: Places; transit?: Transit; buildings?: THREE.Mesh[]; /** The dressed buildings of a full-detail tile (printed, rising). */ built?: BuiltTile }
 
 /** Building, ground, road and river materials shared by every tile: the interim paper look (see paper/materials.ts). */
 export interface SurfaceMaterials { buildings: BuildingPaper; terrain: THREE.Material; roads: RoadMaterials; water: THREE.Material }
@@ -32,6 +32,14 @@ export class TileLoader {
 
   private url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.hash}/${file}`; }
   private async json<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T> { const r = await fetch(this.url(id, file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); return schema.parse(await r.json()); }
+  /** An optional artifact: undefined when the tile was published without it (404) or the file does not parse; the game goes on. */
+  private async optional<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T | undefined> {
+    try {
+      const r = await fetch(this.url(id, file));
+      if (!r.ok) return undefined;
+      return schema.parse(await r.json());
+    } catch (e) { console.warn(`tile ${id} ${file}:`, e); return undefined; }
+  }
   private async glb(id: TileId, file: string): Promise<THREE.Group | undefined> {
     const r = await fetch(this.url(id, file)); if (r.status === 404) return undefined; if (!r.ok) throw new Error(`${file}: ${r.status}`);
     return (await this.gltf.parseAsync(await r.arrayBuffer(), '')).scene;
@@ -66,6 +74,7 @@ export class TileLoader {
     }
     if (lod === 0) {
       [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', PropsFile), this.json(id, 'nav.json', Nav)]);
+      [tile.places, tile.transit] = await Promise.all([this.optional(id, 'places.json', Places), this.optional(id, 'transit.json', Transit)]);
       // Lane dashes and zebra crossings come from the nav graph, so only the full-detail ring has them.
       group.add(createRoadMarkings(tile.nav, height, this.surfaces.roads));
     }

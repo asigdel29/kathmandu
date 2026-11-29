@@ -88,6 +88,8 @@ export interface ActivityActor {
    */
   pose: 'wave' | 'wait' | 'walk' | 'gone';
   toX?: number; toZ?: number;
+  /** For `walk`: how far along the walk from (x, z) to (toX, toZ) the person is, 0..1 (the logic owns the timing; the world only draws it). */
+  t?: number;
   /** Which of the paper people (FIGURE_KINDS index). */
   variant: number;
 }
@@ -112,6 +114,8 @@ export type ActivityView =
       offer?: { fixed: number };
       /** `seek`: metres to the nearest waving passenger, if any is in range. */
       nearestM?: number;
+      /** No named places are loaded yet, so nobody can ask for a destination. */
+      noPlaces?: boolean;
     }
   | {
       kind: 'momo';
@@ -125,6 +129,7 @@ export type ActivityView =
       tip?: number;
       total: number;
       deliveries: number;
+      noPlaces?: boolean;
     }
   | {
       kind: 'bus';
@@ -148,6 +153,7 @@ export type ActivityView =
       /** Rides in a row rated 4 or more; unlocks nothing. */
       streak: number;
       rides: number;
+      noPlaces?: boolean;
     };
 
 export type { MarkerTarget };

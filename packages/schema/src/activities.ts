@@ -60,3 +60,38 @@ export type TransitRoute = z.infer<typeof TransitRoute>;
 /** `transit.json`: every bus route whose line passes through the tile. */
 export const Transit = z.object({ routes: z.array(TransitRoute) });
 export type Transit = z.infer<typeof Transit>;
+
+/** The taxi meter's tariff and the taxi activity's radii (`apps/game/src/activities/taxi.json`; extra keys such as its sources are allowed). */
+export const Tariff = z.object({
+  currency: z.string(),
+  flagFall: z.number().nonnegative(),
+  stepM: z.number().positive(),
+  perStep: z.number().nonnegative(),
+  waitingPerMin: z.number().nonnegative(),
+  waitingBelowKmh: z.number().nonnegative(),
+  night: z.object({ fromH: z.number().min(0).max(24), toH: z.number().min(0).max(24), surchargePct: z.number().nonnegative() }),
+  haggle: z.object({ fixedMultiplier: z.number().positive(), detourFactor: z.number().positive(), refuseChance: z.number().min(0).max(1) }),
+  passengerRadiusM: z.number().positive(),
+  pickupRadiusM: z.number().positive(),
+  dropoffRadiusM: z.number().positive(),
+}).passthrough();
+export type Tariff = z.infer<typeof Tariff>;
+
+/** The momo delivery's numbers (`apps/game/src/activities/momo.json`). */
+export const MomoConfig = z.object({
+  /** Seconds of simulated time for the heat bar to go from hot to cold. */
+  heatDrainS: z.number().positive(),
+  baseFee: z.number().nonnegative(),
+  maxTip: z.number().nonnegative(),
+  /** Share of the base fee cut when the momo arrive cold. */
+  coldFeePct: z.number().min(0).max(100),
+  pickupRadiusM: z.number().positive(),
+  dropoffRadiusM: z.number().positive(),
+  /** How far the delivery address is from the pasal, m. */
+  orderDistanceM: z.object({ min: z.number().positive(), max: z.number().positive() }),
+  /** How far from the driver the pasal that hands out the order may be, m. */
+  pasalRangeM: z.number().positive(),
+  /** Seconds the "Momo aayo!" banner stays before the next order. */
+  doneS: z.number().nonnegative(),
+}).passthrough();
+export type MomoConfig = z.infer<typeof MomoConfig>;
