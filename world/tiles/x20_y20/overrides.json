@@ -1,0 +1,21 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a942596014": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Shiva Mandir" },
+    "a685980632": { "style": "commercial_glass", "levels": 4, "roof": "flat", "name": "Siddhartha Bank" },
+    "a2235091998": { "style": "institutional", "levels": 2, "roof": "flat", "name": "Kapan Police Station" },
+    "a2186354652": { "style": "commercial_glass", "levels": 3, "roof": "flat", "name": "Kapan Party Palace" },
+    "a790473230": { "style": "commercial_glass", "levels": 3, "roof": "flat", "name": "Milanchowk Party Venue" },
+    "a3050905316": { "style": "rcc_plaster_white", "levels": 12, "roof": "flat", "name": "AK Heights" },
+    "a2186354630": { "style": "rcc_plaster_pastel", "levels": 3, "roof": "flat", "name": "Velvet Restro and Cafe" },
+    "a2183772492": { "style": "rcc_plaster_pastel", "levels": 3, "roof": "flat", "name": "Burger House" },
+    "a1822969410": { "style": "rcc_plaster_pastel", "levels": 3, "roof": "flat", "name": "New Saraswati Dairy and Bakery" },
+    "a1822969436": { "style": "rcc_plaster_white", "levels": 3, "roof": "flat", "name": "Sitaram Pharmacy" },
+    "a403129338": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a440425720": { "style": "institutional", "levels": 4, "roof": "flat" },
+    "a1583924042": { "style": "institutional", "levels": 3, "roof": "flat", "name": "School of International Training" }
+  },
+  "roads": {},
+  "notes": "Tenzing Chowk, Kapan: dense three-storey RCC housing in rows along narrow lanes, schools and two small hospitals, party venues and cafes around the Saraswati Nagar Marg junction, and the 12-storey AK Heights tower beside Mahankal Marg. Seven shrines without footprints are marked with props."
+}
