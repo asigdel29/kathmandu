@@ -35,10 +35,10 @@ export function plinth(steps: number, o: PlinthOptions): Landmark {
   }
 
   // the stringers: two stepped side cards (a stone cheek wall), both facing +x so one is seen from outside, the other from inside
-  const L = steps * run, H = steps * rise, side: Pt[] = [[0, 0], [L, 0]];
+  const L = steps * run, H = steps * rise, SKIRT = 2.5, side: Pt[] = [[0, -SKIRT], [L, -SKIRT]];
   for (let i = steps - 1; i >= 0; i--) side.push([(i + 1) * run, (i + 1) * rise + par], [i * run, (i + 1) * rise + par]);
   const cheek = (sx: number) => {
-    const c = makeCard(side, { ...lo, paint: stoneWall(L, Math.max(rise * 2, H * 0.3), o.accents[1]), seed: o.seed + 500 + sx, pxPerUnit: ppu(L, H, 24), folds: ['bottom', 'right'] });
+    const c = makeCard(side, { ...lo, paint: stoneWall(L, Math.max(rise * 2, H * 0.3), o.accents[1]), seed: o.seed + 500 + sx, pxPerUnit: ppu(L, H + SKIRT, 24), folds: [] });
     c.rotation.y = Math.PI / 2; c.position.set(sx * (w / 2 + t / 2), 0, 0);
     body.add(c);
   };

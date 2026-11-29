@@ -24,6 +24,8 @@ export const PlinthParams = z.object({
   headingDeg: z.number().default(0),
   /** Stone side walls (a parapet along both flanks), m high above the top tread; 0 = open flanks. */
   parapet: z.number().min(0).max(3).default(0),
+  /** `ground`: `at` is the landing where the top tread meets the site, and the stair is as long as the ground below needs (the foot lands on the terrain); `none`: `at` is the foot and `steps` is exact. */
+  fit: z.enum(['none', 'ground']).default('none'),
 }).strict();
 export type PlinthParams = z.infer<typeof PlinthParams>;
 

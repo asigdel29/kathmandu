@@ -78,6 +78,23 @@ function buildPart(part: EnsemblePart | { kit: 'stupa' | 'pagoda' | 'shikhara'; 
   }
 }
 
+/**
+ * A stair that must end on the ground: from the landing `at` (the top tread's far edge, on the site at height `topY`) it runs back
+ * along the direction opposite to its climb until the terrain under its foot is `steps` rises below the top. Returns the step count
+ * and the foot position. Converges in a few rounds on any slope gentler than the stair itself.
+ */
+export function fitStair(p: { steps: number; run: number; rise: number; headingDeg: number }, at: Pt, topY: number, groundAt: (x: number, z: number) => number): { steps: number; foot: Pt } {
+  const b = p.headingDeg * DEG, dx = Math.sin(b), dz = -Math.cos(b);
+  let steps = Math.max(1, p.steps);
+  for (let i = 0; i < 8; i++) {
+    const foot: Pt = [at[0] - dx * steps * p.run, at[1] - dz * steps * p.run];
+    const need = Math.max(1, Math.min(80, Math.round((topY - groundAt(foot[0], foot[1])) / p.rise)));
+    if (need === steps) break;
+    steps = need;
+  }
+  return { steps, foot: [at[0] - dx * steps * p.run, at[1] - dz * steps * p.run] };
+}
+
 export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHero {
   const group = new THREE.Group(); group.name = `paper-hero:${recipe.kit}`;
   const kit: KitContext = { paper: ctx.paper, seed: recipe.seed, accents: recipe.accents, thickness: CARD_THICKNESS_M };
@@ -90,7 +107,9 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
   // the ground it stands on, from the hero's own footprint
   const s = recipe.site;
   if (s.kind !== 'none' && ctx.footprint && ctx.footprint.length >= 3) {
-    const lm = site(ctx.footprint, { ...kit, kind: s.kind, height: s.height, below: s.below, paving: s.paving, river: s.river as Pt[] | undefined, riverHalfWidth: s.riverHalfWidth, heightAt: ctx.heightAt });
+    // a toy-scale landmark stands on a toy-scale ground: the survey outline shrinks about the anchor with it (an ensemble is placed in surveyed metres)
+    const k = recipe.kit === 'ensemble' ? 1 : S, sc = (p: Pt): Pt => [p[0] * k, p[1] * k];
+    const lm = site(ctx.footprint.map(sc), { ...kit, kind: s.kind, height: s.height, below: s.below, paving: s.paving, river: (s.river as Pt[] | undefined)?.map(sc), riverHalfWidth: s.riverHalfWidth === undefined ? undefined : s.riverHalfWidth * k, heightAt: ctx.heightAt });
     if (lm) {
       group.add(lm.group); stats.site = 1; Object.assign(stats, { siteCards: countMeshes(lm.group) });
       if (s.kind === 'terrace') { baseY = s.height; if (lm.heightAt) walk.push(lm.heightAt); }
@@ -113,6 +132,11 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
   if (recipe.kit === 'ensemble') {
     recipe.params.parts.forEach((part, i) => {
       const c = { ...kit, seed: kit.seed + part.seedOffset + i * 977 };
+      if (part.kit === 'plinth' && part.params.fit === 'ground') {
+        const f = fitStair(part.params, part.at, baseY, ctx.heightAt ?? (() => 0));
+        add(plinth(f.steps, { ...c, width: part.params.width, run: part.params.run, rise: part.params.rise, headingDeg: part.params.headingDeg, parapet: part.params.parapet }), f.foot[0], f.foot[1], 0, 1, 0, `plinth${i}`);
+        return;
+      }
       const lm = buildPart(part, c, part.kit === 'plinth' || part.kit === 'lion' || part.kit === 'column' ? 1 : S);
       add(lm, part.at[0], part.at[1], part.yawDeg, part.scale, part.kit === 'plinth' ? 0 : baseY, `${part.kit}${i}`);
     });
@@ -120,9 +144,10 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
     const lm = buildPart(recipe, kit, S);
     add(lm, 0, 0, recipe.yawDeg, 1, baseY);
     if (recipe.plinth) {
-      const pl = plinth(recipe.plinth.steps, { ...kit, seed: kit.seed + 4000, width: recipe.plinth.width, run: recipe.plinth.run, rise: recipe.plinth.rise, headingDeg: recipe.plinth.headingDeg, parapet: recipe.plinth.parapet });
-      const at = recipe.plinthAt ?? [0, 0];
-      add(pl, at[0], at[1], 0, 1, 0, 'stair');
+      const pp = recipe.plinth, at: Pt = recipe.plinthAt ?? [0, 0];
+      const fit = pp.fit === 'ground' ? fitStair(pp, at, baseY, ctx.heightAt ?? (() => 0)) : { steps: pp.steps, foot: at };
+      const pl = plinth(fit.steps, { ...kit, seed: kit.seed + 4000, width: pp.width, run: pp.run, rise: pp.rise, headingDeg: pp.headingDeg, parapet: pp.parapet });
+      add(pl, fit.foot[0], fit.foot[1], 0, 1, 0, 'stair');
     }
   }
 

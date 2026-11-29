@@ -66,6 +66,21 @@ export class HeroLoader {
     return Promise.all(started).then(() => undefined);
   }
 
+  /**
+   * The height (over BASE_ELEVATION_M, as terrain heights are) of the highest paper-hero walk surface at a world point (a terrace lid,
+   * a stair tread), or undefined where none stands: the start of a player may stand on it instead of the terrain under it.
+   */
+  surfaceAt(x: number, z: number): number | undefined {
+    let best: number | undefined;
+    for (const [slug, built] of this.built) {
+      const g = this.placed.get(slug)!, dx = x - g.position.x, dz = z - g.position.z, t = g.rotation.y, c = Math.cos(t), s = Math.sin(t);
+      // world -> hero frame: the inverse of rotation.y = t
+      const v = built.heightAt(dx * c - dz * s, dx * s + dz * c);
+      if (v !== null && (best === undefined || g.position.y + v > best)) best = g.position.y + v;
+    }
+    return best;
+  }
+
   /** The paper hero built for a slug (its stats, height and walk surface), if it was built from a recipe. */
   paper(slug: string): PaperHero | undefined { return this.built.get(slug); }
 

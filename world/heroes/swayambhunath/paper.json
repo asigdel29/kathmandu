@@ -16,6 +16,6 @@
     "lotus": true,
     "flags": 8
   },
-  "plinth": { "steps": 12, "width": 5, "run": 0.9, "rise": 0.17, "headingDeg": 270, "parapet": 0.8 },
-  "plinthAt": [66, 0]
+  "plinth": { "steps": 12, "width": 5, "run": 0.9, "rise": 0.17, "headingDeg": 270, "parapet": 0.8, "fit": "ground" },
+  "plinthAt": [23.5, 4]
 }
