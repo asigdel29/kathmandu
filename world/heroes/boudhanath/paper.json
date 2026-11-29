@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "kit": "stupa",
+  "seed": 5121,
+  "scale": 0.5,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "terrace", "height": 0.5, "below": 4, "riverHalfWidth": 9 },
+  "params": {
+    "radius": 15.4,
+    "domeHeight": 9.6,
+    "harmika": 7.2,
+    "spireSteps": 13,
+    "spireHeight": 7.4,
+    "drumHeight": 2.2,
+    "lotus": false,
+    "flags": 8,
+    "plinth": { "halfWidth": 34, "levels": 3, "rise": 2.2 }
+  }
+}

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { GRID, TILE_SIZE_M, lonLatToLocal, tileId, tileIndexAt } from '@ktm/geo';
-import { Hero, Manifest, TileMeta } from '@ktm/schema';
+import { footprintInHeroFrame, GRID, TILE_SIZE_M, lonLatToLocal, tileId, tileIndexAt } from '@ktm/geo';
+import { Hero, Manifest, PaperRecipe, TileMeta } from '@ktm/schema';
 import { PATHS } from '../paths.ts';
 
 export interface ManifestOptions { tilesDir: string; worldDir: string; baseUrl: string; merge?: Manifest; now?: Date }
@@ -36,8 +36,16 @@ export function buildManifest(o: ManifestOptions): Manifest {
       const p = `${heroDir}/${slug}/hero.json`;
       if (!existsSync(p)) continue;
       const h = Hero.parse(JSON.parse(readFileSync(p, 'utf8')));
+      const paperPath = `${heroDir}/${slug}/paper.json`;
+      if (existsSync(paperPath)) {
+        // a hero built from paper publishes no model: the recipe and its footprint travel in the manifest
+        const parsed = PaperRecipe.safeParse(JSON.parse(readFileSync(paperPath, 'utf8')));
+        if (!parsed.success) throw new Error(`world/heroes/${slug}/paper.json: ${parsed.error.issues.slice(0, 3).map((i) => `${i.path.map(String).join('.')}: ${i.message}`).join('; ')}`);
+        heroes[h.slug] = { tile: heroTile(h), lat: h.lat, lon: h.lon, rotationDeg: h.rotationDeg, scale: h.scale, legacy: false, paper: parsed.data, footprint: footprintInHeroFrame(h.footprint, h, h.rotationDeg) };
+        continue;
+      }
       if (!h.model) continue;
-      heroes[h.slug] = { tile: heroTile(h), url: `${o.baseUrl}heroes/${h.slug}/${h.model.sha256}/model.glb`, sha256: h.model.sha256, lat: h.lat, lon: h.lon, rotationDeg: h.rotationDeg, scale: h.scale };
+      heroes[h.slug] = { tile: heroTile(h), url: `${o.baseUrl}heroes/${h.slug}/${h.model.sha256}/model.glb`, sha256: h.model.sha256, lat: h.lat, lon: h.lon, rotationDeg: h.rotationDeg, scale: h.scale, legacy: true };
     }
   }
   return Manifest.parse({

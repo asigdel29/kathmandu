@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { enableSoftShadows, fitShadow, PAPER_LIGHT, PaperPost, paperLights, paperTextures, type LensOptions, type PaperLightRig, type PaperTextures } from './lib/paperkit-3d.js';
 import { keyDirection, LENS_DAY, MOODS, moodAt, type Mood, type MoodName } from './moods.ts';
+import { PAGE_LIGHT } from './page/pageMaterial.ts';
 import { PANE_GLOW, PaperMaterials } from './materials.ts';
 import { BuildingPaper } from './buildings/index.ts';
 import { PALETTE, STOCK } from './palette.ts';
@@ -119,6 +120,8 @@ export class PaperLook {
     world(d.x, d.y, d.z, k.position).multiplyScalar(SHADOW_DISTANCE_M).add(k.target.position);
     world(0.45, 0.5, 1.0, f.position).multiplyScalar(SHADOW_DISTANCE_M).add(f.target.position);
     fitShadow(this.lights, lookAt);
+    // the page prints its paper layers' shadows and lips towards the same light
+    PAGE_LIGHT.value.set(k.position.x - k.target.position.x, k.position.z - k.target.position.z).normalize();
   }
 
   setSize(w: number, h: number): void {
