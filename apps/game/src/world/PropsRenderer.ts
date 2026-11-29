@@ -15,11 +15,20 @@ const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 /** Props within this distance (m) of the focus rise when their tile arrives or the scene restarts; the rest are simply up. */
 export const RISE_RADIUS_M = 70;
 const SETTLE_S = 1.4;
+/** Props are grouped in cells this wide (m) and instanced only while the cell is within ACTIVE_RADIUS_M of the focus. */
+const CELL_M = 48;
+/** The lens shows ~70 m around the hero; a prop further out is not drawn at all (a whole city of instances would cost every frame). */
+export const ACTIVE_RADIUS_M = 92;
+const ACTIVE_HYSTERESIS_M = 14;
+/** The focus must move this far (m) before the cells are looked at again. */
+const REFRESH_MOVE_M = 5;
 
 /** A growing instanced mesh: capacity doubles when it is full, so a pool costs what it holds. */
 class Pool {
   mesh: THREE.InstancedMesh;
   free: number[] = [];
+  /** Instances in use: a pool with none is not drawn. */
+  live = 0;
   next = 0;
   constructor(private scene: THREE.Scene, private geometry: THREE.BufferGeometry, private material: THREE.Material, readonly name: string, private cast: boolean, private counts: boolean, capacity = 64) {
     this.mesh = this.make(capacity);
@@ -33,6 +42,7 @@ class Pool {
     return m;
   }
   alloc(): number {
+    this.live++; this.mesh.visible = true;
     const i = this.free.pop();
     if (i !== undefined) return i;
     if (this.next >= this.mesh.instanceMatrix.count) {
@@ -47,15 +57,17 @@ class Pool {
     return this.next++;
   }
   set(i: number, m: THREE.Matrix4): void { this.mesh.setMatrixAt(i, m); this.mesh.instanceMatrix.needsUpdate = true; }
-  release(i: number): void { this.mesh.setMatrixAt(i, HIDDEN); this.mesh.instanceMatrix.needsUpdate = true; this.free.push(i); }
+  release(i: number): void { this.mesh.setMatrixAt(i, HIDDEN); this.mesh.instanceMatrix.needsUpdate = true; this.free.push(i); if (--this.live <= 0) this.mesh.visible = false; }
 }
 
 interface Variant { key: string; kind: KindSpec; baked: Baked; settled: Pool; parts?: Pool[] }
 interface Rise { t: number; idx: number[] }
-interface Inst { variant: Variant; idx: number; place: THREE.Matrix4; at: THREE.Vector3; rise?: Rise; phase: number }
-interface TileSlot { insts: Inst[]; origin: { x: number; z: number }; props: readonly Prop[] }
+interface Inst { variant: Variant; /** Slot in the variant's pool; -1 while the prop's cell is out of reach. */ idx: number; place: THREE.Matrix4; at: THREE.Vector3; rise?: Rise; phase: number }
+/** A square of the page (CELL_M wide): its props are instanced only while it is within reach of the focus. */
+interface Cell { x: number; z: number; items: Inst[]; active: boolean }
+interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; props: readonly Prop[] }
 
-export interface PropSite { x: number; y: number; z: number; rotY: number; scale: number }
+export interface PropSite { type: string; x: number; y: number; z: number; rotY: number; scale: number }
 
 const _m = new THREE.Matrix4(), _h = new THREE.Matrix4(), _s = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t1 = new THREE.Matrix4(), _t2 = new THREE.Matrix4();
 
@@ -67,6 +79,7 @@ export class PropsRenderer {
   private risers = new Set<Inst>();
   private time = 0;
   private focus = new THREE.Vector3(NaN, 0, NaN);
+  private refreshed = new THREE.Vector3(NaN, 0, NaN);
 
   constructor(private scene: THREE.Scene, private mats: PaperMaterials) {}
 
@@ -109,11 +122,13 @@ export class PropsRenderer {
   addTile(tile: LoadedTile): void {
     if (!tile.props || this.slots.has(tile.id)) return;
     this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props as Prop[]));
+    this.refresh(true, true);
   }
 
   /** Dress a set of props that belong to no tile (the props showcase page). */
   addSet(id: string, origin: { x: number; z: number }, props: readonly Prop[], variants?: ArrayLike<number>): void {
     this.extra.set(id, this.add(id, origin, props, variants));
+    this.refresh(true, true);
   }
 
   private add(id: string, o: { x: number; z: number }, list: readonly Prop[], given?: ArrayLike<number>): TileSlot {
@@ -122,24 +137,66 @@ export class PropsRenderer {
     const all: readonly Prop[] = given ? kept : [...kept, ...(dressFor(kept) as unknown as Prop[])];
     const variants = given ?? assignVariants(all);
     const insts: Inst[] = [];
+    const cells = new Map<string, Cell>();
     const lamps: Lamp[] = [];
     all.forEach((prop, n) => {
       const v = this.variant(prop.type, variants[n]!);
       if (!v) return;
       const place = placeMatrix(prop, o, new THREE.Matrix4());
-      const idx = v.settled.alloc();
-      v.settled.mesh.setMatrixAt(idx, place);
-      const inst: Inst = { variant: v, idx, place, at: new THREE.Vector3(o.x + prop.x, prop.y, o.z + prop.z), phase: hash2(prop.x, prop.z, 3) };
+      const inst: Inst = { variant: v, idx: -1, place, at: new THREE.Vector3(o.x + prop.x, prop.y, o.z + prop.z), phase: hash2(prop.x, prop.z, 3) };
       insts.push(inst);
+      const cx = Math.floor(inst.at.x / CELL_M), cz = Math.floor(inst.at.z / CELL_M), key = `${cx}:${cz}`;
+      let cell = cells.get(key);
+      if (!cell) cells.set(key, cell = { x: (cx + 0.5) * CELL_M, z: (cz + 0.5) * CELL_M, items: [], active: false });
+      cell.items.push(inst);
       if (prop.type === 'streetlight') {
         const reach = LAMP_HEAD_REACH_M * prop.scale;
-        lamps.push({ key: `${id}:${idx}`, x: o.x + prop.x + Math.cos(prop.rotY) * reach, y: prop.y + LAMP_HEAD_HEIGHT_M * prop.scale, z: o.z + prop.z - Math.sin(prop.rotY) * reach });
+        lamps.push({ key: `${id}:${n}`, x: o.x + prop.x + Math.cos(prop.rotY) * reach, y: prop.y + LAMP_HEAD_HEIGHT_M * prop.scale, z: o.z + prop.z - Math.sin(prop.rotY) * reach });
       }
     });
-    for (const v of new Set(insts.map((i) => i.variant))) v.settled.mesh.instanceMatrix.needsUpdate = true;
     this.lampsByTile.set(id, lamps);
-    if (Number.isFinite(this.focus.x)) for (const inst of insts) this.begin(inst);
-    return { insts, origin: o, props: kept };
+    return { insts, cells, origin: o, props: kept };
+  }
+
+  private *allSlots(): Iterable<TileSlot> { yield* this.slots.values(); yield* this.extra.values(); }
+
+  /**
+   * Instance the props of every cell within reach of the focus and drop the rest. Only what the lens can show is
+   * drawn: a city of props costs what the street around the hero costs. With `rise`, the props that come into reach
+   * near the focus rise on their hinges (nearest first); the ones at the edge are simply up.
+   */
+  private refresh(force: boolean, rise: boolean): void {
+    if (!Number.isFinite(this.focus.x)) return;
+    if (!force && Math.hypot(this.focus.x - this.refreshed.x, this.focus.z - this.refreshed.z) < REFRESH_MOVE_M) return;
+    this.refreshed.copy(this.focus);
+    const half = CELL_M * 0.71;
+    for (const slot of this.allSlots()) {
+      for (const cell of slot.cells.values()) {
+        const d = Math.hypot(cell.x - this.focus.x, cell.z - this.focus.z) - half;
+        if (!cell.active && d < ACTIVE_RADIUS_M) this.activate(cell, rise);
+        else if (cell.active && d > ACTIVE_RADIUS_M + ACTIVE_HYSTERESIS_M) this.deactivate(cell);
+      }
+    }
+  }
+
+  private activate(cell: Cell, rise: boolean): void {
+    cell.active = true;
+    for (const inst of cell.items) {
+      const pool = inst.variant.settled;
+      inst.idx = pool.alloc();
+      pool.set(inst.idx, inst.place);
+      if (rise) this.begin(inst);
+    }
+  }
+
+  private deactivate(cell: Cell): void {
+    cell.active = false;
+    for (const inst of cell.items) {
+      if (inst.idx < 0) continue;
+      this.finish(inst, false);
+      inst.variant.settled.release(inst.idx);
+      inst.idx = -1;
+    }
   }
 
   /** World positions of the streetlight heads of every loaded tile. */
@@ -150,7 +207,7 @@ export class PropsRenderer {
   /** Every prop of a type in the loaded tiles (shrines for incense, rooftops for pigeons, carts for dogs). */
   *sites(type: string): Iterable<PropSite> {
     for (const s of [...this.slots.values(), ...this.extra.values()]) {
-      for (const p of s.props) if (p.type === type) yield { x: s.origin.x + p.x, y: p.y, z: s.origin.z + p.z, rotY: p.rotY, scale: p.scale };
+      for (const p of s.props) if (p.type === type) yield { type: p.type, x: s.origin.x + p.x, y: p.y, z: s.origin.z + p.z, rotY: p.rotY, scale: p.scale };
     }
   }
 
@@ -160,7 +217,7 @@ export class PropsRenderer {
     this.lampsByTile.delete(id);
     const slot = from.get(id);
     if (!slot) return;
-    for (const inst of slot.insts) { this.finish(inst, false); inst.variant.settled.release(inst.idx); }
+    for (const cell of slot.cells.values()) if (cell.active) this.deactivate(cell);
     from.delete(id);
   }
 
@@ -194,7 +251,8 @@ export class PropsRenderer {
   restart(focus: THREE.Vector3): void {
     this.focus.copy(focus);
     this.time = 0; PROP_TIME.value = 0;
-    for (const s of [...this.slots.values(), ...this.extra.values()]) for (const inst of s.insts) this.begin(inst);
+    for (const s of this.allSlots()) for (const cell of s.cells.values()) if (cell.active) this.deactivate(cell);
+    this.refresh(true, true);
   }
 
   /** Pose a rising prop at progress p: the foot hinge turned by (1 - p) of its fold, then each card at its sampled pose. */
@@ -214,6 +272,7 @@ export class PropsRenderer {
   update(dt: number, focus: THREE.Vector3): void {
     this.time += dt; PROP_TIME.value = this.time;
     this.focus.copy(focus);
+    this.refresh(false, false);
     for (const v of this.variants.values()) {
       const m = v.baked.material;
       if (v.kind.glow && m.userData.glows) m.emissiveIntensity = v.kind.glow.gain * PANE_GLOW.value;

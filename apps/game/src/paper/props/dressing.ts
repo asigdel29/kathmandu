@@ -25,10 +25,10 @@ export function dressFor(props: readonly Anchor[]): Placed[] {
     const h = hash2(p.x, p.z, 11), h2 = hash2(p.x, p.z, 12), side = h > 0.5 ? 1 : -1;
     switch (p.type) {
       case 'awning': put('planter', p, side * 1.45 * p.scale, 0.7); put('tuft', p, -side * 1.5 * p.scale, 0.45, 0.7); if (h2 < 0.5) put('crates', p, -side * 2.4 * p.scale, 0.5); put('tuft', p, side * 3.0 * p.scale, 0.4, 0.8); break;
-      case 'shutter': put(h2 < 0.6 ? 'crates' : 'bin', p, side * 1.6 * p.scale, 0.55); put('tuft', p, -side * 1.5 * p.scale, 0.4, 0.7); break;
+      case 'shutter': put(h2 < 0.6 ? 'crates' : 'bin', p, side * 1.6 * p.scale, 0.55); put('tuft', p, -side * 1.5 * p.scale, 0.4, 0.7); if (h2 > 0.5) put('planter', p, side * 3.1 * p.scale, 0.5); break;
       case 'sign': put('tuft', p, side * 1.1, 0.3, 0.7); if (h2 < 0.65) put('planter', p, -side * 1.2, 0.4); break;
       case 'parked_bike': put('tuft', p, side * 1.5, 0.3, 0.7); put('tuft', p, -side * 1.7, 0.5, 0.7); break;
-      case 'vendor_cart': put('crates', p, 1.5, -0.5, 0.9, p.rotY + 0.5); put('planter', p, -1.6, 0.4); break;
+      case 'vendor_cart': put('crates', p, 1.5, -0.5, 0.9, p.rotY + 0.5); put('planter', p, -1.6, 0.4); put('tuft', p, 0.3, -1.3, 0.8); break;
       case 'shrine': put('planter', p, -1.3, 0.5); put('planter', p, 1.3, 0.5); put('tuft', p, 0, 1.2, 0.7); break;
       case 'rubbish_pile': put('bin', p, side * 1.2, 0.2); put('tuft', p, -side * 1.3, 0.3, 0.7); break;
       case 'tree': {
@@ -36,7 +36,7 @@ export function dressFor(props: readonly Anchor[]): Placed[] {
         break;
       }
       case 'streetlight': case 'powerpole': case 'transformer': {
-        const n = h2 < 0.5 ? 3 : 2;
+        const n = h2 < 0.5 ? 4 : 3;
         for (let i = 0; i < n; i++) { const a = hash2(p.x, p.z, 40 + i) * Math.PI * 2; out.push({ type: 'tuft', x: p.x + Math.cos(a) * (0.8 + 0.3 * i), y: p.y, z: p.z + Math.sin(a) * (0.8 + 0.3 * i), rotY: a, scale: 0.7 }); }
         break;
       }

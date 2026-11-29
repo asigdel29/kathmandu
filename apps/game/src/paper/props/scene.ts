@@ -36,6 +36,7 @@ function layerCanvas(paper: BuildCtx['paper'], seed: number, paint: Paint): HTML
 }
 
 const shrine: Builder = {
+  billboard: 0.7,
   glow: { color: '#FFB347', gain: 1.6 },
   build(ctx: BuildCtx) {
     const v = ctx.variant, [body, deep] = SHRINE_BODY[v % 3]!, shapePts = shrineShape(v), W = SHRINE_W, H = SHRINE_H;
@@ -216,6 +217,7 @@ const parkedBike: Builder = {
 const SACKS = ['#CFC5AE', '#5E7F9E', '#A8553A', '#C99A3A', '#6B7A58', '#8E8878'] as const;
 
 const rubbishPile: Builder = {
+  billboard: 0.6,
   build(ctx: BuildCtx) {
     const r = rngOf(ctx.seed), n = 7 + (ctx.variant % 3);
     const items = Array.from({ length: n }, (_, i) => ({ x: (i / (n - 1) - 0.5) * 1.5 + (r() - 0.5) * 0.15, y: 0.24 + Math.sin((i / (n - 1)) * Math.PI) * 0.3 * r() + (i % 2) * 0.1, rx: range(r, 0.24, 0.34), ry: range(r, 0.2, 0.3), c: SACKS[Math.floor(r() * SACKS.length)]!, tie: r() }));

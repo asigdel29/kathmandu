@@ -37,6 +37,9 @@ const TREES: Builder[] = [buildPeepal, buildBottlebrush, buildJacaranda].map((b)
   sway: { amp: 0.004, hz: 0.22, y0: 1.2, from: 'base' as const },
 }));
 
+/** Small pieces that stand low: their shadow would be a few pixels, and each one costs a draw call in the shadow pass. */
+const NO_SHADOW = new Set(['planter', 'crates', 'bin', 'tuft', 'rebar', 'parapet_pots', 'puddle', 'rubbish_pile']);
+
 export const BUILDERS: Partial<Record<string, Builder>> = { ...STREET_BUILDERS, ...SHOP_BUILDERS, ...SCENE_BUILDERS, ...DRESS_BUILDERS };
 
 /** The kind of a prop type, or undefined when it is not drawn. */
@@ -52,7 +55,7 @@ export function kindOf(type: string): KindSpec | undefined {
   }
   const b = BUILDERS[type];
   if (!b) return undefined;
-  return { type, variants: meta.variants, castShadow: true, ...b };
+  return { type, variants: meta.variants, castShadow: !NO_SHADOW.has(type), ...b };
 }
 
 /** The seed of one variant of one kind: stable, different for every (type, variant). */

@@ -25,12 +25,12 @@ const rngFor = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0
 
 const PIGEONS = 12;
 const PIGEON_ALERT_M = 13;
-const PIGEON_SCALE = 1.5;
+const PIGEON_SCALE = 2.0;
 const PIGEON_FLIGHT_S = 6.5;
 const KITES = 4;
 const KITE_CELL_M = 64;
 const KITE_HEIGHT_M = 15;
-const PERCH_TYPES = ['rooftop_clutter', 'water_tank', 'parapet_pots', 'rebar'] as const;
+const PERCH_TYPES = ['rooftop_clutter', 'water_tank', 'parapet_pots', 'rebar', 'shrine'] as const;
 const DOG_SCALE = 0.8;
 const COW_SCALE = 1.0;
 /** Creature cards lean back a little from the camera so the long lens sees their faces, not a foreshortened sliver. */
@@ -150,9 +150,9 @@ export class StreetLife {
       p.key = '';
       for (const [k, s] of keys) {
         const n = load.get(k) ?? 0;
-        if (n >= 2) continue;
+        const s0 = keys.get(k)!; if (n >= (s0.type === 'shrine' ? 3 : 2)) continue;
         load.set(k, n + 1); p.key = k;
-        const ca = Math.cos(s.rotY), sa = Math.sin(s.rotY), side = n === 0 ? -1.3 : 1.5, out = 0.9;
+        const ca = Math.cos(s.rotY), sa = Math.sin(s.rotY), side = [-1.3, 1.5, 0.1][n]!, out = n === 2 ? 1.9 : 0.9;
         const gy = this.groundY(s.x, s.z);
         p.home.set(s.x + side * ca * s.scale + out * sa, Number.isFinite(s.y) ? s.y : (gy ?? 0), s.z - side * sa * s.scale + out * ca);
         p.face = hash2(s.x, s.z, 70 + n) > 0.5 ? 1 : -1; p.wait = 1 + hash2(s.x, s.z, 80 + n) * 3;
@@ -165,14 +165,18 @@ export class StreetLife {
 
   private pickCow(focus: THREE.Vector3): { edge: GraphEdge; x: number; z: number } | null {
     let best: { edge: GraphEdge; x: number; z: number; score: number } | null = null;
+    this.camera.updateMatrixWorld();
     for (const e of this.graph.edges()) {
-      if (!isDrivable(e) || e.length < 24) continue;
+      if (!isDrivable(e) || e.length < 12) continue;
       const a = this.graph.node(e.from), b = this.graph.node(e.to);
       if (!a || !b) continue;
       const c = laneCentre(a, b, 0.5, e.width);
       const d = Math.hypot(c.x - focus.x, c.z - focus.z);
-      if (d < 12 || d > 70) continue;
-      const score = Math.abs(d - 24) + hash2(c.x, c.z, 5) * 6;
+      if (d < 8 || d > 70) continue;
+      // prefer the lanes ahead of the camera, so the cow is a thing to see rather than a thing behind the view
+      const ndc = new THREE.Vector3(c.x, focus.y, c.z).project(this.camera);
+      const off = ndc.z > 1 ? 4 : Math.max(0, Math.abs(ndc.x) - 0.6) * 5 + Math.max(0, Math.abs(ndc.y - 0.1) - 0.45) * 5;
+      const score = Math.abs(d - 24) * 0.4 + hash2(c.x, c.z, 5) * 4 + off * 8;
       if (!best || score < best.score) best = { edge: e, x: c.x, z: c.z, score };
     }
     return best;
