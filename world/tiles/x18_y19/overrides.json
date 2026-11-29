@@ -1,0 +1,33 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a398609530": { "style": "rcc_plaster_white", "levels": 13, "roof": "flat" },
+    "a398609538": { "style": "rcc_plaster_white", "levels": 13, "roof": "flat" },
+    "a474652956": { "style": "rcc_plaster_white", "levels": 13, "roof": "flat" },
+    "a474652828": { "style": "rcc_plaster_white", "levels": 13, "roof": "flat" },
+    "a475356700": { "style": "institutional", "levels": 7, "roof": "flat", "name": "Herald College" },
+    "a476288178": { "style": "institutional", "levels": 7, "roof": "flat", "name": "College of Applied Business" },
+    "a383067944": { "style": "institutional", "levels": 4, "roof": "flat", "name": "Saipal Academy" },
+    "a474406666": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a1294240388": { "style": "institutional", "levels": 3, "roof": "flat", "name": "Survey Office Chabahil" },
+    "a475014720": { "style": "commercial_glass", "levels": 6, "roof": "flat", "name": "Sai Complex" },
+    "a370807330": { "style": "commercial_glass", "levels": 6, "roof": "flat" },
+    "a408685540": { "style": "commercial_glass", "levels": 6, "roof": "flat" },
+    "a475356694": { "style": "commercial_glass", "levels": 6, "roof": "flat" },
+    "a590145150": { "style": "commercial_glass", "levels": 5, "roof": "flat" },
+    "a2067846634": { "style": "commercial_glass", "levels": 3, "roof": "flat", "name": "Diyo Banquet" },
+    "a682020586": { "style": "commercial_glass", "levels": 3, "roof": "flat" },
+    "a487034138": { "style": "rcc_plaster_white", "levels": 4, "roof": "flat", "name": "Acharya Cold Store" },
+    "a2067773748": { "style": "tin_shed", "levels": 1, "roof": "pitched", "name": "Dhanyentari Futsal" },
+    "a474700818": { "style": "tin_shed", "levels": 1, "roof": "pitched" },
+    "a397452824": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Panchakumari Dharmashala" },
+    "a2189267878": { "style": "institutional", "levels": 2, "roof": "flat" },
+    "a2189267880": { "style": "institutional", "levels": 2, "roof": "flat" },
+    "a2189267886": { "style": "institutional", "levels": 2, "roof": "flat" },
+    "a2189267892": { "style": "institutional", "levels": 2, "roof": "flat" },
+    "a2189267898": { "style": "institutional", "levels": 2, "roof": "flat" }
+  },
+  "roads": {},
+  "notes": "Handigaun and Dhumbarahi: dense three- to five-storey RCC lanes around Dhumbarahi Marga and Handigaun Marga; the 13-storey apartment blocks, colleges, schools, hotels and offices are restyled, flat-roofed sheds are tin, and the four temples without a footprint get roadside shrines."
+}
