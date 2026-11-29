@@ -1,6 +1,9 @@
 import type * as THREE from 'three';
 import { localToLonLat, tileId, tileIndexAt } from '@ktm/geo';
 import { formatDistance } from '../map/waypoint.ts';
+import { Card, h, pressable } from './Cards.ts';
+import { arrowIcon, pauseIcon, skyIcon, skyPhase, soundIcon, type SkyPhase } from './icons.ts';
+import type { Place } from './places.ts';
 
 const UPDATE_INTERVAL_S = 0.25;
 
@@ -18,27 +21,97 @@ export function relativeBearing(bearingDeg: number, cameraHeadingDeg: number): n
   return ((((bearingDeg - cameraHeadingDeg + 180) % 360) + 360) % 360) - 180;
 }
 
+/** The light the paper tags sit in: day, dusk (golden hour and dawn) or night, from the game hour. */
+export function toneFor(hour: number): 'day' | 'dusk' | 'night' {
+  const p = skyPhase(hour);
+  return p === 'golden' ? 'dusk' : p;
+}
+
+export interface HudHandlers { onPause(): void; onSound(): void }
+
+/**
+ * The HUD as printed paper tags: the place name in Devanagari and Latin (top left), the clock with a pause and a
+ * sound button (top right), the speed while driving (bottom right), the waypoint above the minimap. Every update is
+ * instant: text changes in place, nothing animates (docs/paper-spec.md, Interface motion). `#hud` still carries a
+ * plain-text debug line (tile, position, fps, traffic) that only `?debug` shows.
+ */
 export class Hud {
   private fps = 60;
   private acc = UPDATE_INTERVAL_S;
-  private wp?: { el: HTMLElement; arrow: HTMLElement; text: HTMLElement };
+  private wp?: { card: Card; arrow: HTMLElement; text: HTMLElement; deg: number };
+  private readonly debugEl = h('div', { class: 'hud-debug' });
+  private readonly dev = h('div', { class: 'dev', lang: 'ne' });
+  private readonly latin = h('div', { class: 'latin' });
+  private readonly time = h('span', { class: 'time' });
+  private readonly sky = h('span', { class: 'sky' });
+  private readonly pauseBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Pause (P)', title: 'Pause (P)' });
+  private readonly soundBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Sound (N)', title: 'Sound (N)' });
+  private readonly speedNum = h('span', { class: 'num' });
+  private readonly speed = h('div', { class: 'tag speed', hidden: '' }, this.speedNum, h('span', { class: 'unit', text: 'km/h' }));
+  private readonly placeTag = h('div', { class: 'tag place', 'aria-live': 'polite' }, h('span', { class: 'hole' }), this.dev, this.latin);
+  private phase: SkyPhase | undefined;
+  private muted: boolean | undefined;
+  private paused: boolean | undefined;
+  private place = '';
+  private tone = '';
 
-  constructor(private el: HTMLElement) {}
+  constructor(private el: HTMLElement, handlers: HudHandlers = { onPause() {}, onSound() {} }) {
+    const clock = h('div', { class: 'tag clock', 'aria-label': 'Game time' }, this.sky, this.time);
+    el.append(
+      h('div', { class: 'hud-tl' }, this.placeTag),
+      h('div', { class: 'hud-tr' }, clock, this.pauseBtn, this.soundBtn),
+      h('div', { class: 'hud-br' }, this.speed),
+      this.debugEl,
+    );
+    pressable(this.pauseBtn, handlers.onPause);
+    pressable(this.soundBtn, handlers.onSound);
+    this.setMuted(false);
+    this.setPaused(false);
+    this.placeTag.hidden = true;
+  }
+
+  /** The name tag. Changes in place, instantly. */
+  setPlace(p: Place): void {
+    const key = `${p.dev}|${p.latin}`;
+    if (key === this.place) return;
+    this.place = key;
+    this.dev.textContent = p.dev;
+    this.latin.textContent = p.latin;
+    this.placeTag.hidden = !p.latin;
+  }
+
+  setMuted(muted: boolean): void {
+    if (muted === this.muted) return;
+    this.muted = muted;
+    this.soundBtn.innerHTML = soundIcon(muted);
+    this.soundBtn.setAttribute('aria-pressed', String(muted));
+  }
+
+  setPaused(paused: boolean): void {
+    if (paused === this.paused) return;
+    this.paused = paused;
+    this.pauseBtn.innerHTML = pauseIcon(paused);
+    this.pauseBtn.setAttribute('aria-pressed', String(paused));
+  }
 
   /** Waypoint distance and arrow (relDeg: 0 = straight ahead, 90 = right); hidden when info is undefined. */
   setWaypoint(info?: { distance: number; relDeg: number }): void {
-    if (!info) { if (this.wp) this.wp.el.style.display = 'none'; return; }
+    if (!info) { this.wp?.card.set(false); return; }
     if (!this.wp) {
-      const el = document.createElement('div'); el.id = 'waypoint';
-      const arrow = document.createElement('span'); arrow.className = 'arrow'; arrow.textContent = '▲';
-      const text = document.createElement('span'); text.className = 'dist';
-      el.append(arrow, text);
-      document.body.appendChild(el);
-      this.wp = { el, arrow, text };
+      const outer = h('div', { id: 'waypoint' });
+      const hinge = h('div', { class: 'tag waypoint' });
+      const arrow = h('span', { class: 'arrow', html: arrowIcon() });
+      const text = h('span', { class: 'dist' });
+      hinge.append(arrow, text);
+      outer.append(hinge);
+      document.body.appendChild(outer);
+      this.wp = { card: new Card(outer, hinge, 'bottom'), arrow, text, deg: NaN };
     }
-    this.wp.el.style.display = 'flex';
-    this.wp.arrow.style.transform = `rotate(${info.relDeg.toFixed(1)}deg)`;
-    this.wp.text.textContent = `waypoint ${formatDistance(info.distance)}`;
+    const w = this.wp;
+    w.card.set(true);
+    if (!(Math.abs(info.relDeg - w.deg) < 0.5)) { w.deg = info.relDeg; w.arrow.style.transform = `rotate(${info.relDeg.toFixed(1)}deg)`; }
+    const t = `waypoint ${formatDistance(info.distance)}`;
+    if (w.text.textContent !== t) w.text.textContent = t;
   }
 
   /** speedKmh is shown while driving; leave it undefined on foot. trafficCount is shown while traffic is on. */
@@ -51,6 +124,14 @@ export class Hud {
     try { const { i, j } = tileIndexAt(pos.x, pos.z); tile = tileId(i, j); } catch { /* outside the grid */ }
     const { lon, lat } = localToLonLat(pos.x, pos.z);
     const info = `${tile}  ${pos.x.toFixed(1)},${pos.z.toFixed(1)}  ${lon.toFixed(5)},${lat.toFixed(5)}  ${Math.round(this.fps)} fps  t=${formatClock(timeOfDay)}${paused ? ' (paused)' : ''}${trafficCount === undefined ? '' : `  ${formatTraffic(trafficCount)}`}`;
-    this.el.textContent = speedKmh === undefined ? info : `${formatSpeed(speedKmh)}  ${info}`;
+    this.debugEl.textContent = speedKmh === undefined ? info : `${formatSpeed(speedKmh)}  ${info}`;
+
+    this.time.textContent = formatClock(timeOfDay);
+    const phase = skyPhase(timeOfDay);
+    if (phase !== this.phase) { this.phase = phase; this.sky.innerHTML = skyIcon(phase); }
+    const tone = toneFor(timeOfDay);
+    if (tone !== this.tone) { this.tone = tone; document.documentElement.dataset.tone = tone; }
+    if (speedKmh === undefined) this.speed.hidden = true;
+    else { this.speed.hidden = false; const n = String(Math.round(Math.abs(speedKmh))); if (this.speedNum.textContent !== n) this.speedNum.textContent = n; }
   }
 }
