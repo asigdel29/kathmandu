@@ -21,7 +21,6 @@ import { loadResume, type SaveData, type SaveStorage, startAutosave } from './st
 import { Hud, relativeBearing } from './ui/Hud.ts';
 import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
-import { createVehicleMaterial, loadVehicleModels, type VehicleSkins } from './vehicles/models.ts';
 import { Clock } from './world/Clock.ts';
 import { countCards, PaperLook, runTestCard, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
@@ -86,8 +85,6 @@ async function main(): Promise<void> {
   const physics = await Physics.create();
   const clock = new Clock(timeOfDay, { frozen: config.freeze });
   look.setTime(clock.time, config.mood);
-  // Baked vehicle models (public/models/vehicles/<type>.glb); a type without one keeps its box.
-  const skins: VehicleSkins = { models: await loadVehicleModels(`${import.meta.env.BASE_URL}models/vehicles/`), material: createVehicleMaterial() };
   const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials));
   const props = new PropsRenderer(scene, look.materials);
   const streetLights = new StreetLights(scene, () => props.lamps());
@@ -177,7 +174,7 @@ async function main(): Promise<void> {
   const navTiles = () => [...streamer.loaded().values()].filter((t) => t.lod === 0);
   graph.sync(navTiles());
   const traffic = config.traffic
-    ? new Traffic(scene, physics, graph, tunings.vehicles, { skins, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } })
+    ? new Traffic(scene, physics, graph, tunings.vehicles, { paper: look.paper, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } })
     : undefined;
   traffic?.update(0, start);
 
@@ -203,17 +200,15 @@ async function main(): Promise<void> {
   const spawnTiles = [...streamer.loaded().values()].flatMap((t) => (t.lod === 0 && t.props ? [{ origin: tileOrigin(t.id), props: t.props.props }] : []));
   const spawns = propSpawns(spawnTiles, start);
   for (const s of spawns.length > 0 ? spawns : fallbackSpawns(start, lookAt)) {
-    vehicles.push(new Vehicle(scene, physics, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, skins));
+    vehicles.push(new Vehicle(scene, physics, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
   }
 
   let driving: Vehicle | null = null;
   const enter = (v: Vehicle) => {
     driving = v; v.occupied = true;
     player.setActive(false);
-    // A motorbike seats the character on its `rider` node so the figure banks with the bike; its stand-in rider is hidden.
-    v.ownRider = false;
-    // Without the GLB (box fallback) there is no rider node: seat the figure in the bike's group as before.
-    player.setDriving(v.riderAnchor ?? v.group, v.riderAnchor || v.type !== 'motorbike' ? seatOffset(v.type) : new THREE.Vector3(0, -0.35, 0));
+    // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
+    player.setDriving(v.seatFrame, seatOffset(v.type));
     follow.setMode('drive');
   };
   const exit = (v: Vehicle) => {
@@ -226,7 +221,7 @@ async function main(): Promise<void> {
     follow.setMode('foot', v.yaw);
   };
   if (startVehicle) {
-    const v = new Vehicle(scene, physics, startVehicle, tunings.vehicles[startVehicle], new THREE.Vector3(start.x, groundY(start.x, start.z), start.z), yawTowards(start, lookAt), skins);
+    const v = new Vehicle(scene, physics, startVehicle, tunings.vehicles[startVehicle], new THREE.Vector3(start.x, groundY(start.x, start.z), start.z), yawTowards(start, lookAt), look.paper);
     vehicles.push(v);
     enter(v);
   }
