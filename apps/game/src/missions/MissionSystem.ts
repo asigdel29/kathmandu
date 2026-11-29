@@ -10,6 +10,13 @@ export interface MarkerSink { set(targets: readonly MarkerTarget[]): void }
 /** How long the "mission complete / failed" banner stays up before the mission is cleared. */
 export const BANNER_S = 5;
 
+/** What the HUD shows for the mission, as parts. */
+export type HudView =
+  | { kind: 'banner'; tone: 'done' | 'failed'; title: string; detail: string }
+  | { kind: 'step'; title: string; step: number; steps: number; remaining?: string; text: string; distance: string; line: string };
+export interface ListRow { key: string; index: number; title: string; type: string; active: boolean }
+export interface ListView { rows: ListRow[]; footer: string }
+
 export function formatDistance(m: number): string {
   return m < 999.5 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
 }
@@ -26,7 +33,7 @@ const FAIL_TEXT = { timeout: 'Out of time', abandoned: 'Abandoned' } as const;
 export class MissionSystem {
   listOpen = false;
   private fsm: MissionFsm | undefined;
-  private banner: { text: string; left: number } | undefined;
+  private banner: { view: { tone: 'done' | 'failed'; title: string; detail: string }; left: number } | undefined;
 
   constructor(readonly missions: readonly Mission[], private markers?: MarkerSink) {}
 
@@ -62,24 +69,38 @@ export class MissionSystem {
 
   /** Two lines (mission + step) while active, the end banner after, '' otherwise. */
   hudText(x: number, z: number, timeOfDay: number): string {
-    if (this.banner) return this.banner.text;
+    const v = this.hudView(x, z, timeOfDay);
+    if (!v) return '';
+    if (v.kind === 'banner') return `${v.tone === 'done' ? 'Mission complete' : 'Mission failed'}: ${v.title}\n${v.detail}`;
+    return `${v.title}  ${v.step}/${v.steps}${v.remaining === undefined ? '' : `  ${v.remaining}`}\n${v.line}`;
+  }
+
+  /** The same HUD content as parts, for the paper cards to lay out. */
+  hudView(x: number, z: number, timeOfDay: number): HudView | undefined {
+    if (this.banner) return { kind: 'banner', ...this.banner.view };
     const f = this.fsm;
     const s = f?.step;
-    if (!f || !s) return '';
+    if (!f || !s) return undefined;
     const remaining = f.remainingS;
-    const head = `${f.mission.title}  ${f.stepIndex + 1}/${f.mission.steps.length}${remaining === undefined ? '' : `  ${formatDuration(remaining)}`}`;
-    let line = `${s.text}  ${formatDistance(f.distanceTo(x, z) ?? 0)}`;
+    const distance = formatDistance(f.distanceTo(x, z) ?? 0);
+    let line = `${s.text}  ${distance}`;
     if (s.kind === 'wait') line += `  hold ${Math.ceil((s.waitS ?? 0) - f.waitedS - 1e-9)} s`;
     if (s.kind === 'photo') line += '  [F] photo';
     if (s.window && !inWindow(timeOfDay, s.window)) line += `  (${formatClock(s.window.fromH)}-${formatClock(s.window.toH)})`;
-    return `${head}\n${line}`;
+    return { kind: 'step', title: f.mission.title, step: f.stepIndex + 1, steps: f.mission.steps.length, remaining: remaining === undefined ? undefined : formatDuration(remaining), text: s.text, distance, line };
   }
 
   listText(): string {
+    const v = this.listView();
+    const rows = v.rows.map((r) => `${r.key}  ${r.title}  [${r.type}]${r.active ? '  < active' : ''}`);
+    return ['Missions (J to close)', ...rows, '', v.footer].join('\n');
+  }
+
+  /** The mission list as parts: one row per mission (the first ten, keyed by digit) and the line under them. */
+  listView(): ListView {
     const activeId = this.fsm?.status === 'active' ? this.fsm.mission.id : undefined;
-    const rows = this.missions.slice(0, 10).map((m, i) => `${(i + 1) % 10}  ${m.title}  [${m.type}]${m.id === activeId ? '  < active' : ''}`);
-    const foot = activeId ? 'Backspace abandons the active mission.' : 'Press a number to accept.';
-    return ['Missions (J to close)', ...rows, '', foot].join('\n');
+    const rows = this.missions.slice(0, 10).map((m, i) => ({ key: String((i + 1) % 10), index: i, title: m.title, type: String(m.type), active: m.id === activeId }));
+    return { rows, footer: activeId ? 'Backspace abandons the active mission.' : 'Press a number to accept.' };
   }
 
   private handle(events: MissionEvent[]): MissionEvent[] {
@@ -96,10 +117,10 @@ export class MissionSystem {
         this.markers?.set(targets);
       } else if (e.kind === 'done') {
         this.markers?.set([]);
-        this.banner = { text: `Mission complete: ${f.mission.title}\n${f.mission.rewardText}`, left: BANNER_S };
+        this.banner = { view: { tone: 'done', title: f.mission.title, detail: f.mission.rewardText }, left: BANNER_S };
       } else if (e.kind === 'failed') {
         this.markers?.set([]);
-        this.banner = { text: `Mission failed: ${f.mission.title}\n${FAIL_TEXT[e.reason]}`, left: BANNER_S };
+        this.banner = { view: { tone: 'failed', title: f.mission.title, detail: FAIL_TEXT[e.reason] }, left: BANNER_S };
       }
     }
     return events;
