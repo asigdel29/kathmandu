@@ -1,0 +1,191 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "notes": "Dense RCC quarter north of Boudha stupa along Mahankal Marg: tile default set to four storeys. Gompas (Shechen, Bero Khyentse, Nehang Pawo, Chuwar Math) are styled as brick temples with flat roofs; tagged schools use the institutional style; the shop row on Pawo Gompa Marg is three storeys. One footprint (130 m2) lying inside a larger footprint is removed.",
+  "buildings": {
+    "a1823404578": {
+      "remove": true
+    },
+    "a225126496": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "temple_brick",
+      "name": "Shechen Gompa"
+    },
+    "a415125350": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "temple_brick",
+      "name": "Bero Khyentse Gompa"
+    },
+    "a683590408": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "temple_brick",
+      "name": "Nehang Pawo Gumba"
+    },
+    "a1822930136": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "temple_brick",
+      "name": "Chuwar Math"
+    },
+    "a736765560": {
+      "levels": 4,
+      "style": "rcc_plaster_pastel",
+      "name": "Shamba Ling Hotel"
+    },
+    "a1823110090": {
+      "levels": 5,
+      "style": "rcc_plaster_pastel"
+    },
+    "a681860264": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "rcc_plaster_white",
+      "name": "Ram Nagar Party Palace"
+    },
+    "a1037006098": {
+      "levels": 3,
+      "style": "rcc_plaster_white",
+      "name": "Rangjung Yeshe Institute Shedra Restaurant"
+    },
+    "a442705782": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Golmeshowr Pharmacy & Doctor's Clinic"
+    },
+    "a1196612826": {
+      "levels": 1,
+      "style": "tin_shed",
+      "name": "Tin house"
+    },
+    "a1196612824": {
+      "levels": 1,
+      "style": "tin_shed",
+      "name": "Garage"
+    },
+    "a415125340": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a419467670": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440427836": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440429922": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440429924": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440431956": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440431958": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440431960": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440431962": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440431964": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440431966": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442654856": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442654858": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442656480": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442656482": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442661474": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442661476": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442661478": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442708810": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442708814": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442708818": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442710458": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a442713010": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a1823110172": {
+      "levels": 3,
+      "style": "rcc_plaster_white"
+    },
+    "a1823110174": {
+      "levels": 3,
+      "style": "rcc_plaster_white"
+    },
+    "a1823110182": {
+      "levels": 3,
+      "style": "rcc_plaster_white"
+    },
+    "a1823110184": {
+      "levels": 3,
+      "style": "rcc_plaster_white"
+    },
+    "a1823110186": {
+      "levels": 3,
+      "style": "rcc_plaster_white"
+    },
+    "a1823110188": {
+      "levels": 3,
+      "style": "rcc_plaster_white"
+    },
+    "a1823405708": {
+      "levels": 3,
+      "style": "rcc_plaster_white"
+    }
+  },
+  "roads": {}
+}
