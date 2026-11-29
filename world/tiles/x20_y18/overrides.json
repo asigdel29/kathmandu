@@ -1,0 +1,18 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a1824925032": { "remove": true },
+    "a1824925038": { "remove": true },
+    "a422503038": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Hanuman Mandir" },
+    "a225328616": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Guheshowari Mata" },
+    "a1294270044": { "style": "institutional", "levels": 4, "name": "Samata Hospital" },
+    "a1294270046": { "style": "institutional", "levels": 4 },
+    "a446186826": { "style": "commercial_glass", "levels": 4, "name": "Dibya Complex" },
+    "a1825997052": { "style": "commercial_glass", "levels": 2, "name": "Dibya Party Palace" },
+    "a361054344": { "style": "rcc_plaster_white", "levels": 2, "name": "Dibya Fast Food" },
+    "a437972910": { "style": "institutional", "levels": 1, "roof": "pitched" },
+    "a437993532": { "style": "institutional", "levels": 1, "roof": "pitched" }
+  },
+  "roads": {}
+}
