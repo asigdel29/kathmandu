@@ -1,0 +1,455 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a358923680": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a358925552": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a358933784": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a371251290": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a379298076": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a379298102": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a379304978": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 6
+    },
+    "a379979682": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a380026358": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a381909500": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a381909600": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a381909800": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a381909830": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a381909946": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a383723040": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a384099254": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a384099274": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a384099282": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a385834448": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "name": "Bhatbhateni Apartment"
+    },
+    "a385834456": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a386181200": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a386181308": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a386181486": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 6
+    },
+    "a396236284": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a396236298": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a396236476": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a396556370": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 6
+    },
+    "a397271740": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a397271798": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a397995910": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a416777120": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a423499778": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a432886760": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a432886762": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a433879110": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a433879112": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a433879114": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a433879116": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a433879118": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a433879120": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a433879122": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a433879124": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a435244062": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a435244064": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a435244068": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a435244070": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a435244930": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a435245668": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a435245670": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a435245672": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a435245674": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a435247424": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a435247426": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a449873628": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a463052930": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a473079604": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 6
+    },
+    "a474174946": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 8
+    },
+    "a474353956": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a474353958": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a474353974": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a474354000": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a474359382": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 7
+    },
+    "a474390414": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a474390424": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 7
+    },
+    "a474406538": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 6
+    },
+    "a474406618": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 6
+    },
+    "a475363598": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a476080890": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a476091990": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 7
+    },
+    "a476099896": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a482214640": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a482220916": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 9
+    },
+    "a482220920": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 9
+    },
+    "a482220924": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 7
+    },
+    "a486842082": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a490850994": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a496003782": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 6
+    },
+    "a496003798": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 6
+    },
+    "a654820688": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 6
+    },
+    "a654820694": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 6,
+      "name": "Bhat Bhateni Shopping Mall"
+    },
+    "a722378104": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a1034302810": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a1035675832": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a1039800480": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a1299616804": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 7
+    },
+    "a1345619878": {
+      "style": "temple_brick",
+      "roof": "pitched",
+      "levels": 2,
+      "name": "Temple"
+    },
+    "a1813366846": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a1816547192": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a1816547194": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a2105958466": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 2
+    }
+  },
+  "roads": {},
+  "notes": "Bhatbhateni and Bishalnagar: dense three- to five-storey RCC lanes off Thirbam Sadak, with the large shopping mall, schools, offices and car showrooms restyled; the small Temple footprint is brick with a pitched roof."
+}

@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, HEIGHT_STEP } from '@ktm/geo';
 import type { Nav } from '@ktm/schema';
 
@@ -6,28 +5,19 @@ import type { Nav } from '@ktm/schema';
 const RIBBON_LIFT_M = 0.08;
 const MARKING_LIFT_M = 0.035;
 
-/** Road surfaces by the material name the pipeline writes into roads.glb, and the paint. */
-export interface RoadMaterials { asphalt: THREE.Material; unpaved: THREE.Material; pathDirt: THREE.Material; pathCobble: THREE.Material; dash: THREE.Material; zebra: THREE.Material }
-
-/** The surface for a roads.glb layer: paths are cobbled in the `*-core` zones and dirt elsewhere. */
-export function roadMaterialFor(layer: string, zone: string, mats: RoadMaterials): THREE.Material | undefined {
-  if (layer === 'asphalt') return mats.asphalt;
-  if (layer === 'unpaved') return mats.unpaved;
-  if (layer === 'path') return zone.endsWith('-core') ? mats.pathCobble : mats.pathDirt;
-  return undefined;
-}
-
 // Markings: geometry built from nav.json, so it needs no pipeline change and only exists where nav does (lod 0).
 
 export interface MarkingGeometry { positions: number[]; uvs: number[]; indices: number[] }
 export interface RoadMarkings { dash: MarkingGeometry; zebra: MarkingGeometry; crossings: number }
 
 const MARKED = new Set(['primary', 'secondary']);
-const DASH_WIDTH_M = 0.18;
+const DASH_WIDTH_M = 0.3;
 const DASH_STEP_M = 5;
 export const ZEBRA_DEPTH_M = 3;
 const ZEBRA_EDGE_MARGIN_M = 0.4;
-const ZEBRA_STEP_M = 4;
+/** Printed zebra bars: width and pitch across the carriageway, m. */
+export const ZEBRA_BAR_M = 0.6;
+const ZEBRA_PITCH_M = 1.2;
 
 /** Height of the rendered terrain (world Y, m) at tile-local (x, z): piecewise planar on the mesh triangles, as the pipeline builds them. */
 export function meshY(height: Float32Array, x: number, z: number): number {
@@ -95,40 +85,21 @@ export function buildRoadMarkings(nav: Nav, height: Float32Array): RoadMarkings 
       if (len < reach + ZEBRA_DEPTH_M + 1) continue;
       const dx = (o.x - n.x) / len, dz = (o.z - n.z) / len, px = -dz, pz = dx;
       const half = arm.width / 2 - ZEBRA_EDGE_MARGIN_M;
-      const cols = Math.max(1, Math.ceil((half * 2) / ZEBRA_STEP_M)), base = zebra.positions.length / 3;
-      for (let c = 0; c <= cols; c++) {
-        const s = -half + (2 * half * c) / cols;
-        for (const d of [reach, reach + ZEBRA_DEPTH_M]) {
+      const bars = Math.max(2, Math.round((half * 2) / ZEBRA_PITCH_M)), base = zebra.positions.length / 3;
+      for (let c = 0; c < bars; c++) {
+        // bars run along the road, evenly spread across the carriageway, the outer ones flush with the margin
+        const s0 = -half + (c * (2 * half - ZEBRA_BAR_M)) / (bars - 1);
+        for (const [ds, dd] of [[0, 0], [0, ZEBRA_DEPTH_M], [ZEBRA_BAR_M, 0], [ZEBRA_BAR_M, ZEBRA_DEPTH_M]] as const) {
+          const s = s0 + ds, d = reach + dd;
           const x = n.x + dx * d + px * s, z = n.z + dz * d + pz * s;
           zebra.positions.push(x, y(x, z), z);
-          zebra.uvs.push(s + half, d - reach);
+          zebra.uvs.push(s + half, dd);
         }
+        const k = base + c * 4;
+        zebra.indices.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
       }
-      for (let c = 0; c < cols; c++) { const k = base + c * 2; zebra.indices.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
       crossings++;
     }
   }
   return { dash, zebra, crossings };
-}
-
-function toGeometry(m: MarkingGeometry): THREE.BufferGeometry {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(m.positions, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(m.uvs, 2));
-  g.setIndex(m.indices);
-  g.computeVertexNormals();
-  return g;
-}
-
-/** Group of the dash and zebra meshes for one tile (empty meshes are left out). Placed in the tile group, so coordinates stay tile-local. */
-export function createRoadMarkings(nav: Nav, height: Float32Array, mats: RoadMaterials): THREE.Group {
-  const group = new THREE.Group(); group.name = 'markings';
-  const m = buildRoadMarkings(nav, height);
-  for (const [name, geo, mat] of [['dash', m.dash, mats.dash], ['zebra', m.zebra, mats.zebra]] as const) {
-    if (geo.indices.length === 0) continue;
-    const mesh = new THREE.Mesh(toGeometry(geo), mat);
-    mesh.name = name; mesh.receiveShadow = true; mesh.renderOrder = 1;
-    group.add(mesh);
-  }
-  return group;
 }
