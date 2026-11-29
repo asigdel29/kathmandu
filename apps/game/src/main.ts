@@ -90,7 +90,7 @@ async function main(): Promise<void> {
   const props = new PropsRenderer(scene, look.materials);
   const streetLights = new StreetLights(scene, () => props.lamps());
   const streamer = new TileStreamer(scene, physics, props, loader, look.buildings);
-  const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z));
+  const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
 
@@ -124,6 +124,8 @@ async function main(): Promise<void> {
   const mapScreen = new MapScreen(document.body, manifest, heroesJson, (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); });
 
   await streamer.update(start, true);
+  // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
+  await heroes.update(streamer.loaded());
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
   // The street view then looks down the longest road leaving that node.
   const anchor = target ? lonLatToLocal(target.lon, target.lat) : undefined;
@@ -157,7 +159,7 @@ async function main(): Promise<void> {
       if (d > longest) { longest = d; lookAt.set(o.x + n.x, 0, o.z + n.z); }
     }
   }
-  const groundY = (x: number, z: number) => (streamer.heightAt(x, z) ?? BASE_ELEVATION_M) - BASE_ELEVATION_M;
+  const groundY = (x: number, z: number) => Math.max((streamer.heightAt(x, z) ?? BASE_ELEVATION_M) - BASE_ELEVATION_M, heroes.surfaceAt(x, z) ?? -Infinity);
   // A fresh start on foot faces down the street, with the orbit camera behind the character.
   if (!target && !resume.position && !debugMission.lookAt && !config.vehicle) {
     player.heading = yawTowards(start, lookAt);
