@@ -99,3 +99,28 @@ storey band repeated, the parapet band under the roof), the roof picks poured sl
   `midrise` shot at 0.8 s shows only the quiver); `restart()` re-arms every tile on the rise clock's zero.
 - Tests: `prints.test.ts` (value steps, accent colour and pane mask per style and variant), `rise.test.ts` (curve,
   nearest-first order on a synthetic tile, grouping, the pose of a folding wall).
+
+## Interface frames (the paper UI)
+
+`?capture` hides every overlay, so the world frames above show the lens only. The interface is captured from the same
+page without that flag, on the same fixed clock:
+
+```js
+const P = window.__papercraft; P.restart(); P.step(3.2);          // the world, risen
+document.querySelector('.card[data-open=true] .btn.primary').click(); // dismiss the first-load controls card
+```
+
+URL parameters the UI reads: `?slowmo=N` multiplies every card transition by N (a 5x slow-motion review capture is
+`?slowmo=5`), `?debug` shows the plain-text status line (tile, position, fps, traffic), `?reset=1` clears the save,
+including the "controls card seen" flag, so the first-load card shows again.
+
+Deterministic transition frames: a card moves by CSS transition, so freeze it where you want it:
+
+```js
+document.querySelector('.hud-tr .btn.icon').click(); P.step(0.05);     // a pointer press: the pause card tilts in
+await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 30; });   // 30 ms into its 180 ms
+```
+
+A key press (P, M, J, N, Esc) leaves `document.getAnimations()` empty: repeated actions do not animate. The motion
+contract is `docs/paper-spec.md`, Interface motion; `apps/game/src/ui/motion.test.ts` holds the stylesheet to it.

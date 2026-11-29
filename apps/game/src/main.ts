@@ -17,8 +17,11 @@ import { Markers } from './missions/Markers.ts';
 import { MissionSystem } from './missions/MissionSystem.ts';
 import { Physics } from './physics/Physics.ts';
 import { Character, seatKind, seatOffset } from './player/Character.ts';
-import { loadResume, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
-import { Hud, relativeBearing } from './ui/Hud.ts';
+import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
+import zonesJson from '../../../world/style/zones.json';
+import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
+import { PaperMenus } from './ui/Menus.ts';
+import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { Clock } from './world/Clock.ts';
@@ -102,9 +105,24 @@ async function main(): Promise<void> {
   const player = new Character(scene, physics, start, look.paper);
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
-  const hud = new Hud(document.getElementById('hud')!);
-  const missionEl = document.getElementById('mission')!;
-  const missionListEl = document.getElementById('missions')!;
+  // The paper UI: tags (HUD), cards and menus (ui/). The sound and pause buttons act like their keys, by pointer.
+  const uiQuery = new URLSearchParams(location.search);
+  if (uiQuery.has('debug')) document.body.classList.add('debug');
+  const slowmo = Number(uiQuery.get('slowmo'));
+  if (slowmo > 1) document.documentElement.style.setProperty('--slow', String(Math.min(slowmo, 20)));
+  const placeIndex = buildPlaceIndex(heroesJson as PlaceHero[], zonesJson.circles);
+  let controlsSeen = resume.controlsSeen === true;
+  let menus!: PaperMenus;
+  const hud = new Hud(document.getElementById('hud')!, {
+    onPause: () => { menus.markPointer(); clock.togglePause(); },
+    onSound: () => { audio.toggleMute(); },
+  });
+  menus = new PaperMenus(document.getElementById('paper-ui')!, {
+    onTogglePause: () => { clock.togglePause(); },
+    onToggleSound: () => { audio.toggleMute(); },
+    onAccept: (i) => { missions.accept(i); },
+    onControlsSeen: () => { controlsSeen = true; rememberControlsSeen(storage, () => snapshot()); },
+  });
   const markers = new Markers(scene);
   // The minimap and full map show the same mission targets as the in-world markers.
   const missionMarkers: XZ[] = [];
@@ -248,7 +266,7 @@ async function main(): Promise<void> {
   const startTime = clock.time;
   const focusPoint = () => (driving ? driving.group.position : player.position);
   const lensFocus = new THREE.Vector3();
-  window.__ktm = { follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers };
+  window.__ktm = { follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus };
   look.follow(follow.yaw, follow.look);
   streetLights.update(1, start, look.lamp); // lamps placed before the first render, so the lit programs compile in the warm-up
   look.materials.sweep(scene);
@@ -269,9 +287,11 @@ async function main(): Promise<void> {
   const snapshot = (): SaveData => {
     const car: Vehicle | null = driving;
     const p = car ? car.group.position : player.position;
-    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now() };
+    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
+  // First load: the controls card rises once and stays until dismissed (Esc, Enter, the button or the first move key); the save remembers it.
+  if (!controlsSeen && !config.test && !document.body.classList.contains('capture')) menus.openControls('first-time');
 
   let autodriveLeft = config.autodrive ? AUTODRIVE_S : 0;
   input.autodrive = autodriveLeft > 0;
@@ -379,10 +399,11 @@ async function main(): Promise<void> {
     minimapAcc += frameDt;
     if (minimapAcc >= MINIMAP_INTERVAL_S) {
       minimapAcc = 0;
-      minimap.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: missionMarkers, waypoint: waypoint.target });
+      minimap.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: missionMarkers, waypoint: waypoint.target, tone: toneFor(clock.time) });
     }
-    if (mapScreen.isOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: missionMarkers, waypoint: waypoint.target });
+    if (mapScreen.isOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: missionMarkers, waypoint: waypoint.target, tone: toneFor(clock.time) });
     debug.mapOpen = mapScreen.isOpen;
+    document.body.classList.toggle('map-open', mapScreen.isOpen);
     debug.waypoint = waypoint.target ?? null;
     // Missions tick once per frame on simulated time (zero while frozen); the clock window uses the game clock.
     if (input.journalPressed) missions.toggleList();
@@ -394,10 +415,13 @@ async function main(): Promise<void> {
     missions.tick({ dt: steps * STEP, x: focus.x, z: focus.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed, timeOfDay: clock.time });
     markers.update(dt, groundY);
     const m = missions.active;
-    missionEl.textContent = missions.hudText(focus.x, focus.z, clock.time) || (missions.listOpen ? '' : 'J  missions');
-    missionEl.classList.toggle('idle', !m);
-    missionListEl.hidden = !missions.listOpen;
-    if (missions.listOpen) missionListEl.textContent = missions.listText();
+    const placeNow = placeIndex.resolve(focus.x, focus.z, zone);
+    hud.setPlace(placeNow);
+    hud.setMuted(audio.state.muted);
+    // Pause, the mission list and the mission cards follow the game state; a pause menu needs the mouse back.
+    if (clock.pausedByPlayer && input.pointerLocked) input.releasePointer();
+    hud.setPaused(clock.pausedByPlayer);
+    menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions.listOpen, list: missions.listView(), mission: missions.hudView(focus.x, focus.z, clock.time) });
     debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers.count } : null;
     input.endFrame(!config.freeze && steps === 0);
   };

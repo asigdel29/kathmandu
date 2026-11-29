@@ -35,6 +35,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Interface type
+
+The HUD and menus use system font stacks only (`docs/paper-spec.md`, Interface motion): Georgia for Latin and
+Noto Sans Devanagari, Kohinoor Devanagari, Devanagari Sangam MN, Nirmala UI, Mukta or Lohit Devanagari for Devanagari,
+whichever the player's system has. No font file ships with the game, so nothing is listed here.
+
 ## Building footprints
 
 The footprints of the valley's buildings come from three sets, merged by `bun run pipeline ingest` (rules in `docs/contracts.md` sections 8 and 10). Raw downloads stay out of the repository (`data/raw/`, with sha256 values in `buildings-manifest.json`); what ships is the derived geometry in the tile files.
