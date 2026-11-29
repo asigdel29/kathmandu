@@ -1,36 +1,88 @@
-# Vehicle models
+# Vehicles
 
-The six vehicle types (`tempo`, `taxi`, `motorbike`, `micro`, `bus`, `truck`) are low-poly GLBs in `apps/game/public/models/vehicles/<type>.glb`, built by deterministic Blender scripts in `tools/vehicles/`. Both the drivable vehicle (`apps/game/src/vehicles/Vehicle.ts`) and ambient traffic (`apps/game/src/traffic/Traffic.ts`) load them; a type whose GLB is missing or malformed keeps its box placeholder.
+The six vehicle types (`tempo`, `taxi`, `motorbike`, `micro`, `bus`, `truck`) are paper constructions: printed cards
+and folded prisms on the same kit as the rest of the valley (`apps/game/src/paper/`, see `docs/paper-spec.md`). There
+are no vehicle model files; nothing under `apps/game/public/` is loaded for them.
 
-## Rebuilding
+Both the drivable vehicle (`apps/game/src/vehicles/Vehicle.ts`) and ambient traffic
+(`apps/game/src/traffic/Traffic.ts`) build from the same templates.
 
-```
-tools/vehicles/build.sh                              # all six, writes the GLBs
-VEHICLE_PREVIEW=/some/dir tools/vehicles/build.sh    # also writes <type>-front34/rear34/side.png renders
-/Applications/Blender.app/Contents/MacOS/Blender -b -P tools/vehicles/taxi.py   # one type
-```
+## Files
 
-`tools/vehicles/common.py` holds the helpers (lofted bodies, boxes, rods, wheels, export); each `<type>.py` only describes the shape. Nothing is random, so a rebuild reproduces the committed files.
-
-## GLB contract
-
-- Space: +Z forward, +Y up, +X the vehicle's left (it drives on the left of the road). The origin is on the ground under the centre of the footprint.
-- Nodes: `body` (every non-wheel mesh) and the wheel nodes below, whose origin is the hub centre and whose axle is the X axis. The motorbike also has an empty `rider` at the seat.
-
-| Type | Wheel nodes (physics wheel order) |
+| File | What it does |
 |---|---|
-| `taxi`, `micro`, `bus`, `truck` | `wheel_fl wheel_fr wheel_rl wheel_rr` |
-| `tempo` | `wheel_f wheel_rl wheel_rr` |
-| `motorbike` | `wheel_f wheel_r` |
+| `vehicles/wheels.ts` | `wheelLayout(type, tuning)`: the physics wheel mounts (ray index = wheel index). Pure. |
+| `vehicles/vehicleSpec.ts` | `vehicleSpec(type, seed)`: the variant (0 or 1, one bit of a seed hash) and the palette hexes its prints use. Pure data: same type and seed give the same spec. |
+| `vehicles/vehicleLayout.ts` | `vehicleLayout(type, tuning)`: every part in metres (prisms, floor and dash cards, the motorbike profile, lamps, wheels), and the seat points. Pure. |
+| `vehicles/paperVehicle.ts` | Builds the printed template per (type, variant) once, clones it per vehicle, and drives the rig. |
+| `vehicles/seats.ts` | `seatOffset(type)`: the point on the floor under the seated driver's hips, in the vehicle's ground frame. |
+| `vehicles/Vehicle.ts` | The drivable vehicle: physics, colliders, controls and steering as before; the paper rig is synced to the physics wheels. |
+| `traffic/Traffic.ts` | The simulation (`TrafficSim`, unchanged) and its view: one rig per car, drivers seated, kinematic colliders. |
 
-- Wheel node positions match `wheelLayout()` in `Vehicle.ts` (axles come from `frontAxle` / `rearAxle` in `world/vehicles.json`, else the symmetric default) and the wheel radius matches `wheelRadius`; `models.test.ts` checks both, plus the size, triangle and byte budgets.
-- Materials carry colour, roughness and metalness only (no textures). A material whose name starts with `light_` is a lamp: it glows at night, driven by the `night` uniform.
-- Budgets: < 15,000 triangles and < 8 MB per file. Current: 1.3k to 2.9k triangles, 70 to 150 kB.
+## Frame and sizes
 
-## Runtime
+Metres. The origin is on the ground under the footprint centre, +Z forward, +X the vehicle's left (the vehicle drives
+on the left). Sizes come from `world/vehicles.json`; the wheel mounts from `wheelLayout()`, and each wheel's hub sits at
+`y = wheelRadius`.
 
-`apps/game/src/vehicles/models.ts` turns a loaded GLB into one merged body geometry with per-vertex `color` and `surf` (roughness, metalness, lamp) attributes, plus one hub-centred geometry per wheel. All vehicles share a single material, so each traffic type is two instanced draws (body, wheels). The drivable vehicle puts a wheel pivot at each model wheel: the physics suspension sets its height, the steering angle its yaw and the wheel rotation its spin. Traffic derives the same from speed (spin) and heading change (steer, bicycle model).
+## The construction
 
-## Traffic mix
+- **Bodies**: a prism fold (`prismFold`) for each walled part, with printed walls. Open tubs (`roof: 'none'`) carry the
+  driver; closed boxes (`roof: 'flat'`) sit behind the driver seat: taxi (rear cabin), micro and tempo (passenger box),
+  bus (a tall box behind a low open cab), truck (an open cab, then a cargo bed of low walls). The taxi and the micro
+  close their front with a low bonnet (`kind: 'hood'`) ahead of the dashboard, never over the driver. Lids are printed
+  with an inset panel, ribs, a row of rivets and a vent hatch; floors are timber boards with a runner in the accent.
+  Floors and dashboards are
+  horizontal and vertical cards. Windows are printed lit panes (`P.glow`), never holes.
+- **Motorbike**: a profile card in the YZ plane, a tank prism, a seat card and a bars card, two wheel cards.
+- **Lamps**: a small printed pane just proud of the front wall (warm headlight glow) and of the back wall (red tail
+  glow), registered with `registerGlow` so they light at night.
+- **Wheels**: a disc card standing in the YZ plane, printed tyre ring, hub and five accent spokes, printed on both
+  faces. Each wheel is a pivot (steer yaw) with a spin (roll about the X axle). The roll comes from the physics wheel
+  rotation when driven, and from speed over radius in traffic.
+- **Body roll**: the body hangs in a `tilt` group pivoted at axle height on the Z axis. It rolls at most 3 degrees into
+  turns: the drivable car from steer angle x speed, traffic from yaw rate x speed, both smoothed. The motorbike keeps
+  its own lean (`leanMaxDeg`) on its lean pivot instead.
+- **Variants**: two per type, picked by `variantOf(seed)`. A drivable vehicle seeds from its spawn position; a traffic
+  car from its id. Each type has one accent (marigold or flag blue) against its base.
 
-30 % motorbike, 25 % taxi, 15 % micro, 10 % tempo, 10 % truck, 10 % bus (`apps/game/src/traffic/mix.ts`). Buses and trucks need a carriageway of 8 m or more, micros 6 m, tempos 4.5 m; narrower roads renormalise the mix, and routes avoid roads too narrow for the vehicle while another way out exists.
+## Scene graph
+
+```
+root                      ground frame
+  tilt                    rotation.z = roll; origin at axle height
+    body                  printed prisms, floors, dash, lamps
+    seatFrame             the seat node: ground origin (cars) or the rider's hip (motorbike)
+      driver              a seated puppet at seatOffset(type)
+  wheel-pivot-i           at the hub; rotation.y = steer
+    wheel-spin-i          rotation.x = roll
+```
+
+A clone of a template shares its geometry and materials, so a traffic car is a handful of draws and no print. Rigs are
+found again by name after a clone (`userData` functions do not survive one).
+
+## Driving the rig
+
+- `Vehicle`: `seatFrame` is exposed; `main.ts` passes it to `player.setDriving(v.seatFrame, seatOffset(v.type))` so the
+  hero rides the body and rolls with it. The camera stays the diorama camera.
+- `Traffic`: each car is positioned on its lane centre (`root.position`, `root.rotation.y`), its tilt set by
+  `setRoll`, its wheels by spin and steer, and a seated driver is cloned into its seat node. Drivers are busts of the
+  kurta, jeans or sari kinds chosen by car id; a motorbike carries a full rider seated on the bike.
+
+## Tests
+
+- `vehicleSpec.test.ts`: the spec is plain data and deterministic; both variants occur; one accent per vehicle; the
+  colours come from the palette.
+- `vehicleLayout.test.ts`: the seat is on the floor, the dash is at least 0.75 m ahead of the seat, open tubs are
+  0.55-0.75 m above the floor, closed boxes lie behind the seat, floors and wheels do not cut into the walls, and the
+  motorbike seats its rider on the seat node.
+- `seats.test.ts` (player): the seat points stay on the right-hand side and forward for the long vehicles.
+
+Print-level checks (the kit's `cardClips`, the frames) run in the browser harness, not in node.
+
+## Limits
+
+- The wheel cards stand in the YZ plane (spec decision), so from directly behind a car the wheels show as thin strips;
+  their print is seen from the side.
+- The tempo's single front wheel stands in the open front of its tub (it has no floor there).
+- Traffic drivers are the busts of `kurta`, `jeans` and `sari` puppets (see `docs/contracts.md` section 13); the motorbike carries a full seated rider.
