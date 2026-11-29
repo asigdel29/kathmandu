@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
-const TRACKED = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS]);
+export const TRACKED = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS]);
 /** One-shot keys read every frame rather than by a physics step, so they are cleared every frame. */
 const PER_FRAME = ['KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS];
 
