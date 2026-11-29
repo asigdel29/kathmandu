@@ -1,0 +1,2434 @@
+{
+  "zone": "patan-core",
+  "defaultLevels": 4,
+  "buildings": {
+    "a333830258": {
+      "style": "newari_brick",
+      "levels": 3,
+      "roof": "pitched",
+      "name": "Jyapu Samaj Museum"
+    },
+    "a364806146": {
+      "style": "commercial_glass",
+      "levels": 4,
+      "roof": "flat",
+      "name": "Sidhhi Store"
+    },
+    "a364806452": {
+      "style": "commercial_glass",
+      "levels": 4,
+      "roof": "flat",
+      "name": "Everest Bank"
+    },
+    "a413632448": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a413632458": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a413632466": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a413632468": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a413632470": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a416326914": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a416326916": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a416327022": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a5689245": {
+      "style": "temple_brick",
+      "levels": 3,
+      "roof": "pitched",
+      "name": "Su Bahal"
+    },
+    "a430477510": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a440516840": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a440516866": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a440516884": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444339996": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444339998": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a444340000": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444340002": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444351740": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444351742": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444351776": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444351780": {
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a444351782": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444351784": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444351786": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444365320": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444919922": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444919924": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444919932": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444921422": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444921424": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444921428": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444921442": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a445744168": {
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a445744170": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a445744172": {
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a445745486": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a445745488": {
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a445745490": {
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a446184826": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a446184828": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a446278692": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a446278696": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a446278698": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a448258032": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a448258036": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a448258048": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a448258058": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a448628354": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a448628368": {
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a472120494": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a472125096": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a472125098": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a472125110": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a488714246": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a488714402": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a488714648": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a488715068": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a488715500": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a488752834": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a490413230": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a490413294": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a490491594": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a556105092": {
+      "roof": "flat"
+    },
+    "a659524252": {
+      "style": "commercial_glass",
+      "levels": 4,
+      "roof": "flat",
+      "name": "गुना सिनेमा (Guna Cinema)"
+    },
+    "a659524264": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a659524268": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a660462114": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462128": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a660462130": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462136": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a660462138": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462144": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462146": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462152": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462162": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462176": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462182": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462186": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462192": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462194": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462196": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462200": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462206": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462208": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462214": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462222": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462228": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a660462234": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679051930": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679051938": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679051940": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a679051942": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679051944": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679051952": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679051954": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679051956": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679056738": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679056740": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679056744": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679056746": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a679056750": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a679056754": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679061324": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679061326": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679061330": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679061332": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a679065718": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679065720": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a679065722": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679065726": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a679065728": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a679065730": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a679383156": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317534": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a681317546": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a681317566": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a681317570": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a681317580": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a681317582": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317584": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317588": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317602": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a681317646": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317654": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317656": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a681317658": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317666": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317670": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a681317676": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317684": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317706": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a681317720": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317738": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a681317744": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a681317746": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a681317750": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a681317790": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317808": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a681317818": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a681317826": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a681317836": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317842": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a681317846": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317856": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a681317862": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a681317868": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925666": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925670": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925674": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925676": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925678": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925680": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925682": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925684": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925686": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925688": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925690": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925692": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925694": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925698": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925700": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925702": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925704": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925714": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925720": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925722": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925724": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925726": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925728": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925730": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925732": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682925734": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925736": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925738": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925740": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925742": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925744": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925746": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682925748": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925750": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925752": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925754": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682925756": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925758": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682925760": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925762": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682925764": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925768": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925770": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925772": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925774": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682925776": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682925780": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925782": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925784": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925786": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925788": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682925792": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925796": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682925798": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925800": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682925802": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933326": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933330": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933340": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933342": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933346": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933348": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933350": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933352": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933354": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682933358": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933362": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933366": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933370": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933374": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682933378": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933380": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933384": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933386": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933388": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933396": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933400": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933404": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933406": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933414": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933420": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933424": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933428": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933430": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682933442": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933446": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682933450": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933454": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933462": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933470": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933474": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933478": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682933480": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933484": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933494": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933500": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933516": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933524": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933528": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933534": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933538": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933540": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933542": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933546": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933548": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933552": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682933554": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682933556": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682933560": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682938894": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682938906": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682959852": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "ward 8 office"
+    },
+    "a682959874": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682959884": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "पिलाचे बाहल"
+    },
+    "a682977068": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682977080": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682977130": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a682977134": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682977138": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a682977148": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a682977152": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a684284532": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "थकु बाहा"
+    },
+    "a684674794": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a684674796": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a684674800": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a684674806": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a684675784": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a684676900": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a684676906": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a684676910": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a684678770": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a684678772": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a690366800": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a778694726": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "17 Ward Office"
+    },
+    "a903283080": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a913413670": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "नु: बाहा"
+    },
+    "a994644184": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994644186": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994644188": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994644192": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994644194": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994644196": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994644198": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994644200": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994645162": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994647338": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994647340": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994647342": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994647344": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994647346": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994647348": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994647350": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994647352": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994647354": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994647356": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994647358": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994647360": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994647362": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994647364": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648368": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648370": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994648372": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994648374": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994648376": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994648378": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994648380": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648382": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648384": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648386": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994648388": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648390": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648392": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994648394": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994648396": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648398": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648400": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648402": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994648404": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994648406": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994648408": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994648410": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994648412": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648414": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994648416": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994649568": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994649570": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994649572": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994649600": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994649604": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994649606": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994649608": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994649610": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994649612": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994649614": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994649616": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994649618": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994649620": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994649622": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994649624": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994649626": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994650648": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994650650": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994650652": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994650654": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994650656": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994650658": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994650660": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994650668": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994651482": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994651484": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994651486": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994651488": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994651490": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994651492": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994656158": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994656160": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994656162": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994657820": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994657862": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994659488": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994659490": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994659492": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994659494": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994659496": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994659498": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994659500": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994659502": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994659504": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994671124": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994671126": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994671128": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994671132": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994671134": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994671136": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994671138": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994671140": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994671142": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994671144": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994672558": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994672562": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994672566": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994672570": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994672580": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994672592": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994672596": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994672600": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994672612": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994672616": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994674290": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994674294": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994674298": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994674302": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994674306": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994674330": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994674332": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994674336": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994677040": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994677048": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994677052": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994677056": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994677060": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994677064": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994677068": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994677078": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994677082": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994677086": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994677090": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994677094": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994677096": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994681120": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994681128": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994681132": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994681136": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a994681140": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994681144": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994681148": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994684216": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a994684218": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a994684220": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a998509012": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999152822": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999152824": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999152826": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999152828": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999152830": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999152832": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999152834": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999152836": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999152838": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999152840": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999152842": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999152846": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999152848": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999152850": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999152852": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999152854": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999152856": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999152858": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999152860": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999152862": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999152864": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999152866": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999154554": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154562": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154564": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154566": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999154568": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154570": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999154572": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154574": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154576": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154578": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154580": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154582": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154584": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154586": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154588": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154590": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154592": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999154594": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999154596": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999154598": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999154600": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999154602": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999154604": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999257714": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999545576": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999545582": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999545586": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999545588": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999545590": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999546622": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999548052": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999548058": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999549588": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999549590": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999549592": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999549594": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999549596": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999549598": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999549600": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999549960": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999549962": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999549964": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999550920": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999550922": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999550924": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999557016": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999557018": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999557020": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999557022": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999557024": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999557026": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999557028": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999557030": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999560018": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999560020": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999560022": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999560024": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999566672": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999566674": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999566676": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999578164": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999578166": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999578168": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a999578170": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999578172": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a999578174": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999578176": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a999619184": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "पिन्चे बाहल"
+    },
+    "a1008288812": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008288814": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008288816": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008288818": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008288820": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008288822": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008288824": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a1008288826": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008288828": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008290828": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008290830": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008290832": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008290834": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a1008290836": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008290838": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008290840": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008290842": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008290844": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008292518": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008292522": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008292526": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008292530": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008292532": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008292534": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008292536": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008293270": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a1008293272": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008293276": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008301032": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008301034": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a1008301038": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008301040": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008301042": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008301046": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008301048": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008305900": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008305902": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008305904": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008305906": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a1008305910": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1008305912": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1008305914": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a1008305916": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1035079330": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "नास: चुक:"
+    },
+    "a1035079344": {
+      "remove": true
+    },
+    "a1035114472": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "हेनु बहा:"
+    },
+    "a1035125400": {
+      "remove": true
+    },
+    "a1035125416": {
+      "remove": true
+    },
+    "a1035202522": {
+      "remove": true
+    },
+    "a1035772420": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "सरस्वती  मन्दिर"
+    },
+    "a1035812800": {
+      "remove": true
+    },
+    "a1036078294": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1038969464": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1043487906": {
+      "roof": "flat"
+    },
+    "a1296777004": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1296777006": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1296777008": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1296777012": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1296777018": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1296777020": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1296777024": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a1296803768": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1296803788": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1394211846": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a1683128372": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a1942558296": {
+      "style": "temple_brick",
+      "levels": 3,
+      "roof": "pitched",
+      "name": "Mayurbarna Mahabihar"
+    },
+    "a2069582010": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Shree Krishna Bhajan Mandap"
+    },
+    "a2069582014": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Uma Mahesor Temple"
+    },
+    "a2148386842": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Ward No. 8 office, Lalitpur Municipality"
+    },
+    "a2345401766": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a2739368266": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a2739368268": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a2739691574": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a2739691576": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a2739691578": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a2739691582": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a2739691586": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a2754020354": {
+      "roof": "flat"
+    },
+    "a2973772000": {
+      "style": "rcc_plaster_pastel",
+      "roof": "flat"
+    },
+    "a3106815602": {
+      "style": "commercial_glass",
+      "levels": 4,
+      "roof": "flat",
+      "name": "Big Mart"
+    }
+  },
+  "roads": {},
+  "notes": "South-east Patan around Bhola Dhoka (Bholakhya), Mahabouddha and Sundhara. The west half is Newari bahal fabric, kept as patan-core; the east side along Kathmandu Ring Road and towards Balkumari is flat-roofed reinforced concrete, styled per building. Schools and colleges are institutional with flat roofs, the ward offices, hospital and shops are styled by use, bahals and temples are brick with pitched roofs, and tiny sheds under 6 m2 are removed."
+}

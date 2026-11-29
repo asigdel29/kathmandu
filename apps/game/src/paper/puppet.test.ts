@@ -1,0 +1,107 @@
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { paperTextures, type PaperTextures } from './lib/paperkit-3d.js';
+import { SPECS } from './figures.ts';
+import { advanceGait, legAngle, newGait, strideLength } from './gait.ts';
+import { createPuppet, puppetClips, puppetStride, type PuppetKind } from './puppet.ts';
+import { installCanvas } from './buildings/testing.ts';
+
+const KINDS: PuppetKind[] = ['hero', 'kurta', 'jeans', 'school', 'sari', 'rider'];
+let paper: PaperTextures;
+
+beforeAll(() => {
+  installCanvas();
+  paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, { size: 64 });
+});
+
+const cardNames = (g: THREE.Object3D) => { const n: string[] = []; g.traverse((o) => { if ((o as THREE.Mesh).isMesh) n.push(o.name); }); return n; };
+
+describe('paper puppets', () => {
+  it('builds the hero from 10-20 named cards, standing on the ground, 1.7 m tall', () => {
+    const p = createPuppet('hero', paper);
+    const names = cardNames(p.group);
+    expect(names.length).toBeGreaterThanOrEqual(10);
+    expect(names.length).toBeLessThanOrEqual(20);
+    expect(new Set(names).size).toBe(names.length);
+    expect(p.height).toBeCloseTo(1.7, 5);
+    p.group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(p.group);
+    expect(box.min.y).toBeGreaterThanOrEqual(-0.01);
+    expect(box.max.y).toBeGreaterThan(1.6);
+    expect(box.max.y).toBeLessThan(1.8);
+  });
+
+  it('keeps every kind free of cards cutting into each other: idle, two strides, the jump, seated', () => {
+    for (const kind of KINDS) {
+      const p = createPuppet(kind, paper);
+      const clips = puppetClips(p);
+      expect(clips.map((c) => `${kind}: ${c.a} / ${c.b} (${c.kind}) at ${c.at}`), kind).toEqual([]);
+    }
+  });
+
+  it('keeps a bust (a driver over a door) clip-free too', () => {
+    for (const kind of ['kurta', 'jeans', 'sari'] as PuppetKind[]) {
+      const p = createPuppet(kind, paper, { bust: true });
+      expect(puppetClips(p).map((c) => `${c.a} / ${c.b} at ${c.at}`), kind).toEqual([]);
+      expect(cardNames(p.group).some((n) => /leg|bag/.test(n))).toBe(false);
+    }
+  });
+
+  it('advances the gait phase with the distance walked, never with time', () => {
+    const p = createPuppet('hero', paper);
+    for (let i = 0; i < 600; i++) p.step(0, 1 / 60, 0);
+    expect(p.phase).toBe(0);
+    for (let i = 0; i < 600; i++) p.step(0, 1 / 60, 1.4); // time passes at speed, but nothing moved
+    expect(p.phase).toBe(0);
+    const stride = puppetStride(1.4, 0.6, SPECS.hero.swingGain);
+    p.step(stride, 1 / 60, 1.4);
+    expect(p.phase).toBeCloseTo(Math.PI, 6);
+    // the same distance in one step or in a hundred, fast or slow, gives the same phase
+    const a = createPuppet('hero', paper), b = createPuppet('hero', paper);
+    a.step(3, 1 / 60, 1.4);
+    for (let i = 0; i < 100; i++) b.step(0.03, 1, 1.4);
+    expect(b.phase).toBeCloseTo(a.phase, 6);
+  });
+
+  it('plants a foot: the stance angle is linear in distance, so the foot stays still on the page', () => {
+    const stride = puppetStride(1.4, 0.6, 1), L = 0.6;
+    const foot = (phase: number, hipTravel: number) => hipTravel + L * Math.sin(legAngle(phase, 1, stride, L));
+    const u0 = 1.2, u1 = 1.8; // inside the stance (u in 1..2)
+    const x0 = foot(u0 * Math.PI, ((u0 - 1) * stride)), x1 = foot(u1 * Math.PI, ((u1 - 1) * stride));
+    expect(Math.abs(x1 - x0)).toBeLessThan(0.005);
+  });
+
+  it('holds still when standing: zero walking amount leaves the legs straight', () => {
+    const s = newGait(1.234);
+    for (let i = 0; i < 200; i++) advanceGait(s, 0, 0, 1 / 60, 0.6);
+    expect(legAngle(s.phase, s.gait, strideLength(0, 0.6), 0.6)).toBeCloseTo(0, 6);
+  });
+
+  it('never swings a leg wider than the layers allow', () => {
+    for (const kind of KINDS) {
+      const gain = SPECS[kind].swingGain;
+      const stride = puppetStride(5.5, 0.6, gain);
+      const widest = Math.asin((stride) / (2 * 0.6));
+      expect(widest, kind).toBeLessThanOrEqual(0.62 * gain + 1e-9);
+    }
+  });
+
+  it('seats the figure with hinge rotations only, its scale unchanged', () => {
+    const p = createPuppet('hero', paper);
+    const scaleBefore = new THREE.Vector3(); p.group.getWorldScale(scaleBefore);
+    p.setSeat('car');
+    const scaleSeated = new THREE.Vector3(); p.group.getWorldScale(scaleSeated);
+    expect(scaleSeated.toArray()).toEqual(scaleBefore.toArray());
+    const hip = p.group.getObjectByName('swing-0')!;
+    expect(hip.rotation.x).toBeLessThan(-1);
+    p.setSeat(null);
+    expect(hip.rotation.x).toBe(0);
+  });
+
+  it('gives each person a height within 4 % of their kind, from the seed', () => {
+    const a = createPuppet('kurta', paper, { seed: 3 }), b = createPuppet('kurta', paper, { seed: 3 }), c = createPuppet('kurta', paper, { seed: 4 });
+    expect(a.height).toBe(b.height);
+    expect(a.height).not.toBe(c.height);
+    expect(Math.abs(a.height / (1.7 * SPECS.kurta.scale) - 1)).toBeLessThanOrEqual(0.04);
+  });
+});
