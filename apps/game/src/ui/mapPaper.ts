@@ -32,7 +32,7 @@ const BASE = { lip: '#F8F0DE', cut: '#3B2A1F', ink: '#2E2520', brick: '#B0533A',
 const PALETTES: Record<Tone, MapPalette> = {
   day: { ...BASE, card: '#EFE3C9', print: '#EADFC6', cell: '#E9DDC2', ground: '#D9CBB0', shadow: '185,135,83', path: '#8C7556' },
   dusk: { ...BASE, card: '#E9D9BE', print: '#E4D4B8', cell: '#E3D2B6', ground: '#D2C2A2', shadow: '155,110,138', path: '#85705A' },
-  night: { ...BASE, card: '#DDCFB2', print: '#D8C9AA', cell: '#D6C7A7', ground: '#C6B794', shadow: '43,53,86', path: '#7B6A55' },
+  night: { ...BASE, card: '#CDBF9F', print: '#CABB99', cell: '#C8B997', ground: '#B8A987', shadow: '43,53,86', path: '#74634E' },
 };
 export const palette = (tone: Tone): MapPalette => PALETTES[tone];
 

@@ -177,7 +177,7 @@ export class MapScreen {
         if (p.px > v.width || p.py > v.height || p.px + side < 0 || p.py + side < 0) continue;
         ctx.rect(p.px, p.py, side, side);
       }
-      if (!content) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = pal.ground; ctx.fill(); ctx.globalCompositeOperation = 'source-over'; } else { ctx.fillStyle = 'rgba(251,246,234,.32)'; ctx.fill(); }
+      if (!content) { ctx.globalAlpha = 0.65; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = pal.ground; ctx.fill(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } else { ctx.fillStyle = 'rgba(251,246,234,.32)'; ctx.fill(); }
       if (side > 12) { ctx.strokeStyle = `${pal.timber}1a`; ctx.lineWidth = Math.max(1, k * 0.8); ctx.stroke(); }
     }
 

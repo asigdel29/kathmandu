@@ -85,7 +85,7 @@ describe('paperUi.css holds the interface motion contract', () => {
     const decls = [...sheet.matchAll(/transition\s*:\s*([^;}]+)/g)].map((m) => m[1]!);
     expect(decls.length).toBeGreaterThan(5);
     for (const d of decls) {
-      if (d.trim() === 'none') continue;
+      if (d.trim().startsWith('none')) continue;
       for (const item of topLevel(d)) {
         const prop = item.split(/\s+/)[0]!;
         expect(['transform', 'opacity'], `transition item "${item}"`).toContain(prop);

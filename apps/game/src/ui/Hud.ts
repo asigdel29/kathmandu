@@ -131,7 +131,6 @@ export class Hud {
     if (phase !== this.phase) { this.phase = phase; this.sky.innerHTML = skyIcon(phase); }
     const tone = toneFor(timeOfDay);
     if (tone !== this.tone) { this.tone = tone; document.documentElement.dataset.tone = tone; }
-    this.setPaused(paused);
     if (speedKmh === undefined) this.speed.hidden = true;
     else { this.speed.hidden = false; const n = String(Math.round(Math.abs(speedKmh))); if (this.speedNum.textContent !== n) this.speedNum.textContent = n; }
   }

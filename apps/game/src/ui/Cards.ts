@@ -43,10 +43,14 @@ export class Card {
     this.open_ = open;
     const m = motionFor(trigger, reducedMotion());
     const o = this.outer;
+    // Opening: lay the closed pose for this kind of motion down without a transition (`snap`), so the card opens from
+    // that pose rather than from wherever the previous kind left its hinge.
+    if (open) o.classList.add('snap');
     o.dataset.motion = m.kind;
     o.style.setProperty('--in', `${m.enterMs}ms`);
     o.style.setProperty('--out', `${m.exitMs}ms`);
-    void o.offsetWidth; // the closed state is laid out first, so the first opening transitions
+    void o.offsetWidth;
+    if (open) { o.classList.remove('snap'); void o.offsetWidth; }
     o.dataset.open = String(open);
     o.inert = !open;
     o.setAttribute('aria-hidden', String(!open));

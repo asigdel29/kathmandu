@@ -416,8 +416,9 @@ async function main(): Promise<void> {
     hud.setPlace(placeNow);
     hud.setMuted(audio.state.muted);
     // Pause, the mission list and the mission cards follow the game state; a pause menu needs the mouse back.
-    if (clock.paused && input.pointerLocked) input.releasePointer();
-    menus.sync({ paused: clock.paused, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions.listOpen, list: missions.listView(), mission: missions.hudView(focus.x, focus.z, clock.time) });
+    if (clock.pausedByPlayer && input.pointerLocked) input.releasePointer();
+    hud.setPaused(clock.pausedByPlayer);
+    menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions.listOpen, list: missions.listView(), mission: missions.hudView(focus.x, focus.z, clock.time) });
     debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers.count } : null;
     input.endFrame(!config.freeze && steps === 0);
   };

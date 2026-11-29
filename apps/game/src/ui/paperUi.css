@@ -27,7 +27,7 @@
 }
 /* The light the tags sit in: warm by day, lilac at golden hour and dawn, navy at night. */
 :root[data-tone='dusk'] { --shadow: 155 110 138; --face: #E9D9BE; --face-2: #DFCFB1; --face-3: #D2C2A2; --edge: #C2AE88; }
-:root[data-tone='night'] { --shadow: 43 53 86; --face: #DDCFB2; --face-2: #D2C3A3; --face-3: #C6B794; --edge: #B7A57F; }
+:root[data-tone='night'] { --shadow: 43 53 86; --face: #CFC1A3; --face-2: #C4B596; --face-3: #B8A987; --edge: #A89870; }
 
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px dashed var(--ink); outline-offset: 3px; }
@@ -149,6 +149,9 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 
 /* controls card */
 .stack.controls { width: min(660px, 92vw); }
+/* a short or narrow window: the sheet scrolls inside the card instead of running off the screen */
+.stack.controls .sheet.front { max-height: calc(93vh - 7vh); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+@media (max-width: 600px) { .stack.controls .grid { grid-template-columns: 1fr; } }
 .stack.controls .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 34px; margin-top: 12px; }
 .stack.controls .row { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 12px; }
 .stack.controls .row.wide { grid-column: 1 / -1; grid-template-columns: 1fr; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid rgb(59 42 31 / .2); }
@@ -162,6 +165,7 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 
 /* ---- card motion: the only place anything transitions ---- */
 .card { transition: none; }
+.card.snap, .card.snap > .hinge { transition: none !important; }
 .card[data-open='false'] { opacity: 0; transform: scale(.95); pointer-events: none; }
 .card[data-open='true'] { opacity: 1; transform: none; }
 .card > .hinge { transform-origin: 50% 0; }
@@ -193,7 +197,9 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 #map-screen canvas { position: absolute; left: 5vw; top: 5vh; width: 90vw; height: 90vh; cursor: crosshair; touch-action: none; border-radius: 3px 5px 4px 6px; box-shadow: var(--lift); }
 #map-screen .map-help { position: absolute; left: 50%; bottom: calc(5vh + 12px); transform: translateX(-50%); padding: 6px 14px; white-space: nowrap; pointer-events: none; font: 600 11px/1 var(--serif); letter-spacing: .14em; text-transform: uppercase; }
 
-/* The map is a sheet laid over everything: tags and the minimap are under it, so they do not peek out around it. */
-body.map-open #hud, body.map-open #mission, body.map-open #minimap, body.map-open #waypoint, body.map-open #paper-ui { visibility: hidden; }
+/* The map is a sheet laid over everything: tags and the minimap are under it, so they do not peek out around it.
+   The waypoint tag is the exception: it lies on the sheet's lower-left margin while the map is open. */
+body.map-open #hud, body.map-open #mission, body.map-open #minimap, body.map-open #paper-ui { visibility: hidden; }
+body.map-open #waypoint { z-index: 11; left: calc(5vw + 22px); bottom: calc(5vh + 10px); }
 /* Capture frames (?capture): the lens frame only, no overlays. */
 body.capture #hud, body.capture #mission, body.capture #missions, body.capture #minimap, body.capture #waypoint, body.capture #paper-ui { display: none !important; }
