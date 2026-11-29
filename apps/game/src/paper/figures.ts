@@ -49,7 +49,7 @@ export const SPECS: Record<PuppetKind, FigureSpec> = {
     top: { kind: 'daura', base: PALETTE.plaster, over: '#2F6A9E', trim: PALETTE.brick, accent: PALETTE.gilt },
     bottom: { kind: 'suruwal', color: '#C7BCA0', trim: '#A99C7E' },
     head: 'topi', headColor: PALETTE.marigold, headTrim: PALETTE.brick, moustache: true,
-    hemY: 0.42, bag: { color: '#9A7C5E', trim: PALETTE.marigold, w: 0.5, h: 0.46 }, swingGain: 1,
+    hemY: 0.42, bag: { color: '#9A7C5E', trim: PALETTE.marigold, w: 0.5, h: 0.33 }, swingGain: 1,
   },
   kurta: {
     kind: 'kurta', scale: 0.99, skin: SKIN_DEEP, hair: '#B8B2A6', shoe: PALETTE.ink,
@@ -70,7 +70,7 @@ export const SPECS: Record<PuppetKind, FigureSpec> = {
     top: { kind: 'uniform', base: PALETTE.plaster, over: '#3A5F93', trim: PALETTE.brick, accent: PALETTE.flagBlue },
     bottom: { kind: 'skirt', color: '#3A5F93', trim: '#2C4A78' },
     head: 'braid', headColor: PALETTE.ink, headTrim: PALETTE.brick,
-    hemY: 0.46, bag: { color: PALETTE.moss, trim: PALETTE.marigold, w: 0.4, h: 0.42 }, swingGain: 1,
+    hemY: 0.46, bag: { color: PALETTE.moss, trim: PALETTE.marigold, w: 0.4, h: 0.33 }, swingGain: 1,
   },
   sari: {
     kind: 'sari', scale: 0.93, skin: SKIN_DEEP, hair: PALETTE.ink, shoe: PALETTE.marigold,
