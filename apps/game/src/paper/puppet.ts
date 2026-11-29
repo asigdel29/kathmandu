@@ -158,7 +158,7 @@ function buildTemplate(kind: PuppetKind, paper: PaperTextures, bust: boolean): T
   const headTop = (hat ? HAT_Y - GAP - HEAD_Y - 0.06 : 0.31);
   card(headS, 'head side', { y: HEAD_Y, z: headSZ, ry: PROFILE, cut: clipRect(headS[0], -0.04, 9, TOP_Y + GAP - HEAD_Y, headTop) });
   if (hat) card(hat, 'headgear', { y: HAT_Y, z: Z_HAT });
-  if (hatS) card(hatS, 'headgear side', { y: HAT_Y, z: behind(hatS, Z_FACE), ry: PROFILE, cut: clipRect(hatS[0], 0, 9, -9, 0.13) });
+  if (hatS) card(hatS, 'headgear side', { y: HAT_Y, z: behind(hatS, Z_FACE), ry: PROFILE, cut: clipRect(hatS[0], 0.06, 9, -9, 0.17) });
 
   // arms: a frontal and a profile card each, from shoulder pivots just outside the coat (a swinging arm never sweeps
   // through the body); the profile card behind
@@ -168,7 +168,7 @@ function buildTemplate(kind: PuppetKind, paper: PaperTextures, bust: boolean): T
     upper.add(pivot);
     const front = F.armFront(s, false), prof = F.armFront(s, true);
     card(front, `arm ${i}`, { y: -ARM_LEN, parent: pivot });
-    card(prof, `arm ${i} side`, { y: -ARM_LEN, z: behind(prof, 0), ry: PROFILE, parent: pivot, cut: clipRect(prof[0], -9, 9, -9, ARM_LEN - 0.07) });
+    card(prof, `arm ${i} side`, { y: -ARM_LEN, z: behind(prof, 0), ry: PROFILE, parent: pivot, cut: clipRect(prof[0], -9, 9, -9, ARM_LEN - 0.17) });
     return pivot;
   });
 

@@ -29,7 +29,10 @@ on the left). Sizes come from `world/vehicles.json`; the wheel mounts from `whee
 
 - **Bodies**: a prism fold (`prismFold`) for each walled part, with printed walls. Open tubs (`roof: 'none'`) carry the
   driver; closed boxes (`roof: 'flat'`) sit behind the driver seat: taxi (rear cabin), micro and tempo (passenger box),
-  bus (a tall box behind a low open cab), truck (an open cab, then a cargo bed of low walls). Floors and dashboards are
+  bus (a tall box behind a low open cab), truck (an open cab, then a cargo bed of low walls). The taxi and the micro
+  close their front with a low bonnet (`kind: 'hood'`) ahead of the dashboard, never over the driver. Lids are printed
+  with an inset panel, ribs, a row of rivets and a vent hatch; floors are timber boards with a runner in the accent.
+  Floors and dashboards are
   horizontal and vertical cards. Windows are printed lit panes (`P.glow`), never holes.
 - **Motorbike**: a profile card in the YZ plane, a tank prism, a seat card and a bars card, two wheel cards.
 - **Lamps**: a small printed pane just proud of the front wall (warm headlight glow) and of the back wall (red tail
@@ -82,4 +85,4 @@ Print-level checks (the kit's `cardClips`, the frames) run in the browser harnes
 - The wheel cards stand in the YZ plane (spec decision), so from directly behind a car the wheels show as thin strips;
   their print is seen from the side.
 - The tempo's single front wheel stands in the open front of its tub (it has no floor there).
-- Traffic drivers and riders depend on the puppet module; until it lands their groups are empty.
+- Traffic drivers are the busts of `kurta`, `jeans` and `sari` puppets (see `docs/contracts.md` section 13); the motorbike carries a full seated rider.
