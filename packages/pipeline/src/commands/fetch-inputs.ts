@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { parseTileId } from '@ktm/geo';
 import { PATHS } from '../paths.ts';
 import { requireBaseUrl } from './manifest.ts';
+import { fetchBuildingSources } from '../buildings/fetch.ts';
+import { sh } from '../sh.ts';
 
 export interface FetchResult { features: 'fetched' | 'present' | 'absent'; terrain: 'fetched' | 'present' }
 
@@ -31,9 +33,13 @@ export async function fetchInputs(id: string, baseUrl: string, dataDir: string =
 }
 
 export async function run(args: string[]): Promise<void> {
-  if (!args.length) throw new Error('usage: bun run pipeline fetch-inputs <tile> [<tile> ...]');
+  const buildings = args.includes('--buildings');
+  const ids = args.filter((a) => a !== '--buildings');
+  if (!ids.length && !buildings) throw new Error('usage: bun run pipeline fetch-inputs [--buildings] [<tile> ...]\n  --buildings  download the Overture and Open Buildings footprint sets into data/raw (needed by `ingest`)');
+  if (buildings) await fetchBuildingSources(`${PATHS.data}/raw`, (cmd) => sh(cmd));
+  if (!ids.length) return;
   const baseUrl = requireBaseUrl(process.env.WORLD_BASE_URL);
-  for (const id of args) {
+  for (const id of ids) {
     const r = await fetchInputs(id, baseUrl);
     console.log(`${id}: features ${r.features}, terrain ${r.terrain}`);
   }

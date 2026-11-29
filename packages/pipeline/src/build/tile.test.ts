@@ -125,3 +125,30 @@ it('exports foot-class ways to nav.json as lanes 0, speed 5 edges with the ROAD_
   for (const e of nav.edges) { expect(ids.has(e.from)).toBe(true); expect(ids.has(e.to)).toBe(true); }
   expect(nav.nodes).toHaveLength(6);
 });
+
+it('carries a footprint grade into the meta counts and the _GRADE vertex attribute', async () => {
+  const { readFileSync: read, writeFileSync: write } = await import('node:fs');
+  const { NodeIO } = await import('@gltf-transform/core');
+  const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions');
+  const { BUILDING_GRADES } = await import('@ktm/schema');
+  const sq = (x: number) => [[x, 200], [x + 10, 200], [x + 10, 210], [x, 210], [x, 200]];
+  const lines = [
+    { id: 'w1', kind: 'building', geometry: { type: 'Polygon', coordinates: [sq(100)] }, properties: { building: 'yes', height: '30', grade: 'tall' } },
+    { id: 'ov:a', kind: 'building', geometry: { type: 'Polygon', coordinates: [sq(200)] }, properties: { building: 'yes', grade: 'infill', levelsGuess: '2' } },
+    { id: 'ob:b', kind: 'building', geometry: { type: 'Polygon', coordinates: [sq(300)] }, properties: { building: 'yes', grade: 'detected', levelsGuess: '4' } },
+    { id: 'w2', kind: 'building', geometry: { type: 'Polygon', coordinates: [sq(400)] }, properties: { building: 'yes', 'building:levels': '3' } },
+  ].map((f) => JSON.stringify(f)).join('\n') + '\n';
+  const inp = fixtureInputs();
+  write(`${inp.featuresDir}/x14_y17.geojsonl`, lines);
+  const dir = `${inp.outRoot}/x14_y17`;
+  const res = await buildTile('x14_y17', { ...inp, outDir: dir, quiet: true });
+  // w2 has no grade property (older features): graded from its tags, 3 storeys is `real`
+  expect(res.meta.counts.buildingsByGrade).toEqual({ tall: 1, infill: 1, detected: 1, real: 1 });
+  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(`${dir}/buildings.glb`);
+  const walls = doc.getRoot().listMeshes()[0]!.listPrimitives()[0]!; // primitive 0 = walls
+  const grades = walls.getAttribute('_GRADE')!;
+  expect(grades.getComponentType()).toBe(5121); // UNSIGNED_BYTE
+  expect(grades.getCount()).toBe(walls.getAttribute('POSITION')!.getCount());
+  expect([...new Set(grades.getArray()!)].sort()).toEqual(['tall', 'infill', 'detected', 'real'].map((g) => BUILDING_GRADES.indexOf(g as never)).sort());
+  expect(read(`${dir}/meta.json`, 'utf8')).toContain('buildingsByGrade');
+});

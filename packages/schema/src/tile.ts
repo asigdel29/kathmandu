@@ -6,6 +6,21 @@ export const ZoneId = z.enum(['old-core', 'patan-core', 'bhaktapur-core', 'kirti
 export const StyleId = z.enum(['newari_brick', 'rcc_plaster_white', 'rcc_plaster_pastel', 'rcc_unfinished', 'commercial_glass', 'tin_shed', 'temple_brick', 'institutional']);
 export const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
+/**
+ * Provenance grade of a building footprint. The array index is the byte stored per vertex in the
+ * `_GRADE` attribute of `buildings.glb`; never reorder, only append.
+ *  - osm: OpenStreetMap footprint with no measured height, outside the historic cores
+ *  - real: height or storey count known (OpenStreetMap or the second footprint set)
+ *  - core: inside a historic-core zone circle, height unknown
+ *  - tall: measured height over 20 m
+ *  - detected: building outline found in satellite imagery (the third footprint set), height guessed
+ *  - infill: second footprint set only (no OpenStreetMap building there), height unknown
+ */
+export const BUILDING_GRADES = ['osm', 'real', 'core', 'tall', 'detected', 'infill'] as const;
+export const BuildingGrade = z.enum(BUILDING_GRADES);
+export type BuildingGrade = z.infer<typeof BuildingGrade>;
+export const gradeIndex = (g: BuildingGrade): number => BUILDING_GRADES.indexOf(g);
+
 export const TileMeta = z.object({
   id: TileIdSchema,
   version: z.literal(1),
@@ -18,6 +33,8 @@ export const TileMeta = z.object({
     roadSegments: z.number().int().nonnegative(),
     props: z.number().int().nonnegative(),
     navNodes: z.number().int().nonnegative(),
+    /** Buildings per grade; absent in tiles built before grades existed. */
+    buildingsByGrade: z.partialRecord(BuildingGrade, z.number().int().nonnegative()).optional(),
   }),
   triangles: z.object({ terrain: z.number().int(), buildings: z.number().int(), roads: z.number().int(), water: z.number().int() }),
   bytes: z.record(z.string(), z.number().int()),
