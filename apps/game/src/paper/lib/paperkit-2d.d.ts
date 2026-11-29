@@ -9,3 +9,6 @@ export const shape: {
   [name: string]: (...args: any[]) => Pt[];
 };
 export function validateOutline(pts: Pt[]): { ok: boolean; [k: string]: unknown };
+
+/** A cardstock sheet as a canvas: fibres, mottle and tooth in the given colour (the kit's own, typed for the UI). */
+export function paperSheet(opts?: { size?: number; color?: string; seed?: number; fibres?: number; mottle?: number; grain?: number; tooth?: number; inclusions?: number; direction?: number }): HTMLCanvasElement | OffscreenCanvas;
