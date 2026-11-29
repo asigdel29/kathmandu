@@ -1,0 +1,133 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a1808367270": {
+      "remove": true
+    },
+    "a1808367268": {
+      "remove": true
+    },
+    "a1808367256": {
+      "remove": true
+    },
+    "a1808367254": {
+      "remove": true
+    },
+    "a1808367236": {
+      "remove": true
+    },
+    "a1808367180": {
+      "remove": true
+    },
+    "a2173471974": {
+      "remove": true
+    },
+    "a1806957238": {
+      "remove": true
+    },
+    "a1808367238": {
+      "remove": true
+    },
+    "a413758492": {
+      "remove": true
+    },
+    "a1807981592": {
+      "remove": true
+    },
+    "a1298126644": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "राधा-कृष्ण मन्दिर"
+    },
+    "a440829220": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a440829224": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a440829234": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a440829250": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a441144046": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a441144050": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a441144058": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a441144064": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a441144072": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a441144074": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a441144076": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a441144078": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a441144086": {
+      "style": "institutional",
+      "levels": 6
+    },
+    "a452951736": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a452951742": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a452951750": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a453873902": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a453873932": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a1699256874": {
+      "style": "commercial_glass",
+      "levels": 2,
+      "name": "Palpasa Cafe and Restaurant"
+    },
+    "a413893730": {
+      "style": "commercial_glass",
+      "levels": 1,
+      "name": "Yantra Network Solution"
+    },
+    "a784077214": {
+      "style": "institutional",
+      "levels": 3,
+      "name": "Chhantyal Association Office"
+    }
+  },
+  "roads": {}
+}

@@ -1,0 +1,13 @@
+/**
+ * The landmark kit: Newari pagodas, stupas, shikharas, stairs and the ensembles of a temple court, built from printed paper cards.
+ * `buildPaperHero(recipe, ctx)` turns a `world/heroes/<slug>/paper.json` into a hero.
+ */
+export { pagoda, finialOutline, type PagodaOptions, type PagodaPlan } from './pagoda.ts';
+export { stupa, domeSliceOutline, type StupaOptions } from './stupa.ts';
+export { shikhara, shikharaWidths, type ShikharaOptions } from './shikhara.ts';
+export { plinth, MAX_RISE_M, type PlinthOptions } from './plinth.ts';
+export { lion, column } from './ensemble.ts';
+export { site, terrace, printedPage, type SiteOptions } from './site.ts';
+export { buildPaperHero, type BuildContext, type PaperHero } from './recipe.ts';
+export * from './geometry.ts';
+export type { KitContext, Landmark } from './types.ts';

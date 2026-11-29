@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PaperRecipe } from './paper.ts';
 
 export const TileIdSchema = z.string().regex(/^x\d{2}_y\d{2}$/, 'tile id like x14_y17');
 export const TileKind = z.enum(['content', 'terrain']);
@@ -51,9 +52,17 @@ export const Manifest = z.object({
   grid: z.object({ cols: z.number().int(), rows: z.number().int(), xMin: z.number(), zMax: z.number() }),
   tiles: z.record(TileIdSchema, z.object({ hash: Sha256, kind: TileKind, zone: ZoneId, buildings: z.number().int() })),
   heroes: z.record(z.string(), z.object({
-    tile: TileIdSchema, url: z.url(), sha256: Sha256,
+    tile: TileIdSchema,
+    /** The published model of a legacy hero (url and sha256 go together; a paper hero has neither). */
+    url: z.url().optional(), sha256: Sha256.optional(),
     lat: z.number(), lon: z.number(), rotationDeg: z.number().default(0), scale: z.number().positive().default(1),
-  })),
+    /** True for a hero still shipped as a model file (rebuilt as paper by its hero card). */
+    legacy: z.boolean().default(false),
+    /** The paper recipe (world/heroes/<slug>/paper.json) of a hero built from paper. */
+    paper: PaperRecipe.optional(),
+    /** The hero.json footprint ring in the hero's frame, metres [x east, z south] about the anchor (paper heroes only). */
+    footprint: z.array(z.tuple([z.number(), z.number()])).min(3).optional(),
+  }).refine((h) => !!h.paper || (!!h.url && !!h.sha256), { message: 'a hero needs a paper recipe or a published model (url and sha256)' })),
 });
 export type Manifest = z.infer<typeof Manifest>;
 export type ManifestHero = Manifest['heroes'][string];
