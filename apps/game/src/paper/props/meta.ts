@@ -28,9 +28,9 @@ export const KIND_META: Partial<Record<PropType, KindMeta>> = {
 
 /** Companions of the street's props: pots at a shopfront, tufts at a pole's foot. Not in the tile data: the renderer derives them (dress.ts). */
 export const DRESS_META = {
-  planter: { variants: 4, width: 0.8 },
-  tuft: { variants: 5, width: 0.9 },
-  crates: { variants: 3, width: 1.1 },
+  planter: { variants: 6, width: 0.8 },
+  tuft: { variants: 12, width: 0.9 },
+  crates: { variants: 4, width: 1.1 },
   bin: { variants: 2, width: 0.7 },
 } as const satisfies Record<string, KindMeta>;
 export type DressName = keyof typeof DRESS_META;

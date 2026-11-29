@@ -193,6 +193,7 @@ const rooftopClutter: Builder = {
     const v = ctx.variant, w = 2.6;
     const draw = (g: CanvasRenderingContext2D, ink: (c: string, how?: 'print') => string) => {
       const R = rngOf(ctx.seed);
+      g.fillStyle = ink(tone(INK.rcc, -0.04)); draw2.rect(g, -1.4, 0, 2.8, 0.16, 0.04);               // the roof lip that holds the pieces together
       g.fillStyle = ink(INK.rcc); draw2.rect(g, -1.35, 0, 1.2, 1.35, 0.08);                          // the stair hood
       g.fillStyle = ink(tone(INK.rcc, 0.1)); draw2.rect(g, -1.45, 1.25, 1.4, 0.18, 0.05);            // its cornice
       g.fillStyle = ink(INK.timber, 'print'); draw2.rect(g, -1.05, 0, 0.5, 0.85, 0.04);               // the door

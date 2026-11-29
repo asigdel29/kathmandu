@@ -19,7 +19,7 @@ export function dressFor(props: readonly Anchor[]): Placed[] {
   const out: Placed[] = [];
   const put = (type: string, p: Anchor, dx: number, dz: number, scale = 1, rot = p.rotY) => {
     const q = at({ ...p, scale: 1 }, dx, dz);
-    out.push({ type, x: q.x, y: p.y, z: q.z, rotY: rot, scale });
+    out.push({ type, x: q.x, y: p.y, z: q.z, rotY: rot, scale: scale * (0.88 + 0.24 * hash2(q.x, q.z, 50)) });
   };
   for (const p of props) {
     const h = hash2(p.x, p.z, 11), h2 = hash2(p.x, p.z, 12), side = h > 0.5 ? 1 : -1;

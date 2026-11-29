@@ -1,28 +1,26 @@
 /**
  * The companions that stand with the street's props (dressing.ts places them): a pot of marigolds, a tuft of weeds,
- * a stack of crates, a dustbin. Low pieces, each two layered printed planes slotted at 90 deg.
+ * a stack of crates, a dustbin. Low pieces, each one layered printed card that turns toward the lens.
  */
 import * as THREE from 'three';
-import { crossCard } from '../lib/paperkit-3d.js';
 import { draw2, fillLeaf } from '../lib/paperkit-2d.js';
 import type { Builder } from './kinds.ts';
-import { CONTACT, DEPTH, EDGE, INK, rngOf, THICK, card, type BuildCtx, type G, type Paint, type Pt } from './ink.ts';
+import { DEPTH, EDGE, INK, rngOf, card, type BuildCtx, type G, type Paint, type Pt } from './ink.ts';
 import { drawnPiece } from './street.ts';
 
 type Ink = (c: string, how?: 'print') => string;
 const root = (...children: THREE.Object3D[]): THREE.Group => { const g = new THREE.Group(); g.add(...children); return g; };
 
-/** Two printed planes slotted at 90 deg (turned a little off the street's axis), so the piece is never a sliver from any side. */
+/** One printed card for a small chunky piece; the shader turns it toward the camera once it is more than ~20 deg off face-on (`billboard: 0.35`), so it is never a sliver or an X seen from above. */
 function cross(ctx: BuildCtx, draw: (g: G, ink: Ink) => void, w: number, h: number, res: number): THREE.Group {
-  const [ptsA, paintA] = drawnPiece(draw, w, h, ctx.seed, res), [ptsB, paintB] = drawnPiece(draw, w, h, ctx.seed + 5, res);
-  const g = root(crossCard(ptsA, { paint: paintA, paper: ctx.paper, thickness: THICK, edgeWidth: EDGE * 0.8, seed: ctx.seed, pxPerUnit: 110, contact: CONTACT, back: 'mirror', second: { pts: ptsB, paint: paintB } }));
-  g.rotation.y = 0.4;
-  return g;
+  const [pts, paint] = drawnPiece(draw, w, h, ctx.seed, res);
+  return root(card(pts, paint, ctx, { pxPerUnit: 110, edgeWidth: EDGE * 0.8 }));
 }
 
 const BLOOMS = [[INK.marigold, INK.marigoldLight], [INK.flagWhite, INK.marigoldLight], [INK.flagRed, INK.marigold], [INK.marigoldLight, INK.flagYellow]] as const;
 
 const planter: Builder = {
+  billboard: 0.35,
   build(ctx: BuildCtx) {
     const [a, b] = BLOOMS[ctx.variant % 4]!;
     const draw = (g: G, ink: Ink) => {
@@ -70,6 +68,7 @@ const tuft: Builder = {
 };
 
 const crates: Builder = {
+  billboard: 0.35,
   build(ctx: BuildCtx) {
     const n = 2 + (ctx.variant % 2), wood = ['#B98753', '#A8744A', '#C99A62'];
     const draw = (g: G, ink: Ink) => {
@@ -84,11 +83,12 @@ const crates: Builder = {
       g.fillStyle = ink(INK.plaster); draw2.ell(g, 0.15, 1.1, 0.07, 0.05);
       void R;
     };
-    return cross(ctx, draw, 1.8, 1.4, 110);
+    return cross(ctx, draw, 2.1, 1.6, 110);
   },
 };
 
 const bin: Builder = {
+  billboard: 0.35,
   build(ctx: BuildCtx) {
     const body = ctx.variant ? INK.flagGreen : INK.flagBlue;
     const draw = (g: G, ink: Ink) => {

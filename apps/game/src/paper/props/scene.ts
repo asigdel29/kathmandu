@@ -182,11 +182,11 @@ function bikeSide(g: G, ink: Ink, x: number, y: number, s: number, body: string,
   g.fillStyle = ink(INK.steelDark); rr(-0.42, 0.28, 0.9, 0.36, 0.1);                                     // the engine block
   g.fillStyle = ink(body); rr(-1.0, 0.56, 0.62, 0.2, 0.09); rr(0.46, 0.5, 0.5, 0.16, 0.08);             // the two mudguards
   g.fillStyle = ink(INK.steel); rr(-1.02, 0.2, 0.7, 0.13, 0.05);                                         // the exhaust
-  g.fillStyle = ink(INK.steelDark); rr(0.56, 0.36, 0.13, 0.62, 0.04);                                    // the fork
+  g.fillStyle = ink(INK.steelDark); rr(0.56, 0.36, 0.13, 0.68, 0.04);                                    // the fork
   g.fillStyle = ink(body); rr(-0.3, 0.64, 0.86, 0.42, 0.17);                                             // the tank
   g.fillStyle = ink(trim); rr(-0.18, 0.84, 0.5, 0.1, 0.04);                                              // a stripe along it
   g.fillStyle = ink('#2E2520'); rr(-0.95, 0.74, 0.7, 0.19, 0.08);                                        // the seat
-  g.fillStyle = ink(INK.steelDark); rr(0.42, 1.0, 0.55, 0.12, 0.05);                                     // the handlebar
+  g.fillStyle = ink(INK.steelDark); rr(0.42, 0.96, 0.55, 0.16, 0.05);                                    // the handlebar
   g.fillStyle = ink(INK.marigoldLight); el(0.88, 0.86, 0.13, 0.13);                                      // the headlight
 }
 
@@ -220,14 +220,14 @@ const rubbishPile: Builder = {
   billboard: 0.6,
   build(ctx: BuildCtx) {
     const r = rngOf(ctx.seed), n = 7 + (ctx.variant % 3);
-    const items = Array.from({ length: n }, (_, i) => ({ x: (i / (n - 1) - 0.5) * 1.5 + (r() - 0.5) * 0.15, y: 0.24 + Math.sin((i / (n - 1)) * Math.PI) * 0.3 * r() + (i % 2) * 0.1, rx: range(r, 0.24, 0.34), ry: range(r, 0.2, 0.3), c: SACKS[Math.floor(r() * SACKS.length)]!, tie: r() }));
+    const items = Array.from({ length: n }, (_, i) => ({ x: (i / (n - 1) - 0.5) * 1.5 + (r() - 0.5) * 0.15, y: 0.32 + Math.sin((i / (n - 1)) * Math.PI) * 0.3 * r() + (i % 2) * 0.1, rx: range(r, 0.24, 0.34), ry: range(r, 0.2, 0.3), c: SACKS[Math.floor(r() * SACKS.length)]!, tie: r() }));
     const draw = (g: G, ink: Ink) => {
       g.fillStyle = ink('#A8744A'); draw2.rect(g, -0.85, 0, 1.0, 0.22, 0.04); draw2.rect(g, -0.1, 0, 0.9, 0.18, 0.04);                       // flattened cardboard
       for (const it of items) { g.fillStyle = ink(it.c); draw2.ell(g, it.x, it.y, it.rx, it.ry); }
       for (const it of items) { g.fillStyle = ink('#2E2520', 'print'); g.beginPath(); g.moveTo(it.x - 0.05, it.y + it.ry * 0.85); g.lineTo(it.x + 0.05, it.y + it.ry * 0.85); g.lineTo(it.x + (it.tie - 0.5) * 0.14, it.y + it.ry * 1.25); g.closePath(); g.fill(); }
       g.fillStyle = ink(INK.marigold); draw2.ell(g, 0.5, 0.58, 0.1, 0.08);                                                                  // a marigold left in it
     };
-    const [pts, paint] = drawnPiece(draw, 2.5, 1.4, ctx.seed, 100);
+    const [pts, paint] = drawnPiece(draw, 2.8, 1.5, ctx.seed, 100);
     return root(fanCard(pts, { paint, paper: ctx.paper, thickness: THICK, edgeWidth: EDGE, seed: ctx.seed, pxPerUnit: 140, contact: CONTACT, back: 'mirror', rear: { scale: 1.12, shift: 0.15, dz: -0.3, tone: 0.88 } }));
   },
 };
