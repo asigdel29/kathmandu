@@ -9,6 +9,8 @@ import { cardClips } from './lib/paperkit-3d.js';
 import { countCards, type PaperHook } from './hook.ts';
 import { PaperLook } from './look.ts';
 import { buildTestCard } from './testCard.ts';
+import type { Hinge } from './testCard.ts';
+import { buildLandmarkPage } from './landmarks/testPage.ts';
 
 /** The close test view: the kit's testView (38 units) in metres. */
 export const TEST_DIST_M = 11;
@@ -22,9 +24,18 @@ export async function runTestCard(config: Config): Promise<void> {
   const look = new PaperLook(scene, camera, { diagKey: config.diagKey });
   document.body.appendChild(look.renderer.domElement);
   addEventListener('resize', () => look.setSize(innerWidth, innerHeight));
-  const { hinges, focus } = buildTestCard(scene, look.paper);
-  const yaw = 0;
-  dioramaPosition(focus, yaw, PITCH_DEFAULT_DEG, TEST_DIST_M, camera.position);
+  const lmSlug = new URLSearchParams(location.search).get('landmark');
+  let hinges: Hinge[] = [], focus: THREE.Vector3;
+  if (lmSlug) {
+    const page = buildLandmarkPage(scene, look.paper, lmSlug);
+    focus = page.focus;
+    const qq = new URLSearchParams(location.search);
+    if (qq.has('fx')) focus.set(Number(qq.get('fx')), Number(qq.get('fy') ?? 3), Number(qq.get('fz') ?? 0));
+    console.log('landmark', lmSlug, JSON.stringify({ height: page.hero.height, stats: page.hero.stats }));
+  } else ({ hinges, focus } = buildTestCard(scene, look.paper));
+  const yaw = new URLSearchParams(location.search).has('yaw') ? Number(new URLSearchParams(location.search).get('yaw')) * Math.PI / 180 : 0;
+  const testDist = new URLSearchParams(location.search).has('dist') ? Number(new URLSearchParams(location.search).get('dist')) : lmSlug ? 36 : TEST_DIST_M;
+  dioramaPosition(focus, yaw, PITCH_DEFAULT_DEG, testDist, camera.position);
   camera.lookAt(focus);
   // The material check runs under the spec's day light unless the URL names a time (`t=`) or a mood.
   look.setTime(new URLSearchParams(location.search).has('t') ? config.timeOfDay : TEST_HOURS, config.mood);

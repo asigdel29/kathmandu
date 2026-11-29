@@ -16,7 +16,7 @@ import { resolveDebugMission } from './missions/debug.ts';
 import { Markers } from './missions/Markers.ts';
 import { MissionSystem } from './missions/MissionSystem.ts';
 import { Physics } from './physics/Physics.ts';
-import { Character, seatOffset } from './player/Character.ts';
+import { Character, seatKind, seatOffset } from './player/Character.ts';
 import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
@@ -24,9 +24,8 @@ import { PaperMenus } from './ui/Menus.ts';
 import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
-import { createVehicleMaterial, loadVehicleModels, type VehicleSkins } from './vehicles/models.ts';
 import { Clock } from './world/Clock.ts';
-import { countCards, PaperLook, runTestCard, type PaperHook, type WalkResult } from './paper/index.ts';
+import { countCards, PaperLook, puppetClips, runTestCard, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
 import { loadManifest } from './world/manifest.ts';
 import { PropsRenderer } from './world/PropsRenderer.ts';
@@ -89,13 +88,12 @@ async function main(): Promise<void> {
   const physics = await Physics.create();
   const clock = new Clock(timeOfDay, { frozen: config.freeze });
   look.setTime(clock.time, config.mood);
-  // Baked vehicle models (public/models/vehicles/<type>.glb); a type without one keeps its box.
-  const skins: VehicleSkins = { models: await loadVehicleModels(`${import.meta.env.BASE_URL}models/vehicles/`), material: createVehicleMaterial() };
-  const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials));
+  updateGlow();
+  const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials, look.buildings));
   const props = new PropsRenderer(scene, look.materials);
   const streetLights = new StreetLights(scene, () => props.lamps());
-  const streamer = new TileStreamer(scene, physics, props, loader);
-  const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z));
+  const streamer = new TileStreamer(scene, physics, props, loader, look.buildings);
+  const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
 
@@ -104,7 +102,7 @@ async function main(): Promise<void> {
   // A hero target overrides tile centre and spawn: start just south of its anchor, facing it.
   const spawn = target ? heroSpawn(target) : config.spawn ?? resume.position;
   const start = new THREE.Vector3(spawn?.x ?? centre.x, 200, spawn?.z ?? centre.z);
-  const player = new Character(scene, physics, start);
+  const player = new Character(scene, physics, start, look.paper);
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
   // The paper UI: tags (HUD), cards and menus (ui/). The sound and pause buttons act like their keys, by pointer.
@@ -144,6 +142,8 @@ async function main(): Promise<void> {
   const mapScreen = new MapScreen(document.body, manifest, heroesJson, (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); });
 
   await streamer.update(start, true);
+  // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
+  await heroes.update(streamer.loaded());
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
   // The street view then looks down the longest road leaving that node.
   const anchor = target ? lonLatToLocal(target.lon, target.lat) : undefined;
@@ -177,7 +177,7 @@ async function main(): Promise<void> {
       if (d > longest) { longest = d; lookAt.set(o.x + n.x, 0, o.z + n.z); }
     }
   }
-  const groundY = (x: number, z: number) => (streamer.heightAt(x, z) ?? BASE_ELEVATION_M) - BASE_ELEVATION_M;
+  const groundY = (x: number, z: number) => Math.max((streamer.heightAt(x, z) ?? BASE_ELEVATION_M) - BASE_ELEVATION_M, heroes.surfaceAt(x, z) ?? -Infinity);
   // A fresh start on foot faces down the street, with the orbit camera behind the character.
   if (!target && !resume.position && !debugMission.lookAt && !config.vehicle) {
     player.heading = yawTowards(start, lookAt);
@@ -195,14 +195,14 @@ async function main(): Promise<void> {
   const navTiles = () => [...streamer.loaded().values()].filter((t) => t.lod === 0);
   graph.sync(navTiles());
   const traffic = config.traffic
-    ? new Traffic(scene, physics, graph, tunings.vehicles, { skins, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } })
+    ? new Traffic(scene, physics, graph, tunings.vehicles, { paper: look.paper, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } })
     : undefined;
   traffic?.update(0, start);
 
   // Pedestrians walk the same graph (road edges and foot-class edges), denser in `*-core` zones, and start at ped_spawn props.
   const terrainY = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; };
   const peds = config.peds
-    ? new Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone })
+    ? new Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, paper: look.paper })
     : undefined;
   let pedSpawnVersion = -1;
   const syncPedSpawns = () => {
@@ -221,17 +221,15 @@ async function main(): Promise<void> {
   const spawnTiles = [...streamer.loaded().values()].flatMap((t) => (t.lod === 0 && t.props ? [{ origin: tileOrigin(t.id), props: t.props.props }] : []));
   const spawns = propSpawns(spawnTiles, start);
   for (const s of spawns.length > 0 ? spawns : fallbackSpawns(start, lookAt)) {
-    vehicles.push(new Vehicle(scene, physics, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, skins));
+    vehicles.push(new Vehicle(scene, physics, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
   }
 
   let driving: Vehicle | null = null;
   const enter = (v: Vehicle) => {
     driving = v; v.occupied = true;
     player.setActive(false);
-    // A motorbike seats the character on its `rider` node so the figure banks with the bike; its stand-in rider is hidden.
-    v.ownRider = false;
-    // Without the GLB (box fallback) there is no rider node: seat the figure in the bike's group as before.
-    player.setDriving(v.riderAnchor ?? v.group, v.riderAnchor || v.type !== 'motorbike' ? seatOffset(v.type) : new THREE.Vector3(0, -0.35, 0));
+    // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
+    player.setDriving(v.seatFrame, seatOffset(v.type), seatKind(v.type));
     follow.setMode('drive');
   };
   const exit = (v: Vehicle) => {
@@ -243,9 +241,11 @@ async function main(): Promise<void> {
     player.setActive(true);
     follow.setMode('foot', v.yaw);
   };
+  let startCar: Vehicle | null = null;
   if (startVehicle) {
-    const v = new Vehicle(scene, physics, startVehicle, tunings.vehicles[startVehicle], new THREE.Vector3(start.x, groundY(start.x, start.z), start.z), yawTowards(start, lookAt), skins);
+    const v = new Vehicle(scene, physics, startVehicle, tunings.vehicles[startVehicle], new THREE.Vector3(start.x, groundY(start.x, start.z), start.z), yawTowards(start, lookAt), look.paper);
     vehicles.push(v);
+    startCar = v;
     enter(v);
   }
 
@@ -369,9 +369,12 @@ async function main(): Promise<void> {
     clock.advance(frameDt);
     // Light over time: the spec's moods blended by the game clock (or held by ?mood=), the rig turned with the camera.
     look.setTime(clock.time, config.mood);
+    updateGlow(); // lit panes (headlights, tail lamps, windows) follow the mood's glow
     look.follow(follow.yaw, follow.look);
     streetLights.update(frameDt, focus, look.lamp);
+    look.buildings.rise.advance(Math.min(frameDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
     void streamer.update(focus);
+    streamer.tick();
     void heroes.update(streamer.loaded());
     // Anything that arrived from a model file since the last sweep goes on paper too.
     sweepAcc += frameDt;
@@ -431,6 +434,8 @@ async function main(): Promise<void> {
   // ---- the capture hook (window.__papercraft): restart(); step(T) on a fixed clock -------------------------------
   const restart = () => {
     simTime = 0; acc = 0; held = null;
+    // a run that starts in a vehicle starts in it again: the driver sits back down once the world is reset
+    const reseat = driving !== null && driving === startCar;
     if (driving) exit(driving);
     player.teleport(startPos.x, startPos.y, startPos.z);
     player.heading = startHeading;
@@ -438,6 +443,10 @@ async function main(): Promise<void> {
     clock.setTime(startTime);
     input.steer = null;
     look.materials.sweep(scene);
+    // every building lies flat again and the rise starts over from the clock's zero, nearest the start first
+    look.buildings.rise.reset();
+    streamer.rearm(startPos);
+    if (reseat && startCar) enter(startCar);
   };
   const stepFixed = (sec: number, fps = 60) => {
     auto = false;
@@ -471,8 +480,9 @@ async function main(): Promise<void> {
   const hook: PaperHook = {
     restart, step: stepFixed,
     resume() { last = performance.now(); auto = true; },
-    cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain/i.test(o.name)),
-    clips: () => [],
+    // standing pieces: the buildings (one card fold each) plus the other meshes and prop instances; the merged tile meshes and the ground are not pieces
+    cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain/i.test(o.name) || (o as THREE.Mesh).userData.paperBuildings === true) + look.buildings.cardsInFrame(camera),
+    clips: () => puppetClips(player.puppet),
     walkPath,
     look(x: number, z: number, dist = DIORAMA_DIST_M, y?: number) {
       const h = y ?? (groundY(x, z) + 1.5);
