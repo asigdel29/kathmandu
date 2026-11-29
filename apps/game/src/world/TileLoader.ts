@@ -2,20 +2,20 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { tileOrigin, type TileId } from '@ktm/geo';
 import { Nav, PropsFile, TileMeta, type Manifest } from '@ktm/schema';
-import { facadeMaterial, groundPaper, PALETTE, printGround, type PaperMaterials } from '../paper/index.ts';
+import { groundPaper, PALETTE, printGround, type BuildingPaper, type BuiltTile, type PaperMaterials } from '../paper/index.ts';
 import { createRoadMarkings, roadMaterialFor, type RoadMaterials } from './roadMarkings.ts';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
-export interface LoadedTile { id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[] }
+export interface LoadedTile { id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[]; /** The dressed buildings of a full-detail tile (printed, rising). */ built?: BuiltTile }
 
 /** Building, ground, road and river materials shared by every tile: the interim paper look (see paper/materials.ts). */
-export interface SurfaceMaterials { facade: THREE.Material; terrain: THREE.Material; roads: RoadMaterials; water: THREE.Material }
+export interface SurfaceMaterials { buildings: BuildingPaper; terrain: THREE.Material; roads: RoadMaterials; water: THREE.Material }
 
-export function createSurfaceMaterials(mats: PaperMaterials): SurfaceMaterials {
+export function createSurfaceMaterials(mats: PaperMaterials, buildings: BuildingPaper): SurfaceMaterials {
   const cream = mats.matte(PALETTE.plaster, { decal: true });
   const p = mats.paper;
   return {
-    facade: facadeMaterial(p),
+    buildings,
     terrain: groundPaper(p, { color: '#ffffff', vertexColors: true, key: 'terrain' }),
     roads: {
       asphalt: groundPaper(p, { color: PALETTE.road, kerb: true, key: 'asphalt' }), unpaved: groundPaper(p, { color: '#C2B394', kerb: true, key: 'unpaved' }),
@@ -51,7 +51,10 @@ export class TileLoader {
     if (lod <= 1) {
       const [b, r, w] = await Promise.all([this.glb(id, 'buildings.glb'), this.glb(id, 'roads.glb'), this.glb(id, 'water.glb')]);
       tile.buildings = [];
-      b?.traverse((m) => { if (m instanceof THREE.Mesh) { m.material = this.surfaces.facade; m.castShadow = true; m.receiveShadow = true; tile.buildings!.push(m); } });
+      b?.updateMatrixWorld(true);
+      b?.traverse((m) => { if (m instanceof THREE.Mesh) tile.buildings!.push(m); });
+      // Full-detail tiles get printed, rising buildings; the far ring plain card (no print, no rise).
+      tile.built = await this.surfaces.buildings.dress(tile.buildings, o.x, o.z, lod === 0 ? 0 : 1);
       r?.traverse((m) => {
         if (!(m instanceof THREE.Mesh)) return;
         m.receiveShadow = true;
