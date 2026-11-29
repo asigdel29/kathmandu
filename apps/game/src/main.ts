@@ -16,13 +16,13 @@ import { resolveDebugMission } from './missions/debug.ts';
 import { Markers } from './missions/Markers.ts';
 import { MissionSystem } from './missions/MissionSystem.ts';
 import { Physics } from './physics/Physics.ts';
-import { Character, seatOffset } from './player/Character.ts';
+import { Character, seatKind, seatOffset } from './player/Character.ts';
 import { loadResume, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
 import { Hud, relativeBearing } from './ui/Hud.ts';
 import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { Clock } from './world/Clock.ts';
-import { countCards, PaperLook, runTestCard, type PaperHook, type WalkResult } from './paper/index.ts';
+import { countCards, PaperLook, puppetClips, runTestCard, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
 import { loadManifest } from './world/manifest.ts';
 import { PropsRenderer } from './world/PropsRenderer.ts';
@@ -85,6 +85,7 @@ async function main(): Promise<void> {
   const physics = await Physics.create();
   const clock = new Clock(timeOfDay, { frozen: config.freeze });
   look.setTime(clock.time, config.mood);
+  updateGlow();
   const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials, look.buildings));
   const props = new PropsRenderer(scene, look.materials);
   const streetLights = new StreetLights(scene, () => props.lamps());
@@ -98,7 +99,7 @@ async function main(): Promise<void> {
   // A hero target overrides tile centre and spawn: start just south of its anchor, facing it.
   const spawn = target ? heroSpawn(target) : config.spawn ?? resume.position;
   const start = new THREE.Vector3(spawn?.x ?? centre.x, 200, spawn?.z ?? centre.z);
-  const player = new Character(scene, physics, start);
+  const player = new Character(scene, physics, start, look.paper);
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
   const hud = new Hud(document.getElementById('hud')!);
@@ -181,7 +182,7 @@ async function main(): Promise<void> {
   // Pedestrians walk the same graph (road edges and foot-class edges), denser in `*-core` zones, and start at ped_spawn props.
   const terrainY = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; };
   const peds = config.peds
-    ? new Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone })
+    ? new Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, paper: look.paper })
     : undefined;
   let pedSpawnVersion = -1;
   const syncPedSpawns = () => {
@@ -208,7 +209,7 @@ async function main(): Promise<void> {
     driving = v; v.occupied = true;
     player.setActive(false);
     // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
-    player.setDriving(v.seatFrame, seatOffset(v.type));
+    player.setDriving(v.seatFrame, seatOffset(v.type), seatKind(v.type));
     follow.setMode('drive');
   };
   const exit = (v: Vehicle) => {
@@ -344,6 +345,7 @@ async function main(): Promise<void> {
     clock.advance(frameDt);
     // Light over time: the spec's moods blended by the game clock (or held by ?mood=), the rig turned with the camera.
     look.setTime(clock.time, config.mood);
+    updateGlow(); // lit panes (headlights, tail lamps, windows) follow the mood's glow
     look.follow(follow.yaw, follow.look);
     streetLights.update(frameDt, focus, look.lamp);
     look.buildings.rise.advance(Math.min(frameDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
@@ -449,7 +451,7 @@ async function main(): Promise<void> {
     resume() { last = performance.now(); auto = true; },
     // standing pieces: the buildings (one card fold each) plus the other meshes and prop instances; the merged tile meshes and the ground are not pieces
     cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain/i.test(o.name) || (o as THREE.Mesh).userData.paperBuildings === true) + look.buildings.cardsInFrame(camera),
-    clips: () => [],
+    clips: () => puppetClips(player.puppet),
     walkPath,
     look(x: number, z: number, dist = DIORAMA_DIST_M, y?: number) {
       const h = y ?? (groundY(x, z) + 1.5);

@@ -10,4 +10,6 @@ export { glowingPaper, groundPaper, PANE_GLOW, PaperMaterials, printGround } fro
 export { countCards, type PaperHook, type WalkResult } from './hook.ts';
 export { runTestCard } from './testScene.ts';
 export { cloneMaterial } from './lib/paperkit-3d.js';
+export { createPuppet, puppetClips, type Puppet, type PuppetKind } from './puppet.ts';
+export { updateGlow } from './glow.ts';
 export { armFold, armRise, BuildingPaper, type BuiltTile } from './buildings/index.ts';
