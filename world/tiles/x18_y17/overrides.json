@@ -1,0 +1,26 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a2752805850": { "remove": true },
+    "a418984986": { "style": "temple_brick", "levels": 2, "roof": "pitched" },
+    "a1299824208": { "style": "temple_brick", "levels": 2, "roof": "pitched" },
+    "a412110546": { "style": "institutional", "levels": 5, "roof": "flat" },
+    "a426971084": { "style": "institutional", "levels": 5, "roof": "flat" },
+    "a418983464": { "style": "institutional", "levels": 4, "roof": "flat" },
+    "a388114044": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a8093623": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a409967270": { "style": "institutional", "levels": 4, "roof": "flat" },
+    "a446599568": { "style": "institutional", "levels": 4, "roof": "flat" },
+    "a1809891106": { "style": "institutional", "levels": 5, "roof": "flat" },
+    "a418984992": { "style": "commercial_glass", "levels": 5, "roof": "flat" },
+    "a411749518": { "style": "rcc_plaster_pastel", "levels": 4, "roof": "flat" },
+    "a8100133": { "style": "rcc_plaster_pastel", "levels": 4, "roof": "flat" },
+    "a1286648372": { "style": "rcc_plaster_pastel", "levels": 4, "roof": "flat" },
+    "a414372656": { "style": "rcc_plaster_pastel", "levels": 3, "roof": "flat" },
+    "a606281676": { "style": "rcc_plaster_white", "levels": 6, "roof": "flat" },
+    "a681083314": { "style": "tin_shed", "levels": 1, "roof": "flat" }
+  },
+  "roads": {},
+  "notes": "Paneku Tol: dense four-storey RCC suburb between Pashupati Sadak, Battisputali Sadak and the Rudramati (Dhobikhola) corridor. Colleges, schools and the hospital in institutional style, hotels and guest houses along the main roads, two temples in temple style. One footprint drawn across a residential lane is removed."
+}
