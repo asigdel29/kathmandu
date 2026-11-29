@@ -1,0 +1,65 @@
+/**
+ * Wind on instanced paper: a vertex-shader bend about the foot (or the hanging line) of a card, driven by one shared
+ * clock, phased by where each instance stands. Sway only on flags, laundry, awnings and garlands; tree crowns barely.
+ * `amp` is the lean in radians at one metre above (or below) the pivot line, kept to half of what feels right.
+ */
+import * as THREE from 'three';
+
+/** The shared clock of every swaying material (seconds; the game's fixed clock). */
+export const PROP_TIME = { value: 0 };
+
+export interface SwaySpec {
+  /** Radians of lean per metre from the pivot line. */
+  amp: number;
+  /** Cycles per second. */
+  hz: number;
+  /** Height of the pivot line, metres above the prop's foot. */
+  y0: number;
+  /** 'base': the card leans out above the line (a tree, an awning); 'top': it hangs from the line (a flag, a garland). */
+  from: 'base' | 'top';
+  /** Phase change along x (a flag string ripples). */
+  ripple?: number;
+  /** Only cards nearer the prop's centre than this move (the poles of a flag string stand still). */
+  xMax?: number;
+  /** The lean saturates this many metres from the line (a hanging flag's own height). */
+  wMax?: number;
+}
+
+export function applySway(m: THREE.Material, s: SwaySpec): void {
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey?.bind(m);
+  const f = (n: number) => n.toFixed(5);
+  m.onBeforeCompile = (shader, renderer) => {
+    prev.call(m, shader, renderer);
+    shader.uniforms.uPropTime = PROP_TIME;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uPropTime;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+float swPh = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.61;
+#else
+float swPh = 0.0;
+#endif
+float swW = ${s.from === 'base' ? `max( 0.0, transformed.y - ${f(s.y0)} )` : `max( 0.0, ${f(s.y0)} - transformed.y )`};
+${s.wMax !== undefined ? `swW = min( swW, ${f(s.wMax)} );` : ''}
+${s.xMax !== undefined ? `swW *= 1.0 - smoothstep( ${f(s.xMax - 0.1)}, ${f(s.xMax + 0.1)}, abs( transformed.x ) );` : ''}
+float swK = uPropTime * ${f(s.hz * Math.PI * 2)} + swPh + transformed.x * ${f(s.ripple ?? 0)};
+transformed.z += swW * ${f(s.amp)} * ( sin( swK ) + 0.35 * sin( swK * 2.3 + 1.7 ) );`);
+  };
+  m.customProgramCacheKey = () => `${prevKey?.() ?? 'paper'}|sway${s.from}${f(s.amp)}${f(s.hz)}${f(s.y0)}${f(s.ripple ?? 0)}${f(s.xMax ?? 0)}${f(s.wMax ?? 0)}`;
+  m.needsUpdate = true;
+}
+
+/**
+ * The rise of one prop, as a pure function of time: p goes 0 -> 1 with a ~12 % overshoot and a quiver, settled by ~1 s
+ * (docs/paper-spec.md MOTION). Negative time is the wait before this prop's turn (flat on the page).
+ */
+export function riseCurve(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1.4) return 1;
+  return 1 - Math.exp(-6.2 * t) * Math.cos(2 * Math.PI * 1.5 * t);
+}
+
+/** Seconds a prop waits before it rises: nearest first, `perMetre` per metre of distance from the focus, capped. */
+export function riseDelay(dist: number, jitter: number, perMetre = 0.012, cap = 0.9): number {
+  return Math.min(cap, dist * perMetre) + jitter * 0.06;
+}

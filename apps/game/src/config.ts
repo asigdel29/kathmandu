@@ -22,6 +22,8 @@ export interface Config {
   mission?: string;
   /** `?test`: the paper test card on a printed ground instead of the city (the material check). */
   test: boolean;
+  /** `?props`: every street piece and variant on the printed page (the props material check). */
+  props: boolean;
   /** `?diag=key`: the key light alone (fill, sky and shadow leak off): the cast-shadow check. */
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
@@ -49,6 +51,7 @@ export function readConfig(search: string, worldBase: string): Config {
     tileGiven: q.has('tile'),
     mission: q.get('mission') || undefined,
     test: q.has('test'),
+    props: q.has('props'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
   };

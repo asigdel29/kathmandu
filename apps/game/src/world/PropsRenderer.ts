@@ -1,131 +1,144 @@
 import * as THREE from 'three';
-import { cloneMaterial, glowingPaper, PRACTICALS, type PaperMaterials } from '../paper/index.ts';
 import { tileOrigin, type TileId } from '@ktm/geo';
 import type { Prop } from '@ktm/schema';
+import { PANE_GLOW, type PaperMaterials } from '../paper/index.ts';
+import { bakeVariant, RISE_STEPS, type Baked } from '../paper/props/bake.ts';
+import { kindOf, variantSeed, type KindSpec } from '../paper/props/kinds.ts';
+import { applySway, PROP_TIME, riseCurve, riseDelay } from '../paper/props/sway.ts';
 import type { LoadedTile } from './TileLoader.ts';
-import { modelFile, placeMatrix, RENDERED, tintHex, variantOf, type PropType } from './propPlacement.ts';
+import { dressFor } from '../paper/props/dressing.ts';
+import { assignVariants, hash2, placeMatrix, RENDERED } from './propPlacement.ts';
 import { LAMP_HEAD_HEIGHT_M, LAMP_HEAD_REACH_M } from './lighting.ts';
 import type { Lamp } from './StreetLights.ts';
 
-const CAPACITY = 20_000;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+/** Props within this distance (m) of the focus rise when their tile arrives or the scene restarts; the rest are simply up. */
+export const RISE_RADIUS_M = 70;
+const SETTLE_S = 1.4;
 
-/** Night glow of the `_lamp` vertex attribute: streetlight lens and shrine butter lamp (the spec's practicals). */
-const GLOW: Partial<Record<PropType, { color: string; gain: number }>> = {
-  streetlight: { color: PRACTICALS.shopBulb, gain: 2.5 },
-  shrine: { color: PRACTICALS.butterLamp, gain: 1.6 },
-};
-/** Thin geometry that costs more in the shadow pass than it shows there. */
-const NO_SHADOW = new Set<PropType>(['wires', 'prayer_flags', 'puddle', 'banner']);
-
-/** Visible stand-in while a model loads or when its file is missing: a 0.5 m grey post. */
-function fallbackGeometry(): THREE.BufferGeometry {
-  const g = new THREE.BoxGeometry(0.5, 1.5, 0.5); g.translate(0, 0.75, 0); return g;
-}
-
-/**
- * The instanced material for a loaded model: matte paper in the file's vertex colours (COLOR_0) and the per-instance
- * tint, plus a lit-pane glow where the model has a `_lamp` mask.
- */
-function modelMaterial(type: PropType, geometry: THREE.BufferGeometry, mats: PaperMaterials): THREE.Material {
-  const glow = GLOW[type];
-  const vertexColors = geometry.hasAttribute('color'), uv = geometry.hasAttribute('uv');
-  if (glow && geometry.hasAttribute('_lamp')) {
-    return glowingPaper(uv ? mats.paper : null, { vertexColors, attr: '_lamp', type: 'float', expr: '_lamp', color: glow.color, gain: glow.gain, key: `prop-${type}-${vertexColors}-${uv}` });
+/** A growing instanced mesh: capacity doubles when it is full, so a pool costs what it holds. */
+class Pool {
+  mesh: THREE.InstancedMesh;
+  free: number[] = [];
+  next = 0;
+  constructor(private scene: THREE.Scene, private geometry: THREE.BufferGeometry, private material: THREE.Material, readonly name: string, private cast: boolean, private counts: boolean, capacity = 64) {
+    this.mesh = this.make(capacity);
   }
-  return mats.matte('#ffffff', { vertexColors, uv });
+  private make(capacity: number): THREE.InstancedMesh {
+    const m = new THREE.InstancedMesh(this.geometry, this.material, capacity);
+    m.name = this.name; m.count = 0; m.castShadow = this.cast; m.receiveShadow = true; m.frustumCulled = false; m.visible = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (!this.counts) m.userData.noCount = true;
+    this.scene.add(m);
+    return m;
+  }
+  alloc(): number {
+    const i = this.free.pop();
+    if (i !== undefined) return i;
+    if (this.next >= this.mesh.instanceMatrix.count) {
+      const old = this.mesh, bigger = this.make(old.instanceMatrix.count * 2);
+      (bigger.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
+      bigger.count = old.count; bigger.visible = old.visible;
+      this.scene.remove(old); old.dispose();
+      this.mesh = bigger;
+    }
+    this.mesh.count = Math.max(this.mesh.count, this.next + 1);
+    this.mesh.visible = true;
+    return this.next++;
+  }
+  set(i: number, m: THREE.Matrix4): void { this.mesh.setMatrixAt(i, m); this.mesh.instanceMatrix.needsUpdate = true; }
+  release(i: number): void { this.mesh.setMatrixAt(i, HIDDEN); this.mesh.instanceMatrix.needsUpdate = true; this.free.push(i); }
 }
 
-interface Pool { key: string; type: PropType; mesh: THREE.InstancedMesh; free: number[]; next: number }
+interface Variant { key: string; kind: KindSpec; baked: Baked; settled: Pool; parts?: Pool[] }
+interface Rise { t: number; idx: number[] }
+interface Inst { variant: Variant; idx: number; place: THREE.Matrix4; at: THREE.Vector3; rise?: Rise; phase: number }
+interface TileSlot { insts: Inst[]; origin: { x: number; z: number }; props: readonly Prop[] }
+
+export interface PropSite { x: number; y: number; z: number; rotY: number; scale: number }
+
+const _m = new THREE.Matrix4(), _h = new THREE.Matrix4(), _s = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t1 = new THREE.Matrix4(), _t2 = new THREE.Matrix4();
 
 export class PropsRenderer {
-  private pools = new Map<string, Pool>();
-  private slots = new Map<TileId, { pool: Pool; index: number }[]>();
-  private lampsByTile = new Map<TileId, Lamp[]>();
-  private gltf?: Promise<typeof import('three/addons/loaders/GLTFLoader.js')>;
-  private models = new Map<string, Promise<THREE.Mesh | undefined>>();
-  private color = new THREE.Color();
+  private variants = new Map<string, Variant>();
+  private slots = new Map<TileId, TileSlot>();
+  private extra = new Map<string, TileSlot>();
+  private lampsByTile = new Map<string, Lamp[]>();
+  private risers = new Set<Inst>();
+  private time = 0;
+  private focus = new THREE.Vector3(NaN, 0, NaN);
 
-  constructor(private scene: THREE.Scene, private mats: PaperMaterials, private modelsBase = '/models/props/') {}
+  constructor(private scene: THREE.Scene, private mats: PaperMaterials) {}
 
-  /** Load public/models/props/<file>.glb once; the first mesh of the file is the prop. */
-  private loadModel(file: string): Promise<THREE.Mesh | undefined> {
-    let p = this.models.get(file);
-    if (p) return p;
-    p = (async () => {
-      const url = `${this.modelsBase}${file}.glb`;
-      try {
-        // The dev server may answer unknown paths with index.html, so check the content type.
-        const head = await fetch(url, { method: 'HEAD' });
-        if (!head.ok || !(head.headers.get('content-type') ?? '').includes('gltf')) return undefined;
-        this.gltf ??= import('three/addons/loaders/GLTFLoader.js');
-        const { GLTFLoader } = await this.gltf;
-        const gltf = await new GLTFLoader().loadAsync(url);
-        let found: THREE.Mesh | undefined;
-        gltf.scene.traverse((o) => { if (!found && o instanceof THREE.Mesh) found = o; });
-        return found;
-      } catch { return undefined; }
-    })();
-    this.models.set(file, p);
-    return p;
+  private variant(type: string, index: number): Variant | undefined {
+    const key = `${type}:${index}`;
+    let v = this.variants.get(key);
+    if (v) return v;
+    const kind = kindOf(type);
+    if (!kind) return undefined;
+    const root = kind.build({ paper: this.mats.paper, seed: variantSeed(type, index), variant: index });
+    const baked = bakeVariant(root, this.mats.paper, { glowColor: kind.glow?.color });
+    if (kind.sway) applySway(baked.material, kind.sway);
+    const settled = new Pool(this.scene, baked.geometry, baked.material, `props:${key}`, kind.castShadow !== false, true);
+    v = { key, kind, baked, settled };
+    this.variants.set(key, v);
+    return v;
   }
 
-  /** Swap the stand-in for the model once it has loaded; the pool stays hidden until then. */
-  private async attachModel(pool: Pool, file: string): Promise<void> {
-    const mesh = await this.loadModel(file);
-    if (mesh) {
-      pool.mesh.geometry.dispose();
-      pool.mesh.geometry = mesh.geometry;
-      (pool.mesh.material as THREE.Material).dispose();
-      pool.mesh.material = modelMaterial(pool.type, mesh.geometry, this.mats);
+  /** The rising parts of a variant: one pool per card that moves while it rises, built when first needed. */
+  private partsOf(v: Variant): Pool[] {
+    return (v.parts ??= v.baked.parts.map((p, i) => new Pool(this.scene, p.geometry, v.baked.material, `props:${v.key}:part${i}`, v.kind.castShadow !== false, false, 16)));
+  }
+
+  /** Bake every variant a kind can have, within a time budget per call: the first tiles bake what they need, the rest warm up in the background. Returns true when done. */
+  prewarm(budgetMs = 6): boolean {
+    const t0 = performance.now();
+    for (const type of RENDERED) {
+      const kind = kindOf(type);
+      if (!kind) continue;
+      for (let i = 0; i < kind.variants; i++) {
+        if (this.variants.has(`${type}:${i}`)) continue;
+        this.variant(type, i);
+        if (performance.now() - t0 > budgetMs) return false;
+      }
     }
-    pool.mesh.visible = true;
-  }
-
-  private pool(type: PropType, variant: number): Pool | undefined {
-    if (!RENDERED.has(type)) return undefined; // taxi_spawn, ped_spawn: not rendered
-    const key = `${type}:${variant}`;
-    let p = this.pools.get(key);
-    if (p) return p;
-    const material = cloneMaterial(this.mats.matte('#8a7f72', { uv: false }));
-    const mesh = new THREE.InstancedMesh(fallbackGeometry(), material, CAPACITY);
-    mesh.name = `props:${key}`;
-    mesh.count = 0; mesh.castShadow = !NO_SHADOW.has(type); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false;
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    p = { key, type, mesh, free: [], next: 0 };
-    this.pools.set(key, p);
-    this.scene.add(mesh);
-    void this.attachModel(p, modelFile(type, variant));
-    return p;
+    return true;
   }
 
   addTile(tile: LoadedTile): void {
     if (!tile.props || this.slots.has(tile.id)) return;
-    const o = tileOrigin(tile.id);
-    const used: { pool: Pool; index: number }[] = [];
-    const m = new THREE.Matrix4();
-    const touched = new Set<Pool>();
+    this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props as Prop[]));
+  }
+
+  /** Dress a set of props that belong to no tile (the props showcase page). */
+  addSet(id: string, origin: { x: number; z: number }, props: readonly Prop[], variants?: ArrayLike<number>): void {
+    this.extra.set(id, this.add(id, origin, props, variants));
+  }
+
+  private add(id: string, o: { x: number; z: number }, list: readonly Prop[], given?: ArrayLike<number>): TileSlot {
+    const kept = given ? list : list.filter((p) => RENDERED.has(p.type));
+    // the pieces that stand with them (pots, tufts, crates), derived from the tile's own props
+    const all: readonly Prop[] = given ? kept : [...kept, ...(dressFor(kept) as unknown as Prop[])];
+    const variants = given ?? assignVariants(all);
+    const insts: Inst[] = [];
     const lamps: Lamp[] = [];
-    for (const prop of tile.props.props as Prop[]) {
-      const p = this.pool(prop.type, variantOf(prop.type, prop.x, prop.z));
-      if (!p) continue;
-      const index = p.free.pop() ?? (p.next < CAPACITY ? p.next++ : -1);
-      if (index < 0) continue;
-      p.mesh.setMatrixAt(index, placeMatrix(prop, o, m));
-      const tint = tintHex(prop.type, prop.x, prop.z);
-      if (tint !== undefined || p.mesh.instanceColor) p.mesh.setColorAt(index, this.color.setHex(tint ?? 0xffffff));
-      p.mesh.count = Math.max(p.mesh.count, index + 1);
-      used.push({ pool: p, index });
-      touched.add(p);
+    all.forEach((prop, n) => {
+      const v = this.variant(prop.type, variants[n]!);
+      if (!v) return;
+      const place = placeMatrix(prop, o, new THREE.Matrix4());
+      const idx = v.settled.alloc();
+      v.settled.mesh.setMatrixAt(idx, place);
+      const inst: Inst = { variant: v, idx, place, at: new THREE.Vector3(o.x + prop.x, prop.y, o.z + prop.z), phase: hash2(prop.x, prop.z, 3) };
+      insts.push(inst);
       if (prop.type === 'streetlight') {
-        // The lamp head: up the pole and out to the side of the arm, rotated with the instance.
         const reach = LAMP_HEAD_REACH_M * prop.scale;
-        lamps.push({ key: `${tile.id}:${index}`, x: o.x + prop.x + Math.cos(prop.rotY) * reach, y: prop.y + LAMP_HEAD_HEIGHT_M * prop.scale, z: o.z + prop.z - Math.sin(prop.rotY) * reach });
+        lamps.push({ key: `${id}:${idx}`, x: o.x + prop.x + Math.cos(prop.rotY) * reach, y: prop.y + LAMP_HEAD_HEIGHT_M * prop.scale, z: o.z + prop.z - Math.sin(prop.rotY) * reach });
       }
-    }
-    for (const p of touched) { p.mesh.instanceMatrix.needsUpdate = true; if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true; }
-    this.slots.set(tile.id, used);
-    this.lampsByTile.set(tile.id, lamps);
+    });
+    for (const v of new Set(insts.map((i) => i.variant))) v.settled.mesh.instanceMatrix.needsUpdate = true;
+    this.lampsByTile.set(id, lamps);
+    if (Number.isFinite(this.focus.x)) for (const inst of insts) this.begin(inst);
+    return { insts, origin: o, props: kept };
   }
 
   /** World positions of the streetlight heads of every loaded tile. */
@@ -133,17 +146,87 @@ export class PropsRenderer {
     for (const list of this.lampsByTile.values()) yield* list;
   }
 
-  removeTile(id: TileId): void {
-    this.lampsByTile.delete(id);
-    const used = this.slots.get(id);
-    if (!used) return;
-    const touched = new Set<Pool>();
-    for (const { pool, index } of used) {
-      pool.mesh.setMatrixAt(index, HIDDEN);
-      pool.free.push(index);
-      touched.add(pool);
+  /** Every prop of a type in the loaded tiles (shrines for incense, rooftops for pigeons, carts for dogs). */
+  *sites(type: string): Iterable<PropSite> {
+    for (const s of [...this.slots.values(), ...this.extra.values()]) {
+      for (const p of s.props) if (p.type === type) yield { x: s.origin.x + p.x, y: p.y, z: s.origin.z + p.z, rotY: p.rotY, scale: p.scale };
     }
-    for (const p of touched) p.mesh.instanceMatrix.needsUpdate = true;
-    this.slots.delete(id);
   }
+
+  removeTile(id: TileId): void { this.remove(id, this.slots); }
+  removeSet(id: string): void { this.remove(id, this.extra); }
+  private remove(id: string, from: Map<string, TileSlot>): void {
+    this.lampsByTile.delete(id);
+    const slot = from.get(id);
+    if (!slot) return;
+    for (const inst of slot.insts) { this.finish(inst, false); inst.variant.settled.release(inst.idx); }
+    from.delete(id);
+  }
+
+  /** Start a prop's rise if it is near the focus (nearest first); the rest stay up. */
+  private begin(inst: Inst): void {
+    const kind = inst.variant.kind;
+    this.finish(inst);
+    if (kind.rises === false) return;
+    const d = Math.hypot(inst.at.x - this.focus.x, inst.at.z - this.focus.z);
+    if (d > RISE_RADIUS_M) return;
+    const pools = this.partsOf(inst.variant);
+    inst.rise = { t: -riseDelay(d, inst.phase), idx: pools.map((p) => p.alloc()) };
+    inst.variant.settled.mesh.setMatrixAt(inst.idx, HIDDEN);
+    inst.variant.settled.mesh.instanceMatrix.needsUpdate = true;
+    this.risers.add(inst);
+    this.pose(inst, 0);
+  }
+
+  /** End a rise: the parts are released; with `show` the settled mesh shows the prop again. */
+  private finish(inst: Inst, show = true): void {
+    const r = inst.rise;
+    this.risers.delete(inst);
+    if (!r) return;
+    const pools = inst.variant.parts!;
+    r.idx.forEach((i, k) => pools[k]!.release(i));
+    if (show) { inst.variant.settled.mesh.setMatrixAt(inst.idx, inst.place); inst.variant.settled.mesh.instanceMatrix.needsUpdate = true; }
+    inst.rise = undefined;
+  }
+
+  /** Everything flat, then rising again from the nearest: the capture hook's restart(). */
+  restart(focus: THREE.Vector3): void {
+    this.focus.copy(focus);
+    this.time = 0; PROP_TIME.value = 0;
+    for (const s of [...this.slots.values(), ...this.extra.values()]) for (const inst of s.insts) this.begin(inst);
+  }
+
+  /** Pose a rising prop at progress p: the foot hinge turned by (1 - p) of its fold, then each card at its sampled pose. */
+  private pose(inst: Inst, p: number): void {
+    const { variant } = inst, kind = variant.kind, pools = variant.parts!, hy = kind.hingeY ?? 0, flat = kind.flat ?? -Math.PI / 2 + 0.01;
+    _t1.makeTranslation(0, hy, 0); _t2.makeTranslation(0, -hy, 0);
+    _r.makeRotationX(flat * (1 - p));
+    _h.copy(inst.place).multiply(_t1).multiply(_r).multiply(_t2);
+    const k = Math.round(Math.min(1, Math.max(0, p)) * RISE_STEPS);
+    variant.baked.parts.forEach((part, i) => {
+      if (part.samples) { _s.fromArray(part.samples, k * 16); _m.multiplyMatrices(_h, _s); } else _m.multiplyMatrices(_h, part.local);
+      const pool = pools[i]!; pool.mesh.setMatrixAt(inst.rise!.idx[i]!, _m); pool.mesh.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  /** Advance the fixed clock: the wind, the rises, the lit panes. */
+  update(dt: number, focus: THREE.Vector3): void {
+    this.time += dt; PROP_TIME.value = this.time;
+    this.focus.copy(focus);
+    for (const v of this.variants.values()) {
+      const m = v.baked.material;
+      if (v.kind.glow && m.userData.glows) m.emissiveIntensity = v.kind.glow.gain * PANE_GLOW.value;
+    }
+    for (const inst of [...this.risers]) {
+      const r = inst.rise!;
+      r.t += dt;
+      if (r.t >= SETTLE_S) { this.finish(inst); continue; }
+      this.pose(inst, riseCurve(r.t));
+    }
+  }
+
+  /** How many props are rising right now (tests, the HUD). */
+  get rising(): number { return this.risers.size; }
+  /** Variants baked so far. */
+  get baked(): number { return this.variants.size; }
 }

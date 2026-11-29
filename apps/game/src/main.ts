@@ -27,6 +27,7 @@ import { countCards, PaperLook, runTestCard, type PaperHook, type WalkResult } f
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
 import { loadManifest } from './world/manifest.ts';
 import { PropsRenderer } from './world/PropsRenderer.ts';
+import { StreetLife } from './paper/life.ts';
 import { StreetLights } from './world/StreetLights.ts';
 import { TileLoader, createSurfaceMaterials } from './world/TileLoader.ts';
 import { TileStreamer } from './world/TileStreamer.ts';
@@ -66,6 +67,7 @@ async function main(): Promise<void> {
   const config = debugMission.config;
   if (new URLSearchParams(location.search).has('capture')) document.body.classList.add('capture');
   if (config.test) { await runTestCard(config); return; }
+  if (config.props) { const { runPropsSheet } = await import('./paper/propsSheet.ts'); await runPropsSheet(config); return; }
   const T0 = performance.now();
   // The last session's position, time and vehicle, except where the URL names them explicitly.
   const storage = saveStorage();
@@ -126,6 +128,7 @@ async function main(): Promise<void> {
   const mapScreen = new MapScreen(document.body, manifest, heroesJson, (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); });
 
   await streamer.update(start, true);
+  props.restart(start); // the first tiles pop up around the start, nearest first
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
   // The street view then looks down the longest road leaving that node.
   const anchor = target ? lonLatToLocal(target.lon, target.lat) : undefined;
@@ -183,6 +186,8 @@ async function main(): Promise<void> {
 
   // Pedestrians walk the same graph (road edges and foot-class edges), denser in `*-core` zones, and start at ped_spawn props.
   const terrainY = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; };
+  // The street's living things (pigeons, a dog, a cow, kites, moths, incense), all paper.
+  const life = new StreetLife(scene, camera, look.materials, props, graph, terrainY, look.lights.key);
   const peds = config.peds
     ? new Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone })
     : undefined;
@@ -248,7 +253,7 @@ async function main(): Promise<void> {
   const startTime = clock.time;
   const focusPoint = () => (driving ? driving.group.position : player.position);
   const lensFocus = new THREE.Vector3();
-  window.__ktm = { follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers };
+  window.__ktm = { life, follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers };
   look.follow(follow.yaw, follow.look);
   streetLights.update(1, start, look.lamp); // lamps placed before the first render, so the lit programs compile in the warm-up
   look.materials.sweep(scene);
@@ -287,6 +292,7 @@ async function main(): Promise<void> {
   const camDir = new THREE.Vector3();
   let minimapAcc = MINIMAP_INTERVAL_S;
   let sweepAcc = 0;
+  let propsWarm = false;
 
   /** Advance the game by frameDt seconds: fixed physics steps (or exactly `forced` of them), then everything else. */
   const tick = (frameDt: number, forced?: number) => {
@@ -323,7 +329,7 @@ async function main(): Promise<void> {
       const focusPos = at ? at.group.position : player.position;
       if (traffic) {
         // Kinematic targets set here are reached by the colliders during the next frame's physics steps.
-        traffic.update(steps * STEP, focusPos);
+        traffic.update(steps * STEP, focusPos, [focusPos, ...life.obstacles()]);
       }
       if (peds) {
         syncPedSpawns();
@@ -350,6 +356,9 @@ async function main(): Promise<void> {
     // Light over time: the spec's moods blended by the game clock (or held by ?mood=), the rig turned with the camera.
     look.setTime(clock.time, config.mood);
     look.follow(follow.yaw, follow.look);
+    props.update(frameDt, focus);
+    life.update(frameDt, held ? held.at : focus, Math.min(1, look.lamp), focus);
+    if (!propsWarm) propsWarm = props.prewarm(3);
     streetLights.update(frameDt, focus, look.lamp);
     void streamer.update(focus);
     void heroes.update(streamer.loaded());
@@ -413,6 +422,8 @@ async function main(): Promise<void> {
     follow.yaw = startYaw; follow.dist = DIORAMA_DIST_M; follow.snap();
     clock.setTime(startTime);
     input.steer = null;
+    props.restart(player.position);
+    life.restart(player.position);
     look.materials.sweep(scene);
   };
   const stepFixed = (sec: number, fps = 60) => {

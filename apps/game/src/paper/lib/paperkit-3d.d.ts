@@ -58,3 +58,11 @@ export class PaperPost {
   render(time?: number): void;
   dispose(): void;
 }
+
+// Structure types used by the street pieces (paper/props).
+export function crossCard(pts: [number, number][], opts?: Record<string, unknown>): THREE.Group;
+export function prismFold(footprint: [number, number][], opts?: Record<string, unknown>): THREE.Group;
+export function boxFold(opts?: Record<string, unknown>): THREE.Group;
+export function layeredCard(layers: { pts: [number, number][]; paint?: ((P: any) => void) | null; z?: number }[], opts?: Record<string, unknown>): THREE.Group;
+export function extrudedLayerStack(shape2d: [number, number][] | THREE.Shape, opts?: Record<string, unknown>): THREE.Group;
+export function fanCard(pts: [number, number][], opts?: Record<string, unknown>): THREE.Group;

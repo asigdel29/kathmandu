@@ -6,6 +6,26 @@ export function shade(c: string, k: number): string;
 export function accentsFor(base: string): [string, string];
 export const shape: {
   rect(w: number, h: number, ...rest: unknown[]): Pt[];
+  radial(r: () => number, o?: Record<string, unknown>): Pt[];
+  mound(r: () => number, o?: Record<string, unknown>): Pt[];
+  hill(r: () => number, o?: Record<string, unknown>): Pt[];
+  waves(r: () => number, o?: Record<string, unknown>): Pt[];
+  ngon(n?: number, r?: number, o?: Record<string, unknown>): Pt[];
+  roundedRect(w: number, h: number, r?: number, segs?: number): Pt[];
   [name: string]: (...args: any[]) => Pt[];
 };
 export function validateOutline(pts: Pt[]): { ok: boolean; [k: string]: unknown };
+export function toRGB(hex: string): [number, number, number];
+export function roughen(pts: Pt[], r: () => number, opts?: { amp?: number | null; step?: number | null; period?: number; tear?: number; keepBase?: boolean }): Pt[];
+export function fillLeaf(g: CanvasRenderingContext2D, x: number, y: number, L: number, a: number, wf?: number): void;
+export function fillLimb(g: CanvasRenderingContext2D, x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, w0: number, w1: number, n?: number): void;
+export function limbPoint(x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, t: number): Pt;
+export function spanAt(pts: Pt[], y: number): [number, number] | null;
+export function fromDrawing(draw: (g: CanvasRenderingContext2D) => void, opts?: { w?: number; h?: number; res?: number; simplify?: number; name?: string }): Pt[];
+export const draw2: {
+  ell(g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, rot?: number): void;
+  rect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rr?: number): void;
+  poly(g: CanvasRenderingContext2D, pts: Pt[]): void;
+};
+export function printCard(pts: Pt[], opts?: Record<string, unknown>): { canvas: HTMLCanvasElement; box: { x0: number; y0: number; x1: number; y1: number; w: number; h: number }; pxPerUnit: number; mean: string; glow: HTMLCanvasElement | null };
+export function drawnPiece(draw: (g: CanvasRenderingContext2D, ink: (c: string, how?: 'print') => string) => void, opts?: Record<string, unknown>): [Pt[], (P: any) => void];
