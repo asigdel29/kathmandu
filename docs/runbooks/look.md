@@ -23,7 +23,7 @@ uv run --with playwright python -m playwright install chromium
 | `step(sec, fps = 60)` | stops the live loop and advances the game on the fixed clock, then renders |
 | `resume()` | back to the live loop |
 | `cards()` | standing pieces whose origin is in frame (meshes and prop instances) |
-| `clips()` | the hero's card pairs that cut into each other (empty until the hero is a paper model) |
+| `clips()` | the hero's card pairs that cut into each other: idle, two stride cycles, the jump and seated (empty is the rule) |
 | `walkPath(points)` | walks the hero through waypoints on the fixed clock (`walk=` shots) |
 | `look(x, z, dist?, y?)` | holds the camera on a point until `restart()` |
 
