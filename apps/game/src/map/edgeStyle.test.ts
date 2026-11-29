@@ -10,9 +10,13 @@ describe('edgeStyle', () => {
     }
   });
 
-  it('draws everything else as solid light grey roads, wider for major classes', () => {
+  it('draws everything else as solid ink roads, wider for major classes, main roads in brick', () => {
     const p = edgeStyle('primary'); const t = edgeStyle('tertiary'); const r = edgeStyle('residential');
-    for (const s of [p, t, r, edgeStyle('unknown_class')]) { expect(s.kind).toBe('road'); expect(s.dash).toEqual([]); expect(s.color).toBe('#d4d4d4'); }
+    for (const s of [p, t, r, edgeStyle('unknown_class')]) { expect(s.kind).toBe('road'); expect(s.dash).toEqual([]); }
+    expect(p.color).toBe('#8E3F2D');
+    expect(t.color).toBe('#5A3A28');
+    expect(r.color).toBe('#5A3A28');
+    expect(edgeStyle('unknown_class').color).toBe('#5A3A28');
     expect(p.width).toBeGreaterThan(t.width);
     expect(t.width).toBeGreaterThan(r.width);
   });
