@@ -1,0 +1,265 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "notes": "Dense RCC suburb between the Ring Road and Sukedhara: tile default raised to four storeys; schools, colleges and the newspaper and insurance offices restyled, the two temple footprints drawn as brick with pitched roofs; no footprint crosses a road centreline, so nothing is removed.",
+  "buildings": {
+    "a1822949682": {
+      "style": "rcc_plaster_white",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Panchakumari Mart"
+    },
+    "a1822949698": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Chahana School"
+    },
+    "a2124413260": {
+      "style": "rcc_plaster_white",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Busy Cafe and Sekuwa Corner"
+    },
+    "a3075821250": {
+      "style": "rcc_plaster_white",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Mamaghar Cafe and Restaurant"
+    },
+    "a381767006": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Manjushri Furniture"
+    },
+    "a381783396": {
+      "style": "commercial_glass",
+      "levels": 4,
+      "roof": "flat",
+      "name": "Bima Samiti"
+    },
+    "a381787390": {
+      "style": "commercial_glass",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Rajdhani Newspaper Press"
+    },
+    "a388573860": {
+      "style": "rcc_plaster_white",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Asian Village Foodland and Party Palace"
+    },
+    "a407130192": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a407130712": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Mata Kumari Mandir"
+    },
+    "a408404470": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a408413366": {
+      "style": "rcc_plaster_white",
+      "levels": 7,
+      "roof": "flat"
+    },
+    "a414638814": {
+      "style": "institutional",
+      "levels": 6,
+      "roof": "flat"
+    },
+    "a414638816": {
+      "style": "institutional",
+      "levels": 6,
+      "roof": "flat"
+    },
+    "a414641510": {
+      "style": "institutional",
+      "levels": 6,
+      "roof": "pitched"
+    },
+    "a416087728": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a416087732": {
+      "style": "rcc_plaster_white",
+      "levels": 3,
+      "roof": "flat",
+      "name": "CS Sekuwa"
+    },
+    "a416087742": {
+      "style": "institutional",
+      "levels": 6,
+      "roof": "pitched"
+    },
+    "a416359786": {
+      "style": "rcc_plaster_white",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Rai Store"
+    },
+    "a416359896": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a416428430": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a416428538": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat",
+      "name": "Dikshyanta Academy"
+    },
+    "a419036290": {
+      "style": "rcc_plaster_white",
+      "levels": 6,
+      "roof": "flat"
+    },
+    "a430107474": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a435211440": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a435211442": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a435211444": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a435212524": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "pitched"
+    },
+    "a435212526": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a435212528": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a435218602": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a435218610": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a435226850": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a441154532": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "pitched"
+    },
+    "a441154534": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a446601690": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "pitched"
+    },
+    "a446601692": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a476081456": {
+      "style": "rcc_plaster_white",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a476081486": {
+      "style": "rcc_plaster_white",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a476081492": {
+      "style": "rcc_plaster_white",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a476301126": {
+      "style": "rcc_plaster_white",
+      "levels": 6,
+      "roof": "flat"
+    },
+    "a476795594": {
+      "style": "rcc_plaster_white",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Ecology Green Treks"
+    },
+    "a491494194": {
+      "style": "rcc_plaster_white",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Laligurans Furniture"
+    },
+    "a491494196": {
+      "style": "rcc_plaster_pastel",
+      "levels": 4,
+      "roof": "flat",
+      "name": "NMMT"
+    },
+    "a491494200": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Shiva Panchayan Mandir"
+    },
+    "a607432370": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Nama Buddha"
+    },
+    "a695106844": {
+      "style": "rcc_plaster_white",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Dev Darsan Cafe"
+    },
+    "a695110466": {
+      "style": "rcc_plaster_white",
+      "levels": 3,
+      "roof": "flat"
+    }
+  }
+}

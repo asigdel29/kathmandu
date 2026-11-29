@@ -1,0 +1,524 @@
+{
+  "zone": "suburb",
+  "notes": "Banasthali residential blocks in the west and the Balaju industrial estate in the east. Tile default left at the zone value so mapped storeys and the footprint guesses are kept; factory compounds are restyled tin shed, schools, colleges, the library and hospital lots institutional, banks glass-fronted, and the five oversized unnamed blocks capped at two storeys. No footprint crosses a road centreline, so nothing is removed.",
+  "buildings": {
+    "a1298143522": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1298143524": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1298143526": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1298153060": {
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a1298947712": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a1299007730": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1299007732": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1299007734": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1299722624": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a1300016446": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1300016450": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1300016452": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1300022914": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a1300022922": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1300022924": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1300022926": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1300022928": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a1300022930": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1300022932": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1300022936": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1300022938": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1807383084": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1807383086": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1807383088": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336956": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336958": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336960": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336962": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336964": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a1808336966": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336968": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336970": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a1808336972": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a1808336980": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336984": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336986": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336988": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336990": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336992": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336994": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336996": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808336998": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337000": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337002": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337004": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337006": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a1808337008": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a1808337010": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337012": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337014": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337016": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337064": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337066": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337068": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337070": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337072": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808337074": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391250": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391254": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391256": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a1808391258": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a1808391260": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391264": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391266": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391268": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391270": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391272": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391274": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391276": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391278": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1808391300": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a1808918846": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a2757776142": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "BSET library"
+    },
+    "a2793004948": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a391774490": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a391774528": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a391774582": {
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a391774624": {
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a391774636": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Diwa Sishu Shyahar Kendra"
+    },
+    "a415368374": {
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a415368380": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a415384210": {
+      "style": "commercial_glass",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Global IME Bank"
+    },
+    "a416012082": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Banasthali Mandir"
+    },
+    "a416345262": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a423503184": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a423503212": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a423503240": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a446265354": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a446265358": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a446265364": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a453380200": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a453391300": {
+      "style": "commercial_glass",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Nepal Bank Limited"
+    },
+    "a488737858": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a595777738": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a595777788": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a595777794": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a595777796": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a595777858": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a595777862": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a595777936": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a683461868": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a683461872": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a811918806": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Sahid Ramnath Smriti College"
+    }
+  },
+  "roads": {}
+}
