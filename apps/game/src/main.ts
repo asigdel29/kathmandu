@@ -88,10 +88,10 @@ async function main(): Promise<void> {
   look.setTime(clock.time, config.mood);
   // Baked vehicle models (public/models/vehicles/<type>.glb); a type without one keeps its box.
   const skins: VehicleSkins = { models: await loadVehicleModels(`${import.meta.env.BASE_URL}models/vehicles/`), material: createVehicleMaterial() };
-  const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials));
+  const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials, look.buildings));
   const props = new PropsRenderer(scene, look.materials);
   const streetLights = new StreetLights(scene, () => props.lamps());
-  const streamer = new TileStreamer(scene, physics, props, loader);
+  const streamer = new TileStreamer(scene, physics, props, loader, look.buildings);
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
@@ -353,7 +353,9 @@ async function main(): Promise<void> {
     look.setTime(clock.time, config.mood);
     look.follow(follow.yaw, follow.look);
     streetLights.update(frameDt, focus, look.lamp);
+    look.buildings.rise.advance(Math.min(frameDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
     void streamer.update(focus);
+    streamer.tick();
     void heroes.update(streamer.loaded());
     // Anything that arrived from a model file since the last sweep goes on paper too.
     sweepAcc += frameDt;
@@ -416,6 +418,9 @@ async function main(): Promise<void> {
     clock.setTime(startTime);
     input.steer = null;
     look.materials.sweep(scene);
+    // every building lies flat again and the rise starts over from the clock's zero, nearest the start first
+    look.buildings.rise.reset();
+    streamer.rearm(startPos);
   };
   const stepFixed = (sec: number, fps = 60) => {
     auto = false;
@@ -449,7 +454,8 @@ async function main(): Promise<void> {
   const hook: PaperHook = {
     restart, step: stepFixed,
     resume() { last = performance.now(); auto = true; },
-    cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain/i.test(o.name)),
+    // standing pieces: the buildings (one card fold each) plus the other meshes and prop instances; the merged tile meshes and the ground are not pieces
+    cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain/i.test(o.name) || (o as THREE.Mesh).userData.paperBuildings === true) + look.buildings.cardsInFrame(camera),
     clips: () => [],
     walkPath,
     look(x: number, z: number, dist = DIORAMA_DIST_M, y?: number) {
