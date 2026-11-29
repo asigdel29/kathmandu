@@ -129,4 +129,19 @@ describe('MissionSystem', () => {
     sys.toggleList();
     expect(sys.listText()).toBe('Missions (J to close)\n1  Fare  [taxi]  < active\n2  Snap  [photo]\n\nBackspace abandons the active mission.');
   });
+
+  it('gives the HUD and the list as parts for the paper cards', () => {
+    const sys = new MissionSystem([taxi, photo]);
+    expect(sys.hudView(0, 0, 12)).toBeUndefined();
+    expect(sys.listView().rows.map((r) => [r.key, r.title, r.type, r.active])).toEqual([['1', 'Fare', 'taxi', false], ['2', 'Snap', 'photo', false]]);
+    sys.accept('fare');
+    expect(sys.hudView(0, 0, 12)).toEqual({ kind: 'step', title: 'Fare', step: 1, steps: 2, remaining: '1:00', text: 'Pick up', distance: '0 m', line: 'Pick up  0 m' });
+    expect(sys.listView().rows[0]?.active).toBe(true);
+    expect(sys.listView().footer).toBe('Backspace abandons the active mission.');
+    sys.tick(t(0, 0));
+    sys.tick(t(995, 0));
+    expect(sys.hudView(995, 0, 12)).toEqual({ kind: 'banner', tone: 'done', title: 'Fare', detail: 'Rs 100' });
+    sys.abandon();
+    sys.accept('fare');
+  });
 });
