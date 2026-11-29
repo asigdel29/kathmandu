@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { crossCard } from '../lib/paperkit-3d.js';
 import { draw2, fillLeaf } from '../lib/paperkit-2d.js';
 import type { Builder } from './kinds.ts';
-import { CONTACT, DEPTH, EDGE, INK, rngOf, THICK, type BuildCtx, type G, type Paint, type Pt } from './ink.ts';
+import { CONTACT, DEPTH, EDGE, INK, rngOf, THICK, card, type BuildCtx, type G, type Paint, type Pt } from './ink.ts';
 import { drawnPiece } from './street.ts';
 
 type Ink = (c: string, how?: 'print') => string;
@@ -48,28 +48,24 @@ function tuftOutline(r: () => number): Pt[] {
   return pts;
 }
 
-/** A low tuft of broad leaves: two printed planes slotted at 90 deg, so it is never a sliver from any side. */
+/** A low tuft of broad leaves: one printed card that turns its face to the camera (the shader billboards it), so it is never a sliver or a propeller from above. */
 const tuft: Builder = {
   // low weeds do not throw a shadow: a plane that lies along the light would print as a stick on the page
   castShadow: false,
+  billboard: 0,
   build(ctx: BuildCtx) {
     const flower = [INK.marigold, INK.flagWhite, null, INK.flagBlue, null][ctx.variant % 5] ?? null;
-    const plane = (seed: number): [Pt[], Paint] => {
-      const pts = tuftOutline(rngOf(seed));
-      const paint: Paint = (P) => {
-        const R = rngOf(seed + 3);
-        P.fill(INK.leafMid); P.felt(0.7);
-        for (const [col, n] of [[INK.leafDark, 4], [INK.leafLight, 4]] as [string, number][]) {
-          P.layer((g) => { for (let i = 0; i < n; i++) fillLeaf(g, -0.4 + (i / (n - 1)) * 0.8 + (R() - 0.5) * 0.1, 0.02, 0.34 + R() * 0.16, Math.PI / 2 + (i - (n - 1) / 2) * 0.3, 0.46); }, col, { depth: DEPTH * 0.7 });
-        }
-        if (flower) P.layer((g) => { g.beginPath(); g.arc((R() - 0.5) * 0.4, 0.55, 0.09, 0, Math.PI * 2); g.fill(); }, flower, { depth: DEPTH * 0.6 });
-      };
-      return [pts, paint];
+    const seed = ctx.seed;
+    const pts = tuftOutline(rngOf(seed));
+    const paint: Paint = (P) => {
+      const R = rngOf(seed + 3);
+      P.fill(INK.leafMid); P.felt(0.7);
+      for (const [col, n] of [[INK.leafDark, 5], [INK.leafLight, 4]] as [string, number][]) {
+        P.layer((g) => { for (let i = 0; i < n; i++) fillLeaf(g, -0.4 + (i / (n - 1)) * 0.8 + (R() - 0.5) * 0.1, 0.02, 0.34 + R() * 0.16, Math.PI / 2 + (i - (n - 1) / 2) * 0.3, 0.46); }, col, { depth: DEPTH * 0.7 });
+      }
+      if (flower) P.layer((g) => { g.beginPath(); g.arc((R() - 0.5) * 0.4, 0.55, 0.09, 0, Math.PI * 2); g.fill(); }, flower, { depth: DEPTH * 0.6 });
     };
-    const [ptsA, paintA] = plane(ctx.seed), [ptsB, paintB] = plane(ctx.seed + 11);
-    const g = root(crossCard(ptsA, { paint: paintA, paper: ctx.paper, thickness: THICK, edgeWidth: EDGE * 0.8, seed: ctx.seed, pxPerUnit: 120, contact: CONTACT, back: 'mirror', second: { pts: ptsB, paint: paintB } }));
-    g.rotation.y = 0.4;
-    return g;
+    return root(card(pts, paint, ctx, { pxPerUnit: 120, edgeWidth: EDGE * 0.8 }));
   },
 };
 

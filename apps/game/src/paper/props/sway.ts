@@ -63,3 +63,33 @@ export function riseCurve(t: number): number {
 export function riseDelay(dist: number, jitter: number, perMetre = 0.012, cap = 0.9): number {
   return Math.min(cap, dist * perMetre) + jitter * 0.06;
 }
+
+/**
+ * A low card that always shows its face to the camera: in the vertex shader its instance is turned about its own
+ * vertical axis (vertex and normal) so the printed face looks at the lens from any side. For tufts and other small
+ * things seen from every direction, where a fixed card would meet the camera edge-on.
+ */
+export function applyBillboard(m: THREE.Material, limit = 0): void {
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey?.bind(m);
+  const lim = limit.toFixed(4);
+  m.onBeforeCompile = (shader, renderer) => {
+    prev.call(m, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+#ifdef USE_INSTANCING
+float bbYaw = atan( -instanceMatrix[0].z, instanceMatrix[0].x );
+vec3 bbTo = cameraPosition - instanceMatrix[3].xyz;
+float bbRel = atan( bbTo.x, bbTo.z ) - bbYaw;
+bbRel -= 3.14159265 * floor( bbRel / 3.14159265 + 0.5 );
+bbRel -= clamp( bbRel, -${lim}, ${lim} );
+float bbC = cos( bbRel ), bbS = sin( bbRel );
+objectNormal = vec3( bbC * objectNormal.x + bbS * objectNormal.z, objectNormal.y, -bbS * objectNormal.x + bbC * objectNormal.z );
+#endif`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+transformed = vec3( bbC * transformed.x + bbS * transformed.z, transformed.y, -bbS * transformed.x + bbC * transformed.z );
+#endif`);
+  };
+  m.customProgramCacheKey = () => `${prevKey?.() ?? 'paper'}|billboard${lim}`;
+  m.needsUpdate = true;
+}

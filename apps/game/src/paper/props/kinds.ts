@@ -26,9 +26,11 @@ export interface KindSpec {
   /** Lit panes at night: emissive colour and strength at full night. */
   glow?: { color: string; gain: number };
   castShadow?: boolean;
+  /** A card that turns toward the camera about its vertical axis once it is more than this many radians off face-on (0: always face-on, a tuft). */
+  billboard?: number;
 }
 
-export interface Builder { build(ctx: BuildCtx): THREE.Object3D; hingeY?: number; flat?: number; rises?: boolean; sway?: SwaySpec; glow?: { color: string; gain: number }; castShadow?: boolean }
+export interface Builder { billboard?: number; build(ctx: BuildCtx): THREE.Object3D; hingeY?: number; flat?: number; rises?: boolean; sway?: SwaySpec; glow?: { color: string; gain: number }; castShadow?: boolean }
 
 const TREES: Builder[] = [buildPeepal, buildBottlebrush, buildJacaranda].map((b) => ({
   build: (ctx: BuildCtx) => b({ ...ctx, variant: ctx.variant % TREE_VARIANTS_PER_SPECIES }),

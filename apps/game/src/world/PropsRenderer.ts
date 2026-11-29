@@ -4,7 +4,7 @@ import type { Prop } from '@ktm/schema';
 import { PANE_GLOW, type PaperMaterials } from '../paper/index.ts';
 import { bakeVariant, RISE_STEPS, type Baked } from '../paper/props/bake.ts';
 import { kindOf, variantSeed, type KindSpec } from '../paper/props/kinds.ts';
-import { applySway, PROP_TIME, riseCurve, riseDelay } from '../paper/props/sway.ts';
+import { applyBillboard, applySway, PROP_TIME, riseCurve, riseDelay } from '../paper/props/sway.ts';
 import type { LoadedTile } from './TileLoader.ts';
 import { dressFor } from '../paper/props/dressing.ts';
 import { assignVariants, hash2, placeMatrix, RENDERED } from './propPlacement.ts';
@@ -79,6 +79,7 @@ export class PropsRenderer {
     const root = kind.build({ paper: this.mats.paper, seed: variantSeed(type, index), variant: index });
     const baked = bakeVariant(root, this.mats.paper, { glowColor: kind.glow?.color });
     if (kind.sway) applySway(baked.material, kind.sway);
+    if (kind.billboard !== undefined) applyBillboard(baked.material, kind.billboard);
     const settled = new Pool(this.scene, baked.geometry, baked.material, `props:${key}`, kind.castShadow !== false, true);
     v = { key, kind, baked, settled };
     this.variants.set(key, v);

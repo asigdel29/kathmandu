@@ -155,8 +155,7 @@ const vendorCart: Builder = {
       g.fillStyle = ink(acc); draw2.rect(g, -0.62, 0.62, 1.24, 0.2, 0.05);
       g.fillStyle = ink('#2E2520'); draw2.rect(g, -0.74, 0.08, 0.2, 1.0, 0.07); draw2.rect(g, 0.54, 0.08, 0.2, 1.0, 0.07);                              // the wheels edge-on
       for (let k = 0; k < 7; k++) { g.fillStyle = ink(fruit[k % 3]!); draw2.ell(g, -0.5 + k * 0.17, 1.52 + (k % 2) * 0.06, 0.12, 0.12); }
-      g.fillStyle = ink(acc);
-      g.beginPath(); g.moveTo(-1.2, 2.25); for (let i = 0; i <= 12; i++) { const a = Math.PI - (i / 12) * Math.PI; g.lineTo(Math.cos(a) * 1.2, 2.25 + Math.sin(a) * 0.5); } g.closePath(); g.fill();
+      g.fillStyle = ink(acc); draw2.ell(g, 0, 2.42, 0.42, 0.2);                                                                                          // only the crown of the umbrella: its canopy is on the side plane
     };
     const [ptsA, paintA] = drawnPiece(side, 4.1, 2.9, ctx.seed, 80);
     const [ptsB, paintB] = drawnPiece(front, 2.6, 2.9, ctx.seed + 7, 80);
@@ -171,7 +170,7 @@ const vendorCart: Builder = {
 
 // ---- the parked motorbikes ---------------------------------------------------------------------------------------------
 
-const BIKE_BODIES = ['#B8402C', INK.flagBlue, '#E9DFC6', INK.flagGreen, '#3A3430'] as const;
+const BIKE_BODIES = ['#B8402C', INK.flagBlue, '#E9DFC6', INK.flagGreen, INK.marigoldDeep] as const;
 
 function bikeSide(g: G, ink: Ink, x: number, y: number, s: number, body: string, trim: string): void {
   const rr = (cx: number, cy: number, w: number, h: number, k: number) => draw2.rect(g, x + cx * s, y + cy * s, w * s, h * s, k * s);
@@ -190,32 +189,24 @@ function bikeSide(g: G, ink: Ink, x: number, y: number, s: number, body: string,
   g.fillStyle = ink(INK.marigoldLight); el(0.88, 0.86, 0.13, 0.13);                                      // the headlight
 }
 
-function bikeFront(g: G, ink: Ink, x: number, y: number, s: number, body: string): void {
-  const rr = (cx: number, cy: number, w: number, h: number, k: number) => draw2.rect(g, x + cx * s, y + cy * s, w * s, h * s, k * s);
-  g.fillStyle = ink('#2E2520'); rr(-0.1, 0, 0.2, 0.72, 0.08);                                              // the tyre edge-on
-  g.fillStyle = ink(body); rr(-0.17, 0.5, 0.34, 0.22, 0.1);                                                // the mudguard
-  g.fillStyle = ink(INK.steelDark); rr(-0.07, 0.6, 0.14, 0.5, 0.03);                                       // the fork
-  g.fillStyle = ink(body); rr(-0.22, 0.72, 0.44, 0.36, 0.15);                                              // the tank
-  g.fillStyle = ink(INK.steelDark); rr(-0.42, 1.02, 0.84, 0.12, 0.05);                                     // the bars
-  g.fillStyle = ink(INK.marigoldLight); draw2.ell(g, x, y + 0.88 * s, 0.11 * s, 0.11 * s);                // the headlight
-}
+
 
 const parkedBike: Builder = {
+  billboard: 0.5,
   build(ctx: BuildCtx) {
-    const v = ctx.variant, n = [2, 1, 3, 2][v % 4]!, R = rngOf(ctx.seed), cols = [0, 1, 2].map(() => BIKE_BODIES[Math.floor(R() * BIKE_BODIES.length)]!);
-    const side = (g: G, ink: Ink) => {
-      for (let k = n - 1; k >= 0; k--) bikeSide(g, ink, (k - (n - 1) / 2) * 0.62, 0.02 + k * 0.17, 1 - k * 0.06, cols[k]!, k % 2 ? INK.plaster : INK.marigold);
-    };
-    const front = (g: G, ink: Ink) => {
-      for (let k = n - 1; k >= 0; k--) bikeFront(g, ink, (k - (n - 1) / 2) * 0.5, 0 + (k % 2) * 0.04, 1 - k * 0.04, cols[k]!);
-    };
-    const [ptsA, paintA] = drawnPiece(side, 2.6 + 0.65 * n, 1.9, ctx.seed, 90);
-    const [ptsB, paintB] = drawnPiece(front, 0.5 * n + 0.8, 1.4, ctx.seed + 5, 90);
-    const cross = crossCard(ptsA, {
-      paint: paintA, paper: ctx.paper, thickness: THICK, edgeWidth: EDGE * 0.8, seed: ctx.seed, pxPerUnit: 120, contact: CONTACT, back: 'mirror',
-      second: { pts: ptsB, paint: paintB },
-    });
-    const g = root(cross); g.rotation.y = Math.PI / 2 + 0.45;   // the side view faces out from the kerb, turned off the lane axis so the front plane is never a sliver
+    // each bike is its own card (a side view with a marigold headlight), set at its own angle to the kerb; the shader turns the
+    // group toward the camera only when it is more than ~30 deg from face-on, so whichever way the camera looks none is a sliver
+    const v = ctx.variant, n = [2, 1, 3, 2][v % 4]!, R = rngOf(ctx.seed);
+    const YAW = [0.04, -0.06, 0.1] as const;
+    const g = new THREE.Group();
+    for (let k = 0; k < n; k++) {
+      const body = BIKE_BODIES[Math.floor(R() * BIKE_BODIES.length)]!, trim = k % 2 ? INK.plaster : INK.marigold;
+      const [pts, paint] = drawnPiece((gg: G, ink: Ink) => bikeSide(gg, ink, 0, 0.02, 1, body, trim), 2.4, 1.4, ctx.seed + k * 3, 100);
+      const m = card(pts, paint, ctx, { pxPerUnit: 130, edgeWidth: EDGE * 0.8 });
+      m.position.set((k - (n - 1) / 2) * 0.35 + 0.15 * (k % 2), 0, (k - (n - 1) / 2) * 0.62);
+      m.rotation.y = YAW[k]!;
+      g.add(m);
+    }
     return g;
   },
 };
