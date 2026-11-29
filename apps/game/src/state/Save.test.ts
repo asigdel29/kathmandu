@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadResume, parseSave, SAVE_KEY, type SaveData, type SaveStorage, serialiseSave, startAutosave, writeSave } from './Save.ts';
+import { loadResume, parseSave, rememberControlsSeen, SAVE_KEY, type SaveData, type SaveStorage, serialiseSave, startAutosave, writeSave } from './Save.ts';
 
 class FakeStorage implements SaveStorage {
   readonly map = new Map<string, string>();
@@ -137,5 +137,55 @@ describe('startAutosave', () => {
     vi.advanceTimersByTime(5000);
     expect(parseSave(s.getItem(SAVE_KEY))).toEqual(save);
     stop();
+  });
+});
+
+describe('the controls-card flag', () => {
+  it('round trips as part of the entry and is absent until set', () => {
+    expect(parseSave(serialiseSave(save))).not.toHaveProperty('controlsSeen');
+    expect(parseSave(serialiseSave({ ...save, controlsSeen: true }))).toEqual({ ...save, controlsSeen: true });
+  });
+  it('treats anything but true as not seen, without discarding the entry', () => {
+    for (const bad of ['yes', 1, null, false]) {
+      expect(parseSave(JSON.stringify({ ...save, controlsSeen: bad })), String(bad)).toEqual(save);
+    }
+  });
+  it('is restored on load, whatever the URL says about place, time or vehicle', () => {
+    const s = stored({ controlsSeen: true });
+    expect(loadResume(s, '').controlsSeen).toBe(true);
+    expect(loadResume(s, '?tile=x14_y17&t=06:00&vehicle=taxi').controlsSeen).toBe(true);
+    expect(loadResume(stored(), '').controlsSeen).toBeUndefined();
+  });
+  it('reset=1 forgets it, so the card shows again', () => {
+    const s = stored({ controlsSeen: true });
+    expect(loadResume(s, '?reset=1')).toEqual({});
+    expect(loadResume(s, '').controlsSeen).toBeUndefined();
+  });
+  it('rememberControlsSeen keeps the stored position and sets the flag', () => {
+    const s = stored();
+    rememberControlsSeen(s, () => ({ ...save, x: 999 }));
+    expect(parseSave(s.getItem(SAVE_KEY))).toEqual({ ...save, controlsSeen: true });
+  });
+  it('rememberControlsSeen writes a fresh entry from the snapshot on a first visit', () => {
+    const s = new FakeStorage();
+    rememberControlsSeen(s, () => ({ ...save, x: 5 }));
+    expect(loadResume(s, '').controlsSeen).toBe(true);
+    expect(parseSave(s.getItem(SAVE_KEY))?.x).toBe(5);
+  });
+  it('rememberControlsSeen survives a storage that throws or a snapshot that is not ready', () => {
+    const bad: SaveStorage = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('quota'); }, removeItem: () => { throw new Error('denied'); } };
+    expect(() => rememberControlsSeen(bad, () => save)).not.toThrow();
+    const s = new FakeStorage();
+    expect(() => rememberControlsSeen(s, () => { throw new Error('not ready'); })).not.toThrow();
+    expect(s.map.has(SAVE_KEY)).toBe(false);
+  });
+  it('autosave snapshots that carry the flag keep it', () => {
+    vi.useFakeTimers();
+    const s = new FakeStorage();
+    const stop = startAutosave({ storage: s, target: { addEventListener() {}, removeEventListener() {} }, snapshot: () => ({ ...save, controlsSeen: true }) });
+    vi.advanceTimersByTime(5000);
+    expect(loadResume(s, '').controlsSeen).toBe(true);
+    stop();
+    vi.useRealTimers();
   });
 });

@@ -1,0 +1,323 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 4,
+ "buildings": {
+  "a1806929406": {
+   "remove": true
+  },
+  "a1807249380": {
+   "remove": true
+  },
+  "a1807249416": {
+   "remove": true
+  },
+  "a1807289792": {
+   "remove": true
+  },
+  "a1807328308": {
+   "remove": true
+  },
+  "a1807328364": {
+   "remove": true
+  },
+  "a1807328392": {
+   "remove": true
+  },
+  "a1807328394": {
+   "remove": true
+  },
+  "a1807335312": {
+   "remove": true
+  },
+  "a1807376652": {
+   "remove": true
+  },
+  "a1807424704": {
+   "remove": true
+  },
+  "a1807424758": {
+   "remove": true
+  },
+  "a1807462064": {
+   "remove": true
+  },
+  "a1807494730": {
+   "remove": true
+  },
+  "a1807494746": {
+   "remove": true
+  },
+  "a1807494750": {
+   "remove": true
+  },
+  "a1807494752": {
+   "remove": true
+  },
+  "a1807494754": {
+   "remove": true
+  },
+  "a1807494758": {
+   "remove": true
+  },
+  "a1807503186": {
+   "remove": true
+  },
+  "a1807587560": {
+   "remove": true
+  },
+  "a1807703708": {
+   "remove": true
+  },
+  "a1807703728": {
+   "remove": true
+  },
+  "a1807703734": {
+   "remove": true
+  },
+  "a1853051536": {
+   "remove": true
+  },
+  "a1005164690": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a1290431482": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a1290431486": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a1298842638": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a1299005340": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a1807478104": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a1807478106": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a1807478118": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a1807725296": {
+   "style": "temple_brick",
+   "levels": 1,
+   "roof": "pitched"
+  },
+  "a1807984472": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a2134451232": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a409781226": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a410888122": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a410888132": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a443631068": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273166": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273168": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273170": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273180": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273186": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273192": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273194": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273196": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273200": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a444273204": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273206": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273208": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273210": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273212": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444273214": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445433020": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445433026": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445433030": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445433052": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445447972": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a456725404": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a457323900": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a457323906": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a457323910": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a457323918": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a458285372": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a459918264": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a459918274": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a488732162": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a490269052": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a576551060": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a595618028": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a657403936": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a657403942": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a665770994": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a676549244": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a683538926": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a683539030": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a727388762": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a991684780": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  }
+ }
+}
