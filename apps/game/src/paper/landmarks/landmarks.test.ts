@@ -128,7 +128,7 @@ describe('recipes', () => {
     const ring: [number, number][] = [[-12, -10], [12, -10], [12, 10], [-12, 10]];
     const hero = buildPaperHero(PaperRecipe.parse(stupaRecipe), { paper, footprint: ring });
     expect(hero.stats['stair.treads']).toBe(6);
-    expect(hero.heightAt(0, 5)).toBeCloseTo(1, 9); // the terrace lid, 1 m over the anchor
+    expect(hero.heightAt(0, 3)).toBeCloseTo(1, 9); // the terrace lid, 1 m over the anchor (the 24 x 20 m survey ring shrinks with the 0.5 scale)
     expect(hero.heightAt(14, 0)).toBeCloseTo(0.17, 2); // the first tread of the stair at its foot
     expect(hero.heightAt(40, 40)).toBeNull();
     expect(hero.solids.length).toBeGreaterThan(0);
