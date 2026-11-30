@@ -1272,6 +1272,7 @@ export class PaperPost {
     });
     this.view = 0;
     this.backdrop = null;   // optional { active, render(renderer, camera) }: a pass drawn before the scene (the sky and far range)
+    this.overlay = null;    // optional { active, render(renderer, camera, depthTexture) }: drawn over the graded frame (the peak tags)
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.dof);
     this.quad.frustumCulled = false;
@@ -1346,6 +1347,8 @@ export class PaperPost {
     this.quad.material = this.grade;
     renderer.setRenderTarget(null);
     renderer.render(this.quad, this.quadCam);
+    // an optional overlay drawn over the finished frame, tested against the scene's depth (the peak tags)
+    if (this.overlay && this.overlay.active) { const ac2 = renderer.autoClear; renderer.autoClear = false; this.overlay.render(renderer, camera, this.rtScene.depthTexture); renderer.autoClear = ac2; }
   }
 }
 

@@ -49,7 +49,7 @@ export interface Contour {
   normals: Int8Array;
   /** the card's colour, 4 normalised bytes per vertex: the square root of the linear value (r, g, b, 255) */
   colors: Uint8Array;
-  /** per vertex: quarter metres below the wall's top edge (TOP_AUX on a top face) and the wall's height, same unit */
+  /** per vertex: quarter metres below the wall's top edge and the wall's height, same unit; on a top face TOP_AUX and the layer's step in quarter metres doubled, plus 1 on every other layer */
   aux: Uint16Array;
   triangles: number;
   /** the highest layer top, m above the datum */
@@ -211,7 +211,7 @@ export class ContourBuilder {
       let poly: Vtx[] = [a, b, c];
       poly = clipH(poly, lo, true);
       poly = clipH(poly, hi, false);
-      if (poly.length >= 3) this.top(poly, lo, k, north);
+      if (poly.length >= 3) this.top(poly, lo, k, north, s);
       // the contour at this level: a vertical wall one step high, facing downhill
       if (k > k0 && gl > 1e-9) {
         const seg = levelSegment(a, b, c, lo);
@@ -220,12 +220,12 @@ export class ContourBuilder {
     }
   }
 
-  private top(poly: readonly Vtx[], level: number, k: number, north: number): void {
+  private top(poly: readonly Vtx[], level: number, k: number, north: number, s: number): void {
     const y = level - BASE_ELEVATION_M, parity = ((k % 2) + 2) % 2;
     const snow = this.o.snow?.(level, north) ?? false;
     const rgb = snow && this.o.snowColor ? this.o.snowColor(level, parity) : this.o.color(level, north, parity);
     for (let i = 1; i + 1 < poly.length; i++) {
-      for (const v of [poly[0]!, poly[i]!, poly[i + 1]!]) this.vertex_(v.x, y, v.z, 0, 1, 0, rgb, TOP_AUX, 0);
+      for (const v of [poly[0]!, poly[i]!, poly[i + 1]!]) this.vertex_(v.x, y, v.z, 0, 1, 0, rgb, TOP_AUX, ((Math.round(s * AUX_PER_M) << 1) | parity));
     }
     if (y > this.maxY) this.maxY = y;
   }

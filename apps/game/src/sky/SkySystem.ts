@@ -69,8 +69,8 @@ export class SkySystem {
   private moodKey = '';
   private bytes = 0;
 
-  constructor(scene: THREE.Scene, private readonly base: string, enabled = true) {
-    this.tags = new PeakTags(scene);
+  constructor(private readonly base: string, enabled = true) {
+    this.tags = new PeakTags();
     this.state = enabled ? 'idle' : 'off';
   }
 

@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import type { Contour } from './contour.ts';
-import { hexRgb, linear, mixRgb, resolveSky, type ResolvedSky, type RGB } from './skyMoods.ts';
+import { hexRgb, linear, mixRgb, RANGE_EXAGGERATION, resolveSky, type ResolvedSky, type RGB } from './skyMoods.ts';
 import type { MoodName } from '../paper/moods.ts';
 
 const SKY_VERT = /* glsl */`
@@ -98,27 +98,35 @@ void main() {
 `;
 
 const RANGE_VERT = /* glsl */`
-attribute vec4 aNormal; attribute vec4 aColor; attribute vec2 aAux;
-varying vec3 vN; varying vec3 vCol; varying vec2 vAux; varying vec3 vWorld; varying float vDist;
+attribute vec4 aNormal; attribute vec4 aColor; attribute vec2 aAux; uniform float uExag;
+varying vec3 vN; varying vec3 vCol; varying vec2 vAux; varying vec2 vLay; varying float vTop; varying vec3 vWorld; varying float vDist;
 void main() {
   vN = aNormal.xyz;
   vCol = aColor.rgb * aColor.rgb;   // stored as the square root of the linear colour
-  vAux = aAux / 4.0;                // metres: below the top edge, wall height
-  vWorld = position;
-  vDist = distance( position, cameraPosition );
-  gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 );
+  vTop = aAux.x > 65000.0 ? 1.0 : 0.0;
+  // a wall: metres below its top edge and its height; a top: the layer's step in metres and whether it is an odd layer
+  float sq = floor( aAux.y * 0.5 );
+  vAux = vTop > 0.5 ? vec2( 0.0 ) : aAux / 4.0;
+  vLay = vec2( sq / 4.0, aAux.y - 2.0 * sq );
+  // the far ranges stand a little taller than true (see rangeExaggeration)
+  vec3 P = position;
+  float tt = clamp( ( length( P.xz ) - 25000.0 ) / 65000.0, 0.0, 1.0 );
+  P.y *= 1.0 + uExag * tt * tt * ( 3.0 - 2.0 * tt );
+  vWorld = P;
+  vDist = distance( P, cameraPosition );
+  gl_Position = projectionMatrix * viewMatrix * vec4( P, 1.0 );
 }
 `;
 
 const RANGE_FRAG = /* glsl */`
 precision highp float;
-varying vec3 vN; varying vec3 vCol; varying vec2 vAux; varying vec3 vWorld; varying float vDist;
+varying vec3 vN; varying vec3 vCol; varying vec2 vAux; varying vec2 vLay; varying float vTop; varying vec3 vWorld; varying float vDist;
 uniform vec3 uSun; uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uHaze; uniform vec3 uCool; uniform vec3 uEdge;
 uniform vec3 uHazeP; uniform vec2 uFocus; uniform vec2 uRight; uniform float uPx; uniform float uAerial; uniform float uWet; uniform vec3 uWetCol;
 ${NOISE}
 void main() {
   vec3 n = normalize( vN );
-  bool wall = vAux.x < 60000.0 && abs( n.y ) < 0.5;
+  bool wall = vTop < 0.5;
   float ndl = dot( n, uSun );
   float lit = clamp( ( ndl + 0.3 ) / 1.3, 0.0, 1.0 );
   vec3 col = vCol * ( uAmb + uKey * lit );
@@ -135,14 +143,19 @@ void main() {
     col = mix( col, col * 1.18 + 0.02, lip * 0.55 );
     col = mix( col, uEdge, line * 0.8 );
   }
+  if ( !wall ) {
+    // alternate cards a touch apart, but only while a layer is big enough on the screen to read as a card (a thin one would stripe)
+    float lay = vLay.x / px;
+    col *= 1.0 + ( vLay.y > 0.5 ? 0.045 : -0.03 ) * smoothstep( 2.5, 8.0, lay );
+  }
   // the quietest fibre
   col *= 1.0 + ( hash21( floor( gl_FragCoord.xy ) ) - 0.5 ) * 0.02;
   // aerial perspective as value steps: each band of distance a step paler and cooler, joined to the world's own haze
   vec2 rel = vWorld.xz - uFocus; vec2 fg = vec2( -uRight.y, uRight.x );
   float hd = length( vec2( dot( rel, uRight ) * 0.75, max( 0.0, -dot( rel, fg ) ) ) );
   float main = smoothstep( uHazeP.x, uHazeP.y, hd ) * uHazeP.z;
-  float far = smoothstep( 3000.0, 120000.0, vDist ) * 0.86 * uAerial;
-  float amt = max( main, far );
+  float far = smoothstep( 4000.0, 140000.0, vDist ) * 0.52 * uAerial;
+  float amt = max( main * ( 1.0 - smoothstep( 30000.0, 90000.0, vDist ) ), far );
   amt = floor( amt * 10.0 + 0.5 ) / 10.0;
   vec3 veil = mix( uHaze, uCool, 0.4 * smoothstep( 0.1, 0.8, amt ) );
   col = mix( col, veil, amt );
@@ -194,7 +207,7 @@ export class Backdrop {
       vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, depthTest: false, depthWrite: false, toneMapped: false,
       uniforms: u.clone({
         uFwd: { value: new THREE.Vector3(0, 0, -1) }, uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uTan: { value: new THREE.Vector2(1, 1) },
-        uZenith: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() }, uHorizon: { value: new THREE.Vector3() }, uHaze: { value: new THREE.Vector3() }, uBand: { value: 0.07 },
+        uZenith: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() }, uHorizon: { value: new THREE.Vector3() }, uHaze: { value: new THREE.Vector3() }, uBand: { value: 0.035 },
         uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Vector3() }, uHalo: { value: new THREE.Vector3() }, uSunAmt: { value: 0 },
         uMoonDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonCol: { value: new THREE.Vector3() }, uMoonAmt: { value: 0 }, uEdge: { value: new THREE.Vector3() },
         uNight: { value: 0 }, uWet: { value: 0 }, uWetCol: { value: new THREE.Vector3() }, uOvercast: { value: 0 }, uOvercastCol: { value: new THREE.Vector3() }, uPxAng: { value: 0.0007 },
@@ -208,7 +221,7 @@ export class Backdrop {
       uniforms: u.clone({
         uSun: { value: new THREE.Vector3(0.5, 0.8, 0.3) }, uAmb: { value: new THREE.Vector3() }, uKey: { value: new THREE.Vector3() }, uHaze: { value: new THREE.Vector3() },
         uCool: { value: new THREE.Vector3() }, uEdge: { value: new THREE.Vector3() }, uHazeP: { value: new THREE.Vector3(1, 2, 0.5) }, uFocus: { value: new THREE.Vector2() },
-        uRight: { value: new THREE.Vector2(1, 0) }, uPx: { value: 0.0007 }, uAerial: { value: 1 }, uWet: { value: 0 }, uWetCol: { value: new THREE.Vector3() },
+        uRight: { value: new THREE.Vector2(1, 0) }, uPx: { value: 0.0007 }, uAerial: { value: 1 }, uExag: { value: RANGE_EXAGGERATION }, uWet: { value: 0 }, uWetCol: { value: new THREE.Vector3() },
       }),
     });
     this.setMood('day');
@@ -259,7 +272,7 @@ export class Backdrop {
   setWeather(w: BackdropWeather): void {
     this.weather = w;
     const s = this.skyMat.uniforms, m = this.rangeMat.uniforms;
-    s.uOvercast!.value = w.cloud; s.uWet!.value = w.wet; s.uBand!.value = 0.07 + 0.22 * w.haze;
+    s.uOvercast!.value = w.cloud; s.uWet!.value = w.wet; s.uBand!.value = 0.035 + 0.25 * w.haze;
     m.uWet!.value = w.wet; m.uAerial!.value = 1 + 0.5 * w.haze;
   }
 

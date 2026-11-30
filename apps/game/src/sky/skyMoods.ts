@@ -98,15 +98,17 @@ export function layerColor(elevation: number, north: number, parity: number): [n
     const [e0, c0] = STOP_RGB[i]!, [e1, c1] = STOP_RGB[i + 1]!;
     if (elevation < e1) { rgb = mixRgb(c0, c1, Math.max(0, Math.min(1, (elevation - e0) / (e1 - e0)))); break; }
   }
-  const lift = 1 + 0.12 * Math.max(0, Math.min(1, (elevation - 1300) / 4500)) + (parity ? 0.035 : -0.02);
+  // alternate layers are told apart in the shader, by how big a layer is on the screen (a thin layer would only stripe)
+  void parity;
+  const lift = 1 + 0.12 * Math.max(0, Math.min(1, (elevation - 1300) / 4500)) + 0.007;
   const shaded = mixRgb(rgb, COOL_NORTH, Math.max(0, north) * 0.08);
   return linear([Math.min(1, shaded[0] * lift), Math.min(1, shaded[1] * lift), Math.min(1, shaded[2] * lift)]);
 }
 
 /** The snow card: cream, a step darker on the alternate layer. */
-export function snowColor(_elevation: number, parity: number): [number, number, number] {
+export function snowColor(_elevation: number, _parity: number): [number, number, number] {
   const c = hexRgb(SNOW_TOP);
-  const k = parity ? 1 : 0.965;
+  const k = 1;
   return linear([c[0] * k, c[1] * k, c[2] * k]);
 }
 
@@ -130,3 +132,14 @@ export function topRayDeg(tiltDeg: number, fovDeg: number): number { return tilt
 
 /** The paper moon rides this high (degrees) so it shows at a low tilt; its light still comes from the mood's key elevation. */
 export const MOON_DISC_ELEV_DEG = 24;
+
+/**
+ * The far ranges are stood up a little taller than true, as a paper model would be (toy scale, and the skyline has to
+ * read from 100 km): heights above the valley datum grow by up to `RANGE_EXAGGERATION` between 25 and 90 km from the
+ * valley. The shader and the peak tags use this same function, so a stick always stands on its summit.
+ */
+export const RANGE_EXAGGERATION = 0.7;
+export function rangeExaggeration(distanceM: number): number {
+  const t = Math.max(0, Math.min(1, (distanceM - 25_000) / (90_000 - 25_000)));
+  return 1 + RANGE_EXAGGERATION * t * t * (3 - 2 * t);
+}
