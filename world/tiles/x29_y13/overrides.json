@@ -1,0 +1,17 @@
+{
+  "zone": "bhaktapur-core",
+  "buildings": {
+    "a2314058164": { "remove": true },
+    "a2275322306": { "style": "institutional", "levels": 2, "name": "Khwopa College Law Block" },
+    "a2276607184": { "levels": 1, "name": "Khwopa College Canteen" },
+    "a2276607186": { "style": "institutional", "levels": 3, "name": "Khwopa College Block-A" },
+    "a2276607188": { "style": "institutional", "levels": 3, "name": "Khwopa College Block-B" },
+    "a2276659864": { "style": "institutional", "levels": 3, "name": "Prabhat School" },
+    "a2330104956": { "style": "institutional", "levels": 3, "name": "Bhaktapur Municipality Office" },
+    "a480227766": { "style": "tin_shed", "levels": 1, "name": "Mahakali Kapash Udhyog" },
+    "a2318795080": { "style": "tin_shed", "levels": 2, "name": "Bhaktapur Industrial Area" },
+    "a2318795082": { "style": "tin_shed", "levels": 2 }
+  },
+  "roads": {},
+  "notes": "Byasi and Mahakali quarter in north-east Bhaktapur, along the road to Changu Narayan. The zone stays bhaktapur-core: the footprints are brick Newar houses, three storeys by default. One 10 m2 footprint lying across a lane is removed. Khwopa College blocks, Prabhat School and the municipality office are set to the institutional style; the Mahakali Kapash Udhyog works in the north and the Bhaktapur Industrial Area sheds in the south-west are tin sheds. The Statue of Sleeping Narayan and Mahakali Mandir POIs have no footprint, so a shrine prop stands at each point."
+}

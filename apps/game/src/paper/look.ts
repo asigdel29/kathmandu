@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { enableSoftShadows, fitShadow, PAPER_LIGHT, PaperPost, paperLights, paperTextures, type LensOptions, type PaperLightRig, type PaperTextures } from './lib/paperkit-3d.js';
-import { keyDirection, LENS_DAY, MOODS, moodAt, type Mood, type MoodName, type SunHours } from './moods.ts';
+import { keyAzimuth, keyDirection, LENS_DAY, MOODS, moodAt, sunDirection, type Mood, type MoodName, type SunHours } from './moods.ts';
 import { adjustHaze, type WeatherLook } from '../weather/mapping.ts';
 import { PAGE_LIGHT } from './page/pageMaterial.ts';
 import { PANE_GLOW, PaperMaterials } from './materials.ts';
@@ -23,9 +23,36 @@ export const UNIT = 1.7 / 3.6;
 export const SHADOW_EXTENT_M = 42;
 export const SHADOW_DISTANCE_M = 150;
 export const SHADOW_MAP = 4096;
+/** The free camera widens the shadow box with its distance, so a close street view is covered; beyond this the box stops growing. */
+export const SHADOW_EXTENT_MAX_M = 320;
+/** Haze of a sharp (Explore) frame: where it starts and ends in distances, and how much of the haze colour the far ground takes. */
+const EXPLORE_HAZE = { start: 1.0, end: 3.6, amount: 0.7 };
 
 const _a = new THREE.Color(), _b = new THREE.Color(), _c = new THREE.Color();
 const mixCol = (out: THREE.Color, a: string, b: string, k: number) => out.copy(_a.set(a)).lerp(_b.set(b), k);
+
+/**
+ * The kit's soft shadows bake the box's width into their penumbra constants. Making the penumbra scale with the light's
+ * `shadow.radius` (1 = as baked, 42 / extent for a wider box) keeps shadow edges the same width in metres at any box size.
+ */
+export function scaleSoftShadowByRadius(): boolean {
+  let c = THREE.ShaderChunk.shadowmap_pars_fragment;
+  if (c.includes('orK')) return true;
+  const head = 'float papercraftPCSS( sampler2D sm, vec2 uv, float zr ) {';
+  const at = c.indexOf(head);
+  const call = 'papercraftPCSS( shadowMap, shadowCoord.xy, shadowCoord.z )';
+  if (at < 0 || !c.includes(call)) return false;
+  const end = c.indexOf('\n}\n', at);
+  let body = c.slice(at, end);
+  body = body.replace(head, 'float papercraftPCSS( sampler2D sm, vec2 uv, float zr, float orK ) {')
+    .replace(/OR_SEARCH_UV/g, '(OR_SEARCH_UV * orK)').replace(/OR_PENUMBRA/g, '(OR_PENUMBRA * orK)').replace(/OR_MIN_UV/g, '(OR_MIN_UV * orK)');
+  c = c.slice(0, at) + body + c.slice(end);
+  THREE.ShaderChunk.shadowmap_pars_fragment = c.replace(call, 'papercraftPCSS( shadowMap, shadowCoord.xy, shadowCoord.z, shadowRadius )');
+  return true;
+}
+
+/** The lens settings a mood sets and the free camera adjusts with its distance. */
+interface MoodLens { maxBlur: number; hazeStart: number; hazeEnd: number; hazeAmount: number; ao: number; edgeLine: number }
 
 export class PaperLook {
   readonly mode: LookMode = LOOK_MODE;
@@ -46,6 +73,20 @@ export class PaperLook {
   private dirCam = new THREE.Vector3();
   private right = new THREE.Vector3();
   private back = new THREE.Vector3();
+  /** The key sits where the game clock puts it, whatever the camera does (the game). The test card and landmark pages turn it with their camera instead. */
+  worldKey = true;
+  /** The game hour the key's azimuth follows. */
+  hours = 16.5;
+  /** The blended key elevation of the current mood (degrees). */
+  private elev = 50;
+  /** The night's share of the current mood blend: the key is the moon's, not the sun's, by this much. */
+  private night = 0;
+  private sun = new THREE.Vector3();
+  private moodLens!: MoodLens;
+  private lensSig = '';
+  private dofPass: THREE.ShaderMaterial;
+  private copyPass: THREE.ShaderMaterial;
+  private shadowExtent = SHADOW_EXTENT_M;
 
   constructor(readonly scene: THREE.Scene, readonly camera: THREE.PerspectiveCamera, readonly opts: { diagKey?: boolean; size?: [number, number]; exposureScale?: number } = {}) {
     const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -69,9 +110,43 @@ export class PaperLook {
     this.lights.key.shadow.normalBias = 0.03;
     PAPER_LIGHT.leak.value.set(d.leak);
     enableSoftShadows(this.lights.key, { softness: 0.26, maxPenumbra: 1.4 * UNIT, sheet: 0.3 * UNIT });
+    scaleSoftShadowByRadius();
     this.post = new PaperPost(r, scene, camera, LENS_DAY);
     this.post0 = { ...this.post.o, tint: [...this.post.o.tint] as [number, number, number] };
     this.dirCam.set(...keyDirection(d.az, d.elev));
+    this.elev = d.elev;
+    this.dofPass = this.post.dof as THREE.ShaderMaterial;
+    // A sharp frame skips the depth blur: the same pass with a plain copy in place of the blur
+    this.copyPass = new THREE.ShaderMaterial({
+      uniforms: this.dofPass.uniforms, vertexShader: this.dofPass.vertexShader, depthTest: false, depthWrite: false,
+      fragmentShader: 'varying vec2 vUv; uniform sampler2D tColor; void main() { gl_FragColor = texture2D( tColor, vUv ); }',
+    });
+    this.snapshotLens();
+  }
+
+  private snapshotLens(): void {
+    const o = this.post.o;
+    this.moodLens = { maxBlur: o.maxBlur, hazeStart: o.hazeStart, hazeEnd: o.hazeEnd, hazeAmount: o.hazeAmount, ao: o.ao, edgeLine: o.edgeLine };
+  }
+
+  /**
+   * The lens for a camera: `sharp` 1 is the free camera's frame (no depth blur pass at all, the haze scaled to the
+   * camera's distance `dist`, contact occlusion and the silhouette line faded where depth gets coarse), 0 the macro
+   * lens of Walk with its tilt-shift band. In between (a hand-off) the blur eases out and the haze eases in.
+   */
+  setLens(sharp: number, dist: number): void {
+    const m = this.moodLens, k = THREE.MathUtils.clamp(sharp, 0, 1), o = this.post.o;
+    const fade = THREE.MathUtils.clamp(1 - dist / 900, 0, 1);
+    const L = THREE.MathUtils.lerp;
+    const maxBlur = m.maxBlur * (1 - k), hazeStart = L(m.hazeStart, dist * EXPLORE_HAZE.start, k), hazeEnd = L(m.hazeEnd, dist * EXPLORE_HAZE.end, k);
+    const hazeAmount = L(m.hazeAmount, Math.max(m.hazeAmount, EXPLORE_HAZE.amount), k), ao = m.ao * L(1, fade, k), edgeLine = m.edgeLine * L(1, 0.15 + 0.85 * fade, k);
+    const sig = `${maxBlur.toFixed(2)}|${hazeStart.toFixed(1)}|${hazeEnd.toFixed(1)}|${hazeAmount.toFixed(3)}|${ao.toFixed(3)}|${edgeLine.toFixed(3)}`;
+    const skip = k >= 0.999;
+    if (this.post.dof !== (skip ? this.copyPass : this.dofPass)) this.post.dof = skip ? this.copyPass : this.dofPass;
+    if (sig === this.lensSig) return;
+    this.lensSig = sig;
+    Object.assign(o, { maxBlur, hazeStart, hazeEnd, hazeAmount, ao, edgeLine });
+    this.post.apply();
   }
 
   /** Apply mood a blended k (0..1) of the way to mood b: key, fill, sky, shadow tint, panes, lamps and lens together. */
@@ -89,6 +164,8 @@ export class PaperLook {
     PANE_GLOW.value = THREE.MathUtils.clamp((glow - 0.35) / 1.15, 0, 1) * 1.6;
     this.lamp = lerp(A.lamp, B.lamp, k);
     const o = this.post.o as unknown as Record<string, unknown>, base = this.post0 as unknown as Record<string, unknown>;
+    // the camera-dependent lens keys go back to the mood's own values first (setLens adjusts them again)
+    for (const key of ['maxBlur', 'hazeStart', 'hazeEnd', 'hazeAmount', 'ao', 'edgeLine']) o[key] = base[key];
     const keys = new Set([...Object.keys(A.post), ...Object.keys(B.post), ...Object.keys(MOODS.night.post), ...Object.keys(MOODS.dusk.post), ...Object.keys(MOODS.golden.post)]);
     for (const key of keys) {
       const va = (A.post as Record<string, unknown>)[key] ?? base[key], vb = (B.post as Record<string, unknown>)[key] ?? base[key];
@@ -96,8 +173,11 @@ export class PaperLook {
         : Array.isArray(va) ? va.map((v: number, i: number) => lerp(v, (vb as number[])[i]!, k))
           : k <= 0 || va === vb ? va : k >= 1 ? vb : `#${mixCol(_c, va as string, vb as string, k).getHexString()}`;
     }
+    this.elev = lerp(A.elev, B.elev, k);
+    this.night = (a === 'night' ? 1 - k : 0) + (b === 'night' ? k : 0);
     this.applyWeather();
     if (this.opts.exposureScale) this.post.o.exposure *= this.opts.exposureScale; // test flag (?exposure=), see tools/look
+    this.snapshotLens(); this.lensSig = '';
     this.post.apply();
     (this.scene.background as THREE.Color).set(this.post.o.haze);
     if (this.opts.diagKey) { L.fill.intensity = 0; L.sky.intensity = 0; PAPER_LIGHT.leak.value.set('#000000'); PANE_GLOW.value = 0; this.lamp = 0; }
@@ -128,6 +208,7 @@ export class PaperLook {
 
   /** The light for a time of day (hours), or a held mood. `sun` shifts the dawn and dusk windows to the day's sunrise and sunset. */
   setTime(hours: number, held?: MoodName, sun?: SunHours): void {
+    this.hours = hours;
     const m = held ? { a: held, b: held, k: 0 } : moodAt(hours, sun);
     const c = this.current;
     if (this.applied && c.a === m.a && c.b === m.b && Math.abs(c.k - m.k) < 1e-4) return;
@@ -136,15 +217,27 @@ export class PaperLook {
   }
 
   /**
-   * Turn the light rig with the camera (the key stays 55 deg off its axis, to its left) and centre the shadow box on
-   * what the camera looks at, snapped to whole shadow texels so the soft edges do not crawl.
+   * Place the key and the fill and centre the shadow box on what the camera looks at, snapped to whole shadow texels so
+   * the soft edges do not crawl. In the game the key is world-fixed (the sun's place for the game hour: shadows do not
+   * swing while the camera orbits) and only the fill, which keeps camera-facing cards from going grey, turns with the
+   * camera. `viewDist` (the free camera's distance to its target, 0 for the chase camera) widens the shadow box; the
+   * soft edges keep their width in metres. The test card sets `worldKey = false` and gets the old camera-relative key.
    */
-  follow(cameraYaw: number, lookAt: THREE.Vector3): void {
+  follow(cameraYaw: number, lookAt: THREE.Vector3, viewDist = 0): void {
     this.back.set(Math.sin(cameraYaw), 0, Math.cos(cameraYaw));
     this.right.set(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
     const k = this.lights.key, f = this.lights.fill, d = this.dirCam;
     const world = (x: number, y: number, z: number, out: THREE.Vector3) => out.set(0, y, 0).addScaledVector(this.right, x).addScaledVector(this.back, z).normalize();
-    world(d.x, d.y, d.z, k.position).multiplyScalar(SHADOW_DISTANCE_M).add(k.target.position);
+    const extent = THREE.MathUtils.clamp(viewDist * 0.8, SHADOW_EXTENT_M, SHADOW_EXTENT_MAX_M);
+    if (extent !== this.shadowExtent) {
+      this.shadowExtent = extent;
+      const c = k.shadow.camera;
+      c.left = -extent; c.right = extent; c.top = extent; c.bottom = -extent;
+      c.updateProjectionMatrix();
+      k.shadow.radius = SHADOW_EXTENT_M / extent;
+    }
+    if (this.worldKey) k.position.set(...sunDirection(keyAzimuth(this.hours, this.night), this.elev)).multiplyScalar(SHADOW_DISTANCE_M).add(k.target.position);
+    else world(d.x, d.y, d.z, k.position).multiplyScalar(SHADOW_DISTANCE_M).add(k.target.position);
     world(0.45, 0.5, 1.0, f.position).multiplyScalar(SHADOW_DISTANCE_M).add(f.target.position);
     fitShadow(this.lights, lookAt);
     // the page prints its paper layers' shadows and lips towards the same light

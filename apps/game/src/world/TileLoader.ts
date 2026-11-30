@@ -1,18 +1,26 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } from '@ktm/geo';
-import { Nav, PropsFile, TileMeta, type Manifest } from '@ktm/schema';
+import { LabelsFile, Nav, Places, PropsFile, ShopsFile, StopsFile, TileMeta, Transit, type Manifest } from '@ktm/schema';
+import { nextFrame } from '../frame.ts';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
+import { waterTriangles } from '../sail/waterTris.ts';
 import { inAerodrome } from '../air/tia.ts';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
 export interface LoadedTile {
   id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[];
+  /** Printed words (shop boards, bus stops, place tags and road names): optional files of a full-detail tile. */
+  shops?: ShopsFile; stops?: StopsFile; labels?: LabelsFile;
+  /** Optional activity data of a full-detail tile (docs/contracts.md section 14); absent on tiles published without it. */
+  places?: Places; transit?: Transit;
   /** The dressed buildings of a full-detail tile (printed, rising). */
   built?: BuiltTile;
   /** The printed page (ground, roads, river, contour hills): its meshes are in `group`. */
   page: TilePage;
+  /** The tile's water as 9 floats per triangle in world coordinates (the boats' lookup; empty where the tile has no water). */
+  waterTris: Float32Array;
 }
 
 /** Shared by every tile: the printed building paper and the paper stock the page prints on. */
@@ -37,6 +45,18 @@ function tintsOf(terrain: THREE.Group | undefined): Float32Array {
   return out;
 }
 
+/**
+ * One heavy build stage at a time, each starting on a frame of its own: when several tiles arrive together their prints
+ * and buildings are built one after another between rendered frames, never stacked into a single long one. A hidden tab
+ * (no frames) goes on after 100 ms.
+ */
+let gate: Promise<void> = Promise.resolve();
+export function stage<T>(fn: () => Promise<T>): Promise<T> {
+  const run = gate.then(nextFrame).then(fn);
+  gate = run.then(() => undefined, () => undefined);
+  return run;
+}
+
 export class TileLoader {
   private gltf = new GLTFLoader();
   private heights = new Map<TileId, Promise<Float32Array | undefined>>();
@@ -46,6 +66,14 @@ export class TileLoader {
 
   private url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.hash}/${file}`; }
   private async json<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T> { const r = await fetch(this.url(id, file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); return schema.parse(await r.json()); }
+  /** An optional artifact: undefined when the tile was published without it (404) or the file does not parse; the game goes on. */
+  private async optional<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T | undefined> {
+    try {
+      const r = await fetch(this.url(id, file));
+      if (!r.ok) return undefined;
+      return schema.parse(await r.json());
+    } catch (e) { console.warn(`tile ${id} ${file}:`, e); return undefined; }
+  }
   private async glb(id: TileId, file: string): Promise<THREE.Group | undefined> {
     const r = await fetch(this.url(id, file)); if (r.status === 404) return undefined; if (!r.ok) throw new Error(`${file}: ${r.status}`);
     return (await this.gltf.parseAsync(await r.arrayBuffer(), '')).scene;
@@ -73,7 +101,7 @@ export class TileLoader {
     ]);
     if (!height) throw new Error('height.f32: missing');
     const near = new Map<string, Float32Array | undefined>(around.map(([dc, dr], k) => [`${dc},${dr}`, rest[k]]));
-    const tile: LoadedTile = { id, lod, group, meta, height, page: undefined as unknown as TilePage };
+    const tile: LoadedTile = { id, lod, group, meta, height, page: undefined as unknown as TilePage, waterTris: waterTriangles(water, o.x, o.z) };
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
     if (lod <= 1) {
       [buildings, roads] = await Promise.all([this.glb(id, 'buildings.glb'), this.glb(id, 'roads.glb')]);
@@ -85,15 +113,21 @@ export class TileLoader {
         tile.buildings!.push(m);
       });
       // Full-detail tiles get printed, rising buildings; the far ring plain card (no print, no rise).
-      tile.built = await this.surfaces.buildings.dress(tile.buildings, o.x, o.z, lod === 0 ? 0 : 1);
+      tile.built = await stage(() => this.surfaces.buildings.dress(tile.buildings!, o.x, o.z, lod === 0 ? 0 : 1));
     }
-    if (lod === 0) [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', PropsFile), this.json(id, 'nav.json', Nav)]);
+    if (lod === 0) {
+      [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', PropsFile), this.json(id, 'nav.json', Nav)]);
+      [tile.places, tile.transit, tile.shops, tile.stops, tile.labels] = await Promise.all([
+        this.optional(id, 'places.json', Places), this.optional(id, 'transit.json', Transit),
+        this.optional(id, 'shops.json', ShopsFile), this.optional(id, 'stops.json', StopsFile), this.optional(id, 'labels.json', LabelsFile),
+      ]);
+    }
     // The page prints the ground, roads, river and markings from the model files' geometry; those files are not drawn as meshes.
-    tile.page = await buildPage({
+    tile.page = await stage(() => buildPage({
       id, lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
       flat: (x, z) => inAerodrome(o.x + x, o.z + z),
-    });
+    }));
     this.pageStats.set(id, tile.page.stats);
     group.add(tile.page.group);
     if (buildings) group.add(buildings);
