@@ -1,0 +1,337 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a414961534": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a414961546": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a414961558": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a414961564": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a416038520": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a416038678": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a416039500": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a416039562": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a416068228": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "Rumba Departmental Store"
+    },
+    "a416071592": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 4
+    },
+    "a416071620": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a416071656": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a416071710": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a416080402": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Ganesh Temple"
+    },
+    "a416343158": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a416396536": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a417623132": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "APF Club Hall"
+    },
+    "a417623178": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "APF Restaurant"
+    },
+    "a438451734": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a438451736": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 3
+    },
+    "a438451738": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a438833644": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a439234456": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 1
+    },
+    "a452670170": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 1
+    },
+    "a488713192": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Excelsior School"
+    },
+    "a686487328": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a686492972": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a686512564": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a686541920": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a686541944": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a686948558": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Barracks (Pentagon)"
+    },
+    "a688914864": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a688914878": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "tin_shed",
+      "name": "Petrol Pump"
+    },
+    "a808066668": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "APF Alfresco Garden"
+    },
+    "a1101652568": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "APF Secretariat"
+    },
+    "a1298168004": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1298168008": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1298168078": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1298168096": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1298216442": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1298216446": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1298758200": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1298927204": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1298927232": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1298927244": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1298927254": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1299609164": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1299609374": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Dhankumari Temple"
+    },
+    "a1299638076": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1805865336": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1806010476": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1806010478": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1806730746": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1806730748": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1808661356": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1808661358": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1808661360": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1895476042": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Reed Model School"
+    },
+    "a2235089862": {
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a2235089864": {
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a2713373938": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a416391928": {
+      "remove": true
+    },
+    "a488710790": {
+      "remove": true
+    },
+    "a1299638052": {
+      "remove": true
+    },
+    "a417620360": {
+      "remove": true
+    },
+    "a1806212958": {
+      "remove": true
+    }
+  },
+  "roads": {},
+  "notes": "Residential and institutional district on the north-west foot of Swayambhu hill, around Halchowk and the Armed Police Force campus. Default storey count raised to 4; named schools, the police campus buildings, the Rumba store and the Ganesh temple are styled; five footprints crossed by a pedestrian lane and a service lane are removed."
+}
