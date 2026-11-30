@@ -66,7 +66,7 @@ export class Hud {
     const clock = h('div', { class: 'tag clock', 'aria-label': 'Game time' }, this.sky, this.time, this.temp, this.mode);
     el.append(
       h('div', { class: 'hud-tl' }, this.placeTag),
-      h('div', { class: 'hud-tr' }, clock, this.skyBtn, this.pauseBtn, this.soundBtn),
+      h('div', { class: 'hud-tr' }, clock, this.pauseBtn, this.soundBtn, this.skyBtn),
       h('div', { class: 'hud-br' }, this.speed),
       this.debugEl,
     );
