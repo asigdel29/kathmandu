@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, TILE_SIZE_M, tileOrigin, type TileId } from '@ktm/geo';
 import type { LoadedTile } from '../world/TileLoader.ts';
 
@@ -34,6 +34,38 @@ export class Physics {
   }
 
   removeTile(id: TileId): void { for (const c of this.colliders.get(id) ?? []) this.world.removeCollider(c, false); this.colliders.delete(id); }
+
+  private heroColliders = new Map<string, RAPIER.Collider[]>();
+  /**
+   * Collide with a paper hero: every card under `root` (not the ones marked `noCollide`: flags, finials, the printed page) as one
+   * triangle mesh, which carries the stair treads and the terrace lids the character walks on, and each solid volume as a convex
+   * prism so the walk cannot slip between the slices of a dome.
+   */
+  addHero(slug: string, root: THREE.Object3D, solids: { ring: [number, number][]; height: number }[] = []): void {
+    this.removeHero(slug);
+    root.updateMatrixWorld(true);
+    const verts: number[] = [], idx: number[] = [], v = new THREE.Vector3();
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry) return;
+      for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.userData.noCollide) return;
+      const pos = mesh.geometry.getAttribute('position'), base = verts.length / 3;
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); verts.push(v.x, v.y, v.z); }
+      if (mesh.geometry.index) for (const i of mesh.geometry.index.array) idx.push(base + i);
+      else for (let i = 0; i < pos.count; i++) idx.push(base + i);
+    });
+    const list: RAPIER.Collider[] = [];
+    if (idx.length) list.push(this.world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(verts), new Uint32Array(idx))));
+    for (const s of solids) {
+      const pts: number[] = [];
+      for (const [x, z] of s.ring) for (const y of [-3, s.height]) { v.set(x, y, z).applyMatrix4(root.matrixWorld); pts.push(v.x, v.y, v.z); }
+      const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(pts));
+      if (hull) list.push(this.world.createCollider(hull));
+    }
+    this.heroColliders.set(slug, list);
+  }
+
+  removeHero(slug: string): void { for (const c of this.heroColliders.get(slug) ?? []) this.world.removeCollider(c, false); this.heroColliders.delete(slug); }
 
   /** World Y of the first surface straight below (x, fromY, z). New colliders join scene queries on the next step(). */
   castDown(x: number, z: number, fromY = 2000): number | undefined {

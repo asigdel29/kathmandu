@@ -1,0 +1,87 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1656215312": {
+      "remove": true
+    },
+    "a467223810": {
+      "remove": true
+    },
+    "a412162520": {
+      "remove": true
+    },
+    "a689083206": {
+      "remove": true
+    },
+    "a2709246696": {
+      "remove": true
+    },
+    "a1654179488": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick"
+    },
+    "a2710660348": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Saraswati Mandir"
+    },
+    "a2947682342": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Ganesh Mandir"
+    },
+    "a357831686": {
+      "style": "institutional",
+      "levels": 7
+    },
+    "a452106764": {
+      "style": "institutional"
+    },
+    "a466951866": {
+      "style": "institutional"
+    },
+    "a689083122": {
+      "style": "institutional"
+    },
+    "a988699564": {
+      "style": "institutional"
+    },
+    "a689084770": {
+      "style": "institutional"
+    },
+    "a682000924": {
+      "style": "institutional"
+    },
+    "a1656402806": {
+      "style": "institutional"
+    },
+    "a876745250": {
+      "style": "institutional",
+      "name": "Hospital"
+    },
+    "a1656215310": {
+      "style": "commercial_glass"
+    },
+    "a988699778": {
+      "style": "commercial_glass"
+    },
+    "a2089289174": {
+      "style": "commercial_glass"
+    },
+    "a685401064": {
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a686015986": {
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a689083166": {
+      "style": "tin_shed",
+      "roof": "flat"
+    }
+  }
+}

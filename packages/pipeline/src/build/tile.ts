@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import Flatbush from 'flatbush';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, PIPELINE_VERSION, TILE_SIZE_M, hash01, heightAt, localToLonLat, lonLatToLocal, tileOrigin } from '@ktm/geo';
-import { Hero, Nav, Overrides, PropsFile, TileMeta, type Prop } from '@ktm/schema';
+import { BUILDING_GRADES, Hero, Nav, Overrides, PropsFile, TileMeta, gradeIndex, type BuildingGrade, type Prop } from '@ktm/schema';
+import { assignGrade, parseHeight, parseLevels } from '../buildings/merge.ts';
 import { resamplePolyline } from '../geom/resample.ts';
 import { MeshBuilder } from '../gltf/mesh.ts';
 import { writeGlb } from '../gltf/write.ts';
@@ -216,6 +217,7 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const walls = new MeshBuilder(), roofs = new MeshBuilder();
   const generated: Prop[] = [];
   let buildingCount = 0;
+  const gradeCounts: Partial<Record<BuildingGrade, number>> = {};
   for (const f of features) {
     if (f.kind !== 'building') continue;
     const ov = overrides.buildings[f.id];
@@ -226,11 +228,17 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     const c = centroid(outer);
     if (heroes.some((h) => pointInRing(c, h.ring))) continue;
     const style = ov?.style ?? pickStyle(f.properties, zone, nearCommercialRoad(c), hash01(f.id));
-    const height = buildingHeight(f.properties, ov, overrides.defaultLevels ?? defaultLevels(zone));
+    // Footprints from the merge carry a grade and, without a known height, a storey guess; a tile that curates defaultLevels ignores the guess.
+    const tagged = String(f.properties.grade ?? '') as BuildingGrade;
+    const grade: BuildingGrade = BUILDING_GRADES.includes(tagged) ? tagged
+      : assignGrade({ src: 'osm', heightM: parseHeight(f.properties.height), levels: parseLevels(f.properties['building:levels']), core: zone.endsWith('-core') });
+    const guess = overrides.defaultLevels === undefined ? parseLevels(f.properties.levelsGuess) : undefined;
+    const height = buildingHeight(f.properties, ov, overrides.defaultLevels ?? defaultLevels(zone), guess);
     let minY = Infinity; for (const [x, z] of outer) minY = Math.min(minY, yAt(x, z));
     const by = minY - 0.3;
     const roof = roofKind(zone, outer, ov?.roof);
-    extrudeBuilding({ rings, baseY: by, height, style: styleIndex(style), roof, roofStyle: styleIndex('tile_roof') }, walls, roofs);
+    extrudeBuilding({ rings, baseY: by, height, style: styleIndex(style), roof, roofStyle: styleIndex('tile_roof'), grade: gradeIndex(grade) }, walls, roofs);
+    gradeCounts[grade] = (gradeCounts[grade] ?? 0) + 1;
     // Water tanks, rebar and the other roof clutter stand on flat roofs only.
     if (roof === 'flat') generated.push(...roofProps(openRing(outer), by + height, style, f.id, hash01));
     generated.push(...facadeProps(openRing(outer), by + 0.3, height, f.id, nearestShopRoad, hash01));
@@ -330,7 +338,7 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     id, version: 1,
     kind: buildingCount >= CONTENT_MIN_BUILDINGS || roadCount >= CONTENT_MIN_ROADS ? 'content' : 'terrain',
     origin, baseY, zone,
-    counts: { buildings: buildingCount, roadSegments: roadCount, props: propsFile.props.length, navNodes: nav.nodes.length },
+    counts: { buildings: buildingCount, roadSegments: roadCount, props: propsFile.props.length, navNodes: nav.nodes.length, buildingsByGrade: gradeCounts },
     triangles: { terrain: terrain.triangles, buildings: buildings.triangles, roads: roadsGlb.triangles, water: waterOut.triangles },
     bytes, inputsHash, builtAt: new Date().toISOString(),
   });

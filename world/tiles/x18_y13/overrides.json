@@ -1,0 +1,21 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a2057993850": { "remove": true },
+    "a1832231670": { "remove": true },
+    "a1832233632": { "remove": true },
+    "a440379948": { "style": "institutional" },
+    "a440379952": { "style": "institutional" },
+    "a440379956": { "style": "institutional", "levels": 2 },
+    "a440381458": { "style": "institutional" },
+    "a444698406": { "style": "institutional" },
+    "a1833050456": { "levels": 5 },
+    "a1834494448": { "levels": 5 },
+    "a1834494450": { "levels": 5 },
+    "a1467766014": { "style": "tin_shed", "levels": 1 },
+    "a681076462": { "style": "commercial_glass", "name": "ECards Nepal" }
+  },
+  "roads": {},
+  "notes": "Dense RCC quarter, so four storeys by default. Colleges are tagged building=college, which the default style picker does not know, so they are set to the institutional style by id. A single-storey college block on a 3.9 m slope is raised to two storeys and the 682 m2 footprint on a 9 m slope to five so the uphill walls stay above ground. Three footprints are removed: a 7 m2 sliver and two blocks drawn across a service road at the south-east edge."
+}
