@@ -201,17 +201,17 @@ function build(kind: BoatKind, variant: 0 | 1, paper: PaperTextures): THREE.Grou
     const side = standing(pp, 0.7 + 0.45 + 0.04, paper, pPaint, 76);
     side.children[0]!.rotation.y = -Math.PI / 2; side.position.y = 0.08 + HULL_H + 0.1; side.name = 'swan'; hullG.add(side);
     // the hood on two chunky frames
-    const hood = lying(rect(-W / 2 + 0.05, -1.05, W / 2 - 0.05, 0.1), 1.7, paper, hoodPaint(v), 77); hood.name = 'hood'; hullG.add(hood);
+    const hood = lying(rect(-W / 2 + 0.05, -1.05, W / 2 - 0.05, 0.1), 2.22, paper, hoodPaint(v), 77); hood.name = 'hood'; hullG.add(hood);
     for (const sx of [1, -1] as const) {
-      const frame = piece((g: Ctx, ink) => { g.fillStyle = ink(v.accent); D.rect(g, -0.55, 0, 0.12, 1.05); D.rect(g, 0.43, 0, 0.12, 1.05); D.rect(g, -0.55, 0.95, 1.1, 0.1); }, 1.1, 1.05, 'hood frame', 90);
+      const frame = piece((g: Ctx, ink) => { g.fillStyle = ink(v.accent); D.rect(g, -0.55, 0, 0.12, 1.5); D.rect(g, 0.43, 0, 0.12, 1.5); D.rect(g, -0.55, 1.4, 1.1, 0.1); }, 1.1, 1.5, 'hood frame', 90);
       const g = new THREE.Group();
       const m = makeCard(frame[0], { paint: frame[1], paper, thickness: THICK, edgeWidth: EDGE, pxPerUnit: 90, back: 'mirror', contact: { amount: 0, height: 0 }, seed: 78 + (sx > 0 ? 0 : 1) });
       m.rotation.y = -Math.PI / 2; m.position.set(0, 0, -0.45); g.add(m); g.position.set(sx * (W / 2 - 0.08), 0.08 + HULL_H + 0.02, 0); g.name = `hood frame ${sx > 0 ? 'left' : 'right'}`;
       hullG.add(g);
     }
     for (const sx of [1, -1] as const) {
-      const pedal = new THREE.Group(); pedal.name = `pedal ${sx > 0 ? 'left' : 'right'}`; pedal.position.set(sx * 0.22, THWART_Y + 0.08, 0.15);
-      const arm = piece((g: Ctx, ink) => { g.fillStyle = ink(PALETTE.ink); D.rect(g, -0.045, 0, 0.09, 0.3); g.fillStyle = ink(v.band); D.rect(g, -0.1, 0.24, 0.2, 0.1); }, 0.24, 0.34, 'pedal arm', 90);
+      const pedal = new THREE.Group(); pedal.name = `pedal ${sx > 0 ? 'left' : 'right'}`; pedal.position.set(sx * 0.36, THWART_Y + 0.2, 0.15);
+      const arm = piece((g: Ctx, ink) => { g.fillStyle = ink(PALETTE.ink); D.rect(g, -0.045, 0, 0.09, 0.2); g.fillStyle = ink(v.band); D.rect(g, -0.1, 0.14, 0.2, 0.1); }, 0.24, 0.24, 'pedal arm', 90);
       const m = makeCard(arm[0], { paint: arm[1], paper, thickness: 0.04, edgeWidth: 0.02, pxPerUnit: 90, back: 'mirror', contact: { amount: 0, height: 0 }, seed: 79 });
       m.position.set(0, -0.0, 0); m.name = `pedal arm ${sx > 0 ? 'left' : 'right'}`; pedal.add(m); hullG.add(pedal);
     }
