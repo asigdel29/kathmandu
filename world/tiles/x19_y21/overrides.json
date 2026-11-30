@@ -1,0 +1,21 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a356855518": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "कुमारी मन्दिर" },
+    "a2826831228": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "श्री अष्टभुजा बराही देवी मन्दिर" },
+    "a357545446": { "style": "institutional", "levels": 4, "name": "धन्वन्तरी आयुर्वेद अस्पताल तथा अनुसन्धान केन्द्र" },
+    "a357545442": { "style": "institutional", "name": "Nepal Nursing Council" },
+    "a476848590": { "style": "institutional", "name": "एलडीएस मोर्मोन बैठक घर" },
+    "a430693792": { "style": "institutional", "name": "Kaasthamandap Vidhyalaya" },
+    "a430693776": { "style": "institutional", "levels": 2 },
+    "a433872552": { "style": "institutional", "levels": 2 },
+    "a439235602": { "style": "institutional" },
+    "a440637352": { "style": "institutional" },
+    "a440637354": { "style": "institutional", "levels": 2 },
+    "a972015506": { "style": "institutional", "levels": 2 },
+    "a491154098": { "levels": 3 }
+  },
+  "roads": {},
+  "notes": "Rudramati Chowk area of Golfutar and Dhumbarahi, north Kathmandu: a dense suburb of three-storey RCC houses on a mesh of residential lanes. The suburb zone and the three-storey default already match what most footprints carry. Schools, the Ayurveda hospital, the nursing council office and the church meeting house are set to the institutional style by id. The Kumari Mandir footprint and the small footprint at the Barahi temple POI are styled as brick temples with pitched roofs. Four one-storey school and shop footprints stand on ground that falls 3 to 5 m across them, so they get two or three storeys to keep the uphill wall below the roof line. The Khola temple and the unnamed temple on the east side have no footprint, so a shrine prop stands at each POI."
+}

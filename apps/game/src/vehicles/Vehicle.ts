@@ -63,7 +63,7 @@ export class Vehicle {
   private ctl: RAPIER.DynamicRayCastVehicleController;
   private specs: WheelSpec[];
   private rig: VehicleRig;
-  /** Physics ray index each visual wheel follows (the motorbike has two visual wheels, its front and rear rays). */
+  /** Physics ray index each visual wheel follows (a two-wheeler has two drawn wheels, its front and rear rays; the tractor's trailer wheels follow their own). */
   private rays: number[];
   private leanPivot = new THREE.Group();
   private steerAngle = 0;
@@ -118,7 +118,7 @@ export class Vehicle {
     });
 
     this.rig = instantiateVariant(type, variantOf(seedAt(pos.x, pos.z)), paper, t);
-    this.rays = type === 'motorbike' ? [0, 2] : this.specs.map((_, i) => i);
+    this.rays = this.rig.wheels.map((w) => w.ray);
     this.seatFrame = this.rig.seatFrame;
     this.buildMeshes();
     this.group.position.set(pos.x, pos.y + this.rideHeight, pos.z);
@@ -214,11 +214,11 @@ export class Vehicle {
     this.rig.wheels.forEach((w, i) => {
       const ray = this.rays[i] ?? i;
       const susp = this.ctl.wheelSuspensionLength(ray) ?? this.tuning.suspensionRestLength;
-      w.pivot.position.y = this.connY - susp + this.rideHeight; // hub height above the ground
+      w.pivot.position.y = this.connY - susp + this.rideHeight - w.drop; // hub height above the ground (a smaller disc sits lower)
       w.pivot.rotation.y = this.ctl.wheelSteering(ray) ?? 0;
-      w.spin.rotation.x = this.ctl.wheelRotation(ray) ?? 0;
+      w.spin.rotation.x = (this.ctl.wheelRotation(ray) ?? 0) * w.spinScale;
     });
-    if (this.type === 'motorbike') {
+    if (this.tuning.wheels === 2) {
       if (this.tuning.leanMaxDeg > 0) {
         const max = this.tuning.leanMaxDeg * DEG;
         const speedFactor = Math.min(1, Math.abs(msToKmh(this.speedMs)) / 30);

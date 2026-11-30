@@ -14,7 +14,7 @@ BRIEF      Kathmandu Valley, Nepal, as a pop-up paper diorama you walk and drive
            Durbar Squares, Swayambhunath and Boudhanath stupas, Pashupatinath, Thamel's signage, Ring Road traffic
            (tempos, taxis, Sajha buses, motorbikes), prayer flags, marigold garlands, pigeons, street dogs and cows.
            Must-nots: no horizon or sky in frame, no photo textures, no gloss, no bloom, no film grain, no sculpted
-           volumes, no brand logos or real signboard text, nothing from the skill's countryside example.
+           volumes, no brand logos, no invented signboard text (boards print only names from OpenStreetMap), nothing from the skill's countryside example.
            References: none supplied by the owner; this spec is the target. The skill's gallery is the quality bar
            for craft only, never for content.
 SUBJECT    A whole valley made of card: the twist is scale and streaming. Tiles rise on hinges as the hero approaches,
@@ -77,7 +77,7 @@ SOUND      Flaps on rises (one per gesture, >= 0.5 s apart), quiet footsteps, a 
 BANNED     Every tell in look.md section 12, plus: PBR specular or reflections, bloom, SSR, grain, chromatic
            aberration, a horizon or sky in frame, grey or black shadows, GLB sculpted models for anything the camera
            sees, photo textures, saturated video-game green, white paper, sticker halos, stamped clones (4-6 seeded
-           variants per kind, twins 3+ widths apart), real brand names or legible signboard text.
+           variants per kind, twins 3+ widths apart), brand logos or signboard text that is not an OpenStreetMap name.
 QA         capture.py frames at 1920x1080 for: x14_y17 (Hanuman Dhoka) overview, midrise and key-only; a walk along
            Asan (walk route in the card); Thamel at 20:30 (night profile); Swayambhu hill at 16:45 (dusk profile);
            Boudha overview by day. Each measured with measure.py (storybook / dusk / night) and attached with the
@@ -150,6 +150,25 @@ HUD tags (place, clock, speed, waypoint) change in place and never animate. The 
 this section by `motion.test.ts`: no `ease-in`, no keyframes, only `transform` and `opacity` in a `transition`, hover
 only under the pointer media query, a reduced-motion block, `scale(.97)` on press and `scale(.95)` for the closed
 card. `?slowmo=5` slows every card transition five times for review captures; `?debug` shows the plain-text status line.
+
+#### The Drive interface (`ui/ModeBar.ts`, `DrivePicker.ts`, `ActivityHud.ts`, `Toaster.ts`, `ui/driveUi.css`)
+
+Built from the same pieces (`Card`, `.tag`, `.sheet`, `.btn`), so every opening follows the table above.
+
+| Piece | Opens by | Motion | Notes |
+|---|---|---|---|
+| Mode bar (Walk / Drive / Sail / Fly) | always there | switching the selected mode: none, 0 ms | a pressed tab takes the shared `scale(.97)` press (120 ms) |
+| Mode tooltip | hover or focus | 160 ms opacity and `scale(.97)` to 1, ease-out; the first waits 500 ms, the next ones open at once with no animation (`TooltipTiming`) | |
+| Drive picker | the Drive tab (pointer) / `G` (key) | pointer: the 180 ms hinge tilt, scaled from the Drive tab; key: none | Esc closes by key (0 ms); a press outside closes by pointer (140 ms) |
+| Sail and Fly pickers (`ModePickers.ts`) | the Sail or Fly tab (pointer) / `B`, `V` (key) | pointer: the 180 ms hinge tilt, scaled from the tab; key: none; choosing a row with a digit: 0 ms | one picker open at a time; Esc closes by key (0 ms); a press outside closes by pointer (140 ms); the Dunga / Pedal switch and the rows change in 0 ms |
+| Mode notice ("No bank in reach") | a refused launch or a landing | none, 0 ms in and out, held 3.2 s on a timer that stops on a hidden tab | |
+| "Drive here" card on the full map | a click on the map | the 180 ms tilt, scaled from the clicked point | the map itself opens and closes in 0 ms |
+| Activity tag (meter, heat bar, route strip, rating) | the activity starting | the 240 ms system tilt, once | what it shows (the fare, the heat bar, the distance) changes in 0 ms, never animates |
+| Question card ("Meter ma jaane ho?", a ride request) | a passenger or a request | the 240 ms system tilt; answered with a key (`1`, `2`): 0 ms | stands above the vehicle so the person asking stays in view |
+| Toasts ("Fare paid", "Order liyo!") | an activity event | the 240 ms system tilt; the first of each narrative kind ("Fare paid", "Momo aayo! Dhanyabad!") takes the paper rise once (560 ms) | dismissed by a flick above 0.11 px/ms or a drag past 80 px, pointer captured, extra touches ignored; timers pause on a hidden tab (`PausableTimer`, `VisibleClock` in `timing.ts`) |
+
+`driveUi.test.ts` holds `driveUi.css` to the contract (only `transform` and `opacity` transition, ease-out, no keyframes, tooltip
+inside 125-200 ms, no transition on the heat bar or route fill), and `timing.test.ts` the flick, damping, hidden-tab and tooltip rules.
 
 ### Type and colour of the paper interface
 

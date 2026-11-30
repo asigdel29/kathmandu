@@ -29,7 +29,22 @@ export async function fetchInputs(id: string, baseUrl: string, dataDir: string =
     if (!(await download(`${baseUrl}data/v1/terrain/${id}.f32`, tPath))) throw new Error(`no heightmap published for ${id} at ${baseUrl}data/v1/terrain/${id}.f32`);
     terrain = 'fetched';
   }
+  // Activity data is optional: a tile without routes or named places has no file there, and that is fine.
+  for (const kind of ['transit', 'places']) {
+    const dir = `${dataDir}/${kind}`;
+    mkdirSync(dir, { recursive: true });
+    if (!existsSync(`${dir}/${id}.json`)) await download(`${baseUrl}data/v1/${kind}/${id}.json`, `${dir}/${id}.json`);
+  }
   return { features, terrain };
+}
+
+/** Downloads the tile's printed-words input (`data/v1/signage/<id>.json`) when the world has one; a tile without it builds without printed signage. */
+export async function fetchSignage(id: string, baseUrl: string, dataDir: string = PATHS.data): Promise<'fetched' | 'present' | 'absent'> {
+  parseTileId(id);
+  const dir = `${dataDir}/signage`, path = `${dir}/${id}.json`;
+  if (existsSync(path)) return 'present';
+  mkdirSync(dir, { recursive: true });
+  return (await download(`${baseUrl}data/v1/signage/${id}.json`, path)) ? 'fetched' : 'absent';
 }
 
 export async function run(args: string[]): Promise<void> {
@@ -41,6 +56,7 @@ export async function run(args: string[]): Promise<void> {
   const baseUrl = requireBaseUrl(process.env.WORLD_BASE_URL);
   for (const id of ids) {
     const r = await fetchInputs(id, baseUrl);
-    console.log(`${id}: features ${r.features}, terrain ${r.terrain}`);
+    const s = await fetchSignage(id, baseUrl);
+    console.log(`${id}: features ${r.features}, terrain ${r.terrain}, signage ${s}`);
   }
 }
