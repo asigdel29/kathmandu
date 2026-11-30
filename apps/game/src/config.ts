@@ -26,6 +26,15 @@ export interface Config {
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
   mood?: MoodName;
+  /** `?garage=1` (every type) or `?garage=scooter,bus`: park one vehicle of each in a row ahead of the start (the roster check). */
+  garage: VehicleType[];
+}
+
+/** The vehicle types a `garage` value names: `1` is all of them; a comma list keeps the valid names. */
+export function garageTypes(value: string | null): VehicleType[] {
+  if (!value) return [];
+  if (value === '1') return [...VehicleType.options];
+  return value.split(',').flatMap((v) => { const p = VehicleType.safeParse(v); return p.success ? [p.data] : []; });
 }
 
 export function readConfig(search: string, worldBase: string): Config {
@@ -51,5 +60,6 @@ export function readConfig(search: string, worldBase: string): Config {
     test: q.has('test'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
+    garage: garageTypes(q.get('garage')),
   };
 }

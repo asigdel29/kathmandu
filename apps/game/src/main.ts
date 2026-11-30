@@ -22,7 +22,7 @@ import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
 import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
-import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
+import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { Clock } from './world/Clock.ts';
 import { countCards, PAGE_TIME, PaperLook, puppetClips, runTestCard, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
@@ -222,6 +222,12 @@ async function main(): Promise<void> {
   const spawns = propSpawns(spawnTiles, start);
   for (const s of spawns.length > 0 ? spawns : fallbackSpawns(start, lookAt)) {
     vehicles.push(new Vehicle(scene, physics, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
+  }
+
+  if (config.garage.length > 0) {
+    // the roster line-up: one parked vehicle of each named type in a row across the view
+    const kinds = config.garage.map((type) => ({ type, width: tunings.vehicles[type].width }));
+    for (const s of lineupSpawns(start, lookAt, kinds)) vehicles.push(new Vehicle(scene, physics, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
   }
 
   let driving: Vehicle | null = null;

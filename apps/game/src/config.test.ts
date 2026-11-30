@@ -38,3 +38,8 @@ it('parses the debug mission param and whether a tile was given', () => {
   expect(readConfig('?tile=x15_y18', '/world/')).toMatchObject({ mission: undefined, tileGiven: true });
   expect(readConfig('?mission=', '/world/').mission).toBeUndefined();
 });
+it('parses the garage line-up: all types, a list, or nothing', () => {
+  expect(readConfig('', '/world/').garage).toEqual([]);
+  expect(readConfig('?garage=1', '/world/').garage.length).toBe(14);
+  expect(readConfig('?garage=scooter,bus,flying,tractor', '/world/').garage).toEqual(['scooter', 'bus', 'tractor']);
+});
