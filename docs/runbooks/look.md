@@ -99,3 +99,50 @@ storey band repeated, the parapet band under the roof), the roof picks poured sl
   `midrise` shot at 0.8 s shows only the quiver); `restart()` re-arms every tile on the rise clock's zero.
 - Tests: `prints.test.ts` (value steps, accent colour and pane mask per style and variant), `rise.test.ts` (curve,
   nearest-first order on a synthetic tile, grouping, the pose of a folding wall).
+
+## The printed valley page
+
+The ground, roads, river and hills are one printed page per tile (`apps/game/src/paper/page/`), not meshes of their own.
+
+- **What is drawn where.** `tilePage.ts` builds the page mesh from the tile's heightfield and draws two small mask canvases
+  from the loaded model files (`roads.glb` ribbons, `water.glb`, the roofs of `buildings.glb`) and from `nav.json`
+  (zebra bars, centre line). Mask 1 (2048 px at full detail, 1024 in the next ring): R asphalt, G footpaths and tracks,
+  B markings. Mask 2 (1024 px, 2048 where there is water): R river, G building roofs (their blur tells lots from
+  courtyards). `pageMaterial.ts` prints everything else in the fragment shader from the land-cover weight textures
+  (`cover.ts`, one texel per terrain vertex) and world-space noise, so tile prints meet without a seam. The road, river and
+  marking meshes are not added to the scene; `nav.json` and the physics heightfield are unchanged.
+- **Contour hills.** `contour.ts` builds the stepped relief where the terrain is at least 8 m above the lowest ground within
+  75 m (neighbour tiles' heights are fetched for the halo, so hill outlines continue across tile borders): a card layer
+  every 8 m on global multiples of 8 m, each a value step lighter, walls in card colour, the page under the hill lowered.
+  The smooth heightfield stays the truth for physics; the player is drawn on the nearest step top
+  (`Character.footLift`, `TileStreamer.stepOffsetAt`, at most 4 m).
+- **Checking it.** `window.__papercraft.pageStats()` lists, per loaded tile, the mask draw time, the build time, the hill's
+  card count, the road triangle count and the mask size. Tests: `page/cover.test.ts` (shared tile edges agree within 1/255),
+  `page/contour.test.ts` (a 40 m hill is 5 layers; steps agree across a tile border), `page/geometry.test.ts`.
+- **Spawn points for page frames.** Open farmland: `tile=x31_y15&x=7296&z=648` (x30_y12 itself has no farmland cover in the
+  data). Bagmati bank: `tile=x16_y16&x=-4900&z=300`. Swayambhu steps: `tile=x12_y18&x=-7823&z=-1597&t=16:45`.
+
+## Interface frames (the paper UI)
+
+`?capture` hides every overlay, so the world frames above show the lens only. The interface is captured from the same
+page without that flag, on the same fixed clock:
+
+```js
+const P = window.__papercraft; P.restart(); P.step(3.2);          // the world, risen
+document.querySelector('.card[data-open=true] .btn.primary').click(); // dismiss the first-load controls card
+```
+
+URL parameters the UI reads: `?slowmo=N` multiplies every card transition by N (a 5x slow-motion review capture is
+`?slowmo=5`), `?debug` shows the plain-text status line (tile, position, fps, traffic), `?reset=1` clears the save,
+including the "controls card seen" flag, so the first-load card shows again.
+
+Deterministic transition frames: a card moves by CSS transition, so freeze it where you want it:
+
+```js
+document.querySelector('.hud-tr .btn.icon').click(); P.step(0.05);     // a pointer press: the pause card tilts in
+await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 30; });   // 30 ms into its 180 ms
+```
+
+A key press (P, M, J, N, Esc) leaves `document.getAnimations()` empty: repeated actions do not animate. The motion
+contract is `docs/paper-spec.md`, Interface motion; `apps/game/src/ui/motion.test.ts` holds the stylesheet to it.

@@ -97,4 +97,64 @@ QA         capture.py frames at 1920x1080 for: x14_y17 (Hanuman Dhoka) overview,
 
 ## Interface motion
 
-The interface (HUD, menus, pickers, cards, toasts, the map) follows `research/ui-craft.md` in the ops repo, which lands in this document as its own section with card P7: repeated actions do not animate, enter/exit is ease-out under 300 ms, physics from scale(0.95), only transform and opacity move. The paper rise belongs to the world and to first-time moments only.
+The interface (HUD, menus, pickers, cards, toasts, the map) is fast, quiet and physical. The paper world moves by the
+laws above (hinges, 8-15 % overshoot, settled by ~1 s); the interface does not. Where the two meet, this contract wins
+for anything the player operates more than a few times a session. The paper rise belongs to the world and to
+first-time moments only.
+
+### Rules (the numbers are hard limits for review)
+
+1. **Do not animate what repeats.** Mode switches (walk, drive, sail, fly), pause, map toggle, mute, HUD updates, camera
+   zoom steps and every keyboard-initiated action: no open/close animation. Repeated UI appears in 0 ms.
+2. **Easing.** Enter and exit: ease-out, `cubic-bezier(0.23, 1, 0.32, 1)`. Moves on screen: ease-in-out,
+   `cubic-bezier(0.77, 0, 0.175, 1)`. Drawers: `cubic-bezier(0.32, 0.72, 0, 1)`. Never `ease-in`. Never the built-in
+   `ease-out` alone (too weak). Hover and colour: `ease`. Constant motion (meters, progress): `linear`.
+3. **Durations.** Buttons 100-160 ms; tooltips and small popovers 125-200 ms; dropdowns and pickers 150-250 ms; cards
+   and drawers 200-300 ms (the only things allowed to reach 300). Nothing in the interface is longer than 300 ms except
+   first-time narrative moments (a tour caption, "Fare paid", the controls card on first load), which may take the
+   paper rise (<= 600 ms) once.
+4. **Physics.** Enter from `scale(0.95)` + `opacity: 0`, never `scale(0)`. Pressables get `transform: scale(0.97)` on
+   `:active` (100-160 ms). Popovers scale from their trigger (`transform-origin` at the trigger); modals stay centred.
+   Crossfades that look like two objects get `filter: blur(2px)` during the swap (never more than 20 px).
+5. **Tooltips.** Delay the first (400-600 ms), then adjacent tooltips open instantly with no animation while one is open.
+6. **Gestures are interruptible.** CSS transitions or springs, never keyframes, for anything triggered rapidly (toasts,
+   pickers, the map drawer). Drawers dismiss on a flick: velocity above 0.11 px/ms dismisses regardless of distance;
+   damping, not a wall, past the natural boundary; pointer capture during drag; ignore extra touches.
+7. **Never drop frames.** Animate only `transform` and `opacity`; no layout properties; never set CSS variables on a
+   parent during a drag (set `transform` on the element). The world renders at 60 fps underneath; UI motion must not
+   take a millisecond from it.
+8. **Edge cases, invisibly.** Hover styles only under `@media (hover: hover) and (pointer: fine)`; honour
+   `prefers-reduced-motion` (keep opacity, remove movement); pause timers (momo heat bar, toasts, tour) when the tab is
+   hidden; the game clock keeps real time.
+9. **Great defaults.** One toast system mounted once, called from anywhere; one picker component; one card component;
+   consistent spacing and type scale; stagger lists 30-80 ms per item and never block input on it.
+10. **Review in slow motion.** Every UI PR attaches a 5x slow-motion capture of each new transition (`?slowmo=5`
+    multiplies every card duration), plus the duration and easing used, in a Before/After table.
+
+### Paper and speed, reconciled
+
+A paper tag or card can still read as paper at 180 ms: a 3-4 degree hinge tilt from its anchor with ease-out, cut edge
+and shadow already present, no overshoot. Save the springy rise for the world and for first-time moments.
+
+### How the game applies it (`apps/game/src/ui/`)
+
+| Who opens or closes it | Motion | Where |
+|---|---|---|
+| a key (P pause, M map, J missions, N sound, Esc, Enter, digits) | none, 0 ms | `motion.ts` `motionFor('key')` |
+| a pointer press (pause button, Resume, Controls, Got it, a mission row) | 180 ms in, 140 ms out: the card's hinge tilts 4 degrees and the sheet scales from 0.95, ease-out, no overshoot | `motionFor('pointer')` |
+| a system event now and then (a mission ending after the first) | 240 ms in, 160 ms out, the same tilt | `motionFor('system')` |
+| a first-time moment (the controls card on first load, the first mission banner of a session) | one paper rise, 560 ms in (a sampled spring, one 9.5 % overshoot), 200 ms out | `motionFor('first-time')` |
+| reduced motion | opacity only, 120 ms in, 100 ms out | `motionFor(_, true)` |
+
+HUD tags (place, clock, speed, waypoint) change in place and never animate. The stylesheet (`paperUi.css`) is held to
+this section by `motion.test.ts`: no `ease-in`, no keyframes, only `transform` and `opacity` in a `transition`, hover
+only under the pointer media query, a reduced-motion block, `scale(.97)` on press and `scale(.95)` for the closed
+card. `?slowmo=5` slows every card transition five times for review captures; `?debug` shows the plain-text status line.
+
+### Type and colour of the paper interface
+
+Latin text is set in `Georgia, 'Times New Roman', serif`; Devanagari in the system stack `'Noto Sans Devanagari',
+'Kohinoor Devanagari', 'Devanagari Sangam MN', 'Nirmala UI', 'Mukta', 'Lohit Devanagari', sans-serif`. No font file
+ships. Ink is `#2E2520`, card faces are the plaster `#EFE3C9` (never white) with the fibre of `STOCK`, the one accent is
+Newari brick `#8E3F2D`, and the shadow tint follows the hour (`#B98753` by day, `#9B6E8A` at golden hour and dawn,
+`#2B3556` at night).

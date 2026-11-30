@@ -1,0 +1,11 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a705713522": { "remove": true },
+    "a1808063216": { "remove": true },
+    "a1808150806": { "levels": 5 },
+    "a1041506432": { "levels": 2, "roof": "pitched", "style": "temple_brick" }
+  },
+  "roads": {},
+  "notes": "Kalanki (Ring Road corridor): dense suburban RCC blocks on both sides of Kathmandu Ringroad. Zone stays suburb with the default storeys. Kalpana Girls Hostel is tagged with 45 storeys in the source data, which put a rooftop water tank at 163 m and failed validation; it is set to 5. Sri Kumari Mandir gets temple brick with a pitched roof. Two footprints under 5 m2 are removed."
+}
