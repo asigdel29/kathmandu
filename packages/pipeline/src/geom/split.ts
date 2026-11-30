@@ -46,5 +46,21 @@ export function splitPolylineByGrid(pts: XZ[]): Piece[] {
     cur.push([qx, qz]);
   }
   flush(false);
-  return pieces;
+  return dropZeroLengthPieces(pieces);
+}
+
+/**
+ * A way that ends or starts exactly on a tile edge leaves a zero-length piece in the tile on the far
+ * side. That tile exports no nav node for it, so the neighbour must not flag the shared end as a
+ * border node either; otherwise the two sides disagree about the seam.
+ */
+function dropZeroLengthPieces(pieces: Piece[]): Piece[] {
+  const out: Piece[] = [];
+  pieces.forEach((p, k) => {
+    if (!p.pts.every(([x, z]) => x === p.pts[0]![0] && z === p.pts[0]![1])) { out.push(p); return; }
+    const prev = pieces[k - 1], next = pieces[k + 1];
+    if (prev && p.borderStart) prev.borderEnd = false;
+    if (next && p.borderEnd) next.borderStart = false;
+  });
+  return out;
 }

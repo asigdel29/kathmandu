@@ -97,8 +97,7 @@ export interface PigeonRig {
 
 const pigeonTemplates = new WeakMap<PaperTextures, THREE.Group>();
 
-/** Build a pigeon: nine cards (back, keel, two head cards, two wings, ...) with the wings on shoulder hinges. Origin under the feet, facing +Z. */
-export function createPigeon(paper: PaperTextures): PigeonRig {
+function buildPigeonTemplate(paper: PaperTextures): THREE.Group {
   const group = new THREE.Group(); group.name = 'pigeon';
   const body = new THREE.Group(); body.name = 'pigeon-body'; group.add(body);
   const base = 0.12;
@@ -109,16 +108,24 @@ export function createPigeon(paper: PaperTextures): PigeonRig {
   // the round back of the head stands first; the profile card stands in front of it, so the two never cross
   card(neck, headBack(), paper, 'pigeon head back', { kind: 'front', y: 0, z: 0, seed: 304, px: 150 });
   card(neck, headSide(), paper, 'pigeon head side', { kind: 'profile', y: 0, z: 0.03 + 0.14 + 0.02, seed: 303, px: 150 });
-  const wings: THREE.Group[] = [];
   for (const side of [1, -1] as const) {
     const w = new THREE.Group(); w.name = `pigeon shoulder ${side > 0 ? 'left' : 'right'}`;
     w.position.set(side * 0.31, base + 0.3 + 0.03, -0.1);
     // the wing card lies in the shoulder's frame: root at the hinge, leading edge forward
     card(w, wingPiece(side), paper, `pigeon wing ${side > 0 ? 'left' : 'right'}`, { kind: 'flat', x: side * 0.45, y: 0, z: -0.4, seed: 310 + (side > 0 ? 0 : 1) });
-    body.add(w); wings.push(w);
+    body.add(w);
   }
   registerGlow(group);
-  group.updateMatrixWorld(true);
+  return group;
+}
+
+/** A pigeon: six cards (back, keel, two head cards, two wings) with the wings on shoulder hinges. A clone of one printed template per paper: it shares geometry and prints. Origin under the feet, facing +Z. */
+export function createPigeon(paper: PaperTextures): PigeonRig {
+  let template = pigeonTemplates.get(paper);
+  if (!template) { template = buildPigeonTemplate(paper); pigeonTemplates.set(paper, template); }
+  const group = template.clone(true);
+  const body = group.getObjectByName('pigeon-body')!;
+  const wings = [group.getObjectByName('pigeon shoulder left')!, group.getObjectByName('pigeon shoulder right')!];
   const cards: THREE.Mesh[] = []; group.traverse((o) => { if ((o as THREE.Mesh).isMesh) cards.push(o as THREE.Mesh); });
   const rig: PigeonRig = {
     group, cards,
@@ -127,7 +134,6 @@ export function createPigeon(paper: PaperTextures): PigeonRig {
     clips() { group.updateMatrixWorld(true); return cardClips(group); },
   };
   rig.setWing(0.2);
-  void pigeonTemplates;
   return rig;
 }
 

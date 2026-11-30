@@ -28,6 +28,8 @@ export interface Config {
   mood?: MoodName;
   /** `?garage=1` (every type) or `?garage=scooter,bus`: park one vehicle of each in a row ahead of the start (the roster check). */
   garage: VehicleType[];
+  /** `?exposure=2`: multiply the grade's exposure. A test flag: the look gate (tools/look) uses it to prove a blown-out frame fails. */
+  exposureScale?: number;
 }
 
 /** The vehicle types a `garage` value names: `1` is all of them; a comma list keeps the valid names. */
@@ -35,6 +37,11 @@ export function garageTypes(value: string | null): VehicleType[] {
   if (!value) return [];
   if (value === '1') return [...VehicleType.options];
   return value.split(',').flatMap((v) => { const p = VehicleType.safeParse(v); return p.success ? [p.data] : []; });
+}
+
+function parseExposureScale(v: string | null): number | undefined {
+  const n = v === null ? NaN : Number(v);
+  return Number.isFinite(n) && n > 0 && n <= 8 ? n : undefined;
 }
 
 export function readConfig(search: string, worldBase: string): Config {
@@ -61,5 +68,6 @@ export function readConfig(search: string, worldBase: string): Config {
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
     garage: garageTypes(q.get('garage')),
+    exposureScale: parseExposureScale(q.get('exposure')),
   };
 }
