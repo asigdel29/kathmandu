@@ -4,7 +4,7 @@ import type { Input } from '../input/Input.ts';
 import { CameraDirector, HANDOFF_S, HASH_INTERVAL_MS, NORTH_S } from './Director.ts';
 import type { Gestures } from './ExploreInput.ts';
 import { FollowCamera, headingOfYaw } from './FollowCamera.ts';
-import { formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG } from './view.ts';
+import { exploreFovAt, formatHash, HOME_VIEW, MIN_TILT_DEG, parseHash, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG, WALK_MIN_TILT_DEG } from './view.ts';
 
 /** A keyboard that holds the keys it is given. */
 function keys(...held: string[]): Input {
@@ -56,7 +56,7 @@ describe('the director in Explore', () => {
     expect(d.view.dist).toBe(18000);
     expect(h).toBe(100);
     run(d, keys('PageUp'), 5);
-    expect(d.view.tilt).toBe(30);
+    expect(d.view.tilt).toBe(MIN_TILT_DEG);
     run(d, keys('PageDown'), 10);
     expect(d.view.tilt).toBe(85);
   });
@@ -129,7 +129,7 @@ describe('the director in Explore', () => {
     d.setView(HOME_VIEW);
     expect(d.applyHash('#-6000,-400,99999,5.0,400.0')).toBe(true);
     run(d, keys(), 0.6);
-    expect(d.view).toEqual({ x: -6000, z: -400, dist: 18000, tilt: 30, heading: 40 });
+    expect(d.view).toEqual({ x: -6000, z: -400, dist: 18000, tilt: 5, heading: 40 });
     expect(d.applyHash('#nonsense')).toBe(false);
   });
   it('lifts the tilt when the ground in front would swallow the camera', () => {
@@ -199,7 +199,7 @@ describe('the hand-off between Explore and Walk', () => {
     run(d, keys('PageDown'), 1);
     expect(follow.pitch).toBeGreaterThan(p0);
     run(d, keys('PageUp'), 3);
-    expect(follow.pitch).toBe(30);
+    expect(follow.pitch).toBe(WALK_MIN_TILT_DEG);
   });
   it('a hash written during Explore round-trips through the parser to the same view', () => {
     const { d } = setup();
