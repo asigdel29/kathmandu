@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { enableSoftShadows, fitShadow, PAPER_LIGHT, PaperPost, paperLights, paperTextures, type LensOptions, type PaperLightRig, type PaperTextures } from './lib/paperkit-3d.js';
-import { keyDirection, LENS_DAY, MOODS, moodAt, sunAzimuth, sunDirection, type Mood, type MoodName, type SunHours } from './moods.ts';
+import { keyAzimuth, keyDirection, LENS_DAY, MOODS, moodAt, sunDirection, type Mood, type MoodName, type SunHours } from './moods.ts';
 import { adjustHaze, type WeatherLook } from '../weather/mapping.ts';
 import { PAGE_LIGHT } from './page/pageMaterial.ts';
 import { PANE_GLOW, PaperMaterials } from './materials.ts';
@@ -79,6 +79,8 @@ export class PaperLook {
   hours = 16.5;
   /** The blended key elevation of the current mood (degrees). */
   private elev = 50;
+  /** The night's share of the current mood blend: the key is the moon's, not the sun's, by this much. */
+  private night = 0;
   private sun = new THREE.Vector3();
   private moodLens!: MoodLens;
   private lensSig = '';
@@ -172,6 +174,7 @@ export class PaperLook {
           : k <= 0 || va === vb ? va : k >= 1 ? vb : `#${mixCol(_c, va as string, vb as string, k).getHexString()}`;
     }
     this.elev = lerp(A.elev, B.elev, k);
+    this.night = (a === 'night' ? 1 - k : 0) + (b === 'night' ? k : 0);
     this.applyWeather();
     if (this.opts.exposureScale) this.post.o.exposure *= this.opts.exposureScale; // test flag (?exposure=), see tools/look
     this.snapshotLens(); this.lensSig = '';
@@ -233,7 +236,7 @@ export class PaperLook {
       c.updateProjectionMatrix();
       k.shadow.radius = SHADOW_EXTENT_M / extent;
     }
-    if (this.worldKey) k.position.set(...sunDirection(sunAzimuth(this.hours), this.elev)).multiplyScalar(SHADOW_DISTANCE_M).add(k.target.position);
+    if (this.worldKey) k.position.set(...sunDirection(keyAzimuth(this.hours, this.night), this.elev)).multiplyScalar(SHADOW_DISTANCE_M).add(k.target.position);
     else world(d.x, d.y, d.z, k.position).multiplyScalar(SHADOW_DISTANCE_M).add(k.target.position);
     world(0.45, 0.5, 1.0, f.position).multiplyScalar(SHADOW_DISTANCE_M).add(f.target.position);
     fitShadow(this.lights, lookAt);

@@ -63,7 +63,7 @@ export const MOODS: Record<MoodName, Mood> = {
   night: {
     // The spec's moon key 0.18 and navy fill 0.12 are read as relative levels (fill two thirds of the key), set
     // against the night profile of the frame gates; warmth comes from the lit panes and the lamp pools.
-    key: '#9FB1D9', ki: 1.3, az: 55, elev: 55, fill: '#3E4E8C', fi: 1.3 * 0.67,
+    key: '#9FB1D9', ki: 1.3, az: 55, elev: 45, fill: '#3E4E8C', fi: 1.3 * 0.67,
     sky: '#3A50A0', skyG: '#1E2238', si: 0.8, leak: '#2B3556', wrap: 0.42, glow: 1.5, lamp: 1,
     post: {
       exposure: 0.98, tint: [0.98, 0.98, 1.03], saturation: 1.08, haze: '#3A4466', hazeStart: 14, hazeEnd: 50, hazeAmount: 0.75,
@@ -114,16 +114,26 @@ export function keyDirection(azDeg: number, elevDeg: number): [number, number, n
 
 /**
  * The key is world-fixed in the free camera: it sits in the sky where the game clock puts it, so shadows keep their
- * direction while the camera orbits. The sun's arc is rotated toward the west (215 deg, south-south-west, at noon;
- * the real arc crosses due south) so that a north-facing view at midday sees side light and shadows it can read; it
- * turns 15 deg an hour, so golden hour (16:30) comes from the west, 90 deg off a north-facing camera.
+ * direction while the camera orbits. The sun's arc is rotated toward the west (235 deg, south-west, at noon; the real
+ * arc crosses due south) so that the default north-facing view at midday has the key 55 deg to the left of its back,
+ * the spec's camera-frame key; it turns 15 deg an hour, so golden hour (16:30) comes from the west, about 90 deg off a
+ * north-facing camera. At night the moon takes over: a fixed key in the corner of the sky the midday sun leaves, at
+ * its mood's elevation (the sun is below the horizon then, and a key is never lit from under the ground), blended in
+ * over dusk (`keyAzimuth`).
  */
-export const SUN_NOON_AZIMUTH_DEG = 215;
+export const SUN_NOON_AZIMUTH_DEG = 235;
 export const SUN_DEG_PER_HOUR = 15;
+export const MOON_AZIMUTH_DEG = 235;
 
 /** Compass azimuth (degrees clockwise from north, [0, 360)) of the key at a game hour. */
 export function sunAzimuth(hours: number): number {
   return (((SUN_NOON_AZIMUTH_DEG + (hours - 12) * SUN_DEG_PER_HOUR) % 360) + 360) % 360;
+}
+
+/** The key's compass azimuth for a game hour and the night's share of the mood blend (0 day .. 1 night): the sun's by day, the fixed moon's at night, the short way round between. */
+export function keyAzimuth(hours: number, night: number): number {
+  const sun = sunAzimuth(hours), d = ((((MOON_AZIMUTH_DEG - sun) % 360) + 540) % 360) - 180;
+  return (((sun + d * Math.min(1, Math.max(0, night))) % 360) + 360) % 360;
 }
 
 /** Unit vector toward the key in world axes (X east, Y up, Z = -north) for a compass azimuth and an elevation. */

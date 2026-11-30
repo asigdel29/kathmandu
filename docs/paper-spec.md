@@ -34,12 +34,14 @@ PALETTE    ground light   #D9CBB0  (dust-ochre valley page)        ground dark  
            Saturation 0.50-0.65 by day (a colourful but dusty brief), 0.35 at night. Every piece carries one of the
            two accents against its base; cream rivets on brick, red leaves never (this is not autumn in Vermont).
 LIGHT      The key is world-fixed: its azimuth and elevation come from the game clock (sun azimuth sweeps east to west
-           through the day), so shadows keep their world direction while the camera orbits; only the mood colours
-           change by day part. The frontal fill stays camera-relative so cards read from every heading. Day: key
+           through the day; at 12:00 it stands south-west, 235 deg, so the default north-facing view has it 55 deg to
+           the left of its back, so shadows keep their world direction while the camera orbits; only the mood
+           colours change by day part. The frontal fill stays camera-relative so cards read from every heading. Day: key
            #FFE2B8 at elevation ~50 deg around midday; frontal fill 0.30 of key, colour #F3E6D2; shadow tint #B98753,
            penumbra 0.25 x gap. Golden hour (16:30-17:30 game):
-           key #FFB873 at elevation 28 deg, fill 0.25. Dusk: key #D9A0B8 low, fill 0.33 cool. Night: moon key #9FB1D9
-           at 0.18, fill 0.12 navy, shadows #2B3556; practicals as lit panes (shop bulbs #FFD27A, butter lamps #FFB347,
+           key #FFB873 at elevation 28 deg, fill 0.25. Dusk: key #D9A0B8 low, fill 0.33 cool. Night: the sun is below
+           the horizon, so the key is a world-fixed moon, #9FB1D9 at 0.18, elevation 45 deg from the same south-west
+           corner (blended in over dusk; never lit from under the ground), fill 0.12 navy, shadows #2B3556; practicals as lit panes (shop bulbs #FFD27A, butter lamps #FFB347,
            Tihar strings #FF9E5C) and streetlight pools. Moods blend with H.mixMood as the game clock turns. The
            shadow box widens with the view distance (its soft edge stays the same width in metres).
 LENS       Two camera modes. EXPLORE is the default on load: a free camera over the whole valley, distance 30 m to
