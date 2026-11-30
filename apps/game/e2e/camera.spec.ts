@@ -60,10 +60,10 @@ test('Explore is the default; the hash is the camera and a link restores exactly
 });
 
 test('a link beyond the limits is clamped, and a link pasted into the running page moves the camera', async ({ page }) => {
-  await page.goto(`${URL}#0,0,999999,5.0,725.0`);
+  await page.goto(`${URL}#0,0,999999,1.0,725.0`);
   await ready(page);
   const v = await view(page);
-  expect(v.dist).toBe(18000); expect(v.tilt).toBe(30); expect(v.heading).toBe(5);
+  expect(v.dist).toBe(18000); expect(v.tilt).toBe(3); expect(v.heading).toBe(5); // the Explore floor, where the horizon is allowed
   await page.evaluate(() => { location.hash = '#-6169,-463,300,45.0,0.0'; });
   await settled(page);
   await expect.poll(async () => (await view(page)).dist).toBeCloseTo(300, 0);
