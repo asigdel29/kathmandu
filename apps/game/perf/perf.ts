@@ -20,8 +20,10 @@ const flag = (name: string) => args.includes(`--${name}`);
 
 /** The route, in seconds: stand behind the controls card, walk, pause, resume and walk, stand. 60 s in all. */
 export const ROUTE = { card: 5, walk: 20, pause: 10, stand: 5 } as const;
-const PAGE = '/?t=12:00';
-const SHOT_PAGE = '/?tile=x14_y17&x=-6169&z=-463&t=12:00&capture';
+// The weather, the date and the festival are pinned (and the live feeds are not used for the weather), so a run does not wait on the network or change with the day.
+const PAGE = '/?t=12:00&weather=clear&date=2026-02-01&tihar=0';
+// The spec's QA frame (docs/runbooks/look.md): the weather, the date and the festival are pinned, so nothing live changes the picture.
+const SHOT_PAGE = '/?tile=x14_y17&x=-6169&z=-463&t=12:00&weather=clear&date=2026-02-01&tihar=0&capture';
 
 // ---- compare ---------------------------------------------------------------------------------------------------------
 if (flag('median')) {
@@ -105,6 +107,8 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
 
 // ---- the recorder, injected before the page loads --------------------------------------------------------------------
 const RECORDER = `(() => {
+  // A person's visit, not an automated one: the game builds its sound engine at once for automated runs (capture, tests) and on the first key press for people.
+  Object.defineProperty(navigator, 'webdriver', { get: () => false });
   const P = window.__perf = { frames: [], long: [], ready: null, marks: {}, draws: 0, errors: [] };
   for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
     if (!C) continue;
@@ -147,6 +151,7 @@ async function shot(url: string, out: string): Promise<void> {
     const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
     await page.goto(`${url}${SHOT_PAGE}`);
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 180_000 });
+    await sleep(Number(opt('shot-delay') ?? 0)); // seconds the game runs on its own before the fixed-clock frame
     await page.evaluate(() => { const h = (window as unknown as { __papercraft: { restart(): void; step(s: number): void } }).__papercraft; h.restart(); h.step(3.2); });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
     mkdirSync(dirname(resolve(out)), { recursive: true });

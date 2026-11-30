@@ -33,12 +33,12 @@ task. It prints one table:
 bun run perf -- --label before                  # measure this checkout; keeps dist/perf/before.{json,md}
 bun run perf -- --label after --runs 3         # the median of three runs (one run is noisy on a busy machine)
 bun run perf -- --compare dist/perf/before.json dist/perf/after.json
-bun run perf -- --shot dist/perf/x14_y17.png    # a 1920x1080 frame of x14_y17 (restart(); step(3.2)), no route
+bun run perf -- --shot dist/perf/x14_y17.png    # the spec's 1920x1080 frame of x14_y17 (restart(); step(3.2)), no route; --shot-delay 3 lets the game run first
 ```
 
 Options: `--root <repo>` measures another checkout (for example a worktree of `main`; it needs its own `bun install`),
 `--world <dir>` points at the tiles and `manifest.json` (default `KTM_WORLD_DIR`, else `dist/`, else the one-tile fixture
-world), `--size 1280x720`, `--no-build`, `--headless`, `--verbose` (page console and failed requests). The default
+world), `--runs 3` (median of several runs), `--median <files>` (median of kept runs, for runs taken in turn with another checkout), `--size 1280x720`, `--no-build`, `--headless`, `--verbose` (page console and failed requests). The route pins the weather, the date and the festival (`weather=clear&date=2026-02-01&tihar=0`) so it does not wait on the network or change with the day. The default
 window is 1280x720 at device pixel ratio 1. Run on an otherwise idle machine and compare runs of the same machine only.
 
 ## Data and credits
