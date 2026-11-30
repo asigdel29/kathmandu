@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
-export const TRACKED = new Set(['KeyG', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyQ', 'KeyR', 'KeyV', 'PageUp', 'PageDown', 'Home', 'Backspace', ...DIGITS]);
+export const TRACKED = new Set(['KeyG', 'KeyB', 'KeyT', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyQ', 'KeyR', 'KeyV', 'PageUp', 'PageDown', 'Home', 'Backspace', ...DIGITS]);
 /** One-shot keys read every frame rather than by a physics step, so they are cleared every frame. */
-const PER_FRAME = ['KeyG', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyV', 'Home', 'Backspace', ...DIGITS];
+const PER_FRAME = ['KeyG', 'KeyB', 'KeyT', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyV', 'Home', 'Backspace', ...DIGITS];
 
 export interface DriveAxes { throttle: number; steer: number; handbrake: boolean }
 
@@ -64,6 +64,9 @@ export class Input {
   get journalPressed(): boolean { return this.pressed.has('KeyJ'); }
   /** F: take a photo (mission photo steps). */
   get photoPressed(): boolean { return this.pressed.has('KeyF'); }
+  /** B and T: open or close the Sail and Fly pickers (G is Drive's; V is the camera's Walk / Exit). */
+  get sailPickerPressed(): boolean { return this.pressed.has('KeyB'); }
+  get flyPickerPressed(): boolean { return this.pressed.has('KeyT'); }
   /** Backspace: abandon the active mission (from the list). */
   get abandonPressed(): boolean { return this.pressed.has('Backspace'); }
   /** The digit key pressed this frame, 0-9. */

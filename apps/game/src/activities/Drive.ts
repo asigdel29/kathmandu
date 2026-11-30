@@ -5,22 +5,28 @@ import type { NavGraph } from '../traffic/NavGraph.ts';
 import { ActivityHud } from '../ui/ActivityHud.ts';
 import { DrivePicker } from '../ui/DrivePicker.ts';
 import { ModeBar } from '../ui/ModeBar.ts';
+import { ModePickers } from '../ui/ModePickers.ts';
 import { VisibleClock } from '../ui/timing.ts';
 import type { DriveChoice } from '../ui/pickerModel.ts';
 import { Toaster } from '../ui/Toaster.ts';
+import type { Action, XZ } from '../modes/pickers.ts';
 import { ActivitySystem } from './ActivitySystem.ts';
 import { ActivityWorld } from './ActivityWorld.ts';
 import { ActivityData, type ActivityTile } from './data.ts';
-import type { ActivityTick, MarkerTarget } from './types.ts';
+import type { ActivityTick, MarkerTarget, Mode } from './types.ts';
 
 /** What the Drive interface needs from the game: put the player in a vehicle, take them out again. */
 export interface DriveHost {
   /** Puts a vehicle of the type on the road nearest to `at` (default: where the player is), the player in it; says where. */
   startDriving(type: VehicleType, at?: { x: number; z: number }): Promise<{ x: number; z: number } | undefined>;
-  /** Back on foot. */
+  /** Back on foot (out of the vehicle, the boat or the air). */
   walk(): void;
   /** Gives the mouse back to the interface (the pointer is locked while playing). */
   releasePointer(): void;
+  /** A Sail or Fly row was chosen: board the boat, take off. */
+  ride(action: Action): void;
+  /** Where the player is (the distances the Sail and Fly rows print). */
+  position(): XZ;
 }
 
 export interface DriveUiOptions {
@@ -36,16 +42,23 @@ export interface DriveUiOptions {
 
 /** What the game hands the Drive interface each frame besides the driven vehicle's state. */
 export interface DriveKeys {
-  /** G was pressed. */
+  /** G was pressed: open or close the Drive picker. */
   picker: boolean;
-  /** 1 or 2 was pressed (choices of the running activity), else undefined. */
-  choice?: number;
+  /** B and T: the Sail and Fly pickers. */
+  sail?: boolean;
+  fly?: boolean;
+  /** A mode change is under way (the world streams in at the far end): the picker keys wait. */
+  busy?: boolean;
+  /** The digit key 1-9 pressed this frame (0 and none are undefined): chooses a row of an open Sail or Fly picker, else answers a question card (1 or 2). */
+  digit?: number;
+  /** The mode the game is in, for the tab that shows it. */
+  mode?: Mode;
 }
 
 /**
  * The Drive interface and its activities in one object, so the game wires it with a few lines: the mode bar (Walk / Drive /
- * Sail / Fly), the Drive picker, the activity HUD and toasts, the paper people the activities ask for, and the
- * ActivitySystem that runs the taxi fares, the momo delivery, the bus route and the ride share.
+ * Sail / Fly), the Drive picker, the Sail and Fly pickers, the activity HUD and toasts, the paper people the activities
+ * ask for, and the ActivitySystem that runs the taxi fares, the momo delivery, the bus route and the ride share.
  */
 export class DriveUi {
   readonly system: ActivitySystem;
@@ -53,6 +66,7 @@ export class DriveUi {
   readonly data = new ActivityData();
   readonly modeBar: ModeBar;
   readonly picker: DrivePicker;
+  readonly pickers: ModePickers;
   readonly hud: ActivityHud;
   readonly toaster: Toaster;
   private clock = new VisibleClock(() => performance.now(), () => document.hidden);
@@ -63,15 +77,29 @@ export class DriveUi {
     this.world = new ActivityWorld(o.scene, o.paper, o.groundY);
     this.toaster = new Toaster(o.parent);
     this.hud = new ActivityHud(o.parent, { onChoose: (n) => this.system.choose(n) });
-    this.modeBar = new ModeBar(o.parent, { onWalk: () => this.walk(), onDrive: () => this.picker.open('pointer') });
+    this.modeBar = new ModeBar(o.parent, {
+      onWalk: () => { this.closePickers('pointer'); this.walk(); },
+      onDrive: () => { this.pickers.closeAll('pointer'); this.picker.open('pointer'); },
+      onSail: () => { this.picker.close('pointer'); this.pickers.toggle('sail', 'pointer'); },
+      onFly: () => { this.picker.close('pointer'); this.pickers.toggle('fly', 'pointer'); },
+    });
     this.picker = new DrivePicker(o.parent, () => this.modeBar.driveButton, { onStart: (c) => { void this.startActivity(c); }, onOpenChange: (open) => { if (open) o.host.releasePointer(); } });
+    this.pickers = new ModePickers(o.parent, {
+      trigger: (m) => this.modeBar.button(m),
+      position: () => o.host.position(),
+      onAction: (a) => { this.system.stop(); this.driving = false; o.host.ride(a); },
+      onOpenChange: (open) => { if (open) o.host.releasePointer(); },
+    });
   }
 
   get activity() { return this.system.active; }
 
+  private closePickers(via: 'key' | 'pointer'): void { this.picker.close(via); this.pickers.closeAll(via); }
+
   /** A point on the full map was chosen with "Drive here": the picker opens with it as the start. */
   driveHere(p: { x: number; z: number }, label = 'the map pin'): void {
     this.picker.setStart({ x: p.x, z: p.z, label });
+    this.pickers.closeAll('pointer');
     this.picker.open('pointer');
   }
 
@@ -105,9 +133,17 @@ export class DriveUi {
    */
   update(frameDt: number, t: ActivityTick | null, keys: DriveKeys): void {
     this.data.sync(this.o.tiles());
-    this.toaster.tick(this.clock.delta());
-    if (keys.picker) this.picker.toggle('key');
-    if (keys.choice !== undefined && !this.picker.isOpen) { this.hud.closeVia = 'key'; this.system.choose(keys.choice); }
+    const wall = this.clock.delta();
+    this.toaster.tick(wall);
+    this.pickers.update(wall / 1000);
+    if (!keys.busy) {
+      if (keys.picker) { this.pickers.closeAll('key'); this.picker.toggle('key'); }
+      if (keys.sail) { this.picker.close('key'); this.pickers.toggle('sail', 'key'); }
+      if (keys.fly) { this.picker.close('key'); this.pickers.toggle('fly', 'key'); }
+    }
+    const digit = keys.digit;
+    if (digit !== undefined && digit > 0 && this.pickers.open) this.pickers.choose(digit - 1);
+    else if (digit !== undefined && (digit === 1 || digit === 2) && !this.picker.isOpen) { this.hud.closeVia = 'key'; this.system.choose(digit); }
     if (t) {
       if (!this.driving) { this.driving = true; this.modeBar.setMode('drive'); }
       if (this.system.active) this.system.tick(t);
@@ -115,6 +151,7 @@ export class DriveUi {
       // got out of the vehicle some other way (E): the activity ends with it
       this.driving = false; this.system.stop(); this.modeBar.setMode('walk');
     }
+    if (keys.mode) this.modeBar.setMode(keys.mode);
     for (const toast of this.system.takeToasts()) this.toaster.show(toast);
     this.hud.update(this.system.view());
     this.world.update(frameDt, this.system.actors());

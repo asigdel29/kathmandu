@@ -5,6 +5,7 @@ import { LabelsFile, Nav, Places, PropsFile, ShopsFile, StopsFile, TileMeta, Tra
 import { nextFrame } from '../frame.ts';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
+import { waterTriangles } from '../sail/waterTris.ts';
 import { inAerodrome } from '../air/tia.ts';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
@@ -18,6 +19,8 @@ export interface LoadedTile {
   built?: BuiltTile;
   /** The printed page (ground, roads, river, contour hills): its meshes are in `group`. */
   page: TilePage;
+  /** The tile's water as 9 floats per triangle in world coordinates (the boats' lookup; empty where the tile has no water). */
+  waterTris: Float32Array;
 }
 
 /** Shared by every tile: the printed building paper and the paper stock the page prints on. */
@@ -98,7 +101,7 @@ export class TileLoader {
     ]);
     if (!height) throw new Error('height.f32: missing');
     const near = new Map<string, Float32Array | undefined>(around.map(([dc, dr], k) => [`${dc},${dr}`, rest[k]]));
-    const tile: LoadedTile = { id, lod, group, meta, height, page: undefined as unknown as TilePage };
+    const tile: LoadedTile = { id, lod, group, meta, height, page: undefined as unknown as TilePage, waterTris: waterTriangles(water, o.x, o.z) };
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
     if (lod <= 1) {
       [buildings, roads] = await Promise.all([this.glb(id, 'buildings.glb'), this.glb(id, 'roads.glb')]);

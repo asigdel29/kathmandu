@@ -83,4 +83,17 @@ describe('chase camera (Walk, Drive, Sail, Fly)', () => {
     expect(Math.cos(f.yaw - (Math.PI / 2 + Math.PI))).toBeGreaterThan(0.99);
     expect(f.camera.fov).toBe(28);
   });
+  it('sails like it drives, and flies in the same tilt range, never showing a horizon', () => {
+    const s = new FollowCamera(new THREE.PerspectiveCamera(), 'follow');
+    s.setMode('sail'); s.yaw = 0;
+    for (let i = 0; i < 600; i++) s.update(1 / 60, new THREE.Vector3(), still(), undefined, Math.PI / 2);
+    expect(Math.cos(s.yaw - (Math.PI / 2 + Math.PI))).toBeGreaterThan(0.99);
+    const f = new FollowCamera(new THREE.PerspectiveCamera(), 'follow');
+    f.setMode('fly');
+    f.orbit(0, -1000);
+    expect(f.pitch).toBe(PITCH_MIN_DEG);
+    expect(topEdgeBelowHorizonDeg(PITCH_MIN_DEG)).toBeGreaterThan(14); // the frame's top edge is well below the horizon
+    f.orbit(0, 1000);
+    expect(f.pitch).toBe(PITCH_MAX_DEG);
+  });
 });

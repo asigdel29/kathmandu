@@ -7,12 +7,11 @@ import type { MarkerTarget } from '../missions/MissionSystem.ts';
  */
 
 export type Mode = 'walk' | 'drive' | 'sail' | 'fly';
-/** Sail and Fly arrive with the vehicle roster (F5); the mode bar shows them, switched off. */
 export const MODES: readonly { id: Mode; label: string; labelNe: string; enabled: boolean }[] = [
   { id: 'walk', label: 'Walk', labelNe: 'हिँड्नु', enabled: true },
   { id: 'drive', label: 'Drive', labelNe: 'चलाउनु', enabled: true },
-  { id: 'sail', label: 'Sail', labelNe: 'डुङ्गा', enabled: false },
-  { id: 'fly', label: 'Fly', labelNe: 'उड्नु', enabled: false },
+  { id: 'sail', label: 'Sail', labelNe: 'डुङ्गा', enabled: true },
+  { id: 'fly', label: 'Fly', labelNe: 'उड्नु', enabled: true },
 ];
 
 export type ActivityId = 'free' | 'bus' | 'taxi' | 'momo' | 'ride';
@@ -30,18 +29,26 @@ export const ACTIVITIES: readonly ActivityInfo[] = [
   { id: 'free', label: 'Free drive', blurb: 'No fares, no clock: just the streets.' },
   { id: 'bus', label: 'Bus route', blurb: 'Stop to stop along a real route.', preferred: 'bus' },
   { id: 'taxi', label: 'Taxi fares', blurb: 'Pick up the people waving, run the meter.', preferred: 'taxi' },
-  { id: 'momo', label: 'Momo delivery', blurb: 'Hot momo, six minutes, one address.', preferred: 'motorbike' },
+  { id: 'momo', label: 'Momo delivery', blurb: 'Hot momo, six minutes, one address.', preferred: 'delivery' },
   { id: 'ride', label: 'Ride share', blurb: 'Accept a request, drive, get rated.', preferred: 'taxi' },
 ];
 
-/** Vehicles the picker offers; the rest of the roster arrives with F5. */
+/** Vehicles the Drive picker offers: the whole roster, the two-wheelers first, then the cars, the buses and the trucks. */
 export const VEHICLE_CHOICES: readonly { type: VehicleType; label: string }[] = [
-  { type: 'taxi', label: 'Taxi' },
+  { type: 'scooter', label: 'Scooter' },
   { type: 'motorbike', label: 'Motorbike' },
-  { type: 'bus', label: 'Sajha bus' },
-  { type: 'micro', label: 'Microbus' },
+  { type: 'delivery', label: 'Delivery scooter' },
+  { type: 'rickshaw', label: 'Rickshaw' },
+  { type: 'taxi', label: 'Taxi' },
   { type: 'tempo', label: 'Safa tempo' },
+  { type: 'bolero', label: 'Bolero jeep' },
+  { type: 'police', label: 'Police jeep' },
+  { type: 'micro', label: 'Microbus' },
+  { type: 'localbus', label: 'Local bus' },
+  { type: 'bus', label: 'Sajha bus' },
+  { type: 'ebus', label: 'Electric bus' },
   { type: 'truck', label: 'Truck' },
+  { type: 'tractor', label: 'Tractor and trailer' },
 ];
 
 /** World metres (docs/contracts.md section 1), after the tile-local data of the artifacts has been shifted by the tile origin. */

@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { VehicleTunings, VehicleType } from '@ktm/schema';
 import vehiclesJson from '../../../../world/vehicles.json';
 import { seatPoint, vehicleLayout, type VehicleLayout } from './vehicleLayout.ts';
+import { wheelLayout } from './wheels.ts';
 
 const tunings = VehicleTunings.parse(vehiclesJson).vehicles;
 const layout = (type: VehicleType): VehicleLayout => vehicleLayout(type, tunings[type]);
-const CARS = ['taxi', 'micro', 'tempo', 'bus', 'truck'] as const;
+const CARS = ['taxi', 'micro', 'tempo', 'bus', 'truck', 'rickshaw', 'bolero', 'police', 'localbus', 'ebus', 'tractor'] as const;
+const TWO_WHEELERS = ['motorbike', 'scooter', 'delivery'] as const;
 const CARD_HALF = 0.015; // half a card's thickness
 const WHEEL_HALF = 0.06; // half a wheel card's thickness
 
@@ -27,7 +29,8 @@ describe('vehicle layouts (metres, ground frame)', () => {
   it('keeps the wheels at the physics mounts, one per visual wheel', () => {
     for (const type of VehicleType.options) {
       const L = layout(type);
-      expect(L.wheels.length, type).toBe(type === 'motorbike' ? 2 : vehicleWheels(type));
+      expect(L.wheels.length, type).toBe((TWO_WHEELERS as readonly string[]).includes(type) ? 2 : type === 'tractor' ? 6 : vehicleWheels(type));
+      for (const w of L.wheels) expect(w.ray, type).toBeLessThan(wheelLayout(type, tunings[type]).length);
     }
   });
 
@@ -50,13 +53,13 @@ describe('vehicle layouts (metres, ground frame)', () => {
   });
 
   it('makes open tubs roughly 0.6-0.7 m above the floor so a seated torso and head show', () => {
-    for (const type of ['taxi', 'micro', 'tempo'] as const) {
+    for (const type of ['taxi', 'micro', 'tempo', 'rickshaw', 'bolero', 'police', 'tractor'] as const) {
       const L = layout(type);
       const tub = L.prisms.find((p) => p.roof === 'none')!;
       expect(tub.top - L.floorY, type).toBeGreaterThanOrEqual(0.55);
       expect(tub.top - L.floorY, type).toBeLessThanOrEqual(0.75);
     }
-    for (const type of ['bus', 'truck'] as const) {
+    for (const type of ['bus', 'truck', 'localbus', 'ebus'] as const) {
       const cab = layout(type).prisms.find((p) => p.kind === 'cab')!;
       expect(cab.top - layout(type).floorY, type).toBeLessThanOrEqual(1.0);
     }
@@ -71,6 +74,41 @@ describe('vehicle layouts (metres, ground frame)', () => {
     }
     // bus and truck are the exceptions the brief names: the bus box is behind the cab, the truck has no closed box
     expect(layout('truck').prisms.some((p) => p.roof === 'flat')).toBe(false);
+  });
+
+  it('gives the scooters a step-through frame: a profile, a shield ahead of the rider, a floorboard between the feet; the delivery one a momo box on a rack behind', () => {
+    for (const type of ['scooter', 'delivery'] as const) {
+      const L = layout(type);
+      expect(L.bike, type).toBeDefined();
+      expect(L.wheels.map((w) => w.steer), type).toEqual([true, false]);
+      expect(L.vcards!.some((c) => c.paint === 'shield' && c.z > L.bike!.seat.z1), type).toBe(true);
+      expect(L.hcards!.some((c) => c.paint === 'floor'), type).toBe(true);
+      expect(L.seatNode.y, type).toBeLessThan(L.bike!.seat.y);
+      expect(L.bike!.bars.y1, type).toBeLessThanOrEqual(tunings[type].height);
+    }
+    const momo = layout('delivery').prisms.find((p) => p.name === 'momo')!;
+    expect(momo.z1).toBeLessThanOrEqual(layout('delivery').bike!.seat.z0 + 0.05);
+    expect(momo.top).toBeLessThanOrEqual(tunings.delivery.height);
+    expect(layout('delivery').hcards!.some((c) => c.paint === 'rack' && c.y <= momo.base)).toBe(true);
+  });
+
+  it('gives the police jeep a blue light pane and a red one on its roof, and both jeeps a spare disc on the tail', () => {
+    const police = layout('police');
+    const beacons = police.vcards!.filter((c) => c.paint === 'beacon');
+    expect(beacons.map((c) => c.color)).toContain('#3F7DB3');
+    for (const b of beacons) { expect(b.glow).toBeTruthy(); expect(b.y1).toBeLessThanOrEqual(tunings.police.height); }
+    for (const t of ['bolero', 'police'] as const) expect(layout(t).vcards!.some((c) => c.paint === 'spare' && c.round), t).toBe(true);
+    expect(layout('bolero').vcards!.some((c) => c.paint === 'beacon')).toBe(false);
+  });
+
+  it('draws the tractor trailer wheels smaller than the rear ones and every disc on its own ray', () => {
+    const L = layout('tractor');
+    expect(L.wheels.filter((w) => w.radius).map((w) => w.radius)).toEqual([0.32, 0.32, 0.4, 0.4]);
+    expect(new Set(L.wheels.map((w) => w.ray)).size).toBe(6);
+    expect(L.wheels.slice(4).every((w) => w.z < L.prisms.find((p) => p.name === 'tub')!.z0)).toBe(true);
+    const trailer = L.prisms.find((p) => p.name === 'trailer')!, tub = L.prisms.find((p) => p.name === 'tub')!;
+    expect(trailer.z1).toBeLessThan(tub.z0);
+    expect(L.hcards!.some((c) => c.paint === 'hitch' && c.z0 < trailer.z1 && c.z1 > tub.z0)).toBe(true);
   });
 
   it('keeps no floor card cutting into a wall, and no wall cutting into a wheel', () => {

@@ -9,7 +9,7 @@ import { driverClone, instantiateVariant, setRoll, type VehicleRig } from '../ve
 import { hashSeed, variantOf } from '../vehicles/vehicleSpec.ts';
 import { IDM, idmAccel, idmStep } from './idm.ts';
 import { laneCentre } from './lane.ts';
-import { MIN_ROAD_WIDTH_M, pickVehicleType, spinStep, steerAngle } from './mix.ts';
+import { MIN_ROAD_WIDTH_M, TWO_WHEELERS, pickVehicleType, spinStep, steerAngle } from './mix.ts';
 import { isDrivable, type Exit, type GraphEdge, type NavGraph } from './NavGraph.ts';
 
 interface XZ { x: number; z: number }
@@ -489,7 +489,7 @@ export class Traffic {
   private createView(a: TrafficCar): CarView | undefined {
     if (!this.paper) return undefined;
     const rig = instantiateVariant(a.type, variantOf(a.id), this.paper, this.tunings[a.type]);
-    const driver = a.type === 'motorbike'
+    const driver = TWO_WHEELERS.includes(a.type)
       ? driverClone('rider', 'bike', this.paper, false)
       : driverClone(DRIVER_KINDS[hashSeed(a.id) % DRIVER_KINDS.length]!, 'car', this.paper, true);
     driver.position.copy(seatOffset(a.type));
@@ -535,7 +535,7 @@ export class Traffic {
         ws.steer += (steerAngle(wheelbase, yawRate, a.v) - ws.steer) * Math.min(1, dt * STEER_EASE);
         for (const w of view.rig.wheels) {
           w.pivot.rotation.y = w.steer ? ws.steer : 0;
-          w.spin.rotation.x = ws.spin;
+          w.spin.rotation.x = ws.spin * w.spinScale;
         }
         const target = Math.max(-ROLL_MAX, Math.min(ROLL_MAX, yawRate * a.v * ROLL_PER_LATERAL));
         view.roll += (target - view.roll) * Math.min(1, turnDt * ROLL_EASE);

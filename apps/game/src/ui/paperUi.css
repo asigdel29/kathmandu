@@ -89,6 +89,7 @@
 .tag.speed { display: flex; align-items: baseline; gap: 8px; padding: 8px 16px 9px; transform: rotate(-.6deg); }
 .tag.speed .num { font: italic 700 44px/1 var(--serif); font-variant-numeric: tabular-nums; min-width: 1.2em; text-align: right; }
 .tag.speed .unit { font: 600 11px/1 var(--serif); letter-spacing: .16em; text-transform: uppercase; }
+.tag.speed .extra { font: italic 600 14px/1 var(--serif); margin-left: 4px; }
 .hud-debug { display: none; }
 
 /* Road names: type along the road, upright, on a strip of the interface's card stock; they come and go in place (no motion). */
@@ -182,6 +183,10 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 .stack.controls .foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; }
 .stack.controls .foot .btn { min-width: 150px; }
 
+/* ---- the Sail and Fly pickers and the short notice: they sit under the mode bar (ui/driveUi.css), the notice low and centred ---- */
+.notice-wrap { position: fixed; left: 0; right: 0; bottom: 120px; z-index: 8; display: flex; justify-content: center; transform-origin: 50% 100%; white-space: nowrap; pointer-events: none; }
+.tag.notice { padding: 8px 16px; font: italic 600 15px/1.2 var(--serif); }
+
 /* ---- card motion: the only place anything transitions ---- */
 .card { transition: none; }
 .card.snap, .card.snap > .hinge { transition: none !important; }
@@ -218,10 +223,10 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 
 /* The map is a sheet laid over everything: tags and the minimap are under it, so they do not peek out around it.
    The waypoint tag is the exception: it lies on the sheet's lower-left margin while the map is open. */
-body.map-open #hud, body.map-open #mission, body.map-open #minimap, body.map-open #paper-ui { visibility: hidden; }
+body.map-open #modebar, body.map-open #hud, body.map-open #mission, body.map-open #minimap, body.map-open #paper-ui { visibility: hidden; }
 body.map-open #waypoint { z-index: 11; left: calc(5vw + 22px); bottom: calc(5vh + 10px); }
 /* Capture frames (?capture): the lens frame only, no overlays. */
-body.capture #hud, body.capture #mission, body.capture #missions, body.capture #minimap, body.capture #waypoint, body.capture #paper-ui { display: none !important; }
+body.capture #modebar, body.capture #hud, body.capture #mission, body.capture #missions, body.capture #minimap, body.capture #waypoint, body.capture #paper-ui { display: none !important; }
 
 /* ---- clock tag extras and the sky card (clock and weather) ---- */
 .tag.clock .temp { font: 600 15px/1 var(--serif); font-variant-numeric: tabular-nums; padding-left: 9px; border-left: 1px solid rgb(59 42 31 / .35); }

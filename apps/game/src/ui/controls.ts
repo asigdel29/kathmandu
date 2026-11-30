@@ -7,9 +7,10 @@ const k = (cap: string, code: string): Cap => ({ cap, code });
 export const CONTROLS: readonly ControlRow[] = [
   { label: 'Move', keys: [[k('W', 'KeyW'), k('A', 'KeyA'), k('S', 'KeyS'), k('D', 'KeyD')], [k('↑', 'ArrowUp'), k('←', 'ArrowLeft'), k('↓', 'ArrowDown'), k('→', 'ArrowRight')]] },
   { label: 'Run', keys: [[k('Shift', 'ShiftLeft')]] },
-  { label: 'Jump, handbrake', keys: [[k('Space', 'Space')]] },
+  { label: 'Jump, handbrake, flap harder', keys: [[k('Space', 'Space')]] },
   { label: 'Enter or leave a vehicle', keys: [[k('E', 'KeyE')]] },
   { label: 'Horn', keys: [[k('H', 'KeyH')]] },
+  { label: 'Drive, Sail or Fly: pick a way', keys: [[k('G', 'KeyG'), k('B', 'KeyB'), k('T', 'KeyT')]] },
   { label: 'Map', keys: [[k('M', 'KeyM')]] },
   { label: 'Pause', keys: [[k('P', 'KeyP')]] },
   { label: 'Sound on or off', keys: [[k('N', 'KeyN')]] },

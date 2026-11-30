@@ -3,12 +3,13 @@ import type { View } from '../config.ts';
 import type { Input } from '../input/Input.ts';
 import { clamp, MIN_TILT_DEG, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG, WALK_MAX_DIST_M, WALK_MAX_TILT_DEG, WALK_MIN_DIST_M, wrapDeg } from './view.ts';
 
-export type CameraMode = 'foot' | 'drive';
+export type CameraMode = 'foot' | 'drive' | 'sail' | 'fly';
 
 /** The diorama lens (docs/paper-spec.md, LENS line): a long lens looking down into the world. */
 export const DIORAMA_FOV_DEG = 28;
 /** The test card's macro view (the material check), not the chase camera. */
 export const PITCH_DEFAULT_DEG = 46;
+/** Camera to look-at distance, metres: the 1.7 m hero is ~9.5 % of the frame height at this distance and FOV (spec: 6-10 %). */
 export const DIORAMA_DIST_M = 36;
 /** The chase camera tilts within MIN_TILT_DEG..60 deg below the horizon (view.ts); `view=iso` starts it at ISO_PITCH_DEG. */
 export const PITCH_MIN_DEG = MIN_TILT_DEG;
@@ -42,6 +43,8 @@ export function topEdgeBelowHorizonDeg(pitchDeg: number, fovDeg = DIORAMA_FOV_DE
 }
 
 export const clampPitch = (deg: number) => clamp(deg, PITCH_MIN_DEG, PITCH_MAX_DEG);
+/** Modes whose view swings round behind the heading (everything that carries the player). */
+export const followsHeading = (mode: CameraMode): boolean => mode !== 'foot';
 export const clampDist = (m: number) => clamp(m, WALK_MIN_DIST_M, WALK_MAX_DIST_M);
 
 /** The camera's heading (degrees clockwise from north, the way it looks) for an orbit yaw (radians, from the look-at point to the camera). */
@@ -111,7 +114,7 @@ export class FollowCamera {
     this.yaw -= input.lookDelta.x * LOOK_RAD_PER_PX;
     this.pitch = clampPitch(this.pitch + input.lookDelta.y * PITCH_DEG_PER_PX);
     this.dist = clampDist(this.dist * Math.exp(input.wheelDelta * ZOOM_PER_WHEEL_PX));
-    if (this.mode === 'drive' && dt > 0) {
+    if (followsHeading(this.mode) && dt > 0) {
       const d = Math.atan2(Math.sin(targetYaw + Math.PI - this.yaw), Math.cos(targetYaw + Math.PI - this.yaw));
       this.yaw += d * (1 - Math.exp(-dt / DRIVE_YAW_TAU_S));
     }
