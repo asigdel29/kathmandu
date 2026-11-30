@@ -10,7 +10,7 @@ import { PropsRenderer } from '../world/PropsRenderer.ts';
 import { KIND_META, RENDERED, type PropType } from '../world/propPlacement.ts';
 import { countCards, type PaperHook } from './hook.ts';
 import { PaperLook } from './look.ts';
-import { groundPaper } from './materials.ts';
+import { paperMaterial } from './lib/paperkit-3d.js';
 import { PALETTE } from './palette.ts';
 
 /** Rows of the sheet, one per prop type, in this order; the z of a row is `-ROW_M * index`. */
@@ -43,7 +43,7 @@ export async function runPropsSheet(config: Config): Promise<void> {
   const look = new PaperLook(scene, camera, { diagKey: config.diagKey });
   document.body.appendChild(look.renderer.domElement);
   addEventListener('resize', () => look.setSize(innerWidth, innerHeight));
-  const page = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), groundPaper(look.paper, { color: PALETTE.groundLight, key: 'sheet' }));
+  const page = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), paperMaterial({ color: PALETTE.groundLight, map: look.paper?.map ?? null, normalMap: look.paper?.normalMap ?? null, normalScale: 0.3 }));
   page.rotation.x = -Math.PI / 2; page.receiveShadow = true; page.name = 'terrain';
   scene.add(page);
   const props = new PropsRenderer(scene, look.materials);
