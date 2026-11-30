@@ -84,7 +84,7 @@ it('requires a base url ending in a slash', () => {
 it('plans hash-addressed immutable uploads with wrangler --remote', async () => {
   const f = await builtFixture();
   const items = tileUploads('x14_y17', f.outRoot);
-  expect(items.map((i) => i.key.split('/').at(-1))).toEqual(['buildings.glb', 'height.f32', 'meta.json', 'nav.json', 'props.json', 'roads.glb', 'terrain.glb']);
+  expect(items.map((i) => i.key.split('/').at(-1))).toEqual(['buildings.glb', 'height.f32', 'labels.json', 'meta.json', 'nav.json', 'props.json', 'roads.glb', 'terrain.glb']);
   for (const i of items) expect(i.key.startsWith(`tiles/x14_y17/${f.meta.inputsHash}/`)).toBe(true);
   const glb = items.find((i) => i.key.endsWith('.glb'))!;
   expect(putCommand(glb)).toEqual(['wrangler', 'r2', 'object', 'put', `kathmandu-world/${glb.key}`, '--remote', '--file', glb.file, '--content-type', 'model/gltf-binary', '--cache-control', 'public, max-age=31536000, immutable']);

@@ -32,6 +32,15 @@ export async function fetchInputs(id: string, baseUrl: string, dataDir: string =
   return { features, terrain };
 }
 
+/** Downloads the tile's printed-words input (`data/v1/signage/<id>.json`) when the world has one; a tile without it builds without printed signage. */
+export async function fetchSignage(id: string, baseUrl: string, dataDir: string = PATHS.data): Promise<'fetched' | 'present' | 'absent'> {
+  parseTileId(id);
+  const dir = `${dataDir}/signage`, path = `${dir}/${id}.json`;
+  if (existsSync(path)) return 'present';
+  mkdirSync(dir, { recursive: true });
+  return (await download(`${baseUrl}data/v1/signage/${id}.json`, path)) ? 'fetched' : 'absent';
+}
+
 export async function run(args: string[]): Promise<void> {
   const buildings = args.includes('--buildings');
   const ids = args.filter((a) => a !== '--buildings');
@@ -41,6 +50,7 @@ export async function run(args: string[]): Promise<void> {
   const baseUrl = requireBaseUrl(process.env.WORLD_BASE_URL);
   for (const id of ids) {
     const r = await fetchInputs(id, baseUrl);
-    console.log(`${id}: features ${r.features}, terrain ${r.terrain}`);
+    const s = await fetchSignage(id, baseUrl);
+    console.log(`${id}: features ${r.features}, terrain ${r.terrain}, signage ${s}`);
   }
 }

@@ -96,7 +96,7 @@ function heroFootprints(worldDir: string, origin: { x: number; z: number }): { s
   return out;
 }
 
-const inTile = (p: Prop): boolean => p.x >= 0 && p.x < TILE_SIZE_M && p.z >= 0 && p.z < TILE_SIZE_M;
+const inTile = (p: { x: number; z: number }): boolean => p.x >= 0 && p.x < TILE_SIZE_M && p.z >= 0 && p.z < TILE_SIZE_M;
 
 export async function buildTile(id: string, opts: BuildOptions = {}): Promise<BuildResult> {
   const featuresDir = opts.featuresDir ?? PATHS.features;
@@ -327,7 +327,9 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     }
     if (signage) {
       const anyRoad = new SegmentIndex(roadSegs);
-      const { boards, stats: boardStats } = placeBoardsWithStats(signage.shops, facades, (x, z) => { const r = anyRoad.nearest(x, z, 20); return r ? [r.x, r.z] : undefined; }, hash01);
+      const { boards: placed, stats: boardStats } = placeBoardsWithStats(signage.shops, facades, (x, z) => { const r = anyRoad.nearest(x, z, 20); return r ? [r.x, r.z] : undefined; }, hash01);
+      // like every generated prop, a board belongs to the tile whose half-open square holds it
+      const boards = placed.filter(inTile);
       shopStats = boardStats;
       if (boards.length) {
         shopsFile = { boards };

@@ -36,6 +36,9 @@ export function inputUploads(id: string, dataDir: string = PATHS.data): UploadIt
   const terrain = `${dataDir}/terrain/${id}.f32`;
   if (!existsSync(terrain)) throw new Error(`no heightmap for ${id}; run: bun run pipeline terrain ${id}`);
   out.push({ file: terrain, key: `data/v1/terrain/${id}.f32`, contentType: mime(terrain), cacheControl: IMMUTABLE, skipIfExists: true });
+  // the printed words of the tile (shop names, bus stops, places), when `bun run pipeline signage` has cut them
+  const signage = `${dataDir}/signage/${id}.json`;
+  if (existsSync(signage)) out.push({ file: signage, key: `data/v1/signage/${id}.json`, contentType: mime(signage), cacheControl: 'no-cache', skipIfExists: false });
   return out;
 }
 
