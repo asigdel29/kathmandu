@@ -66,8 +66,8 @@ export function springStep(x: THREE.Vector3, v: THREE.Vector3, goal: THREE.Vecto
  */
 export class FollowCamera {
   yaw = 0;
-  pitch = WALK_DEFAULT_TILT_DEG;
-  dist = WALK_DEFAULT_DIST_M;
+  pitch = PITCH_DEFAULT_DEG;
+  dist = DIORAMA_DIST_M;
   mode: CameraMode = 'foot';
   /** The sprung look-at point (the lens focuses here). */
   readonly look = new THREE.Vector3();
@@ -83,7 +83,7 @@ export class FollowCamera {
   setView(view: View): void {
     this.view = view;
     this.first = true;
-    this.pitch = view === 'iso' ? ISO_PITCH_DEG : WALK_DEFAULT_TILT_DEG;
+    this.pitch = view === 'iso' ? ISO_PITCH_DEG : PITCH_DEFAULT_DEG;
     this.camera.fov = DIORAMA_FOV_DEG;
     this.camera.updateProjectionMatrix();
   }

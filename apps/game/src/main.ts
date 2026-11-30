@@ -7,7 +7,7 @@ import { GameAudio, TempleSources, type AudioState } from './audio/Audio.ts';
 import { CameraDirector } from './camera/Director.ts';
 import { snapToStreet } from './camera/streetSnap.ts';
 import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
-import { FollowCamera, headingOfYaw, yawOfHeading } from './camera/FollowCamera.ts';
+import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
 import { Input } from './input/Input.ts';
@@ -658,7 +658,7 @@ async function main(): Promise<void> {
     if (driving) exit(driving);
     player.teleport(startPos.x, startPos.y, startPos.z);
     player.heading = startHeading;
-    follow.yaw = startYaw; follow.dist = WALK_DEFAULT_DIST_M; follow.snap();
+    follow.yaw = startYaw; follow.dist = DIORAMA_DIST_M; follow.pitch = PITCH_DEFAULT_DEG; follow.snap();
     clock.setTime(startTime);
     input.steer = null;
     props.restart(player.position);
@@ -717,7 +717,7 @@ async function main(): Promise<void> {
     cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain|relief/i.test(o.name) || (o as THREE.Mesh).userData.paperBuildings === true) + look.buildings.cardsInFrame(camera),
     clips: () => puppetClips(player.puppet),
     walkPath,
-    look(x: number, z: number, dist = walkStart ? WALK_DEFAULT_DIST_M : 300, y?: number) {
+    look(x: number, z: number, dist = walkStart ? DIORAMA_DIST_M : 300, y?: number) {
       if (director.mode === 'explore') {
         // the free camera: hold this ground point at this distance, the tilt and heading it has
         director.setView({ ...director.view, x, z, dist });

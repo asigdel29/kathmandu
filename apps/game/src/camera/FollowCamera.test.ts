@@ -10,14 +10,15 @@ import type { Input } from '../input/Input.ts';
 const still = (wheel = 0): Input => ({ lookDelta: { x: 0, y: 0 }, wheelDelta: wheel } as unknown as Input);
 
 describe('chase camera (Walk, Drive, Sail, Fly)', () => {
-  it('starts 14 m out and 38 deg down on the macro lens (fov 28); iso is the same camera at 54', () => {
+  it('a fresh Walk start keeps the diorama default (36 m out, 46 deg down, fov 28); iso is the same camera at 54', () => {
     const cam = new THREE.PerspectiveCamera();
     const f = new FollowCamera(cam, 'follow');
     expect(cam.fov).toBe(DIORAMA_FOV_DEG);
     expect(DIORAMA_FOV_DEG).toBe(28);
-    expect(f.pitch).toBe(WALK_DEFAULT_TILT_DEG);
-    expect(WALK_DEFAULT_TILT_DEG).toBe(38);
-    expect(f.dist).toBe(14);
+    expect(f.pitch).toBe(46);
+    expect(f.dist).toBe(36);
+    expect(WALK_DEFAULT_TILT_DEG).toBe(38); // the hand-off from Explore starts 14 m behind at 38 deg
+    expect(WALK_DEFAULT_DIST_M).toBe(14);
     const iso = new FollowCamera(new THREE.PerspectiveCamera(), 'iso');
     expect(iso.pitch).toBe(ISO_PITCH_DEG);
     expect(iso.camera.fov).toBe(28);
@@ -25,6 +26,7 @@ describe('chase camera (Walk, Drive, Sail, Fly)', () => {
   it('looks down at the pitch from the set distance', () => {
     const cam = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 600);
     const f = new FollowCamera(cam, 'follow');
+    f.pitch = WALK_DEFAULT_TILT_DEG; f.dist = WALK_DEFAULT_DIST_M;
     f.update(0, new THREE.Vector3(10, 0, 5), still());
     const fwd = cam.getWorldDirection(new THREE.Vector3());
     expect(Math.asin(-fwd.y) * 180 / Math.PI).toBeCloseTo(WALK_DEFAULT_TILT_DEG, 4);
@@ -64,7 +66,7 @@ describe('chase camera (Walk, Drive, Sail, Fly)', () => {
     g.yaw = yawOfHeading(90);
     g.update(0, new THREE.Vector3(), still());
     const fwd = cam.getWorldDirection(new THREE.Vector3());
-    expect(fwd.x).toBeGreaterThan(0.7); // heading 90 looks east
+    expect(fwd.x).toBeGreaterThan(0.69); // heading 90 looks east (at 46 deg down the horizontal part is cos 46)
   });
   it('trails a steady walk by the spring lag (0.4 s)', () => {
     const x = new THREE.Vector3(), v = new THREE.Vector3(), goal = new THREE.Vector3();
