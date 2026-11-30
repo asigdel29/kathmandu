@@ -26,10 +26,11 @@ import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } fro
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { DrawGate } from './render/drawGate.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
-import { countCards, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
+import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
 import { loadManifest } from './world/manifest.ts';
 import { PropsRenderer } from './world/PropsRenderer.ts';
+import { StreetLife } from './paper/life.ts';
 import { StreetLights } from './world/StreetLights.ts';
 import { TileLoader, createSurfaceMaterials } from './world/TileLoader.ts';
 import { TileStreamer } from './world/TileStreamer.ts';
@@ -94,6 +95,7 @@ async function main(): Promise<void> {
   if (new URLSearchParams(location.search).has('capture')) document.body.classList.add('capture');
   // The paper test card (the material check) is a QA page, not the game: its code loads only for `?test`.
   if (config.test) { const { runTestCard } = await import('./paper/testScene.ts'); await runTestCard(config); return; }
+  if (config.props) { const { runPropsSheet } = await import('./paper/propsSheet.ts'); await runPropsSheet(config); return; }
   const T0 = performance.now();
   // The last session's position, time and vehicle, except where the URL names them explicitly.
   const storage = saveStorage();
@@ -133,7 +135,7 @@ async function main(): Promise<void> {
   look.setWeather(weather.look(startNow));
   updateGlow();
   const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials, look.buildings));
-  const props = new PropsRenderer(scene, look.materials);
+  const props = new PropsRenderer(scene, look.materials, camera);
   // Weather and festival paper: tissue rain, mist sails and the Tihar light strings on the old cores.
   const weatherPaper = new WeatherPaper(scene, look.materials, look.paper, camera);
   const strings = new TiharStrings(scene, look.paper);
@@ -216,6 +218,7 @@ async function main(): Promise<void> {
   const mapScreen = new MapScreen(document.body, manifest, heroesJson, (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); });
 
   await streamer.update(start, true);
+  props.restart(start); // the first tiles pop up around the start, nearest first
   // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
   await heroes.update(streamer.loaded());
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
@@ -275,6 +278,8 @@ async function main(): Promise<void> {
 
   // Pedestrians walk the same graph (road edges and foot-class edges), denser in `*-core` zones, and start at ped_spawn props.
   const terrainY = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; };
+  // The street's living things (pigeons, a dog, a cow, kites, moths, incense), all paper.
+  const life = new StreetLife(scene, camera, look.materials, props, graph, terrainY, look.lights.key);
   const peds = config.peds
     ? new Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, paper: look.paper })
     : undefined;
@@ -340,7 +345,7 @@ async function main(): Promise<void> {
   const startTime = clock.time;
   const focusPoint = () => (driving ? driving.group.position : player.position);
   const lensFocus = new THREE.Vector3();
-  window.__ktm = { follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air };
+  window.__ktm = { life, follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air };
   look.follow(follow.yaw, follow.look);
   streetLights.update(1, start, look.lamp); // lamps placed before the first render, so the lit programs compile in the warm-up
   look.materials.sweep(scene);
@@ -385,6 +390,7 @@ async function main(): Promise<void> {
   const camDir = new THREE.Vector3();
   let minimapAcc = MINIMAP_INTERVAL_S;
   let sweepAcc = 0;
+  let propsWarm = false;
 
   /**
    * Advance the game by frameDt seconds: fixed physics steps (or exactly `forced` of them), then everything else.
@@ -424,7 +430,7 @@ async function main(): Promise<void> {
       const focusPos = at ? at.group.position : player.position;
       if (traffic) {
         // Kinematic targets set here are reached by the colliders during the next frame's physics steps.
-        traffic.update(steps * STEP, focusPos);
+        traffic.update(steps * STEP, focusPos, [focusPos, ...life.obstacles()]);
       }
       if (peds) {
         syncPedSpawns();
@@ -466,6 +472,10 @@ async function main(): Promise<void> {
     weatherPaper.update(simTime, focus, (x, z) => { const y = groundY(x, z); return Number.isFinite(y) ? y : undefined; });
     updateGlow(); // lit panes (headlights, tail lamps, windows) follow the mood's glow
     look.follow(follow.yaw, follow.look);
+    props.shade.tint = look.post.o.shadowTint; props.shade.light.copy(PAGE_LIGHT.value); // the pools under poles and lamps: the world's shadow colour, away from the key
+    props.update(frameDt, focus);
+    life.update(frameDt, held ? held.at : focus, Math.min(1, look.lamp), focus);
+    if (!propsWarm) propsWarm = props.prewarm(3);
     streetLights.update(frameDt, focus, look.lamp);
     look.buildings.rise.advance(Math.min(riseDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
     air.update(frameDt, simTime, held ? held.at : focus); // aircraft, their tags and the airfield, on the same clock
@@ -549,6 +559,8 @@ async function main(): Promise<void> {
     follow.yaw = startYaw; follow.dist = DIORAMA_DIST_M; follow.snap();
     clock.setTime(startTime);
     input.steer = null;
+    props.restart(player.position);
+    life.restart(player.position);
     look.materials.sweep(scene);
     // every building lies flat again and the rise starts over from the clock's zero, nearest the start first
     look.buildings.rise.reset();
