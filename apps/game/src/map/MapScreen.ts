@@ -4,6 +4,7 @@ import type { NavGraph } from '../traffic/NavGraph.ts';
 import { cardSheet, cutPiece, fibreFringe, palette, pathOf, type Tone } from '../ui/mapPaper.ts';
 import { tornRect } from '../ui/paperEdge.ts';
 import { landmarkName } from '../ui/places.ts';
+import { Card, h } from '../ui/Cards.ts';
 import { edgeStyle, type EdgeStyle } from './edgeStyle.ts';
 import { drawDiamond, drawMarker, drawPlayer } from './Minimap.ts';
 import { mapToWorld, panView, worldToMap, zoomViewAt, type MapView, type XZ } from './projection.ts';
@@ -66,7 +67,15 @@ export class MapScreen {
   private batches = new Map<EdgeStyle, number[]>();
   private under?: { canvas: HTMLCanvasElement; tone: Tone; print: Path2D; w: number; h: number };
 
-  constructor(parent: HTMLElement, manifest: Manifest, heroes: readonly HeroInfo[], private onWaypoint: (p: XZ | undefined) => void) {
+  private pop?: Card;
+  /** The map point the "Drive here" card was opened for (the waypoint itself is cleared when it is reached). */
+  private popAt?: XZ;
+
+  /**
+   * `onDriveHere` is called with the map point when "Drive here" is pressed in the little card that opens beside a waypoint
+   * just set (it scales from the clicked point, 0.95 to 1); the map closes first and the Drive picker starts from there.
+   */
+  constructor(parent: HTMLElement, manifest: Manifest, heroes: readonly HeroInfo[], private onWaypoint: (p: XZ | undefined) => void, private onDriveHere?: (p: XZ) => void) {
     this.labels = resolveLabels(manifest, heroes);
     this.tiles = Object.entries(manifest.tiles).map(([id, t]) => ({ id: id as TileId, content: t.kind === 'content' }));
     this.el = document.createElement('div');
@@ -76,6 +85,13 @@ export class MapScreen {
     help.className = 'map-help tag';
     help.textContent = 'drag to pan · wheel to zoom · click to set waypoint · M to close';
     this.el.append(this.canvas, help);
+    if (onDriveHere) {
+      const go = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Drive here' }));
+      go.addEventListener('click', () => { const w = this.popAt; if (w) { this.hidePop(); this.close(); this.onDriveHere?.(w); } });
+      const hinge = h('div', { class: 'tag' }, go);
+      this.pop = new Card(h('div', { class: 'map-pop' }, hinge), hinge, 'top');
+      this.el.append(this.pop.outer);
+    }
     parent.appendChild(this.el);
     this.ctx = this.canvas.getContext('2d')!;
 
@@ -92,7 +108,7 @@ export class MapScreen {
       const d = this.drag;
       if (!d || d.id !== e.pointerId) return;
       this.drag = undefined;
-      if (d.moved < CLICK_SLOP_PX) this.click(e.offsetX * this.dpr, e.offsetY * this.dpr);
+      if (d.moved < CLICK_SLOP_PX) this.click(e.offsetX * this.dpr, e.offsetY * this.dpr, e.clientX, e.clientY);
     });
     c.addEventListener('pointercancel', () => { this.drag = undefined; });
     c.addEventListener('wheel', (e) => {
@@ -112,7 +128,7 @@ export class MapScreen {
     this.view = { ...this.view, cx: x, cz: z, pxPerM: MAP_DEFAULT_PX_PER_M * this.dpr };
   }
 
-  close(): void { this.open_ = false; this.el.style.display = 'none'; this.drag = undefined; }
+  close(): void { this.open_ = false; this.el.style.display = 'none'; this.drag = undefined; this.hidePop(); }
 
   /** Returns true when the map is now open. */
   toggle(x: number, z: number): boolean { if (this.open_) this.close(); else this.open(x, z); return this.open_; }
@@ -125,17 +141,32 @@ export class MapScreen {
     this.view = { ...this.view, width: w, height: h };
   }
 
-  private click(px: number, py: number): void {
+  private click(px: number, py: number, clientX = 0, clientY = 0): void {
     const m = MARGIN_PX * this.dpr;
     if (px < m || py < m || px > this.view.width - m || py > this.view.height - m) return; // the card's margin is not map
     if (this.waypoint) {
       const p = worldToMap(this.view, this.waypoint.x, this.waypoint.z);
-      if (Math.hypot(p.px - px, p.py - py) <= WAYPOINT_HIT_PX * this.dpr) { this.waypoint = undefined; this.onWaypoint(undefined); return; }
+      if (Math.hypot(p.px - px, p.py - py) <= WAYPOINT_HIT_PX * this.dpr) { this.waypoint = undefined; this.onWaypoint(undefined); this.hidePop(); return; }
     }
     const w = mapToWorld(this.view, px, py);
     this.waypoint = w;
     this.onWaypoint(w);
+    this.popAt = w;
+    this.showPop(clientX, clientY);
   }
+
+  /** The "Drive here" card opens beside the clicked point and scales from it (not from its centre). */
+  private showPop(x: number, y: number): void {
+    const pop = this.pop;
+    if (!pop) return;
+    const left = Math.min(Math.max(8, x + 12), window.innerWidth - 150), top = Math.min(Math.max(8, y + 12), window.innerHeight - 70);
+    const o = pop.outer;
+    o.style.left = `${left}px`; o.style.top = `${top}px`;
+    o.style.transformOrigin = `${x - left}px ${y - top}px`;
+    pop.set(true, 'pointer');
+  }
+
+  private hidePop(): void { this.pop?.set(false, 'pointer'); }
 
   /** The card and the torn edge of the print, rebuilt when the sheet is resized or the light changes. */
   private paper(tone: Tone) {
