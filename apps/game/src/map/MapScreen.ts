@@ -43,7 +43,13 @@ export class MapScreen {
   private waypoint?: XZ;
   private batches = new Map<EdgeStyle, number[]>();
 
-  constructor(parent: HTMLElement, manifest: Manifest, heroes: readonly HeroInfo[], private onWaypoint: (p: XZ | undefined) => void) {
+  private pop: HTMLDivElement;
+
+  /**
+   * `onDriveHere` is called with the map point when "Drive here" is pressed in the little popover that opens beside a
+   * waypoint just set: the Drive picker then starts from there (the map closes first).
+   */
+  constructor(parent: HTMLElement, manifest: Manifest, heroes: readonly HeroInfo[], private onWaypoint: (p: XZ | undefined) => void, private onDriveHere?: (p: XZ) => void) {
     this.landmarks = resolveLandmarks(manifest, heroes);
     this.tiles = Object.entries(manifest.tiles).map(([id, t]) => ({ id: id as TileId, content: t.kind === 'content' }));
     this.el = document.createElement('div');
@@ -52,7 +58,14 @@ export class MapScreen {
     const help = document.createElement('div');
     help.className = 'map-help';
     help.textContent = 'drag to pan · wheel to zoom · click to set waypoint · M to close';
-    this.el.append(this.canvas, help);
+    this.pop = document.createElement('div');
+    this.pop.className = 'paper-card popover map-pop';
+    this.pop.dataset.open = 'false';
+    const go = document.createElement('button');
+    go.type = 'button'; go.className = 'btn primary'; go.textContent = 'Drive here';
+    go.addEventListener('click', () => { const w = this.waypoint; if (w && this.onDriveHere) { this.hidePop(); this.close(); this.onDriveHere(w); } });
+    this.pop.append(go);
+    this.el.append(this.canvas, help, this.pop);
     parent.appendChild(this.el);
     this.ctx = this.canvas.getContext('2d')!;
 
@@ -69,7 +82,7 @@ export class MapScreen {
       const d = this.drag;
       if (!d || d.id !== e.pointerId) return;
       this.drag = undefined;
-      if (d.moved < CLICK_SLOP_PX) this.click(e.offsetX * this.dpr, e.offsetY * this.dpr);
+      if (d.moved < CLICK_SLOP_PX) this.click(e.offsetX * this.dpr, e.offsetY * this.dpr, e.clientX, e.clientY);
     });
     c.addEventListener('pointercancel', () => { this.drag = undefined; });
     c.addEventListener('wheel', (e) => {
@@ -89,7 +102,7 @@ export class MapScreen {
     this.view = { ...this.view, cx: x, cz: z, pxPerM: MAP_DEFAULT_PX_PER_M * this.dpr };
   }
 
-  close(): void { this.open_ = false; this.el.style.display = 'none'; this.drag = undefined; }
+  close(): void { this.open_ = false; this.el.style.display = 'none'; this.drag = undefined; this.hidePop(); }
 
   /** Returns true when the map is now open. */
   toggle(x: number, z: number): boolean { if (this.open_) this.close(); else this.open(x, z); return this.open_; }
@@ -101,15 +114,26 @@ export class MapScreen {
     this.view = { ...this.view, width: w, height: h };
   }
 
-  private click(px: number, py: number): void {
+  private click(px: number, py: number, clientX = 0, clientY = 0): void {
     if (this.waypoint) {
       const p = worldToMap(this.view, this.waypoint.x, this.waypoint.z);
-      if (Math.hypot(p.px - px, p.py - py) <= WAYPOINT_HIT_PX * this.dpr) { this.waypoint = undefined; this.onWaypoint(undefined); return; }
+      if (Math.hypot(p.px - px, p.py - py) <= WAYPOINT_HIT_PX * this.dpr) { this.waypoint = undefined; this.onWaypoint(undefined); this.hidePop(); return; }
     }
     const w = mapToWorld(this.view, px, py);
     this.waypoint = w;
     this.onWaypoint(w);
+    if (this.onDriveHere) this.showPop(clientX, clientY);
   }
+
+  /** The popover opens at the clicked point and scales from it (not from its centre). */
+  private showPop(x: number, y: number): void {
+    const left = Math.min(Math.max(8, x + 10), window.innerWidth - 130), top = Math.min(Math.max(8, y + 10), window.innerHeight - 60);
+    this.pop.style.left = `${left}px`; this.pop.style.top = `${top}px`;
+    this.pop.style.transformOrigin = `${x - left}px ${y - top}px`;
+    this.pop.dataset.open = 'true';
+  }
+
+  private hidePop(): void { this.pop.dataset.open = 'false'; }
 
   draw(s: MapScreenState): void {
     if (!this.open_) return;

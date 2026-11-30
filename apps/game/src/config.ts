@@ -1,5 +1,7 @@
 import type { TileId } from '@ktm/geo';
 import { VehicleType } from '@ktm/schema';
+import type { ActivityId } from './activities/types.ts';
+import { slowmoFromSearch } from './ui/motion.ts';
 import { parseMood, type MoodName } from './paper/moods.ts';
 
 /** `follow` is the diorama camera (default), `iso` the same camera at pitch 54; `street` is a debug flag only. */
@@ -8,6 +10,10 @@ export interface Config {
   worldBase: string; tile: TileId; spawn?: { x: number; z: number }; view: View; timeOfDay: number; freeze: boolean;
   /** Start already driving a vehicle of this type. */
   vehicle?: VehicleType;
+  /** `?activity=taxi|bus|momo|ride|free`: start the Drive activity at ready (with `?vehicle=` or the one it prefers). */
+  activity?: ActivityId;
+  /** `?slowmo=5`: every interface transition takes 5 times as long (the review captures). */
+  slowmo: number;
   /** Hold the throttle for a few seconds from ready (scripted checks). */
   autodrive: boolean;
   /** Start facing this hero landmark (manifest slug). */
@@ -42,6 +48,8 @@ export function readConfig(search: string, worldBase: string): Config {
     timeOfDay: Number(hh) + Number(mm) / 60,
     freeze: q.get('freeze') === '1',
     vehicle: vehicle.success ? vehicle.data : undefined,
+    activity: (['free', 'bus', 'taxi', 'momo', 'ride'] as const).find((a) => a === q.get('activity')),
+    slowmo: slowmoFromSearch(search),
     autodrive: q.get('autodrive') === '1',
     hero: hero && /^[a-z0-9-]+$/.test(hero) ? hero : undefined,
     traffic: q.get('traffic') !== '0',
