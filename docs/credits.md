@@ -4,10 +4,12 @@ Every asset that ships with the game is listed here with its source, author and 
 Only CC0 sources (Poly Haven, Kenney, Quaternius, ambientCG) or CC-BY assets credited here are allowed. Code
 vendored under an MIT licence is listed with its notice.
 
-## Paper kit (`apps/game/src/paper/lib/*`, `apps/game/src/paper/lights.json`)
+## Paper kit (`apps/game/src/paper/lib/*`, `apps/game/src/paper/lights.json`, `tools/look/kit/*`)
 
 The paper look's plumbing (paper textures and material, printed cards, hinges and springs, the light rig, the
 lens, sound and life helpers) is vendored unchanged from the papercraft kit by Shikhar, under the MIT licence.
+The look gate's capture and measure scripts (`tools/look/kit/capture.py`, `tools/look/kit/measure.py`) are vendored
+from the same kit, unchanged, under the same notice.
 Everything the camera sees (outlines, prints, palette, moods) is designed in `apps/game/src/paper/` for this
 project against `docs/paper-spec.md`.
 
