@@ -1,0 +1,200 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a1000086526": {
+      "remove": true
+    },
+    "a413913704": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Our Lady of Assumption Cathedral"
+    },
+    "a1000092492": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "साई बाबा मन्दिर"
+    },
+    "a743387306": {
+      "style": "temple_brick",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a653744242": {
+      "style": "institutional",
+      "levels": 3,
+      "name": "Atmalok Ashram"
+    },
+    "a1149660272": {
+      "style": "temple_brick",
+      "levels": 3,
+      "roof": "flat",
+      "name": "तिबेटियन गुम्बा"
+    },
+    "a668894422": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a441125800": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a1000085438": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a1851616410": {
+      "style": "institutional",
+      "levels": 5,
+      "name": "Alka Hospital"
+    },
+    "a443279698": {
+      "style": "institutional",
+      "levels": 5,
+      "name": "Rhythm Neuropsychiatry Hospital & Research Center"
+    },
+    "a421438928": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a443262018": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a443262020": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a443278566": {
+      "style": "institutional",
+      "levels": 5
+    },
+    "a445433024": {
+      "style": "institutional",
+      "levels": 7
+    },
+    "a445433032": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a445433036": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a445433040": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a445433042": {
+      "style": "institutional",
+      "levels": 5
+    },
+    "a445433044": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "pitched"
+    },
+    "a445433056": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a452673562": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a452673564": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a452673566": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a452673568": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a452673574": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a453218594": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "pitched"
+    },
+    "a453218596": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a453218598": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a453218600": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a458264614": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "pitched"
+    },
+    "a458291582": {
+      "style": "institutional",
+      "levels": 4,
+      "name": "Mamta Rani Vidyalaya"
+    },
+    "a1000116754": {
+      "style": "institutional",
+      "levels": 5
+    },
+    "a1001706772": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a1001706774": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a489945990": {
+      "style": "commercial_glass",
+      "levels": 5
+    },
+    "a490434974": {
+      "style": "commercial_glass",
+      "levels": 5
+    },
+    "a683465518": {
+      "style": "commercial_glass",
+      "levels": 4
+    },
+    "a739077120": {
+      "style": "commercial_glass",
+      "levels": 3
+    },
+    "a490435366": {
+      "style": "commercial_glass",
+      "levels": 3
+    },
+    "a490435776": {
+      "style": "institutional",
+      "levels": 3,
+      "name": "Ncell Pvt. Ltd-Technical Building"
+    },
+    "a997004806": {
+      "levels": 1
+    }
+  }
+}
