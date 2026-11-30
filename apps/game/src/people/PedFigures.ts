@@ -1,23 +1,18 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { pedWalkScale, WALK_CLIP, WALK_CLIP_FEMALE, type GaitClip } from '../player/locomotion.ts';
+import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
+import { createPuppet, type Puppet, type PuppetKind } from '../paper/puppet.ts';
 
-/** Character models in public/models/characters: ped_0 man, ped_1 woman, ped_2 man, ped_3 schoolgirl. */
-export const FIGURE_VARIANTS = 4;
+/** The four paper people of the valley, by variant: a man in a kurta, a youth in jeans and a jacket, a schoolgirl, a woman in a sari. */
+export const FIGURE_KINDS: readonly PuppetKind[] = ['kurta', 'jeans', 'school', 'sari'];
+export const FIGURE_VARIANTS = FIGURE_KINDS.length;
 /** Figures in the pool when the caller does not say otherwise. */
 export const FIGURE_POOL_DEFAULT = 40;
 /** A person keeps their figure until they are this much farther than the boundary distance, m. */
 export const FIGURE_HYSTERESIS_M = 5;
 /** Below this speed (m/s) a walking person is shown standing. */
 export const WALK_THRESHOLD_MPS = 0.15;
-/** Seconds to cross-fade between the walk and idle clips. */
-export const FADE_S = 0.2;
 
 export interface XZ { x: number; z: number }
-
-/** Clip set of a loaded model, the shape of a GLTF result. */
-export interface GltfLike { scene: THREE.Object3D; animations: THREE.AnimationClip[] }
 
 /** Where a person is and how they move; y is the ground height under their feet. */
 export interface FigurePose {
@@ -32,24 +27,14 @@ export interface FigurePose {
 
 export interface FigurePerson extends FigurePose { id: number }
 
-/** Model variant of a person: id % 4, so the same person always has the same look. */
+/** Look of a person: id % 4, so the same person always has the same look. */
 export function variantOf(id: number): number {
   return ((id % FIGURE_VARIANTS) + FIGURE_VARIANTS) % FIGURE_VARIANTS;
 }
 
-/** The odd variants (ped_1, ped_3) are women and use the shorter female stride. */
-export function walkClipOf(variant: number): GaitClip {
-  return variant % 2 === 1 ? WALK_CLIP_FEMALE : WALK_CLIP;
-}
-
-/** Playback scale of the walk clip for a person walking at `speed` m/s, so their feet stay planted. */
-export function walkScale(speed: number, variant: number): number {
-  return pedWalkScale(speed, walkClipOf(variant));
-}
-
 /**
  * Deterministic offset in [0, 1) for an id, from an integer hash. `channel` separates independent offsets for the same
- * person (channel 0 for the walk cycle, 1 for the idle cycle).
+ * person. The gait phase of a person starts at this offset of a stride cycle, so a crowd never marches in step.
  */
 export function phaseOf(id: number, channel = 0): number {
   let h = (Math.imul(id | 0, 0x9e3779b1) ^ Math.imul(channel + 1, 0x85ebca6b)) >>> 0;
@@ -81,129 +66,72 @@ function isMoving(pose: FigurePose): boolean {
   return !pose.stopped && Math.hypot(pose.vx, pose.vz) >= WALK_THRESHOLD_MPS;
 }
 
-function findClip(model: GltfLike, name: string): THREE.AnimationClip {
-  const clip = model.animations.find((c) => c.name === name);
-  if (!clip) throw new Error(`character model has no '${name}' clip`);
-  return clip;
-}
-
 /**
- * One animated person: a skinned clone of a character model with its own mixer, an idle and a walk action. The walk
- * action plays at the person's speed and cross-fades with idle when the person stops.
+ * One paper person: a puppet of printed cards on hinges. Its limbs swing with the distance the person really moved
+ * since the last update (never with time), starting at a random point of the stride, so a standing person stands still
+ * and a crowd never marches in step.
  */
 export class PedFigure {
   readonly root: THREE.Object3D;
-  readonly mixer: THREE.AnimationMixer;
-  private walk: THREE.AnimationAction;
-  private idle: THREE.AnimationAction;
-  private weight = 0;
+  readonly puppet: Puppet;
+  private lastX = 0; private lastZ = 0;
 
-  constructor(model: GltfLike, readonly variant: number) {
-    this.root = cloneSkinned(model.scene);
-    this.root.traverse((o: THREE.Object3D) => {
-      if (o instanceof THREE.SkinnedMesh) { o.frustumCulled = false; o.castShadow = true; }
-    });
-    this.mixer = new THREE.AnimationMixer(this.root);
-    this.walk = this.mixer.clipAction(findClip(model, 'walk'), this.root);
-    this.idle = this.mixer.clipAction(findClip(model, 'idle'), this.root);
-    this.walk.play();
-    this.idle.play();
+  constructor(paper: PaperTextures, readonly variant: number, seed = 0) {
+    this.puppet = createPuppet(FIGURE_KINDS[variantOf(variant)]!, paper, { seed });
+    this.root = this.puppet.group;
   }
 
-  /** 0 standing, 1 walking; moves towards the target over FADE_S. */
-  get walkWeight(): number { return this.weight; }
+  /** The gait phase a person starts at: a random point of the stride cycle from the id. */
+  get phase(): number { return this.puppet.phase; }
 
-  /** Give the figure to a person: their gait and idle cycles start at offsets derived from the id. */
+  /** Give the figure to a person: the gait starts at an offset derived from the id. */
   assign(id: number, pose: FigurePose): void {
-    this.walk.time = phaseOf(id, 0) * this.walk.getClip().duration;
-    this.idle.time = phaseOf(id, 1) * this.idle.getClip().duration;
-    this.weight = isMoving(pose) ? 1 : 0;
-    this.applyWeights();
+    this.puppet.phase = phaseOf(id, 0) * 2 * Math.PI;
+    this.lastX = pose.x; this.lastZ = pose.z;
+    this.puppet.step(0, 0, isMoving(pose) ? pose.speed : 0);
+    this.root.position.set(pose.x, pose.y, pose.z);
+    this.root.rotation.y = pose.yaw;
     this.root.visible = true;
   }
 
-  /** Advance the animation by dt seconds and place the figure at the pose. */
+  /** Swing the limbs by the ground the person covered since the last update, and place the figure at the pose. */
   update(dt: number, pose: FigurePose): void {
-    const step = Math.max(0, dt) / FADE_S;
-    const target = isMoving(pose) ? 1 : 0;
-    this.weight = target > this.weight ? Math.min(target, this.weight + step) : Math.max(target, this.weight - step);
-    this.applyWeights();
-    const scale = Number.isFinite(pose.speed) && pose.speed > 0 ? walkScale(pose.speed, this.variant) : 0;
-    this.walk.timeScale = scale;
-    this.idle.timeScale = 1;
-    this.mixer.update(Math.max(0, dt));
+    const moved = Math.hypot(pose.x - this.lastX, pose.z - this.lastZ);
+    this.lastX = pose.x; this.lastZ = pose.z;
+    const speed = isMoving(pose) && Number.isFinite(pose.speed) ? pose.speed : 0;
+    this.puppet.step(moved < 2 ? moved : 0, Math.max(0, dt), speed); // a jump of metres is a teleport, not a walk
     this.root.position.set(pose.x, pose.y, pose.z);
     this.root.rotation.y = pose.yaw;
   }
 
   hide(): void { this.root.visible = false; }
 
-  dispose(): void {
-    this.mixer.stopAllAction();
-    this.mixer.uncacheRoot(this.root);
-    this.root.removeFromParent();
-  }
-
-  private applyWeights(): void {
-    this.walk.setEffectiveWeight(this.weight);
-    this.idle.setEffectiveWeight(1 - this.weight);
-  }
-}
-
-/** Base URL of the public folder: Vite's BASE_URL when running in the app, '/' otherwise (tests). */
-export function figureBaseUrl(): string {
-  return import.meta.env?.BASE_URL ?? '/';
-}
-
-export function figureUrl(base: string, variant: number): string {
-  return `${base}models/characters/ped_${variant}.glb`;
+  dispose(): void { this.root.removeFromParent(); }
 }
 
 /**
- * Pool of animated figures for the people nearest the player. The four character models are loaded on first use,
- * asynchronously; people whose model is not loaded yet are drawn as capsules. A figure is held by its person while
- * they stay near (see pickFigures) and returns to the pool when they leave.
+ * Pool of paper people for the nearest of the crowd. Without paper (a test, a headless run) nobody gets a figure and
+ * every person stays a capsule. A figure is held by its person while they stay near (see pickFigures) and returns to
+ * the pool when they leave.
  */
 export class FigurePool {
-  private models: (GltfLike | undefined)[] = [];
   private free: PedFigure[][] = Array.from({ length: FIGURE_VARIANTS }, () => []);
   private assigned = new Map<number, PedFigure>();
-  private gltf = new GLTFLoader();
-  private started = false;
-  private warned = false;
   private disposed = false;
 
-  constructor(private scene: THREE.Object3D, readonly size: number, private base: string = figureBaseUrl()) {}
+  constructor(private scene: THREE.Object3D, readonly size: number, private paper?: PaperTextures) {}
 
   /** Whether a person currently has a figure (and so must not be drawn as a capsule). */
   has(id: number): boolean { return this.assigned.has(id); }
 
   get count(): number { return this.assigned.size; }
 
-  /** Start loading the four models. Each failed load logs one warning for the pool; the others still load. */
-  startLoading(): void {
-    if (this.started || this.size <= 0) return;
-    this.started = true;
-    for (let v = 0; v < FIGURE_VARIANTS; v++) {
-      const url = figureUrl(this.base, v);
-      this.gltf.loadAsync(url).then((g) => {
-        if (this.disposed) return;
-        this.models[v] = { scene: g.scene, animations: g.animations };
-      }, (e: unknown) => {
-        if (this.warned) return;
-        this.warned = true;
-        console.warn(`pedestrian figures unavailable (${url}): ${e instanceof Error ? e.message : String(e)}; using capsules`);
-      });
-    }
-  }
-
   /** Assign and release figures for the current people, then pose every figure. */
   update(dt: number, people: readonly FigurePerson[], player: XZ): void {
-    this.startLoading();
-    const ready = people.filter((a) => this.models[variantOf(a.id)] !== undefined);
-    const want = pickFigures(ready, player, this.size, new Set(this.assigned.keys()));
+    if (!this.paper || this.disposed) return;
+    const want = pickFigures(people, player, this.size, new Set(this.assigned.keys()));
     for (const id of [...this.assigned.keys()]) if (!want.has(id)) this.release(id);
-    for (const a of ready) if (want.has(a.id) && !this.assigned.has(a.id)) this.acquire(a);
+    for (const a of people) if (want.has(a.id) && !this.assigned.has(a.id)) this.acquire(a);
     for (const a of people) this.assigned.get(a.id)?.update(dt, a);
   }
 
@@ -212,19 +140,11 @@ export class FigurePool {
     for (const fig of [...this.assigned.values(), ...this.free.flat()]) fig.dispose();
     this.assigned.clear();
     for (const list of this.free) list.length = 0;
-    for (const m of this.models) {
-      m?.scene.traverse((o: THREE.Object3D) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
-    }
-    this.models = [];
   }
 
   private acquire(a: FigurePerson): void {
     const v = variantOf(a.id);
-    const model = this.models[v];
-    if (!model) return;
-    const fig = this.free[v]!.pop() ?? new PedFigure(model, v);
+    const fig = this.free[v]!.pop() ?? new PedFigure(this.paper!, v, a.id);
     if (!fig.root.parent) this.scene.add(fig.root);
     fig.assign(a.id, a);
     this.assigned.set(a.id, fig);
