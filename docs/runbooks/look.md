@@ -54,15 +54,22 @@ URL parameters the look reads: `t=HH:MM` (game clock; `P` pauses it), `mood=day|
 
 | Frame | `--page` query | Shots | Profile |
 |---|---|---|---|
-| Test card | `index.html` | `test` | `storybook` |
-| Hanuman Dhoka, x14_y17 | `index.html?tile=x14_y17&x=-6169&z=-463&t=12:00` | `overview midrise key` | `storybook` |
-| Thamel at night, x15_y18 | `index.html?tile=x15_y18&x=-5731&z=-1801&t=20:30` | `overview` | `night` |
-| Swayambhu at dusk, x12_y18 | `index.html?tile=x12_y18&x=-7822&z=-1606&t=16:45` | `overview` | `dusk` |
+| Test card | `index.html?t=12:00&weather=clear&date=2026-02-01&tihar=0` | `test` | `storybook` |
+| Hanuman Dhoka, x14_y17 | `index.html?tile=x14_y17&x=-6169&z=-463&t=12:00&weather=clear&date=2026-02-01&tihar=0` | `overview midrise key` | `storybook` |
+| Thamel at night, x15_y18 | `index.html?tile=x15_y18&x=-5731&z=-1801&t=20:30&weather=clear&date=2026-02-01&tihar=0` | `overview` | `night` |
+| Swayambhu at dusk, x12_y18 | `index.html?tile=x12_y18&x=-7822&z=-1606&t=16:45&weather=clear&date=2026-02-01&tihar=0` | `overview` | `dusk` |
+
+The query ends with `weather=clear&date=2026-02-01&tihar=0` on every gate frame: the clock defaults to Kathmandu's real time and
+the weather to the live feed, and a gate frame must not move with either (the date is the one where sunset falls at the
+authored 17:45, so the 16:45 frame is the dusk it is meant to be).
 
 The explicit `x`/`z` spawns put the hero on open ground with the subject in view; without them the start is the nav
 node nearest the tile centre.
 
 ## Measuring
+
+`bun run look` runs all of this for the spec's QA frames (and is the `ci / look` job); the review procedure is in
+`docs/runbooks/dot-review.md`. By hand, one frame:
 
 ```sh
 uv run --with numpy --with pillow python $PAPER_KIT/scripts/measure.py apps/game/frames/overview.png --profile storybook

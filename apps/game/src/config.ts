@@ -39,6 +39,15 @@ export interface Config {
   clearAir: boolean;
   /** `?tihar=1` shows the Tihar light strings out of season; `?tihar=0` hides them in it. */
   tihar?: boolean;
+  /** `?flights=<url>`: play a recorded aircraft response (a fixture) instead of the live feed. */
+  flights?: string;
+  /** `?exposure=2`: multiply the grade's exposure. A test flag: the look gate (tools/look) uses it to prove a blown-out frame fails. */
+  exposureScale?: number;
+}
+
+function parseExposureScale(v: string | null): number | undefined {
+  const n = v === null ? NaN : Number(v);
+  return Number.isFinite(n) && n > 0 && n <= 8 ? n : undefined;
 }
 
 export function readConfig(search: string, worldBase: string): Config {
@@ -69,5 +78,7 @@ export function readConfig(search: string, worldBase: string): Config {
     weather: parseWeatherMode(q.get('weather')),
     clearAir: q.get('clearair') === '1',
     tihar: q.get('tihar') === '1' ? true : q.get('tihar') === '0' ? false : undefined,
+    flights: q.get('flights') && /^[\w./-]+$/.test(q.get('flights')!) ? q.get('flights')! : undefined,
+    exposureScale: parseExposureScale(q.get('exposure')),
   };
 }

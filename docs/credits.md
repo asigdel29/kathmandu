@@ -4,10 +4,12 @@ Every asset that ships with the game is listed here with its source, author and 
 Only CC0 sources (Poly Haven, Kenney, Quaternius, ambientCG) or CC-BY assets credited here are allowed. Code
 vendored under an MIT licence is listed with its notice.
 
-## Paper kit (`apps/game/src/paper/lib/*`, `apps/game/src/paper/lights.json`)
+## Paper kit (`apps/game/src/paper/lib/*`, `apps/game/src/paper/lights.json`, `tools/look/kit/*`)
 
 The paper look's plumbing (paper textures and material, printed cards, hinges and springs, the light rig, the
 lens, sound and life helpers) is vendored unchanged from the papercraft kit by Shikhar, under the MIT licence.
+The look gate's capture and measure scripts (`tools/look/kit/capture.py`, `tools/look/kit/measure.py`) are vendored
+from the same kit, unchanged, under the same notice.
 Everything the camera sees (outlines, prints, palette, moods) is designed in `apps/game/src/paper/` for this
 project against `docs/paper-spec.md`.
 
@@ -129,3 +131,21 @@ The sun's position and the day's sunrise and sunset (`apps/game/src/world/sun.ts
 equations (equation of time, declination, hour angle), a published public formula set implemented here from the equations; no code
 or data file is taken from anywhere. The Tihar dates (`apps/game/src/weather/tihar.ts`) are Laxmi Puja per year from the published
 Nepali calendar, 2026 to 2032.
+
+## Live aircraft feeds (`apps/game/functions/api/flights.ts`, `apps/game/src/air/`)
+
+Aircraft positions are read at play time through the game's own `/api/flights` function, which asks one public
+ADS-B source after another and caches the answer for 10 s. Nothing is bundled; no key is used. Callsign routes come
+from the public route lookup named below, at most two requests in flight, cached in the player's browser session.
+
+| Source | Used for | Terms |
+|---|---|---|
+| adsb.lol (https://api.adsb.lol), community ADS-B network | first source: aircraft within 45 NM of Tribhuvan | open data (ODbL 1.0), no key |
+| adsb.fi open data (https://opendata.adsb.fi) | second source when the first does not answer | open data for non-commercial use, no key |
+| OpenSky Network (https://opensky-network.org) | last source (`states/all` with a bounding box) | research and non-commercial use, credit "The OpenSky Network, https://opensky-network.org" |
+| adsbdb (https://api.adsbdb.com) | callsign to route (from, to, airline name) | free public API, no key |
+
+Aerodrome geometry (runway 02/20, taxiways, aprons, terminals, tower, gates) is derived from OpenStreetMap
+(https://www.openstreetmap.org/copyright, ODbL 1.0, OpenStreetMap contributors) by `tools/tia/extract.ts` into
+`apps/game/src/air/tia.json`. The airline colours in `apps/game/src/air/livery.ts` are plain colours and printed names;
+no logo or trademark artwork ships.
