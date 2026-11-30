@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
-import { bytesBefore, compare, drawRate, isWorld, longTaskTotals, SETTLE_S, table, walkStats, type FrameSample, type LongTask, type Resource, type Result, type Window } from './summary.ts';
+import { bytesBefore, compare, drawRate, isWorld, longTaskTotals, median, SETTLE_S, table, walkStats, type FrameSample, type LongTask, type Resource, type Result, type Window } from './summary.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -230,11 +230,24 @@ try {
   const shotOut = opt('shot');
   if (shotOut) await shot(server.url, shotOut);
   else {
-    const r = await route(server.url);
+    const runs = Number(opt('runs') ?? 1);
+    const all: Result[] = [];
+    for (let i = 0; i < runs; i++) {
+      if (runs > 1) console.log(`\nrun ${i + 1} of ${runs}`);
+      let r: Result | undefined;
+      // A browser that dies mid-route (a closed window on a shared desktop) costs one retry, not the whole series.
+      for (let attempt = 0; attempt < 2 && !r; attempt++) {
+        try { r = await route(server.url); } catch (e) { console.warn(`run failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}${attempt === 0 ? '; trying again' : ''}`); }
+      }
+      if (!r) throw new Error('the route did not complete');
+      all.push(r);
+    }
+    const r = median(all);
     mkdirSync(outDir, { recursive: true });
     writeFileSync(join(outDir, `${label}.json`), `${JSON.stringify(r, null, 2)}\n`);
-    writeFileSync(join(outDir, `${label}.md`), `${table(r)}\n\n${r.gpu}, ${r.viewport} at DPR 1\n`);
-    console.log(`\n${table(r)}\n\n${r.gpu}, ${r.viewport} at DPR 1; saved to ${outDir}/${label}.{json,md}`);
+    const note = runs > 1 ? `median of ${runs} runs` : '1 run';
+    writeFileSync(join(outDir, `${label}.md`), `${table(r)}\n\n${r.gpu}, ${r.viewport} at DPR 1, ${note}\n`);
+    console.log(`\n${table(r)}\n\n${r.gpu}, ${r.viewport} at DPR 1, ${note}; saved to ${outDir}/${label}.{json,md}`);
   }
 } finally { server.stop(); }
 process.exit(0);

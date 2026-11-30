@@ -8,7 +8,7 @@ export interface Window { from: number; to: number }
 /** A frame counts as slow above this (30 fps). Frame callbacks arrive ~16.7 ms apart, so 33.4 skips timer jitter. */
 export const SLOW_FRAME_MS = 33.4;
 /** After a pause begins the picture may still settle (paper finishing a rise); the pause figure starts after this. */
-export const SETTLE_S = 3;
+export const SETTLE_S = 4;
 
 export interface WalkStats { seconds: number; frames: number; drawn: number; fps: number; worstMs: number; slow: number }
 
@@ -118,4 +118,15 @@ export function table(r: Result): string {
 export function compare(a: Result, b: Result): string {
   const ra = rows(a), rb = rows(b);
   return [line(['metric', a.label, b.label]), line(['---', '---', '---']), ...ra.map(([k, v], i) => line([k, v, rb[i]![1]]))].join('\n');
+}
+
+const middle = (xs: number[]): number => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n % 2 ? s[(n - 1) / 2]! : (s[n / 2 - 1]! + s[n / 2]!) / 2; };
+
+/** The median of every figure over several runs of the same route (one run is noisy on a busy machine). */
+export function median(runs: readonly Result[]): Result {
+  if (runs.length === 0) throw new Error('no runs');
+  const first = runs[0]!;
+  const out: Record<string, string | number> = { ...first };
+  for (const [k, v] of Object.entries(first)) if (typeof v === 'number') out[k] = middle(runs.map((r) => (r as unknown as Record<string, number>)[k]!));
+  return out as unknown as Result;
 }

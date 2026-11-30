@@ -26,11 +26,12 @@ task. It prints one table:
 | fps while walking | frames in which anything was drawn, per second, over the two walks |
 | worst frame, frames over 33 ms | longest gap between frame callbacks while walking, and how many gaps exceed 33 ms |
 | long tasks | main-thread tasks over 50 ms during the whole run (count and total) |
-| fps on the pause screen, after it settles | draw rate over the pause window, ignoring its first 3 s |
+| fps on the pause screen, after it settles | draw rate over the pause window, ignoring its first 4 s (the game keeps drawing for 3 s while paper finishes rising) |
 | JS heap at the end | used heap at the end of the route, and after two forced collections |
 
 ```sh
 bun run perf -- --label before                  # measure this checkout; keeps dist/perf/before.{json,md}
+bun run perf -- --label after --runs 3         # the median of three runs (one run is noisy on a busy machine)
 bun run perf -- --compare dist/perf/before.json dist/perf/after.json
 bun run perf -- --shot dist/perf/x14_y17.png    # a 1920x1080 frame of x14_y17 (restart(); step(3.2)), no route
 ```

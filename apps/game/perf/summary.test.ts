@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { bytesBefore, compare, drawRate, isWorld, longTaskTotals, type FrameSample, type Result, SLOW_FRAME_MS, table, walkStats } from './summary.ts';
+import { bytesBefore, compare, drawRate, isWorld, longTaskTotals, median, type FrameSample, type Result, SLOW_FRAME_MS, table, walkStats } from './summary.ts';
 
 /** Frame callbacks every `step` ms from `from` to `to`, drawing in each unless `draws(t)` says otherwise. */
 function frames(from: number, to: number, step = 16.7, draws: (t: number) => number = () => 5): FrameSample[] {
@@ -81,4 +81,14 @@ it('prints two runs side by side', () => {
   const t = compare(run('before'), b);
   expect(t.split('\n')[0]).toBe('| metric | before | after |');
   expect(t).toContain('| fps on the pause screen, after it settles | 15.0 | 0.0 |');
+});
+
+it('takes the median of every figure over several runs, the middle one of three and the mean of the middle two of four', () => {
+  const r = (fps: number, heap: number) => ({ ...run('x'), walkFps: fps, heapMb: heap });
+  const three = median([r(10, 300), r(50, 100), r(30, 200)]);
+  expect(three.walkFps).toBe(30);
+  expect(three.heapMb).toBe(200);
+  expect(three.label).toBe('x');
+  expect(median([r(10, 1), r(20, 1), r(30, 1), r(60, 1)]).walkFps).toBe(25);
+  expect(median([r(7, 1)]).walkFps).toBe(7);
 });
