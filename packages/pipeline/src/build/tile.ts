@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import Flatbush from 'flatbush';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, PIPELINE_VERSION, TILE_SIZE_M, hash01, heightAt, localToLonLat, lonLatToLocal, tileOrigin } from '@ktm/geo';
-import { BUILDING_GRADES, Hero, Nav, Overrides, PropsFile, TileMeta, gradeIndex, type BuildingGrade, type Prop } from '@ktm/schema';
+import { BUILDING_GRADES, Hero, Nav, Overrides, PropsFile, SignageInput, TileMeta, gradeIndex, type BuildingGrade, type BusStop, type LabelsFile, type Prop, type ShopBoard } from '@ktm/schema';
 import { assignGrade, parseHeight, parseLevels } from '../buildings/merge.ts';
 import { resamplePolyline } from '../geom/resample.ts';
 import { MeshBuilder } from '../gltf/mesh.ts';
@@ -16,6 +16,8 @@ import { capProps } from './budget.ts';
 import { ROAD_LIFT, ROAD_SAMPLE_M, NAV_FOOT_CLASSES, navNodeId, ribbon, roadSpec, sampleRoad, type RoadSpec } from './roads.ts';
 import { LANDCOVER, terrainMesh, type GreenArea } from './terrain.ts';
 import { waterMesh } from './water.ts';
+import { placeBoardsWithStats, type BoardStats, type FacadeBuilding } from '../signage/boards.ts';
+import { SegmentIndex, labelsFile, placeLabels, placeStops, roadLabelOf, type Seg } from '../signage/placement.ts';
 
 /** Same thresholds as osm/partition.ts. */
 const CONTENT_MIN_BUILDINGS = 5;
@@ -27,6 +29,8 @@ const SHOP_ROADS = new Set(['trunk', 'primary', 'secondary', 'tertiary']);
 
 export interface BuildOptions {
   featuresDir?: string; terrainDir?: string; worldDir?: string; outDir?: string;
+  /** Where `data/signage/<id>.json` (shop names, bus stops, places) lives; an absent file means no printed signage. */
+  signageDir?: string;
   /** Suppress the per-artifact report. */
   quiet?: boolean;
 }
@@ -114,6 +118,9 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const propsExtraText = readText(`${worldDir}/tiles/${id}/props.extra.json`, '{"props":[]}');
   const propsExtra = PropsFile.parse(JSON.parse(propsExtraText));
   const heroes = heroFootprints(worldDir, origin);
+  const signagePath = `${opts.signageDir ?? PATHS.signage}/${id}.json`;
+  const signageText = readText(signagePath, '');
+  const signage = signageText ? SignageInput.parse(JSON.parse(signageText)) : undefined;
   const features: Feature[] = new TextDecoder().decode(featuresBytes).split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as Feature);
   const roads = features.filter((f) => f.kind === 'road' && f.geometry.type === 'LineString');
   const roadList: { f: Feature; pts: XZ[]; spec: RoadSpec; sampled: XZ[] }[] = [];
@@ -140,6 +147,7 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const hasher = createHash('sha256');
   hasher.update(String(PIPELINE_VERSION)); hasher.update(featuresBytes); hasher.update(terrainBytes);
   hasher.update(overridesText); hasher.update(propsExtraText); hasher.update(JSON.stringify(heroes));
+  if (signageText) hasher.update(signageText);
   const inputsHash = hasher.digest('hex');
 
   // 3. zone
@@ -216,6 +224,7 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   // 7. buildings
   const walls = new MeshBuilder(), roofs = new MeshBuilder();
   const generated: Prop[] = [];
+  const facades: FacadeBuilding[] = [];
   let buildingCount = 0;
   const gradeCounts: Partial<Record<BuildingGrade, number>> = {};
   for (const f of features) {
@@ -242,6 +251,7 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     // Water tanks, rebar and the other roof clutter stand on flat roofs only.
     if (roof === 'flat') generated.push(...roofProps(openRing(outer), by + height, style, f.id, hash01));
     generated.push(...facadeProps(openRing(outer), by + 0.3, height, f.id, nearestShopRoad, hash01));
+    if (signage?.shops.length) facades.push({ id: f.id, ring: openRing(outer), baseY: by + 0.3, height });
     buildingCount++;
   }
 
@@ -302,6 +312,37 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   for (const f of features) if (f.kind === 'water') waterMesh(polys(f.geometry), (x, z) => heightAt(hm, x, z), water);
   const waterData = water.finish();
 
+  // 10b. printed words: shop boards on the facades (they replace the blank signs beside them), bus stops, place tags and road names
+  let shopsFile: { boards: ShopBoard[] } | undefined;
+  let shopStats: BoardStats | undefined;
+  let stopsFile: { stops: BusStop[] } | undefined;
+  let labels: LabelsFile | undefined;
+  if (signage || roadList.length) {
+    const roadSegs: Seg[] = [], driveSegs: Seg[] = [];
+    for (const { pts, spec } of roadList) {
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const s: Seg = [pts[i]![0], pts[i]![1], pts[i + 1]![0], pts[i + 1]![1]];
+        roadSegs.push(s); if (spec.vehicle) driveSegs.push(s);
+      }
+    }
+    if (signage) {
+      const anyRoad = new SegmentIndex(roadSegs);
+      const { boards, stats: boardStats } = placeBoardsWithStats(signage.shops, facades, (x, z) => { const r = anyRoad.nearest(x, z, 20); return r ? [r.x, r.z] : undefined; }, hash01);
+      shopStats = boardStats;
+      if (boards.length) {
+        shopsFile = { boards };
+        // a board takes the place of the blank signs on its stretch of wall
+        const kept = generated.filter((p) => p.type !== 'sign' || !boards.some((b) => Math.hypot(p.x - b.x, p.z - b.z) < b.w / 2 + 1.1));
+        generated.length = 0; generated.push(...kept);
+      }
+      const stops = placeStops(signage.stops, new SegmentIndex(driveSegs), yAt, inBuilding);
+      if (stops.length) stopsFile = { stops };
+      labels = labelsFile(placeLabels(signage.places), []);
+    }
+    const roadLabels = roadList.flatMap(({ f, pts }) => { const l = roadLabelOf(f.id, String(f.properties.highway), f.properties, pts); return l ? [l] : []; });
+    if (roadLabels.length) labels = { places: labels?.places ?? [], roads: roadLabels };
+  }
+
   // 11. props and nav. Generated props are kept only inside the tile's half-open square so a
   // roadside light near a seam belongs to exactly one tile. Props inside a hero footprint are
   // dropped, like the buildings there; curated props.extra.json entries are kept as written.
@@ -312,6 +353,10 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const nav = Nav.parse({ nodes: [...nodes.values()], edges });
   writeFileSync(`${dir}/props.json`, JSON.stringify(propsFile));
   writeFileSync(`${dir}/nav.json`, JSON.stringify(nav));
+  // Printed words are optional artifacts: written when there is something to print, removed otherwise (a rebuild never leaves a stale file).
+  for (const [file, data] of [['shops.json', shopsFile], ['stops.json', stopsFile], ['labels.json', labels]] as const) {
+    if (data) writeFileSync(`${dir}/${file}`, JSON.stringify(data)); else rmSync(`${dir}/${file}`, { force: true });
+  }
 
   // 12. meshes, heightmap, meta
   const buildings = await writeGlb(`${dir}/buildings.glb`, [
@@ -334,11 +379,17 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     'props.json': size('props.json'), 'nav.json': size('nav.json'), 'height.f32': size('height.f32'),
   };
   if (waterOut.bytes) bytes['water.glb'] = waterOut.bytes;
+  if (shopsFile) bytes['shops.json'] = size('shops.json');
+  if (stopsFile) bytes['stops.json'] = size('stops.json');
+  if (labels) bytes['labels.json'] = size('labels.json');
   const meta = TileMeta.parse({
     id, version: 1,
     kind: buildingCount >= CONTENT_MIN_BUILDINGS || roadCount >= CONTENT_MIN_ROADS ? 'content' : 'terrain',
     origin, baseY, zone,
-    counts: { buildings: buildingCount, roadSegments: roadCount, props: propsFile.props.length, navNodes: nav.nodes.length, buildingsByGrade: gradeCounts },
+    counts: {
+      buildings: buildingCount, roadSegments: roadCount, props: propsFile.props.length, navNodes: nav.nodes.length, buildingsByGrade: gradeCounts,
+      ...(shopsFile ? { boards: shopsFile.boards.length } : {}), ...(stopsFile ? { stops: stopsFile.stops.length } : {}),
+    },
     triangles: { terrain: terrain.triangles, buildings: buildings.triangles, roads: roadsGlb.triangles, water: waterOut.triangles },
     bytes, inputsHash, builtAt: new Date().toISOString(),
   });
@@ -355,6 +406,7 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const byType: Record<string, number> = {};
   for (const p of propsFile.props) byType[p.type] = (byType[p.type] ?? 0) + 1;
   lines.push(`props by type: ${Object.entries(byType).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  lines.push(`printed words: ${shopsFile?.boards.length ?? 0} shop boards (of ${shopStats?.named ?? 0} named: ${shopStats?.noWall ?? 0} without a wall, ${shopStats?.frontage ?? 0} over the frontage rule), ${stopsFile?.stops.length ?? 0} bus stops, ${labels?.places.length ?? 0} place tags, ${labels?.roads.length ?? 0} road names`);
   const droppedTotal = Object.values(kept.dropped).reduce((a, b) => a + b, 0);
   if (droppedTotal) lines.push(`props over budget: dropped ${fmt(droppedTotal)} (${Object.entries(kept.dropped).map(([k, v]) => `${k} ${v}`).join(', ')})`);
   if (!opts.quiet) { for (const l of lines) console.log(l); console.log(`meta: ${dir}/meta.json`); }

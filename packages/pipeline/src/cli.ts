@@ -11,10 +11,11 @@ import * as scopeCheck from './commands/scope-check.ts';
 import * as prComment from './commands/pr-comment.ts';
 import * as heroTile from './commands/hero-tile.ts';
 import * as latlon from './commands/latlon.ts';
+import * as signage from './commands/signage.ts';
 
 const commands: Record<string, { run(args: string[]): Promise<void> }> = {
   ingest, partition, terrain, build, validate, shot, manifest, upload, 'fetch-inputs': fetchInputs,
-  'scope-check': scopeCheck, 'pr-comment': prComment, 'hero-tile': heroTile, latlon,
+  'scope-check': scopeCheck, 'pr-comment': prComment, 'hero-tile': heroTile, latlon, signage,
 };
 
 const [cmd = '', ...rest] = process.argv.slice(2);
