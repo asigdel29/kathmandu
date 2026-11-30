@@ -74,6 +74,17 @@ and the street's creatures are drawn procedurally in code as printed paper cards
 nothing to attribute. They are covered by the repository's MIT licence; the card kit they are built with is credited
 above.
 
+## Far range terrain (`packages/pipeline/src/range/`, `data/v1/range/`)
+
+The coarse terrain of the far range (the sky card and the Himalaya) and the names and heights of the peaks come from two open sources, built by `bun run pipeline range` into `data/v1/range/` (`docs/contracts.md` section 10). Only numbers are kept: heights on a grid, and for each peak its elevation and position.
+
+| Set | Link | Attribution | Licence | Used as |
+|---|---|---|---|---|
+| Terrain: Mapzen/AWS Terrain Tiles (terrarium) | https://registry.opendata.aws/terrain-tiles/ ; source data credits per https://github.com/tilezen/joerd/blob/master/docs/attribution.md | Mapzen, SRTM, NASA, USGS, ESA/GMTED and others, as listed in the attribution page | Open data on the AWS Open Data registry | heights for the two rings of the far range (zoom 9 and 8 tiles, sampled to 500 m and 1.5 km) |
+| OpenStreetMap | https://www.openstreetmap.org/copyright | OpenStreetMap contributors | ODbL 1.0 | `natural=peak` nodes: elevation (`ele`) and position of the named peaks |
+
+The peak names are written by the game, in English and Devanagari, from `packages/pipeline/src/range/peaks.ts`; the OpenStreetMap name tags are not used. OpenStreetMap data is ODbL; the peak heights are credited to OpenStreetMap contributors in the table above.
+
 ## Audio
 
 All sounds are released under the Creative Commons CC0 1.0 Universal public domain dedication (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; the authors are listed here anyway. The one recording left lives in `apps/game/public/audio/`, mono MP3 at 96 kbps, 44.1 kHz, taken from the public high-quality preview of its Freesound page.

@@ -16,12 +16,12 @@ describe('range rings', () => {
     expect((a.z0 - b.z0) % b.spacing).toBe(0);
     expect((edgeZ - b.z0) % b.spacing).toBe(0);
   });
-  it('reaches 120 km north and 60 km the other ways', () => {
+  it('reaches 120 km north, 60 km south and the far peaks east and west', () => {
     const b = RANGE_RINGS[1]!;
     expect(b.z0).toBe(-120_000);
     expect(b.z0 + (b.rows - 1) * b.spacing).toBe(60_000);
-    expect(b.x0).toBe(-60_000);
-    expect(b.x0 + (b.cols - 1) * b.spacing).toBe(60_000);
+    expect(b.x0).toBe(-90_000);
+    expect(b.x0 + (b.cols - 1) * b.spacing).toBe(105_000);
   });
 });
 

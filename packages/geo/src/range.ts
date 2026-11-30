@@ -5,7 +5,8 @@
  *
  * Two LOD rings of Int16 heights (metres above sea level, rows north to south, columns west to east):
  *   ring 0  500 m spacing, 39 km each way from the projection origin (157 x 157 samples)
- *   ring 1  1.5 km spacing, 60 km east and west, 60 km south, 120 km north (81 x 121 samples)
+ *   ring 1  1.5 km spacing, 90 km west, 105 km east, 60 km south, 120 km north (131 x 121 samples; the east and west reach the
+ *          far peaks the tags name: Manaslu 80 km west, Gauri Shankar 95 km east)
  * Ring 1 overlaps ring 0; the game leaves out the cells of ring 1 that ring 0 covers. The ring 0 edge falls on a ring 1
  * grid line, so the two meet without gaps.
  *
@@ -32,7 +33,7 @@ const ring = (spacing: number, west: number, east: number, north: number, south:
 /** The rings the pipeline samples and the game expects: the inner one fine, the outer one coarse, north-heavy for the Himalaya. */
 export const RANGE_RINGS: readonly RangeRingSpec[] = [
   ring(500, 39_000, 39_000, 39_000, 39_000),
-  ring(1_500, 60_000, 60_000, 120_000, 60_000),
+  ring(1_500, 90_000, 105_000, 120_000, 60_000),
 ];
 
 const HEADER_BYTES = 8;

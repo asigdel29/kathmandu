@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { parseTileId } from '@ktm/geo';
+import { parseTileId, RANGE_KEYS } from '@ktm/geo';
 import { TileMeta } from '@ktm/schema';
 import { PATHS } from '../paths.ts';
 
@@ -25,6 +25,29 @@ export function manifestUpload(distDir: string = PATHS.dist): UploadItem {
   const file = `${distDir}/manifest.json`;
   if (!existsSync(file)) throw new Error('no dist/manifest.json; run: bun run pipeline manifest');
   return { file, key: 'manifest.json', contentType: 'application/json', cacheControl: 'no-cache', skipIfExists: false };
+}
+
+const RANGE_CACHE = 'public, max-age=3600';
+
+/** Both files of the far range (`bun run pipeline range`): the height file and the named peaks. */
+export function rangeUploads(distDir: string = PATHS.dist): UploadItem[] {
+  if (!rangeBuilt(distDir)) throw new Error('no dist/range; run: bun run pipeline range');
+  const dir = `${distDir}/range`;
+  return [
+    { file: `${dir}/range.bin.gz`, key: RANGE_KEYS.heights, contentType: 'application/octet-stream', cacheControl: RANGE_CACHE, skipIfExists: false },
+    { file: `${dir}/peaks.json`, key: RANGE_KEYS.peaks, contentType: 'application/json', cacheControl: RANGE_CACHE, skipIfExists: false },
+  ];
+}
+
+function rangeBuilt(distDir: string): boolean {
+  return existsSync(`${distDir}/range/range.bin.gz`) && existsSync(`${distDir}/range/peaks.json`);
+}
+
+/** The manifest, with the far range when it was built: a world rebuild that skipped the range still publishes its manifest. */
+export function manifestUploads(distDir: string = PATHS.dist): UploadItem[] {
+  const items = [manifestUpload(distDir)];
+  if (rangeBuilt(distDir)) items.push(...rangeUploads(distDir));
+  return items;
 }
 
 /** Pipeline inputs for one tile, so CI and workers can build without the 1 GB OSM extract. */
@@ -104,7 +127,11 @@ function upload(items: UploadItem[]): void {
 
 export async function run(args: string[]): Promise<void> {
   const a = args[0];
-  if (a === '--manifest') return upload([manifestUpload()]);
+  if (a === '--manifest') return upload(manifestUploads());
+  if (a === '--range') {
+    if (args.length !== 1) throw new Error('usage: bun run pipeline upload --range');
+    return upload(rangeUploads());
+  }
   if (a === '--inputs') {
     const ids = args.slice(1);
     if (!ids.length) throw new Error('usage: bun run pipeline upload --inputs <tile> [<tile> ...]');
@@ -119,6 +146,6 @@ export async function run(args: string[]): Promise<void> {
     console.log(`${slug}: model ${model.sha256}, ${model.triangles} triangles recorded in hero.json`);
     return;
   }
-  if (!a || a.startsWith('--')) throw new Error('usage: bun run pipeline upload <tile> [<tile> ...] | --manifest | --inputs <tile> | --hero <slug>');
+  if (!a || a.startsWith('--')) throw new Error('usage: bun run pipeline upload <tile> [<tile> ...] | --manifest | --range | --inputs <tile> | --hero <slug>');
   return upload(args.flatMap((id) => tileUploads(id)));
 }
