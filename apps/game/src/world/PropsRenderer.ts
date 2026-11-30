@@ -99,6 +99,8 @@ export class PropsRenderer {
   private blobMaterial?: THREE.MeshBasicMaterial;
   private shaded = new Set<Inst>();
   private shadedFor = new THREE.Vector2(NaN, NaN);
+  /** Anything else that hangs from a tile's props (the Tihar strings) follows the tile in and out. */
+  hooks?: { add(tile: LoadedTile): void; remove(id: TileId): void };
 
   constructor(private scene: THREE.Scene, private mats: PaperMaterials, private lens?: THREE.Camera) {}
 
@@ -142,6 +144,7 @@ export class PropsRenderer {
     if (!tile.props || this.slots.has(tile.id)) return;
     this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props as Prop[]));
     this.refresh(true, true);
+    this.hooks?.add(tile);
   }
 
   /** Dress a set of props that belong to no tile (the props showcase page). */
@@ -295,7 +298,7 @@ export class PropsRenderer {
     }
   }
 
-  removeTile(id: TileId): void { this.remove(id, this.slots); }
+  removeTile(id: TileId): void { this.hooks?.remove(id); this.remove(id, this.slots); }
   removeSet(id: string): void { this.remove(id, this.extra); }
   private remove(id: string, from: Map<string, TileSlot>): void {
     this.lampsByTile.delete(id);

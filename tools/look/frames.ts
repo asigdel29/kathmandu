@@ -21,12 +21,15 @@ export interface FrameSpec {
 
 export const SIZE = '1920x1080';
 
-const HANUMAN = 'index.html?tile=x14_y17&x=-6169&z=-463&t=12:00';
-const THAMEL = 'index.html?tile=x15_y18&x=-5731&z=-1801&t=20:30';
-const SWAYAMBHU = 'index.html?tile=x12_y18&x=-7822&z=-1606&t=16:45';
+// The clock defaults to Kathmandu's real time and the weather to the live feed; a gate frame must move with neither,
+// so the weather, the date (the sun) and the Tihar strings are pinned.
+const PIN = 'weather=clear&date=2026-02-01&tihar=0';
+const HANUMAN = `index.html?tile=x14_y17&x=-6169&z=-463&t=12:00&${PIN}`;
+const THAMEL = `index.html?tile=x15_y18&x=-5731&z=-1801&t=20:30&${PIN}`;
+const SWAYAMBHU = `index.html?tile=x12_y18&x=-7822&z=-1606&t=16:45&${PIN}`;
 
 export const FRAMES: FrameSpec[] = [
-  { name: 'test-card', page: 'index.html', shot: 'test', profile: 'storybook', what: 'the paper test card under the day light' },
+  { name: 'test-card', page: `index.html?t=12:00&${PIN}`, shot: 'test', profile: 'storybook', what: 'the paper test card under the day light' },
   { name: 'hanuman-overview', page: HANUMAN, shot: 'overview', profile: 'storybook', what: 'Hanuman Dhoka (x14_y17), noon, settled' },
   { name: 'hanuman-midrise', page: HANUMAN, shot: 'midrise', profile: 'storybook', what: 'Hanuman Dhoka, mid-rise (0.8 s)' },
   { name: 'hanuman-key', page: HANUMAN, shot: 'key', profile: 'storybook', what: 'Hanuman Dhoka, key light alone (shadow shapes)', diagnostic: true },

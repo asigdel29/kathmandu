@@ -24,7 +24,7 @@ import { PaperMenus } from './ui/Menus.ts';
 import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
-import { Clock, nightAmount } from './world/Clock.ts';
+import { createClock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, runTestCard, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
 import { loadManifest } from './world/manifest.ts';
@@ -36,6 +36,13 @@ import { TileStreamer } from './world/TileStreamer.ts';
 import { NavGraph } from './traffic/NavGraph.ts';
 import { Traffic } from './traffic/Traffic.ts';
 import { Pedestrians, type PedCar } from './people/Pedestrians.ts';
+import { SkyCard } from './ui/SkyCard.ts';
+import { WeatherPaper } from './paper/weatherPaper.ts';
+import { TiharStrings } from './paper/tiharStrings.ts';
+import { WeatherPoller } from './weather/poller.ts';
+import { WeatherSystem } from './weather/system.ts';
+import { isTihar } from './weather/tihar.ts';
+import { WIND } from './weather/wind.ts';
 import { AirTraffic, type AirDebug } from './air/AirTraffic.ts';
 import { Layers, loadLayers } from './ui/Layers.ts';
 
@@ -61,6 +68,8 @@ const CAPSULE_LIFT_M = 1.2;
 const LOST_BELOW_Y = -500;
 const MINIMAP_INTERVAL_S = 1 / 15;
 const RESUME_LOOK_M = 20;
+/** The most the first frame waits for the live weather and air to answer, ms. */
+const LIVE_WAIT_MS = 2000;
 
 /** localStorage, or an inert stand-in where the browser denies access to it. */
 function saveStorage(): SaveStorage {
@@ -78,7 +87,7 @@ async function main(): Promise<void> {
   // The last session's position, time and vehicle, except where the URL names them explicitly.
   const storage = saveStorage();
   const resume = loadResume(storage, location.search);
-  const timeOfDay = resume.timeOfDay ?? config.timeOfDay;
+  const startNow = Date.now();
   const startVehicle = config.vehicle ?? resume.vehicle;
   const manifest = await loadManifest(config.worldBase);
   const tunings = VehicleTunings.parse(vehiclesJson);
@@ -92,11 +101,27 @@ async function main(): Promise<void> {
   addEventListener('resize', () => look.setSize(innerWidth, innerHeight));
 
   const physics = await Physics.create();
-  const clock = new Clock(timeOfDay, { frozen: config.freeze });
-  look.setTime(clock.time, config.mood);
+  const clock = createClock({ timeGiven: config.timeGiven, timeOfDay: config.timeOfDay, resumeTime: resume.timeOfDay, date: config.date, frozen: config.freeze, nowMs: startNow });
+  // Weather: the live feed (polled from the game loop, offline falls back to a default sky) or a chosen preset.
+  const weather = new WeatherSystem({
+    poller: new WeatherPoller((url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))),
+    mode: config.weather, clearAir: config.clearAir,
+  });
+  const sunNow = () => clock.sunTimes();
+  // The live sky is asked for before the first frame (a short wait at most), so the world opens in today's weather rather than changing under the player.
+  if (weather.mode === 'live') {
+    weather.poll(startNow);
+    for (let waited = 0; waited < LIVE_WAIT_MS && !weather.poller.settled; waited += 50) await new Promise((r) => setTimeout(r, 50));
+  }
+  look.setTime(clock.time, config.mood, sunNow());
+  look.setWeather(weather.look(startNow));
   updateGlow();
   const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials, look.buildings));
   const props = new PropsRenderer(scene, look.materials, camera);
+  // Weather and festival paper: tissue rain, mist sails and the Tihar light strings on the old cores.
+  const weatherPaper = new WeatherPaper(scene, look.materials, look.paper, camera);
+  const strings = new TiharStrings(scene, look.paper);
+  props.hooks = { add: (t) => strings.addTile(t), remove: (id) => strings.removeTile(id) };
   const streetLights = new StreetLights(scene, () => props.lamps());
   const streamer = new TileStreamer(scene, physics, props, loader, look.buildings);
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics });
@@ -126,15 +151,23 @@ async function main(): Promise<void> {
   const placeIndex = buildPlaceIndex(heroesJson as PlaceHero[], zonesJson.circles);
   let controlsSeen = resume.controlsSeen === true;
   let menus!: PaperMenus;
+  let sky!: SkyCard;
   const hud = new Hud(document.getElementById('hud')!, {
     onPause: () => { menus.markPointer(); clock.togglePause(); },
     onSound: () => { audio.toggleMute(); },
+    onSky: () => { menus.markPointer(); input.releasePointer(); sky.set(!sky.isOpen, 'pointer'); },
   });
   menus = new PaperMenus(document.getElementById('paper-ui')!, {
     onTogglePause: () => { clock.togglePause(); },
     onToggleSound: () => { audio.toggleMute(); },
     onAccept: (i) => { missions.accept(i); },
     onControlsSeen: () => { controlsSeen = true; rememberControlsSeen(storage, () => snapshot()); },
+  });
+  sky = new SkyCard(document.getElementById('paper-ui')!, {
+    onLiveClock: () => clock.goLive(Date.now()),
+    onPlayDay: () => clock.playDay(),
+    onWeather: (m) => weather.setMode(m),
+    onClearAir: (on) => weather.setClearAir(on),
   });
   const markers = new Markers(scene);
   // The minimap and full map show the same mission targets as the in-world markers.
@@ -284,7 +317,7 @@ async function main(): Promise<void> {
   const startTime = clock.time;
   const focusPoint = () => (driving ? driving.group.position : player.position);
   const lensFocus = new THREE.Vector3();
-  window.__ktm = { life, follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, air };
+  window.__ktm = { life, follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air };
   look.follow(follow.yaw, follow.look);
   streetLights.update(1, start, look.lamp); // lamps placed before the first render, so the lit programs compile in the warm-up
   look.materials.sweep(scene);
@@ -306,7 +339,7 @@ async function main(): Promise<void> {
   const snapshot = (): SaveData => {
     const car: Vehicle | null = driving;
     const p = car ? car.group.position : player.position;
-    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}) };
+    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}), ...(clock.mode === 'play' ? { playing: true } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
   // First load: the controls card rises once and stays until dismissed (Esc, Enter, the button or the first move key); the save remembers it.
@@ -390,7 +423,19 @@ async function main(): Promise<void> {
     if (input.pausePressed) clock.togglePause();
     clock.advance(frameDt);
     // Light over time: the spec's moods blended by the game clock (or held by ?mood=), the rig turned with the camera.
-    look.setTime(clock.time, config.mood);
+    // Kathmandu's real time follows the wall clock (not under the capture hook's fixed clock); the sun's day shifts the light's schedule.
+    if (auto) clock.syncLive(Date.now());
+    const wallNow = Date.now();
+    if (weather.mode === 'live') weather.poll(wallNow);
+    const wl = weather.look(wallNow);
+    look.setWeather(wl);
+    look.setTime(clock.time, config.mood, sunNow());
+    WIND.scale.value = wl.windScale;
+    WIND.time.value = simTime;
+    strings.setEnabled(config.tihar ?? isTihar(clock.date));
+    strings.update(simTime);
+    weatherPaper.setLook(wl);
+    weatherPaper.update(simTime, focus, (x, z) => { const y = groundY(x, z); return Number.isFinite(y) ? y : undefined; });
     updateGlow(); // lit panes (headlights, tail lamps, windows) follow the mood's glow
     look.follow(follow.yaw, follow.look);
     props.shade.tint = look.post.o.shadowTint; props.shade.light.copy(PAGE_LIGHT.value); // the pools under poles and lamps: the world's shadow colour, away from the key
@@ -416,10 +461,17 @@ async function main(): Promise<void> {
     const zone = inGrid(ti.i, ti.j) ? manifest.tiles[tileId(ti.i, ti.j)]?.zone : undefined;
     camera.getWorldDirection(camDir);
     audio.update({
-      t: simTime, position: focus, yaw: Math.atan2(camDir.x, camDir.z), zone, driving: car !== null, speedMs: speed, temples: temples.all, horn: input.hornPressed, night: nightAmount(clock.time),
+      t: simTime, position: focus, yaw: Math.atan2(camDir.x, camDir.z), zone, driving: car !== null, speedMs: speed, temples: temples.all, horn: input.hornPressed, night: nightAmount(clock.time, sunNow()),
       foot: { phase: player.puppet.phase, walking: player.isGrounded && player.puppet.gait > 0.35, onBuilt: heroes.surfaceAt(player.position.x, player.position.z) !== undefined },
     });
     debug.audio = audio.state; debug.temples = temples.all.length;
+    const source = weather.source(wallNow), atState = weather.state(wallNow);
+    hud.setSky({ sun: sunNow(), tempC: source === 'offline' ? undefined : atState.tempC, live: clock.mode === 'live' });
+    sky.sync({
+      clockMode: clock.mode, weatherMode: weather.mode, clearAir: weather.clearAir, tihar: strings.isOn,
+      status: source === 'offline' ? 'Offline: showing a default dusty sky.'
+        : `${source === 'live' ? 'Live' : weather.label(wallNow)} · ${Math.round(atState.tempC)}°C · PM2.5 ${Math.round(atState.pm25)} · AQI ${Math.round(atState.aqi)}`,
+    });
     hud.update(dt, focus, clock.time, clock.paused, car ? msToKmh(car.speedMs) : undefined, traffic?.count);
     if (input.mapPressed && mapScreen.toggle(focus.x, focus.z)) input.releasePointer();
     const yaw = car ? car.yaw : player.heading;
@@ -429,9 +481,9 @@ async function main(): Promise<void> {
     minimapAcc += frameDt;
     if (minimapAcc >= MINIMAP_INTERVAL_S) {
       minimapAcc = 0;
-      minimap.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: missionMarkers, waypoint: waypoint.target, tone: toneFor(clock.time) });
+      minimap.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: missionMarkers, waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
     }
-    if (mapScreen.isOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: missionMarkers, waypoint: waypoint.target, tone: toneFor(clock.time) });
+    if (mapScreen.isOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: missionMarkers, waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
     debug.mapOpen = mapScreen.isOpen;
     document.body.classList.toggle('map-open', mapScreen.isOpen);
     debug.waypoint = waypoint.target ?? null;
@@ -478,6 +530,8 @@ async function main(): Promise<void> {
     look.materials.sweep(scene);
     // every building lies flat again and the rise starts over from the clock's zero, nearest the start first
     look.buildings.rise.reset();
+    weatherPaper.rearm();
+    strings.rearm();
     air.restart();
     audio.record = true; // the hook drives the fixed clock: the sound engine logs what it decides, for the offline mix
     audio.restart({ x: startPos.x, z: startPos.z, yaw: startHeading });

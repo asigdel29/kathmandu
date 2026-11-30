@@ -203,3 +203,16 @@ body.map-open #hud, body.map-open #mission, body.map-open #minimap, body.map-ope
 body.map-open #waypoint { z-index: 11; left: calc(5vw + 22px); bottom: calc(5vh + 10px); }
 /* Capture frames (?capture): the lens frame only, no overlays. */
 body.capture #hud, body.capture #mission, body.capture #missions, body.capture #minimap, body.capture #waypoint, body.capture #paper-ui { display: none !important; }
+
+/* ---- clock tag extras and the sky card (clock and weather) ---- */
+.tag.clock .temp { font: 600 15px/1 var(--serif); font-variant-numeric: tabular-nums; padding-left: 9px; border-left: 1px solid rgb(59 42 31 / .35); }
+.tag.clock .mode { font: 700 9.5px/1 var(--serif); letter-spacing: .16em; text-transform: uppercase; color: var(--brick); }
+.stack.sky { width: min(430px, 90vw); }
+.stack.sky .line { margin-bottom: 10px; }
+.sky-label { font: 700 10.5px/1 var(--serif); letter-spacing: .18em; text-transform: uppercase; margin: 12px 0 6px; }
+.sky-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sky-grid.two { grid-template-columns: repeat(2, 1fr); }
+.sky-grid.one { grid-template-columns: 1fr; }
+.sky-grid .btn { justify-content: center; padding: 11px 8px; }
+.sky-grid .btn[aria-pressed='true'] { background: var(--paper), var(--marigold); box-shadow: var(--cutline), 1px 1px 1px rgb(var(--shadow) / .5); }
+.stack.sky .foot { margin-top: 14px; }
