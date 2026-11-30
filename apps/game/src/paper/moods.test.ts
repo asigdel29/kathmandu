@@ -91,3 +91,36 @@ describe('MOODS (spec LIGHT line)', () => {
     for (const m of Object.values(MOODS)) { expect(m.post.grain ?? 0).toBe(0); expect(m.post.chroma ?? 0).toBe(0); }
   });
 });
+
+describe('moodAt follows the sun through the year', () => {
+  const dec = { sunrise: 6 + 59 / 60, sunset: 17 + 17 / 60 };
+  const jun = { sunrise: 5 + 16 / 60, sunset: 18 + 57 / 60 };
+  it('is the authored schedule when no sun is given', () => {
+    for (let t = 0; t < 24; t += 0.25) expect(moodAt(t, undefined)).toEqual(moodAt(t));
+  });
+  it('shifts the evening earlier in December and later in June', () => {
+    expect(moodAt(12, dec)).toEqual({ a: 'day', b: 'day', k: 0 });
+    const sunsetDec = moodAt(dec.sunset, dec);
+    expect(sunsetDec.a).toBe('golden'); expect(sunsetDec.b).toBe('dusk');
+    expect(sunsetDec.k).toBeGreaterThan(0.1); expect(sunsetDec.k).toBeLessThan(0.7);
+    expect(moodAt(22, dec)).toEqual({ a: 'night', b: 'night', k: 0 });
+    // the same clock time is still full day in June, but already dusk-bound in December
+    expect(moodAt(16.9, jun)).toEqual({ a: 'day', b: 'day', k: 0 });
+    expect(moodAt(16.9, dec).a).toBe('golden');
+  });
+  it('lights the morning from sunrise', () => {
+    const rise = moodAt(dec.sunrise, dec);
+    expect(rise.a).toBe('dusk'); expect(rise.b).toBe('golden');
+    expect(moodAt(jun.sunrise - 2, jun)).toEqual({ a: 'night', b: 'night', k: 0 });
+  });
+  it('blends smoothly across 24 h (no jump in k over a minute: the 30 min window is the steepest) in both seasons', () => {
+    for (const sun of [dec, jun]) {
+      let prev = moodAt(0, sun);
+      for (let m = 1; m <= 24 * 60; m++) {
+        const cur = moodAt(m / 60, sun);
+        if (cur.a === prev.a && cur.b === prev.b) expect(Math.abs(cur.k - prev.k)).toBeLessThan(0.055);
+        prev = cur;
+      }
+    }
+  });
+});

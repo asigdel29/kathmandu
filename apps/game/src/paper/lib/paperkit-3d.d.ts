@@ -61,7 +61,7 @@ export class PaperPost {
   dispose(): void;
 }
 
-// Structure-type constructors used by the landmark kits (apps/game/src/paper/landmarks).
+// Structure-type constructors used by the landmark kits (apps/game/src/paper/landmarks) and the street pieces (paper/props).
 type Pt2 = [number, number];
 type PaintFn = (P: any) => void;
 export function crossCard(pts: Pt2[], opts?: Record<string, unknown>): THREE.Group;
@@ -73,3 +73,5 @@ export function prismFold(footprint: Pt2[], opts?: {
 }): THREE.Group;
 export function layeredCard(layers: { pts: Pt2[]; paint?: PaintFn; z?: number }[], opts?: Record<string, unknown>): THREE.Group;
 export function platform(opts?: Record<string, unknown>): THREE.Group;
+export function extrudedLayerStack(shape2d: Pt2[] | THREE.Shape, opts?: Record<string, unknown>): THREE.Group;
+export function fanCard(pts: Pt2[], opts?: Record<string, unknown>): THREE.Group;

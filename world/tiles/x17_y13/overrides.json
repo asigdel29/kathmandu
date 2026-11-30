@@ -1,0 +1,29 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a2183317270": { "remove": true },
+    "a461195774": { "remove": true },
+    "a1008321540": { "remove": true },
+    "a682315020": { "style": "temple_brick", "levels": 2, "roof": "pitched" },
+    "a682114460": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Saithu Ganesh Sthan" },
+    "a681417816": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Saraswati Temple Area" },
+    "a689942760": { "style": "temple_brick", "levels": 2, "roof": "pitched" },
+    "a423497650": { "style": "temple_brick", "levels": 2, "roof": "flat" },
+    "a657090840": { "roof": "pitched" },
+    "a660462218": { "roof": "pitched" },
+    "a689929692": { "roof": "pitched" },
+    "a689929694": { "roof": "pitched" },
+    "a1300909966": { "roof": "pitched" },
+    "a1300887364": { "roof": "pitched" },
+    "a446806266": { "roof": "flat" },
+    "a448196848": { "name": "Orchid Academy" },
+    "a660422580": { "name": "Bagmati Apartment" },
+    "a2022022882": { "levels": 3, "name": "Babukaji Newari Khaja Ghar" },
+    "a2127374666": { "levels": 3, "name": "Sarita Newari Khaja Ghar" },
+    "a2837635498": { "name": "Mokka Cafe" },
+    "a3106815598": { "name": "Chiyalahar Cafe" }
+  },
+  "roads": {},
+  "notes": "Sankhamul and Chyasal: dense three- and four-storey RCC blocks between the Bagmati corridor road and Chyasa Dwakha Marga, with a cluster of schools and colleges. Four temples mapped as buildings (Chamunda Devi, Saithu Ganesh Sthan, the Saraswati temple area and a small historic shrine) and the IBahi place of worship are styled as brick temples; the other temple points get shrine props. Three footprints with a road drawn straight through them (a 486 m2 block on an unnamed lane, two houses on Saptakhya Marga) are removed."
+}

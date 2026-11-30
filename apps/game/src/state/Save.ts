@@ -20,6 +20,8 @@ export interface SaveData {
   version: 1; x: number; y: number; z: number; heading: number; timeOfDay: number; vehicle: VehicleType | null; savedAt: number;
   /** The first-load controls card has been dismissed; it is not shown again (`reset=1` forgets it). */
   controlsSeen?: boolean;
+  /** The clock was in play mode (a played day or a `?t=` start): its time is restored. A live clock follows Kathmandu's real time and is not saved. */
+  playing?: boolean;
 }
 export interface SaveStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
 export interface Resume { position?: { x: number; y: number; z: number; heading: number }; timeOfDay?: number; vehicle?: VehicleType; controlsSeen?: boolean }
@@ -49,7 +51,7 @@ export function parseSave(raw: string | null): SaveData | null {
     vehicle = parsed.data;
   }
   const n = o as Record<(typeof NUMBER_FIELDS)[number], number>;
-  return { version: 1, x: n.x, y: n.y, z: n.z, heading: n.heading, timeOfDay: n.timeOfDay, vehicle, savedAt: n.savedAt, ...(o.controlsSeen === true ? { controlsSeen: true } : {}) };
+  return { version: 1, x: n.x, y: n.y, z: n.z, heading: n.heading, timeOfDay: n.timeOfDay, vehicle, savedAt: n.savedAt, ...(o.controlsSeen === true ? { controlsSeen: true } : {}), ...(o.playing === true ? { playing: true } : {}) };
 }
 
 /** Writes the entry; storage errors (quota, private mode) are swallowed. */
@@ -86,7 +88,7 @@ export function loadResume(storage: SaveStorage, search: string): Resume {
     out.position = { x: save.x, y: save.y, z: save.z, heading: save.heading };
     if (save.vehicle && !q.has('vehicle')) out.vehicle = save.vehicle;
   }
-  if (!q.has('t')) out.timeOfDay = save.timeOfDay;
+  if (!q.has('t') && save.playing) out.timeOfDay = save.timeOfDay;
   if (save.controlsSeen) out.controlsSeen = true;
   return out;
 }

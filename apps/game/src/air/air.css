@@ -1,0 +1,50 @@
+/*
+ * Live aircraft (src/air): the paper tags over the planes, the layers switch and the feed-health tag.
+ * Built on the paper UI's tokens (ui/paperUi.css): cream card with a quiet fibre, a thin dark cut edge with a pale
+ * lip on the lit side, a contact shadow and a wide cast shadow tinted by the light of the hour.
+ * Interface motion (docs/paper-spec.md): enter 140 ms ease-out, transform and opacity only, nothing repeats.
+ */
+#air-tags { position: fixed; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+.air-tag {
+  position: absolute; left: 0; top: 0; display: block; box-sizing: border-box; min-width: 104px; padding: 0 10px 7px;
+  background: var(--paper), var(--face); color: var(--ink); font: 600 12.5px/1.3 var(--serif);
+  border-radius: 3px 5px 4px 6px; white-space: nowrap; pointer-events: auto; cursor: pointer;
+  box-shadow: var(--lift-small); opacity: 0; transition: opacity calc(140ms * var(--slow)) var(--ease-out); will-change: transform;
+}
+.air-tag.on { opacity: 1; }
+.air-tag::after {
+  content: ""; position: absolute; left: 50%; bottom: -6px; width: 9px; height: 9px; margin-left: -5px; z-index: -1;
+  background: var(--face); transform: rotate(45deg); box-shadow: 1px 1px 0 0 rgb(59 42 31 / .85);
+}
+.air-tag .stripe { height: 5px; margin: 0 -10px 5px; border-radius: 3px 5px 0 0; box-shadow: inset 0 -1px 0 rgb(59 42 31 / .35); }
+.air-tag .head { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
+.air-tag .al { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
+.air-tag .cs { font-weight: 700; color: var(--brick); font-variant-numeric: tabular-nums; }
+.air-tag .route { margin-top: 1px; font-weight: 600; letter-spacing: .04em; }
+.air-tag .alt { color: var(--timber); font-style: italic; font-variant-numeric: tabular-nums; }
+.air-tag.followed { box-shadow: var(--lift-small), 0 0 0 2px var(--marigold); }
+
+/* the layers switch: a paper tag under the clock, and a small card of switches */
+#layers-btn {
+  position: fixed; right: 18px; top: 74px; z-index: 4; padding: 5px 12px; border: 0; cursor: pointer;
+  background: var(--paper), var(--face); color: var(--ink); border-radius: 3px 4px 3px 5px; box-shadow: var(--lift-small);
+  font: 700 10.5px/1.2 var(--serif); letter-spacing: .16em; text-transform: uppercase; transition: transform 120ms var(--ease-out);
+}
+#layers-btn:active { transform: scale(.97); }
+#layers-panel {
+  position: fixed; right: 18px; top: 106px; z-index: 4; min-width: 164px; padding: 10px 14px 12px; box-sizing: border-box;
+  background: var(--paper), var(--face); color: var(--ink); border-radius: 3px 5px 4px 6px; box-shadow: var(--lift);
+  font: 600 13px/1.5 var(--serif);
+}
+#layers-panel .title { font: 700 10.5px/1 var(--serif); letter-spacing: .16em; text-transform: uppercase; margin-bottom: 7px; color: var(--brick); }
+#layers-panel .row { display: flex; gap: 9px; align-items: center; cursor: pointer; }
+#layers-panel input { accent-color: var(--brick-lit); margin: 0; width: 15px; height: 15px; }
+
+.air-health {
+  position: fixed; right: 18px; bottom: 20px; z-index: 4; padding: 6px 12px; pointer-events: none;
+  background: var(--paper), var(--face); color: var(--brick); border-radius: 3px 5px 4px 6px; box-shadow: var(--lift-small);
+  font: 700 10.5px/1.2 var(--serif); letter-spacing: .12em; text-transform: uppercase; transform: rotate(.6deg);
+}
+@media (prefers-reduced-motion: reduce) { .air-tag, #layers-btn { transition: none; } #layers-btn:active { transform: none; } }
+body.map-open #layers-btn, body.map-open #layers-panel, body.map-open #air-tags, body.map-open .air-health { visibility: hidden; }
+body.capture #layers-btn, body.capture #layers-panel { display: none !important; }

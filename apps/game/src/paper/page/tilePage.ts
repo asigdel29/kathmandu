@@ -28,6 +28,8 @@ export interface PageInput {
   /** Loaded model files, in tile-local space (not yet added to the scene). */
   roads?: THREE.Object3D; water?: THREE.Object3D; buildings?: THREE.Object3D; nav?: Nav;
   paper: PaperTextures;
+  /** Tile-local metres (x, z) where the ground is flat by decree (an airfield): no contour hill is printed there. */
+  flat?: (x: number, z: number) => boolean;
 }
 
 export interface PageStats { maskMs: number; buildMs: number; hillLayers: number; roadTris: number; maskPx: number }
@@ -70,7 +72,9 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   const t0 = performance.now();
   const h = new Float32Array(N * N);
   for (let i = 0; i < N * N; i++) h[i] = inp.height[i]! - BASE_ELEVATION_M;
-  const relief = buildRelief(h, N, prominence(padHeights(inp.height, N, inp.neighbour), N), HEIGHT_STEP);
+  const psi = prominence(padHeights(inp.height, N, inp.neighbour), N);
+  if (inp.flat) for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (inp.flat(c * HEIGHT_STEP, r * HEIGHT_STEP)) psi[r * N + c] = 0;
+  const relief = buildRelief(h, N, psi, HEIGHT_STEP);
 
   // ---- the page mesh: the heightfield (lowered under a hill), the pipeline's triangles
   const pos = new Float32Array(N * N * 3), nor = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2);

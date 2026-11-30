@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { heightAt, inGrid, parseTileId, tileId, tileIndexAt, tileOrigin, TILE_SIZE_M, type TileId } from '@ktm/geo';
 import { armFold, armRise, type BuildingPaper } from '../paper/index.ts';
+import { tileGesture } from '../paper/buildings/gesture.ts';
 import type { Physics } from '../physics/Physics.ts';
 import type { PropsRenderer } from './PropsRenderer.ts';
 import { desiredTiles } from './rings.ts';
@@ -40,6 +41,8 @@ export class TileStreamer {
   private allP: Promise<void> = Promise.resolve();
   private focus = new THREE.Vector3();
   private level = 0;
+  /** Called as a tile of buildings starts to rise or fold (the sound engine's flaps); a gesture is one tile, not one building. */
+  onGesture?: (g: { key: string; up: boolean; x: number; z: number; size: number; delay: number }) => void;
 
   constructor(private scene: THREE.Scene, private physics: Physics, private props: PropsRenderer, private loader: TileLoader, private buildings?: BuildingPaper) {}
 
@@ -113,8 +116,17 @@ export class TileStreamer {
     if (!tile.built || !this.buildings) return;
     const o = tileOrigin(tile.id);
     const d = Math.hypot(o.x + TILE_SIZE_M / 2 - this.focus.x, o.z + TILE_SIZE_M / 2 - this.focus.z);
-    armRise(tile.built, this.focus.x, this.focus.z, this.now(), tileRiseBase(d));
+    const base = tileRiseBase(d);
+    armRise(tile.built, this.focus.x, this.focus.z, this.now(), base);
     this.buildings.active.add(tile.built);
+    this.announce(tile, true, base);
+  }
+
+  /** Tell the sound engine a tile has started to rise or fold: one gesture, at the building that moves first. */
+  private announce(tile: LoadedTile, up: boolean, delay: number): void {
+    if (!this.onGesture || !tile.built) return;
+    const g = tileGesture(tile.built, up);
+    if (g) this.onGesture({ key: `${tile.id}|${up ? 'up' : 'down'}`, up, delay, ...g });
   }
 
   private add(tile: LoadedTile): void {
@@ -131,7 +143,7 @@ export class TileStreamer {
     if (tile.lod === 0) { this.physics.removeTile(id); this.props.removeTile(id); }
     this.tiles.delete(id);
     // buildings fold flat the way they rose (farthest first); the tile leaves once the last one has landed
-    if (fold && tile.built && this.buildings) this.folding.push({ tile, endsAt: armFold(tile.built, this.now()) });
+    if (fold && tile.built && this.buildings) { this.folding.push({ tile, endsAt: armFold(tile.built, this.now()) }); this.announce(tile, false, 0); }
     else this.finish(tile);
   }
 
