@@ -3,8 +3,23 @@ import { gzipSync } from 'node:zlib';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, TILE_SIZE_M, inGrid, parseTileId, tileBounds, tileId, tileOrigin } from '@ktm/geo';
-import { Nav, PropsFile, TileMeta } from '@ktm/schema';
+import { Nav, Places, PropsFile, LabelsFile, ShopsFile, StopsFile, TileMeta, Transit, type ShopBoard } from '@ktm/schema';
 import { MAX_PROPS_PER_TILE } from '../build/props.ts';
+import { FRONTAGE_M } from '../signage/boards.ts';
+
+/** A tile draws at most this many printed shop boards (a text atlas holds them). */
+export const MAX_BOARDS_PER_TILE = 1_200;
+
+/** Pairs of boards facing the same way closer than the frontage rule allows ("id|id"). */
+export function closeBoards(boards: readonly ShopBoard[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < boards.length; i++) for (let j = i + 1; j < boards.length; j++) {
+    const a = boards[i]!, b = boards[j]!;
+    if (Math.hypot(a.x - b.x, a.z - b.z) >= FRONTAGE_M - 0.02) continue;
+    if (Math.sin(a.rotY) * Math.sin(b.rotY) + Math.cos(a.rotY) * Math.cos(b.rotY) > 0.5) out.push(`${a.id}|${b.id}`);
+  }
+  return out;
+}
 
 export interface ValidateResult { ok: boolean; errors: string[]; warnings: string[] }
 export interface ValidateOptions { neighborNav?: (id: string) => Nav | undefined }
@@ -56,6 +71,38 @@ export function seamErrors(id: string, nav: Nav, neighborNav: (id: string) => Na
     if (diff.length) errors.push(`seam ${id}|${nid}: ${diff.length} border node(s) not on both sides: ${diff.slice(0, MAX_LISTED).join(', ')}`);
   }
   return errors;
+}
+
+/** Margin outside the tile square a route piece or a place may sit (a road crossing the edge is cut on it), m. */
+const ACTIVITY_MARGIN_M = 2;
+
+/** `transit.json` and `places.json` are optional; when present they must parse and stay inside the tile. */
+export function checkActivityFiles(dir: string): { errors: string[] } {
+  const errors: string[] = [];
+  const inside = (x: number, z: number): boolean => x >= -ACTIVITY_MARGIN_M && x <= TILE_SIZE_M + ACTIVITY_MARGIN_M && z >= -ACTIVITY_MARGIN_M && z <= TILE_SIZE_M + ACTIVITY_MARGIN_M;
+  if (existsSync(`${dir}/transit.json`)) {
+    const r = Transit.safeParse(json(`${dir}/transit.json`));
+    if (!r.success) errors.push(`transit.json: ${issues(r.error)}`);
+    else {
+      const ids = new Set<string>();
+      for (const route of r.data.routes) {
+        if (ids.has(route.id)) errors.push(`transit.json: duplicate route ${route.id}`);
+        ids.add(route.id);
+        if (route.pieces.length === 0) errors.push(`transit.json: route ${route.id} has no line in this tile`);
+        const out = route.pieces.flat().filter(([x, z]) => !inside(x, z)).length;
+        if (out) errors.push(`transit.json: route ${route.id} has ${out} point(s) outside the tile`);
+      }
+    }
+  }
+  if (existsSync(`${dir}/places.json`)) {
+    const r = Places.safeParse(json(`${dir}/places.json`));
+    if (!r.success) errors.push(`places.json: ${issues(r.error)}`);
+    else {
+      const out = r.data.places.filter((p) => !inside(p.x, p.z));
+      if (out.length) errors.push(`places.json: ${out.length} place(s) outside the tile: ${out.slice(0, MAX_LISTED).map((p) => p.id).join(', ')}`);
+    }
+  }
+  return { errors };
 }
 
 async function primitiveCount(path: string): Promise<number> {
@@ -119,6 +166,32 @@ export async function validateTile(dir: string, opts: ValidateOptions = {}): Pro
   errors.push(...badProps.slice(0, MAX_LISTED));
   if (badProps.length > MAX_LISTED) errors.push(`props: ${badProps.length - MAX_LISTED} more out-of-bounds prop(s)`);
 
+  // printed words (optional files): schema, bounds, and the frontage rule for the boards
+  const shopsPath = `${dir}/shops.json`, stopsPath = `${dir}/stops.json`, labelsPath = `${dir}/labels.json`;
+  if (existsSync(shopsPath)) {
+    const r = ShopsFile.safeParse(json(shopsPath));
+    if (!r.success) errors.push(`shops.json: ${issues(r.error)}`);
+    else {
+      if (r.data.boards.length > MAX_BOARDS_PER_TILE) errors.push(`shops.json: ${r.data.boards.length} boards > ${MAX_BOARDS_PER_TILE}`);
+      const out = r.data.boards.filter((b) => b.x < -1 || b.x > TILE_SIZE_M + 1 || b.z < -1 || b.z > TILE_SIZE_M + 1);
+      if (out.length) errors.push(`shops.json: ${out.length} board(s) outside the tile: ${out.slice(0, MAX_LISTED).map((b) => b.id).join(', ')}`);
+      const near = closeBoards(r.data.boards);
+      if (near.length) errors.push(`shops.json: ${near.length} pair(s) of boards closer than ${FRONTAGE_M} m on one frontage: ${near.slice(0, MAX_LISTED).join(', ')}`);
+    }
+  }
+  if (existsSync(stopsPath)) {
+    const r = StopsFile.safeParse(json(stopsPath));
+    if (!r.success) errors.push(`stops.json: ${issues(r.error)}`);
+    else {
+      const out = r.data.stops.filter((s) => s.x < -1 || s.x > TILE_SIZE_M + 1 || s.z < -1 || s.z > TILE_SIZE_M + 1);
+      if (out.length) errors.push(`stops.json: ${out.length} stop(s) outside the tile: ${out.slice(0, MAX_LISTED).map((s) => s.id).join(', ')}`);
+    }
+  }
+  if (existsSync(labelsPath)) {
+    const r = LabelsFile.safeParse(json(labelsPath));
+    if (!r.success) errors.push(`labels.json: ${issues(r.error)}`);
+  }
+
   // nav
   const ids = new Set(nav.nodes.map((n) => n.id));
   const used = new Set<string>();
@@ -129,6 +202,10 @@ export async function validateTile(dir: string, opts: ValidateOptions = {}): Pro
   const outside = nav.nodes.filter((n) => n.x < -1 || n.x > TILE_SIZE_M + 1 || n.z < -1 || n.z > TILE_SIZE_M + 1);
   if (outside.length) errors.push(`nav: ${outside.length} node(s) outside tile: ${outside.slice(0, MAX_LISTED).map((n) => n.id).join(', ')}`);
   if (ids.size !== nav.nodes.length) errors.push(`nav: ${nav.nodes.length - ids.size} duplicate node id(s)`);
+
+  // activity data (optional artifacts, docs/contracts.md section 14)
+  const activity = checkActivityFiles(dir);
+  errors.push(...activity.errors);
 
   // seams
   if (opts.neighborNav) errors.push(...seamErrors(meta.id, nav, opts.neighborNav));

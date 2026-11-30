@@ -1,0 +1,14 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a412175932": { "levels": 2 },
+    "a1826679734": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Sarbeshwor Mahadev Temple" },
+    "a422444826": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Shiva Mandir" },
+    "a418977358": { "style": "temple_brick", "levels": 3, "name": "Polangchung Samaj Kalyan Paribar (gumba)" },
+    "a1830248434": { "style": "institutional", "levels": 2, "name": "Kathmandu Church" },
+    "a475305056": { "style": "institutional", "name": "Kids Heaven Kindergarten" },
+    "a1003936722": { "style": "institutional", "name": "John Academy" },
+    "a475315922": { "style": "commercial_glass", "levels": 3, "name": "Nagarik Bazaar" },
+    "a1101776540": { "style": "tin_shed", "levels": 2, "name": "Cold Store" }
+  }
+}

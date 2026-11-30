@@ -29,6 +29,23 @@ export function fallbackSpawns(start: XZ, lookAt: XZ, distance = FALLBACK_DISTAN
   });
 }
 
+/**
+ * Every type in one row across the view, `distance` m ahead of the start and facing the look-at, each `gap` m beyond the last
+ * vehicle's width: the roster line-up (`?garage=1`). The row is centred on the line from the start to the look-at.
+ */
+export function lineupSpawns(start: XZ, lookAt: XZ, types: readonly { type: VehicleType; width: number }[], distance = 14, gap = 1.6): Spawn[] {
+  const yaw = yawTowards(start, lookAt);
+  const fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const rx = fz, rz = -fx; // to the right of the heading
+  const total = types.reduce((s, t) => s + t.width + gap, -gap);
+  let at = -total / 2;
+  return types.map((t) => {
+    const off = at + t.width / 2;
+    at += t.width + gap;
+    return { type: t.type, x: start.x + fx * distance + rx * off, z: start.z + fz * distance + rz * off, yaw };
+  });
+}
+
 /** taxi_spawn props of the given tiles in world space, nearest first (at most `max`), types cycling tempo, taxi, motorbike. */
 export function propSpawns(tiles: readonly { origin: XZ; props: readonly Prop[] }[], near: XZ, max = 24): Spawn[] {
   const pts: { x: number; z: number; yaw: number; d: number }[] = [];

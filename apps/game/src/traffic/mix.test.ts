@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { VehicleType } from '@ktm/schema';
-import { MIN_ROAD_WIDTH_M, SPAWN_MIX, pickVehicleType, spinStep, steerAngle } from './mix.ts';
+import { MIN_ROAD_WIDTH_M, SPAWN_MIX, TWO_WHEELERS, pickVehicleType, spinStep, steerAngle } from './mix.ts';
 
 /** Deterministic uniform [0, 1) generator (mulberry32). */
 function rng(seed: number): () => number {
@@ -21,24 +21,29 @@ describe('spawn mix', () => {
     expect(new Set(SPAWN_MIX.map(([t]) => t))).toEqual(new Set(VehicleType.options));
   });
 
-  it('gives 30 % motorbikes, 25 % taxis, 15 % micros and 10 % each of tempos, trucks and buses on a main road', () => {
+  it('makes the scooters and motorbikes 40 % of the mix together, and gives every type its share on a main road', () => {
+    const w = (t: VehicleType) => SPAWN_MIX.find(([k]) => k === t)![1];
+    expect(TWO_WHEELERS.reduce((sum, t) => sum + w(t), 0)).toBeCloseTo(0.4, 10);
     const s = share(10);
-    expect(s.motorbike).toBeCloseTo(0.3, 1);
-    expect(s.taxi).toBeCloseTo(0.25, 1);
-    expect(s.micro).toBeCloseTo(0.15, 1);
-    expect(s.tempo).toBeCloseTo(0.1, 1);
-    expect(s.truck).toBeCloseTo(0.1, 1);
-    expect(s.bus).toBeCloseTo(0.1, 1);
+    expect(s.motorbike + s.scooter + s.delivery).toBeCloseTo(0.4, 1);
+    for (const [t, weight] of SPAWN_MIX) expect(s[t], t).toBeCloseTo(weight, 1);
   });
 
   it('keeps big vehicles off narrow streets and renormalises the rest', () => {
     const lane = share(4);
-    expect(lane.bus).toBe(0); expect(lane.truck).toBe(0); expect(lane.micro).toBe(0);
-    expect(lane.motorbike + lane.taxi + lane.tempo).toBeCloseTo(1, 10);
+    for (const t of ['bus', 'ebus', 'truck', 'micro', 'localbus', 'tractor'] as const) expect(lane[t], t).toBe(0);
+    expect(lane.motorbike + lane.scooter + lane.delivery + lane.taxi + lane.tempo + lane.rickshaw + lane.bolero + lane.police).toBeCloseTo(1, 10);
     expect(lane.motorbike).toBeGreaterThan(lane.taxi);
     const residential = share(6);
-    expect(residential.bus).toBe(0); expect(residential.truck).toBe(0);
-    expect(residential.micro).toBeGreaterThan(0);
+    expect(residential.bus).toBe(0); expect(residential.truck).toBe(0); expect(residential.ebus).toBe(0);
+    expect(residential.micro).toBeGreaterThan(0); expect(residential.localbus).toBeGreaterThan(0);
+  });
+
+  it('shows at least six vehicle kinds in a short run of draws on a main road', () => {
+    const r = rng(11);
+    const seen = new Set<VehicleType>();
+    for (let i = 0; i < 40; i++) seen.add(pickVehicleType(r(), 10));
+    expect(seen.size).toBeGreaterThanOrEqual(6);
   });
 
   it('always yields a type, whatever the width and the draw', () => {
