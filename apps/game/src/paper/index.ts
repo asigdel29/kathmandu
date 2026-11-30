@@ -10,7 +10,6 @@ export { glowingPaper, PANE_GLOW, PaperMaterials } from './materials.ts';
 export { buildPage, type PageInput, type PageStats, type TilePage } from './page/tilePage.ts';
 export { PAGE_LIGHT, PAGE_TIME } from './page/pageMaterial.ts';
 export { countCards, type PaperHook, type WalkResult } from './hook.ts';
-export { runTestCard } from './testScene.ts';
 export { cloneMaterial } from './lib/paperkit-3d.js';
 export { createPuppet, puppetClips, type Puppet, type PuppetKind } from './puppet.ts';
 export { updateGlow } from './glow.ts';

@@ -3,7 +3,8 @@ import { BASE_ELEVATION_M, inGrid, lonLatToLocal, TILE_SIZE_M, tileId, tileIndex
 import { VehicleTunings, type VehicleType } from '@ktm/schema';
 import vehiclesJson from '../../../world/vehicles.json';
 import heroesJson from '../../../world/heroes/heroes.json';
-import { GameAudio, TempleSources, type AudioState } from './audio/Audio.ts';
+import { LazyAudio } from './audio/lazy.ts';
+import type { AudioState } from './audio/Audio.ts';
 import { DIORAMA_DIST_M, DIORAMA_FOV_DEG, FollowCamera } from './camera/FollowCamera.ts';
 import { readConfig } from './config.ts';
 import { Input } from './input/Input.ts';
@@ -11,10 +12,9 @@ import { MapScreen } from './map/MapScreen.ts';
 import { Minimap } from './map/Minimap.ts';
 import { headingFromDirection, type XZ } from './map/projection.ts';
 import { Waypoint } from './map/waypoint.ts';
-import { MISSIONS } from './missions/catalog.ts';
-import { resolveDebugMission } from './missions/debug.ts';
-import { Markers } from './missions/Markers.ts';
-import { MissionSystem } from './missions/MissionSystem.ts';
+import type { DebugMission } from './missions/debug.ts';
+import type { Markers } from './missions/Markers.ts';
+import type { ListView, MissionSystem } from './missions/MissionSystem.ts';
 import { Physics } from './physics/Physics.ts';
 import { Character, seatKind, seatOffset } from './player/Character.ts';
 import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
@@ -24,8 +24,9 @@ import { PaperMenus } from './ui/Menus.ts';
 import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
+import { DrawGate } from './render/drawGate.ts';
 import { Clock } from './world/Clock.ts';
-import { countCards, PAGE_TIME, PaperLook, puppetClips, runTestCard, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
+import { countCards, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
 import { loadManifest } from './world/manifest.ts';
 import { PropsRenderer } from './world/PropsRenderer.ts';
@@ -56,6 +57,13 @@ const CAPSULE_LIFT_M = 1.2;
 const LOST_BELOW_Y = -500;
 const MINIMAP_INTERVAL_S = 1 / 15;
 const RESUME_LOOK_M = 20;
+/** How long a held screen draws again after something changed on it (a resize, input, the tab shown). */
+const REDRAW_MS = 400;
+
+const NO_LIST: ListView = { rows: [], footer: '' };
+type MissionsRuntime = typeof import('./missions/runtime.ts');
+let missionsRuntime: Promise<MissionsRuntime> | undefined;
+const loadMissions = (): Promise<MissionsRuntime> => (missionsRuntime ??= import('./missions/runtime.ts'));
 
 /** localStorage, or an inert stand-in where the browser denies access to it. */
 function saveStorage(): SaveStorage {
@@ -63,11 +71,16 @@ function saveStorage(): SaveStorage {
 }
 
 async function main(): Promise<void> {
-  const debugMission = resolveDebugMission(readConfig(location.search, import.meta.env.VITE_WORLD_BASE_URL ?? '/world/'), MISSIONS);
+  const baseConfig = readConfig(location.search, import.meta.env.VITE_WORLD_BASE_URL ?? '/world/');
+  // Missions (the catalog, the system, the pins and the mission cards) load after the first frame; a `?mission=` debug run
+  // needs the catalog to place its spawn, so it waits for them.
+  const missionsEarly = baseConfig.mission ? await loadMissions() : undefined;
+  const debugMission: DebugMission = missionsEarly ? missionsEarly.resolveDebugMission(baseConfig, missionsEarly.MISSIONS) : { config: baseConfig, mission: undefined };
   if (debugMission.warning) console.warn(debugMission.warning);
   const config = debugMission.config;
   if (new URLSearchParams(location.search).has('capture')) document.body.classList.add('capture');
-  if (config.test) { await runTestCard(config); return; }
+  // The paper test card (the material check) is a QA page, not the game: its code loads only for `?test`.
+  if (config.test) { const { runTestCard } = await import('./paper/testScene.ts'); await runTestCard(config); return; }
   const T0 = performance.now();
   // The last session's position, time and vehicle, except where the URL names them explicitly.
   const storage = saveStorage();
@@ -83,7 +96,12 @@ async function main(): Promise<void> {
   const look = new PaperLook(scene, camera, { diagKey: config.diagKey });
   const renderer = look.renderer;
   document.body.appendChild(renderer.domElement);
-  addEventListener('resize', () => look.setSize(innerWidth, innerHeight));
+  const gate = new DrawGate();
+  addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
+  // Anything the player does on a held screen (a key, a press, a drag, the wheel) ticks the interface at once and draws again briefly.
+  for (const type of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'wheel', 'focus'] as const) addEventListener(type, () => gate.poke(performance.now(), REDRAW_MS), { passive: true });
+  addEventListener('pointermove', (e: Event) => { if ((e as PointerEvent).buttons !== 0) gate.poke(performance.now(), REDRAW_MS); }, { passive: true });
+  document.addEventListener('visibilitychange', () => gate.poke(performance.now(), REDRAW_MS));
 
   const physics = await Physics.create();
   const clock = new Clock(timeOfDay, { frozen: config.freeze });
@@ -120,22 +138,32 @@ async function main(): Promise<void> {
   menus = new PaperMenus(document.getElementById('paper-ui')!, {
     onTogglePause: () => { clock.togglePause(); },
     onToggleSound: () => { audio.toggleMute(); },
-    onAccept: (i) => { missions.accept(i); },
     onControlsSeen: () => { controlsSeen = true; rememberControlsSeen(storage, () => snapshot()); },
   });
-  const markers = new Markers(scene);
   // The minimap and full map show the same mission targets as the in-world markers.
   const missionMarkers: XZ[] = [];
-  const missions = new MissionSystem(MISSIONS, {
-    set(targets) { markers.set(targets); missionMarkers.length = 0; for (const t of targets) missionMarkers.push({ x: t.x, z: t.z }); },
-  });
+  let markers: Markers | undefined;
+  let missions: MissionSystem | undefined;
+  const installMissions = (rt: MissionsRuntime) => {
+    const pins = new rt.Markers(scene);
+    markers = pins;
+    missions = new rt.MissionSystem(rt.MISSIONS, {
+      set(targets) { pins.set(targets); missionMarkers.length = 0; for (const t of targets) missionMarkers.push({ x: t.x, z: t.z }); },
+    });
+    menus.attachMissions(new rt.MissionCards(document.getElementById('paper-ui')!, { onAccept: (i) => { missions?.accept(i); }, markPointer: () => { menus.markPointer(); } }));
+    if (window.__ktm) Object.assign(window.__ktm, { missions, markers });
+  };
+  if (missionsEarly) installMissions(missionsEarly);
   const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null };
   window.__ktmDebug = debug;
-  // Sound stays silent until the first key or pointer press (browser autoplay rule).
-  const audio = new GameAudio(camera, scene, `${import.meta.env.BASE_URL}audio/`);
+  // Sound stays silent until the first key or pointer press (browser autoplay rule); its code and files load then too.
+  const audioBase = `${import.meta.env.BASE_URL}audio/`;
+  const audio = new LazyAudio(async () => {
+    const m = await import('./audio/Audio.ts');
+    return { create: () => new m.GameAudio(camera, scene, audioBase), temples: () => new m.TempleSources() };
+  });
   audio.armOnGesture();
   debug.audio = audio.state;
-  const temples = new TempleSources();
   // Minimap and full map.
   const waypoint = new Waypoint();
   const minimap = new Minimap(document.body);
@@ -266,7 +294,7 @@ async function main(): Promise<void> {
   const startTime = clock.time;
   const focusPoint = () => (driving ? driving.group.position : player.position);
   const lensFocus = new THREE.Vector3();
-  window.__ktm = { follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus };
+  window.__ktm = { follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus };
   look.follow(follow.yaw, follow.look);
   streetLights.update(1, start, look.lamp); // lamps placed before the first render, so the lit programs compile in the warm-up
   look.materials.sweep(scene);
@@ -280,8 +308,9 @@ async function main(): Promise<void> {
     const now = performance.now(); const took = now - prevFrame; prevFrame = now;
     if (i >= 2 && took < WARM_FRAME_MS) break;
   }
-  if (debugMission.mission) missions.accept(debugMission.mission.id);
+  if (debugMission.mission) missions?.accept(debugMission.mission.id);
   window.__ktmReady = true;
+  if (!missionsEarly) void loadMissions().then(installMissions);
 
   // Autosave every few seconds and whenever the tab is hidden or shown again.
   const snapshot = (): SaveData => {
@@ -308,8 +337,11 @@ async function main(): Promise<void> {
   let minimapAcc = MINIMAP_INTERVAL_S;
   let sweepAcc = 0;
 
-  /** Advance the game by frameDt seconds: fixed physics steps (or exactly `forced` of them), then everything else. */
-  const tick = (frameDt: number, forced?: number) => {
+  /**
+   * Advance the game by frameDt seconds: fixed physics steps (or exactly `forced` of them), then everything else.
+   * `riseDt` is the paper's own clock where it differs from the world's: a held world (frameDt 0) still lets paper finish rising.
+   */
+  const tick = (frameDt: number, forced?: number, riseDt = frameDt) => {
     const dt = Math.min(frameDt, 0.05);
     simTime += frameDt;
     // The nav graph follows the streamer; traffic and the maps read it.
@@ -374,7 +406,7 @@ async function main(): Promise<void> {
     updateGlow(); // lit panes (headlights, tail lamps, windows) follow the mood's glow
     look.follow(follow.yaw, follow.look);
     streetLights.update(frameDt, focus, look.lamp);
-    look.buildings.rise.advance(Math.min(frameDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
+    look.buildings.rise.advance(Math.min(riseDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
     void streamer.update(focus);
     streamer.tick();
     void heroes.update(streamer.loaded());
@@ -386,11 +418,11 @@ async function main(): Promise<void> {
     debug.trafficCount = traffic?.count ?? 0;
     debug.pedCount = peds?.count ?? 0;
     if (input.mutePressed) audio.toggleMute();
-    temples.sync(streamer.loaded().values());
+    audio.syncTemples(streamer.loaded().values());
     const ti = tileIndexAt(focus.x, focus.z);
     const zone = inGrid(ti.i, ti.j) ? manifest.tiles[tileId(ti.i, ti.j)]?.zone : undefined;
-    audio.update(dt, { position: focus, zone, driving: car !== null, speedMs: speed, temples: temples.all, horn: input.hornPressed });
-    debug.audio = audio.state; debug.temples = temples.all.length;
+    audio.update(dt, { position: focus, zone, driving: car !== null, speedMs: speed, temples: audio.temples, horn: input.hornPressed });
+    debug.audio = audio.state; debug.temples = audio.temples.length;
     hud.update(dt, focus, clock.time, clock.paused, car ? msToKmh(car.speedMs) : undefined, traffic?.count);
     if (input.mapPressed && mapScreen.toggle(focus.x, focus.z)) input.releasePointer();
     const yaw = car ? car.yaw : player.heading;
@@ -408,23 +440,23 @@ async function main(): Promise<void> {
     document.body.classList.toggle('map-open', mapScreen.isOpen);
     debug.waypoint = waypoint.target ?? null;
     // Missions tick once per frame on simulated time (zero while frozen); the clock window uses the game clock.
-    if (input.journalPressed) missions.toggleList();
-    if (missions.listOpen) {
+    if (input.journalPressed) missions?.toggleList();
+    if (missions?.listOpen) {
       const d = input.digitPressed();
-      if (d !== undefined) missions.accept(d === 0 ? 9 : d - 1);
-      if (input.abandonPressed) missions.abandon();
+      if (d !== undefined) missions?.accept(d === 0 ? 9 : d - 1);
+      if (input.abandonPressed) missions?.abandon();
     }
-    missions.tick({ dt: steps * STEP, x: focus.x, z: focus.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed, timeOfDay: clock.time });
-    markers.update(dt, groundY);
-    const m = missions.active;
+    missions?.tick({ dt: steps * STEP, x: focus.x, z: focus.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed, timeOfDay: clock.time });
+    markers?.update(dt, groundY);
+    const m = missions?.active;
     const placeNow = placeIndex.resolve(focus.x, focus.z, zone);
     hud.setPlace(placeNow);
     hud.setMuted(audio.state.muted);
     // Pause, the mission list and the mission cards follow the game state; a pause menu needs the mouse back.
     if (clock.pausedByPlayer && input.pointerLocked) input.releasePointer();
     hud.setPaused(clock.pausedByPlayer);
-    menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions.listOpen, list: missions.listView(), mission: missions.hudView(focus.x, focus.z, clock.time) });
-    debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers.count } : null;
+    menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions?.listOpen ?? false, list: missions?.listView() ?? NO_LIST, mission: missions?.hudView(focus.x, focus.z, clock.time) });
+    debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers?.count ?? 0 } : null;
     input.endFrame(!config.freeze && steps === 0);
   };
   /** The lens focuses on the player's chest (or the held look-at point). */
@@ -507,10 +539,23 @@ async function main(): Promise<void> {
   window.__papercraft = hook;
 
   renderer.setAnimationLoop((now: number) => {
+    // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
+    if (document.hidden) return;
     // Physics runs in fixed steps; the clock follows wall time so slow frames do not slow the day.
     const frameDt = Math.max(0, (now - last) / 1000);
     last = now;
     if (!auto) return;
+    // The pause menu, the mission list and the map hold the world: nothing in it moves behind them, so after the paper
+    // has settled nothing is drawn and only the interface ticks (at once on input, else a few times a second).
+    const held = clock.pausedByPlayer || missions?.listOpen || mapScreen.isOpen;
+    if (!gate.shouldDraw(now, { hidden: false, held })) {
+      if (!gate.uiDue(now)) return;
+      const tiles = streamer.loaded().size;
+      tick(0, undefined, 0);
+      if (streamer.loaded().size !== tiles) gate.poke(now); // a tile that finished loading stands up
+      return;
+    }
+    if (held) { tick(0, undefined, frameDt); render(); return; }
     tick(frameDt);
     render();
   });
