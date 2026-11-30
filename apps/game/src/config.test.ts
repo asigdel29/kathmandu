@@ -38,3 +38,17 @@ it('parses the debug mission param and whether a tile was given', () => {
   expect(readConfig('?tile=x15_y18', '/world/')).toMatchObject({ mission: undefined, tileGiven: true });
   expect(readConfig('?mission=', '/world/').mission).toBeUndefined();
 });
+it('parses the clock and weather params: live unless ?t= is given', () => {
+  expect(readConfig('', '/world/')).toMatchObject({ timeGiven: false, date: undefined, weather: undefined, clearAir: false, tihar: undefined });
+  expect(readConfig('?t=14:00&date=2026-11-08&weather=rain&clearair=1&tihar=1', '/world/')).toMatchObject({
+    timeGiven: true, timeOfDay: 14, date: { year: 2026, month: 11, day: 8 }, weather: 'rain', clearAir: true, tihar: true,
+  });
+  expect(readConfig('?date=soon&weather=snow&tihar=0', '/world/')).toMatchObject({ date: undefined, weather: undefined, tihar: false });
+});
+it('parses the exposure test flag (a positive scale up to 8)', () => {
+  expect(readConfig('', '/world/').exposureScale).toBeUndefined();
+  expect(readConfig('?exposure=2', '/world/').exposureScale).toBe(2);
+  expect(readConfig('?exposure=0', '/world/').exposureScale).toBeUndefined();
+  expect(readConfig('?exposure=99', '/world/').exposureScale).toBeUndefined();
+  expect(readConfig('?exposure=big', '/world/').exposureScale).toBeUndefined();
+});

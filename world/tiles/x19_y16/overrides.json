@@ -1,0 +1,333 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a363147496": {
+      "name": "Kathmandu Municipality Ward No. 34 Office",
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a380312988": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a380312990": {
+      "name": "Oyster Fitness Centre",
+      "style": "rcc_plaster_white",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a386854688": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a411429206": {
+      "name": "Heritage Tours and Travel",
+      "style": "rcc_plaster_white",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a412112042": {
+      "style": "rcc_plaster_pastel",
+      "levels": 5,
+      "roof": "flat",
+      "name": "Guna Colony"
+    },
+    "a412112046": {
+      "style": "rcc_plaster_pastel",
+      "levels": 5,
+      "roof": "flat",
+      "name": "Guna Colony"
+    },
+    "a412112086": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 5,
+      "name": "MV Polyclinic"
+    },
+    "a412112090": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 4,
+      "name": "City Top Polyclinic and Medical Center"
+    },
+    "a412120370": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a412153422": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a412153464": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a412153538": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a412153586": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a412258344": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a412258350": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a412260848": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 5,
+      "name": "Pk Diagnostic Center"
+    },
+    "a412260852": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a413811516": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a413811612": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a413811716": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a413811730": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a416757528": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a416816774": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a416816788": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a416817220": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a423795026": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Natural Health Hospital"
+    },
+    "a428136484": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a441409858": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a444361694": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 4,
+      "name": "Life Medical Centre Polytechnic"
+    },
+    "a444361710": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 5,
+      "name": "Nozomi Polyclinic"
+    },
+    "a444361730": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a444361736": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a444361748": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a444361752": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a444361756": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a444361762": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a444361768": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a444361770": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a444361774": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a444361776": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a445505994": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a445505996": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a445505998": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a445506726": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a445508442": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a446202844": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a446463134": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a448182020": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a448182022": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a448183494": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a449915228": {
+      "name": "Stuti Mart",
+      "style": "rcc_plaster_white",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a454198702": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a454230776": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a454230778": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a454230780": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 7
+    },
+    "a454230782": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a454245038": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a454245040": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a454245042": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2360228990": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Kala Nageshwor"
+    },
+    "a1828642926": {
+      "remove": true
+    },
+    "a1828642928": {
+      "remove": true
+    },
+    "a1828771904": {
+      "remove": true
+    }
+  },
+  "notes": "Zone set to suburb (the airport default mismatches a dense residential tile); three footprints drawn across Aakriti Road removed."
+}
