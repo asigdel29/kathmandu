@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } from '@ktm/geo';
-import { Nav, Places, PropsFile, TileMeta, Transit, type Manifest } from '@ktm/schema';
+import { LabelsFile, Nav, Places, PropsFile, ShopsFile, StopsFile, TileMeta, Transit, type Manifest } from '@ktm/schema';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { waterTriangles } from '../sail/waterTris.ts';
@@ -10,6 +10,8 @@ import { inAerodrome } from '../air/tia.ts';
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
 export interface LoadedTile {
   id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[];
+  /** Printed words (shop boards, bus stops, place tags and road names): optional files of a full-detail tile. */
+  shops?: ShopsFile; stops?: StopsFile; labels?: LabelsFile;
   /** Optional activity data of a full-detail tile (docs/contracts.md section 14); absent on tiles published without it. */
   places?: Places; transit?: Transit;
   /** The dressed buildings of a full-detail tile (printed, rising). */
@@ -102,7 +104,10 @@ export class TileLoader {
     }
     if (lod === 0) {
       [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', PropsFile), this.json(id, 'nav.json', Nav)]);
-      [tile.places, tile.transit] = await Promise.all([this.optional(id, 'places.json', Places), this.optional(id, 'transit.json', Transit)]);
+      [tile.places, tile.transit, tile.shops, tile.stops, tile.labels] = await Promise.all([
+        this.optional(id, 'places.json', Places), this.optional(id, 'transit.json', Transit),
+        this.optional(id, 'shops.json', ShopsFile), this.optional(id, 'stops.json', StopsFile), this.optional(id, 'labels.json', LabelsFile),
+      ]);
     }
     // The page prints the ground, roads, river and markings from the model files' geometry; those files are not drawn as meshes.
     tile.page = await buildPage({

@@ -24,6 +24,8 @@ export interface Config {
   traffic: boolean;
   /** Pedestrians; off with `peds=0`. */
   peds: boolean;
+  /** Printed words (shop boards, bus stops, place tags, road names); off with `signs=0` (the frame-time check compares with and without). */
+  signs: boolean;
   /** `tile=` was in the URL (otherwise `tile` is the default). */
   tileGiven: boolean;
   /** Debug: accept this mission id at ready and spawn at its start (missions/debug.ts). */
@@ -89,6 +91,7 @@ export function readConfig(search: string, worldBase: string): Config {
     hero: hero && /^[a-z0-9-]+$/.test(hero) ? hero : undefined,
     traffic: q.get('traffic') !== '0',
     peds: q.get('peds') !== '0',
+    signs: q.get('signs') !== '0',
     tileGiven: q.has('tile'),
     mission: q.get('mission') || undefined,
     test: q.has('test'),
