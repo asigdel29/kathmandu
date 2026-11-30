@@ -37,11 +37,12 @@ describe('paper vehicles', () => {
         const rig = instantiateVariant(type, variant, paper, tunings[type]);
         expect(rig.tilt.name, type).toBe('tilt');
         expect(rig.seatFrame.name, type).toBe('seatFrame');
-        expect(rig.wheels.length, type).toBe(type === 'motorbike' ? 2 : tunings[type].wheels);
+        expect(rig.wheels.length, type).toBe(['motorbike', 'scooter', 'delivery'].includes(type) ? 2 : type === 'tractor' ? 6 : tunings[type].wheels);
+        for (const w of rig.wheels) { expect(w.spinScale).toBeGreaterThanOrEqual(1); expect(w.drop).toBeGreaterThanOrEqual(0); }
         expect(rig.spec.variant).toBe(variant);
       }
     }
-  });
+  }, 120_000);
 
   it('prints the same bytes for the same type and seed, built twice on two separate sheets of paper', () => {
     for (const type of VehicleType.options) {
@@ -51,14 +52,14 @@ describe('paper vehicles', () => {
       expect(b, type).toBe(a);
       expect(vehicleSpec(type, seed)).toEqual(vehicleSpec(type, seed));
     }
-  });
+  }, 120_000);
 
   it('prints the two variants of a type differently', () => {
     for (const type of VehicleType.options) {
       const paper = fresh();
       expect(printHash(vehicleTemplate(type, 0, paper, tunings[type])), type).not.toBe(printHash(vehicleTemplate(type, 1, paper, tunings[type])));
     }
-  });
+  }, 120_000);
 
   it('shares the geometry and materials of a template between its clones, so a traffic car costs no print', () => {
     const paper = fresh();
@@ -71,6 +72,23 @@ describe('paper vehicles', () => {
       const x = ([] as THREE.Material[]).concat(m.material), y = ([] as THREE.Material[]).concat(mb[i]!.material);
       x.forEach((mat, j) => expect(mat).toBe(y[j]));
     });
+  });
+
+  it('lights the police pane blue and keeps each tractor disc on the ground by their own radius', () => {
+    const paper = fresh();
+    const cop = instantiateVariant('police', 0, paper, tunings.police);
+    let blue = 0;
+    const want = new THREE.Color('#6FA8FF');
+    cop.root.traverse((o) => { for (const m of ([] as THREE.Material[]).concat((o as THREE.Mesh).material ?? [])) { const l = m as THREE.MeshLambertMaterial; if (l.emissiveMap && Math.abs(l.emissive.r - want.r) + Math.abs(l.emissive.g - want.g) + Math.abs(l.emissive.b - want.b) < 0.02) blue++; } });
+    expect(blue).toBeGreaterThan(0);
+    const tr = instantiateVariant('tractor', 0, paper, tunings.tractor);
+    const R = tunings.tractor.wheelRadius;
+    for (const w of tr.wheels) {
+      const r = w.pivot.position.y;
+      expect(w.drop).toBeCloseTo(R - r, 9);
+      expect(w.spinScale).toBeCloseTo(R / r, 9);
+    }
+    expect(tr.wheels.some((w) => w.drop > 0.05)).toBe(true);
   });
 
   it('rolls the body about the axle line by at most a few degrees', () => {

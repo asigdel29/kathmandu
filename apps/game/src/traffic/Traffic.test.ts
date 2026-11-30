@@ -13,6 +13,14 @@ const SPECS: Record<VehicleType, TrafficSpec> = {
   micro: { length: 4.6, width: 1.7, maxSpeedKmh: 80 },
   bus: { length: 9.8, width: 2.45, maxSpeedKmh: 60 },
   truck: { length: 7.2, width: 2.35, maxSpeedKmh: 60 },
+  scooter: { length: 1.8, width: 0.55, maxSpeedKmh: 55 },
+  delivery: { length: 2, width: 0.62, maxSpeedKmh: 50 },
+  rickshaw: { length: 2.6, width: 1.1, maxSpeedKmh: 28 },
+  bolero: { length: 3.9, width: 1.75, maxSpeedKmh: 85 },
+  police: { length: 3.9, width: 1.75, maxSpeedKmh: 95 },
+  localbus: { length: 6.6, width: 2.1, maxSpeedKmh: 55 },
+  ebus: { length: 9, width: 2.45, maxSpeedKmh: 55 },
+  tractor: { length: 6.4, width: 1.8, maxSpeedKmh: 32 },
 };
 
 /** Deterministic PRNG so spawn tests are repeatable. */
