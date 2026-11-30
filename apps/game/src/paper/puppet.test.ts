@@ -39,6 +39,27 @@ describe('paper puppets', () => {
     }
   });
 
+  it('raises an arm to hail a taxi, above the head and swaying, with no card cutting into another', () => {
+    for (const kind of ['kurta', 'jeans', 'school', 'sari'] as PuppetKind[]) {
+      const p = createPuppet(kind, paper);
+      p.group.updateMatrixWorld(true);
+      const restTop = new THREE.Box3().setFromObject(p.group.getObjectByName('arm-1')!).max.y;
+      p.setWave(1, 0);
+      p.group.updateMatrixWorld(true);
+      const arm = p.group.getObjectByName('arm-1')!;
+      const raised = new THREE.Box3().setFromObject(arm);
+      expect(raised.max.y, kind).toBeGreaterThan(restTop + 0.4); // up from the hip to overhead
+      expect(raised.max.y, kind).toBeGreaterThan(p.height * 0.95);
+      const left = arm.rotation.z;
+      p.setWave(1, -Math.PI / 2);
+      expect(arm.rotation.z, kind).toBeLessThan(left); // swung outward, away from the head
+      expect(puppetClips(p).filter((c) => /wave/.test(c.at)).map((c) => `${c.a} / ${c.b}`), kind).toEqual([]);
+      p.setWave(0);
+      expect(arm.rotation.x, kind).toBeCloseTo(0, 6); // standing: the arm hangs again
+      expect(arm.rotation.z, kind).toBe(0);
+    }
+  });
+
   it('keeps a bust (a driver over a door) clip-free too', () => {
     for (const kind of ['kurta', 'jeans', 'sari'] as PuppetKind[]) {
       const p = createPuppet(kind, paper, { bust: true });

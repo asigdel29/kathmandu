@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
-export const TRACKED = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS]);
+export const TRACKED = new Set(['KeyG', 'KeyB', 'KeyV', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS]);
 /** One-shot keys read every frame rather than by a physics step, so they are cleared every frame. */
-const PER_FRAME = ['KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS];
+const PER_FRAME = ['KeyG', 'KeyB', 'KeyV', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS];
 
 export interface DriveAxes { throttle: number; steer: number; handbrake: boolean }
 
@@ -46,6 +46,8 @@ export class Input {
   get interactPressed(): boolean { return this.pressed.has('KeyE'); }
   get pausePressed(): boolean { return this.pressed.has('KeyP'); }
   get mapPressed(): boolean { return this.pressed.has('KeyM'); }
+  /** G: open or close the Drive picker. */
+  get drivePickerPressed(): boolean { return this.pressed.has('KeyG'); }
   get hornPressed(): boolean { return this.pressed.has('KeyH'); }
   /** N toggles sound (M is reserved for the map). */
   get mutePressed(): boolean { return this.pressed.has('KeyN'); }
@@ -53,6 +55,9 @@ export class Input {
   get journalPressed(): boolean { return this.pressed.has('KeyJ'); }
   /** F: take a photo (mission photo steps). */
   get photoPressed(): boolean { return this.pressed.has('KeyF'); }
+  /** B and V: open or close the Sail and Fly pickers (G is Drive's). */
+  get sailPickerPressed(): boolean { return this.pressed.has('KeyB'); }
+  get flyPickerPressed(): boolean { return this.pressed.has('KeyV'); }
   /** Backspace: abandon the active mission (from the list). */
   get abandonPressed(): boolean { return this.pressed.has('Backspace'); }
   /** The digit key pressed this frame, 0-9. */
