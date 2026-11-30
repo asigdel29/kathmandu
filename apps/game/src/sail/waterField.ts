@@ -117,7 +117,7 @@ export class WaterField implements WaterQuery {
         seen.add(t); w += t.area; mx += t.mx * t.area; mz += t.mz * t.area;
       }
     }
-    if (seen.size < 3 || w <= 0) return { axis: { x: 0, z: 1 }, ratio: 1, n: seen.size };
+    if (seen.size < 2 || w <= 0) return { axis: { x: 0, z: 1 }, ratio: 1, n: seen.size };
     mx /= w; mz /= w;
     let sxx = 0, sxz = 0, szz = 0;
     for (const t of seen) {
