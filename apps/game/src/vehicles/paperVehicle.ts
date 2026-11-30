@@ -14,7 +14,7 @@
  *         (the wheel card, standing in the YZ plane)
  */
 import * as THREE from 'three';
-import type { VehicleTuning, VehicleType } from '@ktm/schema';
+import { VehicleType, type VehicleTuning } from '@ktm/schema';
 import { makeCard, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import * as kit3d from '../paper/lib/paperkit-3d.js';
 import { registerGlow } from '../paper/glow.ts';
@@ -475,6 +475,18 @@ export function vehicleTemplate(type: VehicleType, variant: VariantIndex, paper:
   let g = m.get(key);
   if (!g) { g = buildTemplate(type, variant, paper, t); m.set(key, g); }
   return g;
+}
+
+/**
+ * Build every type's two variants now, one per turn of the event loop. Their printed cards cost 50-250 ms each the first
+ * time one is needed, which a free camera would feel as a stall the moment traffic first appears below it.
+ */
+export async function prewarmVehicles(paper: PaperTextures, tunings: Record<string, VehicleTuning>, types: readonly VehicleType[] = VehicleType.options): Promise<void> {
+  for (const type of types) {
+    const t = tunings[type];
+    if (!t) continue;
+    for (const variant of [0, 1] as const) { vehicleTemplate(type, variant, paper, t); await new Promise<void>((r) => setTimeout(r, 0)); }
+  }
 }
 
 /** A new instance of a type's variant, with its rig found by name. */

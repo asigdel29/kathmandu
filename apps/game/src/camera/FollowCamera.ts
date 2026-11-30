@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import type { View } from '../config.ts';
 import type { Input } from '../input/Input.ts';
+import { clamp, MIN_TILT_DEG, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG, WALK_MAX_DIST_M, WALK_MAX_TILT_DEG, WALK_MIN_DIST_M, wrapDeg } from './view.ts';
 
 export type CameraMode = 'foot' | 'drive' | 'sail' | 'fly';
 
 /** The diorama lens (docs/paper-spec.md, LENS line): a long lens looking down into the world. */
 export const DIORAMA_FOV_DEG = 28;
+/** The test card's macro view (the material check), not the chase camera. */
 export const PITCH_DEFAULT_DEG = 46;
-/** The zoom wheel tilts the view within this range; `view=iso` is the same camera at the top of it. */
-export const PITCH_MIN_DEG = 40;
-export const PITCH_MAX_DEG = 54;
-export const ISO_PITCH_DEG = 54;
-/** While flying the pitch may open down to 35 degrees; the frame's top edge is still 21 degrees below the horizon, so no sky shows. */
-export const FLY_PITCH_MIN_DEG = 35;
 /** Camera to look-at distance, metres: the 1.7 m hero is ~9.5 % of the frame height at this distance and FOV (spec: 6-10 %). */
 export const DIORAMA_DIST_M = 36;
+/** The chase camera tilts within MIN_TILT_DEG..60 deg below the horizon (view.ts); `view=iso` starts it at ISO_PITCH_DEG. */
+export const PITCH_MIN_DEG = MIN_TILT_DEG;
+export const PITCH_MAX_DEG = WALK_MAX_TILT_DEG;
+export const ISO_PITCH_DEG = 54;
 /** A steady walk trails the look-at point by this much time (critically damped spring, omega = 2 / lag). */
 export const SPRING_LAG_S = 0.4;
 /** While driving the view swings round behind the vehicle with this time constant. */
@@ -23,11 +23,11 @@ const DRIVE_YAW_TAU_S = 1.2;
 const LOOK_HEIGHT_M = 0.1;
 const LOOK_RAD_PER_PX = 0.0025;
 const PITCH_DEG_PER_PX = 0.035;
-const WHEEL_DEG_PER_PX = 0.02;
-/** Near and far planes: the steepest-up ray is still >= 26 deg below the horizon, so nothing past ~70 m is in view on flat ground. */
+/** The wheel zooms the chase camera: a notch of 100 px is about 10 %. */
+const ZOOM_PER_WHEEL_PX = 0.001;
+/** Near and far planes of the chase camera: the steepest-up ray is still >= 16 deg below the horizon, so nothing past ~170 m is in view on flat ground. */
 export const NEAR_M = 0.5;
 export const FAR_M = 600;
-const EYE_HEIGHT = 1.6;
 
 const DEG = Math.PI / 180;
 
@@ -42,9 +42,15 @@ export function topEdgeBelowHorizonDeg(pitchDeg: number, fovDeg = DIORAMA_FOV_DE
   return pitchDeg - fovDeg / 2;
 }
 
-export const clampPitch = (deg: number, min = PITCH_MIN_DEG) => Math.min(PITCH_MAX_DEG, Math.max(min, deg));
+export const clampPitch = (deg: number) => clamp(deg, PITCH_MIN_DEG, PITCH_MAX_DEG);
 /** Modes whose view swings round behind the heading (everything that carries the player). */
 export const followsHeading = (mode: CameraMode): boolean => mode !== 'foot';
+export const clampDist = (m: number) => clamp(m, WALK_MIN_DIST_M, WALK_MAX_DIST_M);
+
+/** The camera's heading (degrees clockwise from north, the way it looks) for an orbit yaw (radians, from the look-at point to the camera). */
+export const headingOfYaw = (yaw: number) => wrapDeg(-yaw / DEG) + 0;
+/** The orbit yaw for a heading. */
+export const yawOfHeading = (headingDeg: number) => -headingDeg * DEG;
 
 const _d = new THREE.Vector3(), _t = new THREE.Vector3();
 /** One critically damped spring step toward `goal` (exact integration): x and v are updated in place. */
@@ -57,9 +63,9 @@ export function springStep(x: THREE.Vector3, v: THREE.Vector3, goal: THREE.Vecto
 }
 
 /**
- * The diorama follow camera, on foot and driving alike: it looks down at `pitch` degrees from DIORAMA_DIST_M away
- * onto a look-at point that springs after the player. The mouse turns it (yaw), the wheel tilts it within 40-54 deg.
- * `view=street` keeps the old eye-level camera as a debug flag only.
+ * The chase camera of Walk, Drive, Sail and Fly: it looks down at `pitch` degrees from `dist` metres away onto a
+ * look-at point that springs after the player (14 m and 38 deg to start). The locked mouse turns it (yaw), the wheel
+ * zooms it between 6 and 40 m, `orbit()` turns, tilts and zooms it for the keys and the right-drag.
  */
 export class FollowCamera {
   yaw = 0;
@@ -81,7 +87,7 @@ export class FollowCamera {
     this.view = view;
     this.first = true;
     this.pitch = view === 'iso' ? ISO_PITCH_DEG : PITCH_DEFAULT_DEG;
-    this.camera.fov = view === 'street' ? 50 : DIORAMA_FOV_DEG;
+    this.camera.fov = DIORAMA_FOV_DEG;
     this.camera.updateProjectionMatrix();
   }
 
@@ -89,27 +95,25 @@ export class FollowCamera {
   setMode(mode: CameraMode, headingYaw?: number): void {
     if (mode === this.mode) return;
     this.mode = mode;
-    this.pitch = clampPitch(this.pitch, mode === 'fly' ? FLY_PITCH_MIN_DEG : PITCH_MIN_DEG);
     if (mode === 'foot' && headingYaw !== undefined) this.yaw = headingYaw + Math.PI;
   }
 
   /** Jump to the goal on the next update (a restart, a teleport). */
   snap(): void { this.first = true; }
 
+  /** Turn by `yawRad`, tilt by `pitchDeg` (down is positive) and zoom by `zoom` (> 1 farther): the keys and the right-drag. */
+  orbit(yawRad: number, pitchDeg: number, zoom = 1): void {
+    this.yaw += yawRad;
+    this.pitch = clampPitch(this.pitch + pitchDeg);
+    this.dist = clampDist(this.dist * zoom);
+  }
+
   /** targetYaw is the heading of the driven vehicle (drive mode). */
-  update(dt: number, target: THREE.Vector3, input: Input, lookAt?: THREE.Vector3, targetYaw = 0): void {
+  update(dt: number, target: THREE.Vector3, input: Input, _lookAt?: THREE.Vector3, targetYaw = 0): void {
     const cam = this.camera;
-    if (this.view === 'street') {
-      cam.position.set(target.x, target.y + EYE_HEIGHT, target.z);
-      const dx = (lookAt?.x ?? target.x) - target.x, dz = (lookAt?.z ?? target.z) - target.z;
-      if (dx * dx + dz * dz < 1) this.goal.set(cam.position.x + 1, cam.position.y, cam.position.z);
-      else this.goal.set(target.x + dx, cam.position.y, target.z + dz);
-      cam.lookAt(this.goal);
-      this.look.copy(target);
-      return;
-    }
     this.yaw -= input.lookDelta.x * LOOK_RAD_PER_PX;
-    this.pitch = clampPitch(this.pitch + input.lookDelta.y * PITCH_DEG_PER_PX + input.wheelDelta * WHEEL_DEG_PER_PX, this.mode === 'fly' ? FLY_PITCH_MIN_DEG : PITCH_MIN_DEG);
+    this.pitch = clampPitch(this.pitch + input.lookDelta.y * PITCH_DEG_PER_PX);
+    this.dist = clampDist(this.dist * Math.exp(input.wheelDelta * ZOOM_PER_WHEEL_PX));
     if (followsHeading(this.mode) && dt > 0) {
       const d = Math.atan2(Math.sin(targetYaw + Math.PI - this.yaw), Math.cos(targetYaw + Math.PI - this.yaw));
       this.yaw += d * (1 - Math.exp(-dt / DRIVE_YAW_TAU_S));

@@ -7,7 +7,7 @@ water and 35-54 degrees in the air, so no frame ever shows a horizon (the top ed
 ## The mode bar
 
 Walk, Drive, Sail and Fly are four paper tabs on one bar at the top left (`ui/ModeBar.ts`), the same bar that holds the Drive
-activities. Drive (G), Sail (B) and Fly (V) each open a picker under their tab: Drive's is the vehicle and activity card
+activities. Drive (G), Sail (B) and Fly (T) each open a picker under their tab: Drive's is the vehicle and activity card
 (`ui/DrivePicker.ts`), Sail's and Fly's are small launch lists (`ui/ModePickers.ts`). In the Sail and Fly pickers 1-9
 chooses a row; in every picker Esc closes it and a press elsewhere closes it too. At most one picker is open.
 

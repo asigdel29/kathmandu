@@ -13,7 +13,7 @@ BRIEF      Kathmandu Valley, Nepal, as a pop-up paper diorama you walk and drive
            Must-haves: Newari brick-and-timber facades with carved window motifs, tiered pagoda temples, the three
            Durbar Squares, Swayambhunath and Boudhanath stupas, Pashupatinath, Thamel's signage, Ring Road traffic
            (tempos, taxis, Sajha buses, motorbikes), prayer flags, marigold garlands, pigeons, street dogs and cows.
-           Must-nots: no horizon or sky in frame, no photo textures, no gloss, no bloom, no film grain, no sculpted
+           Must-nots: no horizon or sky in frame (until the sky card; see LENS), no photo textures, no gloss, no bloom, no film grain, no sculpted
            volumes, no brand logos, no invented signboard text (boards print only names from OpenStreetMap), nothing from the skill's countryside example.
            References: none supplied by the owner; this spec is the target. The skill's gallery is the quality bar
            for craft only, never for content.
@@ -33,15 +33,29 @@ PALETTE    ground light   #D9CBB0  (dust-ochre valley page)        ground dark  
            haze           #E6D6BC (day), #C9A48C (golden hour), #3A4466 (night)   water  #7E8468 (Bagmati wash)
            Saturation 0.50-0.65 by day (a colourful but dusty brief), 0.35 at night. Every piece carries one of the
            two accents against its base; cream rivets on brick, red leaves never (this is not autumn in Vermont).
-LIGHT      Day: key #FFE2B8, azimuth 55 deg off the camera axis (toward the camera's left), elevation 50 deg; frontal
-           fill 0.30 of key, colour #F3E6D2; shadow tint #B98753, penumbra 0.25 x gap. Golden hour (16:30-17:30 game):
-           key #FFB873 at elevation 28 deg, fill 0.25. Dusk: key #D9A0B8 low, fill 0.33 cool. Night: moon key #9FB1D9
-           at 0.18, fill 0.12 navy, shadows #2B3556; practicals as lit panes (shop bulbs #FFD27A, butter lamps #FFB347,
-           Tihar strings #FF9E5C) and streetlight pools. Moods blend with H.mixMood as the game clock turns.
-LENS       Vertical FOV 28 deg; pitch 46 deg down (zoom range 40-54); sharp band 40 % of the frame centred on the hero;
-           blur to 14 px at 1080p above and below, depth-driven; nearest roofs and tree crowns overlap the bottom
-           edge. No horizon ever: the page runs past every edge. The street-level camera stays only behind
-           `?view=street` for debugging and is not in the UI.
+LIGHT      The key is world-fixed: its azimuth and elevation come from the game clock (sun azimuth sweeps east to west
+           through the day; at 12:00 it stands south-west, 235 deg, so the default north-facing view has it 55 deg to
+           the left of its back, so shadows keep their world direction while the camera orbits; only the mood
+           colours change by day part. The frontal fill stays camera-relative so cards read from every heading. Day: key
+           #FFE2B8 at elevation ~50 deg around midday; frontal fill 0.30 of key, colour #F3E6D2; shadow tint #B98753,
+           penumbra 0.25 x gap. Golden hour (16:30-17:30 game):
+           key #FFB873 at elevation 28 deg, fill 0.25. Dusk: key #D9A0B8 low, fill 0.33 cool. Night: the sun is below
+           the horizon, so the key is a world-fixed moon, #9FB1D9 at 0.18, elevation 45 deg from the same south-west
+           corner (blended in over dusk; never lit from under the ground), fill 0.12 navy, shadows #2B3556; practicals as lit panes (shop bulbs #FFD27A, butter lamps #FFB347,
+           Tihar strings #FF9E5C) and streetlight pools. Moods blend with H.mixMood as the game clock turns. The
+           shadow box widens with the view distance (its soft edge stays the same width in metres).
+LENS       Two camera modes. EXPLORE is the default on load: a free camera over the whole valley, distance 30 m to
+           18 km, tilt from MIN_TILT_DEG (30 deg down, one exported constant shared by both modes) to 85 deg down,
+           vertical FOV 40 deg, rendered sharp with no full-screen blur pass. WALK is the hero chase camera (Drive,
+           Sail and Fly reuse it): FOV 28 deg, starts 14 m behind at 38 deg down, tilt MIN_TILT_DEG to 60 deg, zoom
+           6-40 m, 0.4 s spring lag, sharp band 40 % of the frame centred on the hero, blur to 14 px at 1080p above
+           and below, depth-driven; nearest roofs and tree crowns overlap the bottom edge. A clamp tied to the
+           distance keeps the camera above the ground. Until the sky card lands no reachable view shows sky or
+           horizon: the top of the frame is the printed page or the paper haze (#E6D6BC by day, per mood). The
+           hand-off between modes is a 600 ms move, never a cut. Owner override, 2026-11-30: this project overrides
+           papercraft law 6 ("camera 40-55 degrees down ... no horizon, sky") for a free camera. The 40-55 degree
+           macro lens stays as the Walk default only. The camera is also the URL hash, `#x,z,distance,tilt,heading`
+           (metres as integers, degrees to one decimal); opening a link restores that view, clamped to the limits.
 FORMAT     Game: 16:9 at the viewport size, authored at 1920x1080, 60 fps target. Review frames 1920x1080 (capture.py
            default 1600x900 is accepted for gates). Trailer later: 1080x1920 Reel and 1920x1080, 30 fps.
 GROUND     The printed valley page: dust-ochre paper with city lots a step darker, courtyards (bahal) cream, farmland
@@ -59,8 +73,9 @@ MOTION     Tiles rise in flat-stack order (nearest piece first) when streamed in
            last, 10 % overshoot, a 2-cycle quiver, settled by 1 s; fold in reverse when unloaded. Nothing scales or
            fades. Idle sway only on flags, laundry and awnings (small); tree crowns barely. Vehicles roll on card
            wheels, body tilts 2-3 deg on turns about a hinge at the axle. The hero walks as a paper puppet: limbs
-           swing about hinges with distance walked, he turns to face the way he walks. Camera follows with a spring
-           (0.4 s lag), never cuts.
+           swing about hinges with distance walked, he turns to face the way he walks. The Walk camera follows with a
+           spring (0.4 s lag); Explore pans with a short inertia, flies to a double-clicked point on a spring (at most
+           800 ms) and hands off to and from Walk in 600 ms. Never cuts.
 LIFE       Pigeons (perch on temple tiers and scatter from the hero), prayer-flag flutter, dust gusts along roads,
            incense smoke curling from shrines, a dog that trots and lies down, a cow that stands in the road and
            grazes; kites overhead casting small shadows by day; at night moths at lamps and Tihar lights.
@@ -75,7 +90,7 @@ SOUND      Flaps on rises (one per gesture, >= 0.5 s apart), quiet footsteps, a 
            (Bhupali scale) that leads, paper peak 16-20 dB below it; sparse temple bells and pigeon wings as life
            sounds; traffic as soft paper rumble under driving. Nothing constant.
 BANNED     Every tell in look.md section 12, plus: PBR specular or reflections, bloom, SSR, grain, chromatic
-           aberration, a horizon or sky in frame, grey or black shadows, GLB sculpted models for anything the camera
+           aberration, a horizon or sky in frame (until the sky card), grey or black shadows, GLB sculpted models for anything the camera
            sees, photo textures, saturated video-game green, white paper, sticker halos, stamped clones (4-6 seeded
            variants per kind, twins 3+ widths apart), brand logos or signboard text that is not an OpenStreetMap name.
 QA         capture.py frames at 1920x1080 for: x14_y17 (Hanuman Dhoka) overview, midrise and key-only; a walk along
@@ -160,7 +175,7 @@ Built from the same pieces (`Card`, `.tag`, `.sheet`, `.btn`), so every opening 
 | Mode bar (Walk / Drive / Sail / Fly) | always there | switching the selected mode: none, 0 ms | a pressed tab takes the shared `scale(.97)` press (120 ms) |
 | Mode tooltip | hover or focus | 160 ms opacity and `scale(.97)` to 1, ease-out; the first waits 500 ms, the next ones open at once with no animation (`TooltipTiming`) | |
 | Drive picker | the Drive tab (pointer) / `G` (key) | pointer: the 180 ms hinge tilt, scaled from the Drive tab; key: none | Esc closes by key (0 ms); a press outside closes by pointer (140 ms) |
-| Sail and Fly pickers (`ModePickers.ts`) | the Sail or Fly tab (pointer) / `B`, `V` (key) | pointer: the 180 ms hinge tilt, scaled from the tab; key: none; choosing a row with a digit: 0 ms | one picker open at a time; Esc closes by key (0 ms); a press outside closes by pointer (140 ms); the Dunga / Pedal switch and the rows change in 0 ms |
+| Sail and Fly pickers (`ModePickers.ts`) | the Sail or Fly tab (pointer) / `B`, `T` (key) | pointer: the 180 ms hinge tilt, scaled from the tab; key: none; choosing a row with a digit: 0 ms | one picker open at a time; Esc closes by key (0 ms); a press outside closes by pointer (140 ms); the Dunga / Pedal switch and the rows change in 0 ms |
 | Mode notice ("No bank in reach") | a refused launch or a landing | none, 0 ms in and out, held 3.2 s on a timer that stops on a hidden tab | |
 | "Drive here" card on the full map | a click on the map | the 180 ms tilt, scaled from the clicked point | the map itself opens and closes in 0 ms |
 | Activity tag (meter, heat bar, route strip, rating) | the activity starting | the 240 ms system tilt, once | what it shows (the fare, the heat bar, the distance) changes in 0 ms, never animates |

@@ -1,21 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
-  clampPitch, DIORAMA_DIST_M, DIORAMA_FOV_DEG, dioramaPosition, FAR_M, FollowCamera, ISO_PITCH_DEG, PITCH_DEFAULT_DEG, PITCH_MAX_DEG, PITCH_MIN_DEG,
-  FLY_PITCH_MIN_DEG, SPRING_LAG_S, springStep, topEdgeBelowHorizonDeg,
+  clampDist, clampPitch, DIORAMA_FOV_DEG, dioramaPosition, FAR_M, FollowCamera, headingOfYaw, ISO_PITCH_DEG, PITCH_MAX_DEG, PITCH_MIN_DEG,
+  SPRING_LAG_S, springStep, topEdgeBelowHorizonDeg, yawOfHeading,
 } from './FollowCamera.ts';
+import { MIN_TILT_DEG, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG, WALK_MAX_DIST_M, WALK_MIN_DIST_M } from './view.ts';
 import type { Input } from '../input/Input.ts';
 
 const still = (wheel = 0): Input => ({ lookDelta: { x: 0, y: 0 }, wheelDelta: wheel } as unknown as Input);
 
-describe('diorama camera', () => {
-  it('follow is the default diorama lens: fov 28, pitch 46; iso is the same camera at pitch 54', () => {
+describe('chase camera (Walk, Drive, Sail, Fly)', () => {
+  it('a fresh Walk start keeps the diorama default (36 m out, 46 deg down, fov 28); iso is the same camera at 54', () => {
     const cam = new THREE.PerspectiveCamera();
     const f = new FollowCamera(cam, 'follow');
     expect(cam.fov).toBe(DIORAMA_FOV_DEG);
     expect(DIORAMA_FOV_DEG).toBe(28);
-    expect(f.pitch).toBe(PITCH_DEFAULT_DEG);
-    expect(PITCH_DEFAULT_DEG).toBe(46);
+    expect(f.pitch).toBe(46);
+    expect(f.dist).toBe(36);
+    expect(WALK_DEFAULT_TILT_DEG).toBe(38); // the hand-off from Explore starts 14 m behind at 38 deg
+    expect(WALK_DEFAULT_DIST_M).toBe(14);
     const iso = new FollowCamera(new THREE.PerspectiveCamera(), 'iso');
     expect(iso.pitch).toBe(ISO_PITCH_DEG);
     expect(iso.camera.fov).toBe(28);
@@ -23,28 +26,47 @@ describe('diorama camera', () => {
   it('looks down at the pitch from the set distance', () => {
     const cam = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 600);
     const f = new FollowCamera(cam, 'follow');
+    f.pitch = WALK_DEFAULT_TILT_DEG; f.dist = WALK_DEFAULT_DIST_M;
     f.update(0, new THREE.Vector3(10, 0, 5), still());
     const fwd = cam.getWorldDirection(new THREE.Vector3());
-    expect(Math.asin(-fwd.y) * 180 / Math.PI).toBeCloseTo(46, 4);
-    expect(cam.position.distanceTo(f.look)).toBeCloseTo(DIORAMA_DIST_M, 4);
+    expect(Math.asin(-fwd.y) * 180 / Math.PI).toBeCloseTo(WALK_DEFAULT_TILT_DEG, 4);
+    expect(cam.position.distanceTo(f.look)).toBeCloseTo(WALK_DEFAULT_DIST_M, 4);
   });
-  it('never shows the sky: the top edge stays below the horizon at every zoom, and the wheel is clamped to 40-54', () => {
-    for (let p = PITCH_MIN_DEG; p <= PITCH_MAX_DEG; p++) expect(topEdgeBelowHorizonDeg(p)).toBeGreaterThan(20);
-    expect(clampPitch(10)).toBe(40);
-    expect(clampPitch(80)).toBe(54);
+  it('tilts from MIN_TILT_DEG to 60 deg and zooms 6-40 m, and its top edge stays below the horizon', () => {
+    expect(PITCH_MIN_DEG).toBe(MIN_TILT_DEG);
+    expect(PITCH_MAX_DEG).toBe(60);
+    expect(clampPitch(10)).toBe(MIN_TILT_DEG);
+    expect(clampPitch(80)).toBe(60);
+    for (let p = PITCH_MIN_DEG; p <= PITCH_MAX_DEG; p++) expect(topEdgeBelowHorizonDeg(p)).toBeGreaterThan(14);
+    expect(clampDist(1)).toBe(WALK_MIN_DIST_M);
+    expect(clampDist(900)).toBe(WALK_MAX_DIST_M);
     const f = new FollowCamera(new THREE.PerspectiveCamera(), 'follow');
-    f.update(0, new THREE.Vector3(), still(-100000));
+    f.orbit(0, -1000);
     expect(f.pitch).toBe(PITCH_MIN_DEG);
-    f.update(1 / 60, new THREE.Vector3(), still(100000));
+    f.orbit(0, 1000);
     expect(f.pitch).toBe(PITCH_MAX_DEG);
+    f.update(1 / 60, new THREE.Vector3(), still(100000));
+    expect(f.dist).toBe(WALK_MAX_DIST_M);
+    f.update(1 / 60, new THREE.Vector3(), still(-100000));
+    expect(f.dist).toBe(WALK_MIN_DIST_M);
     // the farthest point the steepest-up ray can reach on flat ground is well inside the far plane
-    const h = DIORAMA_DIST_M * Math.sin(PITCH_MIN_DEG * Math.PI / 180);
-    expect(h / Math.sin(topEdgeBelowHorizonDeg(PITCH_MIN_DEG) * Math.PI / 180)).toBeLessThan(FAR_M / 4);
+    const h = WALK_MAX_DIST_M * Math.sin(PITCH_MIN_DEG * Math.PI / 180);
+    expect(h / Math.sin(topEdgeBelowHorizonDeg(PITCH_MIN_DEG) * Math.PI / 180)).toBeLessThan(FAR_M / 2);
   });
-  it('frames the 1.7 m hero at 6-10 % of the frame height (spec LENS line)', () => {
-    const frameH = 2 * DIORAMA_DIST_M * Math.tan((DIORAMA_FOV_DEG / 2) * Math.PI / 180);
-    expect(1.7 / frameH).toBeGreaterThanOrEqual(0.06);
-    expect(1.7 / frameH).toBeLessThanOrEqual(0.10);
+  it('orbit turns the yaw; a heading and a yaw convert both ways', () => {
+    const f = new FollowCamera(new THREE.PerspectiveCamera(), 'follow');
+    f.yaw = 0;
+    f.orbit(0.5, 0);
+    expect(f.yaw).toBeCloseTo(0.5, 8);
+    for (const h of [0, 33.3, 90, 180, 271]) expect(headingOfYaw(yawOfHeading(h))).toBeCloseTo(h, 6);
+    // yaw 0 puts the camera south of the target looking north: heading 0
+    expect(headingOfYaw(0)).toBe(0);
+    const cam = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 600);
+    const g = new FollowCamera(cam, 'follow');
+    g.yaw = yawOfHeading(90);
+    g.update(0, new THREE.Vector3(), still());
+    const fwd = cam.getWorldDirection(new THREE.Vector3());
+    expect(fwd.x).toBeGreaterThan(0.69); // heading 90 looks east (at 46 deg down the horizontal part is cos 46)
   });
   it('trails a steady walk by the spring lag (0.4 s)', () => {
     const x = new THREE.Vector3(), v = new THREE.Vector3(), goal = new THREE.Vector3();
@@ -61,25 +83,17 @@ describe('diorama camera', () => {
     expect(Math.cos(f.yaw - (Math.PI / 2 + Math.PI))).toBeGreaterThan(0.99);
     expect(f.camera.fov).toBe(28);
   });
-  it('sails like it drives, and flies with the pitch open down to 35 degrees but never a horizon', () => {
+  it('sails like it drives, and flies in the same tilt range, never showing a horizon', () => {
     const s = new FollowCamera(new THREE.PerspectiveCamera(), 'follow');
     s.setMode('sail'); s.yaw = 0;
     for (let i = 0; i < 600; i++) s.update(1 / 60, new THREE.Vector3(), still(), undefined, Math.PI / 2);
     expect(Math.cos(s.yaw - (Math.PI / 2 + Math.PI))).toBeGreaterThan(0.99);
-    expect(s.update).toBeDefined();
-    s.update(1 / 60, new THREE.Vector3(), still(-100000));
-    expect(s.pitch).toBe(PITCH_MIN_DEG); // a boat keeps the walking range
-
     const f = new FollowCamera(new THREE.PerspectiveCamera(), 'follow');
     f.setMode('fly');
-    f.update(1 / 60, new THREE.Vector3(), still(-100000));
-    expect(f.pitch).toBe(FLY_PITCH_MIN_DEG);
-    expect(FLY_PITCH_MIN_DEG).toBe(35);
-    expect(topEdgeBelowHorizonDeg(FLY_PITCH_MIN_DEG)).toBeGreaterThan(15); // the frame's top edge is well below the horizon
-    f.update(1 / 60, new THREE.Vector3(), still(100000));
-    expect(f.pitch).toBe(PITCH_MAX_DEG);
-    f.pitch = 36;
-    f.setMode('foot'); // back on foot the walking range returns
+    f.orbit(0, -1000);
     expect(f.pitch).toBe(PITCH_MIN_DEG);
+    expect(topEdgeBelowHorizonDeg(PITCH_MIN_DEG)).toBeGreaterThan(14); // the frame's top edge is well below the horizon
+    f.orbit(0, 1000);
+    expect(f.pitch).toBe(PITCH_MAX_DEG);
   });
 });

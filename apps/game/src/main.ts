@@ -5,7 +5,11 @@ import vehiclesJson from '../../../world/vehicles.json';
 import heroesJson from '../../../world/heroes/heroes.json';
 import { LazyAudio } from './audio/lazy.ts';
 import type { AudioState } from './audio/Audio.ts';
-import { DIORAMA_DIST_M, DIORAMA_FOV_DEG, FollowCamera } from './camera/FollowCamera.ts';
+import { CameraDirector } from './camera/Director.ts';
+import { snapToStreet } from './camera/streetSnap.ts';
+import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
+import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
+import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
 import { Input, type DriveAxes } from './input/Input.ts';
 import { MapScreen } from './map/MapScreen.ts';
@@ -25,13 +29,17 @@ import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, star
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
+import { CameraUi } from './ui/CameraUi.ts';
 import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { DrawGate } from './render/drawGate.ts';
+import { prewarmVehicles } from './vehicles/paperVehicle.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
+import { FarField } from './world/FarField.ts';
+import { ringLevel, RING_STEPS_M } from './world/rings.ts';
 import { loadManifest } from './world/manifest.ts';
 import { PropsRenderer } from './world/PropsRenderer.ts';
 import { StreetLife } from './paper/life.ts';
@@ -71,6 +79,8 @@ interface KtmDebug {
   /** The accepted mission (null when none): status and current step index (steps.length once done). */
   mission: { id: string; status: string; step: number; markers: number } | null;
    mapOpen: boolean; waypoint: XZ | null;
+  /** `explore` (the free camera) or `walk` (the chase camera). */
+  cameraMode?: string;
   /** walk, drive, sail or fly; the height above the ground while flying, m. */
   mode: string; altitude: number;
   /** The running Drive activity's kind (none when there is none). */
@@ -92,6 +102,8 @@ const CAPSULE_LIFT_M = 1.2;
 const LOST_BELOW_Y = -500;
 const MINIMAP_INTERVAL_S = 1 / 15;
 const RESUME_LOOK_M = 20;
+/** Beyond this distance the free camera sees the city too small for traffic and people to matter: they stand still. */
+const RING_NEAR_M = RING_STEPS_M[0];
 /** The most the first frame waits for the live weather and air to answer, ms. */
 const LIVE_WAIT_MS = 2000;
 /** How long a held screen draws again after something changed on it (a resize, input, the tab shown). */
@@ -123,19 +135,22 @@ async function main(): Promise<void> {
   // The last session's position, time and vehicle, except where the URL names them explicitly.
   const storage = saveStorage();
   const resume = loadResume(storage, location.search);
+  // The camera opens in Explore (the free camera over the valley) unless the URL names a spawn, a vehicle, a hero or a
+  // mission, or asks for `mode=walk`, or the save was left in a vehicle: then it opens on foot, as those links always did.
+  const walkStart = config.mode === 'walk' || (config.mode !== 'explore' && Boolean(config.spawn || config.vehicle || config.activity || config.hero || config.autodrive || config.mission || config.ride || resume.vehicle));
   const startNow = Date.now();
-  const startVehicle = config.vehicle ?? resume.vehicle;
+  const startVehicle = config.vehicle ?? (walkStart ? resume.vehicle : undefined);
   const manifest = await loadManifest(config.worldBase);
   const tunings = VehicleTunings.parse(vehiclesJson);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(DIORAMA_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
+  const camera = new THREE.PerspectiveCamera(EXPLORE_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
   const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
   const renderer = look.renderer;
   document.body.appendChild(renderer.domElement);
   const gate = new DrawGate();
-  addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
+  addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); director.aspect = innerWidth / innerHeight; gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
   // Anything the player does on a held screen (a key, a press, a drag, the wheel) ticks the interface at once and draws again briefly.
   for (const type of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'wheel', 'focus'] as const) addEventListener(type, () => gate.poke(performance.now(), REDRAW_MS), { passive: true });
   addEventListener('pointermove', (e: Event) => { if ((e as PointerEvent).buttons !== 0) gate.poke(performance.now(), REDRAW_MS); }, { passive: true });
@@ -190,12 +205,28 @@ async function main(): Promise<void> {
 
   const o = tileOrigin(config.tile);
   const centre = new THREE.Vector3(o.x + TILE_SIZE_M / 2, 0, o.z + TILE_SIZE_M / 2);
-  // A hero target overrides tile centre and spawn: start just south of its anchor, facing it.
-  const spawn = target ? heroSpawn(target) : config.spawn ?? resume.position;
+  const hashView = parseHash(location.hash);
+  let exploreStart: View | undefined;
+  if (!walkStart) {
+    const anchorOf = target ? lonLatToLocal(target.lon, target.lat) : undefined;
+    const at = hashView ?? (anchorOf ? { ...HOME_VIEW, x: anchorOf.x, z: anchorOf.z, dist: 300 }
+      : config.spawn ? { ...HOME_VIEW, x: config.spawn.x, z: config.spawn.z, dist: 300 }
+        : resume.position ? { ...HOME_VIEW, x: resume.position.x, z: resume.position.z, dist: 500 }
+          : config.tileGiven ? { ...HOME_VIEW, x: centre.x, z: centre.z, dist: 900 } : HOME_VIEW);
+    exploreStart = clampView(at);
+  }
+  // A hero target overrides tile centre and spawn: start just south of its anchor, facing it. The Explore view's centre is where the hero stands.
+  const spawn = exploreStart ? { x: exploreStart.x, z: exploreStart.z } : target ? heroSpawn(target) : config.spawn ?? resume.position;
   const start = new THREE.Vector3(spawn?.x ?? centre.x, 200, spawn?.z ?? centre.z);
   const player = new Character(scene, physics, start, look.paper);
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
+  const exploreInput = new ExploreInput(renderer.domElement);
+  // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
+  const farField = new FarField(scene, config.worldBase, manifest);
+  const groundAtView = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? farField.heightAt(x, z) : h - BASE_ELEVATION_M; };
+  const director = new CameraDirector(camera, follow, { groundAt: groundAtView });
+  director.aspect = innerWidth / innerHeight;
   // The paper UI: tags (HUD), cards and menus (ui/). The sound and pause buttons act like their keys, by pointer.
   const uiQuery = new URLSearchParams(location.search);
   if (uiQuery.has('debug')) document.body.classList.add('debug');
@@ -215,6 +246,14 @@ async function main(): Promise<void> {
     onToggleSound: () => { audio.toggleMute(); },
     onControlsSeen: () => { controlsSeen = true; rememberControlsSeen(storage, () => snapshot()); },
   });
+  const cameraUi = new CameraUi(document.getElementById('hud')!, {
+    onWalk: () => { menus.markPointer(); void toWalk(); },
+    onExit: () => { menus.markPointer(); toExplore(); },
+    onHome: () => { director.home(); },
+    onNorth: () => { director.faceNorth(); },
+  });
+  cameraUi.setMode(walkStart ? 'walk' : 'explore');
+  menus.setCameraMode(walkStart ? 'walk' : 'explore');
   /** Mode-bar notice: a short line low on the screen ("No bank in reach"). */
   const say = (text: string) => { drive.pickers.say(text); };
   sky = new SkyCard(document.getElementById('paper-ui')!, {
@@ -254,8 +293,13 @@ async function main(): Promise<void> {
   const minimap = new Minimap(document.body);
   const mapScreen = new MapScreen(document.body, manifest, heroesJson, (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); }, (p) => { drive.driveHere(p); });
 
-  await streamer.update(start, true);
+  let ringLv: 0 | 1 | 2 = exploreStart ? ringLevel(exploreStart.dist) : 0;
+  let ringWant = ringLv, ringWantSince = 0;
+  const RING_SETTLE_MS = 450;
+  await streamer.update(start, true, ringLv);
   props.restart(start); // the first tiles pop up around the start, nearest first
+  await look.buildings.prewarm(); // every print painted under the loading screen: no baking hitch later while the camera moves
+  if (config.traffic) await prewarmVehicles(look.paper, tunings.vehicles); // and every vehicle card, for the same reason
   // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
   await heroes.update(streamer.loaded());
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
@@ -505,6 +549,7 @@ async function main(): Promise<void> {
     if (busy) return;
     busy = true;
     try {
+      if (a.kind !== 'walk') await ensureWalk(); // from the free camera the hero is dropped first
       if (a.kind === 'walk') leaveAll(false);
       else if (a.kind === 'sail') await startSail(a.boat, a.launch);
       else if (a.flight === 'pigeon') startPigeon();
@@ -533,6 +578,8 @@ async function main(): Promise<void> {
     tiles: () => navTiles(),
     host: {
       async startDriving(type, at) {
+        // From the free camera the hero is dropped first (the camera moves in behind him); the vehicle then starts from that spot.
+        await ensureWalk();
         // From a boat or the air first: back on the ground (a boat with no bank in reach is left where it is).
         if (sailing) endSail(true);
         if (flight) endFlight();
@@ -560,7 +607,7 @@ async function main(): Promise<void> {
         follow.snap();
         return { x: spot.x, z: spot.z };
       },
-      walk() { leaveAll(false); },
+      walk() { if (director.mode === 'explore') void toWalk(); else leaveAll(false); },
       releasePointer() { input.releasePointer(); },
       ride(a) { void doAction(a); },
       position: () => focusPoint(),
@@ -576,6 +623,8 @@ async function main(): Promise<void> {
   await heroes.update(streamer.loaded());
   debug.trafficCount = traffic?.count ?? 0;
   debug.pedCount = peds?.count ?? 0;
+  // Explore opens with no one standing in the world: the hero waits, hidden and off the physics, until Walk drops him.
+  if (exploreStart) { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; exploreInput.enabled = true; }
   // The start, for restart(): where the player stood, faced and what time it was.
   const startPos = player.position.clone();
   const startHeading = player.heading;
@@ -583,16 +632,29 @@ async function main(): Promise<void> {
   const startTime = clock.time;
   const focusPoint = () => (driving ? driving.group.position : ridePos() ?? player.position);
   const lensFocus = new THREE.Vector3();
-  window.__ktm = { life, follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air, drive };
-  look.follow(follow.yaw, follow.look);
+  const viewTarget = new THREE.Vector3();
+  /** The ground point the free camera looks at (its look-at point), world axes. */
+  const exploreTarget = () => viewTarget.set(director.view.x, director.ty, director.view.z);
+  /** The light and the shadow box for the camera as it is now: the key is world-fixed, the fill and the box follow the view. */
+  const applyLight = () => {
+    if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
+    else look.follow(follow.yaw, follow.look, 0);
+  };
+  window.__ktm = { life, follow, director, farField, cameraUi, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air, drive };
+  const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
+  if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
+  const initialHash = hashView ? location.hash : '';
+  if (initialHash) director.noteHash(formatHash(director.view));
   streetLights.update(1, start, look.lamp); // lamps placed before the first render, so the lit programs compile in the warm-up
   look.materials.sweep(scene);
   // Warm-up: render until the frame time settles (program compiles happen in the first frames) before reporting
   // ready, so the first driven frames are not one long stall.
-  follow.update(0, focusPoint(), input, lookAt, yawTowards(start, lookAt));
+  if (!exploreStart) { follow.update(0, focusPoint(), input, lookAt, yawTowards(start, lookAt)); director.syncWalkLens(); }
+  applyLight();
+  look.setLens(director.sharp, director.dist);
   let prevFrame = performance.now();
   for (let i = 0; i < 12; i++) {
-    look.render(0, lensFocus.copy(follow.look).setY(follow.look.y + 0.8));
+    look.render(0, exploreStart ? exploreTarget() : lensFocus.copy(follow.look).setY(follow.look.y + 0.8));
     await new Promise((r) => requestAnimationFrame(r));
     const now = performance.now(); const took = now - prevFrame; prevFrame = now;
     if (i >= 2 && took < WARM_FRAME_MS) break;
@@ -643,11 +705,16 @@ async function main(): Promise<void> {
    * Advance the game by frameDt seconds: fixed physics steps (or exactly `forced` of them), then everything else.
    * `riseDt` is the paper's own clock where it differs from the world's: a held world (frameDt 0) still lets paper finish rising.
    */
-  const tick = (frameDt: number, forced?: number, riseDt = frameDt) => {
+  const tick = (frameDt: number, forced?: number, riseDt = frameDt, camDt = frameDt) => {
     const dt = Math.min(frameDt, 0.05);
+    const cdt = Math.min(camDt, 0.05); // the camera's own step: a held world stands still, the camera does not
     simTime += frameDt;
     // The nav graph follows the streamer; traffic and the maps read it.
     graph.sync(navTiles());
+    // Explore has no one standing in the world: WASD pan, E and F are camera keys, and traffic only needs updating while the view is close.
+    const exploring = director.mode === 'explore';
+    const camFocus = exploreTarget();
+    const nearView = !exploring || director.dist <= RING_NEAR_M;
     if (flight) skyNow = makeSky(groundY, clock.time);
     let steps = 0;
     if (!config.freeze) {
@@ -655,7 +722,7 @@ async function main(): Promise<void> {
       else ({ steps, acc } = config.autodrive
         ? fixedSteps(acc, frameDt, STEP, Math.ceil(AUTODRIVE_MAX_FRAME_S / STEP), AUTODRIVE_MAX_FRAME_S)
         : fixedSteps(acc, frameDt, STEP, MAX_STEPS));
-      if (steps > 0 && input.interactPressed && !busy) {
+      if (steps > 0 && input.interactPressed && !busy && !exploring) {
         if (driving) exit(driving);
         else if (sailing) endSail();
         else if (flight) endFlight();
@@ -666,7 +733,7 @@ async function main(): Promise<void> {
         const axes = input.driveAxes();
         // Every vehicle needs its controller updated each step; unoccupied ones ignore the input and hold the handbrake.
         for (const v of vehicles) v.controls(axes, STEP);
-        if (!busy && flight?.kind !== 'pigeon') player.update(STEP, input, camera); // while driving this only ticks the seated pose
+        if (!exploring && !busy && flight?.kind !== 'pigeon') player.update(STEP, input, camera); // while driving this only ticks the seated pose
         if (sailing) sailing.update(STEP, axes);
         if (flight) stepFlight(STEP, axes);
         physics.step(STEP);
@@ -679,12 +746,12 @@ async function main(): Promise<void> {
       }
       if (traffic || peds) graph.sync(navTiles());
       const at: Vehicle | null = driving;
-      const focusPos = travel ?? (at ? at.group.position : ridePos() ?? player.position);
-      if (traffic) {
+      const focusPos = travel ?? (exploring ? camFocus : at ? at.group.position : ridePos() ?? player.position);
+      if (traffic && nearView) {
         // Kinematic targets set here are reached by the colliders during the next frame's physics steps.
         traffic.update(steps * STEP, focusPos, [focusPos, ...life.obstacles()]);
       }
-      if (peds) {
+      if (peds && nearView) {
         syncPedSpawns();
         // People wait for ambient traffic and for any drivable vehicle that is moving.
         const cars: PedCar[] = traffic ? traffic.sim.cars.map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, length: c.length, width: c.width, v: c.v })) : [];
@@ -708,8 +775,28 @@ async function main(): Promise<void> {
     if (!rider && !car) lastFoot.copy(player.position);
     if (travel) focus.copy(travel);
     const headingNow = car ? car.yaw : rideYaw() ?? 0;
-    if (held) { follow.dist = held.dist; follow.update(dt, held.at, input, lookAt, headingNow); }
-    else follow.update(dt, focus, input, lookAt, headingNow);
+    // The camera: the director places it in Explore and during a hand-off; on foot, driving, sailing or flying the chase camera does.
+    const gestures = exploreInput.drain();
+    const menuOpen = mapScreen.isOpen || (missions?.listOpen ?? false);
+    const nearVehicle = !car && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
+    const placed = director.update(cdt, input, gestures, { eTurns: !car && !rider && !nearVehicle, menuOpen });
+    if (!placed) {
+      if (held) { follow.dist = held.dist; follow.update(cdt, held.at, input, lookAt, headingNow); }
+      else follow.update(cdt, focus, input, lookAt, headingNow);
+      director.syncWalkLens();
+    }
+    // V walks from the map camera and returns to it; the hand-off is a move, never a cut.
+    if (input.wasPressed('KeyV')) {
+      input.consume('KeyV');
+      if (!menuOpen && !busy) { if (director.mode === 'explore') void toWalk(); else toExplore(); }
+    }
+    // a button pressed in the middle of a hand-off waits for it to land, then goes
+    if (queuedMode && !director.flying && !modeBusy) { const q = queuedMode; queuedMode = undefined; if (q === 'walk' && director.mode === 'explore') void toWalk(); else if (q === 'explore' && director.mode === 'walk') toExplore(); }
+    const written = director.hashToWrite(performance.now());
+    if (written) history.replaceState(null, '', written);
+    // Everything that follows the camera (streaming, sound, tags, maps) follows the ground it looks at while the director places it.
+    if (director.drives) focus.copy(exploreTarget());
+    cameraUi.setHeading(director.drives ? director.view.heading : headingOfYaw(follow.yaw));
     if (input.pausePressed) clock.togglePause();
     clock.advance(frameDt);
     // Light over time: the spec's moods blended by the game clock (or held by ?mood=), the rig turned with the camera.
@@ -727,7 +814,8 @@ async function main(): Promise<void> {
     weatherPaper.setLook(wl);
     weatherPaper.update(simTime, focus, (x, z) => { const y = groundY(x, z); return Number.isFinite(y) ? y : undefined; });
     updateGlow(); // lit panes (headlights, tail lamps, windows) follow the mood's glow
-    look.follow(follow.yaw, follow.look);
+    applyLight();
+    look.setLens(director.sharp, director.dist);
     props.shade.tint = look.post.o.shadowTint; props.shade.light.copy(PAGE_LIGHT.value); // the pools under poles and lamps: the world's shadow colour, away from the key
     props.update(frameDt, focus);
     signage.update(frameDt, held ? held.at : focus);
@@ -739,7 +827,14 @@ async function main(): Promise<void> {
     pigeons?.update(dt, focus, simTime);
     look.buildings.rise.advance(Math.min(riseDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
     air.update(frameDt, simTime, held ? held.at : focus); // aircraft, their tags and the airfield, on the same clock
-    void streamer.update(focus);
+    // Stepping out to a thinner ring level unloads at once. Stepping in loads more tiles, so it waits until the camera has stayed
+    // in that band for RING_SETTLE_MS: a zoom that flies through the bands never builds the tiles of the ones it passes.
+    const wantLv: 0 | 1 | 2 = modeBusy || director.mode === 'walk' || !director.drives ? 0 : ringLevel(director.dist, ringLv);
+    const nowMs = performance.now();
+    if (wantLv !== ringWant) { ringWant = wantLv; ringWantSince = nowMs; }
+    if (ringWant > ringLv || nowMs - ringWantSince >= RING_SETTLE_MS || modeBusy || director.mode === 'walk') ringLv = ringWant;
+    void streamer.update(focus, false, ringLv);
+    farField.update(focus, director.drives ? director.dist : 0, streamer.loaded());
     streamer.tick();
     void heroes.update(streamer.loaded());
     // Anything that arrived from a model file since the last sweep goes on paper too.
@@ -760,7 +855,7 @@ async function main(): Promise<void> {
     hud.setExtra(fp ? `${Math.round(fp.y - groundY(fp.x, fp.z))} m up` : '');
     debug.trafficCount = traffic?.count ?? 0;
     debug.pedCount = peds?.count ?? 0;
-    if (input.mutePressed) audio.toggleMute();
+    if (input.mutePressed && !exploring) audio.toggleMute();
     audio.syncTemples(streamer.loaded().values());
     const ti = tileIndexAt(focus.x, focus.z);
     const zone = inGrid(ti.i, ti.j) ? manifest.tiles[tileId(ti.i, ti.j)]?.zone : undefined;
@@ -780,7 +875,7 @@ async function main(): Promise<void> {
     hud.update(dt, focus, clock.time, clock.paused, car ? msToKmh(car.speedMs) : sailing ? msToKmh(sailing.sim.speed) : fp ? msToKmh(fp.speed) : undefined, traffic?.count);
     if (input.mapPressed && mapScreen.toggle(focus.x, focus.z)) input.releasePointer();
     const yaw = car ? car.yaw : rideYaw() ?? player.heading;
-    const headingDeg = headingFromDirection(Math.sin(yaw), Math.cos(yaw));
+    const headingDeg = director.mode === 'explore' ? director.view.heading : headingFromDirection(Math.sin(yaw), Math.cos(yaw));
     const info = waypoint.update(focus.x, focus.z);
     hud.setWaypoint(info && { distance: info.distance, relDeg: relativeBearing(info.bearing, headingFromDirection(camDir.x, camDir.z)) });
     minimapAcc += frameDt;
@@ -799,7 +894,9 @@ async function main(): Promise<void> {
       if (d !== undefined) missions?.accept(d === 0 ? 9 : d - 1);
       if (input.abandonPressed) missions?.abandon();
     }
-    missions?.tick({ dt: steps * STEP, x: focus.x, z: focus.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed, timeOfDay: clock.time });
+    // Missions follow the hero (or his vehicle), not the free camera: panning over a marker completes nothing.
+    const actor = car ? car.group.position : player.position;
+    missions?.tick({ dt: steps * STEP, x: actor.x, z: actor.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed && !exploring, timeOfDay: clock.time });
     markers?.update(dt, groundY);
     // Drive activities and the three pickers: G, B, V and the digits are read here; the vehicle's state goes in, the HUD, toasts and paper people come out.
     const pick = input.digitPressed();
@@ -817,16 +914,68 @@ async function main(): Promise<void> {
     // Pause, the mission list and the mission cards follow the game state; a pause menu needs the mouse back.
     if (clock.pausedByPlayer && input.pointerLocked) input.releasePointer();
     hud.setPaused(clock.pausedByPlayer);
-    menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions?.listOpen ?? false, list: missions?.listView() ?? NO_LIST, mission: missions?.hudView(focus.x, focus.z, clock.time) });
+    menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions?.listOpen ?? false, list: missions?.listView() ?? NO_LIST, mission: missions?.hudView(actor.x, actor.z, clock.time) });
     debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers?.count ?? 0 } : null;
     input.endFrame(!config.freeze && steps === 0);
   };
-  /** The lens focuses on the player's chest (or the held look-at point). */
+  /** The lens focuses on the player's chest (or the held look-at point), or on the ground the free camera looks at. */
   const render = () => {
     PAGE_TIME.value = simTime; // the river's drift runs on the simulated clock
-    if (held) lensFocus.copy(held.at); else lensFocus.copy(follow.look).setY(follow.look.y + 0.6);
+    if (director.drives) lensFocus.copy(exploreTarget());
+    else if (held) lensFocus.copy(held.at); else lensFocus.copy(follow.look).setY(follow.look.y + 0.6);
     look.render(simTime, lensFocus);
     roadNames.update(camera, lensFocus, innerWidth, innerHeight);
+  };
+
+  // ---- Explore <-> Walk -----------------------------------------------------------------------------------------
+  let modeBusy = false;
+  let queuedMode: 'walk' | 'explore' | undefined;
+  const showMode = (m: 'explore' | 'walk') => { cameraUi.setMode(m); menus.setCameraMode(m); };
+  /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
+  const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
+  /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
+  const toWalk = async (): Promise<void> => {
+    if (director.mode !== 'explore') return;
+    if (modeBusy || director.flying) { queuedMode = 'walk'; return; }
+    modeBusy = true;
+    try {
+      const v = { ...director.view };
+      // the full-detail ring under the view comes first: he must have ground to land on
+      ringLv = 0;
+      await streamer.update(new THREE.Vector3(v.x, 0, v.z), true, 0);
+      await heroes.update(streamer.loaded());
+      if (director.mode !== 'explore' || director.flying) return;
+      const gy0 = groundY(v.x, v.z);
+      // he stands on the nearest street or path when the point under the centre is inside a block
+      const nearTiles = [...streamer.loaded().values()].filter((t) => t.lod === 0 && t.nav).map((t) => ({ origin: tileOrigin(t.id), nodes: t.nav!.nodes, edges: t.nav!.edges }));
+      const at = snapToStreet(v.x, v.z, nearTiles, v.heading);
+      const gy = at.moved > 0 ? groundY(at.x, at.z) : gy0;
+      player.teleport(at.x, gy + CAPSULE_LIFT_M, at.z);
+      player.heading = Math.PI - (at.heading * Math.PI) / 180; // faces the way the camera looks, turned to the lane when he was moved onto one
+      player.mesh.visible = true; player.setActive(true);
+      input.lockEnabled = true; exploreInput.cancel();
+      showMode('walk');
+      director.beginWalk({ x: at.x, y: gy + 0.9, z: at.z, heading: at.heading });
+    } finally { modeBusy = false; }
+  };
+  /** Explore -> Walk and wait for the hand-off to land (Drive, Sail and Fly all start with the hero on the ground). */
+  const ensureWalk = async (): Promise<void> => {
+    if (director.mode !== 'explore') return;
+    await toWalk();
+    for (let i = 0; i < 250 && (director.mode === 'explore' || director.flying || modeBusy); i++) {
+      await new Promise<void>((r) => setTimeout(r, 40));
+      if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk();
+    }
+  };
+  /** Exit: the camera moves back out to the map camera over the same spot and heading. */
+  const toExplore = (): void => {
+    if (director.mode !== 'walk') return;
+    if (director.flying) { queuedMode = 'explore'; return; }
+    if (sailing || flight) { say(flight ? 'E steps out first' : 'E steps ashore first'); return; }
+    if (driving) exit(driving);
+    input.lockEnabled = false; input.releasePointer();
+    showMode('explore');
+    director.beginExplore(() => { if (director.mode === 'explore') heroAway(); });
   };
 
   // ---- the capture hook (window.__papercraft): restart(); step(T) on a fixed clock -------------------------------
@@ -837,7 +986,7 @@ async function main(): Promise<void> {
     leaveAll(true);
     player.teleport(startPos.x, startPos.y, startPos.z);
     player.heading = startHeading;
-    follow.yaw = startYaw; follow.dist = DIORAMA_DIST_M; follow.snap();
+    follow.yaw = startYaw; follow.dist = DIORAMA_DIST_M; follow.pitch = PITCH_DEFAULT_DEG; follow.snap();
     clock.setTime(startTime);
     input.steer = null;
     props.restart(player.position);
@@ -854,6 +1003,9 @@ async function main(): Promise<void> {
     audio.restart({ x: startPos.x, z: startPos.z, yaw: startHeading });
     streamer.rearm(startPos);
     if (reseat && startCar) enter(startCar);
+    // the camera is back in the mode the page opened in
+    if (exploreStart) { heroAway(); showMode('explore'); director.setView(exploreStart); }
+    else { player.mesh.visible = true; player.setActive(driving === null); input.lockEnabled = true; showMode('walk'); director.setMode('walk'); follow.snap(); }
     // the activity starts over with the world: people, fares and heat as at the start
     drive.system.stop();
     if (config.activity && driving) drive.system.start(config.activity, { x: driving.group.position.x, z: driving.group.position.z });
@@ -899,7 +1051,13 @@ async function main(): Promise<void> {
     // the hero's card pairs that cut into each other; while he is a pigeon, the bird's (wings at the pose now)
     clips: () => (flight?.kind === 'pigeon' ? flight.rig.clips().map((c) => ({ ...c, at: 'pigeon' })) : puppetClips(player.puppet)),
     walkPath,
-    look(x: number, z: number, dist = DIORAMA_DIST_M, y?: number) {
+    look(x: number, z: number, dist = walkStart ? DIORAMA_DIST_M : 300, y?: number) {
+      if (director.mode === 'explore') {
+        // the free camera: hold this ground point at this distance, the tilt and heading it has
+        director.setView({ ...director.view, x, z, dist });
+        tick(1 / 60, 0);
+        return;
+      }
       const h = y ?? (groundY(x, z) + 1.5);
       held = { at: new THREE.Vector3(x, h, z), dist };
       follow.snap();
@@ -919,12 +1077,12 @@ async function main(): Promise<void> {
     /** Start a mode (the picker's own action): `await __papercraft.ride({ kind: 'sail', boat: 'dunga', launch: 'pashupati' })`. */
     ride: (a: Action) => doAction(a),
     /** The pigeon, perched on the nearest temple tier to a point (a review frame). */
-    gliderAt: async (x: number, z: number, agl: number, yaw: number) => { busy = true; try { await startGlider('', { x, z, agl, yaw }); } finally { busy = false; travel = null; } },
+    gliderAt: async (x: number, z: number, agl: number, yaw: number) => { busy = true; try { await ensureWalk(); await startGlider('', { x, z, agl, yaw }); } finally { busy = false; travel = null; } },
     /** The nearest seeded thermal to a point: its centre, radius and cloud base (a review frame flies into it). */
     thermalNear: (x: number, z: number) => seededThermals(THERMAL_SEED, { x, z }, 1500).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0],
     groundAt: (x: number, z: number) => groundY(x, z),
     flightNow: () => flight && { kind: flight.kind, ...flight.pose, clouds: flight.kind === 'glider' ? flight.cloudCount : 0 },
-    pigeonAt: async (x: number, z: number, facing?: number) => { await toLaunch({ x, z }); travel = null; startPigeon({ x, z }, facing); },
+    pigeonAt: async (x: number, z: number, facing?: number) => { await ensureWalk(); await toLaunch({ x, z }); travel = null; startPigeon({ x, z }, facing); },
     mode: () => ({ mode: debug.mode, water: water.tileCount, perches: perches.count, pigeons: pigeons?.count ?? 0 }),
     /** The perches within `r` m of a point, nearest first (a review frame picks one). */
     perchesNear: (x: number, z: number, r = 60) => perches.near(x, z, r),
@@ -932,27 +1090,48 @@ async function main(): Promise<void> {
     signage: () => ({ ...signage.stats(), roadNames: roadNames.shown(), roadNameMs: Math.round(roadNames.msAvg * 1000) / 1000, roads: roadNames.roadCount }),
   };
   window.__papercraft = hook;
+  // The real frame times of the live loop (ms between animation frames), for the frame-time table of a review.
+  const frameMs: number[] = [];
+  const cpuMs: { tick: number[]; render: number[] } = { tick: [], render: [] };
+  Object.assign(window.__ktm as object, { frameMs, cpuMs, toWalk, toExplore });
+  addEventListener('hashchange', () => { director.applyHash(location.hash); });
+
+  // Whether the camera is somewhere other than where it was last drawn: any camera input (Explore pan, turn, zoom, tilt, a
+  // glide's inertia, a fly-to, Walk) shows up here, so a held screen keeps drawing exactly while the camera moves.
+  const drawnPos = new THREE.Vector3(NaN, NaN, NaN);
+  const drawnQuat = new THREE.Quaternion();
+  let drawnFov = NaN;
+  const cameraMoved = (): boolean => !camera.position.equals(drawnPos) || !camera.quaternion.equals(drawnQuat) || camera.fov !== drawnFov;
+  const noteDrawn = () => { drawnPos.copy(camera.position); drawnQuat.copy(camera.quaternion); drawnFov = camera.fov; };
 
   renderer.setAnimationLoop((now: number) => {
     // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
     if (document.hidden) return;
     // Physics runs in fixed steps; the clock follows wall time so slow frames do not slow the day.
     const frameDt = Math.max(0, (now - last) / 1000);
+    if (auto && frameDt > 0) { frameMs.push(frameDt * 1000); if (frameMs.length > 4000) frameMs.shift(); }
     last = now;
     if (!auto) return;
     // The pause menu, the mission list and the map hold the world: nothing in it moves behind them, so after the paper
     // has settled nothing is drawn and only the interface ticks (at once on input, else a few times a second).
+    // The camera is not part of the held world: a drag, a key, the wheel, a glide that is still coasting or a fly-to moves it,
+    // and a moving camera keeps the screen drawing until it has come to rest.
     const worldHeld = clock.pausedByPlayer || missions?.listOpen || mapScreen.isOpen;
     if (!gate.shouldDraw(now, { hidden: false, held: worldHeld })) {
       if (!gate.uiDue(now)) return;
       const tiles = streamer.loaded().size;
-      tick(0, undefined, 0);
-      if (streamer.loaded().size !== tiles) gate.poke(now); // a tile that finished loading stands up
+      tick(0, undefined, 0, 0);
+      if (streamer.loaded().size !== tiles || cameraMoved()) gate.poke(now); // a tile that finished loading stands up; a camera input moved the view
       return;
     }
-    if (worldHeld) { tick(0, undefined, frameDt); render(); return; }
+    if (worldHeld) { tick(0, undefined, frameDt, frameDt); if (cameraMoved()) gate.poke(now, REDRAW_MS); render(); noteDrawn(); return; }
+    const t0 = performance.now();
     tick(frameDt);
+    const t1 = performance.now();
     render();
+    const t2 = performance.now();
+    cpuMs.tick.push(t1 - t0); cpuMs.render.push(t2 - t1);
+    if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
   });
 }
 

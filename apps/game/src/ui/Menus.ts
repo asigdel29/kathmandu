@@ -1,7 +1,7 @@
 import type { HudView, ListView } from '../missions/MissionSystem.ts';
 import { Card, h, pressable } from './Cards.ts';
-import { CONTROLS, MOVE_CODES } from './controls.ts';
-import { soundIcon } from './icons.ts';
+import { CONTROLS, EXPLORE_CONTROLS, MOVE_CODES } from './controls.ts';
+import { markerIcon, soundIcon } from './icons.ts';
 import type { MissionCards } from './MissionCards.ts';
 import type { Trigger } from './motion.ts';
 import { cap, heading, sheet } from './parts.ts';
@@ -44,7 +44,14 @@ export class PaperMenus {
   private readonly controls: Card;
   private controlsFirst = false;
   private controlsOpenedFromPause = false;
+  private readonly walkGrid: HTMLElement;
+  private readonly exploreGrid: HTMLElement;
 
+  /** The controls card lists the keys of the active camera: Explore (the map camera) or Walk. Instant. */
+  setCameraMode(mode: 'explore' | 'walk'): void {
+    this.exploreGrid.hidden = mode !== 'explore';
+    this.walkGrid.hidden = mode !== 'walk';
+  }
   constructor(root: HTMLElement, private handlers: MenuHandlers) {
     // Pause menu.
     const resume = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Resume' }), cap('P'));
@@ -56,16 +63,19 @@ export class PaperMenus {
     pressable(controlsBtn, () => this.openControls('pointer', true));
     pressable(this.soundBtn, () => handlers.onToggleSound());
 
-    // Controls card (bottom centre, standing up from its lower crease).
-    const rows = CONTROLS.map((r) => {
+    // Controls card (bottom centre, standing up from its lower crease): one grid per camera mode, the active one shown.
+    const rowsOf = (list: typeof CONTROLS) => list.map((r) => {
       const keys = h('div', { class: 'keys' }, ...r.keys.flatMap((g, i) => [i > 0 ? h('span', { class: 'or', text: '/' }) : null, h('span', { class: 'group' }, ...g.map((c) => cap(c.cap)))]));
       const what = h('div', { class: 'what', text: r.label });
       // A row with more than one way to do it (WASD or the arrows) takes the full width, label after the keys.
       return r.keys.length > 1 ? h('div', { class: 'row wide' }, h('div', { class: 'wrap' }, keys, what)) : h('div', { class: 'row' }, keys, what);
     });
+    this.walkGrid = h('div', { class: 'grid' }, ...rowsOf(CONTROLS));
+    this.exploreGrid = h('div', { class: 'grid' }, ...rowsOf(EXPLORE_CONTROLS));
+    this.setCameraMode('explore');
     const gotIt = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Got it' }), cap('Esc'));
     const controlsHinge = h('div', { class: 'stack controls' }, sheet('back2'), sheet('back1'),
-      h('div', { class: 'sheet front' }, heading('नियन्त्रण', 'Controls'), h('div', { class: 'grid' }, ...rows), h('div', { class: 'foot' }, h('span', { text: 'This stays under Pause › Controls.' }), gotIt)));
+      h('div', { class: 'sheet front' }, heading('नियन्त्रण', 'Controls'), this.exploreGrid, this.walkGrid, h('div', { class: 'foot' }, h('span', { text: 'This stays under Pause › Controls.' }), gotIt)));
     this.controls = new Card(h('div', { class: 'bottom', role: 'dialog', 'aria-label': 'Controls' }, controlsHinge), controlsHinge, 'bottom');
     pressable(gotIt, () => this.dismissControls('pointer'));
 

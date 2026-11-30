@@ -49,6 +49,8 @@ export const LENS_DEFAULTS: LensOptions;
 export class PaperPost {
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, opts?: Partial<LensOptions>);
   o: LensOptions;
+  /** The depth-of-field pass: swapping it for a plain copy turns the blur off. */
+  dof: THREE.ShaderMaterial;
   focus: THREE.Vector3;
   view: number;
   bandScale?: number;

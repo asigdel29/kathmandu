@@ -8,8 +8,8 @@ import { parseLocalDate } from './world/kathmanduTime.ts';
 import type { LocalDate } from './world/sun.ts';
 import { parseWeatherMode, type WeatherMode } from './weather/types.ts';
 
-/** `follow` is the diorama camera (default), `iso` the same camera at pitch 54; `street` is a debug flag only. */
-export type View = 'follow' | 'iso' | 'street';
+/** `follow` is the Walk chase camera (default), `iso` the same camera at pitch 54. */
+export type View = 'follow' | 'iso';
 export interface Config {
   worldBase: string; tile: TileId; spawn?: { x: number; z: number }; view: View; timeOfDay: number; freeze: boolean;
   /** Start already driving a vehicle of this type. */
@@ -38,6 +38,8 @@ export interface Config {
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
   mood?: MoodName;
+  /** `?mode=walk|explore`: the camera mode to open in (otherwise Explore, or Walk when the URL names a spawn, vehicle, hero or mission). */
+  mode?: 'explore' | 'walk';
   /** `?garage=1` (every type) or `?garage=scooter,bus`: park one vehicle of each in a row ahead of the start (the roster check). */
   garage: VehicleType[];
   /** `?pigeons=0`: no ambient pigeons on the tiers and rooftops (default on). */
@@ -82,7 +84,7 @@ export function readConfig(search: string, worldBase: string): Config {
     worldBase,
     tile: (q.get('tile') as TileId | null) ?? 'x14_y17',
     spawn: q.has('x') && q.has('z') ? { x: Number(q.get('x')), z: Number(q.get('z')) } : undefined,
-    view: view === 'iso' || view === 'street' ? view : 'follow',
+    view: view === 'iso' ? view : 'follow',
     timeOfDay: Number(hh) + Number(mm) / 60,
     freeze: q.get('freeze') === '1',
     vehicle: vehicle.success ? vehicle.data : undefined,
@@ -98,6 +100,7 @@ export function readConfig(search: string, worldBase: string): Config {
     props: q.has('props'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
+    mode: q.get('mode') === 'walk' ? 'walk' : q.get('mode') === 'explore' ? 'explore' : undefined,
     garage: garageTypes(q.get('garage')),
     pigeons: q.get('pigeons') !== '0',
     ride: parseRide(search),

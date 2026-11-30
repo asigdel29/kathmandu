@@ -33,5 +33,9 @@ test('ambient traffic runs without page errors', async ({ page }) => {
   expect(errors, 'page errors').toEqual([]);
   expect(count).toBeGreaterThanOrEqual(MIN);
   expect(count).toBeLessThanOrEqual(60);
-  expect(await page.locator('#hud').textContent()).toContain(`${count} vehicle`);
+  // The HUD is redrawn a moment after the counter changes and traffic spawns and despawns while a slow runner works through
+  // the wait, so the two are compared within a small margin, not for equality.
+  const shown = Number(/(\d+) vehicles?/.exec((await page.locator('#hud').textContent()) ?? '')?.[1] ?? NaN);
+  expect(Number.isFinite(shown), 'the HUD names the vehicle count').toBe(true);
+  expect(Math.abs(shown - count)).toBeLessThanOrEqual(3);
 });

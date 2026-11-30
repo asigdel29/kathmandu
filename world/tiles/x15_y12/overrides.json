@@ -1,7 +1,377 @@
 {
-  "buildings": {
-    "a997502640": { "levels": 2 }
+ "zone": "suburb",
+ "defaultLevels": 4,
+ "notes": "Antenna Foundation Nepal (Ekata Tol) is tagged building:levels=1 with height=100, which extruded a 100 m tower and put its rooftop water tank outside the tile prop bounds; set to two storeys, which matches the 8.5 x 5 m footprint.",
+ "buildings": {
+  "a1001785662": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "rcc_plaster_pastel"
   },
-  "roads": {},
-  "notes": "Antenna Foundation Nepal (Ekata Tol) is tagged building:levels=1 with height=100, which extruded a 100 m tower and put its rooftop water tank outside the tile prop bounds. Set to two storeys, which matches the 8.5 x 5 m footprint."
+  "a1286688016": {
+   "remove": true
+  },
+  "a2327930530": {
+   "levels": 1,
+   "roof": "flat",
+   "style": "rcc_plaster_white"
+  },
+  "a2823504804": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a340857948": {
+   "levels": 2,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a341110248": {
+   "levels": 1,
+   "roof": "flat",
+   "style": "rcc_plaster_white"
+  },
+  "a341115268": {
+   "levels": 1,
+   "roof": "flat",
+   "style": "rcc_plaster_white"
+  },
+  "a341118362": {
+   "levels": 1,
+   "roof": "flat",
+   "style": "rcc_plaster_white"
+  },
+  "a341124924": {
+   "levels": 1,
+   "roof": "flat",
+   "style": "rcc_plaster_white"
+  },
+  "a355565544": {
+   "levels": 1,
+   "style": "tin_shed",
+   "roof": "flat"
+  },
+  "a386104916": {
+   "levels": 2,
+   "roof": "pitched",
+   "style": "temple_brick"
+  },
+  "a386105060": {
+   "levels": 2,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a386105062": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a386105544": {
+   "levels": 2,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a386105546": {
+   "levels": 2,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a386105548": {
+   "levels": 2,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a406890128": {
+   "roof": "flat",
+   "style": "commercial_glass"
+  },
+  "a406893596": {
+   "levels": 2,
+   "style": "rcc_unfinished"
+  },
+  "a406901326": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a413252716": {
+   "levels": 4,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a417366802": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a417366866": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a417366898": {
+   "roof": "flat",
+   "style": "commercial_glass"
+  },
+  "a417366958": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a443262012": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a445577894": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a445688464": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a445688468": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a445692868": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a445692870": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445692872": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445692874": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445692876": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445700270": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a445700272": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445700274": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445700276": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445700278": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a445700282": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445700284": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445757698": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445757702": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445757704": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445757710": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445761146": {
+   "levels": 2,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a445761148": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a445761150": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445761152": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445761154": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a445761156": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445761158": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a445763332": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445768798": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446806222": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a453343756": {
+   "levels": 2,
+   "style": "rcc_unfinished"
+  },
+  "a453343760": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a453663218": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a457296088": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a457296090": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a457296092": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a457296094": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a457296096": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a458269130": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a458269134": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a458269138": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a458269140": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a458269142": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a458269144": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a458269146": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a458269150": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a458269152": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a490428968": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a490485496": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a525643320": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a659520486": {
+   "levels": 4,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a682790276": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 2
+  },
+  "a690024302": {
+   "levels": 2,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a702021462": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a782654110": {
+   "levels": 2,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a995221022": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a995221026": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a995221028": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a995226370": {
+   "levels": 2,
+   "roof": "flat",
+   "style": "institutional"
+  },
+  "a997502640": {
+   "levels": 2
+  },
+  "a998044554": {
+   "levels": 3,
+   "roof": "flat",
+   "style": "institutional"
+  }
+ }
 }

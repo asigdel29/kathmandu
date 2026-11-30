@@ -17,7 +17,7 @@ const TIPS: Record<Mode, string> = {
   walk: 'Get out and walk',
   drive: 'Pick a vehicle and an activity (G)',
   sail: 'Row a dunga or pedal a swan boat (B)',
-  fly: 'Be a pigeon or fly a paraglider (V)',
+  fly: 'Be a pigeon or fly a paraglider (T)',
 };
 
 /**
