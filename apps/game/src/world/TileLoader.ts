@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } from '@ktm/geo';
 import { Nav, PropsFile, TileMeta, type Manifest } from '@ktm/schema';
+import { nextFrame } from '../frame.ts';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 
@@ -34,6 +35,18 @@ function tintsOf(terrain: THREE.Group | undefined): Float32Array {
   });
   if (!found) for (let i = 0; i < HEIGHTMAP_N * HEIGHTMAP_N; i++) { out[i * 3] = 0.52; out[i * 3 + 1] = 0.48; out[i * 3 + 2] = 0.42; }
   return out;
+}
+
+/**
+ * One heavy build stage at a time, each starting on a frame of its own: when several tiles arrive together their prints
+ * and buildings are built one after another between rendered frames, never stacked into a single long one. A hidden tab
+ * (no frames) goes on after 100 ms.
+ */
+let gate: Promise<void> = Promise.resolve();
+export function stage<T>(fn: () => Promise<T>): Promise<T> {
+  const run = gate.then(nextFrame).then(fn);
+  gate = run.then(() => undefined, () => undefined);
+  return run;
 }
 
 export class TileLoader {
@@ -84,14 +97,14 @@ export class TileLoader {
         tile.buildings!.push(m);
       });
       // Full-detail tiles get printed, rising buildings; the far ring plain card (no print, no rise).
-      tile.built = await this.surfaces.buildings.dress(tile.buildings, o.x, o.z, lod === 0 ? 0 : 1);
+      tile.built = await stage(() => this.surfaces.buildings.dress(tile.buildings!, o.x, o.z, lod === 0 ? 0 : 1));
     }
     if (lod === 0) [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', PropsFile), this.json(id, 'nav.json', Nav)]);
     // The page prints the ground, roads, river and markings from the model files' geometry; those files are not drawn as meshes.
-    tile.page = await buildPage({
+    tile.page = await stage(() => buildPage({
       id, lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
-    });
+    }));
     this.pageStats.set(id, tile.page.stats);
     group.add(tile.page.group);
     if (buildings) group.add(buildings);

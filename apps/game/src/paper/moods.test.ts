@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyDirection, MOODS, moodAt } from './moods.ts';
+import { keyDirection, MOODS, moodAt, sunAzimuth, sunDirection } from './moods.ts';
 
 const deg = (r: number) => (r * 180) / Math.PI;
 
@@ -36,6 +36,32 @@ describe('keyDirection', () => {
   it('golden hour keys sit at 28 deg, dusk lower still', () => {
     expect(deg(Math.asin(keyDirection(MOODS.golden.az, MOODS.golden.elev)[1]))).toBeCloseTo(28, 5);
     expect(MOODS.dusk.elev).toBeLessThan(MOODS.golden.elev);
+  });
+});
+
+describe('the world-fixed key', () => {
+  it('turns 15 deg an hour round the compass, 215 deg at noon, golden hour from the west', () => {
+    expect(sunAzimuth(12)).toBe(215);
+    expect(sunAzimuth(13)).toBe(230);
+    expect(sunAzimuth(16.5)).toBeCloseTo(282.5, 6);
+    expect(sunAzimuth(36)).toBe(sunAzimuth(12));
+    expect(sunAzimuth(0)).toBeCloseTo(35, 6);
+    for (let t = 0; t < 24; t += 0.5) { const a = sunAzimuth(t); expect(a).toBeGreaterThanOrEqual(0); expect(a).toBeLessThan(360); }
+  });
+  it('sunDirection is a unit vector in world axes: azimuth 90 is east (+x), 0 is north (-z), 180 south (+z)', () => {
+    const [ex, , ez] = sunDirection(90, 0);
+    expect(ex).toBeCloseTo(1, 6); expect(ez).toBeCloseTo(0, 6);
+    const [, , nz] = sunDirection(0, 0);
+    expect(nz).toBeCloseTo(-1, 6);
+    const [, , sz] = sunDirection(180, 0);
+    expect(sz).toBeCloseTo(1, 6);
+    const [x, y, z] = sunDirection(sunAzimuth(16.5), MOODS.golden.elev);
+    expect(Math.hypot(x, y, z)).toBeCloseTo(1, 6);
+    expect(deg(Math.asin(y))).toBeCloseTo(28, 5);
+    expect(x).toBeLessThan(0); // golden hour: the sun is in the west
+  });
+  it('does not depend on the camera: the same hour gives the same direction', () => {
+    expect(sunDirection(sunAzimuth(10), 50)).toEqual(sunDirection(sunAzimuth(10), 50));
   });
 });
 

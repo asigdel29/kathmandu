@@ -3,9 +3,9 @@
  * Pure data and maths (no three.js): look.ts applies a blend to the key, fill, sky, shadow tint, lit panes, lamps and
  * the lens, the way the kit's harness H.mixMood does.
  *
- * Directions are in the camera's frame (the light rig turns with the camera, so the key always comes from the side,
- * 55 deg off the camera axis toward its left, a little toward the camera: shadows fall sideways and behind where the
- * camera sees them).
+ * Directions: the key's elevation comes from the mood. In the game the key is world-fixed (azimuth from the game clock,
+ * see `sunAzimuth`); the `az` here is the camera-frame azimuth the test card and the landmark pages use (the light
+ * rig turns with their camera, so the key stays 55 deg off its axis, to its left, a little toward the camera).
  */
 import type { LensOptions } from './lib/paperkit-3d.js';
 
@@ -96,6 +96,26 @@ export function moodAt(hours: number): { a: MoodName; b: MoodName; k: number } {
 export function keyDirection(azDeg: number, elevDeg: number): [number, number, number] {
   const az = (azDeg * Math.PI) / 180, el = (elevDeg * Math.PI) / 180;
   return [-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
+}
+
+/**
+ * The key is world-fixed in the free camera: it sits in the sky where the game clock puts it, so shadows keep their
+ * direction while the camera orbits. The sun's arc is rotated toward the west (215 deg, south-south-west, at noon;
+ * the real arc crosses due south) so that a north-facing view at midday sees side light and shadows it can read; it
+ * turns 15 deg an hour, so golden hour (16:30) comes from the west, 90 deg off a north-facing camera.
+ */
+export const SUN_NOON_AZIMUTH_DEG = 215;
+export const SUN_DEG_PER_HOUR = 15;
+
+/** Compass azimuth (degrees clockwise from north, [0, 360)) of the key at a game hour. */
+export function sunAzimuth(hours: number): number {
+  return (((SUN_NOON_AZIMUTH_DEG + (hours - 12) * SUN_DEG_PER_HOUR) % 360) + 360) % 360;
+}
+
+/** Unit vector toward the key in world axes (X east, Y up, Z = -north) for a compass azimuth and an elevation. */
+export function sunDirection(azDeg: number, elevDeg: number): [number, number, number] {
+  const az = (azDeg * Math.PI) / 180, el = (elevDeg * Math.PI) / 180;
+  return [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)];
 }
 
 /** A mood name from a URL value (`?mood=`), or undefined. */

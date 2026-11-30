@@ -4,7 +4,11 @@ import { VehicleTunings, type VehicleType } from '@ktm/schema';
 import vehiclesJson from '../../../world/vehicles.json';
 import heroesJson from '../../../world/heroes/heroes.json';
 import { GameAudio, TempleSources, type AudioState } from './audio/Audio.ts';
-import { DIORAMA_DIST_M, DIORAMA_FOV_DEG, FollowCamera } from './camera/FollowCamera.ts';
+import { CameraDirector } from './camera/Director.ts';
+import { snapToStreet } from './camera/streetSnap.ts';
+import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
+import { FollowCamera, headingOfYaw, yawOfHeading } from './camera/FollowCamera.ts';
+import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
 import { Input } from './input/Input.ts';
 import { MapScreen } from './map/MapScreen.ts';
@@ -21,12 +25,16 @@ import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, star
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
+import { CameraUi } from './ui/CameraUi.ts';
 import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
+import { prewarmVehicles } from './vehicles/paperVehicle.ts';
 import { Clock } from './world/Clock.ts';
 import { countCards, PAGE_TIME, PaperLook, puppetClips, runTestCard, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
+import { FarField } from './world/FarField.ts';
+import { ringLevel, RING_STEPS_M } from './world/rings.ts';
 import { loadManifest } from './world/manifest.ts';
 import { PropsRenderer } from './world/PropsRenderer.ts';
 import { StreetLights } from './world/StreetLights.ts';
@@ -41,6 +49,8 @@ interface KtmDebug {
   /** The accepted mission (null when none): status and current step index (steps.length once done). */
   mission: { id: string; status: string; step: number; markers: number } | null;
    mapOpen: boolean; waypoint: XZ | null;
+  /** `explore` (the free camera) or `walk` (the chase camera). */
+  cameraMode?: string;
 }
 declare global { interface Window { __ktmReady?: boolean; __ktm?: unknown; __ktmDebug?: KtmDebug } }
 
@@ -56,6 +66,8 @@ const CAPSULE_LIFT_M = 1.2;
 const LOST_BELOW_Y = -500;
 const MINIMAP_INTERVAL_S = 1 / 15;
 const RESUME_LOOK_M = 20;
+/** Beyond this distance the free camera sees the city too small for traffic and people to matter: they stand still. */
+const RING_NEAR_M = RING_STEPS_M[0];
 
 /** localStorage, or an inert stand-in where the browser denies access to it. */
 function saveStorage(): SaveStorage {
@@ -73,17 +85,20 @@ async function main(): Promise<void> {
   const storage = saveStorage();
   const resume = loadResume(storage, location.search);
   const timeOfDay = resume.timeOfDay ?? config.timeOfDay;
-  const startVehicle = config.vehicle ?? resume.vehicle;
+  // The camera opens in Explore (the free camera over the valley) unless the URL names a spawn, a vehicle, a hero or a
+  // mission, or asks for `mode=walk`, or the save was left in a vehicle: then it opens on foot, as those links always did.
+  const walkStart = config.mode === 'walk' || (config.mode !== 'explore' && Boolean(config.spawn || config.vehicle || config.hero || config.autodrive || config.mission || resume.vehicle));
+  const startVehicle = config.vehicle ?? (walkStart ? resume.vehicle : undefined);
   const manifest = await loadManifest(config.worldBase);
   const tunings = VehicleTunings.parse(vehiclesJson);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(DIORAMA_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
+  const camera = new THREE.PerspectiveCamera(EXPLORE_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
   const look = new PaperLook(scene, camera, { diagKey: config.diagKey });
   const renderer = look.renderer;
   document.body.appendChild(renderer.domElement);
-  addEventListener('resize', () => look.setSize(innerWidth, innerHeight));
+  addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); director.aspect = innerWidth / innerHeight; });
 
   const physics = await Physics.create();
   const clock = new Clock(timeOfDay, { frozen: config.freeze });
@@ -99,12 +114,28 @@ async function main(): Promise<void> {
 
   const o = tileOrigin(config.tile);
   const centre = new THREE.Vector3(o.x + TILE_SIZE_M / 2, 0, o.z + TILE_SIZE_M / 2);
-  // A hero target overrides tile centre and spawn: start just south of its anchor, facing it.
-  const spawn = target ? heroSpawn(target) : config.spawn ?? resume.position;
+  const hashView = parseHash(location.hash);
+  let exploreStart: View | undefined;
+  if (!walkStart) {
+    const anchorOf = target ? lonLatToLocal(target.lon, target.lat) : undefined;
+    const at = hashView ?? (anchorOf ? { ...HOME_VIEW, x: anchorOf.x, z: anchorOf.z, dist: 300 }
+      : config.spawn ? { ...HOME_VIEW, x: config.spawn.x, z: config.spawn.z, dist: 300 }
+        : resume.position ? { ...HOME_VIEW, x: resume.position.x, z: resume.position.z, dist: 500 }
+          : config.tileGiven ? { ...HOME_VIEW, x: centre.x, z: centre.z, dist: 900 } : HOME_VIEW);
+    exploreStart = clampView(at);
+  }
+  // A hero target overrides tile centre and spawn: start just south of its anchor, facing it. The Explore view's centre is where the hero stands.
+  const spawn = exploreStart ? { x: exploreStart.x, z: exploreStart.z } : target ? heroSpawn(target) : config.spawn ?? resume.position;
   const start = new THREE.Vector3(spawn?.x ?? centre.x, 200, spawn?.z ?? centre.z);
   const player = new Character(scene, physics, start, look.paper);
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
+  const exploreInput = new ExploreInput(renderer.domElement);
+  // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
+  const farField = new FarField(scene, config.worldBase, manifest);
+  const groundAtView = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? farField.heightAt(x, z) : h - BASE_ELEVATION_M; };
+  const director = new CameraDirector(camera, follow, { groundAt: groundAtView });
+  director.aspect = innerWidth / innerHeight;
   // The paper UI: tags (HUD), cards and menus (ui/). The sound and pause buttons act like their keys, by pointer.
   const uiQuery = new URLSearchParams(location.search);
   if (uiQuery.has('debug')) document.body.classList.add('debug');
@@ -123,6 +154,14 @@ async function main(): Promise<void> {
     onAccept: (i) => { missions.accept(i); },
     onControlsSeen: () => { controlsSeen = true; rememberControlsSeen(storage, () => snapshot()); },
   });
+  const cameraUi = new CameraUi(document.getElementById('hud')!, {
+    onWalk: () => { menus.markPointer(); void toWalk(); },
+    onExit: () => { menus.markPointer(); toExplore(); },
+    onHome: () => { director.home(); },
+    onNorth: () => { director.faceNorth(); },
+  });
+  cameraUi.setMode(walkStart ? 'walk' : 'explore');
+  menus.setCameraMode(walkStart ? 'walk' : 'explore');
   const markers = new Markers(scene);
   // The minimap and full map show the same mission targets as the in-world markers.
   const missionMarkers: XZ[] = [];
@@ -141,7 +180,12 @@ async function main(): Promise<void> {
   const minimap = new Minimap(document.body);
   const mapScreen = new MapScreen(document.body, manifest, heroesJson, (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); });
 
-  await streamer.update(start, true);
+  let ringLv: 0 | 1 | 2 = exploreStart ? ringLevel(exploreStart.dist) : 0;
+  let ringWant = ringLv, ringWantSince = 0;
+  const RING_SETTLE_MS = 450;
+  await streamer.update(start, true, ringLv);
+  await look.buildings.prewarm(); // every print painted under the loading screen: no baking hitch later while the camera moves
+  if (config.traffic) await prewarmVehicles(look.paper, tunings.vehicles); // and every vehicle card, for the same reason
   // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
   await heroes.update(streamer.loaded());
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
@@ -259,6 +303,8 @@ async function main(): Promise<void> {
   await heroes.update(streamer.loaded());
   debug.trafficCount = traffic?.count ?? 0;
   debug.pedCount = peds?.count ?? 0;
+  // Explore opens with no one standing in the world: the hero waits, hidden and off the physics, until Walk drops him.
+  if (exploreStart) { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; exploreInput.enabled = true; }
   // The start, for restart(): where the player stood, faced and what time it was.
   const startPos = player.position.clone();
   const startHeading = player.heading;
@@ -266,16 +312,29 @@ async function main(): Promise<void> {
   const startTime = clock.time;
   const focusPoint = () => (driving ? driving.group.position : player.position);
   const lensFocus = new THREE.Vector3();
-  window.__ktm = { follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus };
-  look.follow(follow.yaw, follow.look);
+  const viewTarget = new THREE.Vector3();
+  /** The ground point the free camera looks at (its look-at point), world axes. */
+  const exploreTarget = () => viewTarget.set(director.view.x, director.ty, director.view.z);
+  /** The light and the shadow box for the camera as it is now: the key is world-fixed, the fill and the box follow the view. */
+  const applyLight = () => {
+    if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
+    else look.follow(follow.yaw, follow.look, 0);
+  };
+  window.__ktm = { follow, director, farField, cameraUi, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus };
+  const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
+  if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
+  const initialHash = hashView ? location.hash : '';
+  if (initialHash) director.noteHash(formatHash(director.view));
   streetLights.update(1, start, look.lamp); // lamps placed before the first render, so the lit programs compile in the warm-up
   look.materials.sweep(scene);
   // Warm-up: render until the frame time settles (program compiles happen in the first frames) before reporting
   // ready, so the first driven frames are not one long stall.
-  follow.update(0, focusPoint(), input, lookAt, yawTowards(start, lookAt));
+  if (!exploreStart) { follow.update(0, focusPoint(), input, lookAt, yawTowards(start, lookAt)); director.syncWalkLens(); }
+  applyLight();
+  look.setLens(director.sharp, director.dist);
   let prevFrame = performance.now();
   for (let i = 0; i < 12; i++) {
-    look.render(0, lensFocus.copy(follow.look).setY(follow.look.y + 0.8));
+    look.render(0, exploreStart ? exploreTarget() : lensFocus.copy(follow.look).setY(follow.look.y + 0.8));
     await new Promise((r) => requestAnimationFrame(r));
     const now = performance.now(); const took = now - prevFrame; prevFrame = now;
     if (i >= 2 && took < WARM_FRAME_MS) break;
@@ -314,13 +373,17 @@ async function main(): Promise<void> {
     simTime += frameDt;
     // The nav graph follows the streamer; traffic and the maps read it.
     graph.sync(navTiles());
+    // Explore has no one standing in the world: WASD pan, E and F are camera keys, and traffic only needs updating while the view is close.
+    const exploring = director.mode === 'explore';
+    const camFocus = exploreTarget();
+    const nearView = !exploring || director.dist <= RING_NEAR_M;
     let steps = 0;
     if (!config.freeze) {
       if (forced !== undefined) steps = forced;
       else ({ steps, acc } = config.autodrive
         ? fixedSteps(acc, frameDt, STEP, Math.ceil(AUTODRIVE_MAX_FRAME_S / STEP), AUTODRIVE_MAX_FRAME_S)
         : fixedSteps(acc, frameDt, STEP, MAX_STEPS));
-      if (steps > 0 && input.interactPressed) {
+      if (steps > 0 && input.interactPressed && !exploring) {
         if (driving) exit(driving);
         else { const v = nearestWithin(player.position, vehicles, ENTER_RADIUS_M); if (v) enter(v); }
       }
@@ -329,7 +392,7 @@ async function main(): Promise<void> {
         const axes = input.driveAxes();
         // Every vehicle needs its controller updated each step; unoccupied ones ignore the input and hold the handbrake.
         for (const v of vehicles) v.controls(axes, STEP);
-        player.update(STEP, input, camera); // while driving this only ticks the seated pose
+        if (!exploring) player.update(STEP, input, camera); // while driving this only ticks the seated pose
         physics.step(STEP);
       }
       for (let i = vehicles.length - 1; i >= 0; i--) {
@@ -340,12 +403,12 @@ async function main(): Promise<void> {
       }
       if (traffic || peds) graph.sync(navTiles());
       const at: Vehicle | null = driving;
-      const focusPos = at ? at.group.position : player.position;
-      if (traffic) {
+      const focusPos = exploring ? camFocus : at ? at.group.position : player.position;
+      if (traffic && nearView) {
         // Kinematic targets set here are reached by the colliders during the next frame's physics steps.
         traffic.update(steps * STEP, focusPos);
       }
-      if (peds) {
+      if (peds && nearView) {
         syncPedSpawns();
         // People wait for ambient traffic and for any drivable vehicle that is moving.
         const cars: PedCar[] = traffic ? traffic.sim.cars.map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, length: c.length, width: c.width, v: c.v })) : [];
@@ -365,17 +428,45 @@ async function main(): Promise<void> {
     // The printed contour step under the player's feet (the physics surface stays smooth).
     player.footLiftTarget = car ? 0 : streamer.stepOffsetAt(player.position.x, player.position.z);
     if (car) focus.copy(car.group.position); else focus.copy(player.position).setY(player.position.y + player.footLift);
-    if (held) { follow.dist = held.dist; follow.update(dt, held.at, input, lookAt, car ? car.yaw : 0); }
-    else follow.update(dt, focus, input, lookAt, car ? car.yaw : 0);
+    // The camera: the director places it in Explore and during a hand-off; on foot or driving the chase camera does.
+    const gestures = exploreInput.drain();
+    const menuOpen = mapScreen.isOpen || missions.listOpen;
+    const nearVehicle = !car && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
+    const placed = director.update(dt, input, gestures, { eTurns: !car && !nearVehicle, menuOpen });
+    if (!placed) {
+      if (held) { follow.dist = held.dist; follow.update(dt, held.at, input, lookAt, car ? car.yaw : 0); }
+      else follow.update(dt, focus, input, lookAt, car ? car.yaw : 0);
+      director.syncWalkLens();
+    }
+    // V walks from the map camera and returns to it; the hand-off is a move, never a cut.
+    if (input.wasPressed('KeyV')) {
+      input.consume('KeyV');
+      if (!menuOpen) { if (director.mode === 'explore') void toWalk(); else toExplore(); }
+    }
+    // a button pressed in the middle of a hand-off waits for it to land, then goes
+    if (queuedMode && !director.flying && !modeBusy) { const q = queuedMode; queuedMode = undefined; if (q === 'walk' && director.mode === 'explore') void toWalk(); else if (q === 'explore' && director.mode === 'walk') toExplore(); }
+    const written = director.hashToWrite(performance.now());
+    if (written) history.replaceState(null, '', written);
+    // Everything that follows the camera (streaming, sound, tags, maps) follows the ground it looks at while the director places it.
+    if (director.drives) focus.copy(exploreTarget());
+    cameraUi.setHeading(director.drives ? director.view.heading : headingOfYaw(follow.yaw));
     if (input.pausePressed) clock.togglePause();
     clock.advance(frameDt);
-    // Light over time: the spec's moods blended by the game clock (or held by ?mood=), the rig turned with the camera.
+    // Light over time: the spec's moods blended by the game clock (or held by ?mood=); the key is world-fixed, the fill follows the camera.
     look.setTime(clock.time, config.mood);
     updateGlow(); // lit panes (headlights, tail lamps, windows) follow the mood's glow
-    look.follow(follow.yaw, follow.look);
+    applyLight();
+    look.setLens(director.sharp, director.dist);
     streetLights.update(frameDt, focus, look.lamp);
     look.buildings.rise.advance(Math.min(frameDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
-    void streamer.update(focus);
+    // Stepping out to a thinner ring level unloads at once. Stepping in loads more tiles, so it waits until the camera has stayed
+    // in that band for RING_SETTLE_MS: a zoom that flies through the bands never builds the tiles of the ones it passes.
+    const wantLv: 0 | 1 | 2 = modeBusy || director.mode === 'walk' || !director.drives ? 0 : ringLevel(director.dist, ringLv);
+    const nowMs = performance.now();
+    if (wantLv !== ringWant) { ringWant = wantLv; ringWantSince = nowMs; }
+    if (ringWant > ringLv || nowMs - ringWantSince >= RING_SETTLE_MS || modeBusy || director.mode === 'walk') ringLv = ringWant;
+    void streamer.update(focus, false, ringLv);
+    farField.update(focus, director.drives ? director.dist : 0, streamer.loaded());
     streamer.tick();
     void heroes.update(streamer.loaded());
     // Anything that arrived from a model file since the last sweep goes on paper too.
@@ -385,7 +476,8 @@ async function main(): Promise<void> {
     debug.speed = speed; debug.speedKmh = msToKmh(speed); debug.driving = car ? car.type : null; debug.vehicles = vehicles.length;
     debug.trafficCount = traffic?.count ?? 0;
     debug.pedCount = peds?.count ?? 0;
-    if (input.mutePressed) audio.toggleMute();
+    debug.cameraMode = director.mode;
+    if (input.mutePressed && !exploring) audio.toggleMute();
     temples.sync(streamer.loaded().values());
     const ti = tileIndexAt(focus.x, focus.z);
     const zone = inGrid(ti.i, ti.j) ? manifest.tiles[tileId(ti.i, ti.j)]?.zone : undefined;
@@ -394,7 +486,7 @@ async function main(): Promise<void> {
     hud.update(dt, focus, clock.time, clock.paused, car ? msToKmh(car.speedMs) : undefined, traffic?.count);
     if (input.mapPressed && mapScreen.toggle(focus.x, focus.z)) input.releasePointer();
     const yaw = car ? car.yaw : player.heading;
-    const headingDeg = headingFromDirection(Math.sin(yaw), Math.cos(yaw));
+    const headingDeg = director.mode === 'explore' ? director.view.heading : headingFromDirection(Math.sin(yaw), Math.cos(yaw));
     const info = waypoint.update(focus.x, focus.z);
     camera.getWorldDirection(camDir);
     hud.setWaypoint(info && { distance: info.distance, relDeg: relativeBearing(info.bearing, headingFromDirection(camDir.x, camDir.z)) });
@@ -414,7 +506,9 @@ async function main(): Promise<void> {
       if (d !== undefined) missions.accept(d === 0 ? 9 : d - 1);
       if (input.abandonPressed) missions.abandon();
     }
-    missions.tick({ dt: steps * STEP, x: focus.x, z: focus.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed, timeOfDay: clock.time });
+    // Missions follow the hero (or his vehicle), not the free camera: panning over a marker completes nothing.
+    const actor = car ? car.group.position : player.position;
+    missions.tick({ dt: steps * STEP, x: actor.x, z: actor.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed && !exploring, timeOfDay: clock.time });
     markers.update(dt, groundY);
     const m = missions.active;
     const placeNow = placeIndex.resolve(focus.x, focus.z, zone);
@@ -423,15 +517,57 @@ async function main(): Promise<void> {
     // Pause, the mission list and the mission cards follow the game state; a pause menu needs the mouse back.
     if (clock.pausedByPlayer && input.pointerLocked) input.releasePointer();
     hud.setPaused(clock.pausedByPlayer);
-    menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions.listOpen, list: missions.listView(), mission: missions.hudView(focus.x, focus.z, clock.time) });
+    menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions.listOpen, list: missions.listView(), mission: missions.hudView(actor.x, actor.z, clock.time) });
     debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers.count } : null;
     input.endFrame(!config.freeze && steps === 0);
   };
-  /** The lens focuses on the player's chest (or the held look-at point). */
+  /** The lens focuses on the player's chest (or the held look-at point), or on the ground the free camera looks at. */
   const render = () => {
     PAGE_TIME.value = simTime; // the river's drift runs on the simulated clock
-    if (held) lensFocus.copy(held.at); else lensFocus.copy(follow.look).setY(follow.look.y + 0.6);
+    if (director.drives) lensFocus.copy(exploreTarget());
+    else if (held) lensFocus.copy(held.at); else lensFocus.copy(follow.look).setY(follow.look.y + 0.6);
     look.render(simTime, lensFocus);
+  };
+
+  // ---- Explore <-> Walk -----------------------------------------------------------------------------------------
+  let modeBusy = false;
+  let queuedMode: 'walk' | 'explore' | undefined;
+  const showMode = (m: 'explore' | 'walk') => { cameraUi.setMode(m); menus.setCameraMode(m); };
+  /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
+  const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
+  /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
+  const toWalk = async (): Promise<void> => {
+    if (director.mode !== 'explore') return;
+    if (modeBusy || director.flying) { queuedMode = 'walk'; return; }
+    modeBusy = true;
+    try {
+      const v = { ...director.view };
+      // the full-detail ring under the view comes first: he must have ground to land on
+      ringLv = 0;
+      await streamer.update(new THREE.Vector3(v.x, 0, v.z), true, 0);
+      await heroes.update(streamer.loaded());
+      if (director.mode !== 'explore' || director.flying) return;
+      const gy0 = groundY(v.x, v.z);
+      // he stands on the nearest street or path when the point under the centre is inside a block
+      const nearTiles = [...streamer.loaded().values()].filter((t) => t.lod === 0 && t.nav).map((t) => ({ origin: tileOrigin(t.id), nodes: t.nav!.nodes, edges: t.nav!.edges }));
+      const at = snapToStreet(v.x, v.z, nearTiles, v.heading);
+      const gy = at.moved > 0 ? groundY(at.x, at.z) : gy0;
+      player.teleport(at.x, gy + CAPSULE_LIFT_M, at.z);
+      player.heading = Math.PI - (at.heading * Math.PI) / 180; // faces the way the camera looks, turned to the lane when he was moved onto one
+      player.mesh.visible = true; player.setActive(true);
+      input.lockEnabled = true; exploreInput.cancel();
+      showMode('walk');
+      director.beginWalk({ x: at.x, y: gy + 0.9, z: at.z, heading: at.heading });
+    } finally { modeBusy = false; }
+  };
+  /** Exit: the camera moves back out to the map camera over the same spot and heading. */
+  const toExplore = (): void => {
+    if (director.mode !== 'walk') return;
+    if (director.flying) { queuedMode = 'explore'; return; }
+    if (driving) exit(driving);
+    input.lockEnabled = false; input.releasePointer();
+    showMode('explore');
+    director.beginExplore(() => { if (director.mode === 'explore') heroAway(); });
   };
 
   // ---- the capture hook (window.__papercraft): restart(); step(T) on a fixed clock -------------------------------
@@ -442,7 +578,7 @@ async function main(): Promise<void> {
     if (driving) exit(driving);
     player.teleport(startPos.x, startPos.y, startPos.z);
     player.heading = startHeading;
-    follow.yaw = startYaw; follow.dist = DIORAMA_DIST_M; follow.snap();
+    follow.yaw = startYaw; follow.dist = WALK_DEFAULT_DIST_M; follow.snap();
     clock.setTime(startTime);
     input.steer = null;
     look.materials.sweep(scene);
@@ -450,6 +586,9 @@ async function main(): Promise<void> {
     look.buildings.rise.reset();
     streamer.rearm(startPos);
     if (reseat && startCar) enter(startCar);
+    // the camera is back in the mode the page opened in
+    if (exploreStart) { heroAway(); showMode('explore'); director.setView(exploreStart); }
+    else { player.mesh.visible = true; player.setActive(driving === null); input.lockEnabled = true; showMode('walk'); director.setMode('walk'); follow.snap(); }
   };
   const stepFixed = (sec: number, fps = 60) => {
     auto = false;
@@ -487,7 +626,13 @@ async function main(): Promise<void> {
     cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain|relief/i.test(o.name) || (o as THREE.Mesh).userData.paperBuildings === true) + look.buildings.cardsInFrame(camera),
     clips: () => puppetClips(player.puppet),
     walkPath,
-    look(x: number, z: number, dist = DIORAMA_DIST_M, y?: number) {
+    look(x: number, z: number, dist = walkStart ? WALK_DEFAULT_DIST_M : 300, y?: number) {
+      if (director.mode === 'explore') {
+        // the free camera: hold this ground point at this distance, the tilt and heading it has
+        director.setView({ ...director.view, x, z, dist });
+        tick(1 / 60, 0);
+        return;
+      }
       const h = y ?? (groundY(x, z) + 1.5);
       held = { at: new THREE.Vector3(x, h, z), dist };
       follow.snap();
@@ -505,14 +650,25 @@ async function main(): Promise<void> {
     pageStats: () => Object.fromEntries(loader.pageStats),
   };
   window.__papercraft = hook;
+  // The real frame times of the live loop (ms between animation frames), for the frame-time table of a review.
+  const frameMs: number[] = [];
+  const cpuMs: { tick: number[]; render: number[] } = { tick: [], render: [] };
+  Object.assign(window.__ktm as object, { frameMs, cpuMs, toWalk, toExplore });
+  addEventListener('hashchange', () => { director.applyHash(location.hash); });
 
   renderer.setAnimationLoop((now: number) => {
     // Physics runs in fixed steps; the clock follows wall time so slow frames do not slow the day.
     const frameDt = Math.max(0, (now - last) / 1000);
+    if (auto && frameDt > 0) { frameMs.push(frameDt * 1000); if (frameMs.length > 4000) frameMs.shift(); }
     last = now;
     if (!auto) return;
+    const t0 = performance.now();
     tick(frameDt);
+    const t1 = performance.now();
     render();
+    const t2 = performance.now();
+    cpuMs.tick.push(t1 - t0); cpuMs.render.push(t2 - t1);
+    if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
   });
 }
 
