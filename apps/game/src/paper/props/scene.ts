@@ -172,10 +172,11 @@ const vendorCart: Builder = {
 
 // ---- the parked motorbikes ---------------------------------------------------------------------------------------------
 
-/** Body and trim of every parked bike: eight pairs, each with an accent that contrasts with its body (never tone on tone). */
+/** Body and trim of every parked bike: twelve pairs, each with an accent that contrasts with its body (never tone on tone). */
 const BIKE_INKS: readonly (readonly [string, string])[] = [
   ['#B8402C', INK.marigold], [INK.flagBlue, INK.plaster], ['#E9DFC6', INK.flagRed], [INK.flagGreen, INK.marigoldLight],
   [INK.marigoldDeep, '#2E2520'], ['#3F6E7A', INK.marigold], ['#7B3F55', INK.plaster], ['#C9A227', '#2E2520'],
+  ['#2F3B5C', INK.marigoldLight], ['#8C2F39', INK.plaster], ['#5E8C6A', '#2E2520'], ['#D9C07A', INK.flagBlue],
 ];
 
 type BikeStyle = 'bike' | 'scooter' | 'delivery';
@@ -238,7 +239,7 @@ const parkedBike: Builder = {
     const v = ctx.variant, slots = BIKE_CLUSTERS[v % BIKE_CLUSTERS.length]!;
     const g = new THREE.Group();
     slots.forEach((slot, k) => {
-      const [body, trim] = BIKE_INKS[(v * 3 + k * 5) % BIKE_INKS.length]!;
+      const [body, trim] = BIKE_INKS[(v * 5 + k * 7) % BIKE_INKS.length]!;
       const [pts, paint] = drawnPiece((gg: G, ink: Ink) => bikeSide(gg, ink, 0, 0.02, 1, body, trim, slot.style), 2.4, 1.5, ctx.seed + k * 3, 100);
       const m = card(pts, paint, ctx, { pxPerUnit: 130, edgeWidth: EDGE * 0.8 });
       m.position.set(slot.x, 0, slot.z);
