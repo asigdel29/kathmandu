@@ -12,6 +12,7 @@ import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import type { PaperMaterials } from '../paper/materials.ts';
 import { Airfield, AERODROME_ELEVATION_M, sheetLift } from './airfield.ts';
 import { airlinePrefix } from './classify.ts';
+import { guardGrid, type HeightAt } from './ground.ts';
 import { LiveFlights, type LiveAircraft, type RouteInfo } from './LiveFlights.ts';
 import { AIR_SCALE, Plane } from './paperPlane.ts';
 import { HealthTag, MAX_TAGS, TAG_HIDE_ABOVE_M, TagLayer } from './tags.ts';
@@ -69,8 +70,11 @@ export class AirTraffic {
   private simTime = 0;
   private lastFocus = new THREE.Vector3();
   private readonly centre = airfieldCentre();
+  /** The host's terrain height, answering undefined (not an error) for aircraft beyond the world grid. */
+  private readonly heightAt: HeightAt;
 
   constructor(private readonly host: AirHost, private readonly opts: AirOptions, ui: HTMLElement = document.body) {
+    this.heightAt = guardGrid((x, z) => host.heightAt(x, z));
     this.enabled = opts.enabled;
     this.t0 = opts.nowMs ?? Date.now();
     this.group.name = 'air-traffic';
@@ -137,7 +141,7 @@ export class AirTraffic {
   update(dt: number, simTime: number, focus: THREE.Vector3): void {
     this.simTime = simTime; this.lastFocus.copy(focus);
     const now = this.nowMs;
-    this.airfield.sync(focus, this.host.loadedTiles(), this.host.heightAt);
+    this.airfield.sync(focus, this.host.loadedTiles(), this.heightAt);
     this.airfield.update(dt);
     this.debug.airfield = this.airfield.built; this.debug.terminals = this.airfield.pieces;
     this.debug.enabled = this.enabled;
@@ -160,7 +164,7 @@ export class AirTraffic {
     const camera = this.host.camera;
     const hidden = camera.position.y + BASE_ELEVATION_M > TAG_HIDE_ABOVE_M;
     for (const a of list) {
-      const gy = (this.host.heightAt(a.x, a.z) ?? AERODROME_ELEVATION_M) - BASE_ELEVATION_M;
+      const gy = (this.heightAt(a.x, a.z) ?? AERODROME_ELEVATION_M) - BASE_ELEVATION_M;
       const y = a.onGround ? gy + Math.max(0.4, sheetLift(a.x, a.z) - 0.14) : Math.max(gy + 3, a.altM - BASE_ELEVATION_M - 2);
       const d = Math.hypot(a.x - focus.x, a.z - focus.z, y - focus.y);
       if (d > RENDER_RANGE_M && !this.planes.has(a.hex)) continue;
