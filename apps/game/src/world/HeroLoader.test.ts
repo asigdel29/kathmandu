@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { BASE_ELEVATION_M, lonLatToLocal } from '@ktm/geo';
 import { Manifest } from '@ktm/schema';
-import { HERO_SPAWN_OFFSET_M, HeroLoader, applyHeroTransform, heroModelUrl, heroSpawn, heroTransform } from './HeroLoader.ts';
+import { HERO_SPAWN_OFFSET_M, HeroLoader, applyHeroTransform, frameHeightAt, heroModelUrl, heroSpawn, heroTransform } from './HeroLoader.ts';
 
 const SHA = 'a'.repeat(64);
 const BASE = 'https://example.com/world/';
@@ -118,5 +118,56 @@ describe('HeroLoader', () => {
     expect(scene.children).toHaveLength(0);
     await loader.update(new Map([['x12_y18', {}]]));
     expect(loader.get('swayambhu')?.parent).toBe(scene);
+  });
+});
+
+describe('paper heroes (built from a recipe, no model file)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  const recipe = { version: 1, kit: 'pagoda', seed: 4, scale: 0.5, params: { width: 10, tiers: 2, storeyHeight: 4 }, site: { kind: 'page', height: 1, below: 4 } };
+  const paperManifest = Manifest.parse({
+    version: 1, generatedAt: '2026-11-26T12:00:00Z', tileSize: 800, baseUrl: BASE,
+    grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {},
+    heroes: { temple: { tile: 'x12_y18', lat: 27.7149, lon: 85.2904, rotationDeg: 30, scale: 1, legacy: false, paper: recipe, footprint: [[-8, -6], [8, -6], [8, 6], [-8, 6]] } },
+  });
+
+  it('builds the recipe on the printed paper, places it at the anchor and never fetches', async () => {
+    const { fakePaper } = await import('../paper/landmarks/testkit.ts');
+    const paper = fakePaper();
+    const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
+    const physics = { addHero: vi.fn(), removeHero: vi.fn() };
+    const scene = new THREE.Scene();
+    const loader = new HeroLoader(scene, BASE, paperManifest, () => 1420.5, { paper, physics: physics as never });
+    await loader.update(new Map([['x12_y18', {}]]));
+    const g = loader.get('temple')!;
+    expect(g.name).toBe('hero:temple');
+    expect(g.position.y).toBeCloseTo(120.5, 3);
+    expect(g.rotation.y).toBeCloseTo(-30 * Math.PI / 180, 12);
+    expect(loader.paper('temple')!.stats.roofFlats).toBe(2);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(physics.addHero).toHaveBeenCalledTimes(1);
+    await loader.update(new Map());
+    expect(loader.get('temple')).toBeUndefined();
+    expect(physics.removeHero).toHaveBeenCalledWith('temple');
+    expect(scene.children).toHaveLength(0);
+  });
+
+  it('warns once and skips a recipe when there are no paper textures to print it on', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const loader = new HeroLoader(new THREE.Scene(), BASE, paperManifest, () => 1400);
+    const loaded = new Map([['x12_y18', {}]]);
+    await loader.update(loaded); await loader.update(loaded);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(loader.get('temple')).toBeUndefined();
+  });
+
+  it('frameHeightAt gives the ground height over the anchor in the hero frame, turned by the hero rotation', () => {
+    // a slope rising 1 m per metre toward world +x
+    const slope = (x: number) => 1000 + x;
+    const a = lonLatToLocal(paperManifest.heroes.temple!.lon, paperManifest.heroes.temple!.lat);
+    const f0 = frameHeightAt({ lat: 27.7149, lon: 85.2904, rotationDeg: 0 }, (x) => slope(x - a.x));
+    expect(f0(5, 0)).toBeCloseTo(5, 9);
+    expect(f0(0, 5)).toBeCloseTo(0, 9);
+    const f90 = frameHeightAt({ lat: 27.7149, lon: 85.2904, rotationDeg: 90 }, (x) => slope(x - a.x));
+    expect(f90(0, -5)).toBeCloseTo(5, 6); // rotation 90: the frame's north axis points world east
   });
 });

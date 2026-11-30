@@ -2,12 +2,15 @@ import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import polygonClipping from 'polygon-clipping';
 import { lonLatToLocal, localToLonLat, tileBounds, tileId, tileIndexAt, tileOrigin, inGrid, type TileId } from '@ktm/geo';
 import { classify, isPoi, keepTags, type Kind } from './classify.ts';
+import { BUILDING_GRADES, type BuildingGrade } from '@ktm/schema';
+import { assignGrade, isCoreZone, parseHeight, parseLevels, zoneAtLocal } from '../buildings/merge.ts';
 import { featureId, readFeatures, type OsmFeature, type Position } from './read.ts';
 import { splitPolylineByGrid, type XZ } from '../geom/split.ts';
 
 export interface TileCounts { buildings: number; roads: number; pois: number; water: number; green: number; landuse: number }
-export interface TileSummary extends TileCounts { kind: 'content' | 'terrain'; neighborhood: string; priority: number; center: { lon: number; lat: number } }
-export interface PartitionSummary { generatedAt: string; input: string; tiles: Record<string, TileSummary> }
+export type GradeCounts = Partial<Record<BuildingGrade, number>>;
+export interface TileSummary extends TileCounts { kind: 'content' | 'terrain'; neighborhood: string; priority: number; center: { lon: number; lat: number }; buildingsByGrade: GradeCounts }
+export interface PartitionSummary { generatedAt: string; input: string; buildings: number; buildingsByGrade: GradeCounts; tiles: Record<string, TileSummary> }
 export interface TileFeature { id: string; kind: Kind; geometry: { type: string; coordinates: unknown }; properties: Record<string, string | boolean> }
 
 const CONTENT_MIN_BUILDINGS = 5;
@@ -31,6 +34,13 @@ class TileWriter {
 }
 
 const toWorld = (c: Position): XZ => { const p = lonLatToLocal(c[0], c[1]); return [p.x, p.z]; };
+
+/** The grade `ingest` recorded, or, for features exported without one, the grade their tags and position give. */
+function gradeOfTags(tags: Record<string, string>, at: XZ): BuildingGrade {
+  const g = tags.grade as BuildingGrade | undefined;
+  if (g && BUILDING_GRADES.includes(g)) return g;
+  return assignGrade({ src: 'osm', heightM: parseHeight(tags.height), levels: parseLevels(tags['building:levels']), core: isCoreZone(zoneAtLocal(at[0], at[1])) });
+}
 const toLocal = (o: { x: number; z: number }) => (c: XZ): XZ => [c[0] - o.x, c[1] - o.z];
 const centroid = (ring: XZ[]): XZ => { let x = 0, z = 0; const n = ring.length - 1 || 1; for (let k = 0; k < n; k++) { x += ring[k]![0]; z += ring[k]![1]; } return [x / n, z / n]; };
 
@@ -53,6 +63,8 @@ export async function partition(opts: { input: string; outDir: string }): Promis
   const counts = new Map<string, TileCounts>();
   const places: { name: string; rank: number; x: number; z: number }[] = [];
   const bump = (tile: string, k: keyof TileCounts) => { const c = counts.get(tile) ?? { buildings: 0, roads: 0, pois: 0, water: 0, green: 0, landuse: 0 }; c[k]++; counts.set(tile, c); };
+  const gradeCounts = new Map<string, GradeCounts>();
+  const bumpGrade = (tile: string, g: BuildingGrade) => { const c = gradeCounts.get(tile) ?? {}; c[g] = (c[g] ?? 0) + 1; gradeCounts.set(tile, c); };
 
   for await (const f of readFeatures(opts.input)) {
     const kind = classify(f);
@@ -66,7 +78,10 @@ export async function partition(opts: { input: string; outDir: string }): Promis
       continue;
     }
     if (kind === 'building' || kind === 'poi') {
-      if (kind === 'building') props.poi = isPoi(f.properties);
+      if (kind === 'building') {
+        props.poi = isPoi(f.properties);
+        if (f.properties.levelsGuess) props.levelsGuess = f.properties.levelsGuess;
+      }
       const parts = kind === 'poi' && f.geometry.type === 'Point' ? [[[toWorld(f.geometry.coordinates)]]] : [...polygons(f)].map((poly) => poly.map((ring) => ring.map(toWorld)));
       parts.forEach((rings, n) => {
         const c = kind === 'poi' ? rings[0]![0]! : centroid(rings[0]!);
@@ -74,7 +89,13 @@ export async function partition(opts: { input: string; outDir: string }): Promis
         if (!inGrid(i, j)) return;
         const tile = tileId(i, j); const L = toLocal(tileOrigin(tile));
         const geometry = kind === 'poi' ? { type: 'Point', coordinates: L(c) } : { type: 'Polygon', coordinates: rings.map((r) => r.map(L)) };
-        writer.write(tile, { id: parts.length > 1 ? `${id}#${n}` : id, kind, geometry, properties: props });
+        let grade: BuildingGrade;
+        if (kind === 'building') {
+          grade = gradeOfTags(f.properties, c);
+          props.grade = grade;
+          bumpGrade(tile, grade);
+        }
+        writer.write(tile, { id: parts.length > 1 ? `${id}#${n}` : id, kind, geometry, properties: { ...props } });
         bump(tile, kind === 'poi' ? 'pois' : 'buildings');
         if (kind === 'building' && props.poi) bump(tile, 'pois');
       });
@@ -111,9 +132,15 @@ export async function partition(opts: { input: string; outDir: string }): Promis
     for (const p of places) { const d = Math.hypot(p.x - cx, p.z - cz); const limit = p.rank <= 2 ? 1500 : p.rank <= 4 ? 2000 : 3000; if (d < limit && d + p.rank * 200 < bestScore) { bestScore = d + p.rank * 200; best = p.name; } }
     const kind = c.buildings >= CONTENT_MIN_BUILDINGS || c.roads >= CONTENT_MIN_ROADS ? 'content' : 'terrain';
     const center = localToLonLat(cx, cz);
-    tiles[tile] = { ...c, kind, neighborhood: best, priority: c.buildings + 3 * c.pois + (best ? 50 : 0), center };
+    tiles[tile] = { ...c, kind, neighborhood: best, priority: c.buildings + 3 * c.pois + (best ? 50 : 0), center, buildingsByGrade: gradeCounts.get(tile) ?? {} };
   }
-  const summary: PartitionSummary = { generatedAt: new Date().toISOString(), input: opts.input, tiles };
+  const buildingsByGrade: GradeCounts = {};
+  let buildings = 0;
+  for (const t of Object.values(tiles)) {
+    buildings += t.buildings;
+    for (const g of BUILDING_GRADES) if (t.buildingsByGrade[g]) buildingsByGrade[g] = (buildingsByGrade[g] ?? 0) + t.buildingsByGrade[g]!;
+  }
+  const summary: PartitionSummary = { generatedAt: new Date().toISOString(), input: opts.input, buildings, buildingsByGrade, tiles };
   writeFileSync(`${opts.outDir}/../partition-summary.json`, JSON.stringify(summary));
   return summary;
 }

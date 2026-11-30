@@ -55,7 +55,7 @@ kathmandu/
 
 - `terrain.glb`: 65×65 vertex grid (12.5 m spacing), indexed triangles, `COLOR_0` landcover tint. ≤ 8,192 triangles.
 - `height.f32`: 65×65 little-endian Float32, row-major, rows from **north to south** (local z increasing), columns west→east, meters above sea level. 16,900 bytes.
-- `buildings.glb`: one mesh, primitive 0 = walls, primitive 1 = roofs. Attributes `POSITION`, `NORMAL`, `TEXCOORD_0` (u = meters along facade, v = meters up), `_STYLE` (float32 scalar, style index from `world/style/building-styles.json`). Buildings' base Y is baked in (no runtime terrain sampling). Budget ≤ 600k triangles, ≤ 8 MB before compression.
+- `buildings.glb`: one mesh, primitive 0 = walls, primitive 1 = roofs. Attributes `POSITION`, `NORMAL`, `TEXCOORD_0` (u = meters along facade, v = meters up), `_STYLE` (float32 scalar, style index from `world/style/building-styles.json`) and, since `PIPELINE_VERSION` 5, `_GRADE` (unsigned byte, index into `BUILDING_GRADES` of `@ktm/schema`: `osm`, `real`, `core`, `tall`, `detected`, `infill`; the same value on every vertex of one building). Buildings' base Y is baked in (no runtime terrain sampling). Budget ≤ 600k triangles, ≤ 12 MB before compression (8 MB before the footprint merge, see section 8).
 - `_STYLE` index 8 is `tile_roof` (`#6b3b2e`), used only on the roof slopes of gabled buildings: `overrides.buildings[id].roof === 'pitched'`, or a `*-core` zone with ≤ 6 footprint vertices and footprint/OBB fill > 0.8 (`roof: 'flat'` forces flat). Ridge along the OBB long axis, 0.35 × short side above the wall top; gable walls keep the facade style.
 - `roads.glb`: primitives grouped by material `asphalt | unpaved | path`. `TEXCOORD_0` u = meters along road, v ∈ [0,1] across. Budget ≤ 120k triangles.
 - `water.glb`: flat polygons at terrain min − 0.5 m.
@@ -72,17 +72,30 @@ kathmandu/
 - `main` is protected: required checks `ci / test` and `ci / tiles`; squash merge; linear history; no force-push. Branch names: `kathmandu/<change-id>`.
 - One PR per tile or landmark. PR title names the tile or landmark. PR body: `## Why`, `## What`, `## How to Review`, `## Test Evidence`, last line `Human author: Anubhav Sigdel (anu@getlora.com)`.
 
-## 7. Art direction — "GTA VI style" made concrete
+## 7. Art direction: a pop-up paper diorama
 
-Target: dense, lived-in, sun-drenched realism with a cinematic third-person camera. Kathmandu-specific identity comes from density and clutter, not from individual building quality.
+The look is set by `docs/paper-spec.md`, the project's paper spec (brief, palette, light, lens, ground, layout,
+motion, life, structure types, sound, banned list, QA frames). It replaces the realistic target this section used to
+describe; change the look only through a reviewed PR to that file that says why.
 
-- **Light:** physically based sun (`DirectionalLight`, intensity 2.0–3.0 at midday scaling with elevation, colour 0xfff2dc warming towards the horizon), hemisphere fill 0.5–0.8 by day (sky `#bfd4ff`, ground `#8a7a66`) plus a sky environment map (PMREM of the `SkyMesh`, rebuilt every 30 game minutes), ACES filmic tone mapping, exposure 0.55–0.75. Night: moon 0.15, ambient 0.08–0.12, up to 24 warm streetlight `PointLight`s (18 m, decay 2) within 60 m of the player. Default demo time 16:30 local (long warm shadows). Shadow map 4096 following the player, 300 m radius. Every constant lives in `apps/game/src/world/lighting.ts`.
-- **Air:** exponential fog `FogExp2` with density 0.0001 whose colour follows the sampled sky horizon colour for the time of day (dust haze), sky via `SkyMesh` with turbidity 5, rayleigh 1.6, mie 0.012 plus a blue twilight/night layer (the Preetham sky is black below the horizon).
-- **Post** (`apps/game/src/post/Pipeline.ts`, in this order): temporal AA (MSAA 4x with `?taa=0`), GTAO (radius 1.2) with denoise, screen-space reflections at half resolution on surfaces with roughness < 0.35 (wet asphalt with `?wet=1` or at night, glass, water), bloom (threshold 1.0 in display-white units, strength 0.18, radius 0.6), 3D LUT grade (two procedural 32³ tables, day and night, blended by the `night` uniform), depth of field (50 mm f/2.8 on the player, after 3 s idle on the follow camera, never while driving), vignette 0.25, film grain 0.03, chromatic aberration 0.6 px at the frame edge, and a camera-rotation radial blur while driving above 40 km/h. `?quality=low|med|high` (default: chosen from the first 2 s of frame time; `freeze=1` and `autodrive=1` runs are pinned to `high`): `low` = temporal AA + grade, `med` adds GTAO, bloom, vignette, grain, aberration, `high` adds denoise, reflections, depth of field and the driving blur.
-- **Palette** (`world/style/palette.json`): Newari brick `#8b3a2a`, old wood `#4a2e1c`, plaster white `#e8e2d6`, pastels `#d9c8b4 #c6d3dc #e3cfc0 #cdd8c3`, unfinished RCC grey `#9a9790`, blue tin roof `#3b6ea5`, marigold `#f2a81d`, saffron `#e07a1f`, asphalt `#3b3b3b`, dust `#b89f7e`.
+- **Code:** one look, `LookMode = 'paper'` (`apps/game/src/paper/`): `WebGLRenderer` with shadow maps, the paper kit's
+  light rig and lens (`PaperPost`), the spec's four moods blended by the game clock (`paper/moods.ts`). The paper
+  kit is vendored unchanged in `apps/game/src/paper/lib/` (MIT, `docs/credits.md`); every outline and print is
+  designed for this valley.
+- **Camera:** the diorama follow camera (`camera/FollowCamera.ts`): vertical FOV 28°, pitch 46° (wheel 40–54°),
+  36 m from the look-at point, spring lag 0.4 s, on foot and driving alike; `view=iso` is pitch 54°; `view=street`
+  is a debug flag only. The frame's top edge stays at least 20° below the horizon at every zoom.
+- **Review:** every `paper` PR attaches the spec's QA frames its scope touches, captured deterministically through
+  `window.__papercraft` (`restart(); step(T)`) at 1920x1080 and measured (`docs/runbooks/look.md`).
 - **Density rules** (pipeline defaults, deterministic from `hash01(feature id + role)`; `packages/pipeline/src/build/props.ts`): on commercial roads (within 15 m of trunk/primary/secondary/tertiary, and every road of a `*-core` zone) a `sign` every 4–6 m along the ground floor, alternating 0.1 / 0.6 m from the wall, an `awning` on 60 % and a `shutter` on 40 % of ground-floor units, clusters of 3–8 `parked_bike` every 25 m at the kerb; in `*-core` zones a `banner` across the street every 40 m and a `vendor_cart` every 60 m; a `powerpole` every 35 m on every vehicle road with a `wires` bundle between neighbours and a `transformer` on every 6th pole; on flat roofs a water tank on 70 % of RCC roofs (second tank on 20 %), `rebar` on 100 % of `rcc_unfinished`, `rooftop_clutter` on 50 %, `parapet_pots` on 25 %; a `rubbish_pile` every 80 m on residential roads, a `tree` every 30 m on residential roads 6 m wide or more, 2 `puddle` per 100 m on unpaved roads; streetlights every 30 m on tertiary and above; prayer flags within 150 m of a stupa hero; marigold garlands at shrines. A tile carries fewer than 6,000 props: over the limit the builder thins signs, awnings, shutters, bikes, roof clutter, pots, rubbish and carts by a common fraction, and `validate` rejects 6,000 or more.
-- **Camera:** over-the-shoulder, 2.4 m back, 1.6 m up, 50° FOV on foot; 6.5 m back, 2.4 m up, 60° FOV driving; soft lag (critically damped spring, 0.12 s).
-- **What we do not copy:** any Rockstar logo, font, HUD layout, radio station names, mission names, or character likeness.
+
+**Hard review criteria (the spec's BANNED line).** A PR that shows any of these in a review frame is sent back:
+every fake-paper tell in the paper look's ban list (gloss or sheen, plastic or felt surfaces, sticker halos, even
+pale rims, knife-thin edge-on cards, flat vector fills, stamped clones, straight ground edges, grey shadows, colour
+fog over the frame), plus PBR specular or reflections, bloom, screen-space reflections, film grain, chromatic
+aberration, a horizon or sky in frame, grey or black shadows, GLB sculpted models for anything the camera sees,
+photo textures, saturated video-game green, white paper, sticker halos, stamped clones (4–6 seeded variants per
+kind, twins 3+ widths apart), real brand names or legible signboard text.
 
 ## 8. Budgets
 
@@ -90,7 +103,8 @@ Target: dense, lived-in, sun-drenched realism with a cinematic third-person came
 |---|---|
 | Frame time | ≤ 16.6 ms on M-series Mac at 1440p; ≤ 33 ms on a 2020 Intel laptop at 1080p |
 | Loaded tiles | 3×3 full (buildings+roads+props+physics), 7×7 terrain+buildings, 11×11 terrain only |
-| Per-tile download | ≤ 3 MB buildings after quantisation (meshopt compression comes later), ≤ 1 MB roads |
+| Per-tile download | ≤ 3 MB buildings (gzip; meshopt compression comes later), ≤ 1 MB roads |
+| Buildings per tile | ≤ 8,000 footprints (`validate` fails above it). Added with the footprint merge (section 10): the densest tile, x14_y17, holds about 6,500 footprints against about 1,000 from OpenStreetMap alone; 8,000 leaves about 20 % headroom, and the `buildings.glb` byte limit rose from 8 MB to 12 MB with it (section 5) |
 | Draw calls | ≤ 400 per frame (one mesh per tile per layer; props instanced) |
 | Hero models | Tier A ≤ 150k tris, Tier B ≤ 60k, Tier C ≤ 25k, textures ≤ 2048² KTX2 |
 | Time to first frame | ≤ 6 s on 50 Mbit/s |
@@ -109,6 +123,7 @@ Target: dense, lived-in, sun-drenched realism with a cinematic third-person came
 
 - OpenStreetMap extract: Geofabrik `asia/nepal-latest.osm.pbf`, `Last-Modified: Tue, 24 Nov 2026 23:41:27 GMT` (415,185,155 bytes), downloaded 2026-11-26.
 - Ingest (`bun run pipeline ingest`, osmium 1.19.1): `features: 1149194` in `data/raw/valley.geojsonl`.
+- Footprint merge (`bun run pipeline fetch-inputs --buildings`, then `bun run pipeline ingest`): OpenStreetMap first; Overture Maps `building` theme, release 2026-11-18.0 (ODbL / CDLA-Permissive-2.0 per record), added when no OpenStreetMap footprint overlaps it at IoU ≥ 0.3 (or covers half of it); Google Open Buildings v3 (CC BY 4.0, S2 level-6 cell `39eb`), added likewise against the merged set, 12–900 m² only. Added footprints are snapped to 0.5 m, simplified, and dropped under 8 m². Each building carries a `grade`: `tall` (known height over 20 m), `real` (height or storeys known), `core` (inside a historic-core zone circle), `detected` (Open Buildings), `infill` (Overture only), `osm` (the rest of OpenStreetMap). Sources, sizes and sha256 are recorded in `data/raw/buildings-manifest.json`; counts are in `data/partition-summary.json` (`buildings`, `buildingsByGrade`).
 - Partition (`bun run pipeline partition`): `tiles with features: 1530 / 1530`, `content tiles: 1419` (111 terrain tiles).
 - World base URL: `WORLD_BASE_URL=https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/` (bucket `kathmandu-world`; tiles under `tiles/<id>/<inputsHash>/`, inputs under `data/v1/`, manifest at `manifest.json`).
 - App: Cloudflare Pages project `kathmandu`, https://kathmandu-9av.pages.dev (custom domain later).
@@ -126,9 +141,11 @@ Target: dense, lived-in, sun-drenched realism with a cinematic third-person came
 - **Markers.** Marigold `#f2a81d` billboard pins (constant screen size, drawn over buildings) above the current step and, dimmer, the next one, with a ground ring the size of the step radius. The HUD shows the mission title, step number, time left, the step text and the distance to the target.
 - **Debug.** `?mission=<id>` spawns at the mission start (on its tile, in a taxi for `taxi` missions and a motorbike for `delivery` and `race`, on foot otherwise) and accepts the mission once the world is ready; `tile=`, `x=`/`z=` and `vehicle=` still override. `window.__ktmDebug.mission` reports `{ id, status, step, markers }`.
 
-## 13. Character models
+## 13. People: paper puppets
 
-- **Files.** `apps/game/public/models/characters/{player,ped_0,ped_1,ped_2,ped_3}.glb` plus `characters.json` (clip root speeds and durations measured by the build). `ped_0` man in daura-suruwal, waistcoat and Dhaka topi; `ped_1` woman in kurta; `ped_2` man in jeans and jacket; `ped_3` schoolgirl. Built by `tools/characters/build.py` (see `tools/characters/README.md`); `apps/game/src/player/characters.test.ts` enforces the budget (each file under 8 MB, under 25,000 triangles, one 1024 px JPEG, 65-bone skeleton, all models together under 20 MB).
-- **Frame.** Scene root node `Character` (uniform scale 0.93, so the body is 1.68 m or 1.64 m tall), origin at the feet, facing +Z at yaw 0, same convention as `Character.heading` (forward = (sin h, cos h)). Two skinned meshes: `Body` (baked texture) and `Outfit` (vertex colour: hair, topi, skirt or tunic).
-- **Clips** (30 fps, in place, loops end on the frame they start with; the keys span `0..duration`, so the loop period is `clip.duration`). `player.glb`: `idle` 2.5 s, `walk` 1.333 s, `run` 0.933 s (jog), `sprint` 0.667 s, `jump_start`, `jump_loop`, `jump_land`, `enter`, `drive`, `sit`. `ped_*.glb`: `idle`, `walk`.
-- **Walk clip root speed and playback.** The clips have no root motion. The planted foot slides back at 0.908 m/s in the man's `walk` clip (0.874 m/s for the women), 5.672 m/s in `run`, so playing `walk` at scale `speed / 0.908` keeps the feet planted: pedestrians (1.1-1.6 m/s) play it at 1.21-1.76x. The player at 2.2 m/s blends 74 % walk with 26 % run and advances the shared gait phase at `speed / blendedStride` cycles per second (`apps/game/src/player/locomotion.ts`), which keeps the planted foot within 2 % of the ground speed at 2.2 m/s, 3 % at 3.5 m/s and 10 % at 1.4 m/s (`apps/game/src/player/footSlide.test.ts` measures it on the exported rig).
+- **No model files.** The hero, the pedestrians and the drivers are built in code from printed cards on hinges (`apps/game/src/paper/figures.ts` draws the parts, `puppet.ts` builds and poses them); nothing under `apps/game/public/` is loaded for them, and there is no animation clip.
+- **Kinds.** `hero` (daura-suruwal, a dhaka topi, a shoulder bag), `kurta` (a man in a kurta and a shawl), `jeans` (a youth in jeans and a jacket), `school` (a schoolgirl in uniform with a bag), `sari` (a woman in a sari), and `rider` (a helmet, for motorbikes). Pedestrians use the four people kinds by `id % 4` (`people/PedFigures.ts`); drivers of cars are busts of `kurta`, `jeans` or `sari`, chosen by car id.
+- **Frame.** Metres at the hero's 1.7 m. The group's origin is on the ground under the feet, the figure faces +Z at yaw 0 (same convention as `Character.heading`: forward = (sin h, cos h)), and the owner yaws the group to turn. Each person's height is the kind's factor (school 0.78, sari 0.93, kurta 0.99, jeans 1.02) with at most 4 % seeded variation.
+- **Construction.** 16-18 named cards per figure: a front and a side card for the torso, head, topi, each arm, each leg and the bag, the back of each print on the card's other face. Parts that overlap sit in their own layers, side cards stand behind their front cards (shallow and lower than the front card's top), limbs hang beside the body from hip and shoulder pivots, and the legs lie a layer behind the hem, deeper than the hem's overlap times the sine of the widest swing. `__papercraft.clips()` poses the hero idle, through two stride cycles, in the jump and seated and lists any pair of cards cutting into each other (empty is the rule; `puppet.test.ts` checks every kind).
+- **Gait from distance.** `puppet.phase` advances by `moved / stride x pi` where `moved` is the ground really covered after collision; time only eases the walking amount (16 /s). A standing person stands still. The leg angle follows `paper/gait.ts`: linear in distance while a foot is down, so a planted foot stays put on the page. The stride is the person's own and never wider than the legs can swing (35 degrees at full size). Pedestrians start at a stride phase from their id, so a crowd never marches in step.
+- **Poses.** `setSeat('car' | 'bike')`: legs fold forward on their hips (astride on a bike), the arms go forward to the wheel, and the torso is lifted clear of the legs' plane; hinge rotations only, no scaling. `setAir(0..1)`: arms up, legs kicked back, for the jump. The camera is not touched by either.

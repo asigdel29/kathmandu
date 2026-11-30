@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { modelFile, placeMatrix, TREE_VARIANTS, tintHex, variantOf } from './propPlacement.ts';
 
 const prop = (o: Partial<{ type: 'wires' | 'streetlight' | 'tree'; x: number; y: number; z: number; rotY: number; scale: number; pitch: number }>) =>

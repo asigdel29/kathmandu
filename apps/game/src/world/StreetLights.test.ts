@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { assignSlots, selectLamps, StreetLights, type Lamp } from './StreetLights.ts';
 import { LAMP_MAX_LIGHTS } from './lighting.ts';
 

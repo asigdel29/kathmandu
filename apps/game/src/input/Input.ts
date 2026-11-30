@@ -1,7 +1,7 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
-const TRACKED = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS]);
+export const TRACKED = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS]);
 /** One-shot keys read every frame rather than by a physics step, so they are cleared every frame. */
 const PER_FRAME = ['KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS];
 
@@ -9,6 +9,10 @@ export interface DriveAxes { throttle: number; steer: number; handbrake: boolean
 
 export class Input {
   readonly lookDelta = { x: 0, y: 0 };
+  /** Wheel movement this frame, pixels (positive = toward the user): tilts the diorama camera. */
+  wheelDelta = 0;
+  /** A scripted walk direction on the page (the capture hook's walkPath); overrides the keys while set. */
+  steer: { x: number; z: number } | null = null;
   /** When set, driveAxes() holds full throttle regardless of the keys (scripted checks). */
   autodrive = false;
   private axes: DriveAxes = { throttle: 0, steer: 0, handbrake: false };
@@ -29,6 +33,7 @@ export class Input {
     window.addEventListener('blur', () => { this.down.clear(); });
     canvas.addEventListener('click', () => { if (!this.locked) void canvas.requestPointerLock(); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.canvas; });
+    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.wheelDelta += e.deltaY; }, { passive: false });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
       this.lookDelta.x += e.movementX;
@@ -62,6 +67,7 @@ export class Input {
 
   /** Camera-relative unit vector on the XZ plane; zero when no movement key is held. */
   moveVector(camera: THREE.Camera): THREE.Vector3 {
+    if (this.steer) { this.out.set(this.steer.x, 0, this.steer.z); return this.out.lengthSq() > 0 ? this.out.normalize() : this.out; }
     const f = (this.down.has('KeyW') || this.down.has('ArrowUp') ? 1 : 0) - (this.down.has('KeyS') || this.down.has('ArrowDown') ? 1 : 0);
     const s = (this.down.has('KeyD') || this.down.has('ArrowRight') ? 1 : 0) - (this.down.has('KeyA') || this.down.has('ArrowLeft') ? 1 : 0);
     this.out.set(0, 0, 0);
@@ -88,6 +94,7 @@ export class Input {
   endFrame(keepPresses = false): void {
     this.lookDelta.x = 0;
     this.lookDelta.y = 0;
+    this.wheelDelta = 0;
     if (!keepPresses) this.pressed.clear();
     else for (const k of PER_FRAME) this.pressed.delete(k); // pause, map, horn, mute and the mission keys are read every frame, not by a physics step
   }

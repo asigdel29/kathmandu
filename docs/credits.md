@@ -1,7 +1,57 @@
 # Credits
 
 Every asset that ships with the game is listed here with its source, author and licence. Map and terrain data attributions are in the README under "Data and credits".
-Only CC0 sources (Poly Haven, Kenney, Quaternius, ambientCG) or CC-BY assets credited here are allowed.
+Only CC0 sources (Poly Haven, Kenney, Quaternius, ambientCG) or CC-BY assets credited here are allowed. Code
+vendored under an MIT licence is listed with its notice.
+
+## Paper kit (`apps/game/src/paper/lib/*`, `apps/game/src/paper/lights.json`)
+
+The paper look's plumbing (paper textures and material, printed cards, hinges and springs, the light rig, the
+lens, sound and life helpers) is vendored unchanged from the papercraft kit by Shikhar, under the MIT licence.
+Everything the camera sees (outlines, prints, palette, moods) is designed in `apps/game/src/paper/` for this
+project against `docs/paper-spec.md`.
+
+```
+MIT License
+
+Copyright (c) 2026 Shikhar
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Interface type
+
+The HUD and menus use system font stacks only (`docs/paper-spec.md`, Interface motion): Georgia for Latin and
+Noto Sans Devanagari, Kohinoor Devanagari, Devanagari Sangam MN, Nirmala UI, Mukta or Lohit Devanagari for Devanagari,
+whichever the player's system has. No font file ships with the game, so nothing is listed here.
+
+## Building footprints
+
+The footprints of the valley's buildings come from three sets, merged by `bun run pipeline ingest` (rules in `docs/contracts.md` sections 8 and 10). Raw downloads stay out of the repository (`data/raw/`, with sha256 values in `buildings-manifest.json`); what ships is the derived geometry in the tile files.
+
+| Set | Source | Author | Licence | Changes |
+|---|---|---|---|---|
+| OpenStreetMap | https://www.openstreetmap.org/copyright | OpenStreetMap contributors | ODbL 1.0 | clipped to the valley; heights from `height` and `building:levels` |
+| Overture Maps, `buildings` theme, release 2026-11-18.0 | https://overturemaps.org/ ; attribution page: https://docs.overturemaps.org/attribution/ | Overture Maps Foundation and its data contributors (including OpenStreetMap contributors) | ODbL 1.0 and CDLA-Permissive-2.0, per record | added where no OpenStreetMap footprint overlaps; snapped to 0.5 m and simplified; height or storeys kept when given |
+| Google Open Buildings v3 | https://sites.research.google/gr/open-buildings/ | Google Research | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) | added where nothing else overlaps; 12 to 900 m² only; snapped to 0.5 m and simplified; heights guessed from the zone |
+
+About card text (rendered by the paper UI): "Buildings: © OpenStreetMap contributors (ODbL), Overture Maps Foundation (ODbL and CDLA-Permissive-2.0), Google Open Buildings v3 (CC BY 4.0)."
 
 ## Props (`apps/game/public/models/props/*.glb`)
 
@@ -27,9 +77,9 @@ All sounds are released under the Creative Commons CC0 1.0 Universal public doma
 | `horn.mp3` | Car horn, double honk | https://freesound.org/people/DeVern/sounds/349922/ ("Car Horn Honk.wav") | DeVern | CC0 1.0 | 1.42–3.10 s excerpt, short fades, loudness normalised, mono |
 | `temple-bell.mp3` | Temple bell at the Pashupatinath old-age home, Kathmandu | https://freesound.org/people/pashupati_007/sounds/199901/ ("bell_rings.mp3") | pashupati_007 | CC0 1.0 | single strike from 11.0 s, 7 s with 2 s fade-out, loudness normalised |
 
-## Vehicle models
+## Vehicles
 
-No third-party models. `apps/game/public/models/vehicles/*.glb` (tempo, taxi, motorbike, micro, bus, truck) are original work, built by the Blender Python scripts in `tools/vehicles/` and released under the same licence as this repository. Shapes follow the vehicles seen on Kathmandu roads (Safa tempo, Maruti-style taxi, commuter motorbike, microbus, Sajha-style bus, Tata-style lorry); they carry no brand names, logos or text. Documented in `docs/vehicles.md`.
+No third-party models. The six vehicle types are paper constructions in `apps/game/src/vehicles/`, drawn with the vendored kit and documented in `docs/vehicles.md`; they carry no brand names, logos or text.
 
 ## Facade textures
 
@@ -62,11 +112,6 @@ Surface photographs from Poly Haven, released under the Creative Commons CC0 1.0
 | `road-dirt.jpg` | unpaved roads, paths outside the `*-core` zones | https://polyhaven.com/a/dirt_floor | eye-candy.xyz | CC0 1.0 |
 | `road-cobble.jpg` | paths in the `*-core` zones | https://polyhaven.com/a/cobblestone_floor_01 | Rob Tuytel | CC0 1.0 |
 
-## Characters (`apps/game/public/models/characters/*.glb`)
+## Characters
 
-Bodies and animation clips come from two Quaternius packs released under the Creative Commons CC0 1.0 Universal public domain dedication (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; the author is listed here anyway. Both packs share one 65-bone humanoid skeleton, so the clips bind to the bodies by bone name. Everything else (clothes, skin tones, topi, skirts and tunics) is original work built by `tools/characters/build.py` (`sh tools/characters/fetch.sh <dir>` downloads the two packs; see `tools/characters/README.md`), covered by the repository's MIT licence.
-
-| Asset | Source | Author | Licence | Changes |
-|---|---|---|---|---|
-| Base bodies (`Superhero_Male`, `Superhero_Female`) and the `Hair_Buzzed`, `Hair_SimpleParted`, `Hair_Beard`, `Hair_Long`, `Hair_Buns` meshes used by `player`, `ped_0`..`ped_3` | https://quaternius.itch.io/universal-base-characters (Universal Base Characters, Standard) | Quaternius | CC0 1.0 | slimmed torso, arms and legs; pedestrian bodies decimated to about 5.6k triangles; colour texture re-baked per variant at 1024² with new skin tone and clothes (the pack texture is only the source of the skin detail); normal and roughness maps dropped; hair recoloured and skinned to the head bone; scaled to 0.93 |
-| Animation clips `Idle_Loop`, `Walk_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`, `Jump_Start`, `Jump_Loop`, `Jump_Land`, `Sitting_Enter`, `Driving_Loop`, `Sitting_Idle_Loop` | https://quaternius.com/packs/universalanimationlibrary.html (Universal Animation Library, Standard; also https://opengameart.org/content/universal-animation-library) | Quaternius | CC0 1.0 | renamed to `idle`, `walk`, `run`, `sprint`, `jump_start`, `jump_loop`, `jump_land`, `enter`, `drive`, `sit`; resampled by the glTF exporter; the pedestrian models carry `idle` and `walk` only |
+No third-party models. The hero, the pedestrians and the drivers are paper puppets drawn in code (`apps/game/src/paper/figures.ts`, `puppet.ts`) with the vendored kit; they carry no brand names, logos or text.

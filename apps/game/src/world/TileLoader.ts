@@ -1,32 +1,47 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { tileOrigin, type TileId } from '@ktm/geo';
-import type { UniformNode } from 'three/webgpu';
+import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } from '@ktm/geo';
 import { Nav, PropsFile, TileMeta, type Manifest } from '@ktm/schema';
-import { createRoadMarkings, createRoadMaterials, loadRoadTextures, roadMaterialFor, type RoadMaterials } from '../materials/road.ts';
-import { createTerrainMaterial, loadTerrainTextures } from '../materials/terrain.ts';
-import { createWaterMaterial } from '../materials/water.ts';
+import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
+import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
-export interface LoadedTile { id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[] }
+export interface LoadedTile {
+  id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[];
+  /** The dressed buildings of a full-detail tile (printed, rising). */
+  built?: BuiltTile;
+  /** The printed page (ground, roads, river, contour hills): its meshes are in `group`. */
+  page: TilePage;
+}
 
-/** Ground, road and river materials shared by every tile. */
-export interface SurfaceMaterials { terrain: THREE.Material; roads: RoadMaterials; water: THREE.Material }
-/** wet: 0..1 uniform that drives asphalt gloss (see materials/road.ts); roads stay dry when omitted. */
-export function createSurfaceMaterials(textureBase: string, wet?: UniformNode<'float'>): SurfaceMaterials {
-  return {
-    terrain: createTerrainMaterial(loadTerrainTextures(textureBase)),
-    roads: createRoadMaterials(loadRoadTextures(textureBase), wet),
-    water: createWaterMaterial(),
-  };
+/** Shared by every tile: the printed building paper and the paper stock the page prints on. */
+export interface SurfaceMaterials { buildings: BuildingPaper; paper: PaperTextures }
+
+export function createSurfaceMaterials(mats: PaperMaterials, buildings: BuildingPaper): SurfaceMaterials {
+  return { buildings, paper: mats.paper };
+}
+
+/** Terrain tints (rgb per vertex, row-major N x N) from terrain.glb's COLOR_0; urban where the file has none. */
+function tintsOf(terrain: THREE.Group | undefined): Float32Array {
+  const out = new Float32Array(HEIGHTMAP_N * HEIGHTMAP_N * 3);
+  let found = false;
+  terrain?.traverse((m) => {
+    if (!(m instanceof THREE.Mesh) || found) return;
+    const col = m.geometry.getAttribute('color');
+    if (!col || col.count !== HEIGHTMAP_N * HEIGHTMAP_N) return;
+    for (let i = 0; i < col.count; i++) { out[i * 3] = col.getX(i); out[i * 3 + 1] = col.getY(i); out[i * 3 + 2] = col.getZ(i); }
+    found = true;
+  });
+  if (!found) for (let i = 0; i < HEIGHTMAP_N * HEIGHTMAP_N; i++) { out[i * 3] = 0.52; out[i * 3 + 1] = 0.48; out[i * 3 + 2] = 0.42; }
+  return out;
 }
 
 export class TileLoader {
   private gltf = new GLTFLoader();
-  constructor(
-    private base: string, private manifest: Manifest, private facade: THREE.Material,
-    private surfaces: SurfaceMaterials = createSurfaceMaterials(`${import.meta.env.BASE_URL}textures/`),
-  ) {}
+  private heights = new Map<TileId, Promise<Float32Array | undefined>>();
+  /** Page stats of the tiles built so far (the capture hook reads them). */
+  readonly pageStats = new Map<TileId, PageStats>();
+  constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials) {}
 
   private url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.hash}/${file}`; }
   private async json<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T> { const r = await fetch(this.url(id, file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); return schema.parse(await r.json()); }
@@ -34,33 +49,52 @@ export class TileLoader {
     const r = await fetch(this.url(id, file)); if (r.status === 404) return undefined; if (!r.ok) throw new Error(`${file}: ${r.status}`);
     return (await this.gltf.parseAsync(await r.arrayBuffer(), '')).scene;
   }
+  /** A tile's terrain heights, fetched once and kept: neighbours need them to draw the hill outlines across the border. */
+  private heightOf(id: TileId): Promise<Float32Array | undefined> {
+    let p = this.heights.get(id);
+    if (!p) {
+      p = this.manifest.tiles[id] ? fetch(this.url(id, 'height.f32')).then(async (r) => (r.ok ? new Float32Array(await r.arrayBuffer()) : undefined)).catch(() => undefined) : Promise.resolve(undefined);
+      this.heights.set(id, p);
+    }
+    return p;
+  }
 
   async load(id: TileId, lod: Lod): Promise<LoadedTile | undefined> {
     if (!this.manifest.tiles[id]) return undefined;
     const o = tileOrigin(id);
     const group = new THREE.Group(); group.name = id; group.position.set(o.x, 0, o.z);
-    const [meta, heightBuf, terrain] = await Promise.all([this.json(id, 'meta.json', TileMeta), fetch(this.url(id, 'height.f32')).then((r) => r.arrayBuffer()), this.glb(id, 'terrain.glb')]);
-    const height = new Float32Array(heightBuf);
-    if (terrain) { terrain.traverse((m) => { if (m instanceof THREE.Mesh) { m.material = this.surfaces.terrain; m.receiveShadow = true; } }); group.add(terrain); }
-    const tile: LoadedTile = { id, lod, group, meta, height };
+    const here = parseTileId(id);
+    const around: [number, number][] = [];
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if ((dr || dc) && inGrid(here.i + dc, here.j + dr)) around.push([dc, dr]);
+    const [meta, height, terrain, water, ...rest] = await Promise.all([
+      this.json(id, 'meta.json', TileMeta), this.heightOf(id), this.glb(id, 'terrain.glb'), this.glb(id, 'water.glb'),
+      ...around.map(([dc, dr]) => this.heightOf(tileId(here.i + dc, here.j + dr))),
+    ]);
+    if (!height) throw new Error('height.f32: missing');
+    const near = new Map<string, Float32Array | undefined>(around.map(([dc, dr], k) => [`${dc},${dr}`, rest[k]]));
+    const tile: LoadedTile = { id, lod, group, meta, height, page: undefined as unknown as TilePage };
+    let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
     if (lod <= 1) {
-      const [b, r, w] = await Promise.all([this.glb(id, 'buildings.glb'), this.glb(id, 'roads.glb'), this.glb(id, 'water.glb')]);
+      [buildings, roads] = await Promise.all([this.glb(id, 'buildings.glb'), this.glb(id, 'roads.glb')]);
       tile.buildings = [];
-      b?.traverse((m) => { if (m instanceof THREE.Mesh) { m.material = this.facade; m.castShadow = true; m.receiveShadow = true; tile.buildings!.push(m); } });
-      r?.traverse((m) => {
+      buildings?.updateMatrixWorld(true);
+      buildings?.traverse((m) => {
         if (!(m instanceof THREE.Mesh)) return;
-        m.receiveShadow = true;
-        const mat = roadMaterialFor((m.material as THREE.Material).name, meta.zone, this.surfaces.roads);
-        if (mat) m.material = mat;
+        m.userData.layer = (m.material as THREE.Material).name; // the page reads the roofs for the footprints
+        tile.buildings!.push(m);
       });
-      w?.traverse((m) => { if (m instanceof THREE.Mesh) { m.material = this.surfaces.water; m.renderOrder = 2; } });
-      for (const g of [b, r, w]) if (g) group.add(g);
+      // Full-detail tiles get printed, rising buildings; the far ring plain card (no print, no rise).
+      tile.built = await this.surfaces.buildings.dress(tile.buildings, o.x, o.z, lod === 0 ? 0 : 1);
     }
-    if (lod === 0) {
-      [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', PropsFile), this.json(id, 'nav.json', Nav)]);
-      // Lane dashes and zebra crossings come from the nav graph, so only the full-detail ring has them.
-      group.add(createRoadMarkings(tile.nav, height, this.surfaces.roads));
-    }
+    if (lod === 0) [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', PropsFile), this.json(id, 'nav.json', Nav)]);
+    // The page prints the ground, roads, river and markings from the model files' geometry; those files are not drawn as meshes.
+    tile.page = await buildPage({
+      id, lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
+      roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
+    });
+    this.pageStats.set(id, tile.page.stats);
+    group.add(tile.page.group);
+    if (buildings) group.add(buildings);
     return tile;
   }
 }

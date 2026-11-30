@@ -1,0 +1,133 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 4,
+ "buildings": {
+  "a1298869782": {
+   "remove": true
+  },
+  "a1298924240": {
+   "remove": true
+  },
+  "a1298963154": {
+   "remove": true
+  },
+  "a1298963162": {
+   "remove": true
+  },
+  "a1298963190": {
+   "remove": true
+  },
+  "a1300017380": {
+   "remove": true
+  },
+  "a1300017382": {
+   "remove": true
+  },
+  "a2104189090": {
+   "remove": true
+  },
+  "a2104189092": {
+   "remove": true
+  },
+  "a2104355432": {
+   "remove": true
+  },
+  "a2112315368": {
+   "style": "temple_brick",
+   "levels": 1,
+   "roof": "pitched"
+  },
+  "a2564281546": {
+   "remove": true
+  },
+  "a2564281558": {
+   "remove": true
+  },
+  "a2571822840": {
+   "remove": true
+  },
+  "a421875972": {
+   "remove": true
+  },
+  "a443206376": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443206380": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443206384": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443206410": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445433390": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445523558": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445523560": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445523562": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445523584": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445523590": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445523592": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445523596": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445523608": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445523610": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a448862514": {
+   "style": "commercial_glass",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a448862594": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a448862600": {
+   "style": "commercial_glass",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a488693960": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a684639786": {
+   "style": "commercial_glass",
+   "levels": 3,
+   "roof": "flat"
+  }
+ }
+}
