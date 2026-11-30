@@ -25,8 +25,8 @@
 
 /* ---- Drive picker (a popover from the Drive tab) ---- */
 .drive-wrap { position: fixed; left: 18px; top: 168px; z-index: 7; pointer-events: none; }
-.stack.drivepick { width: min(350px, 88vw); }
-.stack.drivepick .sheet.front { padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 6px; }
+.stack.drivepick { width: min(404px, 92vw); }
+.stack.drivepick .sheet.front { padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 190px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 .stack.drivepick h2 { margin: 0 0 2px; }
 .pk-start { font: italic 13px/1.3 var(--serif); }
 .pk-start[data-pinned='true'] { color: var(--brick); font-weight: 700; }
@@ -43,6 +43,19 @@
 .stack .foot.pk-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 0; }
 .pk-go { min-width: 170px; }
 .pk-keys { font: italic 12px/1 var(--serif); opacity: .8; }
+
+/* ---- Sail and Fly pickers (popovers from their tabs, the same place as the Drive picker) ---- */
+.picker { position: fixed; left: 18px; top: 168px; z-index: 7; width: min(350px, 88vw); pointer-events: none; }
+.picker .picker-sheet { padding: 16px 18px 14px; max-height: calc(100vh - 190px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; pointer-events: auto; }
+.picker h2 { margin: 0 0 4px; display: flex; align-items: baseline; gap: 12px; font-weight: 600; }
+.picker h2 .dev { font-size: 26px; }
+.picker h2 .latin { font-size: 12px; }
+.picker .rows { margin-top: 2px; }
+.picker .rows .row { grid-template-columns: 26px 1fr auto; gap: 12px; padding: 9px 8px; font: 600 15px/1.25 var(--serif); }
+.picker .rows .row .sub { font: italic 13px/1.2 var(--serif); opacity: .75; white-space: nowrap; }
+.picker .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0 8px; }
+.picker .seg-btn { justify-content: center; padding: 9px 8px; font-size: 11px; }
+.picker .seg-btn.on { background: var(--paper), var(--marigold); box-shadow: var(--cutline), 1px 1px 1px rgb(var(--shadow) / .5); }
 
 /* ---- the activity tag (lower right, above the speed tag) ---- */
 .activity-wrap { position: fixed; right: 18px; bottom: 96px; z-index: 5; pointer-events: none; }

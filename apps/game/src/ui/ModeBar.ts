@@ -7,20 +7,23 @@ export interface ModeBarOptions {
   onWalk(): void;
   /** Drive was pressed: open the picker. */
   onDrive(): void;
+  /** Sail was pressed: open the boat picker. */
+  onSail(): void;
+  /** Fly was pressed: open the flight picker. */
+  onFly(): void;
 }
 
 const TIPS: Record<Mode, string> = {
   walk: 'Get out and walk',
   drive: 'Pick a vehicle and an activity (G)',
-  sail: 'Arrives with the rest of the vehicles',
-  fly: 'Arrives with the rest of the vehicles',
+  sail: 'Row a dunga or pedal a swan boat (B)',
+  fly: 'Be a pigeon or fly a paraglider (V)',
 };
 
 /**
  * Walk / Drive / Sail / Fly, the primary control, as a paper tag of four tabs (docs/paper-spec.md, Interface motion).
  * Switching modes never animates (it is repeated all day); a pressed tab gives under the finger (scale .97, the shared
- * `.btn`). Sail and Fly are shown and switched off until the vehicle roster arrives. The first tooltip waits, the next
- * ones open at once.
+ * `.btn`). Drive, Sail and Fly each open a picker under their tab. The first tooltip waits, the next ones open at once.
  */
 export class ModeBar {
   readonly root: HTMLElement;
@@ -50,10 +53,12 @@ export class ModeBar {
   }
 
   get driveButton(): HTMLElement { return this.buttons.get('drive')!; }
+  button(m: Mode): HTMLElement { return this.buttons.get(m)!; }
   get current(): Mode { return this.mode; }
 
   /** Instant: no transition, whatever sets it (a click, a key, the game). */
   setMode(m: Mode): void {
+    if (m === this.mode && this.buttons.get(m)?.dataset.selected === 'true') return;
     this.mode = m;
     for (const [id, b] of this.buttons) { const on = id === m; b.dataset.selected = String(on); b.setAttribute('aria-pressed', String(on)); }
   }
@@ -62,6 +67,8 @@ export class ModeBar {
     if (!enabled) return;
     if (m === 'walk') this.opts.onWalk();
     else if (m === 'drive') this.opts.onDrive();
+    else if (m === 'sail') this.opts.onSail();
+    else this.opts.onFly();
   }
 
   private showTip(id: Mode, b: HTMLElement): void {

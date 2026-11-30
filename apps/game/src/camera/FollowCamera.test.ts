@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
   clampPitch, DIORAMA_DIST_M, DIORAMA_FOV_DEG, dioramaPosition, FAR_M, FollowCamera, ISO_PITCH_DEG, PITCH_DEFAULT_DEG, PITCH_MAX_DEG, PITCH_MIN_DEG,
-  SPRING_LAG_S, springStep, topEdgeBelowHorizonDeg,
+  FLY_PITCH_MIN_DEG, SPRING_LAG_S, springStep, topEdgeBelowHorizonDeg,
 } from './FollowCamera.ts';
 import type { Input } from '../input/Input.ts';
 
@@ -60,5 +60,26 @@ describe('diorama camera', () => {
     for (let i = 0; i < 600; i++) f.update(1 / 60, new THREE.Vector3(), still(), undefined, Math.PI / 2);
     expect(Math.cos(f.yaw - (Math.PI / 2 + Math.PI))).toBeGreaterThan(0.99);
     expect(f.camera.fov).toBe(28);
+  });
+  it('sails like it drives, and flies with the pitch open down to 35 degrees but never a horizon', () => {
+    const s = new FollowCamera(new THREE.PerspectiveCamera(), 'follow');
+    s.setMode('sail'); s.yaw = 0;
+    for (let i = 0; i < 600; i++) s.update(1 / 60, new THREE.Vector3(), still(), undefined, Math.PI / 2);
+    expect(Math.cos(s.yaw - (Math.PI / 2 + Math.PI))).toBeGreaterThan(0.99);
+    expect(s.update).toBeDefined();
+    s.update(1 / 60, new THREE.Vector3(), still(-100000));
+    expect(s.pitch).toBe(PITCH_MIN_DEG); // a boat keeps the walking range
+
+    const f = new FollowCamera(new THREE.PerspectiveCamera(), 'follow');
+    f.setMode('fly');
+    f.update(1 / 60, new THREE.Vector3(), still(-100000));
+    expect(f.pitch).toBe(FLY_PITCH_MIN_DEG);
+    expect(FLY_PITCH_MIN_DEG).toBe(35);
+    expect(topEdgeBelowHorizonDeg(FLY_PITCH_MIN_DEG)).toBeGreaterThan(15); // the frame's top edge is well below the horizon
+    f.update(1 / 60, new THREE.Vector3(), still(100000));
+    expect(f.pitch).toBe(PITCH_MAX_DEG);
+    f.pitch = 36;
+    f.setMode('foot'); // back on foot the walking range returns
+    expect(f.pitch).toBe(PITCH_MIN_DEG);
   });
 });

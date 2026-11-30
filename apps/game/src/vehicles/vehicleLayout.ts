@@ -16,9 +16,14 @@ export interface Prism extends Box2 {
   name: string;
   base: number; top: number;
   roof: 'none' | 'flat';
-  kind: 'tub' | 'cabin' | 'box' | 'bed' | 'cab' | 'tank' | 'hood';
+  kind: 'tub' | 'cabin' | 'box' | 'bed' | 'cab' | 'tank' | 'hood' | 'carrier';
 }
-export interface VisualWheel { x: number; z: number; steer: boolean; ray: number }
+/** A drawn wheel: `ray` is the physics wheel it follows; `radius` is its drawn radius where it differs from the tuning's wheelRadius. */
+export interface VisualWheel { x: number; z: number; steer: boolean; ray: number; radius?: number }
+/** A vertical printed card in the XY plane at z (a leg shield, a spare wheel, a beacon pane). `round` prints a disc inside the box. */
+export interface VCard { name: string; paint: 'shield' | 'spare' | 'beacon'; x0: number; x1: number; y0: number; y1: number; z: number; round?: boolean; color?: string; glow?: string }
+/** A horizontal printed card at height y (a floorboard, a roof rack, a trailer hitch). */
+export interface HCard { name: string; paint: 'floor' | 'rack' | 'hitch'; x0: number; x1: number; z0: number; z1: number; y: number }
 /** A lamp pane on a prism's front (head) or back (tail) wall: `s` = offset from the wall's centre line, `y` = height. */
 export interface Lamp { prism: string; s: number; y: number }
 
@@ -39,6 +44,9 @@ export interface VehicleLayout {
   /** Dashboard card: a vertical card at z, from y0 to y1 across x0..x1. */
   dash?: { x0: number; x1: number; y0: number; y1: number; z: number };
   wheels: VisualWheel[];
+  /** Extra standing and lying printed cards of the roster's bodies. */
+  vcards?: VCard[];
+  hcards?: HCard[];
   head: Lamp[];
   tail: Lamp[];
   /** Motorbike: the frame profile (a card in the YZ plane at x, points as [z, y]), the seat and the bars. */
@@ -62,6 +70,14 @@ const SEATS: Record<VehicleType, Seat> = {
   truck: { x: -0.5, y: 0.7 + FLOOR_LIFT, z: 2.5 },
   // The motorbike seats the rider on its seat node: the seat point is the node's origin.
   motorbike: { x: 0, y: 0, z: 0 },
+  scooter: { x: 0, y: 0, z: 0 },
+  delivery: { x: 0, y: 0, z: 0 },
+  rickshaw: { x: -0.1, y: 0.26 + FLOOR_LIFT, z: 0.25 },
+  bolero: { x: -0.3, y: CAR_DECK + FLOOR_LIFT, z: 0.2 },
+  police: { x: -0.3, y: CAR_DECK + FLOOR_LIFT, z: 0.2 },
+  localbus: { x: -0.45, y: 0.55 + FLOOR_LIFT, z: 2.1 },
+  ebus: { x: -0.6, y: 0.5 + FLOOR_LIFT, z: 3.2 },
+  tractor: { x: -0.1, y: 0.5 + FLOOR_LIFT, z: 0.45 },
 };
 
 /** The point on the floor under the seated driver's hips, in the vehicle's ground frame (a copy). */
@@ -74,7 +90,8 @@ export function vehicleLayout(type: VehicleType, t: VehicleTuning): VehicleLayou
   const wheels = wheelLayout(type, t);
   const R = t.wheelRadius;
   const base = { type, width: t.width, length: t.length, height: t.height, wheelRadius: R };
-  const visual = (list = wheels): VisualWheel[] => list.map((w, ray) => ({ x: w.x, z: w.z, steer: w.steer, ray }));
+  const visual = (list = wheels): VisualWheel[] => list.map((w, ray) => ({ x: w.x, z: w.z, steer: w.steer, ray, ...(w.radius ? { radius: w.radius } : {}) }));
+  const lamps = (prism: string, s: number, y: number): Lamp[] => [{ prism, s, y }, { prism, s: -s, y }];
 
   switch (type) {
     case 'taxi':
@@ -141,6 +158,101 @@ export function vehicleLayout(type: VehicleType, t: VehicleTuning): VehicleLayou
         dash: { x0: -0.85, x1: 0.85, y0: SEATS.truck.y + 0.05, y1: SEATS.truck.y + 0.4, z: 3.3 },
         wheels: visual(), head: [{ prism: 'cab', s: 0.7, y: 0.95 }, { prism: 'cab', s: -0.7, y: 0.95 }],
         tail: [{ prism: 'bed', s: 0.7, y: 1.1 }, { prism: 'bed', s: -0.7, y: 1.1 }],
+      };
+    case 'scooter':
+    case 'delivery': {
+      const delivery = type === 'delivery';
+      const front = wheels[0]!.z, rear = wheels[2]!.z;
+      // a step-through frame: one profile card, a leg shield ahead of the rider, a floorboard between the feet
+      const pts: [number, number][] = [[-0.82, 0.3], [-0.15, 0.24], [0.4, 0.24], [0.62, 0.34], [0.6, 0.9], [0.52, 0.9], [0.45, 0.46], [0.02, 0.44], [-0.08, 0.7], [-0.82, 0.7]];
+      return {
+        ...base, deck: 0, floorY: 0.4, seat: seatPoint(type), seatNode: { x: 0, y: 0.38, z: delivery ? -0.12 : -0.25 },
+        prisms: delivery ? [{ name: 'momo', kind: 'carrier', x0: -0.25, x1: 0.25, z0: -1.0, z1: -0.5, base: 0.75, top: 1.2, roof: 'flat' }] : [],
+        floors: [],
+        wheels: [{ x: 0, z: front, steer: true, ray: 0 }, { x: 0, z: rear, steer: false, ray: 2 }],
+        head: [], tail: [],
+        bike: {
+          profile: { x: 0.2, pts },
+          seat: { x0: -0.13, x1: 0.13, z0: delivery ? -0.45 : -0.8, z1: -0.1, y: 0.72 },
+          bars: { x0: -0.2, x1: 0.2, y0: 0.9, y1: 1.08, z: 0.5 },
+        },
+        vcards: [{ name: 'shield', paint: 'shield', x0: -0.19, x1: 0.19, y0: 0.32, y1: 0.92, z: 0.43 }],
+        hcards: [{ name: 'board', paint: 'floor', x0: -0.17, x1: 0.17, z0: -0.1, z1: 0.38, y: 0.24 }, ...(delivery ? [{ name: 'rack', paint: 'rack' as const, x0: -0.27, x1: 0.27, z0: -1.05, z1: -0.45, y: 0.7 }] : [])],
+      };
+    }
+    case 'rickshaw':
+      return {
+        ...base, deck: 0.26, floorY: SEATS.rickshaw.y, seat: seatPoint('rickshaw'), seatNode: { x: 0, y: 0, z: 0 },
+        prisms: [
+          { name: 'tub', kind: 'tub', x0: -0.3, x1: 0.3, z0: -0.05, z1: 1.12, base: 0.26, top: 0.95, roof: 'none' },
+          // the passenger cabin under its hood: a closed box behind the driver
+          { name: 'cabin', kind: 'cabin', x0: -0.36, x1: 0.36, z0: -1.3, z1: -0.1, base: 0.26, top: 1.45, roof: 'flat' },
+        ],
+        floors: [{ x0: -0.25, x1: 0.25, z0: 0.0, z1: 0.8 }],
+        dash: { x0: -0.28, x1: 0.28, y0: SEATS.rickshaw.y + 0.05, y1: SEATS.rickshaw.y + 0.35, z: 1.05 },
+        wheels: visual(), head: lamps('tub', 0.18, 0.5), tail: lamps('cabin', 0.2, 0.8),
+      };
+    case 'bolero':
+    case 'police': {
+      const police = type === 'police';
+      return {
+        ...base, deck: CAR_DECK, floorY: SEATS[type].y, seat: seatPoint(type), seatNode: { x: 0, y: 0, z: 0 },
+        prisms: [
+          { name: 'tub', kind: 'tub', x0: -0.62, x1: 0.62, z0: -0.4, z1: 1.05, base: CAR_DECK, top: 1.0, roof: 'none' },
+          { name: 'cabin', kind: 'cabin', x0: -0.62, x1: 0.62, z0: -1.9, z1: -0.45, base: CAR_DECK, top: 1.5, roof: 'flat' },
+          { name: 'hood', kind: 'hood', x0: -0.62, x1: 0.62, z0: 1.1, z1: 1.9, base: CAR_DECK, top: 0.95, roof: 'flat' },
+        ],
+        floors: [{ x0: -0.57, x1: 0.57, z0: -0.35, z1: 1.0 }],
+        dash: { x0: -0.57, x1: 0.57, y0: SEATS[type].y + 0.05, y1: SEATS[type].y + 0.35, z: 1.0 },
+        wheels: visual(), head: lamps('hood', 0.5, 0.6), tail: lamps('cabin', 0.45, 0.7),
+        vcards: [
+          { name: 'spare', paint: 'spare', x0: -0.3, x1: 0.3, y0: 0.5, y1: 1.1, z: -1.97, round: true },
+          ...(police ? [
+            { name: 'beacon-blue', paint: 'beacon' as const, x0: -0.3, x1: -0.04, y0: 1.56, y1: 1.7, z: -1.0, color: '#3F7DB3', glow: '#6FA8FF' },
+            { name: 'beacon-red', paint: 'beacon' as const, x0: 0.04, x1: 0.3, y0: 1.56, y1: 1.7, z: -1.0, color: '#B0533A', glow: '#FF5A3C' },
+          ] : []),
+        ],
+        hcards: [{ name: police ? 'lightbar' : 'rack', paint: 'rack', x0: police ? -0.32 : -0.5, x1: police ? 0.32 : 0.5, z0: police ? -1.1 : -1.7, z1: police ? -0.9 : -0.6, y: 1.54 }],
+      };
+    }
+    case 'localbus':
+      return {
+        ...base, deck: 0.55, floorY: SEATS.localbus.y, seat: seatPoint('localbus'), seatNode: { x: 0, y: 0, z: 0 },
+        prisms: [
+          { name: 'box', kind: 'box', x0: -0.82, x1: 0.82, z0: -3.25, z1: 1.75, base: 0.55, top: 2.2, roof: 'flat' },
+          { name: 'bundle', kind: 'carrier', x0: -0.5, x1: 0.5, z0: -2.6, z1: -0.8, base: 2.22, top: 2.5, roof: 'flat' },
+          { name: 'cab', kind: 'cab', x0: -0.82, x1: 0.82, z0: 1.8, z1: 3.2, base: 0.55, top: 1.5, roof: 'none' },
+        ],
+        floors: [{ x0: -0.76, x1: 0.76, z0: 1.85, z1: 3.15 }],
+        dash: { x0: -0.75, x1: 0.75, y0: SEATS.localbus.y + 0.05, y1: SEATS.localbus.y + 0.45, z: 2.95 },
+        wheels: visual(), head: lamps('cab', 0.65, 0.9), tail: lamps('box', 0.65, 0.9),
+      };
+    case 'ebus':
+      return {
+        ...base, deck: 0.5, floorY: SEATS.ebus.y, seat: seatPoint('ebus'), seatNode: { x: 0, y: 0, z: 0 },
+        prisms: [
+          { name: 'box', kind: 'box', x0: -1.0, x1: 1.0, z0: -4.1, z1: 2.3, base: 0.5, top: 2.5, roof: 'flat' },
+          { name: 'pod', kind: 'carrier', x0: -0.7, x1: 0.7, z0: -3.2, z1: 0.4, base: 2.52, top: 2.78, roof: 'flat' },
+          { name: 'cab', kind: 'cab', x0: -1.0, x1: 1.0, z0: 2.36, z1: 4.4, base: 0.5, top: 1.45, roof: 'none' },
+        ],
+        floors: [{ x0: -0.92, x1: 0.92, z0: 2.4, z1: 4.35 }],
+        dash: { x0: -0.9, x1: 0.9, y0: SEATS.ebus.y + 0.05, y1: SEATS.ebus.y + 0.45, z: 4.1 },
+        wheels: visual(), head: lamps('cab', 0.8, 0.85), tail: lamps('box', 0.8, 1.0),
+      };
+    case 'tractor':
+      return {
+        ...base, deck: 0.5, floorY: SEATS.tractor.y, seat: seatPoint('tractor'), seatNode: { x: 0, y: 0, z: 0 },
+        prisms: [
+          { name: 'tub', kind: 'tub', x0: -0.5, x1: 0.5, z0: 0.15, z1: 1.35, base: 0.5, top: 1.15, roof: 'none' },
+          { name: 'hood', kind: 'hood', x0: -0.45, x1: 0.45, z0: 1.4, z1: 2.95, base: 0.5, top: 1.25, roof: 'flat' },
+          { name: 'exhaust', kind: 'hood', x0: -0.07, x1: 0.07, z0: 1.95, z1: 2.09, base: 1.27, top: 1.95, roof: 'flat' },
+          { name: 'trailer', kind: 'bed', x0: -0.7, x1: 0.7, z0: -3.15, z1: -0.15, base: 0.6, top: 1.35, roof: 'none' },
+        ],
+        floors: [{ x0: -0.45, x1: 0.45, z0: 0.2, z1: 1.3 }],
+        dash: { x0: -0.45, x1: 0.45, y0: SEATS.tractor.y + 0.05, y1: SEATS.tractor.y + 0.35, z: 1.3 },
+        wheels: visual(),
+        head: lamps('hood', 0.3, 0.8), tail: lamps('trailer', 0.5, 1.0),
+        hcards: [{ name: 'hitch', paint: 'hitch', x0: -0.06, x1: 0.06, z0: -0.5, z1: 0.5, y: 0.42 }],
       };
     case 'motorbike': {
       const front = wheels[0]!.z, rear = wheels[2]!.z;

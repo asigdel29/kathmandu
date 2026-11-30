@@ -13,19 +13,20 @@ describe('the Drive picker model', () => {
 
   it('brings the vehicle an activity prefers until the player picks one themselves', () => {
     const m = new PickerModel();
-    m.pickActivity('momo'); expect(m.vehicle).toBe('motorbike');
+    m.pickActivity('momo'); expect(m.vehicle).toBe('delivery');
     m.pickActivity('bus'); expect(m.vehicle).toBe('bus');
     m.pickActivity('taxi'); expect(m.vehicle).toBe('taxi');
     m.pickActivity('free'); expect(m.vehicle).toBe('taxi'); // no preference: keeps what it had
     m.pickVehicle('tempo');
     m.pickActivity('momo'); expect(m.vehicle).toBe('tempo'); // the player's own choice stays
-    expect(m.hint()).toMatch(/Momo delivery suits a motorbike/);
-    expect(m.suits()).toBe(false); expect(m.suits('momo', 'motorbike')).toBe(true); expect(m.suits('free', 'truck')).toBe(true);
+    expect(m.hint()).toMatch(/Momo delivery suits a delivery scooter/);
+    expect(m.suits()).toBe(false); expect(m.suits('momo', 'delivery')).toBe(true); expect(m.suits('free', 'truck')).toBe(true);
   });
 
-  it('ignores a vehicle the roster does not have yet', () => {
+  it('offers the whole roster and ignores a vehicle that is not on it', () => {
     const m = new PickerModel();
-    m.pickVehicle('scooter' as never);
-    expect(m.vehicle).toBe('taxi');
+    m.pickVehicle('tractor'); expect(m.vehicle).toBe('tractor');
+    m.pickVehicle('hovercraft' as never);
+    expect(m.vehicle).toBe('tractor');
   });
 });
