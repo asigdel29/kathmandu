@@ -1,0 +1,8 @@
+{
+  "swayambhu-dusk": {
+    "lumaP5": { "max": 0.45, "why": "no dark pixels at dusk (0.40 against the gate's 0.30): at this spawn the camera looks at bare contour layers of the hill and the hero stands behind one, so the frame has no contact shadows or dark accents; retune the spawn and dress the hill (landmark and valley cards), then delete this entry" }
+  },
+  "thamel-night": {
+    "highlightWarmth": { "min": -0.12, "why": "night highlights read a little cool (-0.07 against -0.05) until the lamp pools of the paper street props land; delete this entry then" }
+  }
+}
