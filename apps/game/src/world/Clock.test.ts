@@ -126,3 +126,13 @@ it('createClock: live by default, play when ?t=, a played save or ?date= says so
   expect(d.mode).toBe('play'); expect(d.time).toBeCloseTo(12, 9); expect(d.date).toEqual({ year: 2026, month: 11, day: 8 });
   expect(createClock({ ...base, timeGiven: true, date: { year: 2026, month: 6, day: 21 } }).date.month).toBe(6);
 });
+
+it('nightAmount follows the day\'s sunset when given the sun times', () => {
+  const dec = { sunrise: 6.83, sunset: 17.22 }, jun = { sunrise: 5.13, sunset: 19.03 };
+  expect(nightAmount(17)).toBeLessThan(0.5); // the authored curve: still light at 17:00
+  expect(nightAmount(17, dec)).toBeGreaterThan(nightAmount(17)); // December: darker at the same clock time
+  expect(nightAmount(17, jun)).toBeLessThan(nightAmount(17)); // June: still light
+  expect(nightAmount(12, dec)).toBe(0); expect(nightAmount(23, jun)).toBe(1);
+  let prev = nightAmount(12, dec);
+  for (let t = 12.1; t <= 22; t += 0.1) { const n = nightAmount(t, dec); expect(n).toBeGreaterThanOrEqual(prev - 1e-9); prev = n; }
+});

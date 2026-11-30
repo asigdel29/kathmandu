@@ -1,4 +1,5 @@
 import { kathmanduNow } from './kathmanduTime.ts';
+import { scheduleHour } from '../paper/moods.ts';
 import { KATHMANDU, sunTimes, type LocalDate, type SunTimes } from './sun.ts';
 
 /** `live` follows Kathmandu's real time; `play` runs the day fast (the `?t=` start and the "Play day" control). */
@@ -25,8 +26,8 @@ export function sunElevation(t: number): number {
 }
 
 /** 0 when elevation >= 10 deg, 1 when <= -5 deg, linear in degrees between. */
-export function nightAmount(t: number): number {
-  const elevDeg = (sunElevation(t) * 180) / Math.PI;
+export function nightAmount(t: number, sun?: { sunrise: number; sunset: number }): number {
+  const elevDeg = (sunElevation(scheduleHour(t, sun)) * 180) / Math.PI;
   if (elevDeg >= DAY_ELEVATION_DEG) return 0;
   if (elevDeg <= NIGHT_ELEVATION_DEG) return 1;
   return (DAY_ELEVATION_DEG - elevDeg) / (DAY_ELEVATION_DEG - NIGHT_ELEVATION_DEG);
