@@ -10,3 +10,4 @@ apps/game/public/world
 __pycache__/
 apps/game/frames/
 apps/game/.wrangler/
+/frames/
