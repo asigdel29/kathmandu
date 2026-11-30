@@ -1,6 +1,7 @@
 import type { TileId } from '@ktm/geo';
 import { VehicleType } from '@ktm/schema';
 import { parseMood, type MoodName } from './paper/moods.ts';
+import { parsePlaceRef, parseWeather, type PlaceRef, type WeatherName } from './explore/link.ts';
 
 /** `follow` is the diorama camera (default), `iso` the same camera at pitch 54; `street` is a debug flag only. */
 export type View = 'follow' | 'iso' | 'street';
@@ -26,6 +27,10 @@ export interface Config {
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
   mood?: MoodName;
+  /** `?place=<landmark slug>|<x>,<z>`: start there (a shared link; explicit position parameters win over it, the saved position does not). */
+  place?: PlaceRef;
+  /** `?weather=clear|overcast|rain|mist`: the preset a shared link carries. */
+  weather?: WeatherName;
 }
 
 export function readConfig(search: string, worldBase: string): Config {
@@ -51,5 +56,7 @@ export function readConfig(search: string, worldBase: string): Config {
     test: q.has('test'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
+    place: parsePlaceRef(q.get('place')),
+    weather: parseWeather(q.get('weather')),
   };
 }

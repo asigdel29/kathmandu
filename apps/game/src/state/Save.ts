@@ -5,9 +5,10 @@
  * `ktm.save.v1` every 5 s and on `visibilitychange`. On load the entry is restored field by field, and explicit
  * URL parameters win:
  * - `reset=1` clears the entry and restores nothing;
- * - `tile`, `x`, `z` or `hero` keep the saved position (and the vehicle, which lives at that position) unused;
+ * - `tile`, `x`, `z`, `hero` or `place` keep the saved position (and the vehicle, which lives at that position) unused;
  * - `t` keeps the saved time unused;
- * - `vehicle` keeps the saved vehicle unused.
+ * - `vehicle` keeps the saved vehicle unused;
+ * - the landmarks visited (`visited`, slugs) are progress, not position: always restored.
  * Entries that fail to parse, carry another version or hold malformed fields are ignored and cleared.
  */
 import { VehicleType } from '@ktm/schema';
@@ -15,9 +16,9 @@ import { VehicleType } from '@ktm/schema';
 export const SAVE_KEY = 'ktm.save.v1';
 export const SAVE_INTERVAL_MS = 5000;
 
-export interface SaveData { version: 1; x: number; y: number; z: number; heading: number; timeOfDay: number; vehicle: VehicleType | null; savedAt: number }
+export interface SaveData { version: 1; x: number; y: number; z: number; heading: number; timeOfDay: number; vehicle: VehicleType | null; savedAt: number; /** Landmark slugs visited (the tour counter); absent in older entries. */ visited?: string[] }
 export interface SaveStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
-export interface Resume { position?: { x: number; y: number; z: number; heading: number }; timeOfDay?: number; vehicle?: VehicleType }
+export interface Resume { position?: { x: number; y: number; z: number; heading: number }; timeOfDay?: number; vehicle?: VehicleType; visited?: string[] }
 export interface VisibilityTarget {
   addEventListener(type: 'visibilitychange', fn: () => void): void;
   removeEventListener(type: 'visibilitychange', fn: () => void): void;
@@ -44,7 +45,8 @@ export function parseSave(raw: string | null): SaveData | null {
     vehicle = parsed.data;
   }
   const n = o as Record<(typeof NUMBER_FIELDS)[number], number>;
-  return { version: 1, x: n.x, y: n.y, z: n.z, heading: n.heading, timeOfDay: n.timeOfDay, vehicle, savedAt: n.savedAt };
+  const visited = Array.isArray(o.visited) && o.visited.every((s) => typeof s === 'string') ? (o.visited as string[]) : undefined;
+  return { version: 1, x: n.x, y: n.y, z: n.z, heading: n.heading, timeOfDay: n.timeOfDay, vehicle, savedAt: n.savedAt, ...(visited ? { visited } : {}) };
 }
 
 /** Writes the entry; storage errors (quota, private mode) are swallowed. */
@@ -65,7 +67,8 @@ export function loadResume(storage: SaveStorage, search: string): Resume {
   const save = parseSave(raw);
   if (!save) { if (raw !== null) clear(storage); return {}; }
   const out: Resume = {};
-  const explicitPlace = q.has('tile') || q.has('x') || q.has('z') || q.has('hero') || q.has('mission');
+  const explicitPlace = q.has('tile') || q.has('x') || q.has('z') || q.has('hero') || q.has('mission') || q.has('place');
+  if (save.visited) out.visited = save.visited;
   if (!explicitPlace) {
     out.position = { x: save.x, y: save.y, z: save.z, heading: save.heading };
     if (save.vehicle && !q.has('vehicle')) out.vehicle = save.vehicle;
