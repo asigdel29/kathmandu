@@ -7,7 +7,7 @@
 - Small Hindu and Buddhist shrines are tucked into street corners, among them two Bhairav shrines and a pair of Ganesh shrines on the east side. A stone water tap (Jawalakhel Hiti) is mapped beside the chowk.
 - Sensory detail: traffic horns at the chowk, a bakery and restaurants along the road just east of it, and school crowds on the road at the end of the day.
 
-Data notes: the tile keeps the suburb zone with a default of four storeys. Schools, colleges, hospitals, the staff college, the telephone exchange and the government offices are set to flat-roofed institutional (gabled where the map says so, storeys kept from the map). Bal Mandir is given temple brick with a pitched roof. The zoo gate buildings are single-storey. A building mapped with a 100 m height and one storey (Antenna Foundation Nepal) is set to three storeys; one 4 m² footprint is removed. Shrine props are placed at the worship points that are not drawn as buildings.
+Data notes: the tile keeps the suburb zone with a default of four storeys. Schools, colleges, hospitals, the staff college, the telephone exchange and the government offices are set to flat-roofed institutional (gabled where the map says so, storeys kept from the map). Bal Mandir is given temple brick with a pitched roof. The zoo gate buildings are single-storey. A building mapped with a 100 m height and one storey (Antenna Foundation Nepal) is set to two storeys; one 4 m² footprint is removed. Shrine props are placed at the worship points that are not drawn as buildings.
 
 ## POIs
 
@@ -31,7 +31,7 @@ Data notes: the tile keeps the suburb zone with a default of four storeys. Schoo
 - a386105062 — Staff College Administrative Building — institutional, three storeys
 - a659520486 — International Telephone Exchange Building — institutional, four storeys
 - a406890128 — Recol investment company — eight-storey block on Kumaripati; glass commercial
-- a997502640 — Antenna Foundation Nepal — height tag corrected to three storeys
+- a997502640 — Antenna Foundation Nepal — height tag corrected to two storeys
 
 ## Mission hooks
 

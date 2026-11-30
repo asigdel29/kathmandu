@@ -22,8 +22,8 @@ const JUMP_SPEED = 5.5;
 
 export { seatOffset };
 
-/** The seat pose a vehicle type takes: astride on a motorbike, legs forward in everything else. */
-export function seatKind(type: VehicleType): Seat { return type === 'motorbike' ? 'bike' : 'car'; }
+/** The seat pose a vehicle type takes: astride on a two-wheeler, legs forward in everything else. */
+export function seatKind(type: VehicleType): Seat { return type === 'motorbike' || type === 'scooter' || type === 'delivery' ? 'bike' : 'car'; }
 
 export class Character {
   readonly position = new THREE.Vector3();
