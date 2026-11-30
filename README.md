@@ -43,7 +43,7 @@ window is 1280x720 at device pixel ratio 1. Run on an otherwise idle machine and
 
 ### When the game draws
 
-A running world draws every frame. The pause menu, the mission list and the map hold the world: nothing in it moves behind them (time, traffic, people, aircraft and wind stand still), the paper that was mid-rise gets 3 s to finish, and then nothing is drawn until the player does something (a key, a press, a drag, the wheel, a resize). A hidden tab draws nothing. The interface keeps ticking on a held screen, at once on input and otherwise four times a second.
+A running world draws every frame. The pause menu, the mission list and the map hold the world: nothing in it moves behind them (time, traffic, people, aircraft and wind stand still), the paper that was mid-rise gets 3 s to finish, and then nothing is drawn until the player does something (a key, a press, a drag, the wheel, a resize). A hidden tab draws nothing. The interface keeps ticking on a held screen, at once on input and otherwise four times a second. The camera is not part of the held world: any camera input (Explore pan, turn, zoom, tilt, the glide that coasts on after a drag, a fly-to, Walk) counts as a change and keeps the screen drawing every frame until the camera has come to rest.
 
 ## Data and credits
 

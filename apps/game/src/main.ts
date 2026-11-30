@@ -34,6 +34,7 @@ import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { DrawGate } from './render/drawGate.ts';
+import { CameraWatch } from './render/cameraWatch.ts';
 import { prewarmVehicles } from './vehicles/paperVehicle.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
@@ -1096,13 +1097,10 @@ async function main(): Promise<void> {
   Object.assign(window.__ktm as object, { frameMs, cpuMs, toWalk, toExplore });
   addEventListener('hashchange', () => { director.applyHash(location.hash); });
 
-  // Whether the camera is somewhere other than where it was last drawn: any camera input (Explore pan, turn, zoom, tilt, a
-  // glide's inertia, a fly-to, Walk) shows up here, so a held screen keeps drawing exactly while the camera moves.
-  const drawnPos = new THREE.Vector3(NaN, NaN, NaN);
-  const drawnQuat = new THREE.Quaternion();
-  let drawnFov = NaN;
-  const cameraMoved = (): boolean => !camera.position.equals(drawnPos) || !camera.quaternion.equals(drawnQuat) || camera.fov !== drawnFov;
-  const noteDrawn = () => { drawnPos.copy(camera.position); drawnQuat.copy(camera.quaternion); drawnFov = camera.fov; };
+  // Whether any camera input has moved the camera since the last check (Explore pan, turn, zoom, tilt, a glide's inertia, a
+  // fly-to, Walk): a held screen keeps drawing exactly while this is true. It compares the pose the tick left, before the draw touches it.
+  const cameraWatch = new CameraWatch(camera);
+  const cameraMoved = () => cameraWatch.moved();
 
   renderer.setAnimationLoop((now: number) => {
     // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
@@ -1124,7 +1122,7 @@ async function main(): Promise<void> {
       if (streamer.loaded().size !== tiles || cameraMoved()) gate.poke(now); // a tile that finished loading stands up; a camera input moved the view
       return;
     }
-    if (worldHeld) { tick(0, undefined, frameDt, frameDt); if (cameraMoved()) gate.poke(now, REDRAW_MS); render(); noteDrawn(); return; }
+    if (worldHeld) { tick(0, undefined, frameDt, frameDt); if (cameraMoved()) gate.poke(now, REDRAW_MS); render(); return; }
     const t0 = performance.now();
     tick(frameDt);
     const t1 = performance.now();
