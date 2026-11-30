@@ -1,0 +1,12 @@
+{
+  "_note": "The momo delivery's own numbers: a six minute heat bar (360 s of game time that a hidden tab does not spend), a base fee, a tip that scales with the heat left, and a cut to the fee when the momo arrive cold.",
+  "heatDrainS": 360,
+  "baseFee": 120,
+  "maxTip": 100,
+  "coldFeePct": 50,
+  "pickupRadiusM": 12,
+  "dropoffRadiusM": 15,
+  "orderDistanceM": { "min": 500, "max": 1800 },
+  "pasalRangeM": 1500,
+  "doneS": 4
+}

@@ -1,0 +1,335 @@
+{
+  "zone": "suburb",
+  "notes": "Balaju: residential lanes and schools in the west, the Balaju industrial estate along the Ring Road bypass in the south-east, Lekhnath Sadak and the Baisdhara garden on the east side. Tile default left at the zone value so mapped storeys and the footprint guesses are kept; factory compounds and large unnamed sheds beside the bypass are restyled tin shed, schools and offices institutional, mid-rise mixed-use blocks glass-fronted, and large unnamed blocks capped at two storeys. No footprint crosses a road centreline, so nothing is removed.",
+  "buildings": {
+    "a391774418": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a391774432": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a391774436": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a391774464": {
+      "style": "tin_shed",
+      "levels": 2
+    },
+    "a391774526": {
+      "style": "tin_shed",
+      "levels": 2
+    },
+    "a391774550": {
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a391774580": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a414829050": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a414834528": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a416345274": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a416345292": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a416345294": {
+      "style": "commercial_glass",
+      "levels": 4
+    },
+    "a416345296": {
+      "style": "commercial_glass",
+      "levels": 6
+    },
+    "a416345308": {
+      "style": "commercial_glass",
+      "levels": 5
+    },
+    "a416345330": {
+      "style": "commercial_glass",
+      "levels": 5
+    },
+    "a416345348": {
+      "style": "commercial_glass",
+      "levels": 4
+    },
+    "a416730560": {
+      "levels": 2
+    },
+    "a422220016": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a438842466": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a438842470": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a438842472": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a439249368": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a442358490": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a442358492": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a442358494": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a442358496": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a442358498": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a453873898": {
+      "style": "institutional",
+      "levels": 5
+    },
+    "a453873904": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a453873912": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a453873924": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a453873926": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a453873934": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a453873936": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a453873938": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a453873942": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a453873944": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a453874172": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a453874178": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a488727974": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a488728002": {
+      "style": "tin_shed",
+      "levels": 2
+    },
+    "a488728104": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a488738626": {
+      "style": "tin_shed",
+      "levels": 2
+    },
+    "a488738656": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a488738758": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a488739394": {
+      "style": "tin_shed",
+      "levels": 2
+    },
+    "a488739434": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a488740474": {
+      "levels": 2
+    },
+    "a489964436": {
+      "style": "tin_shed",
+      "levels": 3
+    },
+    "a595777750": {
+      "style": "tin_shed",
+      "levels": 3
+    },
+    "a595777752": {
+      "style": "tin_shed",
+      "levels": 2
+    },
+    "a595777756": {
+      "levels": 2
+    },
+    "a595777810": {
+      "style": "tin_shed",
+      "levels": 2
+    },
+    "a595777816": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777822": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777850": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777866": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777886": {
+      "style": "tin_shed",
+      "levels": 3,
+      "roof": "pitched"
+    },
+    "a595777898": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777900": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777912": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777914": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777922": {
+      "style": "tin_shed",
+      "levels": 2
+    },
+    "a595777928": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777932": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777942": {
+      "style": "tin_shed",
+      "levels": 2
+    },
+    "a595777946": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777972": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a595777976": {
+      "style": "tin_shed",
+      "levels": 2
+    },
+    "a605440326": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a683441334": {
+      "style": "commercial_glass",
+      "levels": 3
+    },
+    "a686953896": {
+      "style": "commercial_glass",
+      "levels": 4
+    },
+    "a687000146": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a845249790": {
+      "style": "commercial_glass",
+      "levels": 2,
+      "name": "Honda Service Center"
+    },
+    "a1298143510": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a1298143512": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a1299690254": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a1299690278": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a1299722558": {
+      "style": "tin_shed",
+      "levels": 2
+    },
+    "a1806751370": {
+      "levels": 2
+    },
+    "a1807467914": {
+      "style": "tin_shed",
+      "levels": 1
+    }
+  }
+}

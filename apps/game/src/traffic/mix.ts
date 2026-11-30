@@ -1,12 +1,22 @@
 import type { VehicleType } from '@ktm/schema';
 
-/** Share of each vehicle type in ambient traffic. */
+/**
+ * Share of each vehicle type in ambient traffic (sums to 1). The two-wheelers (motorbike, scooter and the delivery
+ * scooter with its momo box) are 40 % together: the valley's lanes are mostly bikes.
+ */
 export const SPAWN_MIX: readonly (readonly [VehicleType, number])[] = [
-  ['motorbike', 0.3], ['taxi', 0.25], ['micro', 0.15], ['tempo', 0.1], ['truck', 0.1], ['bus', 0.1],
+  ['motorbike', 0.22], ['scooter', 0.14], ['delivery', 0.04],
+  ['taxi', 0.15], ['micro', 0.09], ['tempo', 0.07], ['rickshaw', 0.06], ['bolero', 0.05], ['police', 0.02],
+  ['localbus', 0.05], ['ebus', 0.03], ['bus', 0.03], ['truck', 0.03], ['tractor', 0.02],
 ];
 
+/** The two-wheeled kinds: they lean into turns and carry a full seated rider. */
+export const TWO_WHEELERS: readonly VehicleType[] = ['motorbike', 'scooter', 'delivery'];
+
 /** Narrowest carriageway (m) a type is spawned on or routed onto; nav widths are 4 (living street) to 10 (secondary). */
-export const MIN_ROAD_WIDTH_M: Record<VehicleType, number> = { motorbike: 0, taxi: 0, tempo: 4.5, micro: 6, truck: 8, bus: 8 };
+export const MIN_ROAD_WIDTH_M: Record<VehicleType, number> = {
+  motorbike: 0, scooter: 0, delivery: 0, taxi: 0, tempo: 4.5, rickshaw: 4.5, bolero: 4.5, police: 4.5, micro: 6, localbus: 6, tractor: 6, truck: 8, bus: 8, ebus: 8,
+};
 
 /** Type for a uniform draw r in [0, 1) on a road `width` metres wide: the mix restricted to types that fit, renormalised. */
 export function pickVehicleType(r: number, width: number): VehicleType {

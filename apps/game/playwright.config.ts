@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const worldDir = process.env.KTM_WORLD_DIR ?? `${repo}dist/e2e-world`;
-const PORT = 5175;
+const PORT = Number(process.env.KTM_E2E_PORT ?? 5175);
 
 export default defineConfig({
   testDir: './e2e',
