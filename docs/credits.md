@@ -55,6 +55,17 @@ The footprints of the valley's buildings come from three sets, merged by `bun ru
 
 About card text (rendered by the paper UI): "Buildings: © OpenStreetMap contributors (ODbL), Overture Maps Foundation (ODbL and CDLA-Permissive-2.0), Google Open Buildings v3 (CC BY 4.0)."
 
+## Shop boards, bus stops, place tags and road names (`packages/pipeline/src/signage/`, `apps/game/src/paper/signage/`, `apps/game/src/ui/RoadNames.ts`)
+
+| Source | Link | Attribution | Licence | Used as |
+|---|---|---|---|---|
+| OpenStreetMap | https://www.openstreetmap.org/copyright | OpenStreetMap contributors | ODbL 1.0 | `name`, `name:ne` and `name:en` of `shop=*`, `craft=*`, `amenity=cafe\|restaurant\|pharmacy\|bank` features (shop boards); `highway=bus_stop`, `public_transport=platform` and `route=bus` relations with their `ref` (stop discs); `place=*` nodes (place tags); named `highway=trunk\|primary\|secondary` ways (road names on the HUD) |
+
+Only the names and route numbers are taken, as text, and printed as paper pieces; no logos, no map imagery. The cut files are
+derived data (`data/signage/<id>.json`, `shops.json`, `stops.json`, `labels.json` per tile) and stay under the ODbL: the
+About card's line above covers them. The letters are set in the player's system fonts (Georgia for Latin, the
+Devanagari stack of the interface for Devanagari) onto canvases at run time; no font file ships.
+
 ## Props and street life (`apps/game/src/paper/props/`, `apps/game/src/paper/life.ts`)
 
 Every prop (trees, streetlights, poles, awnings, shrines, carts, bikes and the rest), the pieces that stand with them

@@ -39,6 +39,8 @@ import { Pedestrians, type PedCar } from './people/Pedestrians.ts';
 import { SkyCard } from './ui/SkyCard.ts';
 import { WeatherPaper } from './paper/weatherPaper.ts';
 import { TiharStrings } from './paper/tiharStrings.ts';
+import { Signage } from './paper/signage/Signage.ts';
+import { RoadNames } from './ui/RoadNames.ts';
 import { WeatherPoller } from './weather/poller.ts';
 import { WeatherSystem } from './weather/system.ts';
 import { isTihar } from './weather/tihar.ts';
@@ -121,7 +123,19 @@ async function main(): Promise<void> {
   // Weather and festival paper: tissue rain, mist sails and the Tihar light strings on the old cores.
   const weatherPaper = new WeatherPaper(scene, look.materials, look.paper, camera);
   const strings = new TiharStrings(scene, look.paper);
-  props.hooks = { add: (t) => strings.addTile(t), remove: (id) => strings.removeTile(id) };
+  // The printed words: shop boards, bus stops and place tags as paper, road names on the HUD. They follow the tiles in and out.
+  const signage = new Signage(scene, look.paper, camera);
+  const roadNames = new RoadNames(document.body);
+  roadNames.visible = config.signs;
+  props.hooks = {
+    add: (t) => {
+      strings.addTile(t);
+      if (!config.signs) return;
+      signage.addTile({ id: t.id, height: t.height, shops: t.shops, stops: t.stops, labels: t.labels, stepOffset: (x, z) => t.page.stepOffset(x, z) });
+      roadNames.addTile(t);
+    },
+    remove: (id) => { strings.removeTile(id); signage.removeTile(id); roadNames.removeTile(id); },
+  };
   const streetLights = new StreetLights(scene, () => props.lamps());
   const streamer = new TileStreamer(scene, physics, props, loader, look.buildings);
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics });
@@ -440,6 +454,7 @@ async function main(): Promise<void> {
     look.follow(follow.yaw, follow.look);
     props.shade.tint = look.post.o.shadowTint; props.shade.light.copy(PAGE_LIGHT.value); // the pools under poles and lamps: the world's shadow colour, away from the key
     props.update(frameDt, focus);
+    signage.update(frameDt, held ? held.at : focus);
     life.update(frameDt, held ? held.at : focus, Math.min(1, look.lamp), focus);
     if (!propsWarm) propsWarm = props.prewarm(3);
     streetLights.update(frameDt, focus, look.lamp);
@@ -512,6 +527,7 @@ async function main(): Promise<void> {
     PAGE_TIME.value = simTime; // the river's drift runs on the simulated clock
     if (held) lensFocus.copy(held.at); else lensFocus.copy(follow.look).setY(follow.look.y + 0.6);
     look.render(simTime, lensFocus);
+    roadNames.update(camera, lensFocus, innerWidth, innerHeight);
   };
 
   // ---- the capture hook (window.__papercraft): restart(); step(T) on a fixed clock -------------------------------
@@ -526,6 +542,8 @@ async function main(): Promise<void> {
     clock.setTime(startTime);
     input.steer = null;
     props.restart(player.position);
+    signage.settle(player.position); // the capture frames wait for the print, not for the build budget
+    signage.restart(player.position);
     life.restart(player.position);
     look.materials.sweep(scene);
     // every building lies flat again and the rise starts over from the clock's zero, nearest the start first
@@ -582,6 +600,7 @@ async function main(): Promise<void> {
       const h = y ?? (groundY(x, z) + 1.5);
       held = { at: new THREE.Vector3(x, h, z), dist };
       follow.snap();
+      if (config.signs) signage.settle(held.at, dist > 90); // a high frame waits for the tags' print
       tick(1 / 60, 0);
     },
     get heroPos() { return player.position; },
@@ -594,6 +613,8 @@ async function main(): Promise<void> {
     look_: look, scene, camera, post: look.post, clock,
     /** Page build stats of every loaded tile: mask ms, build ms, hill layers, road triangles, mask px. */
     pageStats: () => Object.fromEntries(loader.pageStats),
+    /** The printed words: boards, stops, tags (counts, atlas bytes, draw calls, CPU ms per frame) and the road names on the HUD now. */
+    signage: () => ({ ...signage.stats(), roadNames: roadNames.shown(), roadNameMs: Math.round(roadNames.msAvg * 1000) / 1000, roads: roadNames.roadCount }),
   };
   window.__papercraft = hook;
 
