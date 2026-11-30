@@ -37,6 +37,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Interface type
+
+The HUD and menus use system font stacks only (`docs/paper-spec.md`, Interface motion): Georgia for Latin and
+Noto Sans Devanagari, Kohinoor Devanagari, Devanagari Sangam MN, Nirmala UI, Mukta or Lohit Devanagari for Devanagari,
+whichever the player's system has. No font file ships with the game, so nothing is listed here.
+
 ## Building footprints
 
 The footprints of the valley's buildings come from three sets, merged by `bun run pipeline ingest` (rules in `docs/contracts.md` sections 8 and 10). Raw downloads stay out of the repository (`data/raw/`, with sha256 values in `buildings-manifest.json`); what ships is the derived geometry in the tile files.
@@ -73,9 +79,9 @@ All sounds are released under the Creative Commons CC0 1.0 Universal public doma
 | `horn.mp3` | Car horn, double honk | https://freesound.org/people/DeVern/sounds/349922/ ("Car Horn Honk.wav") | DeVern | CC0 1.0 | 1.42–3.10 s excerpt, short fades, loudness normalised, mono |
 | `temple-bell.mp3` | Temple bell at the Pashupatinath old-age home, Kathmandu | https://freesound.org/people/pashupati_007/sounds/199901/ ("bell_rings.mp3") | pashupati_007 | CC0 1.0 | single strike from 11.0 s, 7 s with 2 s fade-out, loudness normalised |
 
-## Vehicle models
+## Vehicles
 
-No third-party models. `apps/game/public/models/vehicles/*.glb` (tempo, taxi, motorbike, micro, bus, truck) are original work, built by the Blender Python scripts in `tools/vehicles/` and released under the same licence as this repository. Shapes follow the vehicles seen on Kathmandu roads (Safa tempo, Maruti-style taxi, commuter motorbike, microbus, Sajha-style bus, Tata-style lorry); they carry no brand names, logos or text. Documented in `docs/vehicles.md`.
+No third-party models. The six vehicle types are paper constructions in `apps/game/src/vehicles/`, drawn with the vendored kit and documented in `docs/vehicles.md`; they carry no brand names, logos or text.
 
 ## Facade textures
 
@@ -108,11 +114,6 @@ Surface photographs from Poly Haven, released under the Creative Commons CC0 1.0
 | `road-dirt.jpg` | unpaved roads, paths outside the `*-core` zones | https://polyhaven.com/a/dirt_floor | eye-candy.xyz | CC0 1.0 |
 | `road-cobble.jpg` | paths in the `*-core` zones | https://polyhaven.com/a/cobblestone_floor_01 | Rob Tuytel | CC0 1.0 |
 
-## Characters (`apps/game/public/models/characters/*.glb`)
+## Characters
 
-Bodies and animation clips come from two Quaternius packs released under the Creative Commons CC0 1.0 Universal public domain dedication (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; the author is listed here anyway. Both packs share one 65-bone humanoid skeleton, so the clips bind to the bodies by bone name. Everything else (clothes, skin tones, topi, skirts and tunics) is original work built by `tools/characters/build.py` (`sh tools/characters/fetch.sh <dir>` downloads the two packs; see `tools/characters/README.md`), covered by the repository's MIT licence.
-
-| Asset | Source | Author | Licence | Changes |
-|---|---|---|---|---|
-| Base bodies (`Superhero_Male`, `Superhero_Female`) and the `Hair_Buzzed`, `Hair_SimpleParted`, `Hair_Beard`, `Hair_Long`, `Hair_Buns` meshes used by `player`, `ped_0`..`ped_3` | https://quaternius.itch.io/universal-base-characters (Universal Base Characters, Standard) | Quaternius | CC0 1.0 | slimmed torso, arms and legs; pedestrian bodies decimated to about 5.6k triangles; colour texture re-baked per variant at 1024² with new skin tone and clothes (the pack texture is only the source of the skin detail); normal and roughness maps dropped; hair recoloured and skinned to the head bone; scaled to 0.93 |
-| Animation clips `Idle_Loop`, `Walk_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`, `Jump_Start`, `Jump_Loop`, `Jump_Land`, `Sitting_Enter`, `Driving_Loop`, `Sitting_Idle_Loop` | https://quaternius.com/packs/universalanimationlibrary.html (Universal Animation Library, Standard; also https://opengameart.org/content/universal-animation-library) | Quaternius | CC0 1.0 | renamed to `idle`, `walk`, `run`, `sprint`, `jump_start`, `jump_loop`, `jump_land`, `enter`, `drive`, `sit`; resampled by the glTF exporter; the pedestrian models carry `idle` and `walk` only |
+No third-party models. The hero, the pedestrians and the drivers are paper puppets drawn in code (`apps/game/src/paper/figures.ts`, `puppet.ts`) with the vendored kit; they carry no brand names, logos or text.

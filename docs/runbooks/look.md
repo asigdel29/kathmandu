@@ -23,7 +23,7 @@ uv run --with playwright python -m playwright install chromium
 | `step(sec, fps = 60)` | stops the live loop and advances the game on the fixed clock, then renders |
 | `resume()` | back to the live loop |
 | `cards()` | standing pieces whose origin is in frame (meshes and prop instances) |
-| `clips()` | the hero's card pairs that cut into each other (empty until the hero is a paper model) |
+| `clips()` | the hero's card pairs that cut into each other: idle, two stride cycles, the jump and seated (empty is the rule) |
 | `walkPath(points)` | walks the hero through waypoints on the fixed clock (`walk=` shots) |
 | `look(x, z, dist?, y?)` | holds the camera on a point until `restart()` |
 
@@ -82,3 +82,70 @@ frame at 100 % and at a 3x crop against the spec's BANNED line (`docs/contracts.
 - Lens defaults (`LENS_DAY`): focus band, blur, edge line, contact occlusion, grade, haze.
 - Camera: `apps/game/src/camera/FollowCamera.ts` (FOV, pitch range, distance, spring lag).
 - Material check: `?test` (`apps/game/src/paper/testCard.ts`) under the day light; fix the material there first.
+
+## Buildings (printed facades and the rise)
+
+`apps/game/src/paper/buildings/`. Each tile's `buildings.glb` is two merged meshes (walls, roofs). At load the buildings
+are recovered by welding vertices and taking connected components (`groups.ts`), and every vertex gets two attributes
+(`bake.ts`): `_bld` = print variant, eave height, rise start, fold start; `_bhg` = base height, seed. The materials
+(`material.ts`) read them: the facade picks its storeys from the building's height (the ground floor band once, the
+storey band repeated, the parapet band under the roof), the roof picks poured slab, corrugated tin or kraft tile.
+
+- Prints (`prints.ts`): 9 styles x 5 variants of facade (8 x 8 m cell, 36 px per metre) and 3 kinds x 5 variants of
+  roof, painted on first use, cached in two texture arrays (`atlas.ts`) so a tile still draws with two meshes. The
+  facade's alpha carries the pane mask; at night 42 % of the panes (chosen per building, column and storey) light up.
+- The rise (`rise.ts`): the kit's flap spring baked into a curve, read in the vertex shader. Each wall quad hinges on its
+  own base edge and falls inward, outer face up; the roof lid closes straight down last. Nearest the hero first, 0.07 s
+  apart; fold is the reverse. The streamer arms a tile when it is added and folds it when it is unloaded; far-ring
+  tiles (lod 1) get plain card and do not rise.
+- Frames: `time=0.12` and `time=0.2` shots show a tile mid-rise (the spring is at its first peak by 0.3 s, so the
+  `midrise` shot at 0.8 s shows only the quiver); `restart()` re-arms every tile on the rise clock's zero.
+- Tests: `prints.test.ts` (value steps, accent colour and pane mask per style and variant), `rise.test.ts` (curve,
+  nearest-first order on a synthetic tile, grouping, the pose of a folding wall).
+
+## The printed valley page
+
+The ground, roads, river and hills are one printed page per tile (`apps/game/src/paper/page/`), not meshes of their own.
+
+- **What is drawn where.** `tilePage.ts` builds the page mesh from the tile's heightfield and draws two small mask canvases
+  from the loaded model files (`roads.glb` ribbons, `water.glb`, the roofs of `buildings.glb`) and from `nav.json`
+  (zebra bars, centre line). Mask 1 (2048 px at full detail, 1024 in the next ring): R asphalt, G footpaths and tracks,
+  B markings. Mask 2 (1024 px, 2048 where there is water): R river, G building roofs (their blur tells lots from
+  courtyards). `pageMaterial.ts` prints everything else in the fragment shader from the land-cover weight textures
+  (`cover.ts`, one texel per terrain vertex) and world-space noise, so tile prints meet without a seam. The road, river and
+  marking meshes are not added to the scene; `nav.json` and the physics heightfield are unchanged.
+- **Contour hills.** `contour.ts` builds the stepped relief where the terrain is at least 8 m above the lowest ground within
+  75 m (neighbour tiles' heights are fetched for the halo, so hill outlines continue across tile borders): a card layer
+  every 8 m on global multiples of 8 m, each a value step lighter, walls in card colour, the page under the hill lowered.
+  The smooth heightfield stays the truth for physics; the player is drawn on the nearest step top
+  (`Character.footLift`, `TileStreamer.stepOffsetAt`, at most 4 m).
+- **Checking it.** `window.__papercraft.pageStats()` lists, per loaded tile, the mask draw time, the build time, the hill's
+  card count, the road triangle count and the mask size. Tests: `page/cover.test.ts` (shared tile edges agree within 1/255),
+  `page/contour.test.ts` (a 40 m hill is 5 layers; steps agree across a tile border), `page/geometry.test.ts`.
+- **Spawn points for page frames.** Open farmland: `tile=x31_y15&x=7296&z=648` (x30_y12 itself has no farmland cover in the
+  data). Bagmati bank: `tile=x16_y16&x=-4900&z=300`. Swayambhu steps: `tile=x12_y18&x=-7823&z=-1597&t=16:45`.
+
+## Interface frames (the paper UI)
+
+`?capture` hides every overlay, so the world frames above show the lens only. The interface is captured from the same
+page without that flag, on the same fixed clock:
+
+```js
+const P = window.__papercraft; P.restart(); P.step(3.2);          // the world, risen
+document.querySelector('.card[data-open=true] .btn.primary').click(); // dismiss the first-load controls card
+```
+
+URL parameters the UI reads: `?slowmo=N` multiplies every card transition by N (a 5x slow-motion review capture is
+`?slowmo=5`), `?debug` shows the plain-text status line (tile, position, fps, traffic), `?reset=1` clears the save,
+including the "controls card seen" flag, so the first-load card shows again.
+
+Deterministic transition frames: a card moves by CSS transition, so freeze it where you want it:
+
+```js
+document.querySelector('.hud-tr .btn.icon').click(); P.step(0.05);     // a pointer press: the pause card tilts in
+await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 30; });   // 30 ms into its 180 ms
+```
+
+A key press (P, M, J, N, Esc) leaves `document.getAnimations()` empty: repeated actions do not animate. The motion
+contract is `docs/paper-spec.md`, Interface motion; `apps/game/src/ui/motion.test.ts` holds the stylesheet to it.
