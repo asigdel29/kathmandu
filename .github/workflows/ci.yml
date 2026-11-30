@@ -98,3 +98,55 @@ jobs:
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "no Cloudflare token: skipping shot publish"; exit 0; fi
           bun run pipeline pr-comment ${{ github.event.pull_request.number }}
+  look:
+    name: ci / look
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: { contents: read, pull-requests: write }
+    env:
+      # The world bucket is public; empty falls back to the URL recorded in docs/contracts.md section 10.
+      WORLD_BASE_URL: ${{ vars.WORLD_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: changed
+        # Always reports a result so the check can be required: the steps below run only when the game, the gate
+        # or this workflow changed.
+        run: |
+          BASE=${{ github.event.pull_request.base.sha || github.event.before }}
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then echo "run=true" >> $GITHUB_OUTPUT; exit 0; fi
+          if git diff --name-only $BASE ${{ github.sha }} | grep -qE '^(apps/game/|tools/look/|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "run=true" >> $GITHUB_OUTPUT; else echo "run=false" >> $GITHUB_OUTPUT; echo "no game, paper or look-gate change: nothing to capture"; fi
+      - if: steps.changed.outputs.run == 'true'
+        uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.4 }
+      - if: steps.changed.outputs.run == 'true'
+        run: bun install --frozen-lockfile
+      - if: steps.changed.outputs.run == 'true'
+        uses: astral-sh/setup-uv@v6
+        with: { enable-cache: true }
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: look-chromium-${{ runner.os }}-${{ hashFiles('tools/look/pins.json') }}
+      - if: steps.changed.outputs.run == 'true'
+        run: bun run look -- --setup
+      - id: gate
+        if: steps.changed.outputs.run == 'true'
+        run: bun run look
+      - name: report
+        if: always() && steps.changed.outputs.run == 'true' && hashFiles('frames/summary.md') != ''
+        run: cat frames/summary.md >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.changed.outputs.run == 'true'
+        with:
+          name: look-frames-${{ github.run_id }}
+          path: frames/
+          if-no-files-found: warn
+      - name: comment the report on the pull request
+        # Needs no secret: the job's own token. A fork's read-only token only skips this step.
+        if: always() && github.event_name == 'pull_request' && steps.changed.outputs.run == 'true' && hashFiles('frames/summary.md') != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/look/comment.sh ${{ github.event.pull_request.number }} frames/summary.md "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

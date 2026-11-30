@@ -78,7 +78,7 @@ async function main(): Promise<void> {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(DIORAMA_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
-  const look = new PaperLook(scene, camera, { diagKey: config.diagKey });
+  const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
   const renderer = look.renderer;
   document.body.appendChild(renderer.domElement);
   addEventListener('resize', () => look.setSize(innerWidth, innerHeight));

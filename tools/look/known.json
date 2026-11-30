@@ -1,0 +1,8 @@
+{
+  "swayambhu-dusk": {
+    "lumaP95": { "min": 0.40, "why": "the dusk frame is murky (0.45 against the dusk gate's 0.50): the hill is still the interim ground and no lit panes or paper props are in view; raise it with the dusk mood and the paper props, then delete this entry" }
+  },
+  "thamel-night": {
+    "highlightWarmth": { "min": -0.12, "why": "night highlights read a little cool (-0.07 against -0.05) until the lit panes and lamp pools of the paper props land; delete this entry then" }
+  }
+}

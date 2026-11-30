@@ -19,7 +19,7 @@ export async function runTestCard(config: Config): Promise<void> {
   const T0 = performance.now();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(DIORAMA_FOV_DEG, innerWidth / innerHeight, NEAR_M, FAR_M);
-  const look = new PaperLook(scene, camera, { diagKey: config.diagKey });
+  const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
   document.body.appendChild(look.renderer.domElement);
   addEventListener('resize', () => look.setSize(innerWidth, innerHeight));
   const { hinges, focus } = buildTestCard(scene, look.paper);

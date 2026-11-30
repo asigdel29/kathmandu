@@ -64,6 +64,9 @@ node nearest the tile centre.
 
 ## Measuring
 
+`bun run look` runs all of this for the spec's QA frames (and is the `ci / look` job); the review procedure is in
+`docs/runbooks/dot-review.md`. By hand, one frame:
+
 ```sh
 uv run --with numpy --with pillow python $PAPER_KIT/scripts/measure.py apps/game/frames/overview.png --profile storybook
 ```
