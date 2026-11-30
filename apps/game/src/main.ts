@@ -15,6 +15,10 @@ import { MISSIONS } from './missions/catalog.ts';
 import { resolveDebugMission } from './missions/debug.ts';
 import { Markers } from './missions/Markers.ts';
 import { MissionSystem } from './missions/MissionSystem.ts';
+import { DriveUi } from './activities/Drive.ts';
+import { rushHour } from './activities/rush.ts';
+import { nearestRoadSpot } from './activities/roadSpot.ts';
+import { ACTIVITIES } from './activities/types.ts';
 import { Physics } from './physics/Physics.ts';
 import { Character, seatKind, seatOffset } from './player/Character.ts';
 import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
@@ -39,6 +43,8 @@ import { Pedestrians, type PedCar } from './people/Pedestrians.ts';
 import { SkyCard } from './ui/SkyCard.ts';
 import { WeatherPaper } from './paper/weatherPaper.ts';
 import { TiharStrings } from './paper/tiharStrings.ts';
+import { Signage } from './paper/signage/Signage.ts';
+import { RoadNames } from './ui/RoadNames.ts';
 import { WeatherPoller } from './weather/poller.ts';
 import { WeatherSystem } from './weather/system.ts';
 import { isTihar } from './weather/tihar.ts';
@@ -51,6 +57,8 @@ interface KtmDebug {
   /** The accepted mission (null when none): status and current step index (steps.length once done). */
   mission: { id: string; status: string; step: number; markers: number } | null;
    mapOpen: boolean; waypoint: XZ | null;
+  /** The running Drive activity's kind (none when there is none). */
+  activity?: string;
   /** Live aircraft: the feed, the planes in range and the tags on screen. */
   air?: AirDebug;
 }
@@ -121,7 +129,19 @@ async function main(): Promise<void> {
   // Weather and festival paper: tissue rain, mist sails and the Tihar light strings on the old cores.
   const weatherPaper = new WeatherPaper(scene, look.materials, look.paper, camera);
   const strings = new TiharStrings(scene, look.paper);
-  props.hooks = { add: (t) => strings.addTile(t), remove: (id) => strings.removeTile(id) };
+  // The printed words: shop boards, bus stops and place tags as paper, road names on the HUD. They follow the tiles in and out.
+  const signage = new Signage(scene, look.paper, camera);
+  const roadNames = new RoadNames(document.body);
+  roadNames.visible = config.signs;
+  props.hooks = {
+    add: (t) => {
+      strings.addTile(t);
+      if (!config.signs) return;
+      signage.addTile({ id: t.id, height: t.height, shops: t.shops, stops: t.stops, labels: t.labels, stepOffset: (x, z) => t.page.stepOffset(x, z) });
+      roadNames.addTile(t);
+    },
+    remove: (id) => { strings.removeTile(id); signage.removeTile(id); roadNames.removeTile(id); },
+  };
   const streetLights = new StreetLights(scene, () => props.lamps());
   const streamer = new TileStreamer(scene, physics, props, loader, look.buildings);
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics });
@@ -187,7 +207,7 @@ async function main(): Promise<void> {
   // Minimap and full map.
   const waypoint = new Waypoint();
   const minimap = new Minimap(document.body);
-  const mapScreen = new MapScreen(document.body, manifest, heroesJson, (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); });
+  const mapScreen = new MapScreen(document.body, manifest, heroesJson, (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); }, (p) => { drive.driveHere(p); });
 
   await streamer.update(start, true);
   props.restart(start); // the first tiles pop up around the start, nearest first
@@ -244,7 +264,7 @@ async function main(): Promise<void> {
   const navTiles = () => [...streamer.loaded().values()].filter((t) => t.lod === 0);
   graph.sync(navTiles());
   const traffic = config.traffic
-    ? new Traffic(scene, physics, graph, tunings.vehicles, { paper: look.paper, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } })
+    ? new Traffic(scene, physics, graph, tunings.vehicles, { ...rushHour(() => clock.time), paper: look.paper, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } })
     : undefined;
   traffic?.update(0, start);
 
@@ -300,6 +320,42 @@ async function main(): Promise<void> {
     enter(v);
   }
 
+  // The Drive interface: the mode bar, the picker, the activity HUD, the paper people, the activities themselves.
+  const activityMarkers = new Markers(scene);
+  let activityMarkerKey = '';
+  const drive = new DriveUi({
+    parent: document.getElementById('paper-ui')!, scene, paper: look.paper, graph, groundY: terrainY, seed: 1,
+    tiles: () => navTiles(),
+    host: {
+      async startDriving(type, at) {
+        // A pin on the map can be far from the streamed tiles: load them first, then find the road.
+        const to = at ?? { x: focusPoint().x, z: focusPoint().z };
+        if (at) { await streamer.update(new THREE.Vector3(at.x, 0, at.z), true); graph.sync(navTiles()); }
+        const spot = nearestRoadSpot(graph, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
+        // Already in this vehicle and no new start: carry on from where the car stands.
+        if (driving && driving.type === type && !at) return { x: driving.group.position.x, z: driving.group.position.z };
+        if (driving) {
+          // The vehicle being left is put away, not parked where the new one starts (they would overlap).
+          const old = driving;
+          exit(old);
+          old.dispose();
+          vehicles.splice(vehicles.indexOf(old), 1);
+          if (old === startCar) startCar = null;
+        }
+        const v = new Vehicle(scene, physics, type, tunings.vehicles[type], new THREE.Vector3(spot.x, groundY(spot.x, spot.z), spot.z), spot.yaw, look.paper);
+        vehicles.push(v);
+        v.controls({ throttle: 0, steer: 0, handbrake: false }, STEP);
+        physics.step(STEP);
+        player.teleport(spot.x, groundY(spot.x, spot.z) + CAPSULE_LIFT_M, spot.z);
+        v.syncVisual(STEP);
+        enter(v);
+        follow.snap();
+        return { x: spot.x, z: spot.z };
+      },
+      walk() { if (driving) exit(driving); },
+      releasePointer() { input.releasePointer(); },
+    },
+  });
   const zero = { throttle: 0, steer: 0, handbrake: false };
   for (const v of vehicles) v.controls(zero, STEP);
   physics.step(STEP); // registers the new colliders with scene queries
@@ -317,7 +373,7 @@ async function main(): Promise<void> {
   const startTime = clock.time;
   const focusPoint = () => (driving ? driving.group.position : player.position);
   const lensFocus = new THREE.Vector3();
-  window.__ktm = { life, follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air };
+  window.__ktm = { life, follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air, drive };
   look.follow(follow.yaw, follow.look);
   streetLights.update(1, start, look.lamp); // lamps placed before the first render, so the lit programs compile in the warm-up
   look.materials.sweep(scene);
@@ -332,6 +388,13 @@ async function main(): Promise<void> {
     if (i >= 2 && took < WARM_FRAME_MS) break;
   }
   if (debugMission.mission) missions.accept(debugMission.mission.id);
+  // `?activity=`: start it at ready, in `?vehicle=` or the vehicle the activity prefers.
+  const startActivity = async () => {
+    if (!config.activity) return;
+    const info = ACTIVITIES.find((a) => a.id === config.activity)!;
+    await drive.startActivity({ vehicle: driving?.type ?? config.vehicle ?? info.preferred ?? 'taxi', activity: info.id });
+  };
+  await startActivity();
   await air.ready.catch((e: unknown) => console.warn('[air] fixture:', e));
   window.__ktmReady = true;
 
@@ -440,6 +503,7 @@ async function main(): Promise<void> {
     look.follow(follow.yaw, follow.look);
     props.shade.tint = look.post.o.shadowTint; props.shade.light.copy(PAGE_LIGHT.value); // the pools under poles and lamps: the world's shadow colour, away from the key
     props.update(frameDt, focus);
+    signage.update(frameDt, held ? held.at : focus);
     life.update(frameDt, held ? held.at : focus, Math.min(1, look.lamp), focus);
     if (!propsWarm) propsWarm = props.prewarm(3);
     streetLights.update(frameDt, focus, look.lamp);
@@ -481,9 +545,9 @@ async function main(): Promise<void> {
     minimapAcc += frameDt;
     if (minimapAcc >= MINIMAP_INTERVAL_S) {
       minimapAcc = 0;
-      minimap.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: missionMarkers, waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
+      minimap.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: [...missionMarkers, ...drive.markers()], waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
     }
-    if (mapScreen.isOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: missionMarkers, waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
+    if (mapScreen.isOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: [...missionMarkers, ...drive.markers()], waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
     debug.mapOpen = mapScreen.isOpen;
     document.body.classList.toggle('map-open', mapScreen.isOpen);
     debug.waypoint = waypoint.target ?? null;
@@ -496,6 +560,15 @@ async function main(): Promise<void> {
     }
     missions.tick({ dt: steps * STEP, x: focus.x, z: focus.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed, timeOfDay: clock.time });
     markers.update(dt, groundY);
+    // Drive activities: G and 1 / 2 are read here; the vehicle's state goes in, the HUD, toasts and paper people come out.
+    const pick = input.digitPressed();
+    drive.update(frameDt, car ? { dt: steps * STEP, x: car.group.position.x, z: car.group.position.z, speed: Math.abs(car.speedMs), yaw: car.yaw, timeOfDay: clock.time } : null,
+      { picker: input.drivePickerPressed, choice: !missions.listOpen && (pick === 1 || pick === 2) ? pick : undefined });
+    const pins = drive.markers();
+    const pinKey = JSON.stringify(pins);
+    if (pinKey !== activityMarkerKey) { activityMarkerKey = pinKey; activityMarkers.set(pins); }
+    activityMarkers.update(dt, groundY);
+    debug.activity = drive.system.view().kind;
     const m = missions.active;
     const placeNow = placeIndex.resolve(focus.x, focus.z, zone);
     hud.setPlace(placeNow);
@@ -512,6 +585,7 @@ async function main(): Promise<void> {
     PAGE_TIME.value = simTime; // the river's drift runs on the simulated clock
     if (held) lensFocus.copy(held.at); else lensFocus.copy(follow.look).setY(follow.look.y + 0.6);
     look.render(simTime, lensFocus);
+    roadNames.update(camera, lensFocus, innerWidth, innerHeight);
   };
 
   // ---- the capture hook (window.__papercraft): restart(); step(T) on a fixed clock -------------------------------
@@ -526,6 +600,8 @@ async function main(): Promise<void> {
     clock.setTime(startTime);
     input.steer = null;
     props.restart(player.position);
+    signage.settle(player.position); // the capture frames wait for the print, not for the build budget
+    signage.restart(player.position);
     life.restart(player.position);
     look.materials.sweep(scene);
     // every building lies flat again and the rise starts over from the clock's zero, nearest the start first
@@ -537,6 +613,9 @@ async function main(): Promise<void> {
     audio.restart({ x: startPos.x, z: startPos.z, yaw: startHeading });
     streamer.rearm(startPos);
     if (reseat && startCar) enter(startCar);
+    // the activity starts over with the world: people, fares and heat as at the start
+    drive.system.stop();
+    if (config.activity && driving) drive.system.start(config.activity, { x: driving.group.position.x, z: driving.group.position.z });
   };
   const stepFixed = (sec: number, fps = 60) => {
     auto = false; audio.record = true;
@@ -582,6 +661,7 @@ async function main(): Promise<void> {
       const h = y ?? (groundY(x, z) + 1.5);
       held = { at: new THREE.Vector3(x, h, z), dist };
       follow.snap();
+      if (config.signs) signage.settle(held.at, dist > 90); // a high frame waits for the tags' print
       tick(1 / 60, 0);
     },
     get heroPos() { return player.position; },
@@ -594,6 +674,8 @@ async function main(): Promise<void> {
     look_: look, scene, camera, post: look.post, clock,
     /** Page build stats of every loaded tile: mask ms, build ms, hill layers, road triangles, mask px. */
     pageStats: () => Object.fromEntries(loader.pageStats),
+    /** The printed words: boards, stops, tags (counts, atlas bytes, draw calls, CPU ms per frame) and the road names on the HUD now. */
+    signage: () => ({ ...signage.stats(), roadNames: roadNames.shown(), roadNameMs: Math.round(roadNames.msAvg * 1000) / 1000, roads: roadNames.roadCount }),
   };
   window.__papercraft = hook;
 

@@ -55,6 +55,17 @@ The footprints of the valley's buildings come from three sets, merged by `bun ru
 
 About card text (rendered by the paper UI): "Buildings: © OpenStreetMap contributors (ODbL), Overture Maps Foundation (ODbL and CDLA-Permissive-2.0), Google Open Buildings v3 (CC BY 4.0)."
 
+## Shop boards, bus stops, place tags and road names (`packages/pipeline/src/signage/`, `apps/game/src/paper/signage/`, `apps/game/src/ui/RoadNames.ts`)
+
+| Source | Link | Attribution | Licence | Used as |
+|---|---|---|---|---|
+| OpenStreetMap | https://www.openstreetmap.org/copyright | OpenStreetMap contributors | ODbL 1.0 | `name`, `name:ne` and `name:en` of `shop=*`, `craft=*`, `amenity=cafe\|restaurant\|pharmacy\|bank` features (shop boards); `highway=bus_stop`, `public_transport=platform` and `route=bus` relations with their `ref` (stop discs); `place=*` nodes (place tags); named `highway=trunk\|primary\|secondary` ways (road names on the HUD) |
+
+Only the names and route numbers are taken, as text, and printed as paper pieces; no logos, no map imagery. The cut files are
+derived data (`data/signage/<id>.json`, `shops.json`, `stops.json`, `labels.json` per tile) and stay under the ODbL: the
+About card's line above covers them. The letters are set in the player's system fonts (Georgia for Latin, the
+Devanagari stack of the interface for Devanagari) onto canvases at run time; no font file ships.
+
 ## Props and street life (`apps/game/src/paper/props/`, `apps/game/src/paper/life.ts`)
 
 Every prop (trees, streetlights, poles, awnings, shrines, carts, bikes and the rest), the pieces that stand with them
@@ -113,6 +124,12 @@ Surface photographs from Poly Haven, released under the Creative Commons CC0 1.0
 ## Characters
 
 No third-party models. The hero, the pedestrians and the drivers are paper puppets drawn in code (`apps/game/src/paper/figures.ts`, `puppet.ts`) with the vendored kit; they carry no brand names, logos or text.
+
+## Transit and places
+
+Bus routes, bus stops and named places (restaurants, momo shops, neighbourhoods, landmarks) come from OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License 1.0 (https://www.openstreetmap.org/copyright). `bun run pipeline transit` keeps the `type=route` relations with `route=bus` or `route=trolleybus` and their member ways and stop nodes, the `highway=bus_stop` and `public_transport` nodes, and the named features listed in `docs/contracts.md` section 14; each place keeps its OpenStreetMap id, its name in Latin script and in Devanagari where mapped, a kind and its position. Routes are re-ordered and cut per tile; stops and places are not otherwise changed. The data ships as the per-tile `transit.json` and `places.json` and stays under the ODbL.
+
+The activities are an original design (taxi meter and haggling, momo delivery, bus route, ride share); the fare tariff in `apps/game/src/activities/taxi.json` is a toy in the shape of the Kathmandu meter, with its sources named in the file.
 
 ## Weather, air quality and the sun
 
