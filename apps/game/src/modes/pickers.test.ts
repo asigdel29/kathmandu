@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { launchXZ, SAIL_LAUNCHES } from './launches.ts';
-import { PickerState, driveRows, flyRows, pickerRows, sailRows } from './pickers.ts';
+import { PickerState, flyRows, pickerRows, sailRows } from './pickers.ts';
 
 const taudaha = launchXZ(SAIL_LAUNCHES.find((l) => l.id === 'taudaha')!);
 
 describe('picker rows', () => {
-  it('lists every vehicle in Drive, each choosing its own type', () => {
-    const rows = driveRows();
-    expect(rows.length).toBe(14);
-    for (const r of rows) expect(r.action).toEqual({ kind: 'drive', type: r.id });
-  });
 
   it('lists the boat launches nearest first, each carrying the chosen boat and its distance', () => {
     const rows = sailRows(taudaha, 'pedal');
@@ -30,7 +25,6 @@ describe('picker rows', () => {
   });
 
   it('dispatches by mode', () => {
-    expect(pickerRows('drive', { x: 0, z: 0 }).length).toBe(14);
     expect(pickerRows('sail', { x: 0, z: 0 }, 'dunga')[0]!.action.kind).toBe('sail');
     expect(pickerRows('fly', { x: 0, z: 0 })[0]!.action.kind).toBe('fly');
   });
@@ -39,7 +33,7 @@ describe('picker rows', () => {
 describe('PickerState', () => {
   it('opens one picker at a time; the same mode again closes it and another swaps', () => {
     const s = new PickerState();
-    expect(s.toggle('drive', 'key')).toEqual({ open: 'drive', via: 'key', changed: true });
+    expect(s.toggle('fly', 'key')).toEqual({ open: 'fly', via: 'key', changed: true });
     expect(s.toggle('sail', 'pointer').open).toBe('sail');
     expect(s.toggle('sail', 'pointer').open).toBeNull();
     expect(s.open).toBeNull();

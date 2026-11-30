@@ -1,0 +1,18 @@
+{
+  "_source": [
+    "https://www.dotm.gov.np/pages/find-rental-rates/",
+    "https://english.ratopati.com/story/58471/new-taxi-fare-rates-remain-unchanged-flag-down-reaches-rs-58"
+  ],
+  "_note": "The game's toy tariff, in the historic shape of the Kathmandu meter: a flag fall of NPR 14, then NPR 7.20 for every started 200 m, plus a waiting rate. The sources above publish the fares in force (the gazetted flag fall is now far higher than 14); the waiting rate, the night window, the haggling numbers and the radii are this game's own choices.",
+  "currency": "NPR",
+  "flagFall": 14,
+  "stepM": 200,
+  "perStep": 7.2,
+  "waitingPerMin": 1.5,
+  "waitingBelowKmh": 6,
+  "night": { "fromH": 21, "toH": 5, "surchargePct": 50 },
+  "haggle": { "fixedMultiplier": 1.5, "detourFactor": 1.3, "refuseChance": 0.4 },
+  "passengerRadiusM": 300,
+  "pickupRadiusM": 8,
+  "dropoffRadiusM": 20
+}

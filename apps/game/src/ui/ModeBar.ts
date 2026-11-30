@@ -1,138 +1,93 @@
-import { BOAT_CHOICES, MODE_KEYS, type Mode } from '../modes/modes.ts';
-import { MODE_LABELS, PickerState, pickerRows, type Action, type PickerMode, type XZ } from '../modes/pickers.ts';
-import { Card, h, pressable } from './Cards.ts';
-import type { Trigger } from './motion.ts';
+import { MODES, type Mode } from '../activities/types.ts';
+import { h } from './Cards.ts';
+import { TooltipTiming } from './timing.ts';
 
-export interface ModeBarHandlers {
-  /** A row was chosen (or Walk pressed). */
-  onAction(action: Action): void;
-  /** Where the player is, for the distances the rows print. */
-  position(): XZ;
+export interface ModeBarOptions {
+  /** Walk was pressed (an instant switch). */
+  onWalk(): void;
+  /** Drive was pressed: open the picker. */
+  onDrive(): void;
+  /** Sail was pressed: open the boat picker. */
+  onSail(): void;
+  /** Fly was pressed: open the flight picker. */
+  onFly(): void;
 }
 
-const NOTICE_S = 3.2;
+const TIPS: Record<Mode, string> = {
+  walk: 'Get out and walk',
+  drive: 'Pick a vehicle and an activity (G)',
+  sail: 'Row a dunga or pedal a swan boat (B)',
+  fly: 'Be a pigeon or fly a paraglider (V)',
+};
 
 /**
- * The mode bar: Walk, Drive, Sail, Fly as four paper tags along the bottom edge. Drive, Sail and Fly each open a small
- * picker above their tag. Switching mode is instant (nothing animates what repeats); a picker opened with its key
- * (V, B, G) is instant too, one opened with the pointer tilts on its hinge from its tag (docs/paper-spec.md, Interface
- * motion). The picker is a `Card`, so it is interruptible, scales from 0.95 and honours reduced motion.
+ * Walk / Drive / Sail / Fly, the primary control, as a paper tag of four tabs (docs/paper-spec.md, Interface motion).
+ * Switching modes never animates (it is repeated all day); a pressed tab gives under the finger (scale .97, the shared
+ * `.btn`). Drive, Sail and Fly each open a picker under their tab. The first tooltip waits, the next ones open at once.
  */
 export class ModeBar {
-  private readonly state = new PickerState();
-  private readonly cards = new Map<PickerMode, { card: Card; body: HTMLElement; slot: HTMLElement }>();
-  private readonly buttons = new Map<Mode, HTMLButtonElement>();
-  private readonly notice: { card: Card; text: HTMLElement; left: number };
+  readonly root: HTMLElement;
+  private buttons = new Map<Mode, HTMLButtonElement>();
+  private tip = h('div', { class: 'mode-tip', role: 'tooltip', 'data-open': 'false' });
+  private timing = new TooltipTiming();
+  private timer: ReturnType<typeof setTimeout> | undefined;
   private mode: Mode = 'walk';
-  private rowsKey = '';
 
-  constructor(private root: HTMLElement, private handlers: ModeBarHandlers) {
-    const bar = h('div', { id: 'modebar', role: 'toolbar', 'aria-label': 'Ways to get about' });
-    const noticeText = h('span', { class: 'what' });
-    const noticeHinge = h('div', { class: 'tag notice', role: 'status' }, noticeText);
-    this.notice = { card: new Card(h('div', { class: 'notice-wrap' }, noticeHinge), noticeHinge, 'bottom'), text: noticeText, left: 0 };
-    bar.append(this.notice.card.outer);
-
-    for (const m of ['walk', 'drive', 'sail', 'fly'] as const) {
-      const slot = h('div', { class: 'slot' });
-      const btn = h('button', { class: 'btn mode', type: 'button', 'data-mode': m, 'aria-pressed': 'false' }, h('span', { text: MODE_LABELS[m] }), m === 'walk' ? null : h('kbd', { class: 'key', text: MODE_KEYS[m].cap }));
-      if (m !== 'walk') { btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false'); }
-      slot.append(btn);
-      this.buttons.set(m, btn);
-      if (m === 'walk') pressable(btn, () => { this.closeAll('pointer'); this.handlers.onAction({ kind: 'walk' }); });
-      else {
-        const body = h('div', { class: 'rows' });
-        const hinge = h('div', { class: 'sheet front picker-sheet' }, h('span', { class: 'hole' }), body);
-        const outer = h('div', { class: `picker picker-${m}`, role: 'menu', 'aria-label': MODE_LABELS[m] }, hinge);
-        const card = new Card(outer, hinge, 'bottom');
-        slot.append(outer);
-        this.cards.set(m, { card, body, slot });
-        pressable(btn, () => this.toggle(m, 'pointer'));
-      }
-      bar.append(slot);
+  constructor(parent: HTMLElement, private opts: ModeBarOptions) {
+    this.root = h('div', { class: 'tag modebar', id: 'modebar', role: 'toolbar', 'aria-label': 'Mode' });
+    for (const m of MODES) {
+      const b = h('button', { class: 'btn mode-btn', type: 'button', 'data-mode': m.id, 'aria-pressed': 'false' },
+        h('span', { class: 'mode-en', text: m.label }), h('span', { class: 'mode-ne', lang: 'ne', text: m.labelNe }));
+      if (!m.enabled) { b.setAttribute('aria-disabled', 'true'); b.dataset.disabled = 'true'; }
+      b.addEventListener('click', (e) => { this.press(m.id, m.enabled); if (e.detail > 0) b.blur(); }); // a pointer press hands the keyboard back to the game
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.showTip(m.id, b); });
+      b.addEventListener('pointerleave', () => this.hideTip(m.id));
+      b.addEventListener('focus', () => this.showTip(m.id, b));
+      b.addEventListener('blur', () => this.hideTip(m.id));
+      this.buttons.set(m.id, b);
+      this.root.append(b);
     }
-    root.append(bar);
-    const walk = this.buttons.get('walk')!; walk.classList.add('on'); walk.setAttribute('aria-pressed', 'true');
-    // Escape closes an open picker before it pauses the game; a press anywhere else on the page closes it too.
-    addEventListener('keydown', (e: KeyboardEvent) => {
-      if (this.state.open && e.code === 'Escape') { this.closeAll('key'); e.stopImmediatePropagation(); e.preventDefault(); }
-    }, { capture: true });
-    addEventListener('pointerdown', (e) => { if (this.state.open && !(e.target instanceof Node && bar.contains(e.target))) this.closeAll('pointer'); }, { capture: true });
+    this.root.append(this.tip);
+    parent.appendChild(this.root);
+    this.setMode('walk');
   }
 
-  get open(): PickerMode | null { return this.state.open; }
+  get driveButton(): HTMLElement { return this.buttons.get('drive')!; }
+  button(m: Mode): HTMLElement { return this.buttons.get(m)!; }
+  get current(): Mode { return this.mode; }
 
-  /** Highlight the active mode: instant. */
+  /** Instant: no transition, whatever sets it (a click, a key, the game). */
   setMode(m: Mode): void {
-    if (m === this.mode) return;
+    if (m === this.mode && this.buttons.get(m)?.dataset.selected === 'true') return;
     this.mode = m;
-    for (const [k, b] of this.buttons) { const on = k === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+    for (const [id, b] of this.buttons) { const on = id === m; b.dataset.selected = String(on); b.setAttribute('aria-pressed', String(on)); }
   }
 
-  /** Open or close one picker; `via` is how the player asked (a key is instant, a press tilts). */
-  toggle(mode: PickerMode, via: 'key' | 'pointer'): void {
-    const before = this.state.open;
-    const ch = this.state.toggle(mode, via);
-    this.apply(before, ch.open, via === 'key' ? 'key' : 'pointer');
+  private press(m: Mode, enabled: boolean): void {
+    if (!enabled) return;
+    if (m === 'walk') this.opts.onWalk();
+    else if (m === 'drive') this.opts.onDrive();
+    else if (m === 'sail') this.opts.onSail();
+    else this.opts.onFly();
   }
 
-  closeAll(via: 'key' | 'pointer' = 'key'): void {
-    const before = this.state.open;
-    const ch = this.state.close(via);
-    if (ch.changed) this.apply(before, null, via);
+  private showTip(id: Mode, b: HTMLElement): void {
+    clearTimeout(this.timer);
+    const { delayMs, instant } = this.timing.enter(id, performance.now());
+    const open = () => {
+      this.tip.textContent = TIPS[id];
+      const bar = this.root.getBoundingClientRect(), r = b.getBoundingClientRect();
+      this.tip.style.left = `${r.left - bar.left + r.width / 2}px`;
+      this.tip.dataset.instant = String(instant);
+      this.tip.dataset.open = 'true';
+      this.timing.opened(id);
+    };
+    if (delayMs === 0) open(); else this.timer = setTimeout(open, delayMs);
   }
 
-  private apply(before: PickerMode | null, now: PickerMode | null, trigger: Trigger): void {
-    if (before && before !== now) this.cards.get(before)!.card.set(false, trigger);
-    for (const [m, b] of this.buttons) if (m !== 'walk') b.setAttribute('aria-expanded', String(m === now));
-    if (now) { this.fill(now); this.cards.get(now)!.card.set(true, trigger); }
+  private hideTip(id: Mode): void {
+    clearTimeout(this.timer);
+    this.tip.dataset.open = 'false';
+    this.timing.closed(id, performance.now());
   }
-
-  private fill(mode: PickerMode): void {
-    const { body } = this.cards.get(mode)!;
-    const rows = pickerRows(mode, this.handlers.position(), this.state.boat);
-    body.textContent = '';
-    if (mode === 'sail') {
-      const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Boat' });
-      for (const c of BOAT_CHOICES) {
-        const b = h('button', { class: `btn seg-btn${c.kind === this.state.boat ? ' on' : ''}`, type: 'button', 'aria-pressed': String(c.kind === this.state.boat) }, h('span', { text: c.label }));
-        pressable(b, () => { this.state.setBoat(c.kind); this.fill('sail'); });
-        seg.append(b);
-      }
-      body.append(seg);
-    }
-    rows.forEach((r, i) => {
-      const row = h('button', { class: 'row', type: 'button', role: 'menuitem' }, i < 9 ? h('kbd', { class: 'key', text: String(i + 1) }) : h('span'), h('span', { class: 'name', text: r.label }), h('span', { class: 'sub', text: r.sub }));
-      pressable(row, () => { this.closeAll('pointer'); this.handlers.onAction(r.action); });
-      body.append(row);
-    });
-    this.rowsKey = `${mode}|${this.state.boat}`;
-  }
-
-  /** The digit key 1-9 chose a row of the open picker. Returns whether one was chosen. */
-  choose(index: number): boolean {
-    const mode = this.state.open;
-    if (!mode) return false;
-    const r = pickerRows(mode, this.handlers.position(), this.state.boat)[index];
-    if (!r) return false;
-    this.closeAll('key');
-    this.handlers.onAction(r.action);
-    return true;
-  }
-
-  /** A short line above the bar ("No water here"), instant on its own timer; call once a frame with the frame's time. */
-  say(text: string): void {
-    this.notice.text.textContent = text;
-    this.notice.left = NOTICE_S;
-    this.notice.card.set(true, 'key');
-  }
-
-  update(dt: number): void {
-    if (this.notice.left > 0) {
-      this.notice.left -= dt;
-      if (this.notice.left <= 0) this.notice.card.set(false, 'key');
-    }
-  }
-
-  get rows(): string { return this.rowsKey; }
 }

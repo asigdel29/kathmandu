@@ -6,17 +6,19 @@ water and 35-54 degrees in the air, so no frame ever shows a horizon (the top ed
 
 ## The mode bar
 
-Walk, Drive, Sail and Fly sit along the bottom edge as four paper tags (`ui/ModeBar.ts`). Drive (V), Sail (B) and Fly (G)
-each open a small picker above their tag; 1-9 chooses a row, Esc closes it, a press elsewhere closes it too.
+Walk, Drive, Sail and Fly are four paper tabs on one bar at the top left (`ui/ModeBar.ts`), the same bar that holds the Drive
+activities. Drive (G), Sail (B) and Fly (V) each open a picker under their tab: Drive's is the vehicle and activity card
+(`ui/DrivePicker.ts`), Sail's and Fly's are small launch lists (`ui/ModePickers.ts`). In the Sail and Fly pickers 1-9
+chooses a row; in every picker Esc closes it and a press elsewhere closes it too. At most one picker is open.
 
 | Picker | Rows |
 |---|---|
-| Drive | the fourteen vehicles, a new one parked three metres ahead of the player, who gets in |
+| Drive | the fourteen vehicles in a grid, then the activity (free drive, bus route, taxi fares, momo delivery on the delivery scooter, ride share), then Start driving |
 | Sail | Dunga or Pedal boat, then the six launches nearest first (Pashupatinath ghat, Tilganga ghat, Teku Dovan, Tankeshwor, Rani Pokhari, the Taudaha shore) with their distance |
 | Fly | the pigeon (from where the player stands) and the three hill launches nearest first (Chandragiri, Phulchowki, Nagarkot) |
 
 Motion follows the interface contract: a key press opens a picker in 0 ms; a pointer press tilts it on its hinge from its
-tag in 180 ms (ease-out, `scale(.95)` and opacity from closed); the mode highlight changes at once; nothing in the bar
+tab in 180 ms (ease-out, `scale(.95)` and opacity from closed); the mode highlight changes at once; nothing in the bar
 uses keyframes. `?slowmo=5` multiplies the durations for review. `E` or the Walk tag leaves the mode.
 
 ## Sail (`apps/game/src/sail/`)

@@ -10,7 +10,7 @@ export const CONTROLS: readonly ControlRow[] = [
   { label: 'Jump, handbrake, flap harder', keys: [[k('Space', 'Space')]] },
   { label: 'Enter or leave a vehicle', keys: [[k('E', 'KeyE')]] },
   { label: 'Horn', keys: [[k('H', 'KeyH')]] },
-  { label: 'Drive, Sail or Fly: pick a way', keys: [[k('V', 'KeyV'), k('B', 'KeyB'), k('G', 'KeyG')]] },
+  { label: 'Drive, Sail or Fly: pick a way', keys: [[k('G', 'KeyG'), k('B', 'KeyB'), k('V', 'KeyV')]] },
   { label: 'Map', keys: [[k('M', 'KeyM')]] },
   { label: 'Pause', keys: [[k('P', 'KeyP')]] },
   { label: 'Sound on or off', keys: [[k('N', 'KeyN')]] },

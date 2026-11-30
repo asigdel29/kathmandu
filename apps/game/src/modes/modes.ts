@@ -3,34 +3,21 @@
  * pickers print and the order they print them in. Pure: the mode bar (ui/ModeBar.ts) draws it, the game acts on it.
  */
 import type { VehicleType } from '@ktm/schema';
+import { VEHICLE_CHOICES, type Mode } from '../activities/types.ts';
 import type { BoatKind } from '../sail/boat.ts';
 import type { FlightKind } from '../fly/FlightSession.ts';
 
-export type Mode = 'walk' | 'drive' | 'sail' | 'fly';
+export type { Mode };
 
+/** G opens the Drive picker (F4), B the Sail picker and V the Fly picker. */
 export const MODE_KEYS: Record<'drive' | 'sail' | 'fly', { cap: string; code: string }> = {
-  drive: { cap: 'V', code: 'KeyV' },
+  drive: { cap: 'G', code: 'KeyG' },
   sail: { cap: 'B', code: 'KeyB' },
-  fly: { cap: 'G', code: 'KeyG' },
+  fly: { cap: 'V', code: 'KeyV' },
 };
 
 /** The Drive picker's names, in the order they are listed: the two-wheelers first, then the cars, the buses and the trucks. */
-export const DRIVE_CHOICES: readonly { type: VehicleType; label: string }[] = [
-  { type: 'scooter', label: 'Scooter' },
-  { type: 'motorbike', label: 'Motorbike' },
-  { type: 'delivery', label: 'Delivery scooter' },
-  { type: 'rickshaw', label: 'Rickshaw' },
-  { type: 'taxi', label: 'Taxi' },
-  { type: 'tempo', label: 'Safa tempo' },
-  { type: 'bolero', label: 'Bolero jeep' },
-  { type: 'police', label: 'Police jeep' },
-  { type: 'micro', label: 'Microbus' },
-  { type: 'localbus', label: 'Local bus' },
-  { type: 'bus', label: 'Sajha bus' },
-  { type: 'ebus', label: 'Electric bus' },
-  { type: 'truck', label: 'Truck' },
-  { type: 'tractor', label: 'Tractor and trailer' },
-];
+export const DRIVE_CHOICES: readonly { type: VehicleType; label: string }[] = VEHICLE_CHOICES;
 
 export const BOAT_CHOICES: readonly { kind: BoatKind; label: string; detail: string }[] = [
   { kind: 'dunga', label: 'Dunga', detail: 'rowing boat' },

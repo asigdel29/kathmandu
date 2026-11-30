@@ -1,28 +1,23 @@
 /**
- * What the Drive, Sail and Fly pickers list, and what choosing a row does, as plain data and one small state machine.
- * The DOM (ui/ModeBar.ts) draws these rows; the game (main.ts) acts on the actions. Pure: no DOM, no three.js.
+ * What the Sail and Fly pickers list, and what choosing a row does, as plain data and one small state machine. (Drive's
+ * picker, with its activities, is ui/DrivePicker.ts.) The DOM (ui/ModePickers.ts) draws these rows; the game (main.ts)
+ * acts on the actions. Pure: no DOM, no three.js.
  */
-import type { VehicleType } from '@ktm/schema';
 import type { BoatKind } from '../sail/boat.ts';
 import type { FlightKind } from '../fly/FlightSession.ts';
-import { BOAT_CHOICES, DRIVE_CHOICES, FLY_CHOICES, type Mode } from './modes.ts';
+import { BOAT_CHOICES, FLY_CHOICES, type Mode } from './modes.ts';
 import { GLIDE_LAUNCHES, SAIL_LAUNCHES, formatLaunchDistance, nearestLaunches } from './launches.ts';
 
 export interface XZ { x: number; z: number }
-export type PickerMode = 'drive' | 'sail' | 'fly';
+export type PickerMode = 'sail' | 'fly';
 
 export type Action =
   | { kind: 'walk' }
-  | { kind: 'drive'; type: VehicleType }
   | { kind: 'sail'; boat: BoatKind; launch: string }
   | { kind: 'fly'; flight: 'pigeon' }
   | { kind: 'fly'; flight: 'glider'; launch: string };
 
 export interface Row { id: string; label: string; sub: string; action: Action }
-
-export function driveRows(): Row[] {
-  return DRIVE_CHOICES.map((c) => ({ id: c.type, label: c.label, sub: '', action: { kind: 'drive', type: c.type } }));
-}
 
 /** Boat launches nearest the player first, each with its water and distance. */
 export function sailRows(from: XZ, boat: BoatKind): Row[] {
@@ -41,7 +36,7 @@ export function flyRows(from: XZ): Row[] {
 }
 
 export function pickerRows(mode: PickerMode, from: XZ, boat: BoatKind = 'dunga'): Row[] {
-  return mode === 'drive' ? driveRows() : mode === 'sail' ? sailRows(from, boat) : flyRows(from);
+  return mode === 'sail' ? sailRows(from, boat) : flyRows(from);
 }
 
 /** What a key or a pointer press did to the pickers: which one is open now and who opened it (that decides how it moves). */

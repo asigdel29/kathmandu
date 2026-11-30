@@ -1,0 +1,247 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a1819429422": {
+      "remove": true
+    },
+    "a1819429426": {
+      "remove": true
+    },
+    "a1819429666": {
+      "remove": true
+    },
+    "a1819438258": {
+      "levels": 5
+    },
+    "a1819438312": {
+      "levels": 5
+    },
+    "a1831480446": {
+      "levels": 5
+    },
+    "a1831585360": {
+      "remove": true
+    },
+    "a1831607992": {
+      "remove": true
+    },
+    "a1831636608": {
+      "remove": true
+    },
+    "a1832635698": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "एड्भान्स ओरल डेन्टल अस्पताल"
+    },
+    "a1832643592": {
+      "remove": true
+    },
+    "a1832767614": {
+      "style": "commercial_glass",
+      "levels": 5,
+      "roof": "flat",
+      "name": "Nepal Bank Limited"
+    },
+    "a1833776610": {
+      "levels": 5
+    },
+    "a2054666810": {
+      "remove": true
+    },
+    "a2056631756": {
+      "remove": true
+    },
+    "a2056643582": {
+      "levels": 5
+    },
+    "a2056647636": {
+      "remove": true
+    },
+    "a2056647646": {
+      "levels": 5
+    },
+    "a2056655424": {
+      "remove": true
+    },
+    "a2056924586": {
+      "remove": true
+    },
+    "a2057144486": {
+      "remove": true
+    },
+    "a2057144488": {
+      "remove": true
+    },
+    "a2057144494": {
+      "remove": true
+    },
+    "a2057173192": {
+      "remove": true
+    },
+    "a2057806936": {
+      "remove": true
+    },
+    "a2057806944": {
+      "remove": true
+    },
+    "a2057945748": {
+      "remove": true
+    },
+    "a2058995600": {
+      "remove": true
+    },
+    "a2328149156": {
+      "style": "rcc_plaster_white",
+      "name": "Jasmin House"
+    },
+    "a361535708": {
+      "style": "commercial_glass",
+      "levels": 5,
+      "roof": "flat",
+      "name": "Century Commercial Bank Limited"
+    },
+    "a362064172": {
+      "style": "institutional",
+      "roof": "pitched"
+    },
+    "a362064226": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a362064230": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Biraj Dental Hospital"
+    },
+    "a363378326": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2,
+      "name": "Kids Wonderland"
+    },
+    "a364231992": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "City Polyclinic"
+    },
+    "a364638232": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a364791302": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Metropolitan Police Department Koteshwor"
+    },
+    "a399929970": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a419076406": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Janaki Polyclinic"
+    },
+    "a443718918": {
+      "style": "institutional",
+      "roof": "pitched"
+    },
+    "a443857508": {
+      "style": "institutional",
+      "roof": "pitched",
+      "name": "Angel Lord Academy High School"
+    },
+    "a443857510": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a443857512": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a445564786": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a449646380": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450823882": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Vision Polyclinic"
+    },
+    "a450823888": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450823890": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450823902": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450823904": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450823908": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450823910": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450823914": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450823922": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452113890": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Upakar National Health Care Center"
+    },
+    "a456365024": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a456365026": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a456365028": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a456365032": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a460343282": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a460343284": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a684191836": {
+      "remove": true
+    }
+  },
+  "roads": {},
+  "notes": "Dense RCC quarter between the Kathmandu Ring Road and the Araniko Highway, with the Tribhuvan airport boundary across the north-east corner. Tile default raised to four storeys; schools, colleges, clinics, the police station and the kindergarten are restyled institutional (gabled ones keep pitched roofs); two banks are styled commercial_glass. Twenty-one footprints are removed: one under 10 m2 and twenty with 40 % or more of their area inside a mapped lane. Six footprints on slopes of 4.2 to 7.0 m get a fifth storey so the downhill facade still reads above the ground."
+}
