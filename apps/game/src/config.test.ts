@@ -43,6 +43,10 @@ it('parses the garage line-up: all types, a list, or nothing', () => {
   expect(readConfig('?garage=1', '/world/').garage.length).toBe(14);
   expect(readConfig('?garage=scooter,bus,flying,tractor', '/world/').garage).toEqual(['scooter', 'bus', 'tractor']);
 });
+it('keeps the ambient pigeons on unless ?pigeons=0', () => {
+  expect(readConfig('', '/world/').pigeons).toBe(true);
+  expect(readConfig('?pigeons=0', '/world/').pigeons).toBe(false);
+});
 it('parses the exposure test flag (a positive scale up to 8)', () => {
   expect(readConfig('', '/world/').exposureScale).toBeUndefined();
   expect(readConfig('?exposure=2', '/world/').exposureScale).toBe(2);

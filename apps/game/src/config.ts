@@ -1,6 +1,8 @@
 import type { TileId } from '@ktm/geo';
 import { VehicleType } from '@ktm/schema';
 import { parseMood, type MoodName } from './paper/moods.ts';
+import type { Action } from './modes/pickers.ts';
+import { parseRide } from './modes/ride.ts';
 
 /** `follow` is the diorama camera (default), `iso` the same camera at pitch 54; `street` is a debug flag only. */
 export type View = 'follow' | 'iso' | 'street';
@@ -28,6 +30,10 @@ export interface Config {
   mood?: MoodName;
   /** `?garage=1` (every type) or `?garage=scooter,bus`: park one vehicle of each in a row ahead of the start (the roster check). */
   garage: VehicleType[];
+  /** `?pigeons=0`: no ambient pigeons on the tiers and rooftops (default on). */
+  pigeons: boolean;
+  /** `?sail=dunga&launch=pashupati` or `?fly=glider&launch=chandragiri`: start afloat or aloft. */
+  ride?: Action;
   /** `?exposure=2`: multiply the grade's exposure. A test flag: the look gate (tools/look) uses it to prove a blown-out frame fails. */
   exposureScale?: number;
 }
@@ -68,6 +74,8 @@ export function readConfig(search: string, worldBase: string): Config {
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
     garage: garageTypes(q.get('garage')),
+    pigeons: q.get('pigeons') !== '0',
+    ride: parseRide(search),
     exposureScale: parseExposureScale(q.get('exposure')),
   };
 }

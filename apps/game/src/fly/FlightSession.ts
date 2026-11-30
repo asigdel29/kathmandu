@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
-import { GliderSim, PigeonSim, PerchField, wingAngle, type Sky } from './flight.ts';
+import { GliderSim, PigeonSim, PerchField, wingAngle, type Perch, type Sky } from './flight.ts';
 import { createCloudPuff, createParaglider, createPigeon, type CloudRig, type GliderRig, type PigeonRig } from './paperFlyers.ts';
 import { seededThermals, type Thermal } from './thermals.ts';
 
@@ -31,8 +31,8 @@ export class PigeonSession {
   private bank = 0;
   private time = 0;
 
-  constructor(private scene: THREE.Scene, paper: PaperTextures, start: { x: number; y: number; z: number; yaw: number }) {
-    this.sim = new PigeonSim(start.x, start.z, start.y, start.yaw);
+  constructor(private scene: THREE.Scene, paper: PaperTextures, start: { x: number; y: number; z: number; yaw: number }, perch: Perch | null = null) {
+    this.sim = new PigeonSim(start.x, start.z, start.y, start.yaw, perch);
     this.rig = createPigeon(paper);
     scene.add(this.rig.group);
     this.place();
