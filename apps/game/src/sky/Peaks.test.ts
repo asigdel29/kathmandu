@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_ELEVATION_M } from '@ktm/geo';
-import { chooseTags, heightLabel, MAX_TAGS, summitY, tagsVisible, type Candidate, type Peak } from './Peaks.ts';
+import { chooseTags, heightLabel, MAX_TAGS, reservedRects, summitY, tagsVisible, type Candidate, type Peak } from './Peaks.ts';
 
 const peak = (over: Partial<Peak>): Peak => ({ id: 'n1', en: 'Test', ne: 'टेस्ट', ele: 2732, x: 1400, z: -12400, kind: 'rim', ...over });
 const cand = (id: string, x: number, y: number, priority = 1): Candidate => ({ id, x, y, w: 168, h: 62, priority });
@@ -45,5 +45,15 @@ describe('peak tags', () => {
   it('writes the height with a thousands separator', () => {
     expect(heightLabel(7227)).toBe('7,227 m');
     expect(heightLabel(2732.4)).toBe('2,732 m');
+  });
+});
+
+describe('the interface over the frame', () => {
+  it('reserves the corners the place tag, mode bar, clock and missions button sit in', () => {
+    const r = reservedRects(1920);
+    expect(r).toHaveLength(3);
+    expect(r[0]).toMatchObject({ x: 0, y: 0 });
+    expect(r[1]!.x + r[1]!.w).toBe(1920);
+    expect(r[2]!.x + r[2]!.w / 2).toBe(960);
   });
 });

@@ -10,6 +10,7 @@
  * is the hex on the screen and the sky meets the paper haze of the world exactly.
  */
 import * as THREE from 'three';
+import { buildClouds } from './clouds.ts';
 import type { Contour } from './contour.ts';
 import { hexRgb, linear, mixRgb, RANGE_EXAGGERATION, resolveSky, type ResolvedSky, type RGB } from './skyMoods.ts';
 import type { MoodName } from '../paper/moods.ts';
@@ -137,7 +138,7 @@ void main() {
     col *= mix( 1.0, 0.84, t * t );
     // the cut edge: a thin dark line along the top of each riser, a pale lip under it on the lit faces
     float w = px * 1.5;
-    float fade = smoothstep( 1.8, 5.5, vAux.y / px );
+    float fade = smoothstep( 3.5, 9.0, vAux.y / px );
     float line = ( 1.0 - smoothstep( w * 0.55, w, vAux.x ) ) * fade;
     float lip = smoothstep( w * 0.9, w * 1.2, vAux.x ) * ( 1.0 - smoothstep( w * 1.8, w * 2.8, vAux.x ) ) * fade * clamp( ndl * 2.0, 0.0, 1.0 );
     col = mix( col, col * 1.18 + 0.02, lip * 0.55 );
@@ -164,6 +165,30 @@ void main() {
 }
 `;
 
+
+const CLOUD_VERT = /* glsl */`
+attribute vec2 aLocal; attribute vec3 aPlace; attribute float aLayer;
+uniform float uDrift; uniform float uCover; uniform float uR;
+varying float vLayer;
+void main() {
+  vLayer = aLayer;
+  float az = aPlace.x + uDrift, el = aPlace.y;
+  vec3 dir = vec3( sin( az ) * cos( el ), sin( el ), -cos( az ) * cos( el ) );
+  vec3 right = normalize( cross( dir, vec3( 0.0, 1.0, 0.0 ) ) );
+  vec3 up = cross( right, dir );
+  vec3 d = normalize( dir + right * aLocal.x + up * aLocal.y );
+  gl_Position = aPlace.z < uCover ? projectionMatrix * viewMatrix * vec4( cameraPosition + d * uR, 1.0 ) : vec4( 2.0, 2.0, 2.0, 1.0 );
+}
+`;
+const CLOUD_FRAG = /* glsl */`
+precision highp float;
+varying float vLayer;
+uniform vec3 uLit; uniform vec3 uShade; uniform vec3 uEdge;
+void main() {
+  vec3 c = vLayer < 0.5 ? uEdge : vLayer < 1.5 ? uShade : uLit;
+  gl_FragColor = vec4( c, 1.0 );
+}
+`;
 const col3 = (c: RGB) => new THREE.Vector3(...linear(c));
 
 export interface BackdropWeather {
@@ -195,7 +220,9 @@ export class Backdrop {
   active = false;
   private readonly skyMat: THREE.ShaderMaterial;
   private readonly rangeMat: THREE.ShaderMaterial;
+  private readonly cloudMat: THREE.ShaderMaterial;
   private range?: THREE.Mesh;
+  private readonly clouds: THREE.Mesh;
   private weather: BackdropWeather = { cloud: 0, haze: 0, wet: 0 };
   private resolved!: ResolvedSky;
   private mood: [MoodName, MoodName, number] = ['day', 'day', 0];
@@ -224,6 +251,18 @@ export class Backdrop {
         uRight: { value: new THREE.Vector2(1, 0) }, uPx: { value: 0.0007 }, uAerial: { value: 1 }, uExag: { value: RANGE_EXAGGERATION }, uWet: { value: 0 }, uWetCol: { value: new THREE.Vector3() },
       }),
     });
+    // cut-paper clouds: one draw, the cover decides how many show
+    const deck = buildClouds();
+    const cg = new THREE.BufferGeometry();
+    cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(deck.vertices * 3), 3));
+    cg.setAttribute('aLocal', new THREE.BufferAttribute(deck.local, 2)); cg.setAttribute('aPlace', new THREE.BufferAttribute(deck.place, 3)); cg.setAttribute('aLayer', new THREE.BufferAttribute(deck.layer, 1));
+    this.cloudMat = new THREE.ShaderMaterial({
+      vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+      uniforms: { uDrift: { value: 0 }, uCover: { value: 0.22 }, uR: { value: 150_000 }, uLit: { value: new THREE.Vector3() }, uShade: { value: new THREE.Vector3() }, uEdge: { value: new THREE.Vector3() } },
+    });
+    this.clouds = new THREE.Mesh(cg, this.cloudMat);
+    this.clouds.frustumCulled = false; this.clouds.renderOrder = -5; this.clouds.name = 'paper-clouds';
+    this.scene.add(this.clouds);
     this.setMood('day');
   }
 
@@ -231,7 +270,7 @@ export class Backdrop {
   /** Triangles of the range, 0 before it has loaded. */
   get rangeTriangles(): number { return this.range ? (this.range.geometry.getAttribute('position').count / 3) : 0; }
   /** Draw calls the backdrop makes (the sky, and the range once it is in). */
-  get drawCalls(): number { return 1 + (this.range ? 1 : 0); }
+  get drawCalls(): number { return 2 + (this.range ? 1 : 0); }
 
   /** Put the range's cut card in. Frees the CPU copy of every attribute once the GPU has it. */
   setRange(c: Contour): void {
@@ -259,6 +298,8 @@ export class Backdrop {
     m.uAmb!.value.set(...r.amb); m.uKey!.value.set(...r.key);
     m.uHaze!.value.copy(col3(r.haze)); m.uCool!.value.copy(col3(r.cool)); m.uEdge!.value.copy(col3(r.edge));
     m.uWetCol!.value.copy(col3(mixRgb(r.haze, hexRgb('#9AA6AE'), 0.5)));
+    const c = this.cloudMat.uniforms;
+    c.uLit!.value.copy(col3(r.cloud)); c.uShade!.value.copy(col3(r.cloudShade)); c.uEdge!.value.copy(col3(mixRgb(r.cloudShade, r.edge, 0.45)));
   }
 
   setLight(l: BackdropLight): void {
@@ -272,9 +313,13 @@ export class Backdrop {
   setWeather(w: BackdropWeather): void {
     this.weather = w;
     const s = this.skyMat.uniforms, m = this.rangeMat.uniforms;
+    this.cloudMat.uniforms.uCover!.value = Math.min(1, 0.22 + 0.78 * w.cloud);
     s.uOvercast!.value = w.cloud; s.uWet!.value = w.wet; s.uBand!.value = 0.035 + 0.25 * w.haze;
     m.uWet!.value = w.wet; m.uAerial!.value = 1 + 0.5 * w.haze;
   }
+
+  /** The clouds drift very slowly round the dome with the simulated clock (seconds). */
+  setTime(seconds: number): void { this.cloudMat.uniforms.uDrift!.value = seconds * 0.0012; }
 
   setMainHaze(h: MainHaze): void {
     const m = this.rangeMat.uniforms;
@@ -298,7 +343,7 @@ export class Backdrop {
   }
 
   dispose(): void {
-    this.range?.geometry.dispose(); this.skyMat.dispose(); this.rangeMat.dispose();
+    this.range?.geometry.dispose(); this.clouds.geometry.dispose(); this.skyMat.dispose(); this.rangeMat.dispose(); this.cloudMat.dispose();
   }
 
   get currentMood(): readonly [MoodName, MoodName, number] { return this.mood; }

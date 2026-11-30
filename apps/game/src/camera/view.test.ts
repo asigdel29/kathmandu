@@ -41,14 +41,14 @@ describe('clamps', () => {
     expect(minTiltAt(14, WALK_MIN_TILT_DEG)).toBeCloseTo(Math.asin(8 / 14) * 180 / Math.PI, 9);
     expect(minTiltAt(100, WALK_MIN_TILT_DEG)).toBe(WALK_MIN_TILT_DEG);
   });
-  it('opens the Explore lens at a low tilt so the horizon has room, and leaves 40 deg above 35 deg of tilt', () => {
+  it('opens the Explore lens at a low tilt so the horizon has room, and leaves 40 deg above 38 deg of tilt', () => {
     expect(exploreFovAt(60)).toBe(EXPLORE_FOV_DEG);
-    expect(exploreFovAt(35)).toBe(EXPLORE_FOV_DEG);
-    expect(exploreFovAt(10)).toBe(56);
+    expect(exploreFovAt(38)).toBe(EXPLORE_FOV_DEG);
+    expect(exploreFovAt(20)).toBe(56);
     expect(exploreFovAt(3)).toBe(56);
-    for (let t = 3; t < 35; t += 1) expect(exploreFovAt(t)).toBeGreaterThanOrEqual(exploreFovAt(t + 1) - 1e-9);
-    // the top edge is above the horizon from 20 deg of tilt down (the owner's 20 deg view shows the skyline), 28 deg at the floor
-    expect(exploreFovAt(20) / 2 - 20).toBeGreaterThan(3);
+    for (let t = 3; t < 60; t += 1) expect(exploreFovAt(t)).toBeGreaterThanOrEqual(exploreFovAt(t + 1) - 1e-9);
+    // the top edge is above the horizon from 20 deg of tilt down (the owner's 20 deg view shows the skyline): 8 deg above it at 20, 25 at the floor
+    expect(exploreFovAt(20) / 2 - 20).toBeCloseTo(8, 6);
     expect(exploreFovAt(3) / 2 - 3).toBeCloseTo(25, 6);
   });
   it('the Walk far plane opens from 600 m to 3 km as the pitch drops', () => {

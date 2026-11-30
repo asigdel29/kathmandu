@@ -37,6 +37,16 @@ export function chooseTags(candidates: readonly Candidate[], max = MAX_TAGS, pad
   return chosen.map((c) => c.id);
 }
 
+/** Where the interface sits over the frame (CSS px): a tag under the place tag, the mode bar or the clock would only be hidden by them. */
+export function reservedRects(viewportW: number): { x: number; y: number; w: number; h: number }[] {
+  return [
+    { x: 0, y: 0, w: 340, h: 140 },
+    { x: viewportW - 390, y: 0, w: 390, h: 150 },
+    { x: viewportW / 2 - 90, y: 0, w: 180, h: 56 },
+  ];
+}
+const overlaps = (c: Candidate, r: { x: number; y: number; w: number; h: number }) => c.x + c.w / 2 > r.x && c.x - c.w / 2 < r.x + r.w && c.y + c.h / 2 > r.y && c.y - c.h / 2 < r.y + r.h;
+
 /** When the tags show: Explore at a low tilt, Walk only when the camera looks at the skyline. */
 export function tagsVisible(mode: 'explore' | 'walk', tiltDeg: number): boolean {
   return mode === 'explore' ? tiltDeg <= 40 : tiltDeg <= 16;
@@ -201,7 +211,8 @@ export class PeakTags {
       if (sx < -CARD_W * scale || sx > viewportW + CARD_W * scale || cy < -CARD_H * scale || cy > viewportH + CARD_H * scale) continue;
       cands.push({ id: p.id, x: sx, y: cy, w: CARD_W * scale, h: CARD_H * scale, priority: p.kind === 'himal' ? 1000 + p.ele : p.ele });
     }
-    const want = new Set(chooseTags(cands));
+    const free = reservedRects(viewportW);
+    const want = new Set(chooseTags(cands.filter((c) => !free.some((r) => overlaps(c, r)))));
     const a = this.show.array as Float32Array;
     this.peaks.forEach((p, i) => { const s = want.has(p.id) ? 1 : 0; for (let m = 0; m < 8; m++) a[i * 8 + m] = s; });
     this.show.needsUpdate = true;

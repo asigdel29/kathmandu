@@ -105,7 +105,7 @@ export function layerColor(elevation: number, north: number, parity: number): [n
   return linear([Math.min(1, shaded[0] * lift), Math.min(1, shaded[1] * lift), Math.min(1, shaded[2] * lift)]);
 }
 
-/** The snow card: cream, a step darker on the alternate layer. */
+/** The snow card: cream, never white. */
 export function snowColor(_elevation: number, _parity: number): [number, number, number] {
   const c = hexRgb(SNOW_TOP);
   const k = 1;
@@ -131,7 +131,7 @@ export function needsBackdrop(tiltDeg: number, altitudeM: number): boolean {
 export function topRayDeg(tiltDeg: number, fovDeg: number): number { return tiltDeg - fovDeg / 2; }
 
 /** The paper moon rides this high (degrees) so it shows at a low tilt; its light still comes from the mood's key elevation. */
-export const MOON_DISC_ELEV_DEG = 24;
+export const MOON_DISC_ELEV_DEG = 16;
 
 /**
  * The far ranges are stood up a little taller than true, as a paper model would be (toy scale, and the skyline has to

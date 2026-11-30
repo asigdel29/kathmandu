@@ -54,13 +54,13 @@ export const EXPLORE_LIMITS: Limits = { minDist: EXPLORE_MIN_DIST_M, maxDist: EX
 export const WALK_LIMITS: Limits = { minDist: WALK_MIN_DIST_M, maxDist: WALK_MAX_DIST_M, minTilt: WALK_MIN_TILT_DEG, maxTilt: WALK_MAX_TILT_DEG };
 
 /**
- * The Explore lens at a tilt: 40 deg down to 35 deg of tilt, then it opens to 56 deg by 10 deg of tilt, so a low view
+ * The Explore lens at a tilt: 40 deg down to 38 deg of tilt, then it opens to 56 deg by 20 deg of tilt, so a low view
  * has room above the horizon for the rim, the range and the sky (at 40 deg the top edge only reaches the horizon at
  * 20 deg of tilt). Walk keeps its 28 deg macro lens.
  */
 export const EXPLORE_FOV_WIDE_DEG = 56;
 export function exploreFovAt(tiltDeg: number): number {
-  const k = clamp((35 - tiltDeg) / 25, 0, 1);
+  const k = clamp((38 - tiltDeg) / 18, 0, 1);
   return EXPLORE_FOV_DEG + (EXPLORE_FOV_WIDE_DEG - EXPLORE_FOV_DEG) * k * k * (3 - 2 * k);
 }
 

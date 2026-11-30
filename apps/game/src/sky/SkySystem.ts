@@ -47,6 +47,8 @@ export interface SkyView {
   groundY: number;
   /** the Explore camera's distance to the point it looks at (0 in Walk) */
   dist: number;
+  /** the simulated clock, seconds: the clouds drift with it */
+  time?: number;
   camera: THREE.PerspectiveCamera;
   viewportW: number; viewportH: number;
 }
@@ -96,6 +98,7 @@ export class SkySystem {
       if (key !== this.moodKey) { this.moodKey = key; this.backdrop.setMood(light.a, light.b, light.k); this.tags.setLight(this.backdrop.palette.amb, this.backdrop.palette.key); }
       this.backdrop.setLight(light.light);
       this.backdrop.setMainHaze(light.haze);
+      if (v.time !== undefined) this.backdrop.setTime(v.time);
       if (weather) this.backdrop.setWeather(backdropWeather(weather));
     }
     this.tags.update(cam, v.viewportW, v.viewportH, active && tagsVisible(v.mode, v.tilt));

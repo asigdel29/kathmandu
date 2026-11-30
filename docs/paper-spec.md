@@ -13,7 +13,7 @@ BRIEF      Kathmandu Valley, Nepal, as a pop-up paper diorama you walk and drive
            Must-haves: Newari brick-and-timber facades with carved window motifs, tiered pagoda temples, the three
            Durbar Squares, Swayambhunath and Boudhanath stupas, Pashupatinath, Thamel's signage, Ring Road traffic
            (tempos, taxis, Sajha buses, motorbikes), prayer flags, marigold garlands, pigeons, street dogs and cows.
-           Must-nots: no horizon or sky in frame (until the sky card; see LENS), no photo textures, no gloss, no bloom, no film grain, no sculpted
+           Must-nots: no horizon or sky in frame at tilts above the low-tilt rule (see SKY and RANGE), no photo textures, no gloss, no bloom, no film grain, no sculpted
            volumes, no brand logos, no invented signboard text (boards print only names from OpenStreetMap), nothing from the skill's countryside example.
            References: none supplied by the owner; this spec is the target. The skill's gallery is the quality bar
            for craft only, never for content.
@@ -45,13 +45,13 @@ LIGHT      The key is world-fixed: its azimuth and elevation come from the game 
            Tihar strings #FF9E5C) and streetlight pools. Moods blend with H.mixMood as the game clock turns. The
            shadow box widens with the view distance (its soft edge stays the same width in metres).
 LENS       Two camera modes. EXPLORE is the default on load: a free camera over the whole valley, distance 30 m to
-           18 km, tilt from MIN_TILT_DEG (30 deg down, one exported constant shared by both modes) to 85 deg down,
-           vertical FOV 40 deg, rendered sharp with no full-screen blur pass. WALK is the hero chase camera (Drive,
-           Sail and Fly reuse it): FOV 28 deg, starts 14 m behind at 38 deg down, tilt MIN_TILT_DEG to 60 deg, zoom
+           18 km, tilt from MIN_TILT_DEG (3 deg down, where the horizon is allowed) to 85 deg down,
+           vertical FOV 40 deg (opening to 56 deg below 38 deg of tilt), rendered sharp with no full-screen blur pass. WALK is the hero chase camera (Drive,
+           Sail and Fly reuse it): FOV 28 deg, starts 14 m behind at 38 deg down, tilt WALK_MIN_TILT_DEG (10 deg) to 60 deg, zoom
            6-40 m, 0.4 s spring lag, sharp band 40 % of the frame centred on the hero, blur to 14 px at 1080p above
            and below, depth-driven; nearest roofs and tree crowns overlap the bottom edge. A clamp tied to the
-           distance keeps the camera above the ground. Until the sky card lands no reachable view shows sky or
-           horizon: the top of the frame is the printed page or the paper haze (#E6D6BC by day, per mood). The
+           distance keeps the camera above the ground. Where the top of the frame reaches the horizon the paper sky
+           and the far range show (SKY and RANGE); above that the top of the frame is the printed page. The
            hand-off between modes is a 600 ms move, never a cut. Owner override, 2026-11-30: this project overrides
            papercraft law 6 ("camera 40-55 degrees down ... no horizon, sky") for a free camera. The 40-55 degree
            macro lens stays as the Walk default only. The camera is also the URL hash, `#x,z,distance,tilt,heading`
@@ -90,7 +90,7 @@ SOUND      Flaps on rises (one per gesture, >= 0.5 s apart), quiet footsteps, a 
            (Bhupali scale) that leads, paper peak 16-20 dB below it; sparse temple bells and pigeon wings as life
            sounds; traffic as soft paper rumble under driving. Nothing constant.
 BANNED     Every tell in look.md section 12, plus: PBR specular or reflections, bloom, SSR, grain, chromatic
-           aberration, a horizon or sky in frame (until the sky card), grey or black shadows, GLB sculpted models for anything the camera
+           aberration, a horizon or sky in frame above the low-tilt rule (SKY and RANGE), grey or black shadows, GLB sculpted models for anything the camera
            sees, photo textures, saturated video-game green, white paper, sticker halos, stamped clones (4-6 seeded
            variants per kind, twins 3+ widths apart), brand logos or signboard text that is not an OpenStreetMap name.
 QA         capture.py frames at 1920x1080 for: x14_y17 (Hanuman Dhoka) overview, midrise and key-only; a walk along
@@ -98,6 +98,56 @@ QA         capture.py frames at 1920x1080 for: x14_y17 (Hanuman Dhoka) overview,
            Boudha overview by day. Each measured with measure.py (storybook / dusk / night) and attached with the
            printed table; a before/after pair against the previous build; `__papercraft.cards()` count stated;
            `__papercraft.clips()` for the hero at idle, walking and turning.
+```
+
+## SKY and RANGE
+
+Owner decision, 2026-11-30: tilting low shows the sky and the mountains, in the paper look. This overrides papercraft law 6
+("no horizon, sky, backdrop") from the tilt where the top of the frame reaches the horizon. Everything else holds: cut
+edges, value steps, matte, no photo textures. Code: `apps/game/src/sky/` (`SkySystem`, `Backdrop`, `contour`, `Peaks`,
+`clouds`, `skyMoods`); data: `data/v1/range/` (`docs/contracts.md`, section 10).
+
+```text
+LOW-TILT RULE   The sky and the range show only when the top ray of the frame reaches past the loaded pages. Explore: tilt down
+                to MIN_TILT_DEG = 3 deg, vertical FOV 40 deg above 38 deg of tilt, opening to 56 deg by 20 deg of tilt, so the
+                top edge is 8 deg above the horizon at 20 deg and 25 deg above it at the floor. Walk chase camera: floor
+                WALK_MIN_TILT_DEG = 10 deg, FOV 28 deg, so rooftops meet the sky. The clamp that keeps the camera above the
+                ground stays. From 38 deg down to 60 deg of tilt nothing changes: the printed page is the whole view (the
+                macro look), and the backdrop is neither loaded nor drawn.
+PASS            Own pass drawn before the world on a cleared depth, with its own near and far planes (the far plane follows the
+                view, to 162 km), so nothing z-fights at 120 km. Sky and range pixels keep their display colours: no haze
+                and no grade on them. Budget: the sky card, the cut-paper clouds and the range are at most 3 draw calls
+                (the limit is 4); the peak tags are a fourth, drawn after the grade.
+SKY CARD        A dome that moves with the camera: three stops of a vertical gradient on cardstock with a quiet fibre, per mood
+                (zenith / mid / horizon): day #9DB8CB / #C7D4D3 / #E6D8BE (pale warm blue over cream); golden hour #A9AFC7 /
+                #E4C4AE / #EDB48A (peach); dusk #57548C / #9A88BC / #D2A2AE (lilac); night #10163A / #1D2859 / #36416E (navy).
+                Moods blend with the clock like the rest of the world. Never grey, never a coloured fog.
+SUN AND MOON    A paper sun disc (day #FFE9B5, golden #FFC98A, dusk #F0B3A0) with a halo card at the world-fixed key direction
+                from the game clock. At night: pinhole stars (cream, 1-2 px, sparse) and a paper moon
+                #EFE7CE with craters and a halo card, low in the sky so it is in frame at low tilt.
+HAZE BAND       The paper haze joins the range to the sky: #E6D6BC by day, #C9A48C golden hour, #A8889A dusk, #3A4466 night.
+                It thickens with distance (aerial perspective) and with pm2.5.
+LIVE WEATHER    Hooks, driven from the weather look each frame: cloud cover brings in cut-paper clouds (three layers each:
+                cut edge, shaded card, lit card; day #F4EDE0 / #C9CBD0, golden #F6D2B4, dusk #C3A4C0, night #4A5784), rank by
+                rank, drifting slowly with the game clock; pm2.5 sets the haze density; rain and mist add a grey-blue tint.
+RANGE           Heights are quantised into card layers, each a flat top with a cut edge at its step: 8 m to 9 km, 40 m to
+                18 km, 120 m to 36 km, 240 m beyond. Each band is a value step lighter and cooler with distance. The Himalaya
+                stand up to 1.7 times true height from 25 km to 90 km out (a paper model reads best a little tall); the
+                tags and the shader use the same function. Never smooth: the steps are the look.
+SNOW            Cream card #F6F1E6 (never white) with a cut edge above the snow line 5,100 m minus 300 m times the north-face
+                factor (4,800 m on north faces, 5,200 m on south faces).
+PEAKS           Paper tags on thin sticks (card 168 x 62 px, stick 44 px), English in Georgia and Devanagari from the system
+                stack, ink #2E2520 on plaster #EFE3C9, brick rule #8E3F2D, the height under the names. OpenStreetMap
+                natural=peak with a name and an elevation, curated to 13: Manaslu, Himalchuli, Ganesh Himal, Langtang
+                Lirung, Gauri Shankar, Dorje Lakpa, Jugal Himal, and the rim summits Shivapuri, Phulchowki, Chandragiri,
+                Nagarjun, Champadevi, Nagarkot. At most 20 in view, none overlapping, none under the place tag, mode bar or
+                clock. Explore at 40 deg of tilt or lower; Walk only at 16 deg or lower (the camera looks at the skyline).
+                A tag hides behind the world where a roof or ridge stands in front of its summit.
+BANNED          Photo textures, gradients smoother than the three stops, white snow, bloom, a hard black horizon line, stripes
+                from alternating layers (a layer is told from its neighbour only where it is large on screen), tags over the
+                interface.
+QA              Frames at 1920x1080: Boudha at 345 m and 20 deg by day; Swayambhu at 1 km looking north-east at golden hour;
+                the valley from 18 km at 15 deg; Walk at 10 deg with rooftops against the sky; Boudha at night at low tilt.
 ```
 
 ## How this maps onto the existing code

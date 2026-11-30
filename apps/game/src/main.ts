@@ -897,7 +897,7 @@ async function main(): Promise<void> {
     const exploring = director.mode === 'explore';
     skyBackdrop.update({
       mode: exploring ? 'explore' : 'walk', tilt: director.drives ? director.view.tilt : follow.pitch, groundY: director.drives ? director.ty : follow.look.y,
-      dist: director.drives ? director.dist : 0, camera, viewportW: innerWidth, viewportH: innerHeight,
+      dist: director.drives ? director.dist : 0, camera, viewportW: innerWidth, viewportH: innerHeight, time: simTime,
     }, look.skyState(camera), weather.look(Date.now()));
     look.render(simTime, lensFocus);
     roadNames.update(camera, lensFocus, innerWidth, innerHeight);
