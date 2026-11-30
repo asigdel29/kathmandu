@@ -3,8 +3,23 @@ import { gzipSync } from 'node:zlib';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, TILE_SIZE_M, inGrid, parseTileId, tileBounds, tileId, tileOrigin } from '@ktm/geo';
-import { Nav, Places, PropsFile, TileMeta, Transit } from '@ktm/schema';
+import { Nav, Places, PropsFile, LabelsFile, ShopsFile, StopsFile, TileMeta, Transit, type ShopBoard } from '@ktm/schema';
 import { MAX_PROPS_PER_TILE } from '../build/props.ts';
+import { FRONTAGE_M } from '../signage/boards.ts';
+
+/** A tile draws at most this many printed shop boards (a text atlas holds them). */
+export const MAX_BOARDS_PER_TILE = 1_200;
+
+/** Pairs of boards facing the same way closer than the frontage rule allows ("id|id"). */
+export function closeBoards(boards: readonly ShopBoard[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < boards.length; i++) for (let j = i + 1; j < boards.length; j++) {
+    const a = boards[i]!, b = boards[j]!;
+    if (Math.hypot(a.x - b.x, a.z - b.z) >= FRONTAGE_M - 0.02) continue;
+    if (Math.sin(a.rotY) * Math.sin(b.rotY) + Math.cos(a.rotY) * Math.cos(b.rotY) > 0.5) out.push(`${a.id}|${b.id}`);
+  }
+  return out;
+}
 
 export interface ValidateResult { ok: boolean; errors: string[]; warnings: string[] }
 export interface ValidateOptions { neighborNav?: (id: string) => Nav | undefined }
@@ -150,6 +165,32 @@ export async function validateTile(dir: string, opts: ValidateOptions = {}): Pro
   });
   errors.push(...badProps.slice(0, MAX_LISTED));
   if (badProps.length > MAX_LISTED) errors.push(`props: ${badProps.length - MAX_LISTED} more out-of-bounds prop(s)`);
+
+  // printed words (optional files): schema, bounds, and the frontage rule for the boards
+  const shopsPath = `${dir}/shops.json`, stopsPath = `${dir}/stops.json`, labelsPath = `${dir}/labels.json`;
+  if (existsSync(shopsPath)) {
+    const r = ShopsFile.safeParse(json(shopsPath));
+    if (!r.success) errors.push(`shops.json: ${issues(r.error)}`);
+    else {
+      if (r.data.boards.length > MAX_BOARDS_PER_TILE) errors.push(`shops.json: ${r.data.boards.length} boards > ${MAX_BOARDS_PER_TILE}`);
+      const out = r.data.boards.filter((b) => b.x < -1 || b.x > TILE_SIZE_M + 1 || b.z < -1 || b.z > TILE_SIZE_M + 1);
+      if (out.length) errors.push(`shops.json: ${out.length} board(s) outside the tile: ${out.slice(0, MAX_LISTED).map((b) => b.id).join(', ')}`);
+      const near = closeBoards(r.data.boards);
+      if (near.length) errors.push(`shops.json: ${near.length} pair(s) of boards closer than ${FRONTAGE_M} m on one frontage: ${near.slice(0, MAX_LISTED).join(', ')}`);
+    }
+  }
+  if (existsSync(stopsPath)) {
+    const r = StopsFile.safeParse(json(stopsPath));
+    if (!r.success) errors.push(`stops.json: ${issues(r.error)}`);
+    else {
+      const out = r.data.stops.filter((s) => s.x < -1 || s.x > TILE_SIZE_M + 1 || s.z < -1 || s.z > TILE_SIZE_M + 1);
+      if (out.length) errors.push(`stops.json: ${out.length} stop(s) outside the tile: ${out.slice(0, MAX_LISTED).map((s) => s.id).join(', ')}`);
+    }
+  }
+  if (existsSync(labelsPath)) {
+    const r = LabelsFile.safeParse(json(labelsPath));
+    if (!r.success) errors.push(`labels.json: ${issues(r.error)}`);
+  }
 
   // nav
   const ids = new Set(nav.nodes.map((n) => n.id));

@@ -14,7 +14,7 @@ BRIEF      Kathmandu Valley, Nepal, as a pop-up paper diorama you walk and drive
            Durbar Squares, Swayambhunath and Boudhanath stupas, Pashupatinath, Thamel's signage, Ring Road traffic
            (tempos, taxis, Sajha buses, motorbikes), prayer flags, marigold garlands, pigeons, street dogs and cows.
            Must-nots: no horizon or sky in frame (until the sky card; see LENS), no photo textures, no gloss, no bloom, no film grain, no sculpted
-           volumes, no brand logos or real signboard text, nothing from the skill's countryside example.
+           volumes, no brand logos, no invented signboard text (boards print only names from OpenStreetMap), nothing from the skill's countryside example.
            References: none supplied by the owner; this spec is the target. The skill's gallery is the quality bar
            for craft only, never for content.
 SUBJECT    A whole valley made of card: the twist is scale and streaming. Tiles rise on hinges as the hero approaches,
@@ -92,7 +92,7 @@ SOUND      Flaps on rises (one per gesture, >= 0.5 s apart), quiet footsteps, a 
 BANNED     Every tell in look.md section 12, plus: PBR specular or reflections, bloom, SSR, grain, chromatic
            aberration, a horizon or sky in frame (until the sky card), grey or black shadows, GLB sculpted models for anything the camera
            sees, photo textures, saturated video-game green, white paper, sticker halos, stamped clones (4-6 seeded
-           variants per kind, twins 3+ widths apart), real brand names or legible signboard text.
+           variants per kind, twins 3+ widths apart), brand logos or signboard text that is not an OpenStreetMap name.
 QA         capture.py frames at 1920x1080 for: x14_y17 (Hanuman Dhoka) overview, midrise and key-only; a walk along
            Asan (walk route in the card); Thamel at 20:30 (night profile); Swayambhu hill at 16:45 (dusk profile);
            Boudha overview by day. Each measured with measure.py (storybook / dusk / night) and attached with the
