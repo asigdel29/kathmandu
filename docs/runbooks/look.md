@@ -146,3 +146,34 @@ document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 30; });   /
 
 A key press (P, M, J, N, Esc) leaves `document.getAnimations()` empty: repeated actions do not animate. The motion
 contract is `docs/paper-spec.md`, Interface motion; `apps/game/src/ui/motion.test.ts` holds the stylesheet to it.
+
+## The clock, the sun and the weather (F2)
+
+`apps/game/src/world/` (clock, sun) and `apps/game/src/weather/` (data, mapping), drawn by `apps/game/src/paper/weatherPaper.ts` and
+`paper/tiharStrings.ts`.
+
+- **Clock.** With no `?t=` the game time is Kathmandu's real time (`Asia/Kathmandu`, UTC+5:45, no daylight saving) and runs at real
+  speed; the HUD tag shows `live`. `?t=HH:MM` (or the sky card's **Play day**) runs the day fast, 1 game hour per 2 real minutes (tag:
+  `play`); **Live clock** returns. `?date=YYYY-MM-DD` sets the day the sun and Tihar are computed for (default today, in Kathmandu). A
+  saved session restores its time only if it was a played day.
+- **The sun.** `sun.ts` computes elevation and azimuth for an instant and sunrise, solar noon and sunset for a local day (NOAA
+  equations). `moodAt(hours, sun)` moves the dawn and dusk windows of the four moods to the day's sunrise and sunset (the authored
+  schedule is built around 06:30 and 17:45): in December golden hour comes about half an hour earlier, in June about an hour later.
+- **Weather.** `WeatherSystem` serves the live feed (`api.open-meteo.com` every 10 minutes, `air-quality-api.open-meteo.com` every 30,
+  polled from the game loop) or a preset: `?weather=live|clear|overcast|rain|mist`; `?clearair=1` is "Preview clear air" (pristine
+  PM2.5 and visibility; cloud, rain and wind stay). Offline or stale data (over 40 minutes) falls back to a default dusty sky and the
+  HUD hides the temperature. Mapping (`weather/mapping.ts`): cloud softens the key (to 0.55) and lifts the fill (to 1.4); rain
+  turns on tissue strokes and darkens the page a step (exposure 0.9); PM2.5 and visibility set the lens haze (0.35x clear to 2.2x
+  hazy, starting nearer when hazy, warm pale dust or cool pale mist); wind scales prayer-flag and banner sway (0.35x to 1.5x).
+  Rain and mist are paper pieces (`weatherPaper.ts`): thin strokes of tissue, and pale folding-screen sails of card in three stepped
+  values that stand on their crease and fold flat again; never a colour over the frame. The sky card (HUD cloud button) holds the clock
+  and weather choices and the Open-Meteo credit.
+- **Tihar.** `weather/tihar.ts` has Laxmi Puja per year (2026 to 2032), strings are lit two days either side. On the cores (zones
+  ending `-core`) strings of paper bulbs hang between the street poles and rise on the line between the poles' feet (`?tihar=1` shows
+  them out of season, `?tihar=0` hides them). The bulbs' lit cores follow the night glow.
+- **Frames.** `?date=2026-11-30&t=14:00&weather=clear` (and `overcast`, `rain`, `mist`, `live`) at the Hanuman Dhoka spawn of the QA
+  table above; `tile=x14_y17&x=-5762&z=-372&t=20:30&date=2026-11-08` for the Tihar strings. The live frames need network: the game
+  waits up to 2 s for the first answer before its first frame.
+- **Tests.** `world/sun.test.ts` (solstice noon elevation within 1 degree of 90 - latitude +/- 23.44, almanac sunrise and sunset),
+  `weather/weather.test.ts` (parsing, the poller with the API blocked, the PM2.5-to-haze mapping), `weather/tihar.test.ts`,
+  `weather/placement.test.ts`, `weather/strings.test.ts`; `apps/game/e2e/weather.spec.ts` blocks and mocks the API in a browser.

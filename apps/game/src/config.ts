@@ -1,6 +1,9 @@
 import type { TileId } from '@ktm/geo';
 import { VehicleType } from '@ktm/schema';
 import { parseMood, type MoodName } from './paper/moods.ts';
+import { parseLocalDate } from './world/kathmanduTime.ts';
+import type { LocalDate } from './world/sun.ts';
+import { parseWeatherMode, type WeatherMode } from './weather/types.ts';
 
 /** `follow` is the diorama camera (default), `iso` the same camera at pitch 54; `street` is a debug flag only. */
 export type View = 'follow' | 'iso' | 'street';
@@ -26,6 +29,16 @@ export interface Config {
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
   mood?: MoodName;
+  /** `?t=` was in the URL: the clock starts at that time and plays the day (otherwise it follows Kathmandu's real time). */
+  timeGiven: boolean;
+  /** `?date=YYYY-MM-DD`: the local day the sun and Tihar are computed for (default: today in Kathmandu). */
+  date?: LocalDate;
+  /** `?weather=live|clear|overcast|rain|mist` (default live; offline falls back to a default sky). */
+  weather?: WeatherMode;
+  /** `?clearair=1`: the "Preview clear air" state. */
+  clearAir: boolean;
+  /** `?tihar=1` shows the Tihar light strings out of season; `?tihar=0` hides them in it. */
+  tihar?: boolean;
 }
 
 export function readConfig(search: string, worldBase: string): Config {
@@ -51,5 +64,10 @@ export function readConfig(search: string, worldBase: string): Config {
     test: q.has('test'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
+    timeGiven: q.has('t'),
+    date: parseLocalDate(q.get('date')),
+    weather: parseWeatherMode(q.get('weather')),
+    clearAir: q.get('clearair') === '1',
+    tihar: q.get('tihar') === '1' ? true : q.get('tihar') === '0' ? false : undefined,
   };
 }

@@ -115,3 +115,18 @@ Surface photographs from Poly Haven, released under the Creative Commons CC0 1.0
 ## Characters
 
 No third-party models. The hero, the pedestrians and the drivers are paper puppets drawn in code (`apps/game/src/paper/figures.ts`, `puppet.ts`) with the vendored kit; they carry no brand names, logos or text.
+
+## Weather, air quality and the sun
+
+| Data | Source | Author | Licence | Use |
+|---|---|---|---|---|
+| Current weather (temperature, cloud cover, precipitation, weather code, visibility, wind, day flag) | https://open-meteo.com/ , forecast API `https://api.open-meteo.com/v1/forecast` | Open-Meteo.com | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), no key | polled every 10 minutes while the game is on Live weather; read by `apps/game/src/weather/` |
+| Current air quality (PM2.5, US AQI) | https://open-meteo.com/en/docs/air-quality-api , `https://air-quality-api.open-meteo.com/v1/air-quality` | Open-Meteo.com | CC BY 4.0 | polled every 30 minutes; sets the paper haze |
+
+Nothing from these services is stored or redistributed; the numbers move the paper light, haze, rain, mist and sway. The sky card
+(HUD cloud button) carries the line "Weather and air: Open-Meteo.com (CC BY 4.0)."
+
+The sun's position and the day's sunrise and sunset (`apps/game/src/world/sun.ts`) come from the NOAA general solar position
+equations (equation of time, declination, hour angle), a published public formula set implemented here from the equations; no code
+or data file is taken from anywhere. The Tihar dates (`apps/game/src/weather/tihar.ts`) are Laxmi Puja per year from the published
+Nepali calendar, 2026 to 2032.

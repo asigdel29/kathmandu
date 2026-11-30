@@ -11,7 +11,7 @@ const TITLE: Record<WeatherMode, string> = { live: 'Live', clear: 'Clear', overc
 export class WeatherSystem {
   mode: WeatherMode;
   clearAir: boolean;
-  private readonly poller: WeatherPoller;
+  readonly poller: WeatherPoller;
 
   constructor(opts: { poller: WeatherPoller; mode?: WeatherMode; clearAir?: boolean }) {
     this.poller = opts.poller;

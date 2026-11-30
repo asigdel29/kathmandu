@@ -125,3 +125,14 @@ export class Clock {
     return this.t;
   }
 }
+
+/**
+ * The clock a session starts with: `?t=` (or a played day restored from the save) starts the day-fast clock at that
+ * time; `?date=` alone plays from the real time of day on that date; otherwise the clock is Kathmandu's real time.
+ */
+export function createClock(o: { timeGiven: boolean; timeOfDay: number; resumeTime?: number; date?: LocalDate; frozen: boolean; nowMs: number }): Clock {
+  if (o.timeGiven) return new Clock(o.timeOfDay, { frozen: o.frozen, date: o.date });
+  if (o.resumeTime !== undefined) return new Clock(o.resumeTime, { frozen: o.frozen, date: o.date });
+  if (o.date) return new Clock(kathmanduNow(o.nowMs).hours, { frozen: o.frozen, date: o.date });
+  return Clock.live(o.nowMs, { frozen: o.frozen });
+}

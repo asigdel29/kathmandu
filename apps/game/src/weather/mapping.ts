@@ -78,3 +78,19 @@ export function lookFor(state: WeatherState, opts: { clearAir?: boolean } = {}):
     tempC: state.tempC,
   };
 }
+
+/**
+ * The lens haze of the mood, moved by the weather. `dayness` is 1 by day and 0 at night: the night's navy haze keeps
+ * its weight and colour, the day's follows the air. The colour moves only part of the way toward the pale tint (a
+ * paper-pale far layer, never a colour wash over the frame).
+ */
+export function adjustHaze(base: { amount: number; start: number; end: number }, look: WeatherLook, dayness: number): { amount: number; start: number; end: number; tintMix: number } {
+  const d = clamp01(dayness);
+  const range = lerp(1, look.hazeRangeScale, d);
+  return {
+    amount: Math.min(0.95, base.amount * lerp(1, look.hazeScale, d)),
+    start: base.start * range,
+    end: base.end * range,
+    tintMix: look.hazeTintMix * d * 0.6,
+  };
+}

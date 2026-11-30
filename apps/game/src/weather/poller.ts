@@ -41,6 +41,12 @@ export class WeatherPoller {
 
   onChange(cb: () => void): void { this.listeners.push(cb); }
 
+  /** Both feeds have answered once, well or badly (the game waits a moment for this before its first frame). */
+  get settled(): boolean {
+    const done = (f: Feed) => f.data !== undefined || f.fails > 0;
+    return done(this.feeds.weather) && done(this.feeds.air);
+  }
+
   /** Call every frame with the wall clock in ms: starts whichever request is due. */
   poll(nowMs: number): void {
     this.tick('weather', nowMs);

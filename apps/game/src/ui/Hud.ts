@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { localToLonLat, tileId, tileIndexAt } from '@ktm/geo';
 import { formatDistance } from '../map/waypoint.ts';
 import { Card, h, pressable } from './Cards.ts';
-import { arrowIcon, pauseIcon, skyIcon, skyPhase, soundIcon, type SkyPhase } from './icons.ts';
+import { arrowIcon, cloudIcon, pauseIcon, skyIcon, skyPhase, soundIcon, type SkyPhase } from './icons.ts';
 import type { Place } from './places.ts';
 
 const UPDATE_INTERVAL_S = 0.25;
@@ -11,6 +11,9 @@ export function formatClock(timeOfDay: number): string {
   const mins = Math.round((((timeOfDay % 24) + 24) % 24) * 60) % (24 * 60);
   return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 }
+
+/** The air temperature as the tag shows it: whole degrees Celsius. */
+export function formatTemp(c: number): string { return `${Math.round(c) || 0}°C`; }
 
 export function formatSpeed(kmh: number): string { return `${Math.round(Math.abs(kmh))} km/h`; }
 
@@ -22,12 +25,12 @@ export function relativeBearing(bearingDeg: number, cameraHeadingDeg: number): n
 }
 
 /** The light the paper tags sit in: day, dusk (golden hour and dawn) or night, from the game hour. */
-export function toneFor(hour: number): 'day' | 'dusk' | 'night' {
-  const p = skyPhase(hour);
+export function toneFor(hour: number, sun?: { sunrise: number; sunset: number }): 'day' | 'dusk' | 'night' {
+  const p = skyPhase(hour, sun);
   return p === 'golden' ? 'dusk' : p;
 }
 
-export interface HudHandlers { onPause(): void; onSound(): void }
+export interface HudHandlers { onPause(): void; onSound(): void; onSky?(): void }
 
 /**
  * The HUD as printed paper tags: the place name in Devanagari and Latin (top left), the clock with a pause and a
@@ -44,6 +47,10 @@ export class Hud {
   private readonly latin = h('div', { class: 'latin' });
   private readonly time = h('span', { class: 'time' });
   private readonly sky = h('span', { class: 'sky' });
+  private readonly temp = h('span', { class: 'temp', hidden: '' });
+  private readonly mode = h('span', { class: 'mode', hidden: '' });
+  private readonly skyBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Sky and weather', title: 'Sky and weather' });
+  private sun: { sunrise: number; sunset: number } | undefined;
   private readonly pauseBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Pause (P)', title: 'Pause (P)' });
   private readonly soundBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Sound (N)', title: 'Sound (N)' });
   private readonly speedNum = h('span', { class: 'num' });
@@ -56,13 +63,15 @@ export class Hud {
   private tone = '';
 
   constructor(private el: HTMLElement, handlers: HudHandlers = { onPause() {}, onSound() {} }) {
-    const clock = h('div', { class: 'tag clock', 'aria-label': 'Game time' }, this.sky, this.time);
+    const clock = h('div', { class: 'tag clock', 'aria-label': 'Game time' }, this.sky, this.time, this.temp, this.mode);
     el.append(
       h('div', { class: 'hud-tl' }, this.placeTag),
-      h('div', { class: 'hud-tr' }, clock, this.pauseBtn, this.soundBtn),
+      h('div', { class: 'hud-tr' }, clock, this.skyBtn, this.pauseBtn, this.soundBtn),
       h('div', { class: 'hud-br' }, this.speed),
       this.debugEl,
     );
+    this.skyBtn.innerHTML = cloudIcon();
+    pressable(this.skyBtn, () => handlers.onSky?.());
     pressable(this.pauseBtn, handlers.onPause);
     pressable(this.soundBtn, handlers.onSound);
     this.setMuted(false);
@@ -78,6 +87,15 @@ export class Hud {
     this.dev.textContent = p.dev;
     this.latin.textContent = p.latin;
     this.placeTag.hidden = !p.latin;
+  }
+
+  /** The day's sunrise and sunset (the sky icon follows them), the air temperature (undefined hides it) and whether the clock is live or playing. */
+  setSky(info: { sun?: { sunrise: number; sunset: number }; tempC?: number; live?: boolean }): void {
+    this.sun = info.sun;
+    const t = info.tempC === undefined ? '' : formatTemp(info.tempC);
+    if (this.temp.textContent !== t) { this.temp.textContent = t; this.temp.hidden = t === ''; }
+    const m = info.live === undefined ? '' : info.live ? 'live' : 'play';
+    if (this.mode.textContent !== m) { this.mode.textContent = m; this.mode.hidden = m === ''; }
   }
 
   setMuted(muted: boolean): void {
@@ -127,9 +145,9 @@ export class Hud {
     this.debugEl.textContent = speedKmh === undefined ? info : `${formatSpeed(speedKmh)}  ${info}`;
 
     this.time.textContent = formatClock(timeOfDay);
-    const phase = skyPhase(timeOfDay);
+    const phase = skyPhase(timeOfDay, this.sun);
     if (phase !== this.phase) { this.phase = phase; this.sky.innerHTML = skyIcon(phase); }
-    const tone = toneFor(timeOfDay);
+    const tone = toneFor(timeOfDay, this.sun);
     if (tone !== this.tone) { this.tone = tone; document.documentElement.dataset.tone = tone; }
     if (speedKmh === undefined) this.speed.hidden = true;
     else { this.speed.hidden = false; const n = String(Math.round(Math.abs(speedKmh))); if (this.speedNum.textContent !== n) this.speedNum.textContent = n; }

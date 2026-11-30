@@ -79,3 +79,10 @@ export function arrowIcon(): string {
 export function markerIcon(): string {
   return svg(piece(disc(12, 12, 8), ICON_COLORS.marigold) + `<circle cx="12" cy="12" r="2.6" fill="${INK}" opacity=".8"/>`, 'mission marker');
 }
+
+/** The sky card's button: a cream cloud over a flag-blue rain drop (the weather and the clock live behind it). */
+export function cloudIcon(): string {
+  const cloud = 'M7 17.2A4.1 4.1 0 0 1 6.6 9A5.6 5.6 0 0 1 17.2 7.6A4.8 4.8 0 0 1 17.4 17.2Z';
+  const drop = 'M12 12.2C13.6 14.2 14.4 15.4 14.4 16.5A2.4 2.4 0 0 1 9.6 16.5C9.6 15.4 10.4 14.2 12 12.2Z';
+  return svg(piece(cloud, ICON_COLORS.plaster) + piece(drop, ICON_COLORS.flag, { shadow: false, lit: 0.3, line: 0.5 }), 'sky and weather');
+}

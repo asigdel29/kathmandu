@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Clock, DAY_ELEVATION_DEG, NIGHT_ELEVATION_DEG, nightAmount, sunElevation } from './Clock.ts';
+import { Clock, createClock, DAY_ELEVATION_DEG, NIGHT_ELEVATION_DEG, nightAmount, sunElevation } from './Clock.ts';
 
 const deg = (r: number) => (r * 180) / Math.PI;
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -113,4 +113,16 @@ it('sunTimes follow the clock date through the year', () => {
   c.setDate({ year: 2026, month: 6, day: 21 });
   const jun = c.sunTimes();
   expect(jun.sunset - jun.sunrise).toBeGreaterThan(dec.sunset - dec.sunrise + 2.5);
+});
+
+it('createClock: live by default, play when ?t=, a played save or ?date= says so', () => {
+  const base = { timeOfDay: 16.5, frozen: false, nowMs: NOON_KTM };
+  expect(createClock({ ...base, timeGiven: false }).mode).toBe('live');
+  const t = createClock({ ...base, timeGiven: true, timeOfDay: 9 });
+  expect(t.mode).toBe('play'); expect(t.time).toBe(9);
+  const r = createClock({ ...base, timeGiven: false, resumeTime: 7.5 });
+  expect(r.mode).toBe('play'); expect(r.time).toBe(7.5);
+  const d = createClock({ ...base, timeGiven: false, date: { year: 2026, month: 11, day: 8 } });
+  expect(d.mode).toBe('play'); expect(d.time).toBeCloseTo(12, 9); expect(d.date).toEqual({ year: 2026, month: 11, day: 8 });
+  expect(createClock({ ...base, timeGiven: true, date: { year: 2026, month: 6, day: 21 } }).date.month).toBe(6);
 });

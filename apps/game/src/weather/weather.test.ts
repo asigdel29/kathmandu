@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hazeFromPm25, hazeFromVisibility, lookFor, PRISTINE } from './mapping.ts';
+import { adjustHaze, hazeFromPm25, hazeFromVisibility, lookFor, PRISTINE } from './mapping.ts';
 import { parseAir, parseWeather, AIR_URL, WEATHER_URL } from './openMeteo.ts';
 import { WeatherPoller, AIR_EVERY_MS, REQUEST_TIMEOUT_MS, WEATHER_EVERY_MS, WEATHER_STALE_MS } from './poller.ts';
 import { FALLBACK, PRESETS } from './presets.ts';
@@ -209,5 +209,37 @@ describe('WeatherSystem', () => {
   it('parses ?weather=', () => {
     expect(parseWeatherMode('Rain')).toBe('rain'); expect(parseWeatherMode('live')).toBe('live');
     expect(parseWeatherMode('snow')).toBeUndefined(); expect(parseWeatherMode(null)).toBeUndefined();
+  });
+});
+
+describe('adjustHaze', () => {
+  const base = { amount: 0.3, start: 22, end: 70 };
+  it('keeps far layers crisp on a clear day and pales them in dust', () => {
+    const clear = adjustHaze(base, lookFor(PRESETS.clear), 1), dusty = adjustHaze(base, lookFor(FALLBACK), 1);
+    expect(clear.amount).toBeLessThan(base.amount / 2);
+    expect(clear.tintMix).toBeLessThan(0.02);
+    expect(dusty.amount).toBeGreaterThan(base.amount);
+    expect(dusty.start).toBeLessThan(base.start);
+    expect(dusty.tintMix).toBeGreaterThan(0.1); expect(dusty.tintMix).toBeLessThanOrEqual(0.6);
+  });
+  it('leaves the night haze alone', () => {
+    const night = adjustHaze({ amount: 0.75, start: 14, end: 50 }, lookFor(PRESETS.mist), 0);
+    expect(night).toEqual({ amount: 0.75, start: 14, end: 50, tintMix: 0 });
+  });
+  it('never exceeds an opaque haze', () => {
+    expect(adjustHaze({ amount: 0.9, start: 10, end: 30 }, lookFor(PRESETS.mist), 1).amount).toBeLessThanOrEqual(0.95);
+  });
+});
+
+describe('WeatherPoller.settled', () => {
+  it('is true once both feeds have answered, well or badly', async () => {
+    const p = new WeatherPoller(good);
+    expect(p.settled).toBe(false);
+    p.poll(0); expect(p.settled).toBe(false);
+    await flush();
+    expect(p.settled).toBe(true);
+    const bad = new WeatherPoller(() => Promise.reject(new Error('blocked')));
+    bad.poll(0); await flush();
+    expect(bad.settled).toBe(true);
   });
 });
