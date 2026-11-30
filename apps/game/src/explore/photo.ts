@@ -22,6 +22,12 @@ export function photoView(v: View): View {
 
 export const sameView = (a: View, b: View): boolean => a.x === b.x && a.z === b.z && a.dist === b.dist && a.tilt === b.tilt && a.heading === b.heading;
 
+/** `#3a2410` as an `rgba()` string (the strip's shadow takes the world's shadow colour). */
+export function hexRgba(hex: string, alpha: number): string {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  return m ? `rgba(${parseInt(m[1]!, 16)}, ${parseInt(m[2]!, 16)}, ${parseInt(m[3]!, 16)}, ${alpha})` : `rgba(58, 36, 16, ${alpha})`;
+}
+
 const slugify = (s: string): string => s.normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 /** `kathmandu-boudhanath-1630.png` */
