@@ -856,6 +856,7 @@ async function main(): Promise<void> {
     hud.setExtra(fp ? `${Math.round(fp.y - groundY(fp.x, fp.z))} m up` : '');
     debug.trafficCount = traffic?.count ?? 0;
     debug.pedCount = peds?.count ?? 0;
+    debug.cameraMode = director.mode;
     if (input.mutePressed && !exploring) audio.toggleMute();
     audio.syncTemples(streamer.loaded().values());
     const ti = tileIndexAt(focus.x, focus.z);
