@@ -272,7 +272,7 @@ async function main(): Promise<void> {
   /** Something to do once the camera is the map camera again (a search from Walk, the tour started from Walk). */
   let pendingExplore: { run: () => void; until: number } | undefined;
   const whenExplore = (run: () => void): void => {
-    if (director.mode === 'explore' && !director.flying && !modeBusy) { run(); return; }
+    if (director.mode === 'explore' && !director.handingOff && !modeBusy) { run(); return; }
     pendingExplore = { run, until: performance.now() + 5000 };
     if (director.mode === 'walk') toExplore();
   };
@@ -857,7 +857,7 @@ async function main(): Promise<void> {
     const written = director.hashToWrite(performance.now());
     // the map camera's own actions: what waited for it, the tour, and Photo mode's lens limits
     if (pendingExplore) {
-      if (director.mode === 'explore' && !director.flying && !modeBusy) { const p = pendingExplore; pendingExplore = undefined; p.run(); }
+      if (director.mode === 'explore' && !director.handingOff && !modeBusy) { const p = pendingExplore; pendingExplore = undefined; p.run(); }
       else if (performance.now() > pendingExplore.until) pendingExplore = undefined;
     }
     if (tour.active && director.mode !== 'explore') tour.end();
@@ -871,7 +871,7 @@ async function main(): Promise<void> {
         else if (ev.type === 'arrive' && tracker.mark(ev.stop.slug)) onVisited(ev.stop);
       }
     }
-    exploreUi.setTour(tour.stop, tour.index, tour.length, tour.paused);
+    exploreUi.setTour(tour.stop, tour.position, tour.length, tour.paused);
     if (photoOn && director.mode === 'explore' && !director.flying) {
       const pv = photoView(director.view);
       if (!sameView(pv, director.view)) { director.view = pv; director.apply(); }

@@ -37,7 +37,8 @@ export interface TourEnv {
 }
 
 /**
- * The guided tour: a fly to each stop in turn, a dwell with its caption, then on; the last stop ends it. Pure state:
+ * The guided tour: a fly to each stop in turn, a dwell with its caption, then on. It goes round the list from the stop
+ * it began at and ends after the one before it, so every landmark is on the run whichever one it began at. Pure state:
  * the caller feeds the seconds that passed and the camera's state, and carries out the events. Pause holds the dwell
  * (a fly in progress finishes); previous and next fly at once.
  */
@@ -45,6 +46,8 @@ export class Tour {
   phase: TourPhase = 'idle';
   index = 0;
   paused = false;
+  /** The stop this run began at: the run goes round the list from here and ends at the stop before it. */
+  private first = 0;
   private dwellT = 0;
   private waitT = 0;
   private pending?: TourEvent;
@@ -59,6 +62,8 @@ export class Tour {
   get active(): boolean { return this.phase !== 'idle'; }
   get stop(): Stop | undefined { return this.active ? this.order[this.index] : undefined; }
   get length(): number { return this.order.length; }
+  /** How far into this run the tour is, 0 at the stop it began at: what the caption counts. */
+  get position(): number { return (this.index - this.first + this.order.length) % this.order.length; }
   /** Seconds of the dwell left (the caption's progress), or undefined outside a dwell. */
   get dwellLeft(): number | undefined { return this.phase === 'dwell' ? Math.max(0, this.dwellS - this.dwellT) : undefined; }
 
@@ -68,6 +73,7 @@ export class Tour {
     let best = 0, bestD = Infinity;
     this.order.forEach((s, i) => { const d = Math.hypot(s.x - x, s.z - z); if (d < bestD) { bestD = d; best = i; } });
     this.paused = false;
+    this.first = best;
     this.goTo(best);
   }
 
@@ -76,6 +82,7 @@ export class Tour {
     const i = this.order.findIndex((s) => s.slug === slug);
     if (i < 0) return false;
     this.paused = false;
+    this.first = i;
     this.goTo(i);
     return true;
   }
@@ -116,8 +123,8 @@ export class Tour {
     } else if (!this.paused) {
       this.dwellT += dt;
       if (this.dwellT >= this.dwellS) {
-        if (this.index === this.order.length - 1) { this.phase = 'idle'; out.push({ type: 'end' }); }
-        else { this.goTo(this.index + 1); flush(); }
+        if (this.position === this.order.length - 1) { this.phase = 'idle'; out.push({ type: 'end' }); }
+        else { this.goTo((this.index + 1) % this.order.length); flush(); }
       }
     }
     return out;

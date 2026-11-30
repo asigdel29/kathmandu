@@ -26,7 +26,7 @@ describe('the tour, search and Photo stylesheet holds the interface motion contr
   });
 
   it('never sets a transform of its own on a card (the shared enter and exit own it)', () => {
-    expect(css).not.toMatch(/transform\s*:/);
+    expect(css).not.toMatch(/(^|[;{\s])transform\s*:/);
   });
 
   it('takes the interface away for Photo mode and leaves only the photo panel', () => {

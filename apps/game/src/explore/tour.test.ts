@@ -113,6 +113,31 @@ describe('Tour', () => {
     expect(t.stop!.slug).toBe('b');
   });
 
+  it('starting in the middle goes round the list and ends before the stop it began at', () => {
+    const t = new Tour(order, { dwellS: 1 });
+    t.start(400, 900); // c
+    expect(t.stop!.slug).toBe('c');
+    expect(t.position).toBe(0);
+    const visited: string[] = [];
+    for (let i = 0; i < 400 && t.active; i++) {
+      for (const e of t.update(0.1, env())) if (e.type === 'arrive') visited.push(e.stop.slug);
+    }
+    expect(visited).toEqual(['c', 'a', 'b']);
+    expect(t.active).toBe(false);
+  });
+
+  it('counts the run from the stop it began at, and previous from the first stop wraps to the last of the run', () => {
+    const t = new Tour(order);
+    t.start(400, 0); // b
+    expect(t.position).toBe(0);
+    t.next();
+    expect(t.stop!.slug).toBe('c');
+    expect(t.position).toBe(1);
+    t.prev(); t.prev();
+    expect(t.stop!.slug).toBe('a');
+    expect(t.position).toBe(2);
+  });
+
   it('startAt begins at a named stop; end reports once and goes idle', () => {
     const t = new Tour(order);
     expect(t.startAt('nope')).toBe(false);
