@@ -7,7 +7,7 @@ vendored under an MIT licence is listed with its notice.
 ## Paper kit (`apps/game/src/paper/lib/*`, `apps/game/src/paper/lights.json`, `tools/look/kit/*`)
 
 The paper look's plumbing (paper textures and material, printed cards, hinges and springs, the light rig, the
-lens, sound and life helpers) is vendored unchanged from the papercraft kit by Shikhar, under the MIT licence.
+lens, sound and life helpers) is vendored from the papercraft kit by Shikhar, under the MIT licence, with one addition: `prismFold` takes a `back` option (the inner face of its walls: kraft by default, `'mirror'` for a printed inside) and the type file says so.
 The look gate's capture and measure scripts (`tools/look/kit/capture.py`, `tools/look/kit/measure.py`) are vendored
 from the same kit, unchanged, under the same notice.
 Everything the camera sees (outlines, prints, palette, moods) is designed in `apps/game/src/paper/` for this
@@ -80,7 +80,19 @@ temple bell (the kit's music synthesis). The score is generated in the Bhupali s
 
 ## Vehicles
 
-No third-party models. The six vehicle types are paper constructions in `apps/game/src/vehicles/`, drawn with the vendored kit and documented in `docs/vehicles.md`; they carry no brand names, logos or text.
+No third-party models. The fourteen vehicle types are paper constructions in `apps/game/src/vehicles/`, drawn with the vendored kit and documented in `docs/vehicles.md`; they carry no brand names, logos or text.
+
+## Sail and Fly data
+
+No third-party models, images or code. The boats (`apps/game/src/sail/`), the pigeon, the paraglider and the cloud puffs
+(`apps/game/src/fly/`) are paper constructions drawn with the vendored kit, and the maths (rowing, current, thermals,
+ridge lift) is written for this project. The data they read is already credited above:
+
+| Data | Source | Author | Licence | Use |
+|---|---|---|---|---|
+| Water polygons (the Bagmati, the Bishnumati, Taudaha, Rani Pokhari) | https://www.openstreetmap.org/copyright | OpenStreetMap contributors | ODbL 1.0 | the tiles' water triangles are the boats' water: where they may float and the way a river runs |
+| Terrain heights | https://registry.opendata.aws/terrain-tiles/ | Terrain Tiles on AWS (Mapzen and the sources it lists) | per the registry page | the slope under a glider: ridge lift on faces that look at the sun, the launch heading, landing |
+| Launch and ghat positions (Chandragiri, Phulchowki, Nagarkot; Pashupatinath, Tilganga and Teku ghats, Tankeshwor, Rani Pokhari, the Taudaha shore) | public place coordinates, rounded to four decimals | OpenStreetMap contributors | ODbL 1.0 | where a launch picker places the player |
 
 ## Facade textures
 
