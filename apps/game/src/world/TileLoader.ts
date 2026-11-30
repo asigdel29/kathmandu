@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } from '@ktm/geo';
-import { LabelsFile, Nav, PropsFile, ShopsFile, StopsFile, TileMeta, type Manifest } from '@ktm/schema';
+import { LabelsFile, Nav, Places, PropsFile, ShopsFile, StopsFile, TileMeta, Transit, type Manifest } from '@ktm/schema';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { inAerodrome } from '../air/tia.ts';
@@ -11,6 +11,8 @@ export interface LoadedTile {
   id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[];
   /** Printed words (shop boards, bus stops, place tags and road names): optional files of a full-detail tile. */
   shops?: ShopsFile; stops?: StopsFile; labels?: LabelsFile;
+  /** Optional activity data of a full-detail tile (docs/contracts.md section 14); absent on tiles published without it. */
+  places?: Places; transit?: Transit;
   /** The dressed buildings of a full-detail tile (printed, rising). */
   built?: BuiltTile;
   /** The printed page (ground, roads, river, contour hills): its meshes are in `group`. */
@@ -48,12 +50,11 @@ export class TileLoader {
 
   private url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.hash}/${file}`; }
   private async json<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T> { const r = await fetch(this.url(id, file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); return schema.parse(await r.json()); }
-  /** A file a tile may not have (printed words are written only when there is something to print): absent on 404, and a bad file is a warning, not a failed tile. */
-  private async optionalJson<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T | undefined> {
+  /** An optional artifact: undefined when the tile was published without it (404) or the file does not parse; the game goes on. */
+  private async optional<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T | undefined> {
     try {
       const r = await fetch(this.url(id, file));
-      if (r.status === 404) return undefined;
-      if (!r.ok) throw new Error(`${r.status}`);
+      if (!r.ok) return undefined;
       return schema.parse(await r.json());
     } catch (e) { console.warn(`tile ${id} ${file}:`, e); return undefined; }
   }
@@ -99,9 +100,10 @@ export class TileLoader {
       tile.built = await this.surfaces.buildings.dress(tile.buildings, o.x, o.z, lod === 0 ? 0 : 1);
     }
     if (lod === 0) {
-      [tile.props, tile.nav, tile.shops, tile.stops, tile.labels] = await Promise.all([
-        this.json(id, 'props.json', PropsFile), this.json(id, 'nav.json', Nav),
-        this.optionalJson(id, 'shops.json', ShopsFile), this.optionalJson(id, 'stops.json', StopsFile), this.optionalJson(id, 'labels.json', LabelsFile),
+      [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', PropsFile), this.json(id, 'nav.json', Nav)]);
+      [tile.places, tile.transit, tile.shops, tile.stops, tile.labels] = await Promise.all([
+        this.optional(id, 'places.json', Places), this.optional(id, 'transit.json', Transit),
+        this.optional(id, 'shops.json', ShopsFile), this.optional(id, 'stops.json', StopsFile), this.optional(id, 'labels.json', LabelsFile),
       ]);
     }
     // The page prints the ground, roads, river and markings from the model files' geometry; those files are not drawn as meshes.

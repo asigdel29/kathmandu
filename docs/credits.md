@@ -125,6 +125,12 @@ Surface photographs from Poly Haven, released under the Creative Commons CC0 1.0
 
 No third-party models. The hero, the pedestrians and the drivers are paper puppets drawn in code (`apps/game/src/paper/figures.ts`, `puppet.ts`) with the vendored kit; they carry no brand names, logos or text.
 
+## Transit and places
+
+Bus routes, bus stops and named places (restaurants, momo shops, neighbourhoods, landmarks) come from OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License 1.0 (https://www.openstreetmap.org/copyright). `bun run pipeline transit` keeps the `type=route` relations with `route=bus` or `route=trolleybus` and their member ways and stop nodes, the `highway=bus_stop` and `public_transport` nodes, and the named features listed in `docs/contracts.md` section 14; each place keeps its OpenStreetMap id, its name in Latin script and in Devanagari where mapped, a kind and its position. Routes are re-ordered and cut per tile; stops and places are not otherwise changed. The data ships as the per-tile `transit.json` and `places.json` and stays under the ODbL.
+
+The activities are an original design (taxi meter and haggling, momo delivery, bus route, ride share); the fare tariff in `apps/game/src/activities/taxi.json` is a toy in the shape of the Kathmandu meter, with its sources named in the file.
+
 ## Weather, air quality and the sun
 
 | Data | Source | Author | Licence | Use |

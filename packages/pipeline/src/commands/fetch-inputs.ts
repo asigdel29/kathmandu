@@ -29,6 +29,12 @@ export async function fetchInputs(id: string, baseUrl: string, dataDir: string =
     if (!(await download(`${baseUrl}data/v1/terrain/${id}.f32`, tPath))) throw new Error(`no heightmap published for ${id} at ${baseUrl}data/v1/terrain/${id}.f32`);
     terrain = 'fetched';
   }
+  // Activity data is optional: a tile without routes or named places has no file there, and that is fine.
+  for (const kind of ['transit', 'places']) {
+    const dir = `${dataDir}/${kind}`;
+    mkdirSync(dir, { recursive: true });
+    if (!existsSync(`${dir}/${id}.json`)) await download(`${baseUrl}data/v1/${kind}/${id}.json`, `${dir}/${id}.json`);
+  }
   return { features, terrain };
 }
 

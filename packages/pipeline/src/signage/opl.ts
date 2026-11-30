@@ -1,52 +1,24 @@
-/** The little of osmium's OPL text that bus stops need: node tags and the member lists of route relations. */
+/**
+ * Bus stops and their route numbers, read from the same OPL text and the same parser (`../transit/opl.ts`) that the
+ * Drive activities' routes and places use: one reader for the extract, two views of it.
+ */
+import { parseOpl, type OplNode, type Tags } from '../transit/opl.ts';
 
-export type Tags = Record<string, string>;
-export interface OplNode { id: number; lon: number; lat: number; tags: Tags }
+export type { OplNode, Tags };
 export interface OplRoute { id: number; tags: Tags; stops: number[] }
 
-/** OPL writes every character it cannot keep as `%<hex code point>%` (a space is `%20%`, a comma `%2c%`). */
-export function decodeOpl(s: string): string {
-  return s.replace(/%([0-9a-fA-F]+)%/g, (_m, hex: string) => String.fromCodePoint(parseInt(hex, 16)));
-}
-
-function parseTags(field: string): Tags {
-  const out: Tags = {};
-  for (const kv of field.split(',')) {
-    const eq = kv.indexOf('=');
-    if (eq > 0) out[decodeOpl(kv.slice(0, eq))] = decodeOpl(kv.slice(eq + 1));
-  }
-  return out;
-}
-
-/** Nodes that carry tags, and bus route relations with the node members that are stops or platforms. */
+/** Nodes, and bus route relations with the node members that are stops or platforms (an empty role counts as a stop). */
 export function parseStopsOpl(text: string): { nodes: Map<number, OplNode>; routes: OplRoute[] } {
-  const nodes = new Map<number, OplNode>();
+  const data = parseOpl(text);
   const routes: OplRoute[] = [];
-  for (const line of text.split('\n')) {
-    const kind = line[0];
-    if (kind !== 'n' && kind !== 'r') continue;
-    const fields = line.split(' ');
-    const id = Number(fields[0]!.slice(1));
-    let tags: Tags = {}, lon = NaN, lat = NaN, members = '';
-    for (let k = 1; k < fields.length; k++) {
-      const f = fields[k]!;
-      if (f[0] === 'T') tags = parseTags(f.slice(1));
-      else if (f[0] === 'x') lon = Number(f.slice(1));
-      else if (f[0] === 'y') lat = Number(f.slice(1));
-      else if (f[0] === 'M') members = f.slice(1);
-    }
-    if (kind === 'n') { if (Number.isFinite(lon) && Number.isFinite(lat)) nodes.set(id, { id, lon, lat, tags }); continue; }
-    if (tags.route !== 'bus' && tags.route !== 'trolleybus') continue;
-    const stops: number[] = [];
-    for (const m of members ? members.split(',') : []) {
-      if (m[0] !== 'n') continue;
-      const at = m.indexOf('@');
-      const role = at < 0 ? '' : decodeOpl(m.slice(at + 1));
-      if (role === '' || role.startsWith('stop') || role.startsWith('platform')) stops.push(Number(m.slice(1, at < 0 ? undefined : at)));
-    }
-    routes.push({ id, tags, stops });
+  for (const rel of data.relations.values()) {
+    if (rel.tags.route !== 'bus' && rel.tags.route !== 'trolleybus') continue;
+    const stops = rel.members
+      .filter((m) => m.type === 'n' && (m.role === '' || m.role.startsWith('stop') || m.role.startsWith('platform')))
+      .map((m) => m.ref);
+    routes.push({ id: rel.id, tags: rel.tags, stops });
   }
-  return { nodes, routes };
+  return { nodes: data.nodes, routes };
 }
 
 /** A route number a printed disc can hold: 1 to 4 letters or digits ("22", "07", "5A"). Names such as "RingRoad" are not numbers. */

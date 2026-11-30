@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -91,6 +91,11 @@ it('plans hash-addressed immutable uploads with wrangler --remote', async () => 
   const data = mkdtempSync(`${tmpdir()}/ktm-data-`);
   mkdirSync(`${data}/terrain`); writeFileSync(`${data}/terrain/x14_y17.f32`, new Uint8Array(4));
   expect(inputUploads('x14_y17', data).map((i) => i.key)).toEqual(['data/v1/terrain/x14_y17.f32']);
+  // activity data is uploaded when present, and replaced (not skipped) because it is re-derived with the extract
+  mkdirSync(`${data}/transit`); writeFileSync(`${data}/transit/x14_y17.json`, '{"routes":[]}');
+  const withTransit = inputUploads('x14_y17', data);
+  expect(withTransit.map((i) => i.key)).toEqual(['data/v1/transit/x14_y17.json', 'data/v1/terrain/x14_y17.f32']);
+  expect(withTransit[0]).toMatchObject({ skipIfExists: false, cacheControl: 'no-cache' });
 });
 
 it('fetches published inputs and skips files already present', async () => {
@@ -99,6 +104,7 @@ it('fetches published inputs and skips files already present', async () => {
     served.push(req.url!);
     if (req.url === '/world/data/v1/terrain/x14_y17.f32') { res.end(Buffer.from([1, 2, 3, 4])); return; }
     if (req.url === '/world/data/v1/features/x14_y17.geojsonl') { res.end('{"id":"w1"}\n'); return; }
+    if (req.url === '/world/data/v1/transit/x14_y17.json') { res.end('{"routes":[]}'); return; }
     res.statusCode = 404; res.end();
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -107,8 +113,10 @@ it('fetches published inputs and skips files already present', async () => {
     const data = mkdtempSync(`${tmpdir()}/ktm-fetch-`);
     expect(await fetchInputs('x14_y17', base, data)).toEqual({ features: 'fetched', terrain: 'fetched' });
     expect(readFileSync(`${data}/features/x14_y17.geojsonl`, 'utf8')).toBe('{"id":"w1"}\n');
+    expect(readFileSync(`${data}/transit/x14_y17.json`, 'utf8')).toBe('{"routes":[]}');
+    expect(existsSync(`${data}/places/x14_y17.json`)).toBe(false);
     expect(await fetchInputs('x14_y17', base, data)).toEqual({ features: 'present', terrain: 'present' });
-    expect(served).toHaveLength(2);
+    expect(served.filter((u) => !u.includes('/v1/transit/') && !u.includes('/v1/places/'))).toHaveLength(2); // the optional activity files are asked for, and their 404s are fine
     await expect(fetchInputs('x00_y00', base, data)).rejects.toThrow(/no heightmap/);
   } finally {
     server.close();

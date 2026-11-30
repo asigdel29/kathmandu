@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { hash01 } from '@ktm/geo';
+import { hash01, localToLonLat, tileOrigin } from '@ktm/geo';
 import { LabelsFile, ShopsFile, StopsFile, SHOP_KINDS } from '@ktm/schema';
 import { fixtureInputs } from '../../test/fixture-tile.ts';
 import { buildTile } from '../build/tile.ts';
@@ -10,7 +10,7 @@ import { cutSignage } from './cut.ts';
 import { anchorOf, isShopTags, placeRank, shopKind } from './extract.ts';
 import { cleanName, namesOf } from './names.ts';
 import { makeRefsAt, parseStopsOpl, routeNumber } from './opl.ts';
-import { SegmentIndex, placeStops, roadLabelOf, thin } from './placement.ts';
+import { SegmentIndex, mergeRouteStops, placeStops, roadLabelOf, routeStopInputs, thin } from './placement.ts';
 
 // ---- names -------------------------------------------------------------------------------------------------------
 
@@ -268,4 +268,65 @@ it('builds shops.json, stops.json and labels.json into a tile, and the shop boar
   const propsOf = (d: string) => (JSON.parse(readFileSync(`${d}/props.json`, 'utf8')) as { props: { type: string; x: number; z: number }[] }).props;
   expect(propsOf(plain.dir).filter((p) => p.type === 'sign' && Math.hypot(p.x - b.x, p.z - b.z) < b.w / 2 + 1.1).length).toBeGreaterThan(0);
   expect(propsOf(dir).filter((p) => p.type === 'sign' && Math.hypot(p.x - b.x, p.z - b.z) < b.w / 2 + 1.1)).toEqual([]);
+});
+
+// ---- the routes' own stops are printed poles ---------------------------------------------------------------------------------------
+
+it('turns the stops of the bus routes in a tile into poles: a route stop beside a mapped stop adds its number, one alone gets a pole', () => {
+  const mapped = [{ id: 'n9', x: 150, z: 125, refs: ['22'], name: 'Ason' }];
+  const route = [
+    { id: 'n100', x: 153, z: 126, refs: ['5'], name: 'Asan' },   // 3 m from n9: the same pole, adds route 5
+    { id: 'n100', x: 153, z: 126, refs: ['22'] },                // the same stop on route 22: nothing new
+    { id: 'n101', x: 60, z: 128, refs: ['5'], name: 'Indrachowk', nameNe: 'इन्द्रचोक' },  // nothing mapped beside it
+    { id: 'n102', x: 62, z: 128, refs: ['26'] },                 // 2 m from n101: joins it
+  ];
+  const out = mergeRouteStops(mapped, route);
+  expect(out.map((s) => s.id)).toEqual(['n9', 'n101']);
+  expect(out[0]).toMatchObject({ refs: ['5', '22'], name: 'Ason' });   // keeps the mapped name, numbers sorted
+  expect(out[1]).toMatchObject({ refs: ['5', '26'], name: 'Indrachowk', nameNe: 'इन्द्रचोक' });
+  expect(mapped[0]!.refs).toEqual(['22']);                              // the input is not touched
+});
+
+it('merges route stops the same way whatever order the routes arrive in', () => {
+  const mk = (i: number) => ({ id: `n${200 + i}`, x: 20 + (i % 5) * 5, z: 40 + Math.floor(i / 5) * 3, refs: [String(1 + (i % 7))] });
+  const route = Array.from({ length: 20 }, (_, i) => mk(i));
+  const a = mergeRouteStops([], route), b = mergeRouteStops([], [...route].reverse());
+  expect(b).toEqual(a);
+  for (const s of a) expect(s.refs.length).toBeLessThanOrEqual(12);
+});
+
+it('lists only the route stops that lie in the tile, with the route\'s printed number', () => {
+  const local = (lon: number, lat: number) => ({ x: (lon - 85) * 1000, z: (lat - 27) * 1000 });
+  const stop = (id: string, lon: number, lat: number) => ({ id, name: id, lon, lat });
+  const transit = { routes: [
+    { id: 'r1', ref: '22', name: 'Route 22', kind: 'local' as const, stops: [stop('n1', 85.1, 27.1), stop('n2', 85.9, 27.1)], pieces: [] },
+    { id: 'r2', ref: 'Ring Road', name: 'Ring', kind: 'local' as const, stops: [stop('n3', 85.2, 27.2), stop('n4', 85.3, 27.2)], pieces: [] },
+  ] };
+  const out = routeStopInputs(transit, local);
+  expect(out.map((s) => s.id)).toEqual(['n1', 'n3', 'n4']); // n2 is 900 m east: outside the 800 m tile
+  expect(out.map((s) => s.refs)).toEqual([['22'], [], []]); // "Ring Road" is not a number a disc can hold
+});
+
+it('builds a tile whose bus route stops are printed poles with the route\'s number on the disc', async () => {
+  const inp = fixtureInputs();
+  const sigDir = `${inp.outRoot}/../signage`; mkdirSync(sigDir, { recursive: true });
+  const trDir = `${inp.outRoot}/../transit`; mkdirSync(trDir, { recursive: true });
+  const ways = [{ id: 'r1', kind: 'road', geometry: { type: 'LineString', coordinates: [[40, 130], [200, 130]] }, properties: { highway: 'primary', borderStart: false, borderEnd: false } }];
+  writeFileSync(`${inp.featuresDir}/x14_y17.geojsonl`, ways.map((w) => `${JSON.stringify(w)}\n`).join(''));
+  writeFileSync(`${sigDir}/x14_y17.json`, JSON.stringify({ shops: [], stops: [{ id: 'n9', x: 150, z: 125, refs: ['22'], name: 'Ason' }], places: [] }));
+  const o = tileOrigin('x14_y17');
+  const at = (x: number, z: number) => localToLonLat(o.x + x, o.z + z);
+  const stop = (id: string, x: number, z: number) => ({ id, name: id, ...at(x, z) });
+  writeFileSync(`${trDir}/x14_y17.json`, JSON.stringify({ routes: [{
+    id: 'r7', ref: '5', name: 'Route 5', kind: 'local', pieces: [[[40, 130], [200, 130]]],
+    stops: [stop('n100', 151, 126), stop('n101', 70, 128), stop('n102', 1500, 128)],   // the last one is far outside this tile
+  }] }));
+  const res = await buildTile('x14_y17', { ...inp, outDir: `${inp.outRoot}/with`, signageDir: sigDir, transitDir: trDir, quiet: true });
+  const stops = StopsFile.parse(JSON.parse(readFileSync(`${res.dir}/stops.json`, 'utf8'))).stops;
+  expect(stops.map((s) => s.id).sort()).toEqual(['n101', 'n9']);
+  expect(stops.find((s) => s.id === 'n9')!.refs).toEqual(['5', '22']);
+  expect(stops.find((s) => s.id === 'n101')!.refs).toEqual(['5']);
+  // without the route the mapped stop keeps its own number only
+  const without = await buildTile('x14_y17', { ...inp, outDir: `${inp.outRoot}/without`, signageDir: sigDir, transitDir: `${trDir}/none`, quiet: true });
+  expect(StopsFile.parse(JSON.parse(readFileSync(`${without.dir}/stops.json`, 'utf8'))).stops).toMatchObject([{ id: 'n9', refs: ['22'] }]);
 });

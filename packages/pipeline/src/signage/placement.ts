@@ -1,8 +1,9 @@
 import Flatbush from 'flatbush';
-import type { BusStop, LabelsFile, PlaceLabel, RoadLabel, SignageInput } from '@ktm/schema';
+import type { BusStop, LabelsFile, PlaceLabel, RoadLabel, SignageInput, Transit } from '@ktm/schema';
 import { ROAD_LABEL_CLASSES } from '@ktm/schema';
 import { pointInRing, type XZ } from '../build/props.ts';
 import { namesOf } from './names.ts';
+import { routeNumber, sortRefs } from './opl.ts';
 
 export type Seg = [number, number, number, number];
 export interface Nearest { x: number; z: number; dx: number; dz: number; d: number }
@@ -47,6 +48,47 @@ export function placeStops(input: SignageInput['stops'], roads: SegmentIndex, yA
 }
 
 const round2 = (v: number): number => Math.round(v * 100) / 100;
+
+/** A route stop and a mapped bus stop within this distance (m) are the same pole. */
+export const ROUTE_STOP_MERGE_M = 12;
+
+type StopInput = SignageInput['stops'][number];
+
+/**
+ * The stops of the Drive activities' bus routes (`transit.json`) that lie in this tile, one entry per route and stop, with
+ * the route's printed number (none when the route has no number a disc can hold).
+ */
+export function routeStopInputs(transit: Transit, toLocal: (lon: number, lat: number) => { x: number; z: number }, size = 800): StopInput[] {
+  const out: StopInput[] = [];
+  for (const r of transit.routes) {
+    const ref = routeNumber(r.ref);
+    for (const s of r.stops) {
+      const p = toLocal(s.lon, s.lat);
+      if (p.x < 0 || p.x >= size || p.z < 0 || p.z >= size) continue;
+      out.push({ id: s.id, x: p.x, z: p.z, name: s.name, ...(s.nameNe ? { nameNe: s.nameNe } : {}), refs: ref ? [ref] : [] });
+    }
+  }
+  return out;
+}
+
+/**
+ * The pole of a route's stop is the printed pole: a route stop within `reach` of a mapped bus stop adds its route number to
+ * that stop's disc, and a route stop with no pole beside it gets one (the stops F4's bus runs to are the stops that show
+ * a disc). Stops are visited in id order, so the result does not depend on the order the routes are listed in.
+ */
+export function mergeRouteStops(base: readonly StopInput[], route: readonly StopInput[], reach = ROUTE_STOP_MERGE_M): StopInput[] {
+  const out: StopInput[] = base.map((s) => ({ ...s, refs: [...s.refs] }));
+  const sorted = [...route].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : (a.refs[0] ?? '') < (b.refs[0] ?? '') ? -1 : 1));
+  for (const r of sorted) {
+    let best: StopInput | undefined, bd = reach;
+    for (const s of out) { const d = Math.hypot(s.x - r.x, s.z - r.z); if (d <= bd) { best = s; bd = d; } }
+    if (!best) { out.push({ ...r, refs: [...r.refs] }); continue; }
+    best.refs = sortRefs(new Set([...best.refs, ...r.refs])).slice(0, 12);
+    if (!best.name && r.name) best.name = r.name;
+    if (!best.nameNe && r.nameNe) best.nameNe = r.nameNe;
+  }
+  return out;
+}
 
 /** Road pieces that carry their name on the HUD: trunk, primary and secondary, at least this long (m). */
 export const ROAD_LABEL_MIN_M = 40;
