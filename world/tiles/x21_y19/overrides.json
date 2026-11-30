@@ -1,0 +1,33 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a1034306510": { "style": "temple_brick", "levels": 4, "roof": "pitched", "name": "Thrangu Tashi Choling Monastery" },
+    "a1041511984": { "style": "temple_brick", "levels": 3, "roof": "pitched", "name": "Guru Lakhang Monastery" },
+    "a419060046": { "style": "temple_brick", "levels": 3, "roof": "pitched", "name": "Sakya Maitreya Lhakang" },
+    "a418625222": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Old Dhabzang" },
+    "a1823738004": { "style": "temple_brick", "levels": 4, "roof": "flat", "name": "Tashi Samtenling Monastery" },
+    "a683956232": { "style": "temple_brick", "levels": 4, "roof": "flat", "name": "Tharlam Gompa" },
+    "a1829134708": { "style": "temple_brick", "levels": 3, "roof": "flat", "name": "Tharig Rinpoche Gompa" },
+    "a1823481990": { "style": "temple_brick", "levels": 3, "roof": "flat", "name": "Pal-Nye Gompa" },
+    "a1828350188": { "style": "temple_brick", "levels": 3, "roof": "flat", "name": "Dharmaraj Foundation" },
+    "a1824710806": { "style": "temple_brick", "levels": 1, "roof": "pitched", "name": "Bauddha Pipalbot" },
+    "a1638941412": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Radha-Krishna Temple" },
+    "a5854279": { "style": "institutional", "levels": 4, "roof": "flat", "name": "Stupa Community Hospital" },
+    "a453670582": { "style": "institutional", "levels": 5, "roof": "flat", "name": "Chinese People Hospital" },
+    "a683585752": { "style": "institutional", "levels": 5, "roof": "flat", "name": "Rangjung Yeshe Institute" },
+    "a683585828": { "style": "institutional", "levels": 4, "roof": "flat", "name": "Rangjung Yeshe Institute" },
+    "a422508854": { "style": "institutional", "levels": 3, "roof": "flat", "name": "Pulbhari School" },
+    "a423810850": { "style": "institutional", "levels": 3, "roof": "flat", "name": "Kathmandu Municipality Ward No. 6 Office" },
+    "a418977542": { "style": "rcc_plaster_white", "levels": 5, "roof": "flat", "name": "Smile Dental Hospital" },
+    "a419060352": { "style": "rcc_plaster_white", "levels": 4, "roof": "flat", "name": "Aarya Chaitya Inn" },
+    "a439857228": { "roof": "pitched" },
+    "a442713788": { "roof": "pitched" },
+    "a442713790": { "roof": "pitched" },
+    "a442713792": { "roof": "pitched" },
+    "a442713794": { "roof": "pitched" },
+    "a1823767954": { "remove": true }
+  },
+  "roads": {},
+  "notes": "Boudha: the Boudhanath Stupa (hero, tile centre-west) with a ring of three- to five-storey shops, guesthouses and Tibetan monasteries around it. The stupa's own footprint is not built; the Boudhanath landmark stands there. Gompas without a tagged building take the temple style on the nearest footprint, one small footprint that clips a lane is removed."
+}

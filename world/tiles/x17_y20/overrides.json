@@ -1,0 +1,250 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a392120764": {
+      "style": "institutional",
+      "roof": "pitched"
+    },
+    "a392120786": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a392120962": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Baluwatar School"
+    },
+    "a396266540": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a396859470": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "name": "Rastriya Prajatantra Party Nepal"
+    },
+    "a398022712": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a399571722": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a399571730": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a406892452": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a406892724": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a406892964": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a406896438": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "name": "Apeiron Italian Voluntary Association"
+    },
+    "a407130684": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a407130728": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a426895428": {
+      "style": "tin_shed",
+      "roof": "pitched"
+    },
+    "a426895430": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a426895434": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a426895438": {
+      "style": "tin_shed",
+      "roof": "pitched"
+    },
+    "a426895440": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a430107230": {
+      "style": "institutional",
+      "roof": "pitched"
+    },
+    "a430107234": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a430107246": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a430107250": {
+      "style": "institutional",
+      "roof": "pitched"
+    },
+    "a430107252": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a430107266": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a430107268": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a432887416": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Nepal Beijing Friendship Hospital"
+    },
+    "a433828418": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a433828420": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a433828428": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a433828430": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a446541016": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a446541022": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452128862": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a473610148": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a475253800": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a476122366": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a476124940": {
+      "style": "tin_shed",
+      "levels": 1,
+      "name": "Rice mill"
+    },
+    "a476124978": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a479102718": {
+      "style": "tin_shed",
+      "levels": 1
+    },
+    "a481881298": {
+      "levels": 9,
+      "style": "commercial_glass",
+      "roof": "flat",
+      "name": "Kalika Tower"
+    },
+    "a485636470": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a485863710": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a1003281894": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "name": "international organization for migration"
+    },
+    "a1293578816": {
+      "style": "temple_brick",
+      "roof": "pitched",
+      "levels": 2
+    },
+    "a1294262366": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1294262368": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1294262386": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1294304096": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1294304116": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1294334882": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1814738618": {
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a1814738654": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1814738658": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1814738660": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a1815569708": {
+      "remove": true
+    },
+    "a2323268872": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a2323926840": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a2323926842": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    }
+  }
+}
