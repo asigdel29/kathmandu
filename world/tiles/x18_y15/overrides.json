@@ -1,0 +1,30 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a1012797998": { "remove": true },
+    "a1828339494": { "remove": true },
+    "a376869506": { "style": "institutional", "name": "Old Whitehouse International College" },
+    "a384459058": { "style": "tin_shed", "levels": 1, "name": "Launch and Tiffin Box" },
+    "a384871410": { "style": "commercial_glass", "name": "Ace Institute of Management" },
+    "a407415074": { "style": "commercial_glass", "name": "Aviyaan / Softwel" },
+    "a407937866": { "style": "institutional" },
+    "a412959984": { "style": "commercial_glass", "name": "Genesis Consultancy" },
+    "a413633286": { "style": "institutional" },
+    "a413679136": { "style": "institutional", "levels": 6, "name": "International College of Hospitality Management" },
+    "a413690256": { "style": "institutional" },
+    "a439284762": { "style": "institutional" },
+    "a439290568": { "style": "institutional" },
+    "a439798374": { "style": "institutional" },
+    "a440591200": { "style": "institutional", "levels": 6, "name": "CIST College" },
+    "a870567794": { "style": "commercial_glass", "levels": 4, "name": "Nepal Investment Bank" },
+    "a1228492310": { "style": "institutional" },
+    "a1833871556": { "style": "commercial_glass", "levels": 6, "name": "Eyeplex Mall" },
+    "a1834155944": { "style": "commercial_glass", "name": "Yes Informatics" },
+    "a1834241974": { "style": "commercial_glass", "name": "Silicon Soft" },
+    "a1834242220": { "style": "institutional", "levels": 5, "name": "Stamford College" },
+    "a2312399168": { "style": "commercial_glass", "name": "Fusemachines Nepal" }
+  },
+  "roads": {},
+  "notes": "Zone stays suburb. The tile is a dense mixed quarter of lanes, colleges, offices and clinics, so the default is four storeys for the RCC infill. Colleges tagged building=college are set to the institutional style by id, as the default picker does not know that tag. Two footprints under 8 square metres are removed as slivers."
+}
