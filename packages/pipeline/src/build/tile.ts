@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import Flatbush from 'flatbush';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, PIPELINE_VERSION, TILE_SIZE_M, hash01, heightAt, localToLonLat, lonLatToLocal, tileOrigin } from '@ktm/geo';
-import { BUILDING_GRADES, Hero, Nav, Overrides, PropsFile, TileMeta, gradeIndex, type BuildingGrade, type Prop } from '@ktm/schema';
+import { BUILDING_GRADES, Hero, Nav, Overrides, Places, PropsFile, TileMeta, Transit, gradeIndex, type BuildingGrade, type Prop } from '@ktm/schema';
 import { assignGrade, parseHeight, parseLevels } from '../buildings/merge.ts';
 import { resamplePolyline } from '../geom/resample.ts';
 import { MeshBuilder } from '../gltf/mesh.ts';
@@ -27,6 +27,8 @@ const SHOP_ROADS = new Set(['trunk', 'primary', 'secondary', 'tertiary']);
 
 export interface BuildOptions {
   featuresDir?: string; terrainDir?: string; worldDir?: string; outDir?: string;
+  /** Per-tile `<id>.json` inputs of `bun run pipeline transit`; by default the `transit` and `places` folders next to `featuresDir` (data/transit, data/places). */
+  transitDir?: string; placesDir?: string;
   /** Suppress the per-artifact report. */
   quiet?: boolean;
 }
@@ -113,6 +115,13 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const overrides = Overrides.parse(JSON.parse(overridesText));
   const propsExtraText = readText(`${worldDir}/tiles/${id}/props.extra.json`, '{"props":[]}');
   const propsExtra = PropsFile.parse(JSON.parse(propsExtraText));
+  // Optional activity data (docs/contracts.md section 14): bytes as read go into the hash and into the artifact.
+  const transitPath = `${opts.transitDir ?? (opts.featuresDir ? `${opts.featuresDir}/../transit` : PATHS.transit)}/${id}.json`;
+  const placesPath = `${opts.placesDir ?? (opts.featuresDir ? `${opts.featuresDir}/../places` : PATHS.places)}/${id}.json`;
+  const transitText = existsSync(transitPath) ? readFileSync(transitPath, 'utf8') : undefined;
+  const placesText = existsSync(placesPath) ? readFileSync(placesPath, 'utf8') : undefined;
+  if (transitText !== undefined) Transit.parse(JSON.parse(transitText));
+  if (placesText !== undefined) Places.parse(JSON.parse(placesText));
   const heroes = heroFootprints(worldDir, origin);
   const features: Feature[] = new TextDecoder().decode(featuresBytes).split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as Feature);
   const roads = features.filter((f) => f.kind === 'road' && f.geometry.type === 'LineString');
@@ -140,6 +149,8 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const hasher = createHash('sha256');
   hasher.update(String(PIPELINE_VERSION)); hasher.update(featuresBytes); hasher.update(terrainBytes);
   hasher.update(overridesText); hasher.update(propsExtraText); hasher.update(JSON.stringify(heroes));
+  if (transitText !== undefined) { hasher.update('transit'); hasher.update(transitText); }
+  if (placesText !== undefined) { hasher.update('places'); hasher.update(placesText); }
   const inputsHash = hasher.digest('hex');
 
   // 3. zone
@@ -312,6 +323,10 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const nav = Nav.parse({ nodes: [...nodes.values()], edges });
   writeFileSync(`${dir}/props.json`, JSON.stringify(propsFile));
   writeFileSync(`${dir}/nav.json`, JSON.stringify(nav));
+  // A rebuild without these inputs must not leave an older build's files behind.
+  rmSync(`${dir}/transit.json`, { force: true }); rmSync(`${dir}/places.json`, { force: true });
+  if (transitText !== undefined) writeFileSync(`${dir}/transit.json`, transitText);
+  if (placesText !== undefined) writeFileSync(`${dir}/places.json`, placesText);
 
   // 12. meshes, heightmap, meta
   const buildings = await writeGlb(`${dir}/buildings.glb`, [
@@ -334,6 +349,8 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     'props.json': size('props.json'), 'nav.json': size('nav.json'), 'height.f32': size('height.f32'),
   };
   if (waterOut.bytes) bytes['water.glb'] = waterOut.bytes;
+  if (transitText !== undefined) bytes['transit.json'] = size('transit.json');
+  if (placesText !== undefined) bytes['places.json'] = size('places.json');
   const meta = TileMeta.parse({
     id, version: 1,
     kind: buildingCount >= CONTENT_MIN_BUILDINGS || roadCount >= CONTENT_MIN_ROADS ? 'content' : 'terrain',
@@ -352,6 +369,8 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     waterOut.bytes ? `water.glb ${fmt(waterOut.bytes)} B ${fmt(waterOut.triangles)} tris` : 'water.glb 0 B 0 tris (not written)',
     `props.json ${fmt(bytes['props.json']!)} B ${fmt(propsFile.props.length)} props, nav.json ${fmt(bytes['nav.json']!)} B ${fmt(nav.nodes.length)} nodes ${fmt(nav.edges.length)} edges`,
   ];
+  if (transitText !== undefined) lines.push(`transit.json ${fmt(bytes['transit.json']!)} B ${fmt(Transit.parse(JSON.parse(transitText)).routes.length)} routes`);
+  if (placesText !== undefined) lines.push(`places.json ${fmt(bytes['places.json']!)} B ${fmt(Places.parse(JSON.parse(placesText)).places.length)} places`);
   const byType: Record<string, number> = {};
   for (const p of propsFile.props) byType[p.type] = (byType[p.type] ?? 0) + 1;
   lines.push(`props by type: ${Object.entries(byType).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);

@@ -1,0 +1,102 @@
+/*
+ * Drive interface: the mode bar, the Drive picker, the activity tag, the question card, the toasts and the map's
+ * "Drive here" popover. Built on the paper UI's pieces (ui/paperUi.css: .tag, .sheet, .stack, .btn, .card, .key, .hole) and
+ * its tokens. Interface motion (docs/paper-spec.md): nothing here repeats with an animation. Opening is the shared `.card`
+ * motion (0 ms by key, a 3-4 degree hinge tilt by pointer, the paper rise for a first-time moment); the only transitions
+ * of this file are a tooltip, transform and opacity, ease-out.
+ */
+
+/* ---- mode bar (left, under the place tag) ---- */
+#modebar { position: fixed; left: 18px; top: 92px; z-index: 4; display: flex; gap: 4px; padding: 5px; pointer-events: auto; transform: rotate(-.3deg); }
+.mode-btn { flex-direction: column; justify-content: center; gap: 2px; min-width: 70px; padding: 7px 10px 6px; letter-spacing: .1em; }
+.mode-en { font: 700 12px/1 var(--serif); text-transform: uppercase; }
+.mode-ne { font: 600 11px/1.1 var(--deva); letter-spacing: 0; text-transform: none; opacity: .75; }
+.mode-btn[data-selected='true'] { background: var(--paper), var(--marigold); box-shadow: var(--cutline), 1px 1px 1px rgb(var(--shadow) / .5); }
+.mode-btn[data-selected='true'] .mode-ne { opacity: 1; }
+.mode-btn[data-disabled='true'] { opacity: .5; cursor: not-allowed; }
+.mode-btn[data-disabled='true']:active { transform: none; }
+.mode-tip {
+  position: absolute; top: calc(100% + 10px); transform: translateX(-50%) scale(.97); transform-origin: 50% 0; padding: 6px 10px; white-space: nowrap;
+  font: 600 11px/1 var(--serif); letter-spacing: .06em; background: var(--paper), var(--face); border-radius: 3px 4px 3px 5px; box-shadow: var(--lift-small);
+  opacity: 0; pointer-events: none; transition: opacity calc(160ms * var(--slow)) var(--ease-out), transform calc(160ms * var(--slow)) var(--ease-out);
+}
+.mode-tip[data-open='true'] { opacity: 1; transform: translateX(-50%); }
+.mode-tip[data-instant='true'] { transition-duration: 0s; }
+
+/* ---- Drive picker (a popover from the Drive tab) ---- */
+.drive-wrap { position: fixed; left: 18px; top: 168px; z-index: 7; pointer-events: none; }
+.stack.drivepick { width: min(350px, 88vw); }
+.stack.drivepick .sheet.front { padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 6px; }
+.stack.drivepick h2 { margin: 0 0 2px; }
+.pk-start { font: italic 13px/1.3 var(--serif); }
+.pk-start[data-pinned='true'] { color: var(--brick); font-weight: 700; }
+.pk-label { margin-top: 6px; }
+.pk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pk-vehicle { justify-content: center; padding: 9px 4px; letter-spacing: .06em; font-size: 11.5px; text-align: center; }
+.pk-vehicle[data-suits='false'] { opacity: .8; }
+.pk-list { display: flex; flex-direction: column; gap: 6px; }
+.pk-activity { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding: 8px 12px; text-align: left; }
+.pk-act-label { font: 700 12.5px/1 var(--serif); letter-spacing: .12em; text-transform: uppercase; }
+.pk-act-blurb { font: italic 12px/1.25 var(--serif); letter-spacing: 0; text-transform: none; font-weight: 400; }
+.pk-vehicle[data-selected='true'], .pk-activity[data-selected='true'] { background: var(--paper), var(--marigold); box-shadow: var(--cutline), 1px 1px 1px rgb(var(--shadow) / .5); }
+.pk-hint { min-height: 15px; font: italic 12.5px/1.2 var(--serif); color: var(--brick); }
+.stack .foot.pk-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 0; }
+.pk-go { min-width: 170px; }
+.pk-keys { font: italic 12px/1 var(--serif); opacity: .8; }
+
+/* ---- the activity tag (lower right, above the speed tag) ---- */
+.activity-wrap { position: fixed; right: 18px; bottom: 96px; z-index: 5; pointer-events: none; }
+.tag.activity { width: 360px; box-sizing: border-box; padding: 10px 16px 12px 30px; display: flex; flex-direction: column; gap: 3px; transform: rotate(.3deg); }
+.ah-head { display: flex; align-items: baseline; gap: 10px; min-height: 16px; }
+.ah-tag { color: var(--brick); }
+.ah-badge { margin-left: auto; font: italic 600 12.5px/1 var(--serif); }
+.ah-big { display: flex; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums; }
+.ah-bigvalue { font: italic 700 32px/1.1 var(--serif); }
+.ah-biglabel { opacity: .8; }
+.ah-line { font: 600 15px/1.3 var(--serif); min-height: 19px; }
+.ah-line.sub { font: italic 13px/1.3 var(--serif); min-height: 0; }
+.ah-line:empty { display: none; }
+.ah-total { margin-top: 3px; padding-top: 5px; border-top: 1px dashed rgb(59 42 31 / .35); font: italic 12.5px/1.3 var(--serif); }
+.ah-total:empty { display: none; }
+/* The heat bar is constant motion: it follows the game every frame, with no transition (a transform, so no layout). */
+.ah-heat { height: 13px; margin: 3px 0 4px; border-radius: 3px; background: var(--face-3); box-shadow: inset 1px 1px 1px rgb(59 42 31 / .5), 0 0 0 1px rgb(59 42 31 / .6); overflow: hidden; }
+.ah-heatfill { height: 100%; transform-origin: 0 50%; background: var(--brick-lit); will-change: transform; }
+.ah-heat[data-heat='warm'] .ah-heatfill { background: var(--marigold); }
+.ah-heat[data-heat='cooling'] .ah-heatfill, .ah-heat[data-heat='cold'] .ah-heatfill { background: #7F8FA0; }
+/* The route strip: stops on a line, the next one marked. */
+.ah-strip { position: relative; display: flex; justify-content: space-between; margin: 6px 4px 2px; padding-top: 2px; }
+.ah-stripline { position: absolute; left: 8px; right: 8px; top: 9px; height: 3px; background: var(--face-3); box-shadow: 0 0 0 1px rgb(59 42 31 / .5); }
+.ah-stripfill { position: absolute; left: 8px; right: 8px; top: 9px; height: 3px; background: var(--flag); transform-origin: 0 50%; }
+.ah-stop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 20%; font: 600 10px/1.2 var(--serif); text-align: center; opacity: .75; }
+.ah-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--face); box-shadow: 0 0 0 1.5px rgb(59 42 31 / .85); }
+.ah-stop[data-state='done'] .ah-dot { background: var(--flag); }
+.ah-stop[data-state='next'] { opacity: 1; }
+.ah-stop[data-state='next'] .ah-dot { background: var(--marigold); width: 15px; height: 15px; margin: -2px 0 -2px; }
+.ah-stopname { max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- the question card (above the vehicle, so the person asking stays in view) ---- */
+#choice.center { place-items: start center; padding-top: 11vh; box-sizing: border-box; }
+.stack.choice { width: min(380px, 88vw); }
+.stack.choice .sheet.front { padding: 18px 22px 16px; text-align: center; }
+.ch-title { font: 600 22px/1.25 var(--serif); }
+.ch-sub { margin-top: 2px; font: italic 15px/1.35 var(--serif); }
+.ch-buttons { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+.choice-btn { justify-content: center; gap: 9px; padding: 11px 14px; letter-spacing: .08em; }
+
+/* ---- toasts (bottom centre): one system, mounted once ---- */
+#toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 9; display: flex; flex-direction: column-reverse; align-items: center; gap: 10px; pointer-events: none; }
+.toast-wrap { pointer-events: auto; touch-action: pan-y; cursor: grab; }
+.tag.toast { min-width: 200px; padding: 9px 22px 10px; text-align: center; }
+.toast-text { font: 700 16px/1.25 var(--serif); }
+.toast-detail { font: italic 13.5px/1.3 var(--serif); }
+.tag.toast[data-tone='narrative'] .toast-text { font-size: 20px; }
+
+/* ---- the map's "Drive here" popover: opens at the clicked point and scales from it ---- */
+.map-pop { position: fixed; z-index: 11; pointer-events: none; }
+.map-pop .tag { padding: 6px; }
+.map-pop .btn { padding: 10px 14px; white-space: nowrap; }
+
+/* reduced motion: the shared card rules already drop every move; the tooltip only fades */
+@media (prefers-reduced-motion: reduce) {
+  .mode-tip { transform: translateX(-50%); }
+}
