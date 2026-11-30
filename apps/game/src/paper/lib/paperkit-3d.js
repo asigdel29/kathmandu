@@ -1126,7 +1126,7 @@ uniform vec4 uAo;      // strength, world radius, bias, -
 uniform vec3 uAoTint; uniform vec2 uProjXY;
 uniform vec3 uHaze; uniform vec3 uHazeP;
 uniform vec4 uLens;    // vignette, grain, grain px, chroma px
-uniform vec3 uVignetteColor; uniform float uTime; uniform float uSharpen;
+uniform vec3 uVignetteColor; uniform float uTime; uniform float uSharpen; uniform float uSky;
 vec3 aces( vec3 x ) { return clamp( ( x * ( 2.51 * x + 0.03 ) ) / ( x * ( 2.43 * x + 0.59 ) + 0.14 ), 0.0, 1.0 ); }
 vec3 toSRGB( vec3 c ) { c = max( c, 0.0 ); return mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) ); }
 float luma( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
@@ -1175,6 +1175,8 @@ void main() {
     col += clamp( ( col - n * 0.25 ) * uSharpen, -0.25, 0.25 ) * ( 1.0 - c / 0.6 );
   }
   float depth = rawDepth( vUv );
+  bool isSky = uSky > 0.5 && depth >= 0.99999;   // the paper sky and far range (a backdrop pass): display colours, left as drawn
+  vec3 rawCol = col;
   vec3 wp = worldAt( vUv, depth );
   // contact occlusion in the world's shadow tint (faded out inside the blur, where a sharp AO edge would give it away)
   if ( uAo.x > 0.0 ) col *= mix( uAoTint, vec3( 1.0 ), mix( contactAO( vUv, texel ), 1.0, smoothstep( 2.0, 8.0, c ) ) );
@@ -1202,11 +1204,12 @@ void main() {
   col = mix( col, mix( vec3( luma( col ) ), col, 0.45 ) * vec3( 0.97, 1.0, 1.03 ), clamp( gm, 0.0, 1.0 ) );
   // lift the deepest tones toward shadowTint (the world's shadow hue: umber on a warm ground, navy at night), never black
   col += uShadowTint * uGrade.w * ( 1.0 - smoothstep( 0.0, 0.45, l ) );
+  if ( isSky ) col = toSRGB( rawCol );
   // haze toward an exact display colour with ground distance from the focus point, counted only away from the camera
   // and sideways (the near foreground of a wide shot must never pale)
   vec2 rel = wp.xz - uFocusW.xz; vec2 rg = normalize( uRight.xz ); vec2 fg = vec2( -rg.y, rg.x );
   float hd = length( vec2( dot( rel, rg ) * 0.75, max( 0.0, -dot( rel, fg ) ) ) );
-  float h = depth >= 0.99999 ? 1.0 : smoothstep( uHazeP.x, uHazeP.y, hd );
+  float h = depth >= 0.99999 ? ( uSky > 0.5 ? 0.0 : 1.0 ) : smoothstep( uHazeP.x, uHazeP.y, hd );
   col = mix( col, uHaze, h * uHazeP.z );
   // mild warm vignette
   float vg = smoothstep( 0.2, 0.85, length( d * vec2( 1.0, 0.85 ) ) * 1.15 );
@@ -1260,7 +1263,7 @@ export class PaperPost {
         uFall: { value: new THREE.Vector4() }, uEdgeCol: { value: new THREE.Vector3() },
         uAo: { value: new THREE.Vector4() }, uAoTint: { value: new THREE.Vector3() }, uProjXY: { value: new THREE.Vector2(1, 1) },
         uHaze: { value: new THREE.Vector3() }, uHazeP: { value: new THREE.Vector3() }, uLens: { value: new THREE.Vector4() },
-        uVignetteColor: { value: new THREE.Vector3() }, uTime: { value: 0 }, uSharpen: { value: 0 },
+        uVignetteColor: { value: new THREE.Vector3() }, uTime: { value: 0 }, uSharpen: { value: 0 }, uSky: { value: 0 },
       },
     });
     this.debug = new THREE.ShaderMaterial({
@@ -1268,6 +1271,7 @@ export class PaperPost {
       fragmentShader: COMMON + 'void main(){ float c = coc( vUv ) / max( uDof2.x, 1.0 ); float s = mix( vUv.y - uDof.x, ( viewDepth( vUv ) - uDof.y ) / uDof.y * uKD, uDof2.w ); gl_FragColor = vec4( s > 0.0 ? c : 0.0, s < 0.0 ? c : 0.0, 0.0, 1.0 ) + vec4( texture2D( tColor, vUv ).rgb * 0.25, 0.0 ); }',
     });
     this.view = 0;
+    this.backdrop = null;   // optional { active, render(renderer, camera) }: a pass drawn before the scene (the sky and far range)
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.dof);
     this.quad.frustumCulled = false;
@@ -1329,7 +1333,12 @@ export class PaperPost {
     g.uLens.value.set(o.vignette, o.grain, o.grainSize * Math.max(1, k), o.chroma * k);
     g.uTime.value = time;
     renderer.setRenderTarget(this.rtScene);
+    // an optional backdrop (the paper sky and far range) is drawn first with its own camera planes; the scene then draws over it on a cleared depth
+    const bd = this.backdrop && this.backdrop.active ? this.backdrop : null, ac = renderer.autoClear, bg = scene.background;
+    g.uSky.value = bd ? 1 : 0;
+    if (bd) { bd.render(renderer, camera); renderer.autoClear = false; scene.background = null; }
     renderer.render(scene, camera);
+    renderer.autoClear = ac; scene.background = bg;
     if (this.view === 1) { this.quad.material = this.debug; renderer.setRenderTarget(null); renderer.render(this.quad, this.quadCam); return; }
     this.quad.material = this.dof;
     renderer.setRenderTarget(this.rtDof);

@@ -6,7 +6,9 @@
  */
 import * as THREE from 'three';
 import { enableSoftShadows, fitShadow, PAPER_LIGHT, PaperPost, paperLights, paperTextures, type LensOptions, type PaperLightRig, type PaperTextures } from './lib/paperkit-3d.js';
-import { keyAzimuth, keyDirection, LENS_DAY, MOODS, moodAt, sunDirection, type Mood, type MoodName, type SunHours } from './moods.ts';
+import { keyAzimuth, keyDirection, LENS_DAY, MOODS, moodAt, MOON_AZIMUTH_DEG, sunAzimuth, sunDirection, type Mood, type MoodName, type SunHours } from './moods.ts';
+import type { SkyLight } from '../sky/SkySystem.ts';
+import { MOON_DISC_ELEV_DEG } from '../sky/skyMoods.ts';
 import { adjustHaze, type WeatherLook } from '../weather/mapping.ts';
 import { PAGE_LIGHT } from './page/pageMaterial.ts';
 import { PANE_GLOW, PaperMaterials } from './materials.ts';
@@ -197,6 +199,24 @@ export class PaperLook {
     if (h.tintMix > 0) o.haze = `#${mixCol(_c, o.haze, w.hazeTint, h.tintMix).getHexString()}`;
   }
 
+
+  /**
+   * The light as the paper sky and the far range take it: the mood blend, the world-fixed key (the range is lit from
+   * where the shadows fall from), the sun and the moon where the sky draws them, and the lens' own haze so the range's
+   * bands pick up where the world's haze leaves off. The moon is drawn lower than its light so it shows at a low tilt.
+   */
+  skyState(camera: THREE.PerspectiveCamera): SkyLight {
+    const night = this.night, o = this.post.o;
+    const key = new THREE.Vector3(...sunDirection(keyAzimuth(this.hours, night), this.elev));
+    const sun = new THREE.Vector3(...sunDirection(sunAzimuth(this.hours), Math.max(this.elev, 6)));
+    const moon = new THREE.Vector3(...sunDirection(MOON_AZIMUTH_DEG, MOON_DISC_ELEV_DEG));
+    const right = this.right.set(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize();
+    return {
+      a: this.current.a, b: this.current.b, k: this.current.k,
+      light: { key, sun, sunAmt: 1 - night, moon, moonAmt: night, night },
+      haze: { start: o.hazeStart, end: o.hazeEnd, amount: o.hazeAmount, focusX: this.post.focus.x, focusZ: this.post.focus.z, rightX: right.x, rightZ: right.z },
+    };
+  }
   /** The weather's look (cloud, rain, air); re-applies the current light when it changes. */
   setWeather(w: WeatherLook): void {
     const prev = this.weather;

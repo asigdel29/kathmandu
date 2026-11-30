@@ -65,6 +65,7 @@ import { SkyCard } from './ui/SkyCard.ts';
 import { WeatherPaper } from './paper/weatherPaper.ts';
 import { TiharStrings } from './paper/tiharStrings.ts';
 import { Signage } from './paper/signage/Signage.ts';
+import { SkySystem } from './sky/SkySystem.ts';
 import { RoadNames } from './ui/RoadNames.ts';
 import { WeatherPoller } from './weather/poller.ts';
 import { WeatherSystem } from './weather/system.ts';
@@ -206,6 +207,10 @@ async function main(): Promise<void> {
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
   const farField = new FarField(scene, config.worldBase, manifest);
+  // The paper sky, the far range (the valley rim and the Himalaya as stepped contour card) and the named peaks: drawn in their own pass, loaded after the first frame and only when a low or high view needs them.
+  const skyBackdrop = new SkySystem(scene, config.worldBase, config.sky);
+  look.post.backdrop = skyBackdrop.backdrop;
+  follow.groundAt = (x, z) => groundAtView(x, z);
   const groundAtView = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? farField.heightAt(x, z) : h - BASE_ELEVATION_M; };
   const director = new CameraDirector(camera, follow, { groundAt: groundAtView });
   director.aspect = innerWidth / innerHeight;
@@ -612,7 +617,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { life, follow, director, farField, cameraUi, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air, drive };
+  window.__ktm = { life, follow, director, farField, cameraUi, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, skyBackdrop, air, drive };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
@@ -889,6 +894,11 @@ async function main(): Promise<void> {
     PAGE_TIME.value = simTime; // the river's drift runs on the simulated clock
     if (director.drives) lensFocus.copy(exploreTarget());
     else if (held) lensFocus.copy(held.at); else lensFocus.copy(follow.look).setY(follow.look.y + 0.6);
+    const exploring = director.mode === 'explore';
+    skyBackdrop.update({
+      mode: exploring ? 'explore' : 'walk', tilt: director.drives ? director.view.tilt : follow.pitch, groundY: director.drives ? director.ty : follow.look.y,
+      dist: director.drives ? director.dist : 0, camera, viewportW: innerWidth, viewportH: innerHeight,
+    }, look.skyState(camera), weather.look(Date.now()));
     look.render(simTime, lensFocus);
     roadNames.update(camera, lensFocus, innerWidth, innerHeight);
   };

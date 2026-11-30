@@ -1,0 +1,295 @@
+/**
+ * The paper sky and the far range, drawn in their own pass before the world with their own near and far planes (the
+ * world's camera reaches only as far as its view needs; the range reaches 120 km). One full-screen draw for the printed
+ * sky (gradient on cardstock with a quiet fibre, the paper sun, the moon and its pinhole stars, the haze band), one for
+ * the cut-paper clouds, one for the stepped contour card of the range: three draw calls (the peak tags are the fourth,
+ * `Peaks.ts`).
+ *
+ * Both go through `PaperPost` as depth-less pixels (the world is drawn over them after the depth is cleared), and the
+ * grade leaves them alone apart from the vignette: the colours here are display colours, so the hex in `skyMoods.ts`
+ * is the hex on the screen and the sky meets the paper haze of the world exactly.
+ */
+import * as THREE from 'three';
+import type { Contour } from './contour.ts';
+import { hexRgb, linear, mixRgb, resolveSky, type ResolvedSky, type RGB } from './skyMoods.ts';
+import type { MoodName } from '../paper/moods.ts';
+
+const SKY_VERT = /* glsl */`
+varying vec2 vNdc;
+void main() { vNdc = position.xy; gl_Position = vec4( position.xy, 1.0, 1.0 ); }
+`;
+
+const NOISE = /* glsl */`
+float hash21( vec2 p ) { vec3 p3 = fract( vec3( p.xyx ) * 0.1031 ); p3 += dot( p3, p3.yzx + 33.33 ); return fract( ( p3.x + p3.y ) * p3.z ); }
+float vnoise( vec2 p ) {
+  vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( hash21( i ), hash21( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash21( i + vec2( 0.0, 1.0 ) ), hash21( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
+}
+`;
+
+const SKY_FRAG = /* glsl */`
+precision highp float;
+varying vec2 vNdc;
+uniform vec3 uFwd; uniform vec3 uRight; uniform vec3 uUp; uniform vec2 uTan;
+uniform vec3 uZenith; uniform vec3 uMid; uniform vec3 uHorizon; uniform vec3 uHaze; uniform float uBand;
+uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uHalo; uniform float uSunAmt;
+uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform float uMoonAmt; uniform vec3 uEdge;
+uniform float uNight; uniform float uWet; uniform vec3 uWetCol; uniform float uOvercast; uniform vec3 uOvercastCol;
+uniform float uPxAng;
+${NOISE}
+/** A paper disc of angular radius r about c: its face, a thin cut edge, and nothing outside. */
+vec4 paperDisc( vec3 dir, vec3 c, float r, vec3 face, vec3 edge, float amt ) {
+  float a = acos( clamp( dot( dir, c ), -1.0, 1.0 ) );
+  float w = max( uPxAng * 1.4, 0.0022 );
+  float inside = 1.0 - smoothstep( r - uPxAng, r + uPxAng, a );
+  float ring = 1.0 - smoothstep( 0.0, w, abs( a - r ) );
+  return vec4( mix( face, edge, ring * 0.55 ), max( inside, ring ) * amt );
+}
+void main() {
+  vec3 dir = normalize( uFwd + vNdc.x * uTan.x * uRight + vNdc.y * uTan.y * uUp );
+  float e = dir.y;
+  // the printed gradient: horizon cream, mid sky, zenith; the haze band joins it to the range
+  vec3 col = mix( uHorizon, uMid, smoothstep( 0.0, 0.26, e ) );
+  col = mix( col, uZenith, smoothstep( 0.2, 0.95, e ) );
+  col = mix( col, uOvercastCol, uOvercast * 0.65 * ( 0.4 + 0.6 * smoothstep( 0.0, 0.5, e ) ) );
+  col = mix( uHaze, col, smoothstep( 0.0, uBand, e ) );
+  col = mix( col, uWetCol, uWet * 0.45 );
+  // cardstock: a quiet fibre carried by the card (fixed to the dome, so it turns with the view)
+  vec2 az = vec2( atan( dir.x, dir.z ), asin( clamp( e, -1.0, 1.0 ) ) );
+  float fibre = vnoise( az * 380.0 ) * 0.5 + vnoise( az * 1300.0 ) * 0.5;
+  col *= 1.0 + ( fibre - 0.5 ) * 0.035;
+  col *= 1.0 + ( vnoise( az * 9.0 + 7.0 ) - 0.5 ) * 0.02;
+  // pinhole stars
+  if ( uNight > 0.01 && e > 0.02 ) {
+    float cell = 0.021;
+    vec2 g = az / cell; vec2 id = floor( g ); vec2 f = fract( g ) - 0.5;
+    float h = hash21( id + 3.1 );
+    if ( h > 0.93 ) {
+      vec2 jit = vec2( hash21( id + 9.7 ), hash21( id + 4.3 ) ) - 0.5;
+      vec2 d = ( f - jit * 0.6 ) * cell; d.x *= cos( az.y );
+      float rr = mix( 0.0010, 0.0019, hash21( id + 1.9 ) );
+      float s = 1.0 - smoothstep( rr * 0.55, rr, length( d ) );
+      col = mix( col, vec3( 0.93, 0.90, 0.78 ), s * uNight * smoothstep( 0.03, 0.22, e ) * 0.9 );
+    }
+  }
+  // the paper sun: a pale halo card behind, a face with a thin cut edge
+  if ( uSunAmt > 0.003 ) {
+    vec4 hl = paperDisc( dir, uSunDir, 0.105, mix( col, uHalo, 0.65 ), uEdge, uSunAmt * 0.8 );
+    col = mix( col, hl.rgb, hl.a );
+    vec4 s = paperDisc( dir, uSunDir, 0.052, uSunCol, uEdge, uSunAmt );
+    col = mix( col, s.rgb, s.a );
+  }
+  // the paper moon: a pale card with punched craters
+  if ( uMoonAmt > 0.003 ) {
+    float r = 0.056;
+    vec4 hl = paperDisc( dir, uMoonDir, r * 1.5, mix( col, uMoonCol, 0.22 ), uEdge, uMoonAmt * 0.6 );
+    col = mix( col, hl.rgb, hl.a * 0.55 );
+    vec3 t1 = normalize( cross( vec3( 0.0, 1.0, 0.0 ), uMoonDir ) ), t2 = cross( uMoonDir, t1 );
+    vec2 lp = vec2( dot( dir, t1 ), dot( dir, t2 ) ) / r;
+    vec3 face = uMoonCol;
+    face = mix( face, face * 0.90, 1.0 - smoothstep( 0.20, 0.23, length( lp - vec2( -0.34, 0.22 ) ) ) );
+    face = mix( face, face * 0.92, 1.0 - smoothstep( 0.15, 0.18, length( lp - vec2( 0.30, -0.18 ) ) ) );
+    face = mix( face, face * 0.93, 1.0 - smoothstep( 0.10, 0.13, length( lp - vec2( 0.06, 0.46 ) ) ) );
+    vec4 m = paperDisc( dir, uMoonDir, r, face, uEdge, uMoonAmt );
+    col = mix( col, m.rgb, m.a );
+  }
+  gl_FragColor = vec4( col, 1.0 );
+}
+`;
+
+const RANGE_VERT = /* glsl */`
+attribute vec4 aNormal; attribute vec4 aColor; attribute vec2 aAux;
+varying vec3 vN; varying vec3 vCol; varying vec2 vAux; varying vec3 vWorld; varying float vDist;
+void main() {
+  vN = aNormal.xyz;
+  vCol = aColor.rgb * aColor.rgb;   // stored as the square root of the linear colour
+  vAux = aAux / 4.0;                // metres: below the top edge, wall height
+  vWorld = position;
+  vDist = distance( position, cameraPosition );
+  gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 );
+}
+`;
+
+const RANGE_FRAG = /* glsl */`
+precision highp float;
+varying vec3 vN; varying vec3 vCol; varying vec2 vAux; varying vec3 vWorld; varying float vDist;
+uniform vec3 uSun; uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uHaze; uniform vec3 uCool; uniform vec3 uEdge;
+uniform vec3 uHazeP; uniform vec2 uFocus; uniform vec2 uRight; uniform float uPx; uniform float uAerial; uniform float uWet; uniform vec3 uWetCol;
+${NOISE}
+void main() {
+  vec3 n = normalize( vN );
+  bool wall = vAux.x < 60000.0 && abs( n.y ) < 0.5;
+  float ndl = dot( n, uSun );
+  float lit = clamp( ( ndl + 0.3 ) / 1.3, 0.0, 1.0 );
+  vec3 col = vCol * ( uAmb + uKey * lit );
+  float px = max( vDist * uPx, 0.01 );
+  if ( wall ) {
+    // the card's edge: a touch darker toward its foot where it meets the card below
+    float t = clamp( vAux.x / max( vAux.y, 0.01 ), 0.0, 1.0 );
+    col *= mix( 1.0, 0.84, t * t );
+    // the cut edge: a thin dark line along the top of each riser, a pale lip under it on the lit faces
+    float w = px * 1.5;
+    float fade = smoothstep( 1.8, 5.5, vAux.y / px );
+    float line = ( 1.0 - smoothstep( w * 0.55, w, vAux.x ) ) * fade;
+    float lip = smoothstep( w * 0.9, w * 1.2, vAux.x ) * ( 1.0 - smoothstep( w * 1.8, w * 2.8, vAux.x ) ) * fade * clamp( ndl * 2.0, 0.0, 1.0 );
+    col = mix( col, col * 1.18 + 0.02, lip * 0.55 );
+    col = mix( col, uEdge, line * 0.8 );
+  }
+  // the quietest fibre
+  col *= 1.0 + ( hash21( floor( gl_FragCoord.xy ) ) - 0.5 ) * 0.02;
+  // aerial perspective as value steps: each band of distance a step paler and cooler, joined to the world's own haze
+  vec2 rel = vWorld.xz - uFocus; vec2 fg = vec2( -uRight.y, uRight.x );
+  float hd = length( vec2( dot( rel, uRight ) * 0.75, max( 0.0, -dot( rel, fg ) ) ) );
+  float main = smoothstep( uHazeP.x, uHazeP.y, hd ) * uHazeP.z;
+  float far = smoothstep( 3000.0, 120000.0, vDist ) * 0.86 * uAerial;
+  float amt = max( main, far );
+  amt = floor( amt * 10.0 + 0.5 ) / 10.0;
+  vec3 veil = mix( uHaze, uCool, 0.4 * smoothstep( 0.1, 0.8, amt ) );
+  col = mix( col, veil, amt );
+  col = mix( col, uWetCol, uWet * 0.18 );
+  gl_FragColor = vec4( col, 1.0 );
+}
+`;
+
+const col3 = (c: RGB) => new THREE.Vector3(...linear(c));
+
+export interface BackdropWeather {
+  /** 0 clear .. 1 overcast: cut-paper clouds and a greyer card */
+  cloud: number;
+  /** 0 clean .. 1 thick (pm2.5): a taller, denser haze band and veiled far bands */
+  haze: number;
+  /** 0 dry .. 1 rain or mist: a cool wet tint */
+  wet: number;
+}
+
+export interface BackdropLight {
+  /** unit vector toward the world key (the sun by day, the moon at night) */
+  key: THREE.Vector3;
+  /** unit vector toward the sun and how much of it shows (0 below the horizon) */
+  sun: THREE.Vector3; sunAmt: number;
+  moon: THREE.Vector3; moonAmt: number;
+  /** 0 day .. 1 night: the stars */
+  night: number;
+}
+
+/** The main lens' haze, so the range's bands pick up where the world's haze leaves off. */
+export interface MainHaze { start: number; end: number; amount: number; focusX: number; focusZ: number; rightX: number; rightZ: number }
+
+export class Backdrop {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 150, 400_000);
+  /** Drawn at all (the view needs it and the sky is ready). */
+  active = false;
+  private readonly skyMat: THREE.ShaderMaterial;
+  private readonly rangeMat: THREE.ShaderMaterial;
+  private range?: THREE.Mesh;
+  private weather: BackdropWeather = { cloud: 0, haze: 0, wet: 0 };
+  private resolved!: ResolvedSky;
+  private mood: [MoodName, MoodName, number] = ['day', 'day', 0];
+  private readonly size = new THREE.Vector2();
+
+  constructor() {
+    const u = THREE.UniformsUtils;
+    this.skyMat = new THREE.ShaderMaterial({
+      vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, depthTest: false, depthWrite: false, toneMapped: false,
+      uniforms: u.clone({
+        uFwd: { value: new THREE.Vector3(0, 0, -1) }, uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uTan: { value: new THREE.Vector2(1, 1) },
+        uZenith: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() }, uHorizon: { value: new THREE.Vector3() }, uHaze: { value: new THREE.Vector3() }, uBand: { value: 0.07 },
+        uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Vector3() }, uHalo: { value: new THREE.Vector3() }, uSunAmt: { value: 0 },
+        uMoonDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonCol: { value: new THREE.Vector3() }, uMoonAmt: { value: 0 }, uEdge: { value: new THREE.Vector3() },
+        uNight: { value: 0 }, uWet: { value: 0 }, uWetCol: { value: new THREE.Vector3() }, uOvercast: { value: 0 }, uOvercastCol: { value: new THREE.Vector3() }, uPxAng: { value: 0.0007 },
+      }),
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.skyMat);
+    quad.frustumCulled = false; quad.renderOrder = -10; quad.name = 'paper-sky';
+    this.scene.add(quad);
+    this.rangeMat = new THREE.ShaderMaterial({
+      vertexShader: RANGE_VERT, fragmentShader: RANGE_FRAG, side: THREE.DoubleSide, toneMapped: false,
+      uniforms: u.clone({
+        uSun: { value: new THREE.Vector3(0.5, 0.8, 0.3) }, uAmb: { value: new THREE.Vector3() }, uKey: { value: new THREE.Vector3() }, uHaze: { value: new THREE.Vector3() },
+        uCool: { value: new THREE.Vector3() }, uEdge: { value: new THREE.Vector3() }, uHazeP: { value: new THREE.Vector3(1, 2, 0.5) }, uFocus: { value: new THREE.Vector2() },
+        uRight: { value: new THREE.Vector2(1, 0) }, uPx: { value: 0.0007 }, uAerial: { value: 1 }, uWet: { value: 0 }, uWetCol: { value: new THREE.Vector3() },
+      }),
+    });
+    this.setMood('day');
+  }
+
+  get hasRange(): boolean { return this.range !== undefined; }
+  /** Triangles of the range, 0 before it has loaded. */
+  get rangeTriangles(): number { return this.range ? (this.range.geometry.getAttribute('position').count / 3) : 0; }
+  /** Draw calls the backdrop makes (the sky, and the range once it is in). */
+  get drawCalls(): number { return 1 + (this.range ? 1 : 0); }
+
+  /** Put the range's cut card in. Frees the CPU copy of every attribute once the GPU has it. */
+  setRange(c: Contour): void {
+    this.range?.geometry.dispose(); if (this.range) this.scene.remove(this.range);
+    const g = new THREE.BufferGeometry();
+    const attr = <T extends THREE.BufferAttribute>(a: T): T => { a.onUpload(function (this: THREE.BufferAttribute) { (this as unknown as { array: unknown }).array = null; }); return a; };
+    g.setAttribute('position', attr(new THREE.BufferAttribute(c.positions, 3)));
+    g.setAttribute('aNormal', attr(new THREE.BufferAttribute(c.normals, 4, true)));
+    g.setAttribute('aColor', attr(new THREE.BufferAttribute(c.colors, 4, true)));
+    g.setAttribute('aAux', attr(new THREE.BufferAttribute(c.aux, 2, false)));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 400_000);
+    const m = new THREE.Mesh(g, this.rangeMat);
+    m.frustumCulled = false; m.renderOrder = 0; m.name = 'far-range';
+    this.range = m; this.scene.add(m);
+  }
+
+  /** The palette for a mood blend (the same blend the world's light uses). */
+  setMood(a: MoodName, b: MoodName = a, k = 0): void {
+    this.mood = [a, b, k];
+    const r = (this.resolved = resolveSky(a, b, k));
+    const s = this.skyMat.uniforms, m = this.rangeMat.uniforms;
+    s.uZenith!.value.copy(col3(r.zenith)); s.uMid!.value.copy(col3(r.mid)); s.uHorizon!.value.copy(col3(r.horizon)); s.uHaze!.value.copy(col3(r.haze));
+    s.uSunCol!.value.copy(col3(r.sun)); s.uHalo!.value.copy(col3(r.sunHalo)); s.uMoonCol!.value.copy(col3(r.moon)); s.uEdge!.value.copy(col3(r.edge));
+    s.uOvercastCol!.value.copy(col3(mixRgb(r.mid, r.cloud, 0.55))); s.uWetCol!.value.copy(col3(mixRgb(r.haze, hexRgb('#9AA6AE'), 0.5)));
+    m.uAmb!.value.set(...r.amb); m.uKey!.value.set(...r.key);
+    m.uHaze!.value.copy(col3(r.haze)); m.uCool!.value.copy(col3(r.cool)); m.uEdge!.value.copy(col3(r.edge));
+    m.uWetCol!.value.copy(col3(mixRgb(r.haze, hexRgb('#9AA6AE'), 0.5)));
+  }
+
+  setLight(l: BackdropLight): void {
+    const s = this.skyMat.uniforms, m = this.rangeMat.uniforms;
+    m.uSun!.value.copy(l.key);
+    s.uSunDir!.value.copy(l.sun); s.uSunAmt!.value = l.sunAmt;
+    s.uMoonDir!.value.copy(l.moon); s.uMoonAmt!.value = l.moonAmt; s.uNight!.value = l.night;
+  }
+
+  /** The weather's hooks: cloud cover, haze density (pm2.5) and a rain or mist tint. */
+  setWeather(w: BackdropWeather): void {
+    this.weather = w;
+    const s = this.skyMat.uniforms, m = this.rangeMat.uniforms;
+    s.uOvercast!.value = w.cloud; s.uWet!.value = w.wet; s.uBand!.value = 0.07 + 0.22 * w.haze;
+    m.uWet!.value = w.wet; m.uAerial!.value = 1 + 0.5 * w.haze;
+  }
+
+  setMainHaze(h: MainHaze): void {
+    const m = this.rangeMat.uniforms;
+    m.uHazeP!.value.set(h.start, h.end, h.amount); m.uFocus!.value.set(h.focusX, h.focusZ); m.uRight!.value.set(h.rightX, h.rightZ);
+  }
+
+  /** Draw the sky and the range into the bound target through the world camera's view, then clear the depth for the world. */
+  render(r: THREE.WebGLRenderer, main: THREE.PerspectiveCamera): void {
+    const c = this.camera;
+    c.position.copy(main.position); c.quaternion.copy(main.quaternion);
+    c.fov = main.fov; c.aspect = main.aspect;
+    c.near = 150; c.far = 400_000;
+    c.updateProjectionMatrix(); c.updateMatrixWorld();
+    const s = this.skyMat.uniforms, t = Math.tan(THREE.MathUtils.degToRad(main.fov) / 2);
+    s.uFwd!.value.set(0, 0, -1).applyQuaternion(c.quaternion); s.uRight!.value.set(1, 0, 0).applyQuaternion(c.quaternion); s.uUp!.value.set(0, 1, 0).applyQuaternion(c.quaternion);
+    s.uTan!.value.set(t * main.aspect, t);
+    const px = (2 * t) / Math.max(1, r.getDrawingBufferSize(this.size).y);
+    s.uPxAng!.value = px; this.rangeMat.uniforms.uPx!.value = px;
+    r.render(this.scene, c);
+    r.clearDepth();
+  }
+
+  dispose(): void {
+    this.range?.geometry.dispose(); this.skyMat.dispose(); this.rangeMat.dispose();
+  }
+
+  get currentMood(): readonly [MoodName, MoodName, number] { return this.mood; }
+  /** The palette of the current blend. */
+  get palette(): ResolvedSky { return this.resolved; }
+  get currentWeather(): BackdropWeather { return this.weather; }
+}
