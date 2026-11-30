@@ -39,7 +39,11 @@ bun run perf -- --shot dist/perf/x14_y17.png    # the spec's 1920x1080 frame of 
 Options: `--root <repo>` measures another checkout (for example a worktree of `main`; it needs its own `bun install`),
 `--world <dir>` points at the tiles and `manifest.json` (default `KTM_WORLD_DIR`, else `dist/`, else the one-tile fixture
 world), `--runs 3` (median of several runs), `--median <files>` (median of kept runs, for runs taken in turn with another checkout), `--size 1280x720`, `--no-build`, `--headless`, `--verbose` (page console and failed requests). The route pins the weather, the date and the festival (`weather=clear&date=2026-02-01&tihar=0`) so it does not wait on the network or change with the day. The default
-window is 1280x720 at device pixel ratio 1. Run on an otherwise idle machine and compare runs of the same machine only.
+window is 1280x720 at device pixel ratio 1. Run on an otherwise idle machine and compare runs of the same machine only. It needs the Playwright browser (`bunx playwright install chromium`) and a window it may open.
+
+### When the game draws
+
+A running world draws every frame. The pause menu, the mission list and the map hold the world: nothing in it moves behind them (time, traffic, people, aircraft and wind stand still), the paper that was mid-rise gets 3 s to finish, and then nothing is drawn until the player does something (a key, a press, a drag, the wheel, a resize). A hidden tab draws nothing. The interface keeps ticking on a held screen, at once on input and otherwise four times a second.
 
 ## Data and credits
 
