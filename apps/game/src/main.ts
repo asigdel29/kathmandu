@@ -6,7 +6,7 @@ import heroesJson from '../../../world/heroes/heroes.json';
 import { GameAudio, TempleSources, type AudioState } from './audio/Audio.ts';
 import { DIORAMA_DIST_M, DIORAMA_FOV_DEG, FollowCamera } from './camera/FollowCamera.ts';
 import { readConfig } from './config.ts';
-import { Input } from './input/Input.ts';
+import { Input, type DriveAxes } from './input/Input.ts';
 import { MapScreen } from './map/MapScreen.ts';
 import { Minimap } from './map/Minimap.ts';
 import { headingFromDirection, type XZ } from './map/projection.ts';
@@ -26,7 +26,7 @@ import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
 import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
-import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
+import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, runTestCard, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
@@ -40,6 +40,19 @@ import { TileStreamer } from './world/TileStreamer.ts';
 import { NavGraph } from './traffic/NavGraph.ts';
 import { Traffic } from './traffic/Traffic.ts';
 import { Pedestrians, type PedCar } from './people/Pedestrians.ts';
+import { WaterField } from './sail/waterField.ts';
+import { SAIL_VIEW, SailSession } from './sail/SailSession.ts';
+import { findShore } from './sail/shore.ts';
+import type { BoatKind } from './sail/boat.ts';
+import { FLIGHT_VIEW, GliderSession, PigeonSession } from './fly/FlightSession.ts';
+import { PerchField, type Perch } from './fly/flight.ts';
+import { perchesFromRoofs, perchesFromTemple } from './fly/perches.ts';
+import { Pigeons } from './fly/Pigeons.ts';
+import { makeSky } from './fly/sky.ts';
+import { seededThermals } from './fly/thermals.ts';
+import { downhillYaw, GLIDE_LAUNCHES, launchXZ, SAIL_LAUNCHES, waterStart } from './modes/launches.ts';
+import { modeOf, type Mode } from './modes/modes.ts';
+import type { Action } from './modes/pickers.ts';
 import { SkyCard } from './ui/SkyCard.ts';
 import { WeatherPaper } from './paper/weatherPaper.ts';
 import { TiharStrings } from './paper/tiharStrings.ts';
@@ -57,6 +70,8 @@ interface KtmDebug {
   /** The accepted mission (null when none): status and current step index (steps.length once done). */
   mission: { id: string; status: string; step: number; markers: number } | null;
    mapOpen: boolean; waypoint: XZ | null;
+  /** walk, drive, sail or fly; the height above the ground while flying, m. */
+  mode: string; altitude: number;
   /** The running Drive activity's kind (none when there is none). */
   activity?: string;
   /** Live aircraft: the feed, the planes in range and the tags on screen. */
@@ -183,6 +198,8 @@ async function main(): Promise<void> {
     onAccept: (i) => { missions.accept(i); },
     onControlsSeen: () => { controlsSeen = true; rememberControlsSeen(storage, () => snapshot()); },
   });
+  /** Mode-bar notice: a short line low on the screen ("No bank in reach"). */
+  const say = (text: string) => { drive.pickers.say(text); };
   sky = new SkyCard(document.getElementById('paper-ui')!, {
     onLiveClock: () => clock.goLive(Date.now()),
     onPlayDay: () => clock.playDay(),
@@ -195,7 +212,7 @@ async function main(): Promise<void> {
   const missions = new MissionSystem(MISSIONS, {
     set(targets) { markers.set(targets); missionMarkers.length = 0; for (const t of targets) missionMarkers.push({ x: t.x, z: t.z }); },
   });
-  const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null };
+  const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null, mode: 'walk', altitude: 0 };
   window.__ktmDebug = debug;
   debug.air = air.debug;
   // Sound stays silent until the first key or pointer press (browser autoplay rule). It is all paper: flaps, steps, a rumble, a felt piano.
@@ -295,6 +312,12 @@ async function main(): Promise<void> {
     vehicles.push(new Vehicle(scene, physics, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
   }
 
+  if (config.garage.length > 0) {
+    // the roster line-up: one parked vehicle of each named type in a row across the view
+    const kinds = config.garage.map((type) => ({ type, width: tunings.vehicles[type].width }));
+    for (const s of lineupSpawns(start, lookAt, kinds)) vehicles.push(new Vehicle(scene, physics, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
+  }
+
   let driving: Vehicle | null = null;
   const enter = (v: Vehicle) => {
     driving = v; v.occupied = true;
@@ -312,6 +335,160 @@ async function main(): Promise<void> {
     player.setActive(true);
     follow.setMode('foot', v.yaw);
   };
+  // ---- Sail and Fly: the other ways to get about ---------------------------------------------------------------
+  const ZERO = new THREE.Vector3();
+  const water = new WaterField();
+  water.outlet = lonLatToLocal(85.2985, 27.6135); // where the Bagmati leaves the valley: rivers run toward it
+  const waterSeen = new Map<string, Float32Array>();
+  const syncWater = () => {
+    for (const [id, t] of streamer.loaded()) {
+      if (t.waterTris.length === 0 || waterSeen.get(id) === t.waterTris) continue;
+      water.setTile(id, t.waterTris); waterSeen.set(id, t.waterTris);
+    }
+    for (const id of [...waterSeen.keys()]) if (!streamer.loaded().has(id as never)) { water.removeTile(id); waterSeen.delete(id); }
+  };
+  const perches = new PerchField();
+  const perchSources = new Set<string>();
+  const syncPerches = () => {
+    for (const [id, t] of streamer.loaded()) {
+      const key = `t:${id}`;
+      if (t.lod !== 0 || !t.built || perchSources.has(key)) continue;
+      const to = tileOrigin(t.id);
+      const tall = t.built.grouping.groups.filter((g) => g.height >= 5 && g.radius >= 2.5).map((g) => ({ cx: g.cx, cz: g.cz, baseY: groundY(to.x + g.cx, to.z + g.cz), height: g.height, radius: g.radius }));
+      perches.set(key, perchesFromRoofs(tall, to.x, to.z, 60));
+      perchSources.add(key);
+    }
+    for (const [slug, g] of heroes.groups()) {
+      const key = `h:${slug}`;
+      if (perchSources.has(key)) continue;
+      perches.set(key, perchesFromTemple(g));
+      perchSources.add(key);
+    }
+    for (const key of [...perchSources]) {
+      const live = key.startsWith('t:') ? streamer.loaded().get(key.slice(2) as never)?.built !== undefined : heroes.groups().has(key.slice(2));
+      if (!live) { perches.remove(key); perchSources.delete(key); }
+    }
+  };
+  const pigeons = config.pigeons ? new Pigeons(scene, look.paper, perches) : undefined;
+
+  let sailing: SailSession | null = null;
+  let flight: PigeonSession | GliderSession | null = null;
+  /** True while a mode change is under way (tiles streaming in at the far end): keys and presses wait. */
+  let busy = false;
+  /** Where the world should be streamed while the player is being taken somewhere. */
+  let travel: THREE.Vector3 | null = null;
+  const lastFoot = new THREE.Vector3();
+  let rideSeed = 1;
+  /** The valley's thermals are the same on every flight: seeded by the world, not the session. */
+  const THERMAL_SEED = 7;
+  let landedFor = 0;
+  const rideVec = new THREE.Vector3();
+  const ridePos = (): THREE.Vector3 | null => sailing ? rideVec.copy(sailing.rig.root.position) : flight ? (() => { const p = flight.pose; return rideVec.set(p.x, p.y, p.z); })() : null;
+  const rideYaw = (): number | undefined => sailing ? sailing.sim.yaw : flight ? flight.pose.yaw : undefined;
+
+  const enterFoot = (x: number, z: number, yaw: number) => {
+    player.teleport(x, groundY(x, z) + CAPSULE_LIFT_M, z);
+    player.heading = yaw;
+    player.setActive(true);
+    follow.setMode('foot', yaw);
+    follow.dist = DIORAMA_DIST_M;
+    follow.snap();
+  };
+  /** Step ashore at the nearest bank. With `force`, a boat with no bank in reach is left where it is. */
+  const endSail = (force = false): boolean => {
+    const s = sailing; if (!s) return true;
+    const shore = findShore(water, s.sim.x, s.sim.z, s.sim.yaw);
+    if (!shore && !force) { say('No bank in reach: row nearer the shore'); return false; }
+    const p = shore ?? { x: s.sim.x, z: s.sim.z };
+    sailing = null; s.dispose();
+    player.setDriving(null);
+    enterFoot(p.x, p.z, s.sim.yaw);
+    return true;
+  };
+  const endFlight = () => {
+    const f = flight; if (!f) return;
+    const p = f.pose;
+    flight = null; f.dispose(); landedFor = 0;
+    if (f.kind === 'glider') player.setDriving(null); else player.mesh.visible = true;
+    enterFoot(p.x, p.z, p.yaw);
+  };
+  const leaveAll = (force = true): boolean => {
+    if (driving) exit(driving);
+    if (sailing && !endSail(force)) return false;
+    endFlight();
+    return true;
+  };
+  /** Keep the world streaming at a far launch while the player is taken there. */
+  const toLaunch = async (at: XZ) => {
+    travel = new THREE.Vector3(at.x, 0, at.z);
+    player.setActive(false);
+    await streamer.update(travel, true);
+    await heroes.update(streamer.loaded());
+    syncWater(); syncPerches();
+  };
+  const startSail = async (boat: BoatKind, launchId: string) => {
+    const l = SAIL_LAUNCHES.find((s) => s.id === launchId); if (!l) return;
+    leaveAll();
+    lastFoot.copy(player.position);
+    const at = launchXZ(l);
+    await toLaunch(at);
+    const st = waterStart(water, at);
+    travel = null;
+    if (!st) { player.setActive(true); enterFoot(lastFoot.x, lastFoot.z, player.heading); say(`No water yet at ${l.name}`); return; }
+    const s = new SailSession(scene, boat, water, st, rideSeed++, look.paper, (x, z) => groundY(x, z));
+    sailing = s;
+    player.setDriving(s.rig.seatFrame, ZERO, 'car');
+    player.teleport(st.x, groundY(st.x, st.z) + CAPSULE_LIFT_M, st.z);
+    follow.setMode('sail', st.yaw); follow.yaw = st.yaw + Math.PI; follow.dist = SAIL_VIEW.dist; follow.pitch = SAIL_VIEW.pitch; follow.snap();
+  };
+  const startFlight = (f: PigeonSession | GliderSession, yaw: number, view: { dist: number; pitch: number }) => {
+    flight = f; landedFor = 0;
+    follow.setMode('fly', yaw); follow.yaw = yaw + Math.PI; follow.dist = view.dist; follow.pitch = view.pitch; follow.snap();
+  };
+  /** The pigeon: from where the player stands, or perched on the nearest temple tier (or roof) to `at`. */
+  const startPigeon = (at?: XZ, facing?: number) => {
+    leaveAll();
+    lastFoot.copy(player.position);
+    const yaw = facing ?? player.heading;
+    const perch: Perch | null = at ? (perches.near(at.x, at.z, 400).find((p) => p.kind === 'tier') ?? perches.near(at.x, at.z, 400)[0] ?? null) : null;
+    const x = perch?.x ?? player.position.x, z = perch?.z ?? player.position.z;
+    const y = perch?.y ?? groundY(x, z) + 3;
+    player.setActive(false);
+    player.mesh.visible = false;
+    startFlight(new PigeonSession(scene, look.paper, { x, y, z, yaw }, perch), yaw, FLIGHT_VIEW.pigeon);
+  };
+  /** The paraglider from a hill launch, or (a review frame) already aloft at `air`: a point, its height above the ground and a heading. */
+  const startGlider = async (launchId: string, air?: { x: number; z: number; agl: number; yaw: number }) => {
+    const l = GLIDE_LAUNCHES.find((s) => s.id === launchId);
+    if (!l && !air) return;
+    leaveAll();
+    lastFoot.copy(player.position);
+    const at = air ?? launchXZ(l!);
+    await toLaunch(at);
+    travel = null;
+    const sky = makeSky(groundY, clock.time);
+    const yaw = air ? air.yaw : downhillYaw(sky.gradient(at.x, at.z), player.heading);
+    const g = new GliderSession(scene, look.paper, { x: at.x, y: groundY(at.x, at.z) + (air ? air.agl : 1.4), z: at.z, yaw }, THERMAL_SEED, groundY);
+    player.setDriving(g.rig.seatFrame, ZERO, 'car');
+    player.teleport(at.x, groundY(at.x, at.z) + CAPSULE_LIFT_M, at.z);
+    startFlight(g, yaw, FLIGHT_VIEW.glider);
+  };
+  const doAction = async (a: Action): Promise<void> => {
+    if (busy) return;
+    busy = true;
+    try {
+      if (a.kind === 'walk') leaveAll(false);
+      else if (a.kind === 'sail') await startSail(a.boat, a.launch);
+      else if (a.flight === 'pigeon') startPigeon();
+      else await startGlider(a.launch);
+    } finally { busy = false; travel = null; }
+  };
+  let skyNow = makeSky(groundY, 12);
+  const stepFlight = (dt: number, axes: DriveAxes) => {
+    const f = flight; if (!f) return;
+    if (f.kind === 'pigeon') f.update(dt, axes, skyNow, perches); else f.update(dt, axes, skyNow);
+  };
+
   let startCar: Vehicle | null = null;
   if (startVehicle) {
     const v = new Vehicle(scene, physics, startVehicle, tunings.vehicles[startVehicle], new THREE.Vector3(start.x, groundY(start.x, start.z), start.z), yawTowards(start, lookAt), look.paper);
@@ -328,6 +505,9 @@ async function main(): Promise<void> {
     tiles: () => navTiles(),
     host: {
       async startDriving(type, at) {
+        // From a boat or the air first: back on the ground (a boat with no bank in reach is left where it is).
+        if (sailing) endSail(true);
+        if (flight) endFlight();
         // A pin on the map can be far from the streamed tiles: load them first, then find the road.
         const to = at ?? { x: focusPoint().x, z: focusPoint().z };
         if (at) { await streamer.update(new THREE.Vector3(at.x, 0, at.z), true); graph.sync(navTiles()); }
@@ -352,8 +532,10 @@ async function main(): Promise<void> {
         follow.snap();
         return { x: spot.x, z: spot.z };
       },
-      walk() { if (driving) exit(driving); },
+      walk() { leaveAll(false); },
       releasePointer() { input.releasePointer(); },
+      ride(a) { void doAction(a); },
+      position: () => focusPoint(),
     },
   });
   const zero = { throttle: 0, steer: 0, handbrake: false };
@@ -371,7 +553,7 @@ async function main(): Promise<void> {
   const startHeading = player.heading;
   const startYaw = follow.yaw;
   const startTime = clock.time;
-  const focusPoint = () => (driving ? driving.group.position : player.position);
+  const focusPoint = () => (driving ? driving.group.position : ridePos() ?? player.position);
   const lensFocus = new THREE.Vector3();
   window.__ktm = { life, follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air, drive };
   look.follow(follow.yaw, follow.look);
@@ -396,13 +578,14 @@ async function main(): Promise<void> {
   };
   await startActivity();
   await air.ready.catch((e: unknown) => console.warn('[air] fixture:', e));
+  if (config.ride) await doAction(config.ride);
   window.__ktmReady = true;
 
   // Autosave every few seconds and whenever the tab is hidden or shown again.
   const snapshot = (): SaveData => {
     const car: Vehicle | null = driving;
-    const p = car ? car.group.position : player.position;
-    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}), ...(clock.mode === 'play' ? { playing: true } : {}) };
+    const p = car ? car.group.position : sailing || flight ? lastFoot : player.position;
+    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}), ...(clock.mode === 'play' ? { playing: true } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
   // First load: the controls card rises once and stays until dismissed (Esc, Enter, the button or the first move key); the save remembers it.
@@ -422,6 +605,7 @@ async function main(): Promise<void> {
   const camDir = new THREE.Vector3();
   let minimapAcc = MINIMAP_INTERVAL_S;
   let sweepAcc = 0;
+  let syncAcc = 0.75;
   let propsWarm = false;
 
   /** Advance the game by frameDt seconds: fixed physics steps (or exactly `forced` of them), then everything else. */
@@ -430,14 +614,17 @@ async function main(): Promise<void> {
     simTime += frameDt;
     // The nav graph follows the streamer; traffic and the maps read it.
     graph.sync(navTiles());
+    if (flight) skyNow = makeSky(groundY, clock.time);
     let steps = 0;
     if (!config.freeze) {
       if (forced !== undefined) steps = forced;
       else ({ steps, acc } = config.autodrive
         ? fixedSteps(acc, frameDt, STEP, Math.ceil(AUTODRIVE_MAX_FRAME_S / STEP), AUTODRIVE_MAX_FRAME_S)
         : fixedSteps(acc, frameDt, STEP, MAX_STEPS));
-      if (steps > 0 && input.interactPressed) {
+      if (steps > 0 && input.interactPressed && !busy) {
         if (driving) exit(driving);
+        else if (sailing) endSail();
+        else if (flight) endFlight();
         else { const v = nearestWithin(player.position, vehicles, ENTER_RADIUS_M); if (v) enter(v); }
       }
       for (let i = 0; i < steps; i++) {
@@ -445,7 +632,9 @@ async function main(): Promise<void> {
         const axes = input.driveAxes();
         // Every vehicle needs its controller updated each step; unoccupied ones ignore the input and hold the handbrake.
         for (const v of vehicles) v.controls(axes, STEP);
-        player.update(STEP, input, camera); // while driving this only ticks the seated pose
+        if (!busy && flight?.kind !== 'pigeon') player.update(STEP, input, camera); // while driving this only ticks the seated pose
+        if (sailing) sailing.update(STEP, axes);
+        if (flight) stepFlight(STEP, axes);
         physics.step(STEP);
       }
       for (let i = vehicles.length - 1; i >= 0; i--) {
@@ -456,7 +645,7 @@ async function main(): Promise<void> {
       }
       if (traffic || peds) graph.sync(navTiles());
       const at: Vehicle | null = driving;
-      const focusPos = at ? at.group.position : player.position;
+      const focusPos = travel ?? (at ? at.group.position : ridePos() ?? player.position);
       if (traffic) {
         // Kinematic targets set here are reached by the colliders during the next frame's physics steps.
         traffic.update(steps * STEP, focusPos, [focusPos, ...life.obstacles()]);
@@ -480,9 +669,13 @@ async function main(): Promise<void> {
     const car: Vehicle | null = driving;
     // The printed contour step under the player's feet (the physics surface stays smooth).
     player.footLiftTarget = car ? 0 : streamer.stepOffsetAt(player.position.x, player.position.z);
-    if (car) focus.copy(car.group.position); else focus.copy(player.position).setY(player.position.y + player.footLift);
-    if (held) { follow.dist = held.dist; follow.update(dt, held.at, input, lookAt, car ? car.yaw : 0); }
-    else follow.update(dt, focus, input, lookAt, car ? car.yaw : 0);
+    const rider = ridePos();
+    if (car) focus.copy(car.group.position); else if (rider) focus.copy(rider); else focus.copy(player.position).setY(player.position.y + player.footLift);
+    if (!rider && !car) lastFoot.copy(player.position);
+    if (travel) focus.copy(travel);
+    const headingNow = car ? car.yaw : rideYaw() ?? 0;
+    if (held) { follow.dist = held.dist; follow.update(dt, held.at, input, lookAt, headingNow); }
+    else follow.update(dt, focus, input, lookAt, headingNow);
     if (input.pausePressed) clock.togglePause();
     clock.advance(frameDt);
     // Light over time: the spec's moods blended by the game clock (or held by ?mood=), the rig turned with the camera.
@@ -507,6 +700,9 @@ async function main(): Promise<void> {
     life.update(frameDt, held ? held.at : focus, Math.min(1, look.lamp), focus);
     if (!propsWarm) propsWarm = props.prewarm(3);
     streetLights.update(frameDt, focus, look.lamp);
+    syncAcc += frameDt;
+    if (syncAcc >= 0.75) { syncAcc = 0; syncWater(); syncPerches(); }
+    pigeons?.update(dt, focus, simTime);
     look.buildings.rise.advance(Math.min(frameDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
     air.update(frameDt, simTime, held ? held.at : focus); // aircraft, their tags and the airfield, on the same clock
     void streamer.update(focus);
@@ -517,6 +713,17 @@ async function main(): Promise<void> {
     if (sweepAcc >= 0.5) { sweepAcc = 0; look.materials.sweep(scene); }
     const speed = car ? Math.abs(car.speedMs) : 0;
     debug.speed = speed; debug.speedKmh = msToKmh(speed); debug.driving = car ? car.type : null; debug.vehicles = vehicles.length;
+    debug.mode = modeOf({ driving: car !== null, sailing: sailing !== null, flying: flight !== null });
+    const fp = flight?.pose;
+    debug.altitude = fp ? Math.round(fp.y - groundY(fp.x, fp.z)) : 0;
+    const riderMs = sailing ? sailing.sim.speed : fp ? fp.speed : undefined;
+    if (riderMs !== undefined) { debug.speed = riderMs; debug.speedKmh = msToKmh(riderMs); }
+    if (flight?.kind === 'glider' && flight.sim.landed) {
+      if (landedFor === 0) say('Landed. E steps out');
+      landedFor += frameDt;
+      if (landedFor > 4) endFlight();
+    }
+    hud.setExtra(fp ? `${Math.round(fp.y - groundY(fp.x, fp.z))} m up` : '');
     debug.trafficCount = traffic?.count ?? 0;
     debug.pedCount = peds?.count ?? 0;
     if (input.mutePressed) audio.toggleMute();
@@ -536,9 +743,9 @@ async function main(): Promise<void> {
       status: source === 'offline' ? 'Offline: showing a default dusty sky.'
         : `${source === 'live' ? 'Live' : weather.label(wallNow)} · ${Math.round(atState.tempC)}°C · PM2.5 ${Math.round(atState.pm25)} · AQI ${Math.round(atState.aqi)}`,
     });
-    hud.update(dt, focus, clock.time, clock.paused, car ? msToKmh(car.speedMs) : undefined, traffic?.count);
+    hud.update(dt, focus, clock.time, clock.paused, car ? msToKmh(car.speedMs) : sailing ? msToKmh(sailing.sim.speed) : fp ? msToKmh(fp.speed) : undefined, traffic?.count);
     if (input.mapPressed && mapScreen.toggle(focus.x, focus.z)) input.releasePointer();
-    const yaw = car ? car.yaw : player.heading;
+    const yaw = car ? car.yaw : rideYaw() ?? player.heading;
     const headingDeg = headingFromDirection(Math.sin(yaw), Math.cos(yaw));
     const info = waypoint.update(focus.x, focus.z);
     hud.setWaypoint(info && { distance: info.distance, relDeg: relativeBearing(info.bearing, headingFromDirection(camDir.x, camDir.z)) });
@@ -560,10 +767,10 @@ async function main(): Promise<void> {
     }
     missions.tick({ dt: steps * STEP, x: focus.x, z: focus.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed, timeOfDay: clock.time });
     markers.update(dt, groundY);
-    // Drive activities: G and 1 / 2 are read here; the vehicle's state goes in, the HUD, toasts and paper people come out.
+    // Drive activities and the three pickers: G, B, V and the digits are read here; the vehicle's state goes in, the HUD, toasts and paper people come out.
     const pick = input.digitPressed();
     drive.update(frameDt, car ? { dt: steps * STEP, x: car.group.position.x, z: car.group.position.z, speed: Math.abs(car.speedMs), yaw: car.yaw, timeOfDay: clock.time } : null,
-      { picker: input.drivePickerPressed, choice: !missions.listOpen && (pick === 1 || pick === 2) ? pick : undefined });
+      { picker: input.drivePickerPressed, sail: input.sailPickerPressed, fly: input.flyPickerPressed, busy, digit: missions.listOpen ? undefined : pick, mode: debug.mode as Mode });
     const pins = drive.markers();
     const pinKey = JSON.stringify(pins);
     if (pinKey !== activityMarkerKey) { activityMarkerKey = pinKey; activityMarkers.set(pins); }
@@ -593,7 +800,7 @@ async function main(): Promise<void> {
     simTime = 0; acc = 0; held = null;
     // a run that starts in a vehicle starts in it again: the driver sits back down once the world is reset
     const reseat = driving !== null && driving === startCar;
-    if (driving) exit(driving);
+    leaveAll(true);
     player.teleport(startPos.x, startPos.y, startPos.z);
     player.heading = startHeading;
     follow.yaw = startYaw; follow.dist = DIORAMA_DIST_M; follow.snap();
@@ -655,7 +862,8 @@ async function main(): Promise<void> {
     renderAudio: (seconds: number, o?: { from?: number }) => audio.renderStems(seconds, o?.from ?? 0),
     // standing pieces: the buildings (one card fold each) plus the other meshes and prop instances; the merged tile meshes and the ground are not pieces
     cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain|relief/i.test(o.name) || (o as THREE.Mesh).userData.paperBuildings === true) + look.buildings.cardsInFrame(camera),
-    clips: () => puppetClips(player.puppet),
+    // the hero's card pairs that cut into each other; while he is a pigeon, the bird's (wings at the pose now)
+    clips: () => (flight?.kind === 'pigeon' ? flight.rig.clips().map((c) => ({ ...c, at: 'pigeon' })) : puppetClips(player.puppet)),
     walkPath,
     look(x: number, z: number, dist = DIORAMA_DIST_M, y?: number) {
       const h = y ?? (groundY(x, z) + 1.5);
@@ -674,6 +882,18 @@ async function main(): Promise<void> {
     look_: look, scene, camera, post: look.post, clock,
     /** Page build stats of every loaded tile: mask ms, build ms, hill layers, road triangles, mask px. */
     pageStats: () => Object.fromEntries(loader.pageStats),
+    /** Start a mode (the picker's own action): `await __papercraft.ride({ kind: 'sail', boat: 'dunga', launch: 'pashupati' })`. */
+    ride: (a: Action) => doAction(a),
+    /** The pigeon, perched on the nearest temple tier to a point (a review frame). */
+    gliderAt: async (x: number, z: number, agl: number, yaw: number) => { busy = true; try { await startGlider('', { x, z, agl, yaw }); } finally { busy = false; travel = null; } },
+    /** The nearest seeded thermal to a point: its centre, radius and cloud base (a review frame flies into it). */
+    thermalNear: (x: number, z: number) => seededThermals(THERMAL_SEED, { x, z }, 1500).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0],
+    groundAt: (x: number, z: number) => groundY(x, z),
+    flightNow: () => flight && { kind: flight.kind, ...flight.pose, clouds: flight.kind === 'glider' ? flight.cloudCount : 0 },
+    pigeonAt: async (x: number, z: number, facing?: number) => { await toLaunch({ x, z }); travel = null; startPigeon({ x, z }, facing); },
+    mode: () => ({ mode: debug.mode, water: water.tileCount, perches: perches.count, pigeons: pigeons?.count ?? 0 }),
+    /** The perches within `r` m of a point, nearest first (a review frame picks one). */
+    perchesNear: (x: number, z: number, r = 60) => perches.near(x, z, r),
     /** The printed words: boards, stops, tags (counts, atlas bytes, draw calls, CPU ms per frame) and the road names on the HUD now. */
     signage: () => ({ ...signage.stats(), roadNames: roadNames.shown(), roadNameMs: Math.round(roadNames.msAvg * 1000) / 1000, roads: roadNames.roadCount }),
   };

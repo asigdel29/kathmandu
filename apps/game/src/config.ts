@@ -2,6 +2,8 @@ import type { TileId } from '@ktm/geo';
 import { VehicleType } from '@ktm/schema';
 import type { ActivityId } from './activities/types.ts';
 import { parseMood, type MoodName } from './paper/moods.ts';
+import type { Action } from './modes/pickers.ts';
+import { parseRide } from './modes/ride.ts';
 import { parseLocalDate } from './world/kathmanduTime.ts';
 import type { LocalDate } from './world/sun.ts';
 import { parseWeatherMode, type WeatherMode } from './weather/types.ts';
@@ -36,6 +38,12 @@ export interface Config {
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
   mood?: MoodName;
+  /** `?garage=1` (every type) or `?garage=scooter,bus`: park one vehicle of each in a row ahead of the start (the roster check). */
+  garage: VehicleType[];
+  /** `?pigeons=0`: no ambient pigeons on the tiers and rooftops (default on). */
+  pigeons: boolean;
+  /** `?sail=dunga&launch=pashupati` or `?fly=glider&launch=chandragiri`: start afloat or aloft. */
+  ride?: Action;
   /** `?t=` was in the URL: the clock starts at that time and plays the day (otherwise it follows Kathmandu's real time). */
   timeGiven: boolean;
   /** `?date=YYYY-MM-DD`: the local day the sun and Tihar are computed for (default: today in Kathmandu). */
@@ -50,6 +58,13 @@ export interface Config {
   flights?: string;
   /** `?exposure=2`: multiply the grade's exposure. A test flag: the look gate (tools/look) uses it to prove a blown-out frame fails. */
   exposureScale?: number;
+}
+
+/** The vehicle types a `garage` value names: `1` is all of them; a comma list keeps the valid names. */
+export function garageTypes(value: string | null): VehicleType[] {
+  if (!value) return [];
+  if (value === '1') return [...VehicleType.options];
+  return value.split(',').flatMap((v) => { const p = VehicleType.safeParse(v); return p.success ? [p.data] : []; });
 }
 
 function parseExposureScale(v: string | null): number | undefined {
@@ -83,6 +98,9 @@ export function readConfig(search: string, worldBase: string): Config {
     props: q.has('props'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
+    garage: garageTypes(q.get('garage')),
+    pigeons: q.get('pigeons') !== '0',
+    ride: parseRide(search),
     timeGiven: q.has('t'),
     date: parseLocalDate(q.get('date')),
     weather: parseWeatherMode(q.get('weather')),

@@ -157,9 +157,11 @@ Built from the same pieces (`Card`, `.tag`, `.sheet`, `.btn`), so every opening 
 
 | Piece | Opens by | Motion | Notes |
 |---|---|---|---|
-| Mode bar (Walk / Drive / Sail / Fly) | always there | switching the selected mode: none, 0 ms | a pressed tab takes the shared `scale(.97)` press (120 ms); Sail and Fly are shown switched off until F5 |
+| Mode bar (Walk / Drive / Sail / Fly) | always there | switching the selected mode: none, 0 ms | a pressed tab takes the shared `scale(.97)` press (120 ms) |
 | Mode tooltip | hover or focus | 160 ms opacity and `scale(.97)` to 1, ease-out; the first waits 500 ms, the next ones open at once with no animation (`TooltipTiming`) | |
 | Drive picker | the Drive tab (pointer) / `G` (key) | pointer: the 180 ms hinge tilt, scaled from the Drive tab; key: none | Esc closes by key (0 ms); a press outside closes by pointer (140 ms) |
+| Sail and Fly pickers (`ModePickers.ts`) | the Sail or Fly tab (pointer) / `B`, `V` (key) | pointer: the 180 ms hinge tilt, scaled from the tab; key: none; choosing a row with a digit: 0 ms | one picker open at a time; Esc closes by key (0 ms); a press outside closes by pointer (140 ms); the Dunga / Pedal switch and the rows change in 0 ms |
+| Mode notice ("No bank in reach") | a refused launch or a landing | none, 0 ms in and out, held 3.2 s on a timer that stops on a hidden tab | |
 | "Drive here" card on the full map | a click on the map | the 180 ms tilt, scaled from the clicked point | the map itself opens and closes in 0 ms |
 | Activity tag (meter, heat bar, route strip, rating) | the activity starting | the 240 ms system tilt, once | what it shows (the fare, the heat bar, the distance) changes in 0 ms, never animates |
 | Question card ("Meter ma jaane ho?", a ride request) | a passenger or a request | the 240 ms system tilt; answered with a key (`1`, `2`): 0 ms | stands above the vehicle so the person asking stays in view |

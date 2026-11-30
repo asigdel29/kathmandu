@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { View } from '../config.ts';
 import type { Input } from '../input/Input.ts';
 
-export type CameraMode = 'foot' | 'drive';
+export type CameraMode = 'foot' | 'drive' | 'sail' | 'fly';
 
 /** The diorama lens (docs/paper-spec.md, LENS line): a long lens looking down into the world. */
 export const DIORAMA_FOV_DEG = 28;
@@ -11,6 +11,8 @@ export const PITCH_DEFAULT_DEG = 46;
 export const PITCH_MIN_DEG = 40;
 export const PITCH_MAX_DEG = 54;
 export const ISO_PITCH_DEG = 54;
+/** While flying the pitch may open down to 35 degrees; the frame's top edge is still 21 degrees below the horizon, so no sky shows. */
+export const FLY_PITCH_MIN_DEG = 35;
 /** Camera to look-at distance, metres: the 1.7 m hero is ~9.5 % of the frame height at this distance and FOV (spec: 6-10 %). */
 export const DIORAMA_DIST_M = 36;
 /** A steady walk trails the look-at point by this much time (critically damped spring, omega = 2 / lag). */
@@ -40,7 +42,9 @@ export function topEdgeBelowHorizonDeg(pitchDeg: number, fovDeg = DIORAMA_FOV_DE
   return pitchDeg - fovDeg / 2;
 }
 
-export const clampPitch = (deg: number) => Math.min(PITCH_MAX_DEG, Math.max(PITCH_MIN_DEG, deg));
+export const clampPitch = (deg: number, min = PITCH_MIN_DEG) => Math.min(PITCH_MAX_DEG, Math.max(min, deg));
+/** Modes whose view swings round behind the heading (everything that carries the player). */
+export const followsHeading = (mode: CameraMode): boolean => mode !== 'foot';
 
 const _d = new THREE.Vector3(), _t = new THREE.Vector3();
 /** One critically damped spring step toward `goal` (exact integration): x and v are updated in place. */
@@ -85,6 +89,7 @@ export class FollowCamera {
   setMode(mode: CameraMode, headingYaw?: number): void {
     if (mode === this.mode) return;
     this.mode = mode;
+    this.pitch = clampPitch(this.pitch, mode === 'fly' ? FLY_PITCH_MIN_DEG : PITCH_MIN_DEG);
     if (mode === 'foot' && headingYaw !== undefined) this.yaw = headingYaw + Math.PI;
   }
 
@@ -104,8 +109,8 @@ export class FollowCamera {
       return;
     }
     this.yaw -= input.lookDelta.x * LOOK_RAD_PER_PX;
-    this.pitch = clampPitch(this.pitch + input.lookDelta.y * PITCH_DEG_PER_PX + input.wheelDelta * WHEEL_DEG_PER_PX);
-    if (this.mode === 'drive' && dt > 0) {
+    this.pitch = clampPitch(this.pitch + input.lookDelta.y * PITCH_DEG_PER_PX + input.wheelDelta * WHEEL_DEG_PER_PX, this.mode === 'fly' ? FLY_PITCH_MIN_DEG : PITCH_MIN_DEG);
+    if (followsHeading(this.mode) && dt > 0) {
       const d = Math.atan2(Math.sin(targetYaw + Math.PI - this.yaw), Math.cos(targetYaw + Math.PI - this.yaw));
       this.yaw += d * (1 - Math.exp(-dt / DRIVE_YAW_TAU_S));
     }

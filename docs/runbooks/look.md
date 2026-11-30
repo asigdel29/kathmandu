@@ -193,7 +193,7 @@ contract is `docs/paper-spec.md`, Interface motion; `apps/game/src/ui/motion.tes
 share cards, and the bus route finds no route.
 
 - **Start one from the URL.** `?activity=taxi|bus|momo|ride|free` (with `&vehicle=` or the vehicle the activity prefers) starts it at ready;
-  `restart()` starts it over. G opens the Drive picker, 1 and 2 answer a question card.
+  `restart()` starts it over. G opens the Drive picker, B the Sail picker and V the Fly picker; 1 and 2 answer a question card.
 - **Frames.** `tile=x15_y17&t=12:00` is the busiest bus and places data in the valley (25 routes, 160 places in the tile). The state is readable
   from `window.__ktm.drive.system` (`view()`, `markers()`, `actors()`) and `window.__ktm.drive.data` (`places()`, `routes()`); `drive.relocate(type, {x, z})`
   puts a vehicle on the road nearest a point without touching the running activity. A question card opens by CSS transition, so a still of it is

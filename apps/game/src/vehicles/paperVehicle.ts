@@ -18,9 +18,10 @@ import type { VehicleTuning, VehicleType } from '@ktm/schema';
 import { makeCard, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import * as kit3d from '../paper/lib/paperkit-3d.js';
 import { registerGlow } from '../paper/glow.ts';
+import { PALETTE } from '../paper/palette.ts';
 import type { Paint, Print } from '../paper/kit.ts';
 import { createPuppet, type PuppetKind, type Seat } from '../paper/puppet.ts';
-import { vehicleLayout, type Box2, type Prism, type VehicleLayout } from './vehicleLayout.ts';
+import { vehicleLayout, type Box2, type HCard, type Prism, type VCard, type VehicleLayout } from './vehicleLayout.ts';
 import { variantSpec, type VariantIndex, type VehicleSpec } from './vehicleSpec.ts';
 
 /** The kit's prismFold (typed here: the kit's declarations do not list it). */
@@ -44,7 +45,15 @@ const PLATE = '#EFE3C9';
 type Pt = [number, number];
 const rect = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
-export interface WheelRig { pivot: THREE.Object3D; spin: THREE.Object3D; steer: boolean }
+export interface WheelRig {
+  pivot: THREE.Object3D; spin: THREE.Object3D; steer: boolean;
+  /** The physics wheel (ray) this disc follows. */
+  ray: number;
+  /** Angular speed relative to the physics wheel: tuning radius over this disc's radius (the tractor's small fronts spin faster). */
+  spinScale: number;
+  /** How far the disc's hub sits below the physics hub (tuning radius minus this disc's radius), so every disc touches the ground. */
+  drop: number;
+}
 /** One vehicle instance: its own transforms, shared geometry and materials. */
 export interface VehicleRig {
   root: THREE.Object3D;
@@ -67,6 +76,88 @@ function cacheOf<T>(map: WeakMap<PaperTextures, Map<string, T>>, paper: PaperTex
 /* the prints                                                                                                    */
 /* ------------------------------------------------------------------------------------------------------------ */
 
+const isBus = (t: VehicleType): boolean => t === 'bus' || t === 'localbus' || t === 'ebus';
+const arch = (g: CanvasRenderingContext2D, x0: number, x1: number, y0: number, y1: number) => {
+  const r = (x1 - x0) / 2;
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0, y1 - r); g.arc((x0 + x1) / 2, y1 - r, r, Math.PI, 0, false); g.lineTo(x1, y0); g.closePath(); g.fill();
+};
+
+/** The Tata-style painted truck body: a bright border, three arched panels with a gilt dot, a scalloped valance and a mandala on the tail. */
+function tataBed(spec: VehicleSpec, wall: number, P: Print): void {
+  const b = P.box;
+  const w = b.x1 - b.x0, h = b.y1 - b.y0;
+  const y = (f: number) => b.y0 + f * h;
+  P.fill(spec.trim);
+  P.layer(rect(b.x0 + 0.05, y(0.08), b.x1 - 0.05, y(0.92)), spec.body, { rim: 0.4, depth: 0.5 });          // the border
+  P.layer(rect(b.x0 + 0.14, y(0.18), b.x1 - 0.14, y(0.82)), spec.trim, { rim: 0.3, depth: 0.4 });         // the panel field
+  const side = wall === 1 || wall === 3;
+  if (side) {
+    const n = 3, gap = (w - 0.28) / n;
+    for (let i = 0; i < n; i++) {
+      const x0 = b.x0 + 0.14 + i * gap + gap * 0.1, x1 = b.x0 + 0.14 + (i + 1) * gap - gap * 0.1;
+      P.layer((g) => arch(g, x0, x1, y(0.2), y(0.78)), i % 2 ? spec.body : spec.accent, { rim: 0.4, depth: 0.5 });
+      P.layer((g) => arch(g, x0 + 0.08, x1 - 0.08, y(0.28), y(0.7)), PLATE, { rim: 0.3, depth: 0.4 });
+      P.layer((g) => { g.beginPath(); g.arc((x0 + x1) / 2, y(0.52), 0.07, 0, Math.PI * 2); g.fill(); }, spec.gilt, { depth: 0.4 });
+    }
+  } else {
+    const cx = (b.x0 + b.x1) / 2, cy = y(0.52);
+    for (const [r, c] of [[0.34, spec.accent], [0.26, PLATE], [0.18, spec.body], [0.08, spec.gilt]] as const) {
+      P.layer((g) => { g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); }, c, { rim: 0.3, depth: 0.4 });
+    }
+    // two dark mudflaps hanging below the tail, each with a gilt stud
+    for (const fx of [0.22, 0.78]) {
+      const x = b.x0 + fx * w;
+      P.layer(rect(x - 0.1, b.y0, x + 0.1, y(0.28)), spec.ink, { depth: 0.4 });
+      P.layer((g) => { g.beginPath(); g.arc(x, y(0.14), 0.03, 0, Math.PI * 2); g.fill(); }, spec.gilt);
+    }
+  }
+  // the scalloped valance under the top edge in the accent
+  const r = 0.06;
+  P.layer((g) => { for (let x = b.x0 + r + 0.02; x < b.x1 - r; x += 2 * r + 0.02) { g.beginPath(); g.arc(x, y(0.92), r, 0, Math.PI, false); g.fill(); } }, spec.accent, { depth: 0.4 });
+  P.felt(0.25);
+}
+
+/** Roof loads and the momo carrier: a printed steamer stack, a bundle of sacks tied with rope, the electric bus's battery cover, the tractor's exhaust. */
+function loadWall(spec: VehicleSpec, p: Prism, wall: number, P: Print): boolean {
+  const b = P.box;
+  const w = b.x1 - b.x0, h = b.y1 - b.y0;
+  const y = (f: number) => b.y0 + f * h;
+  if (p.name === 'momo') {
+    P.fill(spec.tank);
+    // three stacked bamboo baskets, slatted, with a row of pleated dumplings printed on the long sides
+    for (let k = 0; k < 3; k++) {
+      P.layer(rect(b.x0 + 0.02, y(0.04 + k * 0.32), b.x1 - 0.02, y(0.3 + k * 0.32)), k % 2 ? '#8F7259' : '#A68A6C', { rim: 0.3, depth: 0.5 });
+      P.layer((g) => { for (let x = b.x0 + 0.06; x < b.x1 - 0.04; x += 0.09) g.fillRect(x, y(0.06 + k * 0.32), 0.012, h * 0.22); }, spec.ink, { depth: 0.3 });
+    }
+    P.layer(rect(b.x0, y(0.9), b.x1, b.y1), spec.accent, { rim: 0.3, depth: 0.5 });
+    if (wall === 1 || wall === 3) P.layer((g) => { for (let i = 0; i < 3; i++) { const x = b.x0 + w * (0.2 + 0.3 * i); g.beginPath(); g.ellipse(x, y(0.62), 0.07, 0.05, 0, Math.PI, 0, false); g.fill(); } }, PLATE, { rim: 0.4, depth: 0.5 });
+    P.felt(0.25);
+    return true;
+  }
+  if (p.name === 'bundle') {
+    P.fill('#A68A6C');
+    for (let i = 0; i < 3; i++) P.layer((g) => { g.beginPath(); g.ellipse(b.x0 + w * (0.2 + 0.3 * i), y(0.5), w * 0.16, h * 0.42, 0, 0, Math.PI * 2); g.fill(); }, i % 2 ? PALETTE.kraft : PALETTE.rcc, { rim: 0.4, depth: 0.6 });
+    P.layer(rect(b.x0, y(0.4), b.x1, y(0.5)), spec.accent, { depth: 0.4 });
+    P.felt(0.25);
+    return true;
+  }
+  if (p.name === 'pod') {
+    P.fill(spec.trim);
+    P.layer(rect(b.x0 + 0.05, y(0.15), b.x1 - 0.05, y(0.85)), spec.body, { rim: 0.4, depth: 0.5 });
+    P.layer((g) => { for (let x = b.x0 + 0.3; x < b.x1 - 0.2; x += 0.5) g.fillRect(x, y(0.2), 0.05, h * 0.6); }, spec.trim, { depth: 0.3 });
+    P.layer((g) => { for (let x = b.x0 + 0.1; x < b.x1 - 0.05; x += 0.2) { g.beginPath(); g.arc(x, y(0.5), 0.025, 0, Math.PI * 2); g.fill(); } }, spec.gilt, { depth: 0.3 });
+    P.felt(0.25);
+    return true;
+  }
+  if (p.name === 'exhaust') {
+    P.fill(spec.ink);
+    P.layer(rect(b.x0, y(0.55), b.x1, y(0.7)), spec.accent, { depth: 0.4 });
+    P.felt(0.2);
+    return true;
+  }
+  return false;
+}
+
 /** The livery of one wall of a prism: body, the band or stripe, the windows and the ornament along its top. */
 function wallPaint(spec: VehicleSpec, p: Prism, wall: number): Paint {
   return (P: Print) => {
@@ -74,6 +165,8 @@ function wallPaint(spec: VehicleSpec, p: Prism, wall: number): Paint {
     const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2;
     const y = (f: number) => b.y0 + f * h;
     const side = wall === 1 || wall === 3, front = wall === 0, back = wall === 2;
+    if (loadWall(spec, p, wall, P)) return;
+    if (p.kind === 'bed' && spec.type === 'truck') { tataBed(spec, wall, P); return; }
     P.fill(p.kind === 'bed' ? spec.trim : spec.body);
     // a dark skirt under the walls and a dark top rim: the value steps that read a cream body against the ground
     if (p.kind !== 'bed') {
@@ -85,13 +178,13 @@ function wallPaint(spec: VehicleSpec, p: Prism, wall: number): Paint {
       P.layer((g) => { for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.fillRect(b.x0 + 0.12 + i * (w - 0.12) / 3, y(0.12) + j * h * 0.42, (w - 0.12) / 3 - 0.14, h * 0.3); }, spec.trim, { depth: 0.6 });
     }
     if (side && p.kind !== 'bed') {
-      if (spec.variant === 1 && spec.type !== 'bus') P.layer(rect(b.x0, b.y0, b.x1, y(0.25)), spec.trim, { rim: 0.4 });       // low band
-      else if (spec.type === 'bus') P.layer(rect(b.x0, y(0.45), b.x1, y(0.8)), spec.trim, { rim: 0.4 });                    // window band
+      if (spec.variant === 1 && !isBus(spec.type)) P.layer(rect(b.x0, b.y0, b.x1, y(0.25)), spec.trim, { rim: 0.4 });       // low band
+      else if (isBus(spec.type)) P.layer(rect(b.x0, y(0.45), b.x1, y(0.8)), spec.trim, { rim: 0.4 });                       // window band
       else P.layer(rect(b.x0, y(0.42), b.x1, y(0.52)), spec.trim, { rim: 0.3 });                                            // mid stripe
     }
-    if (side && spec.type === 'bus') {
+    if (side && isBus(spec.type) && p.kind === 'box') {
       // lit windows in the band: dark mullions, warm panes (P.glow)
-      const n = 5, gap = w / n;
+      const n = spec.type === 'bus' ? 5 : 6, gap = w / n;
       for (let i = 0; i < n; i++) {
         const x = b.x0 + i * gap + gap * 0.14;
         P.layer(rect(x, y(0.5), x + gap * 0.72, y(0.75)), spec.ink, { depth: 0.4 });
@@ -114,6 +207,9 @@ function wallPaint(spec: VehicleSpec, p: Prism, wall: number): Paint {
       P.layer(rect(px0, py1 - 0.05, px0 + pw, py1), '#3F7DB3');
       P.layer((g) => { for (let i = 0; i < 4; i++) g.fillRect(px0 + 0.06 + i * pw / 4.4, py0 + 0.05 + (i % 2) * 0.05, pw / 6, 0.025); }, spec.ink, { depth: 0.3 });
     }
+    if (spec.type === 'police' && (side || back)) P.layer(rect(b.x0, y(0.3), b.x1, y(0.4)), PALETTE.brick, { rim: 0.3 });   // the brick stripe
+    if (spec.type === 'tractor' && front && p.kind === 'hood') P.layer((g) => { for (let i = 0; i < 5; i++) g.fillRect(b.x0 + 0.06 + i * (w - 0.1) / 5, y(0.3), (w - 0.1) / 5 - 0.03, h * 0.5); }, spec.ink, { depth: 0.4 });
+    if (spec.type === 'truck' && p.kind === 'cab' && side) P.layer((g) => { g.beginPath(); g.moveTo(b.x0, y(0.3)); g.lineTo(b.x1, y(0.52)); g.lineTo(b.x1, y(0.64)); g.lineTo(b.x0, y(0.42)); g.closePath(); g.fill(); }, spec.trim, { rim: 0.4 });
     // the one ornament: a scalloped row hanging under the top edge, in the accent
     const r = 0.05;
     P.layer((g) => { for (let x = b.x0 + r; x < b.x1; x += 2 * r + 0.02) { g.beginPath(); g.arc(x, y(0.9), r, 0, Math.PI, false); g.fill(); } }, spec.accent, { depth: 0.4 });
@@ -193,6 +289,39 @@ function tyrePaint(spec: VehicleSpec, R: number): Paint {
   };
 }
 
+/** The leg shield of a scooter: body colour, an accent band across the top and a lit headlight. */
+function shieldPaint(spec: VehicleSpec): Paint {
+  return (P: Print) => {
+    const b = P.box;
+    const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2;
+    P.fill(spec.body);
+    P.layer(rect(b.x0, b.y1 - h * 0.14, b.x1, b.y1), spec.accent, { rim: 0.3 });
+    P.layer(rect(b.x0 + w * 0.08, b.y0 + h * 0.08, b.x1 - w * 0.08, b.y0 + h * 0.3), spec.trim, { rim: 0.3, depth: 0.4 });
+    P.layer((g) => { g.beginPath(); g.arc(cx, b.y1 - h * 0.34, w * 0.2, 0, Math.PI * 2); g.fill(); }, spec.ink, { rim: 0.2, depth: 0.5 });
+    P.glow((g) => { g.beginPath(); g.arc(cx, b.y1 - h * 0.34, w * 0.14, 0, Math.PI * 2); g.fill(); });
+    P.felt(0.2);
+  };
+}
+
+/** A roof rack, a light bar or a floorboard print: a dark base with slats in the trim colour. */
+function rackPaint(spec: VehicleSpec): Paint {
+  return (P: Print) => {
+    const b = P.box;
+    const d = b.y1 - b.y0;
+    P.fill(spec.ink);
+    P.layer((g) => { for (let y = b.y0 + 0.04; y < b.y1 - 0.05; y += 0.12) g.fillRect(b.x0 + 0.02, y, b.x1 - b.x0 - 0.04, Math.min(0.07, d * 0.4)); }, spec.type === 'police' ? PALETTE.plaster : '#8F7259', { rim: 0.2, depth: 0.4 });
+    P.felt(0.15);
+  };
+}
+
+function hitchPaint(spec: VehicleSpec): Paint {
+  return (P: Print) => {
+    const b = P.box;
+    P.fill(spec.ink);
+    P.layer((g) => { for (let y = b.y0 + 0.08; y < b.y1; y += 0.2) { g.beginPath(); g.arc((b.x0 + b.x1) / 2, y, 0.02, 0, Math.PI * 2); g.fill(); } }, spec.gilt, { depth: 0.3 });
+  };
+}
+
 function lampPaint(color: string): Paint {
   return (P: Print) => {
     const b = P.box;
@@ -224,6 +353,20 @@ function horizontalCard(pts: Pt[], y: number, paper: PaperTextures, paint: Paint
   return g;
 }
 
+/** A vertical card of the roster (a leg shield, a spare wheel, a beacon pane); its outline is a rectangle or the disc inside it. */
+function standingCard(c: VCard, spec: VehicleSpec, paper: PaperTextures): THREE.Group {
+  const cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2, r = Math.min(c.x1 - c.x0, c.y1 - c.y0) / 2;
+  const pts: Pt[] = c.round
+    ? Array.from({ length: 28 }, (_, i) => [cx + Math.cos((i / 28) * Math.PI * 2) * r, cy + Math.sin((i / 28) * Math.PI * 2) * r] as Pt)
+    : rect(c.x0, c.y0, c.x1, c.y1);
+  const paint = c.paint === 'shield' ? shieldPaint(spec) : c.paint === 'spare' ? tyrePaint(spec, r) : lampPaint(c.color ?? '#3F7DB3');
+  return verticalCard(pts, c.z, paper, paint, c.glow ? { glowColor: c.glow } : {});
+}
+
+function lyingCard(c: HCard, spec: VehicleSpec, paper: PaperTextures): THREE.Group {
+  return horizontalCard(rect(c.x0, c.z0, c.x1, c.z1), c.y, paper, c.paint === 'floor' ? floorPaint(spec) : c.paint === 'hitch' ? hitchPaint(spec) : rackPaint(spec));
+}
+
 function buildBody(L: VehicleLayout, spec: VehicleSpec, paper: PaperTextures, body: THREE.Object3D): void {
   for (const p of L.prisms) {
     const w = p.x1 - p.x0, d = p.z1 - p.z0;
@@ -241,6 +384,8 @@ function buildBody(L: VehicleLayout, spec: VehicleSpec, paper: PaperTextures, bo
     const d = L.dash;
     body.add(verticalCard(rect(d.x0, d.y0, d.x1, d.y1), d.z, paper, dashPaint(spec)));
   }
+  for (const c of L.vcards ?? []) body.add(standingCard(c, spec, paper));
+  for (const c of L.hcards ?? []) body.add(lyingCard(c, spec, paper));
   if (L.bike) {
     const k = L.bike;
     // the frame profile is a card in the YZ plane: its outline is [z, y] mapped to (-u, v) under a 90 deg yaw
@@ -305,13 +450,17 @@ function buildTemplate(type: VehicleType, variant: VariantIndex, paper: PaperTex
   buildBody(L, spec, paper, body);
   buildLamps(L, paper, body);
 
-  const wheel = wheelCard(spec, paper, R);
+  // one disc per radius (the tractor's front and trailer wheels are smaller than its rear ones), cloned per wheel
+  const discs = new Map<number, THREE.Mesh>();
   L.wheels.forEach((w, i) => {
+    const r = w.radius ?? R;
+    let disc = discs.get(r);
+    if (!disc) { disc = wheelCard(spec, paper, r); discs.set(r, disc); }
     const pivot = new THREE.Group(); pivot.name = `wheel-pivot-${i}`;
-    pivot.position.set(w.x, R, w.z);
-    pivot.userData.steer = w.steer;
+    pivot.position.set(w.x, r, w.z);
+    pivot.userData.steer = w.steer; pivot.userData.ray = w.ray; pivot.userData.drop = R - r; pivot.userData.spinScale = R / r;
     const spin = new THREE.Group(); spin.name = `wheel-spin-${i}`;
-    spin.add(i === 0 ? wheel : wheel.clone());
+    spin.add(disc.parent ? disc.clone() : disc);
     pivot.add(spin);
     root.add(pivot);
   });
@@ -337,7 +486,7 @@ export function instantiateVariant(type: VehicleType, variant: VariantIndex, pap
   for (let i = 0; ; i++) {
     const pivot = root.getObjectByName(`wheel-pivot-${i}`);
     if (!pivot) break;
-    wheels.push({ pivot, spin: pivot.getObjectByName(`wheel-spin-${i}`)!, steer: pivot.userData.steer === true });
+    wheels.push({ pivot, spin: pivot.getObjectByName(`wheel-spin-${i}`)!, steer: pivot.userData.steer === true, ray: (pivot.userData.ray as number | undefined) ?? i, spinScale: (pivot.userData.spinScale as number | undefined) ?? 1, drop: (pivot.userData.drop as number | undefined) ?? 0 });
   }
   return { root, tilt, seatFrame, wheels, spec: variantSpec(type, variant) };
 }
