@@ -35,12 +35,16 @@ import { TileStreamer } from './world/TileStreamer.ts';
 import { NavGraph } from './traffic/NavGraph.ts';
 import { Traffic } from './traffic/Traffic.ts';
 import { Pedestrians, type PedCar } from './people/Pedestrians.ts';
+import { AirTraffic, type AirDebug } from './air/AirTraffic.ts';
+import { Layers, loadLayers } from './ui/Layers.ts';
 
 interface KtmDebug {
   speed: number; speedKmh: number; driving: VehicleType | null; vehicles: number; trafficCount: number; audio?: AudioState; temples: number; pedCount: number;
   /** The accepted mission (null when none): status and current step index (steps.length once done). */
   mission: { id: string; status: string; step: number; markers: number } | null;
    mapOpen: boolean; waypoint: XZ | null;
+  /** Live aircraft: the feed, the planes in range and the tags on screen. */
+  air?: AirDebug;
 }
 declare global { interface Window { __ktmReady?: boolean; __ktm?: unknown; __ktmDebug?: KtmDebug } }
 
@@ -96,6 +100,13 @@ async function main(): Promise<void> {
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
+  // Live aircraft over the valley, the Tribhuvan airfield they use, and the layers switch that turns them on and off.
+  const layers = loadLayers(storage, location.search);
+  const air = new AirTraffic(
+    { scene, camera, paper: look.paper, materials: look.materials, heightAt: (x, z) => streamer.heightAt(x, z), loadedTiles: () => streamer.loaded().size },
+    { enabled: layers.air, fixtureUrl: config.flights ? `${import.meta.env.BASE_URL}${config.flights.replace(/^\//, '')}` : undefined },
+  );
+  new Layers(document.body, layers, (s) => air.setEnabled(s.air), storage);
 
   const o = tileOrigin(config.tile);
   const centre = new THREE.Vector3(o.x + TILE_SIZE_M / 2, 0, o.z + TILE_SIZE_M / 2);
@@ -131,6 +142,7 @@ async function main(): Promise<void> {
   });
   const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null };
   window.__ktmDebug = debug;
+  debug.air = air.debug;
   // Sound stays silent until the first key or pointer press (browser autoplay rule). It is all paper: flaps, steps, a rumble, a felt piano.
   const audio = new GameAudio(`${import.meta.env.BASE_URL}audio/`);
   audio.armOnGesture();
@@ -267,7 +279,7 @@ async function main(): Promise<void> {
   const startTime = clock.time;
   const focusPoint = () => (driving ? driving.group.position : player.position);
   const lensFocus = new THREE.Vector3();
-  window.__ktm = { follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus };
+  window.__ktm = { follow, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, air };
   look.follow(follow.yaw, follow.look);
   streetLights.update(1, start, look.lamp); // lamps placed before the first render, so the lit programs compile in the warm-up
   look.materials.sweep(scene);
@@ -282,6 +294,7 @@ async function main(): Promise<void> {
     if (i >= 2 && took < WARM_FRAME_MS) break;
   }
   if (debugMission.mission) missions.accept(debugMission.mission.id);
+  await air.ready.catch((e: unknown) => console.warn('[air] fixture:', e));
   window.__ktmReady = true;
 
   // Autosave every few seconds and whenever the tab is hidden or shown again.
@@ -376,6 +389,7 @@ async function main(): Promise<void> {
     look.follow(follow.yaw, follow.look);
     streetLights.update(frameDt, focus, look.lamp);
     look.buildings.rise.advance(Math.min(frameDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
+    air.update(frameDt, simTime, held ? held.at : focus); // aircraft, their tags and the airfield, on the same clock
     void streamer.update(focus);
     streamer.tick();
     void heroes.update(streamer.loaded());
@@ -452,6 +466,7 @@ async function main(): Promise<void> {
     look.materials.sweep(scene);
     // every building lies flat again and the rise starts over from the clock's zero, nearest the start first
     look.buildings.rise.reset();
+    air.restart();
     audio.record = true; // the hook drives the fixed clock: the sound engine logs what it decides, for the offline mix
     audio.restart({ x: startPos.x, z: startPos.z, yaw: startHeading });
     streamer.rearm(startPos);

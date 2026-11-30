@@ -116,3 +116,21 @@ Surface photographs from Poly Haven, released under the Creative Commons CC0 1.0
 ## Characters
 
 No third-party models. The hero, the pedestrians and the drivers are paper puppets drawn in code (`apps/game/src/paper/figures.ts`, `puppet.ts`) with the vendored kit; they carry no brand names, logos or text.
+
+## Live aircraft feeds (`apps/game/functions/api/flights.ts`, `apps/game/src/air/`)
+
+Aircraft positions are read at play time through the game's own `/api/flights` function, which asks one public
+ADS-B source after another and caches the answer for 10 s. Nothing is bundled; no key is used. Callsign routes come
+from the public route lookup named below, at most two requests in flight, cached in the player's browser session.
+
+| Source | Used for | Terms |
+|---|---|---|
+| adsb.lol (https://api.adsb.lol), community ADS-B network | first source: aircraft within 45 NM of Tribhuvan | open data (ODbL 1.0), no key |
+| adsb.fi open data (https://opendata.adsb.fi) | second source when the first does not answer | open data for non-commercial use, no key |
+| OpenSky Network (https://opensky-network.org) | last source (`states/all` with a bounding box) | research and non-commercial use, credit "The OpenSky Network, https://opensky-network.org" |
+| adsbdb (https://api.adsbdb.com) | callsign to route (from, to, airline name) | free public API, no key |
+
+Aerodrome geometry (runway 02/20, taxiways, aprons, terminals, tower, gates) is derived from OpenStreetMap
+(https://www.openstreetmap.org/copyright, ODbL 1.0, OpenStreetMap contributors) by `tools/tia/extract.ts` into
+`apps/game/src/air/tia.json`. The airline colours in `apps/game/src/air/livery.ts` are plain colours and printed names;
+no logo or trademark artwork ships.

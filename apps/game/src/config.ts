@@ -26,6 +26,8 @@ export interface Config {
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
   mood?: MoodName;
+  /** `?flights=<url>`: play a recorded aircraft response (a fixture) instead of the live feed. */
+  flights?: string;
   /** `?exposure=2`: multiply the grade's exposure. A test flag: the look gate (tools/look) uses it to prove a blown-out frame fails. */
   exposureScale?: number;
 }
@@ -58,6 +60,7 @@ export function readConfig(search: string, worldBase: string): Config {
     test: q.has('test'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
+    flights: q.get('flights') && /^[\w./-]+$/.test(q.get('flights')!) ? q.get('flights')! : undefined,
     exposureScale: parseExposureScale(q.get('exposure')),
   };
 }
