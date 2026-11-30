@@ -52,6 +52,7 @@ export class ModeBar {
       bar.append(slot);
     }
     root.append(bar);
+    const walk = this.buttons.get('walk')!; walk.classList.add('on'); walk.setAttribute('aria-pressed', 'true');
     // Escape closes an open picker before it pauses the game; a press anywhere else on the page closes it too.
     addEventListener('keydown', (e: KeyboardEvent) => {
       if (this.state.open && e.code === 'Escape') { this.closeAll('key'); e.stopImmediatePropagation(); e.preventDefault(); }

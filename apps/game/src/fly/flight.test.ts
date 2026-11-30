@@ -117,7 +117,7 @@ describe('pigeon', () => {
     expect(perched).toBe(true);
     expect(p.perch).toBe(roof);
     expect([p.x, p.y, p.z]).toEqual([10, 8, 10]);
-    expect(wingAngle(0, false, true)).toBeLessThan(-1);
+    expect(wingAngle(0, false, true)).toBeLessThan(-0.2); // lowered, never a vertical sliver
     p.step(1 / 60, { flap: false, climb: false, brake: false, turn: 0 }, sky, f);
     expect(p.perch).toBe(roof);
     p.step(1 / 60, { flap: true, climb: false, brake: false, turn: 0 }, sky, f);

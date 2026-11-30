@@ -170,12 +170,14 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 #modebar .btn.mode { gap: 10px; padding: 10px 12px 10px 14px; font-size: 12px; }
 #modebar .btn.mode.on { background: var(--paper), var(--marigold); box-shadow: var(--cutline), 0 1px 0 var(--edge); }
 #modebar .btn.mode .key { box-shadow: var(--cutline), 0 2px 0 var(--edge); }
-.picker { position: absolute; left: 50%; bottom: calc(100% + 12px); width: 300px; margin-left: -150px; transform-origin: 50% 100%; z-index: 6; }
+.picker { position: absolute; left: 50%; bottom: calc(100% + 12px); width: 372px; margin-left: -186px; transform-origin: 50% 100%; z-index: 6; }
 .picker .picker-sheet { padding: 14px 14px 12px 30px; max-height: min(56vh, 420px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 .picker .rows { margin-top: 0; }
 .picker .rows .row { grid-template-columns: 26px 1fr auto; gap: 12px; padding: 9px 8px; font: 600 15px/1.25 var(--serif); }
-.picker .rows .row .sub { font: italic 13px/1.2 var(--serif); opacity: .75; }
-.picker-drive { width: 232px; margin-left: -116px; }
+.picker .rows .row .sub { font: italic 13px/1.2 var(--serif); opacity: .75; white-space: nowrap; }
+.picker-drive { width: 420px; margin-left: -210px; }
+.picker-drive .rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+.picker-drive .rows .row { grid-template-columns: 26px 1fr; }
 .picker-drive .rows .row .sub { display: none; }
 .picker .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 8px; }
 .picker .seg-btn { justify-content: center; padding: 9px 8px; font-size: 11px; }

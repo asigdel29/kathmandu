@@ -719,7 +719,8 @@ async function main(): Promise<void> {
     renderAudio: (seconds: number, o?: { from?: number }) => audio.renderStems(seconds, o?.from ?? 0),
     // standing pieces: the buildings (one card fold each) plus the other meshes and prop instances; the merged tile meshes and the ground are not pieces
     cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain|relief/i.test(o.name) || (o as THREE.Mesh).userData.paperBuildings === true) + look.buildings.cardsInFrame(camera),
-    clips: () => puppetClips(player.puppet),
+    // the hero's card pairs that cut into each other; while he is a pigeon, the bird's (wings at the pose now)
+    clips: () => (flight?.kind === 'pigeon' ? flight.rig.clips().map((c) => ({ ...c, at: 'pigeon' })) : puppetClips(player.puppet)),
     walkPath,
     look(x: number, z: number, dist = DIORAMA_DIST_M, y?: number) {
       const h = y ?? (groundY(x, z) + 1.5);

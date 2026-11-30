@@ -192,9 +192,9 @@ export class PigeonSim {
   }
 }
 
-/** Wing angle about the shoulder hinge, radians: up at the top of the beat, down at the bottom; folded close when perched, held a little raised in a glide. */
+/** Wing angle about the shoulder hinge, radians: up at the top of the beat, down at the bottom; lowered a little when perched (a folded wing would show edge-on to the camera behind the bird), held a little raised in a glide. */
 export function wingAngle(phase: number, flapping: boolean, perched: boolean): number {
-  if (perched) return -1.15;
+  if (perched) return -0.3;
   if (!flapping) return 0.22;
   return 0.75 * Math.sin(phase * Math.PI * 2) + 0.05;
 }

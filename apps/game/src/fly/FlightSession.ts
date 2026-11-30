@@ -24,8 +24,8 @@ export interface FlightPose {
   landed: boolean; perched: boolean;
 }
 
-/** The camera a flyer wants: how far behind, how steeply down. The pitch never goes below 35 degrees, so no horizon shows. */
-export const FLIGHT_VIEW = { pigeon: { dist: 14, pitch: 38 }, glider: { dist: 24, pitch: 36 } } as const;
+/** The camera a flyer wants: how far behind, how steeply down. The pitch opens down to 35 degrees at most (the wheel tilts it), so no horizon shows; the starting pitch is a little steeper. */
+export const FLIGHT_VIEW = { pigeon: { dist: 14, pitch: 40 }, glider: { dist: 24, pitch: 42 } } as const;
 
 export class PigeonSession {
   readonly kind = 'pigeon' as const;
