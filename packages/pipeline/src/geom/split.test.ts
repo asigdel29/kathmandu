@@ -22,6 +22,16 @@ describe('splitPolylineByGrid', () => {
     const p = splitPolylineByGrid([[b.maxX - 60, b.minZ + 40], [b.maxX + 40, b.minZ - 60]]);
     expect(p.map((x) => x.tile)).toEqual(['x14_y17', 'x14_y18', 'x15_y18']);
   });
+  it('does not flag a border end for a way that stops exactly on the edge', () => {
+    const p = splitPolylineByGrid([[b.maxX - 100, zMid], [b.maxX, zMid]]);
+    expect(p).toHaveLength(1);
+    expect(p[0]).toMatchObject({ tile: 'x14_y17', borderStart: false, borderEnd: false });
+  });
+  it('does not flag a border start for a way that starts exactly on the edge and runs back', () => {
+    const p = splitPolylineByGrid([[b.maxX, zMid], [b.maxX - 100, zMid]]);
+    expect(p).toHaveLength(1);
+    expect(p[0]).toMatchObject({ tile: 'x14_y17', borderStart: false, borderEnd: false });
+  });
   it('drops pieces outside the grid', () => {
     const w = tileBounds('x00_y00');
     const p = splitPolylineByGrid([[w.minX - 500, w.maxZ - 10], [w.minX + 100, w.maxZ - 10]]);
