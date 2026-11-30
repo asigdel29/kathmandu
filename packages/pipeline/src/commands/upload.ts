@@ -33,9 +33,17 @@ export function inputUploads(id: string, dataDir: string = PATHS.data): UploadIt
   const out: UploadItem[] = [];
   const features = `${dataDir}/features/${id}.geojsonl`;
   if (existsSync(features)) out.push({ file: features, key: `data/v1/features/${id}.geojsonl`, contentType: mime(features), cacheControl: IMMUTABLE, skipIfExists: true });
+  // Activity data is re-derived whenever the extract is, so it is replaced, never skipped.
+  for (const kind of ['transit', 'places'] as const) {
+    const file = `${dataDir}/${kind}/${id}.json`;
+    if (existsSync(file)) out.push({ file, key: `data/v1/${kind}/${id}.json`, contentType: mime(file), cacheControl: 'no-cache', skipIfExists: false });
+  }
   const terrain = `${dataDir}/terrain/${id}.f32`;
   if (!existsSync(terrain)) throw new Error(`no heightmap for ${id}; run: bun run pipeline terrain ${id}`);
   out.push({ file: terrain, key: `data/v1/terrain/${id}.f32`, contentType: mime(terrain), cacheControl: IMMUTABLE, skipIfExists: true });
+  // the printed words of the tile (shop names, bus stops, places), when `bun run pipeline signage` has cut them
+  const signage = `${dataDir}/signage/${id}.json`;
+  if (existsSync(signage)) out.push({ file: signage, key: `data/v1/signage/${id}.json`, contentType: mime(signage), cacheControl: 'no-cache', skipIfExists: false });
   return out;
 }
 

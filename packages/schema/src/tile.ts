@@ -34,6 +34,9 @@ export const TileMeta = z.object({
     roadSegments: z.number().int().nonnegative(),
     props: z.number().int().nonnegative(),
     navNodes: z.number().int().nonnegative(),
+    /** Shop boards and bus stops with printed words (absent when the tile has none). */
+    boards: z.number().int().nonnegative().optional(),
+    stops: z.number().int().nonnegative().optional(),
     /** Buildings per grade; absent in tiles built before grades existed. */
     buildingsByGrade: z.partialRecord(BuildingGrade, z.number().int().nonnegative()).optional(),
   }),

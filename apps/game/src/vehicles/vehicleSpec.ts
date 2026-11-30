@@ -40,9 +40,9 @@ interface Variant {
   body: string; trim: string; accent: string; roof: string; tank: string;
 }
 
-const { marigold, flagBlue, brick, brickDeep, plaster, moss, ink, gilt, timber, kraft } = {
+const { marigold, flagBlue, brick, brickDeep, plaster, moss, ink, gilt, timber, kraft, rcc } = {
   marigold: PALETTE.marigold, flagBlue: PALETTE.flagBlue, brick: PALETTE.brick, brickDeep: PALETTE.brickDeep,
-  plaster: PALETTE.plaster, moss: PALETTE.moss, ink: PALETTE.ink, gilt: PALETTE.gilt, timber: PALETTE.timber, kraft: PALETTE.kraft,
+  plaster: PALETTE.plaster, moss: PALETTE.moss, ink: PALETTE.ink, gilt: PALETTE.gilt, timber: PALETTE.timber, kraft: PALETTE.kraft, rcc: PALETTE.rcc,
 };
 
 /** Two variants per type (spec decision 4): tempo white/green, taxi cream with a plate strip, motorbike ink with a tank, ... */
@@ -71,7 +71,43 @@ export const VARIANTS: Record<VehicleType, readonly [Variant, Variant]> = {
     { body: marigold, trim: brick, accent: flagBlue, roof: timber, tank: brick },
     { body: brick, trim: marigold, accent: flagBlue, roof: timber, tank: marigold },
   ],
+  // the roster: scooters, rickshaw, jeeps, the two city buses, the delivery scooter and the tractor with its trailer
+  scooter: [
+    { body: flagBlue, trim: plaster, accent: marigold, roof: timber, tank: plaster },
+    { body: brick, trim: plaster, accent: flagBlue, roof: timber, tank: brickDeep },
+  ],
+  delivery: [
+    { body: moss, trim: plaster, accent: marigold, roof: timber, tank: brick },
+    { body: flagBlue, trim: marigold, accent: marigold, roof: timber, tank: plaster },
+  ],
+  rickshaw: [
+    { body: plaster, trim: marigold, accent: flagBlue, roof: brick, tank: marigold },
+    { body: moss, trim: plaster, accent: marigold, roof: marigold, tank: plaster },
+  ],
+  bolero: [
+    { body: moss, trim: plaster, accent: marigold, roof: kraft, tank: moss },
+    { body: plaster, trim: brick, accent: flagBlue, roof: kraft, tank: brick },
+  ],
+  police: [
+    { body: plaster, trim: flagBlue, accent: flagBlue, roof: flagBlue, tank: brickDeep },
+    { body: flagBlue, trim: plaster, accent: marigold, roof: plaster, tank: brickDeep },
+  ],
+  localbus: [
+    { body: marigold, trim: brick, accent: flagBlue, roof: timber, tank: brick },
+    { body: flagBlue, trim: plaster, accent: marigold, roof: timber, tank: marigold },
+  ],
+  ebus: [
+    { body: plaster, trim: moss, accent: flagBlue, roof: rcc, tank: moss },
+    { body: plaster, trim: flagBlue, accent: marigold, roof: kraft, tank: flagBlue },
+  ],
+  tractor: [
+    { body: flagBlue, trim: plaster, accent: marigold, roof: timber, tank: moss },
+    { body: brick, trim: plaster, accent: flagBlue, roof: timber, tank: marigold },
+  ],
 };
+
+/** Two-wheelers (motorbike, scooter, delivery scooter) carry ink frames and a seated rider. */
+const BIKES = new Set<VehicleType>(['motorbike', 'scooter', 'delivery']);
 
 /** A 32-bit integer hash of a seed (the same on every run and platform). */
 export function hashSeed(seed: number): number {
@@ -99,7 +135,7 @@ export function vehicleSpec(type: VehicleType, seed: number): VehicleSpec {
   return {
     type, seed, variant,
     body: v.body, trim: v.trim, accent: v.accent, roof: v.roof, tank: v.tank,
-    skirt: type === 'motorbike' ? ink : brickDeep,
+    skirt: BIKES.has(type) ? ink : brickDeep,
     ink, gilt, pane: PRACTICALS.shopBulb, tail: brick,
     jitter: (h >>> 8) / 2 ** 24,
   };

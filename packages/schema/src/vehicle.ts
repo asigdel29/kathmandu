@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const VehicleType = z.enum(['tempo', 'taxi', 'motorbike', 'micro', 'bus', 'truck']);
+export const VehicleType = z.enum(['tempo', 'taxi', 'motorbike', 'micro', 'bus', 'truck', 'scooter', 'rickshaw', 'bolero', 'police', 'localbus', 'ebus', 'delivery', 'tractor']);
 export type VehicleType = z.infer<typeof VehicleType>;
 
 /** Per-type driving and suspension tuning. Units: metres, kg, N, km/h, degrees. */
@@ -45,6 +45,9 @@ export type VehicleTuning = z.infer<typeof VehicleTuning>;
 /** world/vehicles.json */
 export const VehicleTunings = z.object({
   version: z.literal(1),
-  vehicles: z.object({ tempo: VehicleTuning, taxi: VehicleTuning, motorbike: VehicleTuning, micro: VehicleTuning, bus: VehicleTuning, truck: VehicleTuning }).strict(),
+  vehicles: z.object({
+    tempo: VehicleTuning, taxi: VehicleTuning, motorbike: VehicleTuning, micro: VehicleTuning, bus: VehicleTuning, truck: VehicleTuning,
+    scooter: VehicleTuning, rickshaw: VehicleTuning, bolero: VehicleTuning, police: VehicleTuning, localbus: VehicleTuning, ebus: VehicleTuning, delivery: VehicleTuning, tractor: VehicleTuning,
+  }).strict(),
 }).strict();
 export type VehicleTunings = z.infer<typeof VehicleTunings>;
