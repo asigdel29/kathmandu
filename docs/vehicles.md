@@ -1,11 +1,32 @@
 # Vehicles
 
-The six vehicle types (`tempo`, `taxi`, `motorbike`, `micro`, `bus`, `truck`) are paper constructions: printed cards
+The fourteen vehicle types (`tempo`, `taxi`, `motorbike`, `micro`, `bus`, `truck`, `scooter`, `rickshaw`, `bolero`, `police`, `localbus`, `ebus`, `delivery`, `tractor`) are paper constructions: printed cards
 and folded prisms on the same kit as the rest of the valley (`apps/game/src/paper/`, see `docs/paper-spec.md`). There
 are no vehicle model files; nothing under `apps/game/public/` is loaded for them.
 
 Both the drivable vehicle (`apps/game/src/vehicles/Vehicle.ts`) and ambient traffic
 (`apps/game/src/traffic/Traffic.ts`) build from the same templates.
+
+## The roster
+
+| Type | What it is | Tuning (m) | Seat | Traffic weight |
+|---|---|---|---|---|
+| `tempo`, `taxi`, `micro`, `bus`, `truck`, `motorbike` | as before; the truck is a Tata-style body with a painted shield (`shieldPaint`) on its cab and a printed front panel | `world/vehicles.json` | car (bike for the motorbike) | the cars and buses share the rest |
+| `scooter` | step-through two-wheeler: leg shield, floorboard card, seat, bars | 1.8 x 0.55 | bike | scooter, motorbike and delivery together 40 % |
+| `delivery` | a scooter with a momo box on a rear rack (a printed steamer stack, no lettering) | 2.0 x 0.62 | bike | within the 40 % |
+| `rickshaw` | a small three-wheeler, open at the sides | 2.6 x 1.1 | car | few |
+| `bolero` | a boxy jeep, a spare wheel card on the tailgate, a roof rack | 3.9 x 1.75 | car | few |
+| `police` | the jeep with a light bar carrying a blue pane (glows `#6FA8FF` at night) and a brick pane; a spare wheel card on its tailgate | 3.9 x 1.75 | car | rare |
+| `localbus` | a short bus: a tall printed box behind a low open cab, a destination board left blank | 6.6 x 2.1 | car | few |
+| `ebus` | the long electric bus: a flat battery pod on the roof | 9.0 x 2.45 | car | rare |
+| `tractor` | a cab on four physics wheels (two big rear, two small front) plus a trailer on two more discs; six visual wheels on four rays | 6.4 x 1.8 | car | rare |
+
+Every type has two seeded colour variants (`vehicleSpec`) and one accent, marigold or prayer-flag blue. Two-wheelers
+seat their rider astride (`TWO_WHEELERS` in `traffic/mix.ts`); the discs of a type with more visual wheels than physics
+rays spin by `spinScale` (the tuning radius over the disc radius) and drop to touch the ground (`drop`).
+
+`?garage=1` parks one of every type in a row ahead of the start (the roster check); `?garage=scooter,bus` takes a list.
+Seven at a time is what a software renderer holds.
 
 ## Files
 

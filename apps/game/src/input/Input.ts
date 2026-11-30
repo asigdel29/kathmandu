@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
-const TRACKED = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS]);
+export const TRACKED = new Set(['KeyG', 'KeyB', 'KeyT', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyQ', 'KeyR', 'KeyV', 'PageUp', 'PageDown', 'Home', 'Backspace', ...DIGITS]);
 /** One-shot keys read every frame rather than by a physics step, so they are cleared every frame. */
-const PER_FRAME = ['KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'Backspace', ...DIGITS];
+const PER_FRAME = ['KeyG', 'KeyB', 'KeyT', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyV', 'Home', 'Backspace', ...DIGITS];
 
 export interface DriveAxes { throttle: number; steer: number; handbrake: boolean }
 
@@ -24,14 +24,14 @@ export class Input {
 
   constructor(private canvas: HTMLElement) {
     window.addEventListener('keydown', (e) => {
-      if (!TRACKED.has(e.code)) return;
-      if (e.code === 'Space' || e.code === 'Backspace' || e.code.startsWith('Arrow')) e.preventDefault();
+      if (!TRACKED.has(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'Space' || e.code === 'Backspace' || e.code.startsWith('Arrow') || e.code.startsWith('Page') || e.code === 'Home') e.preventDefault();
       if (!e.repeat && !this.down.has(e.code)) this.pressed.add(e.code);
       this.down.add(e.code);
     });
     window.addEventListener('keyup', (e) => { this.down.delete(e.code); });
     window.addEventListener('blur', () => { this.down.clear(); });
-    canvas.addEventListener('click', () => { if (!this.locked) void canvas.requestPointerLock(); });
+    canvas.addEventListener('click', () => { if (this.lockEnabled && !this.locked) void canvas.requestPointerLock(); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.canvas; });
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.wheelDelta += e.deltaY; }, { passive: false });
     document.addEventListener('mousemove', (e) => {
@@ -41,11 +41,22 @@ export class Input {
     });
   }
 
+  /** Whether a click on the canvas locks the mouse (Walk turns the camera with it; Explore drags, so it stays free). */
+  lockEnabled = true;
+  /** A key is held. */
+  isDown(code: string): boolean { return this.down.has(code); }
+  /** A key went down since the last frame ended. */
+  wasPressed(code: string): boolean { return this.pressed.has(code); }
+  /** Forget a pressed key (the camera took it). */
+  consume(code: string): void { this.pressed.delete(code); }
+
   get run(): boolean { return this.down.has('ShiftLeft'); }
   get jumpPressed(): boolean { return this.pressed.has('Space'); }
   get interactPressed(): boolean { return this.pressed.has('KeyE'); }
   get pausePressed(): boolean { return this.pressed.has('KeyP'); }
   get mapPressed(): boolean { return this.pressed.has('KeyM'); }
+  /** G: open or close the Drive picker. */
+  get drivePickerPressed(): boolean { return this.pressed.has('KeyG'); }
   get hornPressed(): boolean { return this.pressed.has('KeyH'); }
   /** N toggles sound (M is reserved for the map). */
   get mutePressed(): boolean { return this.pressed.has('KeyN'); }
@@ -53,6 +64,9 @@ export class Input {
   get journalPressed(): boolean { return this.pressed.has('KeyJ'); }
   /** F: take a photo (mission photo steps). */
   get photoPressed(): boolean { return this.pressed.has('KeyF'); }
+  /** B and T: open or close the Sail and Fly pickers (G is Drive's; V is the camera's Walk / Exit). */
+  get sailPickerPressed(): boolean { return this.pressed.has('KeyB'); }
+  get flyPickerPressed(): boolean { return this.pressed.has('KeyT'); }
   /** Backspace: abandon the active mission (from the list). */
   get abandonPressed(): boolean { return this.pressed.has('Backspace'); }
   /** The digit key pressed this frame, 0-9. */

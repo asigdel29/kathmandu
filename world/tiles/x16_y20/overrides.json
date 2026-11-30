@@ -1,0 +1,537 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a392120752": {
+      "remove": true
+    },
+    "a1816228422": {
+      "remove": true
+    },
+    "a479090716": {
+      "remove": true
+    },
+    "a395648286": {
+      "remove": true
+    },
+    "a1816742180": {
+      "remove": true
+    },
+    "a473392002": {
+      "remove": true
+    },
+    "a406892582": {
+      "remove": true
+    },
+    "a1816244250": {
+      "remove": true
+    },
+    "a1816216786": {
+      "remove": true
+    },
+    "a1816260572": {
+      "remove": true
+    },
+    "a1816260576": {
+      "remove": true
+    },
+    "a1816244252": {
+      "remove": true
+    },
+    "a676522686": {
+      "remove": true
+    },
+    "a392120554": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Nepal Police Hospital"
+    },
+    "a392120838": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a392120658": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a392121030": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a357830066": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a388116492": {
+      "levels": 7,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a388116502": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a392120646": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a392121002": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a392121050": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a393677458": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a393735850": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a393735916": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white",
+      "name": "A. J. Wild Institute of Advanced Studies"
+    },
+    "a393735928": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a393898460": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a394297736": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a394297742": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a394297744": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a395648302": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a396212296": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a396266468": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a406892586": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a406892648": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a406892690": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a433870020": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a433870024": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a433870036": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a433870042": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a433870050": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a435259424": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "BrandAd Inc."
+    },
+    "a439251870": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439281696": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439281700": {
+      "levels": 4,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a439281704": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439281720": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a439281724": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439281736": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439281748": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a458257424": {
+      "levels": 7,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a473341376": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a473377572": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white",
+      "name": "A"
+    },
+    "a473387568": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473387588": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473387618": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473392020": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473392036": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473609902": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473610514": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473610518": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473613178": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473616162": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473625328": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473625368": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a473625372": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a478103594": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white",
+      "name": "B"
+    },
+    "a490839474": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a490839486": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a667107664": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a676522650": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a676522654": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a676522668": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a676522678": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a1297301826": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a1298884864": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a1298884868": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a1298884872": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a1298892172": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a1814658076": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a1816228554": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a1816228556": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a1816228558": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a1816583744": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a1816583746": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a1816583752": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a1816742162": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2323208022": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2323208024": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2323208026": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2323208034": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2323208040": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2323229672": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2323276716": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2323276726": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2323320708": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a2323320712": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2323926846": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2362568770": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "Midas Healthcare Services P Ltd"
+    },
+    "a3002551602": {
+      "levels": 11,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "IGI Complex"
+    },
+    "a388116488": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Embassy of Japan"
+    },
+    "a393898372": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Embassy of the Republic of Indonesia"
+    },
+    "a393935080": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "tin_shed",
+      "name": "Gita Pashmina Udhyog"
+    },
+    "a393735950": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "tin_shed"
+    },
+    "a474199572": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "tin_shed"
+    },
+    "a1816228512": {
+      "levels": 3,
+      "roof": "pitched",
+      "style": "rcc_plaster_pastel"
+    },
+    "a1816228516": {
+      "levels": 3,
+      "roof": "pitched",
+      "style": "rcc_plaster_pastel"
+    },
+    "a2747307126": {
+      "levels": 3,
+      "roof": "pitched",
+      "style": "rcc_plaster_pastel"
+    }
+  },
+  "roads": {},
+  "notes": "Khursanitar, Maharajgunj and north Lazimpat: 4-5 storey RCC lanes around a primary road, with the Nepal Police Hospital campus, embassies, schools and a college, hospitals and the IGI Complex tower restyled; footprints that sit across a road are removed."
+}

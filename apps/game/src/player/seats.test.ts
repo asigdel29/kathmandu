@@ -13,12 +13,12 @@ describe('seatOffset', () => {
 
   it('puts the driver on the right-hand side (-X) of every enclosed vehicle', () => {
     for (const type of VehicleType.options) {
-      if (type === 'motorbike') continue; // relative to the bike's rider node, on the centreline
+      if (['motorbike', 'scooter', 'delivery'].includes(type)) continue; // relative to the bike's rider node, on the centreline
       expect(seatOffset(type).x, type).toBeLessThan(0);
     }
   });
 
   it('seats the driver in the cab, forward of the vehicle centre for the long vehicles', () => {
-    for (const type of ['micro', 'bus', 'truck'] as const) expect(seatOffset(type).z, type).toBeGreaterThan(0.5);
+    for (const type of ['micro', 'bus', 'truck', 'localbus', 'ebus'] as const) expect(seatOffset(type).z, type).toBeGreaterThan(0.5);
   });
 });

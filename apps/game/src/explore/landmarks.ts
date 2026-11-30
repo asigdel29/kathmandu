@@ -76,6 +76,14 @@ export class VisitTracker {
   /** Slugs visited so far, in catalogue order (what the save stores). */
   list(): string[] { return this.stops.filter((s) => this.seen.has(s.slug)).map((s) => s.slug); }
 
+  /** Visit a landmark by name (the tour arrived there); returns it when it is new. */
+  mark(slug: string): Stop | undefined {
+    const s = this.stops.find((x) => x.slug === slug);
+    if (!s || !s.tour || this.seen.has(slug)) return undefined;
+    this.seen.add(slug);
+    return s;
+  }
+
   /** Visit every landmark within the radius of (x, z), or whose plinth holds the point; returns the ones that are new. */
   update(x: number, z: number, onPlinthFn?: (slug: string, x: number, z: number) => boolean): Stop[] {
     const fresh: Stop[] = [];

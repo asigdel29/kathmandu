@@ -13,8 +13,8 @@ BRIEF      Kathmandu Valley, Nepal, as a pop-up paper diorama you walk and drive
            Must-haves: Newari brick-and-timber facades with carved window motifs, tiered pagoda temples, the three
            Durbar Squares, Swayambhunath and Boudhanath stupas, Pashupatinath, Thamel's signage, Ring Road traffic
            (tempos, taxis, Sajha buses, motorbikes), prayer flags, marigold garlands, pigeons, street dogs and cows.
-           Must-nots: no horizon or sky in frame, no photo textures, no gloss, no bloom, no film grain, no sculpted
-           volumes, no brand logos or real signboard text, nothing from the skill's countryside example.
+           Must-nots: no horizon or sky in frame (until the sky card; see LENS), no photo textures, no gloss, no bloom, no film grain, no sculpted
+           volumes, no brand logos, no invented signboard text (boards print only names from OpenStreetMap), nothing from the skill's countryside example.
            References: none supplied by the owner; this spec is the target. The skill's gallery is the quality bar
            for craft only, never for content.
 SUBJECT    A whole valley made of card: the twist is scale and streaming. Tiles rise on hinges as the hero approaches,
@@ -33,15 +33,29 @@ PALETTE    ground light   #D9CBB0  (dust-ochre valley page)        ground dark  
            haze           #E6D6BC (day), #C9A48C (golden hour), #3A4466 (night)   water  #7E8468 (Bagmati wash)
            Saturation 0.50-0.65 by day (a colourful but dusty brief), 0.35 at night. Every piece carries one of the
            two accents against its base; cream rivets on brick, red leaves never (this is not autumn in Vermont).
-LIGHT      Day: key #FFE2B8, azimuth 55 deg off the camera axis (toward the camera's left), elevation 50 deg; frontal
-           fill 0.30 of key, colour #F3E6D2; shadow tint #B98753, penumbra 0.25 x gap. Golden hour (16:30-17:30 game):
-           key #FFB873 at elevation 28 deg, fill 0.25. Dusk: key #D9A0B8 low, fill 0.33 cool. Night: moon key #9FB1D9
-           at 0.18, fill 0.12 navy, shadows #2B3556; practicals as lit panes (shop bulbs #FFD27A, butter lamps #FFB347,
-           Tihar strings #FF9E5C) and streetlight pools. Moods blend with H.mixMood as the game clock turns.
-LENS       Vertical FOV 28 deg; pitch 46 deg down (zoom range 40-54); sharp band 40 % of the frame centred on the hero;
-           blur to 14 px at 1080p above and below, depth-driven; nearest roofs and tree crowns overlap the bottom
-           edge. No horizon ever: the page runs past every edge. The street-level camera stays only behind
-           `?view=street` for debugging and is not in the UI.
+LIGHT      The key is world-fixed: its azimuth and elevation come from the game clock (sun azimuth sweeps east to west
+           through the day; at 12:00 it stands south-west, 235 deg, so the default north-facing view has it 55 deg to
+           the left of its back, so shadows keep their world direction while the camera orbits; only the mood
+           colours change by day part. The frontal fill stays camera-relative so cards read from every heading. Day: key
+           #FFE2B8 at elevation ~50 deg around midday; frontal fill 0.30 of key, colour #F3E6D2; shadow tint #B98753,
+           penumbra 0.25 x gap. Golden hour (16:30-17:30 game):
+           key #FFB873 at elevation 28 deg, fill 0.25. Dusk: key #D9A0B8 low, fill 0.33 cool. Night: the sun is below
+           the horizon, so the key is a world-fixed moon, #9FB1D9 at 0.18, elevation 45 deg from the same south-west
+           corner (blended in over dusk; never lit from under the ground), fill 0.12 navy, shadows #2B3556; practicals as lit panes (shop bulbs #FFD27A, butter lamps #FFB347,
+           Tihar strings #FF9E5C) and streetlight pools. Moods blend with H.mixMood as the game clock turns. The
+           shadow box widens with the view distance (its soft edge stays the same width in metres).
+LENS       Two camera modes. EXPLORE is the default on load: a free camera over the whole valley, distance 30 m to
+           18 km, tilt from MIN_TILT_DEG (30 deg down, one exported constant shared by both modes) to 85 deg down,
+           vertical FOV 40 deg, rendered sharp with no full-screen blur pass. WALK is the hero chase camera (Drive,
+           Sail and Fly reuse it): FOV 28 deg, starts 14 m behind at 38 deg down, tilt MIN_TILT_DEG to 60 deg, zoom
+           6-40 m, 0.4 s spring lag, sharp band 40 % of the frame centred on the hero, blur to 14 px at 1080p above
+           and below, depth-driven; nearest roofs and tree crowns overlap the bottom edge. A clamp tied to the
+           distance keeps the camera above the ground. Until the sky card lands no reachable view shows sky or
+           horizon: the top of the frame is the printed page or the paper haze (#E6D6BC by day, per mood). The
+           hand-off between modes is a 600 ms move, never a cut. Owner override, 2026-11-30: this project overrides
+           papercraft law 6 ("camera 40-55 degrees down ... no horizon, sky") for a free camera. The 40-55 degree
+           macro lens stays as the Walk default only. The camera is also the URL hash, `#x,z,distance,tilt,heading`
+           (metres as integers, degrees to one decimal); opening a link restores that view, clamped to the limits.
 FORMAT     Game: 16:9 at the viewport size, authored at 1920x1080, 60 fps target. Review frames 1920x1080 (capture.py
            default 1600x900 is accepted for gates). Trailer later: 1080x1920 Reel and 1920x1080, 30 fps.
 GROUND     The printed valley page: dust-ochre paper with city lots a step darker, courtyards (bahal) cream, farmland
@@ -59,8 +73,9 @@ MOTION     Tiles rise in flat-stack order (nearest piece first) when streamed in
            last, 10 % overshoot, a 2-cycle quiver, settled by 1 s; fold in reverse when unloaded. Nothing scales or
            fades. Idle sway only on flags, laundry and awnings (small); tree crowns barely. Vehicles roll on card
            wheels, body tilts 2-3 deg on turns about a hinge at the axle. The hero walks as a paper puppet: limbs
-           swing about hinges with distance walked, he turns to face the way he walks. Camera follows with a spring
-           (0.4 s lag), never cuts.
+           swing about hinges with distance walked, he turns to face the way he walks. The Walk camera follows with a
+           spring (0.4 s lag); Explore pans with a short inertia, flies to a double-clicked point on a spring (at most
+           800 ms) and hands off to and from Walk in 600 ms. Never cuts.
 LIFE       Pigeons (perch on temple tiers and scatter from the hero), prayer-flag flutter, dust gusts along roads,
            incense smoke curling from shrines, a dog that trots and lies down, a cow that stands in the road and
            grazes; kites overhead casting small shadows by day; at night moths at lamps and Tihar lights.
@@ -75,9 +90,9 @@ SOUND      Flaps on rises (one per gesture, >= 0.5 s apart), quiet footsteps, a 
            (Bhupali scale) that leads, paper peak 16-20 dB below it; sparse temple bells and pigeon wings as life
            sounds; traffic as soft paper rumble under driving. Nothing constant.
 BANNED     Every tell in look.md section 12, plus: PBR specular or reflections, bloom, SSR, grain, chromatic
-           aberration, a horizon or sky in frame, grey or black shadows, GLB sculpted models for anything the camera
+           aberration, a horizon or sky in frame (until the sky card), grey or black shadows, GLB sculpted models for anything the camera
            sees, photo textures, saturated video-game green, white paper, sticker halos, stamped clones (4-6 seeded
-           variants per kind, twins 3+ widths apart), real brand names or legible signboard text.
+           variants per kind, twins 3+ widths apart), brand logos or signboard text that is not an OpenStreetMap name.
 QA         capture.py frames at 1920x1080 for: x14_y17 (Hanuman Dhoka) overview, midrise and key-only; a walk along
            Asan (walk route in the card); Thamel at 20:30 (night profile); Swayambhu hill at 16:45 (dusk profile);
            Boudha overview by day. Each measured with measure.py (storybook / dusk / night) and attached with the
@@ -97,4 +112,83 @@ QA         capture.py frames at 1920x1080 for: x14_y17 (Hanuman Dhoka) overview,
 
 ## Interface motion
 
-The interface (HUD, menus, pickers, cards, toasts, the map) follows `research/ui-craft.md` in the ops repo, which lands in this document as its own section with card P7: repeated actions do not animate, enter/exit is ease-out under 300 ms, physics from scale(0.95), only transform and opacity move. The paper rise belongs to the world and to first-time moments only.
+The interface (HUD, menus, pickers, cards, toasts, the map) is fast, quiet and physical. The paper world moves by the
+laws above (hinges, 8-15 % overshoot, settled by ~1 s); the interface does not. Where the two meet, this contract wins
+for anything the player operates more than a few times a session. The paper rise belongs to the world and to
+first-time moments only.
+
+### Rules (the numbers are hard limits for review)
+
+1. **Do not animate what repeats.** Mode switches (walk, drive, sail, fly), pause, map toggle, mute, HUD updates, camera
+   zoom steps and every keyboard-initiated action: no open/close animation. Repeated UI appears in 0 ms.
+2. **Easing.** Enter and exit: ease-out, `cubic-bezier(0.23, 1, 0.32, 1)`. Moves on screen: ease-in-out,
+   `cubic-bezier(0.77, 0, 0.175, 1)`. Drawers: `cubic-bezier(0.32, 0.72, 0, 1)`. Never `ease-in`. Never the built-in
+   `ease-out` alone (too weak). Hover and colour: `ease`. Constant motion (meters, progress): `linear`.
+3. **Durations.** Buttons 100-160 ms; tooltips and small popovers 125-200 ms; dropdowns and pickers 150-250 ms; cards
+   and drawers 200-300 ms (the only things allowed to reach 300). Nothing in the interface is longer than 300 ms except
+   first-time narrative moments (a tour caption, "Fare paid", the controls card on first load), which may take the
+   paper rise (<= 600 ms) once.
+4. **Physics.** Enter from `scale(0.95)` + `opacity: 0`, never `scale(0)`. Pressables get `transform: scale(0.97)` on
+   `:active` (100-160 ms). Popovers scale from their trigger (`transform-origin` at the trigger); modals stay centred.
+   Crossfades that look like two objects get `filter: blur(2px)` during the swap (never more than 20 px).
+5. **Tooltips.** Delay the first (400-600 ms), then adjacent tooltips open instantly with no animation while one is open.
+6. **Gestures are interruptible.** CSS transitions or springs, never keyframes, for anything triggered rapidly (toasts,
+   pickers, the map drawer). Drawers dismiss on a flick: velocity above 0.11 px/ms dismisses regardless of distance;
+   damping, not a wall, past the natural boundary; pointer capture during drag; ignore extra touches.
+7. **Never drop frames.** Animate only `transform` and `opacity`; no layout properties; never set CSS variables on a
+   parent during a drag (set `transform` on the element). The world renders at 60 fps underneath; UI motion must not
+   take a millisecond from it.
+8. **Edge cases, invisibly.** Hover styles only under `@media (hover: hover) and (pointer: fine)`; honour
+   `prefers-reduced-motion` (keep opacity, remove movement); pause timers (momo heat bar, toasts, tour) when the tab is
+   hidden; the game clock keeps real time.
+9. **Great defaults.** One toast system mounted once, called from anywhere; one picker component; one card component;
+   consistent spacing and type scale; stagger lists 30-80 ms per item and never block input on it.
+10. **Review in slow motion.** Every UI PR attaches a 5x slow-motion capture of each new transition (`?slowmo=5`
+    multiplies every card duration), plus the duration and easing used, in a Before/After table.
+
+### Paper and speed, reconciled
+
+A paper tag or card can still read as paper at 180 ms: a 3-4 degree hinge tilt from its anchor with ease-out, cut edge
+and shadow already present, no overshoot. Save the springy rise for the world and for first-time moments.
+
+### How the game applies it (`apps/game/src/ui/`)
+
+| Who opens or closes it | Motion | Where |
+|---|---|---|
+| a key (P pause, M map, J missions, N sound, Esc, Enter, digits) | none, 0 ms | `motion.ts` `motionFor('key')` |
+| a pointer press (pause button, Resume, Controls, Got it, a mission row) | 180 ms in, 140 ms out: the card's hinge tilts 4 degrees and the sheet scales from 0.95, ease-out, no overshoot | `motionFor('pointer')` |
+| a system event now and then (a mission ending after the first) | 240 ms in, 160 ms out, the same tilt | `motionFor('system')` |
+| a first-time moment (the controls card on first load, the first mission banner of a session) | one paper rise, 560 ms in (a sampled spring, one 9.5 % overshoot), 200 ms out | `motionFor('first-time')` |
+| reduced motion | opacity only, 120 ms in, 100 ms out | `motionFor(_, true)` |
+
+HUD tags (place, clock, speed, waypoint) change in place and never animate. The stylesheet (`paperUi.css`) is held to
+this section by `motion.test.ts`: no `ease-in`, no keyframes, only `transform` and `opacity` in a `transition`, hover
+only under the pointer media query, a reduced-motion block, `scale(.97)` on press and `scale(.95)` for the closed
+card. `?slowmo=5` slows every card transition five times for review captures; `?debug` shows the plain-text status line.
+
+#### The Drive interface (`ui/ModeBar.ts`, `DrivePicker.ts`, `ActivityHud.ts`, `Toaster.ts`, `ui/driveUi.css`)
+
+Built from the same pieces (`Card`, `.tag`, `.sheet`, `.btn`), so every opening follows the table above.
+
+| Piece | Opens by | Motion | Notes |
+|---|---|---|---|
+| Mode bar (Walk / Drive / Sail / Fly) | always there | switching the selected mode: none, 0 ms | a pressed tab takes the shared `scale(.97)` press (120 ms) |
+| Mode tooltip | hover or focus | 160 ms opacity and `scale(.97)` to 1, ease-out; the first waits 500 ms, the next ones open at once with no animation (`TooltipTiming`) | |
+| Drive picker | the Drive tab (pointer) / `G` (key) | pointer: the 180 ms hinge tilt, scaled from the Drive tab; key: none | Esc closes by key (0 ms); a press outside closes by pointer (140 ms) |
+| Sail and Fly pickers (`ModePickers.ts`) | the Sail or Fly tab (pointer) / `B`, `T` (key) | pointer: the 180 ms hinge tilt, scaled from the tab; key: none; choosing a row with a digit: 0 ms | one picker open at a time; Esc closes by key (0 ms); a press outside closes by pointer (140 ms); the Dunga / Pedal switch and the rows change in 0 ms |
+| Mode notice ("No bank in reach") | a refused launch or a landing | none, 0 ms in and out, held 3.2 s on a timer that stops on a hidden tab | |
+| "Drive here" card on the full map | a click on the map | the 180 ms tilt, scaled from the clicked point | the map itself opens and closes in 0 ms |
+| Activity tag (meter, heat bar, route strip, rating) | the activity starting | the 240 ms system tilt, once | what it shows (the fare, the heat bar, the distance) changes in 0 ms, never animates |
+| Question card ("Meter ma jaane ho?", a ride request) | a passenger or a request | the 240 ms system tilt; answered with a key (`1`, `2`): 0 ms | stands above the vehicle so the person asking stays in view |
+| Toasts ("Fare paid", "Order liyo!") | an activity event | the 240 ms system tilt; the first of each narrative kind ("Fare paid", "Momo aayo! Dhanyabad!") takes the paper rise once (560 ms) | dismissed by a flick above 0.11 px/ms or a drag past 80 px, pointer captured, extra touches ignored; timers pause on a hidden tab (`PausableTimer`, `VisibleClock` in `timing.ts`) |
+
+`driveUi.test.ts` holds `driveUi.css` to the contract (only `transform` and `opacity` transition, ease-out, no keyframes, tooltip
+inside 125-200 ms, no transition on the heat bar or route fill), and `timing.test.ts` the flick, damping, hidden-tab and tooltip rules.
+
+### Type and colour of the paper interface
+
+Latin text is set in `Georgia, 'Times New Roman', serif`; Devanagari in the system stack `'Noto Sans Devanagari',
+'Kohinoor Devanagari', 'Devanagari Sangam MN', 'Nirmala UI', 'Mukta', 'Lohit Devanagari', sans-serif`. No font file
+ships. Ink is `#2E2520`, card faces are the plaster `#EFE3C9` (never white) with the fibre of `STOCK`, the one accent is
+Newari brick `#8E3F2D`, and the shadow tint follows the hour (`#B98753` by day, `#9B6E8A` at golden hour and dawn,
+`#2B3556` at night).

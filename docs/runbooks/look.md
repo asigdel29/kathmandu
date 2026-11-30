@@ -54,15 +54,22 @@ URL parameters the look reads: `t=HH:MM` (game clock; `P` pauses it), `mood=day|
 
 | Frame | `--page` query | Shots | Profile |
 |---|---|---|---|
-| Test card | `index.html` | `test` | `storybook` |
-| Hanuman Dhoka, x14_y17 | `index.html?tile=x14_y17&x=-6169&z=-463&t=12:00` | `overview midrise key` | `storybook` |
-| Thamel at night, x15_y18 | `index.html?tile=x15_y18&x=-5731&z=-1801&t=20:30` | `overview` | `night` |
-| Swayambhu at dusk, x12_y18 | `index.html?tile=x12_y18&x=-7822&z=-1606&t=16:45` | `overview` | `dusk` |
+| Test card | `index.html?t=12:00&weather=clear&date=2026-02-01&tihar=0` | `test` | `storybook` |
+| Hanuman Dhoka, x14_y17 | `index.html?tile=x14_y17&x=-6169&z=-463&t=12:00&weather=clear&date=2026-02-01&tihar=0` | `overview midrise key` | `storybook` |
+| Thamel at night, x15_y18 | `index.html?tile=x15_y18&x=-5731&z=-1801&t=20:30&weather=clear&date=2026-02-01&tihar=0` | `overview` | `night` |
+| Swayambhu at dusk, x12_y18 | `index.html?tile=x12_y18&x=-7822&z=-1606&t=16:45&weather=clear&date=2026-02-01&tihar=0` | `overview` | `dusk` |
+
+The query ends with `weather=clear&date=2026-02-01&tihar=0` on every gate frame: the clock defaults to Kathmandu's real time and
+the weather to the live feed, and a gate frame must not move with either (the date is the one where sunset falls at the
+authored 17:45, so the 16:45 frame is the dusk it is meant to be).
 
 The explicit `x`/`z` spawns put the hero on open ground with the subject in view; without them the start is the nav
 node nearest the tile centre.
 
 ## Measuring
+
+`bun run look` runs all of this for the spec's QA frames (and is the `ci / look` job); the review procedure is in
+`docs/runbooks/dot-review.md`. By hand, one frame:
 
 ```sh
 uv run --with numpy --with pillow python $PAPER_KIT/scripts/measure.py apps/game/frames/overview.png --profile storybook
@@ -99,3 +106,100 @@ storey band repeated, the parapet band under the roof), the roof picks poured sl
   `midrise` shot at 0.8 s shows only the quiver); `restart()` re-arms every tile on the rise clock's zero.
 - Tests: `prints.test.ts` (value steps, accent colour and pane mask per style and variant), `rise.test.ts` (curve,
   nearest-first order on a synthetic tile, grouping, the pose of a folding wall).
+
+## The printed valley page
+
+The ground, roads, river and hills are one printed page per tile (`apps/game/src/paper/page/`), not meshes of their own.
+
+- **What is drawn where.** `tilePage.ts` builds the page mesh from the tile's heightfield and draws two small mask canvases
+  from the loaded model files (`roads.glb` ribbons, `water.glb`, the roofs of `buildings.glb`) and from `nav.json`
+  (zebra bars, centre line). Mask 1 (2048 px at full detail, 1024 in the next ring): R asphalt, G footpaths and tracks,
+  B markings. Mask 2 (1024 px, 2048 where there is water): R river, G building roofs (their blur tells lots from
+  courtyards). `pageMaterial.ts` prints everything else in the fragment shader from the land-cover weight textures
+  (`cover.ts`, one texel per terrain vertex) and world-space noise, so tile prints meet without a seam. The road, river and
+  marking meshes are not added to the scene; `nav.json` and the physics heightfield are unchanged.
+- **Contour hills.** `contour.ts` builds the stepped relief where the terrain is at least 8 m above the lowest ground within
+  75 m (neighbour tiles' heights are fetched for the halo, so hill outlines continue across tile borders): a card layer
+  every 8 m on global multiples of 8 m, each a value step lighter, walls in card colour, the page under the hill lowered.
+  The smooth heightfield stays the truth for physics; the player is drawn on the nearest step top
+  (`Character.footLift`, `TileStreamer.stepOffsetAt`, at most 4 m).
+- **Checking it.** `window.__papercraft.pageStats()` lists, per loaded tile, the mask draw time, the build time, the hill's
+  card count, the road triangle count and the mask size. Tests: `page/cover.test.ts` (shared tile edges agree within 1/255),
+  `page/contour.test.ts` (a 40 m hill is 5 layers; steps agree across a tile border), `page/geometry.test.ts`.
+- **Spawn points for page frames.** Open farmland: `tile=x31_y15&x=7296&z=648` (x30_y12 itself has no farmland cover in the
+  data). Bagmati bank: `tile=x16_y16&x=-4900&z=300`. Swayambhu steps: `tile=x12_y18&x=-7823&z=-1597&t=16:45`.
+
+## Interface frames (the paper UI)
+
+`?capture` hides every overlay, so the world frames above show the lens only. The interface is captured from the same
+page without that flag, on the same fixed clock:
+
+```js
+const P = window.__papercraft; P.restart(); P.step(3.2);          // the world, risen
+document.querySelector('.card[data-open=true] .btn.primary').click(); // dismiss the first-load controls card
+```
+
+URL parameters the UI reads: `?slowmo=N` multiplies every card transition by N (a 5x slow-motion review capture is
+`?slowmo=5`), `?debug` shows the plain-text status line (tile, position, fps, traffic), `?reset=1` clears the save,
+including the "controls card seen" flag, so the first-load card shows again.
+
+Deterministic transition frames: a card moves by CSS transition, so freeze it where you want it:
+
+```js
+document.querySelector('.hud-tr .btn.icon').click(); P.step(0.05);     // a pointer press: the pause card tilts in
+await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 30; });   // 30 ms into its 180 ms
+```
+
+A key press (P, M, J, N, Esc) leaves `document.getAnimations()` empty: repeated actions do not animate. The motion
+contract is `docs/paper-spec.md`, Interface motion; `apps/game/src/ui/motion.test.ts` holds the stylesheet to it.
+
+## The clock, the sun and the weather (F2)
+
+`apps/game/src/world/` (clock, sun) and `apps/game/src/weather/` (data, mapping), drawn by `apps/game/src/paper/weatherPaper.ts` and
+`paper/tiharStrings.ts`.
+
+- **Clock.** With no `?t=` the game time is Kathmandu's real time (`Asia/Kathmandu`, UTC+5:45, no daylight saving) and runs at real
+  speed; the HUD tag shows `live`. `?t=HH:MM` (or the sky card's **Play day**) runs the day fast, 1 game hour per 2 real minutes (tag:
+  `play`); **Live clock** returns. `?date=YYYY-MM-DD` sets the day the sun and Tihar are computed for (default today, in Kathmandu). A
+  saved session restores its time only if it was a played day.
+- **The sun.** `sun.ts` computes elevation and azimuth for an instant and sunrise, solar noon and sunset for a local day (NOAA
+  equations). `moodAt(hours, sun)` moves the dawn and dusk windows of the four moods to the day's sunrise and sunset (the authored
+  schedule is built around 06:30 and 17:45): in December golden hour comes about half an hour earlier, in June more than an hour later.
+- **Weather.** `WeatherSystem` serves the live feed (`api.open-meteo.com` every 10 minutes, `air-quality-api.open-meteo.com` every 30,
+  polled from the game loop) or a preset: `?weather=live|clear|overcast|rain|mist`; `?clearair=1` is "Preview clear air" (pristine
+  PM2.5 and visibility; cloud, rain and wind stay). Offline or stale data (over 40 minutes) falls back to a default dusty sky and the
+  HUD hides the temperature. Mapping (`weather/mapping.ts`): cloud softens the key (to 0.55) and lifts the fill (to 1.4); rain
+  turns on tissue strokes and darkens the page a step (exposure 0.9); PM2.5 and visibility set the lens haze (0.35x clear to 2.2x
+  hazy, starting nearer when hazy, warm pale dust or cool pale mist); wind scales prayer-flag and banner sway (0.35x to 1.5x).
+  Rain and mist are paper pieces (`weatherPaper.ts`): thin strokes of tissue, and pale folding-screen sails of card in three stepped
+  values that stand on their crease and fold flat again; never a colour over the frame. The sky card (HUD cloud button) holds the clock
+  and weather choices and the Open-Meteo credit.
+- **Tihar.** `weather/tihar.ts` has Laxmi Puja per year (2026 to 2032), strings are lit two days either side. On the cores (zones
+  ending `-core`) strings of paper bulbs hang between the street poles and rise on the line between the poles' feet (`?tihar=1` shows
+  them out of season, `?tihar=0` hides them). The bulbs' lit cores follow the night glow.
+- **Frames.** `?date=2026-11-30&t=14:00&weather=clear` (and `overcast`, `rain`, `mist`, `live`) at the Hanuman Dhoka spawn of the QA
+  table above; `tile=x14_y17&x=-5762&z=-372&t=20:30&date=2026-11-08` for the Tihar strings. The live frames need network: the game
+  waits up to 2 s for the first answer before its first frame.
+- **Tests.** `world/sun.test.ts` (solstice noon elevation within 1 degree of 90 - latitude +/- 23.44, published day length on both solstices),
+  `weather/weather.test.ts` (parsing, the poller with the API blocked, the PM2.5-to-haze mapping), `weather/tihar.test.ts`,
+  `weather/placement.test.ts`, `weather/strings.test.ts`; `apps/game/e2e/weather.spec.ts` blocks and mocks the API in a browser.
+
+## Drive activities (F4)
+
+`apps/game/src/activities/` (the rules: `taxi.ts`, `momoRun.ts`, `busRoute.ts`, `rideshare.ts`, `rush.ts`; the paper people: `ActivityWorld.ts`) and
+`apps/game/src/ui/` (`ModeBar`, `DrivePicker`, `ActivityHud`, `Toaster`). The activities read two optional per-tile artifacts, `places.json` and
+`transit.json` (docs/contracts.md section 14); a world published without them shows "Waiting for the map to load…" in the taxi, momo and ride
+share cards, and the bus route finds no route.
+
+- **Start one from the URL.** `?activity=taxi|bus|momo|ride|free` (with `&vehicle=` or the vehicle the activity prefers) starts it at ready;
+  `restart()` starts it over. G opens the Drive picker, B the Sail picker and T the Fly picker; 1 and 2 answer a question card.
+- **Frames.** `tile=x15_y17&t=12:00` is the busiest bus and places data in the valley (25 routes, 160 places in the tile). The state is readable
+  from `window.__ktm.drive.system` (`view()`, `markers()`, `actors()`) and `window.__ktm.drive.data` (`places()`, `routes()`); `drive.relocate(type, {x, z})`
+  puts a vehicle on the road nearest a point without touching the running activity. A question card opens by CSS transition, so a still of it is
+  taken after a few `requestAnimationFrame`s, or with the animations paused (see Interface frames above).
+- **Slow motion.** `?slowmo=5`, then pause `document.getAnimations()` at fixed times as in Interface frames; the table in the PR is read from
+  `getAnimations()` at 1x (`effect.getTiming()` gives duration and easing of every transition).
+- **Tests.** `taxi.test.ts` (the meter: flag fall, per 200 m, waiting, night after 21:00), `momo.test.ts` (the heat bar over 360 s, tips by heat left),
+  `busRoute.test.ts` (route order, only the next stop counts), `rush.test.ts` (the clock curve), `ActivitySystem.test.ts` (each run end to end),
+  `kerbs.test.ts`, `filter.test.ts` (motorbikes filtering), `ui/driveUi.test.ts` and `ui/timing.test.ts` (the interface contract).
