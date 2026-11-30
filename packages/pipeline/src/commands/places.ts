@@ -3,9 +3,9 @@ import { PlacesIndex } from '@ktm/schema';
 import { PATHS } from '../paths.ts';
 import { buildSearchIndex, readSources } from '../places/index.ts';
 
-/** `bun run pipeline places`: dist/places.json from data/features (and data/places when present). */
+/** `bun run pipeline places`: dist/places.json from data/features, data/places and the shop boards of data/signage (those that exist). */
 export async function run(_args: string[]): Promise<void> {
-  const src = readSources({ features: PATHS.features, places: PATHS.places });
+  const src = readSources({ features: PATHS.features, places: PATHS.places, signage: PATHS.signage });
   const index = PlacesIndex.parse(buildSearchIndex(src));
   mkdirSync(PATHS.dist, { recursive: true });
   const text = JSON.stringify(index);

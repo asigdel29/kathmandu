@@ -4,7 +4,7 @@ import { tileOrigin } from '@ktm/geo';
 import { PLACES_INDEX_CAP, PlacesIndex, SEARCH_PLACE_KINDS } from '@ktm/schema';
 import { describe, expect, it } from 'vitest';
 import { placesUpload } from '../commands/upload.ts';
-import { buildSearchIndex, classifyPoi, namePair, NOISE, readSources, type FeaturePoi } from './index.ts';
+import { buildSearchIndex, classifyPoi, namePair, NOISE, readSources, shareCap, type FeaturePoi } from './index.ts';
 
 const poi = (id: string, tags: Record<string, string>, tile = 'x14_y17', x = 100, z = 100): FeaturePoi => ({ tile, id, tags, x, z });
 
@@ -52,9 +52,9 @@ describe('buildSearchIndex', () => {
     expect(PlacesIndex.parse(idx)).toEqual(idx);
   });
 
-  it('keeps exactly the cap and drops the lowest kinds first', () => {
+  it('keeps exactly the cap, every small kind whole, and shares what is left evenly so no kind crowds out the others', () => {
     const features: FeaturePoi[] = [];
-    const tags = [{ place: 'suburb' }, { historic: 'monument' }, { tourism: 'museum' }, { amenity: 'place_of_worship' }, { amenity: 'hospital' }, { amenity: 'cafe' }, { shop: 'clothes' }];
+    const tags: Record<string, string>[] = [{ place: 'suburb' }, { historic: 'monument' }, { tourism: 'museum' }, { amenity: 'place_of_worship' }, { amenity: 'hospital' }, { amenity: 'cafe' }, { shop: 'clothes' }];
     // 500 places and 500 historic entries, then the rest spread over the other kinds up to 9,500.
     for (let i = 0; i < 9500; i++) {
       const t = i < 500 ? tags[0]! : i < 1000 ? tags[1]! : tags[2 + (i % 5)]!;
@@ -62,13 +62,38 @@ describe('buildSearchIndex', () => {
     }
     const idx = buildSearchIndex({ features });
     expect(idx.places).toHaveLength(PLACES_INDEX_CAP);
-    expect(idx.places.filter((p) => p.kind === 'place')).toHaveLength(500);
-    expect(idx.places.filter((p) => p.kind === 'historic')).toHaveLength(500);
-    const shops = idx.places.filter((p) => p.kind === 'shop').length;
-    expect(idx.places.filter((p) => p.kind === 'tourism')).toHaveLength(1700);
-    expect(idx.places.filter((p) => p.kind === 'food')).toHaveLength(1700);
-    expect(shops).toBe(200);
+    const count = (k: string) => idx.places.filter((p) => p.kind === k).length;
+    expect(count('place')).toBe(500);
+    expect(count('historic')).toBe(500);
+    for (const k of ['tourism', 'worship', 'amenity', 'food', 'shop']) expect(count(k), k).toBe(1400);
     expect(SEARCH_PLACE_KINDS.indexOf(idx.places[0]!.kind)).toBe(0);
+  });
+
+  it('shareCap hands what a small kind leaves to the others and always adds up to the cap', () => {
+    expect(shareCap({ a: 10, b: 100, c: 100 }, 100)).toEqual({ a: 10, b: 45, c: 45 });
+    expect(shareCap({ a: 10, b: 20 }, 100)).toEqual({ a: 10, b: 20 });
+    const s = shareCap({ a: 7, b: 9, c: 11 }, 20);
+    expect(s.a! + s.b! + s.c!).toBe(20);
+    expect(s.a).toBeLessThanOrEqual(7);
+  });
+
+  it('keeps the names with a Devanagari spelling when a kind is cut', () => {
+    const features = ['a', 'b', 'c', 'd'].map((n, i) => poi(`n${i}`, { name: `Shop ${n}`, amenity: 'cafe', ...(i >= 2 ? { 'name:ne': 'पसल' } : {}) }, 'x14_y17', i * 100, 10));
+    const idx = buildSearchIndex({ features, cap: 2 });
+    expect(idx.places.map((p) => p.name).sort()).toEqual(['Shop c', 'Shop d']);
+  });
+
+  it('adds the named shop boards, and a food board is the restaurant already counted by its id', () => {
+    const idx = buildSearchIndex({
+      features: [],
+      tilePlaces: [{ tile: 'x14_y17', id: 'n9', name: 'Hygienic MoMo', kind: 'momo', x: 710.9, z: 212.7 }],
+      shops: [
+        { tile: 'x14_y17', id: 'n9', name: 'Hygienic MoMo', kind: 'food', x: 710.9, z: 212.7 },
+        { tile: 'x14_y17', id: 'a1', name: 'Bishal Bazaar', nameNe: 'बिशाल बजार', kind: 'general', x: 577.4, z: 619.2 },
+        { tile: 'x14_y17', id: 'n10', name: 'Pirka', kind: 'food', x: 333.5, z: 784.6 },
+      ],
+    });
+    expect(idx.places.map((p) => [p.name, p.kind])).toEqual([['Hygienic MoMo', 'food'], ['Pirka', 'food'], ['Bishal Bazaar', 'shop']]);
   });
 
   it('counts one id once and one name within 15 m once', () => {
