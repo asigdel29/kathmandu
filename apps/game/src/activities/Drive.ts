@@ -44,7 +44,7 @@ export interface DriveUiOptions {
 export interface DriveKeys {
   /** G was pressed: open or close the Drive picker. */
   picker: boolean;
-  /** B and V: the Sail and Fly pickers. */
+  /** B and T: the Sail and Fly pickers. */
   sail?: boolean;
   fly?: boolean;
   /** A mode change is under way (the world streams in at the far end): the picker keys wait. */

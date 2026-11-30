@@ -23,7 +23,7 @@ const TITLES: Record<PickerMode, { latin: string; dev: string }> = {
 /**
  * The Sail and Fly pickers (Drive's, with its activities, is `DrivePicker`): a small paper card under the mode-bar tab,
  * each row a launch with its distance. Sail also has a Dunga / Pedal boat switch. A picker opened with the pointer tilts
- * on its hinge from its tab, one opened with its key (B, V) is instant; at most one is open. Each is a `Card`, so it is
+ * on its hinge from its tab, one opened with its key (B, T) is instant; at most one is open. Each is a `Card`, so it is
  * interruptible, scales from 0.95 and honours reduced motion. `say` shows a short line ("No water here") as a tag.
  */
 export class ModePickers {

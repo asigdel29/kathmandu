@@ -9,11 +9,11 @@ import type { FlightKind } from '../fly/FlightSession.ts';
 
 export type { Mode };
 
-/** G opens the Drive picker (F4), B the Sail picker and V the Fly picker. */
+/** G opens the Drive picker (F4), B the Sail picker and T the Fly picker. */
 export const MODE_KEYS: Record<'drive' | 'sail' | 'fly', { cap: string; code: string }> = {
   drive: { cap: 'G', code: 'KeyG' },
   sail: { cap: 'B', code: 'KeyB' },
-  fly: { cap: 'V', code: 'KeyV' },
+  fly: { cap: 'T', code: 'KeyT' },
 };
 
 /** The Drive picker's names, in the order they are listed: the two-wheelers first, then the cars, the buses and the trucks. */
