@@ -42,8 +42,10 @@ function pick(a: Record<string, unknown>): FeedAircraft | undefined {
   };
   if (typeof a.r === 'string') out.r = a.r;
   if (typeof a.t === 'string') out.t = a.t;
-  const gs = num(a.gs); if (gs !== undefined) out.gs = gs;
-  const track = num(a.track); if (track !== undefined) out.track = track;
+  // a feed without a ground track or ground speed (an aircraft only just seen) still has a computed track, a heading
+  // and a true airspeed: close enough to carry the plane between fixes
+  const gs = num(a.gs) ?? num(a.tas); if (gs !== undefined) out.gs = gs;
+  const track = num(a.track) ?? num(a.calc_track) ?? num(a.true_heading); if (track !== undefined) out.track = track;
   const rate = num(a.baro_rate); if (rate !== undefined) out.baro_rate = rate;
   const seen = num(a.seen_pos); if (seen !== undefined) out.seen_pos = seen;
   if (typeof a.category === 'string') out.category = a.category;

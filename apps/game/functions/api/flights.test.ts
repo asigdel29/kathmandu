@@ -38,6 +38,12 @@ describe('normalizeAdsb', () => {
     expect(r.ac[0]?.flight).toBe('YTI401');
   });
   it('rejects a body without a list', () => { expect(normalizeAdsb({ msg: 'x' })).toBeUndefined(); expect(normalizeAdsb(null)).toBeUndefined(); });
+  it('falls back to the computed track and the true airspeed when the feed has no ground track or ground speed', () => {
+    const r = normalizeAdsb({ now: 1795925535009, ac: [{ hex: '70a9ac', flight: 'BHA254', alt_baro: 11200, tas: 229, calc_track: 48, true_heading: 47.2, lat: 27.36, lon: 85.17 }] })!;
+    expect(r.ac[0]?.track).toBe(48); expect(r.ac[0]?.gs).toBe(229);
+    const h = normalizeAdsb({ now: 1, ac: [{ hex: 'x1', alt_baro: 9000, true_heading: 90, lat: 27.5, lon: 85.2 }] })!;
+    expect(h.ac[0]?.track).toBe(90); expect(h.ac[0]?.gs).toBeUndefined();
+  });
 });
 
 describe('normalizeOpenSky', () => {
