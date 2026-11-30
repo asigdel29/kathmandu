@@ -79,8 +79,8 @@ export class StreetLife {
     // incense off the shrines (the emitters move to the nearest shrines)
     for (let i = 0; i < 4; i++) this.smoke.push([0, -1e4, 0]);
     life.puffs({ at: this.smoke, perEmitter: 3, life: 5, rise: 0.4, size: [0.1, 0.26], drift: 0.25, wobble: 0.08, colors: ['#f3e8d2', '#ece0c8'], day: 1, night: 1 });
-    // moths at the lamps, at night only
-    this.moths = life.flyers({ count: 24, colors: ['#f1e8d2', '#e6d6b0', '#d9c79a'], size: 0.11, roam: 0.5, height: [3.7, 4.05], flap: 9, anchors: this.mothAnchors, day: 0, night: 1 });
+    // moths at the lamps, at night only: dark umber wings (the lamp's pool lights them to warm brown) so they read against the bright glow
+    this.moths = life.flyers({ count: 36, colors: ['#2F2218', '#3B2A1D', '#4A3626', '#7A5C3A'], size: 0.17, roam: 0.8, height: [3.2, 4.1], flap: 9, anchors: this.mothAnchors, day: 0, night: 1 });
     this.moths.day = 0; this.moths.night = 0; // hidden until a lamp has been found
 
     this.buildPigeons();

@@ -69,3 +69,20 @@ it('dresses a street deterministically with pieces that exist', () => {
   expect(a.length).toBeGreaterThan(5);
   for (const d of a) expect(Object.keys(DRESS_META)).toContain(d.type);
 });
+
+it('never shows a row of identical parked bikes: twins in a kerb row stand 3 widths apart, and no 4 in a window are twins', () => {
+  expect(KIND_META.parked_bike!.variants).toBeGreaterThanOrEqual(10);
+  const row = Array.from({ length: 8 }, (_, i) => ({ type: 'parked_bike', x: 100 + i * 1.6, z: 40 + (i % 2) * 0.4 }));
+  const rv = assignVariants(row), reach = KIND_META.parked_bike!.width * TWIN_WIDTHS;
+  for (let i = 0; i < row.length; i++) for (let j = i + 1; j < row.length; j++) {
+    if (rv[i] === rv[j]) expect(Math.hypot(row[i]!.x - row[j]!.x, row[i]!.z - row[j]!.z)).toBeGreaterThanOrEqual(reach);
+  }
+  // a long, dense street of bikes: within any 10 m window at most 3 share a variant
+  const street = Array.from({ length: 120 }, (_, i) => ({ type: 'parked_bike', x: i * 1.7, z: (i % 3) * 0.5 }));
+  const v = assignVariants(street);
+  for (let i = 0; i < street.length; i++) {
+    const counts = new Map<number, number>();
+    for (let j = 0; j < street.length; j++) if (Math.abs(street[j]!.x - street[i]!.x) < 5) counts.set(v[j]!, (counts.get(v[j]!) ?? 0) + 1);
+    expect(Math.max(...counts.values())).toBeLessThanOrEqual(3);
+  }
+});

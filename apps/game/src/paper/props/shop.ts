@@ -127,6 +127,7 @@ const shutter: Builder = {
 const BANNER = { bottom: 5.05, top: 6.65, w: 6.2 } as const;
 
 const banner: Builder = {
+  billboard: 0.6, // a card hung across the lane: turned toward the lens once it is more than ~35 deg off face-on, so it is never a sliver
   hingeY: BANNER.top,
   flat: Math.PI / 2 - 0.01,
   sway: { amp: 0.045, hz: 0.33, y0: BANNER.top, from: 'top', ripple: 0.55 },
@@ -166,6 +167,7 @@ const banner: Builder = {
 const BOARDS = [[INK.flagBlue, INK.plaster, INK.marigold], [INK.marigold, INK.plaster, INK.brickDeep], [INK.plaster, INK.brick, INK.flagBlue]] as const;
 
 const billboard: Builder = {
+  crossTurn: 0.3, // the board and its post stand 45 deg +- off the lens: neither is edge-on from any heading
   build(ctx: BuildCtx) {
     const [field, border, orn] = BOARDS[ctx.variant % 3]!, w = 6.2, top = 8.2, low = 5.0;
     const pts = footed(fromDrawing((g) => { g.fillStyle = '#000'; draw2.rect(g, -w / 2, low, w, top - low, 0.15); draw2.rect(g, -2.0, 0, 0.5, low + 0.2, 0.05); draw2.rect(g, 1.5, 0, 0.5, low + 0.2, 0.05); }, { w: w + 0.4, h: top + 0.2, res: 40, simplify: 1, name: 'billboard' }));

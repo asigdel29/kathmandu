@@ -4,7 +4,7 @@ import type { Prop } from '@ktm/schema';
 import { PANE_GLOW, type PaperMaterials } from '../paper/index.ts';
 import { bakeVariant, RISE_STEPS, type Baked } from '../paper/props/bake.ts';
 import { kindOf, variantSeed, type KindSpec } from '../paper/props/kinds.ts';
-import { applyBillboard, applySway, PROP_TIME, riseCurve, riseDelay } from '../paper/props/sway.ts';
+import { applyBillboard, applySway, crossTurn, PROP_TIME, riseCurve, riseDelay } from '../paper/props/sway.ts';
 import type { LoadedTile } from './TileLoader.ts';
 import { dressFor } from '../paper/props/dressing.ts';
 import { assignVariants, hash2, placeMatrix, RENDERED } from './propPlacement.ts';
@@ -62,7 +62,13 @@ class Pool {
 
 interface Variant { key: string; kind: KindSpec; baked: Baked; settled: Pool; parts?: Pool[] }
 interface Rise { t: number; idx: number[] }
-interface Inst { variant: Variant; /** Slot in the variant's pool; -1 while the prop's cell is out of reach. */ idx: number; place: THREE.Matrix4; at: THREE.Vector3; rise?: Rise; phase: number }
+interface Inst {
+  variant: Variant; /** Slot in the variant's pool; -1 while the prop's cell is out of reach. */ idx: number;
+  /** Where the prop stands (its tile's data); `cur` is the same turned to the lens when the kind is a cross (turnCross). */
+  place: THREE.Matrix4; cur: THREE.Matrix4; yaw: number; at: THREE.Vector3; rise?: Rise; phase: number;
+  /** Slot of the soft contact shadow on the page (kinds with `contact`), -1 otherwise. */
+  blob: number;
+}
 /** A square of the page (CELL_M wide): its props are instanced only while it is within reach of the focus. */
 interface Cell { x: number; z: number; items: Inst[]; active: boolean }
 interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; props: readonly Prop[] }
@@ -70,6 +76,7 @@ interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: numbe
 export interface PropSite { type: string; x: number; y: number; z: number; rotY: number; scale: number }
 
 const _m = new THREE.Matrix4(), _h = new THREE.Matrix4(), _s = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t1 = new THREE.Matrix4(), _t2 = new THREE.Matrix4();
+const _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _sc = new THREE.Vector3(), _bm = new THREE.Matrix4();
 
 export class PropsRenderer {
   private variants = new Map<string, Variant>();
@@ -80,8 +87,20 @@ export class PropsRenderer {
   private time = 0;
   private focus = new THREE.Vector3(NaN, 0, NaN);
   private refreshed = new THREE.Vector3(NaN, 0, NaN);
+  /** The crosses in reach (trees, poles): turned to the lens whenever it has moved. */
+  private turners = new Set<Inst>();
+  private turnedFor = new THREE.Vector3(NaN, 0, NaN);
+  /**
+   * The world's shadow colour and the key's horizontal direction (toward the light), set by the game every frame: the
+   * soft contact pools under poles and lamps take the colour (umber by day, navy at night) and fall away from the key.
+   */
+  readonly shade = { tint: '#3a2410', light: new THREE.Vector2(-0.8, 0.55), opacity: 0.55 };
+  private blobs?: Pool;
+  private blobMaterial?: THREE.MeshBasicMaterial;
+  private shaded = new Set<Inst>();
+  private shadedFor = new THREE.Vector2(NaN, NaN);
 
-  constructor(private scene: THREE.Scene, private mats: PaperMaterials) {}
+  constructor(private scene: THREE.Scene, private mats: PaperMaterials, private lens?: THREE.Camera) {}
 
   private variant(type: string, index: number): Variant | undefined {
     const key = `${type}:${index}`;
@@ -142,8 +161,10 @@ export class PropsRenderer {
     all.forEach((prop, n) => {
       const v = this.variant(prop.type, variants[n]!);
       if (!v) return;
-      const place = placeMatrix(prop, o, new THREE.Matrix4());
-      const inst: Inst = { variant: v, idx: -1, place, at: new THREE.Vector3(o.x + prop.x, prop.y, o.z + prop.z), phase: hash2(prop.x, prop.z, 3) };
+      // half of the parked bikes nose the other way: turned about the vertical axis by 180 deg, the card shows its mirrored back
+      const rotY = prop.type === 'parked_bike' && hash2(prop.x, prop.z, 9) > 0.5 ? prop.rotY + Math.PI : prop.rotY;
+      const place = placeMatrix({ ...prop, rotY }, o, new THREE.Matrix4());
+      const inst: Inst = { variant: v, idx: -1, place, cur: place.clone(), yaw: rotY, at: new THREE.Vector3(o.x + prop.x, prop.y, o.z + prop.z), phase: hash2(prop.x, prop.z, 3), blob: -1 };
       insts.push(inst);
       const cx = Math.floor(inst.at.x / CELL_M), cz = Math.floor(inst.at.z / CELL_M), key = `${cx}:${cz}`;
       let cell = cells.get(key);
@@ -184,7 +205,9 @@ export class PropsRenderer {
     for (const inst of cell.items) {
       const pool = inst.variant.settled;
       inst.idx = pool.alloc();
-      pool.set(inst.idx, inst.place);
+      if (inst.variant.kind.crossTurn !== undefined) { this.turners.add(inst); this.turnCross(inst); }
+      pool.set(inst.idx, inst.cur);
+      if (inst.variant.kind.contact) { const b = this.blobPool(); inst.blob = b.alloc(); this.shaded.add(inst); this.placeBlob(inst, 1); }
       if (rise) this.begin(inst);
     }
   }
@@ -194,8 +217,69 @@ export class PropsRenderer {
     for (const inst of cell.items) {
       if (inst.idx < 0) continue;
       this.finish(inst, false);
+      this.turners.delete(inst);
+      if (inst.blob >= 0) { this.blobs!.release(inst.blob); inst.blob = -1; this.shaded.delete(inst); }
       inst.variant.settled.release(inst.idx);
       inst.idx = -1;
+    }
+  }
+
+  /** The pool of contact shadows: one flat soft ellipse of the world's shadow colour per pole or lamp, on the page. */
+  private blobPool(): Pool {
+    if (this.blobs) return this.blobs;
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!, gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#e0e0e0'); gr.addColorStop(0.85, '#606060'); gr.addColorStop(1, '#000');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(c);
+    const mat = this.blobMaterial = new THREE.MeshBasicMaterial({ color: this.shade.tint, alphaMap: map, transparent: true, opacity: this.shade.opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const pool = new Pool(this.scene, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, 'props:contact', false, false, 128);
+    pool.mesh.receiveShadow = false; pool.mesh.renderOrder = -1;
+    return (this.blobs = pool);
+  }
+
+  /** Lay a prop's contact pool on the page: at its foot, pushed away from the key, `grow` (0..1) of its length while the prop rises. */
+  private placeBlob(inst: Inst, grow: number): void {
+    const spec = inst.variant.kind.contact;
+    if (!spec || inst.blob < 0 || !this.blobs) return;
+    const s = inst.place.getMaxScaleOnAxis(), l = this.shade.light, k = Math.max(0.001, Math.min(1.2, grow));
+    _q.setFromAxisAngle(_up, Math.atan2(-l.x, -l.y));
+    _v.set(inst.at.x - l.x * spec.shift * s * k, inst.at.y + 0.2, inst.at.z - l.y * spec.shift * s * k);
+    _sc.set(spec.rx * 2 * s, 1, spec.rz * 2 * s * k);
+    _bm.compose(_v, _q, _sc);
+    this.blobs.set(inst.blob, _bm);
+  }
+
+  /** Re-lay the pools when the key has turned (it follows the camera's heading) and keep their colour the world's. */
+  private shadeAll(): void {
+    if (!this.blobs) return;
+    const m = this.blobMaterial!;
+    m.color.set(this.shade.tint); m.opacity = this.shade.opacity;
+    const l = this.shade.light;
+    if (Math.abs(l.x - this.shadedFor.x) + Math.abs(l.y - this.shadedFor.y) < 1e-3) return;
+    this.shadedFor.copy(l);
+    for (const inst of this.shaded) if (!inst.rise) this.placeBlob(inst, 1);
+  }
+
+  /** Turn a cross (a tree, a pole) about its vertical axis so that neither of its planes is edge-on to the lens (sway.ts crossTurn). */
+  private turnCross(inst: Inst): void {
+    const spread = inst.variant.kind.crossTurn;
+    if (spread === undefined || !this.lens) return;
+    const cam = this.lens.position;
+    if (!Number.isFinite(cam.x)) return;
+    _r.makeRotationY(crossTurn(Math.atan2(cam.x - inst.at.x, cam.z - inst.at.z) - inst.yaw, spread));
+    inst.cur.copy(inst.place).multiply(_r);
+  }
+
+  /** Re-aim the crosses when the lens has moved; the ones that are rising follow on their own (pose). */
+  private turnAll(): void {
+    const cam = this.lens?.position;
+    if (!cam || !Number.isFinite(cam.x)) return;
+    if (Math.hypot(cam.x - this.turnedFor.x, cam.z - this.turnedFor.z) < 0.05) return;
+    this.turnedFor.set(cam.x, 0, cam.z);
+    for (const inst of this.turners) {
+      this.turnCross(inst);
+      if (!inst.rise) inst.variant.settled.set(inst.idx, inst.cur);
     }
   }
 
@@ -243,7 +327,7 @@ export class PropsRenderer {
     if (!r) return;
     const pools = inst.variant.parts!;
     r.idx.forEach((i, k) => pools[k]!.release(i));
-    if (show) { inst.variant.settled.mesh.setMatrixAt(inst.idx, inst.place); inst.variant.settled.mesh.instanceMatrix.needsUpdate = true; }
+    if (show) { inst.variant.settled.mesh.setMatrixAt(inst.idx, inst.cur); inst.variant.settled.mesh.instanceMatrix.needsUpdate = true; this.placeBlob(inst, 1); }
     inst.rise = undefined;
   }
 
@@ -260,12 +344,13 @@ export class PropsRenderer {
     const { variant } = inst, kind = variant.kind, pools = variant.parts!, hy = kind.hingeY ?? 0, flat = kind.flat ?? -Math.PI / 2 + 0.01;
     _t1.makeTranslation(0, hy, 0); _t2.makeTranslation(0, -hy, 0);
     _r.makeRotationX(flat * (1 - p));
-    _h.copy(inst.place).multiply(_t1).multiply(_r).multiply(_t2);
+    _h.copy(inst.cur).multiply(_t1).multiply(_r).multiply(_t2);
     const k = Math.round(Math.min(1, Math.max(0, p)) * RISE_STEPS);
     variant.baked.parts.forEach((part, i) => {
       if (part.samples) { _s.fromArray(part.samples, k * 16); _m.multiplyMatrices(_h, _s); } else _m.multiplyMatrices(_h, part.local);
       const pool = pools[i]!; pool.mesh.setMatrixAt(inst.rise!.idx[i]!, _m); pool.mesh.instanceMatrix.needsUpdate = true;
     });
+    this.placeBlob(inst, p);
   }
 
   /** Advance the fixed clock: the wind, the rises, the lit panes. */
@@ -273,6 +358,8 @@ export class PropsRenderer {
     this.time += dt; PROP_TIME.value = this.time;
     this.focus.copy(focus);
     this.refresh(false, false);
+    this.turnAll();
+    this.shadeAll();
     for (const v of this.variants.values()) {
       const m = v.baked.material;
       if (v.kind.glow && m.userData.glows) m.emissiveIntensity = v.kind.glow.gain * PANE_GLOW.value;

@@ -97,6 +97,7 @@ const FLAGS = [INK.flagBlue, INK.flagWhite, INK.flagRed, INK.flagGreen, INK.flag
 const FLAG = { w: 8.5, h: 3.65 } as const;
 
 const prayerFlags: Builder = {
+  billboard: 0.6, // turned toward the lens once it is more than ~35 deg off face-on: the string and its two poles are never a sliver
   sway: { amp: 0.11, hz: 0.55, y0: 3.55, from: 'top', ripple: 1.15, xMax: 3.7, wMax: 1.2 },
   build(ctx: BuildCtx) {
     const v = ctx.variant, r = rngOf(ctx.seed), sag = [0.45, 0.62, 0.38][v % 3]!, px = 4.0, top = 3.5;
@@ -171,11 +172,29 @@ const vendorCart: Builder = {
 
 // ---- the parked motorbikes ---------------------------------------------------------------------------------------------
 
-const BIKE_BODIES = ['#B8402C', INK.flagBlue, '#E9DFC6', INK.flagGreen, INK.marigoldDeep] as const;
+/** Body and trim of every parked bike: eight pairs, each with an accent that contrasts with its body (never tone on tone). */
+const BIKE_INKS: readonly (readonly [string, string])[] = [
+  ['#B8402C', INK.marigold], [INK.flagBlue, INK.plaster], ['#E9DFC6', INK.flagRed], [INK.flagGreen, INK.marigoldLight],
+  [INK.marigoldDeep, '#2E2520'], ['#3F6E7A', INK.marigold], ['#7B3F55', INK.plaster], ['#C9A227', '#2E2520'],
+];
 
-function bikeSide(g: G, ink: Ink, x: number, y: number, s: number, body: string, trim: string): void {
+type BikeStyle = 'bike' | 'scooter' | 'delivery';
+
+function bikeSide(g: G, ink: Ink, x: number, y: number, s: number, body: string, trim: string, style: BikeStyle = 'bike'): void {
   const rr = (cx: number, cy: number, w: number, h: number, k: number) => draw2.rect(g, x + cx * s, y + cy * s, w * s, h * s, k * s);
   const el = (cx: number, cy: number, rx: number, ry: number) => draw2.ell(g, x + cx * s, y + cy * s, rx * s, ry * s);
+  if (style === 'scooter') {                                                                              // small wheels, a step-through floor, a front shield
+    g.fillStyle = ink('#2E2520'); el(-0.6, 0.29, 0.29, 0.29); el(0.62, 0.29, 0.29, 0.29);                // tyres
+    g.fillStyle = ink(INK.steel); el(-0.6, 0.29, 0.17, 0.17); el(0.62, 0.29, 0.17, 0.17);                // the wheel discs
+    g.fillStyle = ink(INK.plaster); el(-0.6, 0.29, 0.06, 0.06); el(0.62, 0.29, 0.06, 0.06);              // hubs
+    g.fillStyle = ink(body); rr(-1.0, 0.3, 0.66, 0.62, 0.22);                                             // the rear shell
+    g.fillStyle = ink(trim); rr(-0.34, 0.3, 0.74, 0.16, 0.06);                                            // the floorboard
+    g.fillStyle = ink(body); rr(0.38, 0.3, 0.34, 0.86, 0.14);                                             // the front shield
+    g.fillStyle = ink('#2E2520'); rr(-0.98, 0.84, 0.66, 0.16, 0.07);                                      // the seat
+    g.fillStyle = ink(INK.steelDark); rr(0.3, 1.08, 0.58, 0.13, 0.05);                                    // the handlebar
+    g.fillStyle = ink(INK.marigoldLight); el(0.8, 0.94, 0.12, 0.12);                                      // the headlight
+    return;
+  }
   g.fillStyle = ink('#2E2520'); el(-0.66, 0.36, 0.36, 0.36); el(0.7, 0.36, 0.36, 0.36);                  // tyres
   g.fillStyle = ink(INK.steel); el(-0.66, 0.36, 0.23, 0.23); el(0.7, 0.36, 0.23, 0.23);                  // the wheel discs
   g.fillStyle = ink(INK.plaster); el(-0.66, 0.36, 0.08, 0.08); el(0.7, 0.36, 0.08, 0.08);                // hubs
@@ -188,26 +207,45 @@ function bikeSide(g: G, ink: Ink, x: number, y: number, s: number, body: string,
   g.fillStyle = ink('#2E2520'); rr(-0.95, 0.74, 0.7, 0.19, 0.08);                                        // the seat
   g.fillStyle = ink(INK.steelDark); rr(0.42, 0.96, 0.55, 0.16, 0.05);                                    // the handlebar
   g.fillStyle = ink(INK.marigoldLight); el(0.88, 0.86, 0.13, 0.13);                                      // the headlight
+  if (style === 'delivery') {                                                                             // a crate lashed behind the seat
+    g.fillStyle = ink(trim); rr(-1.18, 0.92, 0.52, 0.46, 0.05);
+    g.fillStyle = ink(INK.plaster, 'print'); rr(-1.12, 1.1, 0.4, 0.07, 0.02);
+  }
 }
 
-
+/** How a cluster of parked bikes is laid out: ten compositions, each with its own count, spacing, headings, a flip (nose the other way) and styles. */
+interface BikeSlot { x: number; z: number; yaw: number; flip?: boolean; scale?: number; style?: BikeStyle }
+const BIKE_CLUSTERS: readonly (readonly BikeSlot[])[] = [
+  [{ x: 0, z: 0, yaw: 0.2 }],
+  [{ x: -0.1, z: -0.34, yaw: 0.04 }, { x: 0.2, z: 0.34, yaw: -0.05 }],
+  [{ x: -0.5, z: -0.7, yaw: 0.1 }, { x: 0, z: 0, yaw: -0.06, style: 'delivery' }, { x: 0.45, z: 0.72, yaw: 0.14 }],
+  [{ x: -0.35, z: -0.4, yaw: 0.05 }, { x: 0.3, z: 0.4, yaw: 0.05, flip: true }],
+  [{ x: 0, z: 0, yaw: -0.12, style: 'scooter', scale: 0.92 }],
+  [{ x: 0, z: -0.45, yaw: 0.36 }, { x: 0.15, z: 0.45, yaw: -0.34, style: 'scooter' }],
+  [{ x: -0.6, z: -0.8, yaw: 0.08, scale: 0.95 }, { x: -0.05, z: 0, yaw: -0.05 }, { x: 0.5, z: 0.8, yaw: 0.1, flip: true, style: 'scooter' }],
+  [{ x: 0, z: 0, yaw: 0.1, style: 'delivery', scale: 1.05 }],
+  [{ x: -0.2, z: -0.4, yaw: -0.1, flip: true, style: 'scooter' }, { x: 0.2, z: 0.4, yaw: 0.12 }],
+  [{ x: 0, z: 0, yaw: -0.18, flip: true, scale: 1.08 }],
+];
 
 const parkedBike: Builder = {
   billboard: 0.5,
   build(ctx: BuildCtx) {
     // each bike is its own card (a side view with a marigold headlight), set at its own angle to the kerb; the shader turns the
-    // group toward the camera only when it is more than ~30 deg from face-on, so whichever way the camera looks none is a sliver
-    const v = ctx.variant, n = [2, 1, 3, 2][v % 4]!, R = rngOf(ctx.seed);
-    const YAW = [0.04, -0.06, 0.1] as const;
+    // group toward the camera only when it is more than ~30 deg from face-on, so whichever way the camera looks none is a sliver.
+    // Ten clusters differ in count, layout, nose direction, style and colour, and a variant's colours come from its index (not a
+    // random draw), so neighbouring variants are never twins.
+    const v = ctx.variant, slots = BIKE_CLUSTERS[v % BIKE_CLUSTERS.length]!;
     const g = new THREE.Group();
-    for (let k = 0; k < n; k++) {
-      const body = BIKE_BODIES[Math.floor(R() * BIKE_BODIES.length)]!, trim = k % 2 ? INK.plaster : INK.marigold;
-      const [pts, paint] = drawnPiece((gg: G, ink: Ink) => bikeSide(gg, ink, 0, 0.02, 1, body, trim), 2.4, 1.4, ctx.seed + k * 3, 100);
+    slots.forEach((slot, k) => {
+      const [body, trim] = BIKE_INKS[(v * 3 + k * 5) % BIKE_INKS.length]!;
+      const [pts, paint] = drawnPiece((gg: G, ink: Ink) => bikeSide(gg, ink, 0, 0.02, 1, body, trim, slot.style), 2.4, 1.5, ctx.seed + k * 3, 100);
       const m = card(pts, paint, ctx, { pxPerUnit: 130, edgeWidth: EDGE * 0.8 });
-      m.position.set((k - (n - 1) / 2) * 0.35 + 0.15 * (k % 2), 0, (k - (n - 1) / 2) * 0.62);
-      m.rotation.y = YAW[k]!;
+      m.position.set(slot.x, 0, slot.z);
+      m.rotation.y = slot.yaw + (slot.flip ? Math.PI : 0);
+      if (slot.scale) m.scale.setScalar(slot.scale);
       g.add(m);
-    }
+    });
     return g;
   },
 };

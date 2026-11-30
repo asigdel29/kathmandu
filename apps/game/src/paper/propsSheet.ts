@@ -46,7 +46,7 @@ export async function runPropsSheet(config: Config): Promise<void> {
   const page = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), paperMaterial({ color: PALETTE.groundLight, map: look.paper?.map ?? null, normalMap: look.paper?.normalMap ?? null, normalScale: 0.3 }));
   page.rotation.x = -Math.PI / 2; page.receiveShadow = true; page.name = 'terrain';
   scene.add(page);
-  const props = new PropsRenderer(scene, look.materials);
+  const props = new PropsRenderer(scene, look.materials, camera);
   const plan = planSheet();
   props.addSet('sheet', { x: 0, z: 0 }, plan.props, plan.variants);
   const focus = new THREE.Vector3(8, 1.2, 0);

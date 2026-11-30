@@ -16,14 +16,16 @@ const root = (...children: THREE.Object3D[]): THREE.Group => { const g = new THR
 /** Where the lantern hangs, for the lamp pools (lighting.ts). */
 export const LANTERN = { reach: 1.3, height: 6.66 } as const;
 const POLE_INK = '#4B433C';
+/** How far a pole's two planes may swing round 45 deg off the line of sight. */
+const POLE_TURN = 0.25;
 
 function streetlightArm(r: () => number): Pt[] {
   const lean = range(r, -0.03, 0.03);
   return footed(fromDrawing((g) => {
     g.fillStyle = '#000';
-    draw2.rect(g, -0.3, 0, 0.6, 0.55, 0.05);
-    fillLimb(g, 0, 0.4, lean, 3.4, 0, 6.4, 0.36, 0.22);
-    fillLimb(g, 0, 6.05, 0.45, 6.78, 1.15, 6.64, 0.24, 0.2);
+    draw2.rect(g, -0.5, 0, 1.0, 0.6, 0.06);
+    fillLimb(g, 0, 0.4, lean, 3.4, 0, 6.4, 0.64, 0.4);
+    fillLimb(g, 0, 6.05, 0.45, 6.78, 1.15, 6.64, 0.4, 0.32);
     draw2.rect(g, 0.72, 6.28, 1.16, 0.74, 0.14);
     draw2.ell(g, 1.3, 7.04, 0.7, 0.17);
   }, { w: 4.6, h: 7.4, res: 70, simplify: 1, name: 'streetlight' }));
@@ -34,9 +36,9 @@ function paintStreetlight(variant: number): Paint {
   return (P: Print) => {
     P.fill(POLE_INK);
     P.felt(0.8);
-    P.layer([[-0.17, 1.35], [0.17, 1.35], [0.17, 1.9], [-0.17, 1.9]], band, { depth: DEPTH, lip: 0.7 });          // a painted band
-    P.layer([[-0.2, 2.6], [0.2, 2.6], [0.2, 2.72], [-0.2, 2.72]], INK.plaster, { depth: DEPTH * 0.7 });             // a whitewash ring
-    P.layer([[-0.36, 0], [0.36, 0], [0.36, 0.5], [-0.36, 0.5]], INK.plaster, { rim: 0.7, depth: DEPTH });           // the plinth
+    P.layer([[-0.34, 1.35], [0.34, 1.35], [0.34, 1.95], [-0.34, 1.95]], band, { depth: DEPTH, lip: 0.7 });          // a painted band
+    P.layer([[-0.38, 2.6], [0.38, 2.6], [0.38, 2.76], [-0.38, 2.76]], INK.plaster, { depth: DEPTH * 0.7 });             // a whitewash ring
+    P.layer([[-0.54, 0], [0.54, 0], [0.54, 0.58], [-0.54, 0.58]], INK.plaster, { rim: 0.7, depth: DEPTH });           // the plinth
     P.layer(rrect(0.72, 6.28, 1.88, 7.02, 0.14), hood, { rim: 0.6, depth: DEPTH });                                // the lantern body
     P.layer(rrect(0.9, 6.42, 1.7, 6.88, 0.1), '#FFD27A', { lip: 0.4, depth: DEPTH * 0.7 });                        // its lit pane
     P.layer(ellipse(1.3, 7.04, 0.74, 0.19), INK.plaster, { rim: 0.8, depth: DEPTH });                              // the cream hood
@@ -47,47 +49,53 @@ function paintStreetlight(variant: number): Paint {
 
 const streetlight: Builder = {
   glow: { color: '#FFD27A', gain: 2.5 },
+  crossTurn: POLE_TURN,
+  contact: { rx: 1.1, rz: 2.4, shift: 1.3 },
   build(ctx: BuildCtx) {
     const r = rngOf(ctx.seed);
-    const stem = fromDrawing((g) => { g.fillStyle = '#000'; draw2.rect(g, -0.3, 0, 0.6, 0.55, 0.05); fillLimb(g, 0, 0.4, 0, 3.4, 0, 6.4, 0.36, 0.22); draw2.ell(g, 0, 6.5, 0.3, 0.2); }, { w: 1, h: 6.8, res: 70, name: 'pole' });
+    const stem = fromDrawing((g) => { g.fillStyle = '#000'; draw2.rect(g, -0.5, 0, 1.0, 0.6, 0.06); fillLimb(g, 0, 0.4, 0, 3.4, 0, 6.4, 0.64, 0.4); draw2.ell(g, 0, 6.5, 0.46, 0.26); }, { w: 1.2, h: 6.8, res: 70, name: 'pole' });
+    const band = [INK.flagBlue, INK.marigold, INK.flagGreen][ctx.variant % 3]!;
     return root(crossCard(streetlightArm(r), {
       paint: paintStreetlight(ctx.variant), paper: ctx.paper, thickness: THICK, edgeWidth: EDGE, seed: ctx.seed, pxPerUnit: 90, contact: CONTACT, back: 'mirror',
-      second: { pts: footed(stem), paint: (P: Print) => { P.fill(POLE_INK); P.felt(0.8); P.layer([[-0.36, 0], [0.36, 0], [0.36, 0.5], [-0.36, 0.5]], INK.plaster, { rim: 0.7, depth: DEPTH }); P.layer([[-0.17, 1.35], [0.17, 1.35], [0.17, 1.9], [-0.17, 1.9]], INK.flagBlue, { depth: DEPTH }); } },
+      second: { pts: footed(stem), paint: (P: Print) => { P.fill(POLE_INK); P.felt(0.8); P.layer([[-0.54, 0], [0.54, 0], [0.54, 0.58], [-0.54, 0.58]], INK.plaster, { rim: 0.7, depth: DEPTH }); P.layer([[-0.34, 1.35], [0.34, 1.35], [0.34, 1.95], [-0.34, 1.95]], band, { depth: DEPTH }); P.layer([[-0.38, 2.6], [0.38, 2.6], [0.38, 2.76], [-0.38, 2.76]], INK.plaster, { depth: DEPTH * 0.7 }); } },
     }));
   },
 };
 
 // ---- the concrete pole and the transformer ----------------------------------------------------------------------
 
+/** The two planes of a pole are cut chunky (toy proportions, a stem ~7 % of its height) and turned to 45 deg off the lens, so a pole is never a sliver. */
+const POLE = { base: 0.84, top: 0.58 } as const;
+
 function poleOutline(h: number, arm: boolean, box: boolean): Pt[] {
   return footed(fromDrawing((g) => {
     g.fillStyle = '#000';
-    fillLimb(g, 0, 0, 0, h * 0.5, 0, h, 0.42, 0.3);
-    if (arm) { draw2.rect(g, -1.15, h - 0.5, 2.3, 0.3, 0.08); for (const x of [-0.85, 0, 0.85]) { draw2.ell(g, x, h - 0.05, 0.16, 0.2); draw2.ell(g, x, h + 0.2, 0.12, 0.14); } }
-    if (box) { draw2.rect(g, -0.8, h * 0.52, 1.6, 1.35, 0.2); draw2.ell(g, 0, h * 0.52 + 1.45, 0.56, 0.18); for (const x of [-0.42, 0, 0.42]) draw2.ell(g, x, h * 0.52 + 1.7, 0.1, 0.17); }
-  }, { w: 3.2, h: h + 0.8, res: 64, simplify: 1, name: 'pole' }));
+    fillLimb(g, 0, 0, 0, h * 0.5, 0, h, POLE.base, POLE.top);
+    if (arm) { draw2.rect(g, -1.6, h - 0.62, 3.2, 0.42, 0.1); for (const x of [-1.2, 0, 1.2]) { draw2.ell(g, x, h - 0.1, 0.22, 0.26); draw2.ell(g, x, h + 0.26, 0.16, 0.19); } }
+    if (box) { draw2.rect(g, -1.1, h * 0.52, 2.2, 1.7, 0.25); draw2.ell(g, 0, h * 0.52 + 1.85, 0.8, 0.24); for (const x of [-0.6, 0, 0.6]) draw2.ell(g, x, h * 0.52 + 2.15, 0.14, 0.22); }
+  }, { w: 4.4, h: h + 1.2, res: 64, simplify: 1, name: 'pole' }));
 }
 
 function paintPole(h: number, seed: number, o: { arm: boolean; box: boolean }): Paint {
   return (P: Print) => {
     P.gradient(tone(INK.rcc, 0.06), tone(INK.rcc, -0.1), 0.6);
     P.felt(0.9);
-    P.layer((g) => { for (let y = 0.8; y < h - 1; y += 1.4) g.fillRect(-0.22, y, 0.44, 0.09); }, tone(INK.rcc, -0.22), { depth: DEPTH * 0.6, lip: 0.5 }); // formwork joints
-    P.layer([[-0.24, 1.5], [0.24, 1.5], [0.24, 2.0], [-0.24, 2.0]], INK.plaster, { depth: DEPTH * 0.8 });                                                  // a whitewashed band
-    P.layer(rrect(-0.15, 2.9, 0.15, 3.25, 0.05), INK.flagBlue, { depth: DEPTH * 0.7 });                                                                       // a small blue plate
+    P.layer((g) => { for (let y = 0.8; y < h - 1; y += 1.4) g.fillRect(-0.3, y, 0.6, 0.12); }, tone(INK.rcc, -0.22), { depth: DEPTH * 0.6, lip: 0.5 }); // formwork joints
+    P.layer([[-0.4, 1.5], [0.4, 1.5], [0.4, 2.1], [-0.4, 2.1]], INK.plaster, { depth: DEPTH * 0.8 });                                                  // a whitewashed band
+    P.layer(rrect(-0.22, 2.9, 0.22, 3.4, 0.06), INK.flagBlue, { depth: DEPTH * 0.7 });                                                                       // a small blue plate
     if (o.arm) {
-      P.layer([[-1.2, h - 0.52], [1.2, h - 0.52], [1.2, h - 0.18], [-1.2, h - 0.18]], INK.timber, { rim: 0.5, depth: DEPTH });
+      P.layer([[-1.65, h - 0.66], [1.65, h - 0.66], [1.65, h - 0.16], [-1.65, h - 0.16]], INK.timber, { rim: 0.5, depth: DEPTH });
       // printed insulators: stacked cream discs on blue-grey cups, three on the arm
-      P.layer((g) => { for (const x of [-0.85, 0, 0.85]) { g.beginPath(); g.ellipse(x, h - 0.05, 0.16, 0.2, 0, 0, Math.PI * 2); g.fill(); } }, '#6F93B2', { rim: 0.4, depth: DEPTH });
-      P.layer((g) => { for (const x of [-0.85, 0, 0.85]) { g.beginPath(); g.ellipse(x, h + 0.2, 0.12, 0.14, 0, 0, Math.PI * 2); g.fill(); } }, INK.plaster, { depth: DEPTH * 0.8 });
+      P.layer((g) => { for (const x of [-1.2, 0, 1.2]) { g.beginPath(); g.ellipse(x, h - 0.1, 0.22, 0.26, 0, 0, Math.PI * 2); g.fill(); } }, '#6F93B2', { rim: 0.4, depth: DEPTH });
+      P.layer((g) => { for (const x of [-1.2, 0, 1.2]) { g.beginPath(); g.ellipse(x, h + 0.26, 0.16, 0.19, 0, 0, Math.PI * 2); g.fill(); } }, INK.plaster, { depth: DEPTH * 0.8 });
     }
     if (o.box) {
       const y0 = h * 0.52;
-      P.layer(rrect(-0.8, y0, 0.8, y0 + 1.35, 0.2), INK.steel, { rim: 0.6, depth: DEPTH });
-      P.layer((g) => { for (let i = 0; i < 6; i++) g.fillRect(-0.68 + i * 0.24, y0 + 0.14, 0.12, 1.07); }, INK.steelDark, { depth: DEPTH * 0.7, lip: 0.5 });  // cooling fins
-      P.layer(ellipse(0, y0 + 1.45, 0.58, 0.2), INK.flagBlue, { rim: 0.6, depth: DEPTH });                                                                         // the lid
-      P.layer((g) => { for (const x of [-0.42, 0, 0.42]) { g.beginPath(); g.ellipse(x, y0 + 1.7, 0.1, 0.17, 0, 0, Math.PI * 2); g.fill(); } }, INK.plaster, { depth: DEPTH * 0.8 });
-      P.layer(rrect(-0.22, y0 + 0.5, 0.22, y0 + 0.85, 0.06), INK.marigold, { depth: DEPTH * 0.6 });                                                                // a marigold hazard plate
+      P.layer(rrect(-1.1, y0, 1.1, y0 + 1.7, 0.25), INK.steel, { rim: 0.6, depth: DEPTH });
+      P.layer((g) => { for (let i = 0; i < 6; i++) g.fillRect(-0.92 + i * 0.33, y0 + 0.18, 0.17, 1.34); }, INK.steelDark, { depth: DEPTH * 0.7, lip: 0.5 });  // cooling fins
+      P.layer(ellipse(0, y0 + 1.85, 0.8, 0.24), INK.flagBlue, { rim: 0.6, depth: DEPTH });                                                                         // the lid
+      P.layer((g) => { for (const x of [-0.6, 0, 0.6]) { g.beginPath(); g.ellipse(x, y0 + 2.15, 0.14, 0.22, 0, 0, Math.PI * 2); g.fill(); } }, INK.plaster, { depth: DEPTH * 0.8 });
+      P.layer(rrect(-0.3, y0 + 0.6, 0.3, y0 + 1.1, 0.08), INK.marigold, { depth: DEPTH * 0.6 });                                                                // a marigold hazard plate
     }
     void seed;
     P.innerShade('#3a2c20', { alpha: 0.28, blurPx: 8 });
@@ -95,6 +103,8 @@ function paintPole(h: number, seed: number, o: { arm: boolean; box: boolean }): 
 }
 
 const powerpole: Builder = {
+  crossTurn: POLE_TURN,
+  contact: { rx: 1.2, rz: 2.6, shift: 1.4 },
   build(ctx: BuildCtx) {
     const r = rngOf(ctx.seed), h = 8.2 * range(r, 0.94, 1.06);
     return root(crossCard(poleOutline(h, true, false), {
@@ -105,6 +115,8 @@ const powerpole: Builder = {
 };
 
 const transformer: Builder = {
+  crossTurn: POLE_TURN,
+  contact: { rx: 1.3, rz: 2.6, shift: 1.4 },
   build(ctx: BuildCtx) {
     const r = rngOf(ctx.seed), h = 7.2 * range(r, 0.95, 1.05);
     return root(crossCard(poleOutline(h, false, true), {
@@ -164,6 +176,7 @@ function paintRebar(seed: number, cap: string): Paint {
 }
 
 const rebar: Builder = {
+  crossTurn: 0.3,
   build(ctx: BuildCtx) {
     const cap = [INK.marigold, INK.flagBlue, INK.flagWhite][ctx.variant % 3]!;
     return root(crossCard(rebarOutline(rngOf(ctx.seed)), {

@@ -171,8 +171,8 @@ function cross(outline: { pts: Pt[]; w: number; h: number }, paintOf: (seed: num
     contact: { amount: 0.14, height: 0.7, color: '#6b4524' }, rimLight: [-0.55, 0.83],
     second: { pts: second.pts, paint: paintOf(ctx.seed + 31, second.w, second.h) },
   });
+  // the renderer turns the cross to 45 deg (+- a little) off the line of sight (sway.ts applyCrossTurn), so neither plane is edge-on
   const root = new THREE.Group(); root.add(g);
-  root.rotation.y = (ctx.variant % 2 ? -1 : 1) * 0.4; // turned off the camera axis: the second plane is never edge-on to a front view
   return root;
 }
 

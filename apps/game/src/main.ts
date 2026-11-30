@@ -25,7 +25,7 @@ import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { Clock } from './world/Clock.ts';
-import { countCards, PAGE_TIME, PaperLook, puppetClips, runTestCard, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
+import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, runTestCard, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
 import { loadManifest } from './world/manifest.ts';
 import { PropsRenderer } from './world/PropsRenderer.ts';
@@ -92,7 +92,7 @@ async function main(): Promise<void> {
   look.setTime(clock.time, config.mood);
   updateGlow();
   const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials, look.buildings));
-  const props = new PropsRenderer(scene, look.materials);
+  const props = new PropsRenderer(scene, look.materials, camera);
   const streetLights = new StreetLights(scene, () => props.lamps());
   const streamer = new TileStreamer(scene, physics, props, loader, look.buildings);
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics });
@@ -379,6 +379,7 @@ async function main(): Promise<void> {
     look.setTime(clock.time, config.mood);
     updateGlow(); // lit panes (headlights, tail lamps, windows) follow the mood's glow
     look.follow(follow.yaw, follow.look);
+    props.shade.tint = look.post.o.shadowTint; props.shade.light.copy(PAGE_LIGHT.value); // the pools under poles and lamps: the world's shadow colour, away from the key
     props.update(frameDt, focus);
     life.update(frameDt, held ? held.at : focus, Math.min(1, look.lamp), focus);
     if (!propsWarm) propsWarm = props.prewarm(3);

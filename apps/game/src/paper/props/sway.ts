@@ -93,3 +93,15 @@ transformed = vec3( bbC * transformed.x + bbS * transformed.z, transformed.y, -b
   m.customProgramCacheKey = () => `${prevKey?.() ?? 'paper'}|billboard${lim}`;
   m.needsUpdate = true;
 }
+
+/**
+ * How far a slotted cross (two printed planes at 90 deg: a tree, a pole) is turned about its vertical axis so that
+ * neither plane is ever edge-on. `rel` is the camera's azimuth minus the prop's heading; the cross ends up at
+ * `45 deg + spread * sin(4 rel)` to the line of sight, so each plane shows at least cos(45 deg + spread) of its width
+ * (0.47 at spread 0.3) from any camera heading. The result is a smooth function of the heading (no pop while the
+ * camera orbits) and unbounded: the cross follows the lens like a cylinder, which is what a round trunk or post does.
+ * Done on the CPU, on the instance matrix, so the rise and the cast shadow turn with the card.
+ */
+export function crossTurn(rel: number, spread = 0.3): number {
+  return rel - (Math.PI / 4 + spread * Math.sin(4 * rel));
+}

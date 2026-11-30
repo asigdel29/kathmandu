@@ -21,7 +21,7 @@ export const KIND_META: Partial<Record<PropType, KindMeta>> = {
   shrine: { variants: 3, width: 1.8 },
   prayer_flags: { variants: 3, width: 8 },
   vendor_cart: { variants: 4, width: 2.3 },
-  parked_bike: { variants: 4, width: 2.2 },
+  parked_bike: { variants: 10, width: 2.2 },
   rubbish_pile: { variants: 4, width: 1.6 },
   puddle: { variants: 4, width: 1.4 },
 };
