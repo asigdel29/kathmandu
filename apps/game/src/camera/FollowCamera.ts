@@ -1,103 +1,120 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import type { View } from '../config.ts';
 import type { Input } from '../input/Input.ts';
 
 export type CameraMode = 'foot' | 'drive';
 
-const FOLLOW_DISTANCE = 2.4;
-const EYE_HEIGHT = 1.6;
-const DRIVE_DISTANCE = 6.5;
-const DRIVE_HEIGHT = 2.4;
-const DRIVE_LOOK_HEIGHT = 1.0;
+/** The diorama lens (docs/paper-spec.md, LENS line): a long lens looking down into the world. */
+export const DIORAMA_FOV_DEG = 28;
+export const PITCH_DEFAULT_DEG = 46;
+/** The zoom wheel tilts the view within this range; `view=iso` is the same camera at the top of it. */
+export const PITCH_MIN_DEG = 40;
+export const PITCH_MAX_DEG = 54;
+export const ISO_PITCH_DEG = 54;
+/** Camera to look-at distance, metres: the 1.7 m hero is ~9.5 % of the frame height at this distance and FOV (spec: 6-10 %). */
+export const DIORAMA_DIST_M = 36;
+/** A steady walk trails the look-at point by this much time (critically damped spring, omega = 2 / lag). */
+export const SPRING_LAG_S = 0.4;
+/** While driving the view swings round behind the vehicle with this time constant. */
+const DRIVE_YAW_TAU_S = 1.2;
+/** The look-at point sits this far above the followed point (the capsule centre is ~0.9 m above the feet). */
+const LOOK_HEIGHT_M = 0.1;
 const LOOK_RAD_PER_PX = 0.0025;
-const PITCH_MIN = -0.3;
-const PITCH_MAX = 1.1;
-const TAU = 0.12;
-const ISO_OFFSET = new THREE.Vector3(350, 300, 350);
+const PITCH_DEG_PER_PX = 0.035;
+const WHEEL_DEG_PER_PX = 0.02;
+/** Near and far planes: the steepest-up ray is still >= 26 deg below the horizon, so nothing past ~70 m is in view on flat ground. */
+export const NEAR_M = 0.5;
+export const FAR_M = 600;
+const EYE_HEIGHT = 1.6;
 
+const DEG = Math.PI / 180;
+
+/** Camera position for a look-at point: yaw is the direction from the look-at point to the camera (x = sin, z = cos). */
+export function dioramaPosition(look: THREE.Vector3, yaw: number, pitchDeg: number, dist: number, out = new THREE.Vector3()): THREE.Vector3 {
+  const p = pitchDeg * DEG, cp = Math.cos(p);
+  return out.set(Math.sin(yaw) * cp, Math.sin(p), Math.cos(yaw) * cp).multiplyScalar(dist).add(look);
+}
+
+/** Angle (deg) below the horizon of the frame's top edge: the sky is never in view while this is above zero. */
+export function topEdgeBelowHorizonDeg(pitchDeg: number, fovDeg = DIORAMA_FOV_DEG): number {
+  return pitchDeg - fovDeg / 2;
+}
+
+export const clampPitch = (deg: number) => Math.min(PITCH_MAX_DEG, Math.max(PITCH_MIN_DEG, deg));
+
+const _d = new THREE.Vector3(), _t = new THREE.Vector3();
+/** One critically damped spring step toward `goal` (exact integration): x and v are updated in place. */
+export function springStep(x: THREE.Vector3, v: THREE.Vector3, goal: THREE.Vector3, dt: number, lag = SPRING_LAG_S): void {
+  const omega = 2 / lag, decay = Math.exp(-omega * dt);
+  _d.copy(x).sub(goal);
+  _t.copy(v).addScaledVector(_d, omega).multiplyScalar(dt);
+  v.addScaledVector(_t, -omega).multiplyScalar(decay);
+  x.copy(goal).add(_d.add(_t).multiplyScalar(decay));
+}
+
+/**
+ * The diorama follow camera, on foot and driving alike: it looks down at `pitch` degrees from DIORAMA_DIST_M away
+ * onto a look-at point that springs after the player. The mouse turns it (yaw), the wheel tilts it within 40-54 deg.
+ * `view=street` keeps the old eye-level camera as a debug flag only.
+ */
 export class FollowCamera {
   yaw = 0;
-  pitch = 0.25;
-  /** foot: orbit the character with the mouse; drive: sit behind the vehicle heading. */
+  pitch = PITCH_DEFAULT_DEG;
+  dist = DIORAMA_DIST_M;
   mode: CameraMode = 'foot';
+  /** The sprung look-at point (the lens focuses here). */
+  readonly look = new THREE.Vector3();
   private vel = new THREE.Vector3();
-  private desired = new THREE.Vector3();
-  private look = new THREE.Vector3();
-  private d = new THREE.Vector3();
-  private temp = new THREE.Vector3();
-  private lastTarget = new THREE.Vector3();
+  private goal = new THREE.Vector3();
   private first = true;
 
   constructor(readonly camera: THREE.PerspectiveCamera, public view: View) {
-    camera.far = Math.max(camera.far, 20000);
-    camera.updateProjectionMatrix();
-    this.applyFov();
+    camera.near = NEAR_M; camera.far = FAR_M;
+    this.setView(view);
   }
 
-  private applyFov(): void {
-    const fov = this.view === 'iso' ? 35 : this.view === 'follow' && this.mode === 'drive' ? 60 : 50;
-    if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+  setView(view: View): void {
+    this.view = view;
+    this.first = true;
+    this.pitch = view === 'iso' ? ISO_PITCH_DEG : PITCH_DEFAULT_DEG;
+    this.camera.fov = view === 'street' ? 50 : DIORAMA_FOV_DEG;
+    this.camera.updateProjectionMatrix();
   }
 
-  setView(view: View): void { this.view = view; this.first = true; this.applyFov(); }
-
-  /** Switch rigs; the camera springs from where it is to the new rig. Back on foot the orbit starts behind headingYaw (forward = (sin, cos)). */
+  /** Switch rigs; on foot again the view swings behind headingYaw (forward = (sin, cos)). */
   setMode(mode: CameraMode, headingYaw?: number): void {
     if (mode === this.mode) return;
     this.mode = mode;
-    if (mode === 'foot' && headingYaw !== undefined) { this.yaw = headingYaw + Math.PI; this.pitch = 0.25; }
-    this.applyFov();
+    if (mode === 'foot' && headingYaw !== undefined) this.yaw = headingYaw + Math.PI;
   }
 
-  /** targetYaw is the heading of the driven vehicle (used in drive mode only). */
-  update(dt: number, target: THREE.Vector3, input: Input, tileCentre?: THREE.Vector3, targetYaw = 0): void {
-    this.applyFov();
+  /** Jump to the goal on the next update (a restart, a teleport). */
+  snap(): void { this.first = true; }
+
+  /** targetYaw is the heading of the driven vehicle (drive mode). */
+  update(dt: number, target: THREE.Vector3, input: Input, lookAt?: THREE.Vector3, targetYaw = 0): void {
     const cam = this.camera;
-    if (this.view === 'iso') {
-      cam.position.copy(target).add(ISO_OFFSET);
-      cam.lookAt(target);
-      this.first = false;
-      this.lastTarget.copy(target);
-      return;
-    }
     if (this.view === 'street') {
       cam.position.set(target.x, target.y + EYE_HEIGHT, target.z);
-      const dx = (tileCentre?.x ?? target.x) - target.x;
-      const dz = (tileCentre?.z ?? target.z) - target.z;
-      if (dx * dx + dz * dz < 1) this.look.set(cam.position.x + 1, cam.position.y, cam.position.z);
-      else this.look.set(target.x + dx, cam.position.y, target.z + dz);
-      cam.lookAt(this.look);
-      this.first = false;
-      this.lastTarget.copy(target);
+      const dx = (lookAt?.x ?? target.x) - target.x, dz = (lookAt?.z ?? target.z) - target.z;
+      if (dx * dx + dz * dz < 1) this.goal.set(cam.position.x + 1, cam.position.y, cam.position.z);
+      else this.goal.set(target.x + dx, cam.position.y, target.z + dz);
+      cam.lookAt(this.goal);
+      this.look.copy(target);
       return;
     }
-    if (this.mode === 'drive') {
-      this.look.set(target.x, target.y + DRIVE_LOOK_HEIGHT, target.z);
-      this.desired.set(-Math.sin(targetYaw) * DRIVE_DISTANCE, DRIVE_HEIGHT, -Math.cos(targetYaw) * DRIVE_DISTANCE).add(target);
-      // Run the spring in the vehicle's frame: carry the camera with the target's motion first, so at speed it
-      // does not trail a speed-dependent distance behind; only heading changes and bumps are smoothed.
-      if (!this.first) cam.position.add(this.temp.copy(target).sub(this.lastTarget));
-    } else {
-      this.yaw -= input.lookDelta.x * LOOK_RAD_PER_PX;
-      this.pitch = THREE.MathUtils.clamp(this.pitch + input.lookDelta.y * LOOK_RAD_PER_PX, PITCH_MIN, PITCH_MAX);
-      this.look.set(target.x, target.y + EYE_HEIGHT, target.z);
-      const cp = Math.cos(this.pitch);
-      this.desired.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp).multiplyScalar(FOLLOW_DISTANCE).add(this.look);
+    this.yaw -= input.lookDelta.x * LOOK_RAD_PER_PX;
+    this.pitch = clampPitch(this.pitch + input.lookDelta.y * PITCH_DEG_PER_PX + input.wheelDelta * WHEEL_DEG_PER_PX);
+    if (this.mode === 'drive' && dt > 0) {
+      const d = Math.atan2(Math.sin(targetYaw + Math.PI - this.yaw), Math.cos(targetYaw + Math.PI - this.yaw));
+      this.yaw += d * (1 - Math.exp(-dt / DRIVE_YAW_TAU_S));
     }
-    this.lastTarget.copy(target);
+    this.goal.set(target.x, target.y + LOOK_HEIGHT_M, target.z);
     if (this.first || dt <= 0) {
-      cam.position.copy(this.desired);
-      this.vel.set(0, 0, 0);
+      if (this.first) { this.look.copy(this.goal); this.vel.set(0, 0, 0); }
       this.first = false;
-    } else {
-      // Critically damped spring toward the desired position, integrated exactly (omega = 1 / tau).
-      const omega = 1 / TAU;
-      const decay = Math.exp(-omega * dt);
-      this.d.copy(cam.position).sub(this.desired);
-      this.temp.copy(this.vel).addScaledVector(this.d, omega).multiplyScalar(dt);
-      this.vel.addScaledVector(this.temp, -omega).multiplyScalar(decay);
-      cam.position.copy(this.desired).add(this.d.add(this.temp).multiplyScalar(decay));
-    }
+    } else springStep(this.look, this.vel, this.goal, dt);
+    dioramaPosition(this.look, this.yaw, this.pitch, this.dist, cam.position);
     cam.lookAt(this.look);
   }
 }

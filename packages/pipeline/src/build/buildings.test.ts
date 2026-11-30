@@ -144,3 +144,22 @@ it('keeps flat output identical whether roof is undefined or flat', () => {
   };
   expect(run('flat')).toEqual(run());
 });
+
+it('uses the footprint merge storey guess only when no tag or tile default applies', () => {
+  const levels = (n: number) => n * 3.1 + 0.6;
+  expect(buildingHeight({}, undefined, 3, 2)).toBeCloseTo(levels(2), 6);          // guess beats the zone default
+  expect(buildingHeight({ 'building:levels': '5' }, undefined, 3, 2)).toBeCloseTo(levels(5), 6); // tags beat the guess
+  expect(buildingHeight({ height: '8' }, undefined, 3, 2)).toBe(8);
+  expect(buildingHeight({}, { levels: 4 }, 3, 2)).toBeCloseTo(levels(4), 6);       // overrides beat the guess
+  expect(buildingHeight({}, undefined, 4, undefined)).toBeCloseTo(levels(4), 6);   // a tile's defaultLevels is passed without a guess
+});
+
+it('writes the grade index on every wall and roof vertex', () => {
+  const walls = new MeshBuilder(), roofs = new MeshBuilder();
+  extrudeBuilding({ rings: [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]], baseY: 0, height: 9, style: 1, grade: 4 }, walls, roofs);
+  extrudeBuilding({ rings: [[[20, 0], [30, 0], [30, 10], [20, 10], [20, 0]]], baseY: 0, height: 9, style: 1 }, walls, roofs);
+  for (const m of [walls.finish(), roofs.finish()]) {
+    expect(m.grades).toHaveLength(m.positions.length / 3);
+    expect([...new Set(m.grades)].sort()).toEqual([0, 4]);
+  }
+});

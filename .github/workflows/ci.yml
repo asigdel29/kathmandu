@@ -16,6 +16,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run test
+      - run: bun run pipeline validate --heroes
       - run: bunx playwright install --with-deps chromium
       - run: bun run e2e
       - run: bun audit --audit-level=high
@@ -46,6 +47,7 @@ jobs:
           for h in ${{ steps.changed.outputs.heroes }}; do
             f=world/heroes/$h/hero.json
             [ -f "$f" ] || continue
+            [ -f "world/heroes/$h/paper.json" ] && { echo "$h: built from paper, nothing to publish"; continue; }
             sha=$(jq -r '.model.sha256 // empty' "$f")
             [ -n "$sha" ] || { echo "$h: no model yet, skipping"; continue; }
             url="${base}heroes/$h/$sha/model.glb"
@@ -69,7 +71,11 @@ jobs:
             bun run pipeline fetch-inputs $t && bun run pipeline build $t && bun run pipeline validate $t | tee -a dist/validate.log
           done
       - name: screenshots
+        # Shots are review aids; build and validate above are the gate. The software renderer on the
+        # runner can time out on dense tiles, so a failure here does not fail the check.
         if: steps.changed.outputs.tiles != '' && env.WORLD_BASE_URL != ''
+        continue-on-error: true
+        timeout-minutes: 8
         run: |
           bunx playwright install --with-deps chromium
           mkdir -p apps/game/public
@@ -82,6 +88,7 @@ jobs:
         with:
           name: shots-${{ github.run_id }}
           path: dist/shots/*.png
+          if-no-files-found: warn
       - name: publish shots and comment
         if: github.event_name == 'pull_request' && steps.changed.outputs.tiles != '' && env.WORLD_BASE_URL != ''
         continue-on-error: true

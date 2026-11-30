@@ -1,11 +1,16 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import type { VehicleTuning, VehicleType } from '@ktm/schema';
 import type { Physics } from '../physics/Physics.ts';
-import { VEHICLE_COLORS, wheelLayout } from '../vehicles/Vehicle.ts';
+import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
+import type { PuppetKind } from '../paper/puppet.ts';
+import { seatOffset } from '../vehicles/seats.ts';
+import { driverClone, instantiateVariant, setRoll, type VehicleRig } from '../vehicles/paperVehicle.ts';
+import { hashSeed, variantOf } from '../vehicles/vehicleSpec.ts';
 import { IDM, idmAccel, idmStep } from './idm.ts';
 import { laneCentre } from './lane.ts';
-import type { Exit, GraphEdge, NavGraph } from './NavGraph.ts';
+import { MIN_ROAD_WIDTH_M, pickVehicleType, spinStep, steerAngle } from './mix.ts';
+import { isDrivable, type Exit, type GraphEdge, type NavGraph } from './NavGraph.ts';
 
 interface XZ { x: number; z: number }
 
@@ -58,7 +63,6 @@ export interface TrafficCar {
   x: number; y: number; z: number; yaw: number;
 }
 
-const SPAWN_MIX: readonly [VehicleType, number][] = [['taxi', 0.4], ['motorbike', 0.4], ['tempo', 0.2]];
 /** How far ahead the route is planned and leaders are searched for, m. */
 const LOOKAHEAD_M = 80;
 /** Junctions closer than this are checked for right of way, m. */
@@ -132,7 +136,7 @@ export class TrafficSim {
     for (const l of lanes.values()) l.sort((p, q) => p.s - q.s);
     const near = new Map<string, { a: TrafficCar; d: number; leaving: boolean }[]>();
     const reg = (node: string, a: TrafficCar, d: number, leaving: boolean) => {
-      if (d >= this.opts.yieldRadius || this.graph.degree(node) < 3) return;
+      if (d >= this.opts.yieldRadius || this.graph.driveDegree(node) < 3) return;
       const l = near.get(node); const item = { a, d, leaving };
       if (l) l.push(item); else near.set(node, [item]);
     };
@@ -177,14 +181,14 @@ export class TrafficSim {
     }
   }
 
-  /** Edges with any part within the spawn radius, weighted by length and speed so main roads carry more traffic. */
+  /** Drivable edges (not foot-class, lanes > 0) with any part within the spawn radius, weighted by length and speed so main roads carry more traffic. */
   private spawnCandidates(player: XZ): NonNullable<TrafficSim['candidates']> {
     const c = this.candidates;
     if (c && c.version === this.graph.version && Math.hypot(c.at.x - player.x, c.at.z - player.z) < 20) return c;
     const edges: GraphEdge[] = []; const cum: number[] = []; let total = 0;
     const r = this.opts.spawnRadius;
     for (const e of this.graph.edges()) {
-      if (e.length < MIN_SPAWN_EDGE_M) continue;
+      if (!isDrivable(e) || e.length < MIN_SPAWN_EDGE_M) continue;
       const a = this.graph.node(e.from)!; const b = this.graph.node(e.to)!;
       if (segmentDistance(player, a, b) > r) continue;
       total += e.length * (e.speed / 25);
@@ -206,7 +210,7 @@ export class TrafficSim {
       while (lo < hi) { const mid = (lo + hi) >> 1; if (c.cum[mid]! < pick) lo = mid + 1; else hi = mid; }
       const edge = c.edges[lo]!;
       const forward = edge.oneway || o.random() < 0.5;
-      const type = this.pickType();
+      const type = pickVehicleType(o.random(), edge.width);
       const len = this.specs[type].length;
       if (edge.length < len + 2) continue;
       const s = len / 2 + 1 + o.random() * (edge.length - len - 2);
@@ -219,19 +223,13 @@ export class TrafficSim {
     }
   }
 
-  private pickType(): VehicleType {
-    let r = this.opts.random();
-    for (const [t, w] of SPAWN_MIX) { if (r < w) return t; r -= w; }
-    return 'taxi';
-  }
-
   /** Extend the planned route to the lookahead distance. */
   private planRoute(a: TrafficCar): void {
     let ahead = a.edge.length - a.s;
     let cur: Exit = { edge: a.edge, forward: a.forward };
     for (const x of a.route) { ahead += x.edge.length; cur = x; }
     while (ahead < LOOKAHEAD_M) {
-      const next = this.chooseExit(cur);
+      const next = this.chooseExit(cur, a.type);
       if (!next) break;
       a.route.push(next);
       ahead += next.edge.length;
@@ -239,12 +237,18 @@ export class TrafficSim {
     }
   }
 
-  /** Pick how to leave the node at the end of `via`: no U-turn unless it is a dead end; straighter and faster roads are likelier. */
-  private chooseExit(via: Exit): Exit | undefined {
+  /**
+   * Pick how to leave the node at the end of `via`: no U-turn unless it is a dead end; straighter and faster roads are likelier;
+   * roads too narrow for the vehicle type are avoided while any other way out exists.
+   */
+  private chooseExit(via: Exit, type: VehicleType): Exit | undefined {
     const node = via.forward ? via.edge.to : via.edge.from;
-    const all = this.graph.exits(node);
+    // Footways and paths are in the graph for pedestrians; vehicles never turn onto them.
+    const all = this.graph.exits(node).filter((x) => isDrivable(x.edge));
     const onward = all.filter((x) => x.edge !== via.edge);
-    const options = onward.length > 0 ? onward : all;
+    const ways = onward.length > 0 ? onward : all;
+    const fits = ways.filter((x) => x.edge.width >= MIN_ROAD_WIDTH_M[type]);
+    const options = fits.length > 0 ? fits : ways;
     if (options.length === 0) return undefined;
     const dIn = this.direction(via);
     let total = 0;
@@ -372,6 +376,8 @@ export interface TrafficViewOptions extends Partial<TrafficOptions> {
   colliderRadius?: number;
   /** Ground height under a point (world Y), when known; otherwise the height interpolated between nav nodes is used. */
   groundY?: (x: number, z: number) => number | undefined;
+  /** The paper the vehicles and their drivers are printed on (the look's textures). Without it no vehicles are drawn. */
+  paper?: PaperTextures;
 }
 
 const COLLIDER_RADIUS_M = 60;
@@ -379,85 +385,113 @@ const COLLIDER_HYSTERESIS_M = 5;
 const MAX_SUBSTEP_S = 0.05;
 const TURN_RATE = 4; // rad/s, visual heading easing at corners
 const ROAD_LIFT_M = 0.08;
+const STEER_EASE = 12; // 1/s, front wheel angle easing
+const ROLL_PER_LATERAL = 0.0145; // rad of body roll per m/s^2 of lateral acceleration (yaw rate x speed)
+const ROLL_MAX = 3 * (Math.PI / 180); // body roll on turns, at most 3 degrees (decision 6)
+const ROLL_EASE = 6; // 1/s
+/** The drivers of cars: a seeded bust of one of these kinds (the school kind is for pedestrians, not drivers). */
+const DRIVER_KINDS: readonly PuppetKind[] = ['kurta', 'jeans', 'sari'];
 
-interface TypeMeshes { body: THREE.InstancedMesh; wheels: THREE.InstancedMesh; wheelSpots: { x: number; z: number }[]; rideHeight: number }
+interface WheelState { spin: number; steer: number }
+/** What one traffic vehicle looks like: its paper rig, its driver and its body roll. */
+interface CarView { rig: VehicleRig; roll: number; wheel: WheelState }
 
 /**
- * Renders the traffic simulation with the G1 placeholder vehicle shapes (one instanced body and wheel set per type)
- * and gives vehicles near the player kinematic colliders. No dynamic bodies: traffic moves kinematically along edges.
+ * Renders the traffic simulation: one paper vehicle per car (a clone of the cached template of its type and seeded
+ * variant, with a seated driver), placed on the lane centre, its wheels spinning with the speed and steering through
+ * bends, its body rolling into turns; plus kinematic colliders for the vehicles near the player. No dynamic bodies:
+ * traffic moves kinematically along edges.
  */
 export class Traffic {
   readonly sim: TrafficSim;
-  private meshes = new Map<VehicleType, TypeMeshes>();
+  private views = new Map<number, CarView>();
   private colliders = new Map<number, { body: RAPIER.RigidBody; collider: RAPIER.Collider }>();
   private headings = new Map<number, number>();
   private colliderRadius: number;
   private groundY?: (x: number, z: number) => number | undefined;
-  private disposables: { dispose(): void }[] = [];
-  private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1);
+  private paper?: PaperTextures;
   private up = new THREE.Vector3(0, 1, 0);
 
   constructor(private scene: THREE.Scene, private physics: Physics, graph: NavGraph, private tunings: Record<VehicleType, VehicleTuning>, opts: TrafficViewOptions = {}) {
-    const { colliderRadius = COLLIDER_RADIUS_M, groundY, ...simOpts } = opts;
+    const { colliderRadius = COLLIDER_RADIUS_M, groundY, paper, ...simOpts } = opts;
     this.colliderRadius = colliderRadius;
     this.groundY = groundY;
+    this.paper = paper;
     this.sim = new TrafficSim(graph, tunings, simOpts);
-    const max = { ...TRAFFIC_DEFAULTS, ...simOpts }.max;
-    this.sim.onDespawn = (a) => { this.dropCollider(a.id); this.headings.delete(a.id); };
-    const wheelMat = new THREE.MeshStandardNodeMaterial({ color: 0x1b1b1b, roughness: 0.9 });
-    this.disposables.push(wheelMat);
-    for (const type of Object.keys(tunings) as VehicleType[]) {
-      const t = tunings[type];
-      const bodyMat = new THREE.MeshStandardNodeMaterial({ color: VEHICLE_COLORS[type], roughness: 0.6, metalness: 0.1 });
-      const bodyGeo = new THREE.BoxGeometry(t.width, t.height, t.length);
-      const wheelWidth = type === 'motorbike' ? 0.12 : 0.2;
-      const wheelGeo = new THREE.CylinderGeometry(t.wheelRadius, t.wheelRadius, wheelWidth, 12).rotateZ(Math.PI / 2);
-      const spots = type === 'motorbike'
-        ? wheelLayout(type, t).filter((_, i) => i % 2 === 0).map((w) => ({ x: 0, z: w.z }))
-        : wheelLayout(type, t).map((w) => ({ x: w.x, z: w.z }));
-      const body = new THREE.InstancedMesh(bodyGeo, bodyMat, Math.max(1, max));
-      const wheels = new THREE.InstancedMesh(wheelGeo, wheelMat, Math.max(1, max * spots.length));
-      for (const im of [body, wheels]) { im.count = 0; im.castShadow = true; im.frustumCulled = false; im.name = `traffic-${type}`; scene.add(im); }
-      body.receiveShadow = true;
-      this.disposables.push(bodyMat, bodyGeo, wheelGeo, body, wheels);
-      // Same rest pose as the drivable vehicle: chassis centre at suspension rest + wheel radius above the wheel mount.
-      this.meshes.set(type, { body, wheels, wheelSpots: spots, rideHeight: t.suspensionRestLength + t.wheelRadius + t.height / 2 - 0.1 });
-    }
+    this.sim.onDespawn = (a) => { this.dropCollider(a.id); this.dropView(a.id); this.headings.delete(a.id); };
+  }
+
+  /** A vehicle's paper rig with its seated driver (a bust in a car, the full rider on a motorbike). */
+  private createView(a: TrafficCar): CarView | undefined {
+    if (!this.paper) return undefined;
+    const rig = instantiateVariant(a.type, variantOf(a.id), this.paper, this.tunings[a.type]);
+    const driver = a.type === 'motorbike'
+      ? driverClone('rider', 'bike', this.paper, false)
+      : driverClone(DRIVER_KINDS[hashSeed(a.id) % DRIVER_KINDS.length]!, 'car', this.paper, true);
+    driver.position.copy(seatOffset(a.type));
+    rig.seatFrame.add(driver);
+    this.scene.add(rig.root);
+    const view: CarView = { rig, roll: 0, wheel: { spin: 0, steer: 0 } };
+    this.views.set(a.id, view);
+    return view;
+  }
+
+  private dropView(id: number): void {
+    const v = this.views.get(id);
+    if (!v) return;
+    this.scene.remove(v.rig.root); // the clones' geometry and materials are shared, nothing to dispose
+    this.views.delete(id);
   }
 
   get count(): number { return this.sim.cars.length; }
 
-  /** Advance by dt seconds of simulated time around the player, then sync meshes and colliders. Traffic stops for the obstacles (default: the player). */
+  /** Advance by dt seconds of simulated time around the player, then sync the vehicles and colliders. Traffic stops for the obstacles (default: the player). */
   update(dt: number, player: XZ, obstacles: readonly XZ[] = [player]): void {
     const n = Math.max(1, Math.ceil(dt / MAX_SUBSTEP_S));
     for (let i = 0; i < n; i++) this.sim.step(dt / n, player, obstacles);
-    const counts = new Map<VehicleType, number>();
+    const turnDt = Math.max(dt, 1 / 60);
     for (const a of this.sim.cars) {
-      const tm = this.meshes.get(a.type)!;
-      const k = counts.get(a.type) ?? 0; counts.set(a.type, k + 1);
+      const t = this.tunings[a.type];
+      const view = this.views.get(a.id) ?? this.createView(a);
       const ground = this.groundY?.(a.x, a.z);
       const y = (ground !== undefined && Number.isFinite(ground) ? ground : a.y) + ROAD_LIFT_M;
       let yaw = this.headings.get(a.id) ?? a.yaw;
       const d = Math.atan2(Math.sin(a.yaw - yaw), Math.cos(a.yaw - yaw));
-      yaw += Math.sign(d) * Math.min(Math.abs(d), TURN_RATE * Math.max(dt, 1 / 60));
+      const turn = Math.sign(d) * Math.min(Math.abs(d), TURN_RATE * turnDt);
+      yaw += turn;
       this.headings.set(a.id, yaw);
-      this.q.setFromAxisAngle(this.up, yaw);
-      this.p.set(a.x, y + tm.rideHeight, a.z);
-      tm.body.setMatrixAt(k, this.m.compose(this.p, this.q, this.one));
-      const r = this.tunings[a.type].wheelRadius;
-      const sin = Math.sin(yaw); const cos = Math.cos(yaw);
-      tm.wheelSpots.forEach((w, j) => {
-        // Local +X is the vehicle's left, +Z forward; rotate by yaw about +Y.
-        this.p.set(a.x + w.x * cos + w.z * sin, y + r, a.z - w.x * sin + w.z * cos);
-        tm.wheels.setMatrixAt(k * tm.wheelSpots.length + j, this.m.compose(this.p, this.q, this.one));
-      });
-      this.syncCollider(a, y + tm.rideHeight, yaw, player);
+      const yawRate = turn / turnDt;
+      if (view) {
+        const root = view.rig.root;
+        root.position.set(a.x, y, a.z);
+        root.rotation.set(0, yaw, 0);
+        const ws = view.wheel;
+        ws.spin = spinStep(ws.spin, a.v, dt, t.wheelRadius);
+        const wheelbase = this.wheelbase(a.type);
+        ws.steer += (steerAngle(wheelbase, yawRate, a.v) - ws.steer) * Math.min(1, dt * STEER_EASE);
+        for (const w of view.rig.wheels) {
+          w.pivot.rotation.y = w.steer ? ws.steer : 0;
+          w.spin.rotation.x = ws.spin;
+        }
+        const target = Math.max(-ROLL_MAX, Math.min(ROLL_MAX, yawRate * a.v * ROLL_PER_LATERAL));
+        view.roll += (target - view.roll) * Math.min(1, turnDt * ROLL_EASE);
+        setRoll(view.rig, view.roll);
+      }
+      this.syncCollider(a, y + this.colliderY(a.type), yaw, player);
     }
-    for (const [type, tm] of this.meshes) {
-      const c = counts.get(type) ?? 0;
-      tm.body.count = c; tm.wheels.count = c * tm.wheelSpots.length;
-      tm.body.instanceMatrix.needsUpdate = true; tm.wheels.instanceMatrix.needsUpdate = true;
-    }
+  }
+
+  /** Front-to-rear axle distance of a type, m (the bicycle model's wheelbase). */
+  private wheelbase(type: VehicleType): number {
+    const t = this.tunings[type];
+    const front = t.frontAxle ?? t.length / 2 - Math.max(0.35, t.wheelRadius * 1.6);
+    return front + (t.rearAxle ?? front) || 1;
+  }
+
+  /** Chassis centre above the road, for the collider. */
+  private colliderY(type: VehicleType): number {
+    const t = this.tunings[type];
+    return t.suspensionRestLength + t.wheelRadius + t.height / 2 - 0.1;
   }
 
   /** Number of vehicles that currently have a collider (debug). */
@@ -491,7 +525,6 @@ export class Traffic {
 
   dispose(): void {
     for (const id of [...this.colliders.keys()]) this.dropCollider(id);
-    for (const tm of this.meshes.values()) { this.scene.remove(tm.body); this.scene.remove(tm.wheels); }
-    for (const d of this.disposables) d.dispose();
+    for (const id of [...this.views.keys()]) this.dropView(id);
   }
 }

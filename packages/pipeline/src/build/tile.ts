@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import Flatbush from 'flatbush';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, PIPELINE_VERSION, TILE_SIZE_M, hash01, heightAt, localToLonLat, lonLatToLocal, tileOrigin } from '@ktm/geo';
-import { Hero, Nav, Overrides, PropsFile, TileMeta, type Prop } from '@ktm/schema';
+import { BUILDING_GRADES, Hero, Nav, Overrides, PropsFile, TileMeta, gradeIndex, type BuildingGrade, type Prop } from '@ktm/schema';
+import { assignGrade, parseHeight, parseLevels } from '../buildings/merge.ts';
 import { resamplePolyline } from '../geom/resample.ts';
 import { MeshBuilder } from '../gltf/mesh.ts';
 import { writeGlb } from '../gltf/write.ts';
@@ -10,8 +11,9 @@ import { PATHS } from '../paths.ts';
 import { defaultLevels, pickStyle, styleIndex, zoneAt, type Zone } from '../style/style.ts';
 import { buildingHeight, extrudeBuilding, roofKind } from './buildings.ts';
 import { flattenUnderRoads, meshHeightAt, type RoadLine } from './flatten.ts';
-import { alongPolyline, facadeIndex, pointInRing, powerSpans, roofProps, shutterProps, treesInRing, type XZ } from './props.ts';
-import { ROAD_LIFT, ROAD_SAMPLE_M, navNodeId, ribbon, roadSpec, sampleRoad, type RoadSpec } from './roads.ts';
+import { FACADE_REACH_M, MAX_PROPS_PER_TILE, alongPolyline, facadeProps, pointInRing, roofProps, streetProps, treesInRing, utilityProps, type RoadInfo, type XZ } from './props.ts';
+import { capProps } from './budget.ts';
+import { ROAD_LIFT, ROAD_SAMPLE_M, NAV_FOOT_CLASSES, navNodeId, ribbon, roadSpec, sampleRoad, type RoadSpec } from './roads.ts';
 import { LANDCOVER, terrainMesh, type GreenArea } from './terrain.ts';
 import { waterMesh } from './water.ts';
 
@@ -20,6 +22,8 @@ const CONTENT_MIN_BUILDINGS = 5;
 const CONTENT_MIN_ROADS = 3;
 const COMMERCIAL_ROADS = new Set(['trunk', 'primary', 'secondary']);
 const COMMERCIAL_ROAD_DIST_M = 40;
+/** Roads whose frontage gets shop-front props; every road of a *-core zone counts too. */
+const SHOP_ROADS = new Set(['trunk', 'primary', 'secondary', 'tertiary']);
 
 export interface BuildOptions {
   featuresDir?: string; terrainDir?: string; worldDir?: string; outDir?: string;
@@ -172,11 +176,48 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     return index.search(x - d, z - d, x + d, z + d).some((k) => { const s = segs[k]!; return segDist(x, z, s[0], s[1], s[2], s[3]) <= d; });
   };
 
+  // 6b. shop-front roads: the road kinds above plus every road of a *-core zone. Facade props use the
+  // closest such road within FACADE_REACH_M; street props use the same set.
+  const core = zone.endsWith('-core');
+  const isShopRoad = (highway: string, spec: RoadSpec): boolean => SHOP_ROADS.has(highway) || (core && (spec.vehicle || highway === 'pedestrian'));
+  const shopSegs: [number, number, number, number][] = [];
+  for (const { f, pts, spec } of roadList) {
+    if (!isShopRoad(String(f.properties.highway), spec)) continue;
+    for (let i = 0; i + 1 < pts.length; i++) shopSegs.push([pts[i]![0], pts[i]![1], pts[i + 1]![0], pts[i + 1]![1]]);
+  }
+  const shopIndex = shopSegs.length ? new Flatbush(shopSegs.length) : null;
+  if (shopIndex) { for (const [ax, az, bx, bz] of shopSegs) shopIndex.add(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)); shopIndex.finish(); }
+  const nearestShopRoad = (x: number, z: number): XZ | undefined => {
+    if (!shopIndex) return undefined;
+    const d = FACADE_REACH_M;
+    let best: XZ | undefined, bestD = d;
+    for (const k of shopIndex.search(x - d, z - d, x + d, z + d)) {
+      const [ax, az, bx, bz] = shopSegs[k]!;
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+      const t = l2 ? Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / l2, 0), 1) : 0;
+      const px = ax + dx * t, pz = az + dz * t, dist = Math.hypot(x - px, z - pz);
+      if (dist <= bestD) { bestD = dist; best = [px, pz]; }
+    }
+    return best;
+  };
+
+  // 6c. footprints that street props must keep clear of (heroes' buildings are not built, so they do not count)
+  const footprints: XZ[][] = [];
+  for (const f of features) {
+    if (f.kind !== 'building' || overrides.buildings[f.id]?.remove) continue;
+    const outer = polys(f.geometry)[0]?.[0];
+    if (!outer || outer.length < 3 || heroes.some((h) => pointInRing(centroid(outer), h.ring))) continue;
+    footprints.push(openRing(outer));
+  }
+  const fpIndex = footprints.length ? new Flatbush(footprints.length) : null;
+  if (fpIndex) { for (const r of footprints) { const [a, b, c, d] = ringBox(r); fpIndex.add(a, b, c, d); } fpIndex.finish(); }
+  const inBuilding = (x: number, z: number): boolean => !!fpIndex && fpIndex.search(x, z, x, z).some((k) => pointInRing([x, z], footprints[k]!));
+
   // 7. buildings
   const walls = new MeshBuilder(), roofs = new MeshBuilder();
   const generated: Prop[] = [];
-  const footprints: XZ[][] = [];
   let buildingCount = 0;
+  const gradeCounts: Partial<Record<BuildingGrade, number>> = {};
   for (const f of features) {
     if (f.kind !== 'building') continue;
     const ov = overrides.buildings[f.id];
@@ -187,14 +228,20 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     const c = centroid(outer);
     if (heroes.some((h) => pointInRing(c, h.ring))) continue;
     const style = ov?.style ?? pickStyle(f.properties, zone, nearCommercialRoad(c), hash01(f.id));
-    const height = buildingHeight(f.properties, ov, overrides.defaultLevels ?? defaultLevels(zone));
+    // Footprints from the merge carry a grade and, without a known height, a storey guess; a tile that curates defaultLevels ignores the guess.
+    const tagged = String(f.properties.grade ?? '') as BuildingGrade;
+    const grade: BuildingGrade = BUILDING_GRADES.includes(tagged) ? tagged
+      : assignGrade({ src: 'osm', heightM: parseHeight(f.properties.height), levels: parseLevels(f.properties['building:levels']), core: zone.endsWith('-core') });
+    const guess = overrides.defaultLevels === undefined ? parseLevels(f.properties.levelsGuess) : undefined;
+    const height = buildingHeight(f.properties, ov, overrides.defaultLevels ?? defaultLevels(zone), guess);
     let minY = Infinity; for (const [x, z] of outer) minY = Math.min(minY, yAt(x, z));
     const by = minY - 0.3;
     const roof = roofKind(zone, outer, ov?.roof);
-    extrudeBuilding({ rings, baseY: by, height, style: styleIndex(style), roof, roofStyle: styleIndex('tile_roof') }, walls, roofs);
-    // Water tanks and rebar stand on flat roofs only.
-    if (roof === 'flat') generated.push(...roofProps(openRing(outer), by + height, style, hash01(f.id + 'roof')));
-    footprints.push(openRing(outer));
+    extrudeBuilding({ rings, baseY: by, height, style: styleIndex(style), roof, roofStyle: styleIndex('tile_roof'), grade: gradeIndex(grade) }, walls, roofs);
+    gradeCounts[grade] = (gradeCounts[grade] ?? 0) + 1;
+    // Water tanks, rebar and the other roof clutter stand on flat roofs only.
+    if (roof === 'flat') generated.push(...roofProps(openRing(outer), by + height, style, f.id, hash01));
+    generated.push(...facadeProps(openRing(outer), by + 0.3, height, f.id, nearestShopRoad, hash01));
     buildingCount++;
   }
 
@@ -204,12 +251,13 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const edges: NavEdge[] = [];
   const seamStubs: string[] = [];
   let roadCount = 0;
-  const commercial: { pts: XZ[]; halfWidth: number }[] = [];
   for (const { f, pts, spec, sampled } of roadList) {
     const t = f.properties;
     ribbon(sampled, spec.width, yAt, mats[spec.material], ROAD_LIFT);
     roadCount++;
-    if (spec.vehicle) {
+    // Vehicle roads and foot-class ways are walkable graph edges; foot ways carry lanes 0 so traffic skips them.
+    const foot = !spec.vehicle && NAV_FOOT_CLASSES.has(String(t.highway));
+    if (spec.vehicle || foot) {
       const ids: { nid: string; node: NavNode }[] = [];
       pts.forEach(([x, z], i) => {
         const nid = navNodeId(origin.x + x, origin.z + z);
@@ -233,20 +281,16 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
           if (!prev) nodes.set(n.nid, { ...n.node });
           else prev.border ||= n.node.border;
         }
-        edges.push({ from: a.nid, to: b.nid, lanes: Math.max(1, spec.lanes), oneway, speed: spec.speed, cls: String(t.highway), width: spec.width });
+        edges.push({ from: a.nid, to: b.nid, lanes: foot ? 0 : Math.max(1, spec.lanes), oneway, speed: foot ? 5 : spec.speed, cls: String(t.highway), width: spec.width });
       }
     }
     if (spec.lights) generated.push(...alongPolyline(pts, 30, -(spec.width / 2 + 0.8), yAt));
-    if (t.highway === 'residential' || t.highway === 'unclassified') {
-      const poles = alongPolyline(pts, 40, spec.width / 2 + 0.6, yAt, 'powerpole');
-      generated.push(...poles, ...powerSpans(poles));
-    }
-    if (COMMERCIAL_ROADS.has(String(t.highway))) commercial.push({ pts, halfWidth: spec.width / 2 });
+    const info: RoadInfo = {
+      id: f.id, pts, width: spec.width, highway: String(t.highway), unpaved: spec.material === 'unpaved' || t.highway === 'track',
+      vehicle: spec.vehicle, commercial: isShopRoad(String(t.highway), spec), core,
+    };
+    generated.push(...utilityProps(info, yAt, hash01, inBuilding), ...streetProps(info, yAt, hash01, inBuilding));
   }
-
-  // Rolling shutters on the ground floors facing commercial roads, every 6 m.
-  const facades = facadeIndex(footprints);
-  for (const c of commercial) generated.push(...shutterProps(facades, c.pts, c.halfWidth, yAt, 6));
 
   for (const nid of seamStubs) { const n = nodes.get(nid); if (n) n.border = true; }
 
@@ -262,7 +306,9 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   // roadside light near a seam belongs to exactly one tile. Props inside a hero footprint are
   // dropped, like the buildings there; curated props.extra.json entries are kept as written.
   const inHero = (p: Prop): boolean => heroes.some((h) => pointInRing([p.x, p.z], h.ring));
-  const propsFile = PropsFile.parse({ props: [...generated.filter((p) => inTile(p) && !inHero(p)), ...propsExtra.props] });
+  // Prop budget: the elastic types are thinned by a common fraction when a tile exceeds it.
+  const kept = capProps(generated.filter((p) => inTile(p) && !inHero(p)), Math.max(0, MAX_PROPS_PER_TILE - 1 - propsExtra.props.length), hash01);
+  const propsFile = PropsFile.parse({ props: [...kept.props, ...propsExtra.props] });
   const nav = Nav.parse({ nodes: [...nodes.values()], edges });
   writeFileSync(`${dir}/props.json`, JSON.stringify(propsFile));
   writeFileSync(`${dir}/nav.json`, JSON.stringify(nav));
@@ -292,7 +338,7 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     id, version: 1,
     kind: buildingCount >= CONTENT_MIN_BUILDINGS || roadCount >= CONTENT_MIN_ROADS ? 'content' : 'terrain',
     origin, baseY, zone,
-    counts: { buildings: buildingCount, roadSegments: roadCount, props: propsFile.props.length, navNodes: nav.nodes.length },
+    counts: { buildings: buildingCount, roadSegments: roadCount, props: propsFile.props.length, navNodes: nav.nodes.length, buildingsByGrade: gradeCounts },
     triangles: { terrain: terrain.triangles, buildings: buildings.triangles, roads: roadsGlb.triangles, water: waterOut.triangles },
     bytes, inputsHash, builtAt: new Date().toISOString(),
   });
@@ -306,6 +352,11 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     waterOut.bytes ? `water.glb ${fmt(waterOut.bytes)} B ${fmt(waterOut.triangles)} tris` : 'water.glb 0 B 0 tris (not written)',
     `props.json ${fmt(bytes['props.json']!)} B ${fmt(propsFile.props.length)} props, nav.json ${fmt(bytes['nav.json']!)} B ${fmt(nav.nodes.length)} nodes ${fmt(nav.edges.length)} edges`,
   ];
+  const byType: Record<string, number> = {};
+  for (const p of propsFile.props) byType[p.type] = (byType[p.type] ?? 0) + 1;
+  lines.push(`props by type: ${Object.entries(byType).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  const droppedTotal = Object.values(kept.dropped).reduce((a, b) => a + b, 0);
+  if (droppedTotal) lines.push(`props over budget: dropped ${fmt(droppedTotal)} (${Object.entries(kept.dropped).map(([k, v]) => `${k} ${v}`).join(', ')})`);
   if (!opts.quiet) { for (const l of lines) console.log(l); console.log(`meta: ${dir}/meta.json`); }
   return { dir, meta, lines };
 }

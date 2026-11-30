@@ -1,7 +1,13 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import type { VehicleTuning, VehicleType } from '@ktm/schema';
+import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import type { Physics } from '../physics/Physics.ts';
+import { instantiateVariant, setRoll, type VehicleRig } from './paperVehicle.ts';
+import { seedAt, variantOf } from './vehicleSpec.ts';
+import { wheelLayout, type WheelSpec } from './wheels.ts';
+
+export { wheelLayout, type WheelSpec } from './wheels.ts';
 
 const DEG = Math.PI / 180;
 
@@ -34,38 +40,41 @@ export interface DriveInput {
   handbrake: boolean;
 }
 
-export interface WheelSpec { x: number; z: number; steer: boolean; drive: boolean; }
-interface VisualWheel { ray: number; x: number; pivot: THREE.Group; spin: THREE.Group; }
-
-export const VEHICLE_COLORS: Record<VehicleType, number> = { taxi: 0xf2c14e, tempo: 0x3d7a4a, motorbike: 0x8b1e1e };
 const STEER_RATE = 2.5; // rad/s toward the target angle
 const STOP_MS = 1; // below this forward speed S reverses instead of braking
-const BIKE_TRACK = 0.3;
 const ROLL_STIFFNESS = 120; // 1/s^2
 const ROLL_DAMPING = 20; // 1/s
+const LEAN_MAX_ROLL = 3 * DEG; // body roll on turns, cars (decision 6)
+const ROLL_PER_STEER_SPEED = 0.015; // rad of roll per (rad of steer x m/s)
+const ROLL_EASE = 6; // 1/s
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * Chassis local frame: +Z forward, +Y up, X is the axle (+X is the left side).
- * Rapier's ray-cast controller drives a dynamic body; the meshes are a placeholder group synced after each physics step.
+ * Rapier's ray-cast controller drives a dynamic body; the paper rig is synced to it after each physics step.
  */
 export class Vehicle {
   readonly group = new THREE.Group();
   occupied = false;
+  /** The seat node (ground origin under the footprint centre for cars, the rider's hip for the motorbike); follows the body roll and the lean. seatOffset(type) is relative to it. */
+  readonly seatFrame: THREE.Object3D;
   private body: RAPIER.RigidBody;
   private collider: RAPIER.Collider;
   private ctl: RAPIER.DynamicRayCastVehicleController;
   private specs: WheelSpec[];
-  private visuals: VisualWheel[] = [];
+  private rig: VehicleRig;
+  /** Physics ray index each visual wheel follows (the motorbike has two visual wheels, its front and rear rays). */
+  private rays: number[];
   private leanPivot = new THREE.Group();
   private steerAngle = 0;
   private lean = 0;
+  private roll = 0;
   private connY: number;
   /** Height of the chassis centre above the ground at rest (before suspension sag). */
   private rideHeight: number;
   private disposables: { dispose(): void }[] = [];
 
-  constructor(private scene: THREE.Scene, private physics: Physics, readonly type: VehicleType, readonly tuning: VehicleTuning, pos: THREE.Vector3, yaw: number) {
+  constructor(private scene: THREE.Scene, private physics: Physics, readonly type: VehicleType, readonly tuning: VehicleTuning, pos: THREE.Vector3, yaw: number, paper: PaperTextures) {
     const t = tuning;
     const w = physics.world;
     this.connY = -t.height / 2 + 0.1;
@@ -108,6 +117,9 @@ export class Vehicle {
       this.ctl.setWheelMaxSuspensionForce(i, m * 9.81 * 4);
     });
 
+    this.rig = instantiateVariant(type, variantOf(seedAt(pos.x, pos.z)), paper, t);
+    this.rays = type === 'motorbike' ? [0, 2] : this.specs.map((_, i) => i);
+    this.seatFrame = this.rig.seatFrame;
     this.buildMeshes();
     this.group.position.set(pos.x, pos.y + this.rideHeight, pos.z);
     this.group.quaternion.set(q.x, q.y, q.z, q.w);
@@ -115,37 +127,15 @@ export class Vehicle {
   }
 
   private buildMeshes(): void {
-    const t = this.tuning;
     // The lean pivot sits on the ground so the motorbike rolls about its contact line.
     this.leanPivot.position.y = -this.rideHeight;
     this.group.add(this.leanPivot);
     const content = new THREE.Group();
     content.position.y = this.rideHeight;
     this.leanPivot.add(content);
-
-    const bodyMat = new THREE.MeshStandardNodeMaterial({ color: VEHICLE_COLORS[this.type], roughness: 0.6, metalness: 0.1 });
-    const wheelMat = new THREE.MeshStandardNodeMaterial({ color: 0x1b1b1b, roughness: 0.9 });
-    const hubMat = new THREE.MeshStandardNodeMaterial({ color: 0x9a9a9a, roughness: 0.5, metalness: 0.4 });
-    const bodyGeo = new THREE.BoxGeometry(t.width, t.height, t.length);
-    const wheelWidth = this.type === 'motorbike' ? 0.12 : 0.2;
-    const wheelGeo = new THREE.CylinderGeometry(t.wheelRadius, t.wheelRadius, wheelWidth, 16).rotateZ(Math.PI / 2);
-    const hubGeo = new THREE.BoxGeometry(wheelWidth * 1.1, t.wheelRadius * 1.4, 0.06);
-    this.disposables.push(bodyMat, wheelMat, hubMat, bodyGeo, wheelGeo, hubGeo);
-
-    const chassis = new THREE.Mesh(bodyGeo, bodyMat);
-    chassis.castShadow = true; chassis.receiveShadow = true;
-    content.add(chassis);
-
-    const visualRays = this.type === 'motorbike' ? [{ ray: 0, x: 0 }, { ray: 2, x: 0 }] : this.specs.map((s, ray) => ({ ray, x: s.x }));
-    for (const v of visualRays) {
-      const pivot = new THREE.Group(); const spin = new THREE.Group();
-      const tyre = new THREE.Mesh(wheelGeo, wheelMat); tyre.castShadow = true;
-      spin.add(tyre, new THREE.Mesh(hubGeo, hubMat));
-      pivot.add(spin);
-      pivot.position.set(v.x, this.connY - this.tuning.suspensionRestLength, this.specs[v.ray]!.z);
-      content.add(pivot);
-      this.visuals.push({ ...v, pivot, spin });
-    }
+    // The paper rig's origin is on the ground: it sits at -rideHeight inside the chassis-centred content.
+    this.rig.root.position.y = -this.rideHeight;
+    content.add(this.rig.root);
   }
 
   /** Signed forward speed in m/s (negative when reversing). */
@@ -221,19 +211,27 @@ export class Vehicle {
     const p = this.body.translation(); const r = this.body.rotation();
     this.group.position.set(p.x, p.y, p.z);
     this.group.quaternion.set(r.x, r.y, r.z, r.w);
-    for (const w of this.visuals) {
-      const susp = this.ctl.wheelSuspensionLength(w.ray) ?? this.tuning.suspensionRestLength;
-      w.pivot.position.y = this.connY - susp;
-      w.pivot.rotation.y = this.ctl.wheelSteering(w.ray) ?? 0;
-      w.spin.rotation.x = this.ctl.wheelRotation(w.ray) ?? 0;
-    }
-    if (this.tuning.leanMaxDeg > 0) {
-      const max = this.tuning.leanMaxDeg * DEG;
-      const speedFactor = Math.min(1, Math.abs(msToKmh(this.speedMs)) / 30);
-      const steerFrac = this.steerAngle / (this.tuning.maxSteerDeg * DEG);
-      const target = Math.max(-max, Math.min(max, steerFrac * speedFactor * max * 1.5));
-      this.lean += (target - this.lean) * Math.min(1, dt * 8);
-      this.leanPivot.rotation.z = -this.lean;
+    this.rig.wheels.forEach((w, i) => {
+      const ray = this.rays[i] ?? i;
+      const susp = this.ctl.wheelSuspensionLength(ray) ?? this.tuning.suspensionRestLength;
+      w.pivot.position.y = this.connY - susp + this.rideHeight; // hub height above the ground
+      w.pivot.rotation.y = this.ctl.wheelSteering(ray) ?? 0;
+      w.spin.rotation.x = this.ctl.wheelRotation(ray) ?? 0;
+    });
+    if (this.type === 'motorbike') {
+      if (this.tuning.leanMaxDeg > 0) {
+        const max = this.tuning.leanMaxDeg * DEG;
+        const speedFactor = Math.min(1, Math.abs(msToKmh(this.speedMs)) / 30);
+        const steerFrac = this.steerAngle / (this.tuning.maxSteerDeg * DEG);
+        const target = Math.max(-max, Math.min(max, steerFrac * speedFactor * max * 1.5));
+        this.lean += (target - this.lean) * Math.min(1, dt * 8);
+        this.leanPivot.rotation.z = -this.lean;
+      }
+    } else {
+      // Body roll on turns: steer angle x speed, smoothed, at most 3 degrees (the body hangs from the axle line).
+      const target = Math.max(-LEAN_MAX_ROLL, Math.min(LEAN_MAX_ROLL, this.steerAngle * this.speedMs * ROLL_PER_STEER_SPEED));
+      this.roll += (target - this.roll) * Math.min(1, dt * ROLL_EASE);
+      setRoll(this.rig, this.roll);
     }
   }
 
@@ -249,39 +247,5 @@ export class Vehicle {
   private forward(): THREE.Vector3 {
     const r = this.body.rotation();
     return new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w));
-  }
-}
-
-export function wheelLayout(type: VehicleType, t: VehicleTuning): WheelSpec[] {
-  const front = t.length / 2 - Math.max(0.35, t.wheelRadius * 1.6);
-  const rear = -front;
-  const side = (track: number) => track / 2;
-  switch (type) {
-    case 'tempo': {
-      const x = side(t.width - 0.15);
-      return [
-        { x: 0, z: front, steer: true, drive: false },
-        { x, z: rear, steer: false, drive: true },
-        { x: -x, z: rear, steer: false, drive: true },
-      ];
-    }
-    case 'motorbike': {
-      const x = side(BIKE_TRACK);
-      return [
-        { x, z: front, steer: true, drive: false },
-        { x: -x, z: front, steer: true, drive: false },
-        { x, z: rear, steer: false, drive: true },
-        { x: -x, z: rear, steer: false, drive: true },
-      ];
-    }
-    case 'taxi': {
-      const x = side(t.width - 0.25);
-      return [
-        { x, z: front, steer: true, drive: false },
-        { x: -x, z: front, steer: true, drive: false },
-        { x, z: rear, steer: false, drive: true },
-        { x: -x, z: rear, steer: false, drive: true },
-      ];
-    }
   }
 }

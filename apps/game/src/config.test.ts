@@ -15,7 +15,8 @@ it('parses vehicle params', () => {
   expect(readConfig('?vehicle=taxi&autodrive=1', '/world/')).toMatchObject({ vehicle: 'taxi', autodrive: true });
   expect(readConfig('?vehicle=motorbike', '/world/')).toMatchObject({ vehicle: 'motorbike', autodrive: false });
   expect(readConfig('', '/world/')).toMatchObject({ vehicle: undefined, autodrive: false });
-  expect(readConfig('?vehicle=bus&autodrive=yes', '/world/')).toMatchObject({ vehicle: undefined, autodrive: false });
+  expect(readConfig('?vehicle=bus', '/world/')).toMatchObject({ vehicle: 'bus' });
+  expect(readConfig('?vehicle=hovercraft&autodrive=yes', '/world/')).toMatchObject({ vehicle: undefined, autodrive: false });
 });
 it('enables traffic unless traffic=0', () => {
   expect(readConfig('', '/world/').traffic).toBe(true);
@@ -27,14 +28,10 @@ it('enables pedestrians unless peds=0', () => {
   expect(readConfig('?peds=1', '/world/').peds).toBe(true);
   expect(readConfig('?peds=0', '/world/').peds).toBe(false);
 });
-it('parses post-processing params', () => {
-  expect(readConfig('', '/world/')).toMatchObject({ quality: undefined, taa: true, wet: false });
-  expect(readConfig('?quality=low', '/world/').quality).toBe('low');
-  expect(readConfig('?quality=ultra', '/world/').quality).toBeUndefined();
-  // scripted captures are pinned to high
-  expect(readConfig('?freeze=1', '/world/').quality).toBe('high');
-  expect(readConfig('?freeze=1&quality=med', '/world/').quality).toBe('med');
-  expect(readConfig('?taa=0&wet=1', '/world/')).toMatchObject({ taa: false, wet: true });
+it('parses the paper switches: test card, key-only light, held mood', () => {
+  expect(readConfig('', '/world/')).toMatchObject({ test: false, diagKey: false, mood: undefined });
+  expect(readConfig('?test&diag=key&mood=night', '/world/')).toMatchObject({ test: true, diagKey: true, mood: 'night' });
+  expect(readConfig('?mood=noir', '/world/').mood).toBeUndefined();
 });
 it('parses the debug mission param and whether a tile was given', () => {
   expect(readConfig('?mission=thamel-to-patan&autodrive=1', '/world/')).toMatchObject({ mission: 'thamel-to-patan', autodrive: true, tileGiven: false });

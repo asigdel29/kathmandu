@@ -1,0 +1,226 @@
+{
+  "zone": "bhaktapur-core",
+  "buildings": {
+    "a358192852": {
+      "style": "institutional",
+      "name": "Bhaktapur Hospital"
+    },
+    "a5151261": {
+      "style": "institutional",
+      "roof": "pitched"
+    },
+    "a413706840": {
+      "style": "institutional"
+    },
+    "a682906782": {
+      "style": "rcc_plaster_white"
+    },
+    "a682906784": {
+      "style": "rcc_plaster_white",
+      "levels": 1
+    },
+    "a682906788": {
+      "style": "rcc_plaster_white"
+    },
+    "a682906790": {
+      "style": "rcc_plaster_white",
+      "levels": 2
+    },
+    "a682910160": {
+      "style": "institutional"
+    },
+    "a682912612": {
+      "style": "rcc_plaster_white",
+      "roof": "pitched"
+    },
+    "a682917614": {
+      "style": "rcc_plaster_white"
+    },
+    "a682917622": {
+      "style": "rcc_plaster_white"
+    },
+    "a682917626": {
+      "style": "rcc_plaster_white"
+    },
+    "a682917628": {
+      "style": "rcc_plaster_white"
+    },
+    "a682917632": {
+      "style": "rcc_plaster_white"
+    },
+    "a682917636": {
+      "style": "rcc_plaster_white"
+    },
+    "a682917638": {
+      "style": "rcc_plaster_white"
+    },
+    "a682917640": {
+      "style": "rcc_plaster_white"
+    },
+    "a682918806": {
+      "style": "institutional"
+    },
+    "a682963790": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a682963844": {
+      "style": "rcc_plaster_white"
+    },
+    "a682963894": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a688472490": {
+      "style": "rcc_plaster_white"
+    },
+    "a688475234": {
+      "style": "rcc_plaster_white"
+    },
+    "a688478894": {
+      "style": "institutional"
+    },
+    "a688478902": {
+      "style": "rcc_plaster_white"
+    },
+    "a688478908": {
+      "style": "institutional"
+    },
+    "a10246127": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a688479324": {
+      "style": "institutional"
+    },
+    "a688480022": {
+      "style": "institutional"
+    },
+    "a991265412": {
+      "style": "rcc_plaster_white",
+      "roof": "pitched"
+    },
+    "a991265432": {
+      "style": "rcc_plaster_white"
+    },
+    "a991265434": {
+      "style": "rcc_plaster_white"
+    },
+    "a991265436": {
+      "style": "institutional",
+      "roof": "pitched"
+    },
+    "a991265454": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Bhairav Mandir"
+    },
+    "a1576223304": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a1576223306": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1907072630": {
+      "style": "institutional"
+    },
+    "a1907072632": {
+      "style": "rcc_plaster_white"
+    },
+    "a1907072668": {
+      "style": "institutional"
+    },
+    "a1907072672": {
+      "style": "institutional"
+    },
+    "a1907268748": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a1907268770": {
+      "style": "institutional"
+    },
+    "a1907268772": {
+      "style": "institutional"
+    },
+    "a1908004178": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a1908004180": {
+      "style": "institutional"
+    },
+    "a1908285944": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a1908300182": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a1908307258": {
+      "style": "institutional"
+    },
+    "a1909065958": {
+      "style": "rcc_plaster_white"
+    },
+    "a1909065962": {
+      "style": "rcc_plaster_white",
+      "roof": "pitched"
+    },
+    "a2328894338": {
+      "style": "rcc_plaster_white",
+      "levels": 1
+    },
+    "a2328894342": {
+      "style": "rcc_plaster_white",
+      "levels": 1
+    },
+    "a37924279": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a2334200468": {
+      "style": "rcc_plaster_white",
+      "levels": 1
+    },
+    "a2335467668": {
+      "style": "rcc_plaster_white",
+      "levels": 1
+    },
+    "a2335467670": {
+      "style": "rcc_plaster_white",
+      "levels": 1
+    },
+    "a2335469730": {
+      "style": "rcc_plaster_white",
+      "levels": 1
+    },
+    "a2335551254": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a2335551258": {
+      "style": "rcc_plaster_white",
+      "levels": 2
+    },
+    "a1760596476": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1775857996": {
+      "style": "institutional"
+    }
+  },
+  "notes": "East half is dense Newar brick fabric (zone default). The walled campus in the west and the north-west, the hospital, the school, the electricity office and the open shelters are styled as plaster or tin buildings."
+}

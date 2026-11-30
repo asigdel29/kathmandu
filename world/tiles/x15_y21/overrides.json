@@ -1,0 +1,111 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 4,
+ "buildings": {
+  "a1003851396": {
+   "name": "Transit Cafe"
+  },
+  "a1005459354": {
+   "style": "institutional",
+   "levels": 2,
+   "name": "Vinayak Hospital & Maternity Ward"
+  },
+  "a1298085754": {
+   "remove": true
+  },
+  "a1814012004": {
+   "remove": true
+  },
+  "a1814123776": {
+   "remove": true
+  },
+  "a1815182544": {
+   "name": "Sara Korean Mart"
+  },
+  "a394280452": {
+   "style": "commercial_glass",
+   "name": "Century Commercial Bank",
+   "levels": 4
+  },
+  "a394280486": {
+   "levels": 5,
+   "name": "Lumbini Khaja Ghar"
+  },
+  "a394280814": {
+   "style": "institutional",
+   "name": "Lincoln College"
+  },
+  "a394289496": {
+   "style": "commercial_glass",
+   "name": "Nepal Telecom New Building",
+   "levels": 4
+  },
+  "a394297176": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "pitched",
+   "name": "Nepal Emmanuel Church"
+  },
+  "a394297242": {
+   "style": "institutional"
+  },
+  "a437754868": {
+   "style": "institutional",
+   "levels": 3,
+   "name": "Gyan Sanskar International School"
+  },
+  "a438416454": {
+   "style": "institutional"
+  },
+  "a438442154": {
+   "style": "institutional"
+  },
+  "a438442158": {
+   "style": "institutional"
+  },
+  "a438442160": {
+   "style": "institutional"
+  },
+  "a438442162": {
+   "style": "institutional"
+  },
+  "a438442164": {
+   "style": "institutional"
+  },
+  "a438442166": {
+   "style": "institutional"
+  },
+  "a439235982": {
+   "style": "institutional"
+  },
+  "a442590544": {
+   "style": "institutional",
+   "levels": 6,
+   "name": "All Nepal Hospital"
+  },
+  "a442650376": {
+   "style": "commercial_glass",
+   "name": "Bank of Asia",
+   "levels": 4
+  },
+  "a453871864": {
+   "style": "commercial_glass",
+   "name": "Nepal Investment Bank",
+   "levels": 7
+  },
+  "a453871872": {
+   "style": "institutional"
+  },
+  "a993139888": {
+   "style": "tin_shed",
+   "levels": 1,
+   "name": "Namuna Tarkari Bazar"
+  },
+  "a993153730": {
+   "levels": 5,
+   "name": "Sigdel Hardware"
+  }
+ },
+ "roads": {},
+ "notes": "Zone stays suburb. Dipjyoti is a dense town-planning grid of four-storey RCC houses with schools and colleges between the lanes, so the default is four storeys instead of three. Three footprints under 8 m2 are removed as slivers. Footprints tagged building=college, kindergarten or clinic are not mapped by the default picker and are styled by id. The church footprint carries no tags (the church POI is tagged hindu in error), so it is styled by id as a gabled institutional building. Banks and the telecom office on Samakhusi Marg and the Ring Road are commercial glass. Namuna Tarkari Bazar is a 560 m2 market hall, drawn as a single-storey tin-roofed shed."
+}

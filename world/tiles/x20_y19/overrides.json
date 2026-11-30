@@ -1,0 +1,110 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a681832166": {
+      "remove": true
+    },
+    "a225125988": {
+      "levels": 4,
+      "style": "rcc_plaster_white"
+    },
+    "a1363629596": {
+      "levels": 4,
+      "style": "commercial_glass",
+      "name": "Bhat-Bhateni Super Market"
+    },
+    "a403129350": {
+      "levels": 5,
+      "style": "rcc_plaster_white",
+      "name": "Hotel Harmika"
+    },
+    "a61924802": {
+      "levels": 3,
+      "style": "temple_brick",
+      "roof": "flat",
+      "name": "Sherpa Monastery"
+    },
+    "a415125228": {
+      "levels": 3,
+      "style": "temple_brick",
+      "roof": "flat",
+      "name": "Barom Gompa"
+    },
+    "a419060328": {
+      "levels": 3,
+      "style": "temple_brick",
+      "roof": "flat",
+      "name": "Lama Wangdu"
+    },
+    "a1295239302": {
+      "levels": 2,
+      "style": "temple_brick",
+      "roof": "pitched",
+      "name": "Kumari Mandir"
+    },
+    "a419060050": {
+      "levels": 4,
+      "style": "institutional",
+      "name": "Kumari Engineering College"
+    },
+    "a440426662": {
+      "levels": 4,
+      "style": "institutional",
+      "name": "Progressive English Secondary School"
+    },
+    "a419059962": {
+      "levels": 4,
+      "style": "institutional",
+      "name": "Xavier International School and College"
+    },
+    "a916934712": {
+      "levels": 3,
+      "style": "institutional",
+      "name": "Metropolitan Police Department"
+    },
+    "a916934698": {
+      "levels": 2,
+      "style": "institutional",
+      "name": "Water Supply Organization"
+    },
+    "a419059758": {
+      "levels": 3
+    },
+    "a440423782": {
+      "levels": 3
+    },
+    "a440426660": {
+      "levels": 2
+    },
+    "a475300282": {
+      "levels": 2
+    },
+    "a681832172": {
+      "levels": 2
+    }
+  },
+  "roads": {
+    "w646244916": {
+      "width": 4.5
+    },
+    "w178412219": {
+      "width": 4.5
+    },
+    "w206866727": {
+      "width": 4.5
+    },
+    "w206866622": {
+      "width": 4.5
+    },
+    "w1082282005": {
+      "width": 4.5
+    },
+    "w172659767": {
+      "width": 4.5
+    },
+    "w456559740": {
+      "width": 4.5
+    }
+  }
+}
