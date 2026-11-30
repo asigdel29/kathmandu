@@ -44,6 +44,7 @@ import { PerchField, type Perch } from './fly/flight.ts';
 import { perchesFromRoofs, perchesFromTemple } from './fly/perches.ts';
 import { Pigeons } from './fly/Pigeons.ts';
 import { makeSky } from './fly/sky.ts';
+import { seededThermals } from './fly/thermals.ts';
 import { downhillYaw, GLIDE_LAUNCHES, launchXZ, SAIL_LAUNCHES, waterStart } from './modes/launches.ts';
 import { modeOf } from './modes/modes.ts';
 import type { Action } from './modes/pickers.ts';
@@ -312,6 +313,8 @@ async function main(): Promise<void> {
   let travel: THREE.Vector3 | null = null;
   const lastFoot = new THREE.Vector3();
   let rideSeed = 1;
+  /** The valley's thermals are the same on every flight: seeded by the world, not the session. */
+  const THERMAL_SEED = 7;
   let landedFor = 0;
   const rideVec = new THREE.Vector3();
   const ridePos = (): THREE.Vector3 | null => sailing ? rideVec.copy(sailing.rig.root.position) : flight ? (() => { const p = flight.pose; return rideVec.set(p.x, p.y, p.z); })() : null;
@@ -399,16 +402,18 @@ async function main(): Promise<void> {
     player.mesh.visible = false;
     startFlight(new PigeonSession(scene, look.paper, { x, y, z, yaw }, perch), yaw, FLIGHT_VIEW.pigeon);
   };
-  const startGlider = async (launchId: string) => {
-    const l = GLIDE_LAUNCHES.find((s) => s.id === launchId); if (!l) return;
+  /** The paraglider from a hill launch, or (a review frame) already aloft at `air`: a point, its height above the ground and a heading. */
+  const startGlider = async (launchId: string, air?: { x: number; z: number; agl: number; yaw: number }) => {
+    const l = GLIDE_LAUNCHES.find((s) => s.id === launchId);
+    if (!l && !air) return;
     leaveAll();
     lastFoot.copy(player.position);
-    const at = launchXZ(l);
+    const at = air ?? launchXZ(l!);
     await toLaunch(at);
     travel = null;
     const sky = makeSky(groundY, clock.time);
-    const yaw = downhillYaw(sky.gradient(at.x, at.z), player.heading);
-    const g = new GliderSession(scene, look.paper, { x: at.x, y: groundY(at.x, at.z) + 1.4, z: at.z, yaw }, rideSeed++, groundY);
+    const yaw = air ? air.yaw : downhillYaw(sky.gradient(at.x, at.z), player.heading);
+    const g = new GliderSession(scene, look.paper, { x: at.x, y: groundY(at.x, at.z) + (air ? air.agl : 1.4), z: at.z, yaw }, THERMAL_SEED, groundY);
     player.setDriving(g.rig.seatFrame, ZERO, 'car');
     player.teleport(at.x, groundY(at.x, at.z) + CAPSULE_LIFT_M, at.z);
     startFlight(g, yaw, FLIGHT_VIEW.glider);
@@ -589,6 +594,8 @@ async function main(): Promise<void> {
     debug.mode = modeOf({ driving: car !== null, sailing: sailing !== null, flying: flight !== null });
     const fp = flight?.pose;
     debug.altitude = fp ? Math.round(fp.y - groundY(fp.x, fp.z)) : 0;
+    const riderMs = sailing ? sailing.sim.speed : fp ? fp.speed : undefined;
+    if (riderMs !== undefined) { debug.speed = riderMs; debug.speedKmh = msToKmh(riderMs); }
     bar.setMode(debug.mode as 'walk');
     bar.update(frameDt);
     if (input.drivePickerPressed && !busy) { bar.toggle('drive', 'key'); input.releasePointer(); }
@@ -733,6 +740,11 @@ async function main(): Promise<void> {
     /** Start a mode (the picker's own action): `await __papercraft.ride({ kind: 'sail', boat: 'dunga', launch: 'pashupati' })`. */
     ride: (a: Action) => doAction(a),
     /** The pigeon, perched on the nearest temple tier to a point (a review frame). */
+    gliderAt: async (x: number, z: number, agl: number, yaw: number) => { busy = true; try { await startGlider('', { x, z, agl, yaw }); } finally { busy = false; travel = null; } },
+    /** The nearest seeded thermal to a point: its centre, radius and cloud base (a review frame flies into it). */
+    thermalNear: (x: number, z: number) => seededThermals(THERMAL_SEED, { x, z }, 1500).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0],
+    groundAt: (x: number, z: number) => groundY(x, z),
+    flightNow: () => flight && { kind: flight.kind, ...flight.pose, clouds: flight.kind === 'glider' ? flight.cloudCount : 0 },
     pigeonAt: async (x: number, z: number) => { await toLaunch({ x, z }); travel = null; startPigeon({ x, z }); },
     mode: () => ({ mode: debug.mode, water: water.tileCount, perches: perches.count, pigeons: pigeons?.count ?? 0 }),
   };

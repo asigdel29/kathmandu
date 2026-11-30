@@ -58,7 +58,7 @@ const keel = (): Piece => piece((g: Ctx, ink) => {
 const headSide = (): Piece => piece((g: Ctx, ink) => {
   g.fillStyle = ink(PALETTE.plaster); D.poly(g, [[0.12, 0.13], [0.2, 0.1], [0.12, 0.06]]);
   g.fillStyle = ink(FEATHER); D.ell(g, 0, 0.14, 0.14, 0.14);
-  g.fillStyle = ink(PALETTE.moss); D.ell(g, -0.03, 0.05, 0.1, 0.07);
+  g.fillStyle = ink(PALETTE.moss); D.ell(g, -0.03, 0.075, 0.1, 0.06);
   g.fillStyle = ink(PALETTE.marigold, 'print'); D.ell(g, 0.05, 0.17, 0.045, 0.045);
   g.fillStyle = ink(PALETTE.ink, 'print'); D.ell(g, 0.055, 0.17, 0.02, 0.02);
 }, 0.44, 0.28, 'pigeon head');

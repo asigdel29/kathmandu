@@ -11,6 +11,9 @@ import { seededThermals, type Thermal } from './thermals.ts';
 
 export interface FlightAxes { throttle: number; steer: number; handbrake: boolean }
 
+/** The puff floats this far under the cloud base: the lens looks down, so the glider climbs up past the top of its cloud and sees it below. */
+export const CLOUD_BELOW_BASE_M = 60;
+
 export type FlightKind = 'pigeon' | 'glider';
 
 export interface FlightPose {
@@ -92,7 +95,7 @@ export class GliderSession {
       keep.add(k);
       if (!this.clouds.has(k)) {
         const c = createCloudPuff(this.paper, Math.round(t.x * 7 + t.z), t.radius * 0.55);
-        c.group.position.set(t.x, this.groundAt(t.x, t.z) + t.base - 20, t.z);
+        c.group.position.set(t.x, this.groundAt(t.x, t.z) + t.base - CLOUD_BELOW_BASE_M, t.z);
         this.cloudHost.add(c.group);
         this.clouds.set(k, c);
       }

@@ -11,7 +11,7 @@ import type { WaterField } from './waterField.ts';
 export interface SailAxes { throttle: number; steer: number }
 
 /** The camera a boat wants: it follows like a car, a little closer. */
-export const SAIL_VIEW = { dist: 24, pitch: 46 } as const;
+export const SAIL_VIEW = { dist: 15, pitch: 46 } as const;
 
 export class SailSession {
   readonly sim: BoatSim;

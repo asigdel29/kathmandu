@@ -57,7 +57,7 @@ describe('seeded thermals', () => {
       expect(Math.floor(t.x / 480)).toBe(i); expect(Math.floor(t.z / 480)).toBe(j);
       expect(t.radius).toBeGreaterThanOrEqual(45); expect(t.radius).toBeLessThanOrEqual(90);
       expect(t.strength).toBeGreaterThanOrEqual(1.6); expect(t.strength).toBeLessThanOrEqual(3.4);
-      expect(t.base).toBeGreaterThanOrEqual(320); expect(t.base).toBeLessThanOrEqual(540);
+      expect(t.base).toBeGreaterThanOrEqual(120); expect(t.base).toBeLessThanOrEqual(210);
     }
     const near = seededThermals(3, { x: 0, z: 0 }, 1000), far = seededThermals(3, { x: 600, z: 0 }, 1000);
     for (const t of near) if (Math.hypot(t.x - 600, t.z) <= 1000) expect(far).toContainEqual(t);

@@ -19,8 +19,8 @@ const rect = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0]
 export interface BoatLivery { hull: string; band: string; accent: string; inside: string; blade: string }
 export const LIVERIES: Record<BoatKind, readonly [BoatLivery, BoatLivery]> = {
   dunga: [
-    { hull: PALETTE.brick, band: PALETTE.plaster, accent: PALETTE.flagBlue, inside: PALETTE.kraft, blade: PALETTE.marigold },
-    { hull: PALETTE.moss, band: PALETTE.marigold, accent: PALETTE.plaster, inside: PALETTE.kraft, blade: PALETTE.brick },
+    { hull: PALETTE.plaster, band: PALETTE.marigold, accent: PALETTE.flagBlue, inside: PALETTE.kraft, blade: PALETTE.marigold },
+    { hull: PALETTE.flagBlue, band: PALETTE.plaster, accent: PALETTE.marigold, inside: PALETTE.kraft, blade: PALETTE.plaster },
   ],
   pedal: [
     { hull: PALETTE.plaster, band: PALETTE.flagBlue, accent: PALETTE.marigold, inside: PALETTE.kraft, blade: PALETTE.brick },
@@ -72,7 +72,7 @@ function hullPaint(k: BoatKind, v: BoatLivery, wall: number): Paint {
 function boardsPaint(v: BoatLivery): Paint {
   return (P: Print) => {
     const b = P.box, w = b.x1 - b.x0;
-    P.fill(PALETTE.timber);
+    P.fill(PALETTE.kraft);
     P.layer((g) => { const n = Math.max(3, Math.round(w / 0.14)); for (let i = 0; i < n; i += 2) g.fillRect(b.x0 + 0.02 + i * (w - 0.04) / n, b.y0 + 0.02, (w - 0.04) / n - 0.015, b.y1 - b.y0 - 0.04); }, v.inside, { depth: 0.4 });
     P.felt(0.2);
   };
@@ -168,33 +168,53 @@ function build(kind: BoatKind, variant: 0 | 1, paper: PaperTextures): THREE.Grou
   const ring = hullRing(kind);
   const hull = prismFold(ring, {
     h: HULL_H, roof: 'none', roofH: 0, paper, thickness: THICK, edgeWidth: EDGE,
-    paints: { wall: ring.map((_, i) => hullPaint(kind, v, i)) }, print: { pxPerUnit: PX }, center: true, seed: 61 + variant * 5,
+    paints: { wall: ring.map((_, i) => hullPaint(kind, v, i)) }, print: { pxPerUnit: PX }, back: 'mirror', center: true, seed: 61 + variant * 5,
   }) as THREE.Group;
   // centred on the mean of the plan's corners, then turned half a turn about it: the plan is back where it was drawn
   const mean = [ring.reduce((t, p) => t + p[0], 0) / ring.length, ring.reduce((t, p) => t + p[1], 0) / ring.length] as const;
   hull.rotation.y = Math.PI; hull.position.set(mean[0], 0.08, mean[1]); hull.name = 'hull'; hullG.add(hull);
   const { length: L, width: W } = BOATS[kind];
-  const xs = ring.map((p) => p[0]), inner = Math.min(...xs.map(Math.abs).filter((x) => x > 0.2)) - 0.1;
-  const floorW = Math.min(inner, W / 2 - 0.12) - 0.04;
-  // the floor runs forward only as far as the hull is still wider than it
-  let zFront = 0;
-  for (let z = 0; z < L / 2; z += 0.05) if (halfWidthAt(ring, z) >= floorW + 0.07) zFront = z;
-  const floor = lying(rect(-floorW, -L / 2 + 0.3, floorW, Math.min(zFront, L / 2 - 0.5)), FLOOR_Y + 0.08, paper, boardsPaint(v), 71); floor.name = 'floor'; hullG.add(floor);
+  // the floor is the hull's plan drawn in a hand's width, so the boards fill the boat; benches span the hull where they sit
+  const kx = (W / 2 - 0.1) / (W / 2), kz = (L / 2 - 0.22) / (L / 2);
+  const floor = lying(ring.map((p): Pt => [p[0] * kx, p[1] * kz]), FLOOR_Y + 0.08, paper, boardsPaint(v), 71); floor.name = 'floor'; hullG.add(floor);
+  // the painted gunwale: a ring card laid on the wall tops, so the hull's colour shows from above as a bold outline
+  const scaleRing = (kx: number, kz: number): Pt[] => ring.map((p): Pt => [p[0] * kx, p[1] * kz]);
+  const gunPaint: Paint = (P: Print) => {
+    const b = P.box, w = b.x1 - b.x0;
+    P.fill(v.band);
+    P.layer((g) => { for (let x = b.x0 + 0.05; x < b.x1 - 0.05; x += 0.22) g.fillRect(x, b.y0, 0.07, b.y1 - b.y0); }, v.accent, { depth: 0.3 });
+    P.felt(0.2);
+    void w;
+  };
+  // one mitred strip per hull edge (a ring card would count as a filled sheet to the clip check, and the pilot's legs lie inside it)
+  const gunOut = scaleRing((W / 2 + 0.05) / (W / 2), (L / 2 + 0.05) / (L / 2)), gunIn = scaleRing((W / 2 - 0.09) / (W / 2), (L / 2 - 0.12) / (L / 2));
+  const gunwale = new THREE.Group(); gunwale.name = 'gunwale';
+  ring.forEach((_, i) => {
+    const j = (i + 1) % ring.length;
+    // each strip stops a hair short of its neighbours (a seam, not an overlap)
+    const trim = (p: Pt, q: Pt, t: number): Pt => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [p[0] + ((q[0] - p[0]) / d) * t, p[1] + ((q[1] - p[1]) / d) * t]; };
+    const o0 = trim(gunOut[i]!, gunOut[j]!, 0.03), o1 = trim(gunOut[j]!, gunOut[i]!, 0.03), n0 = trim(gunIn[i]!, gunIn[j]!, 0.03), n1 = trim(gunIn[j]!, gunIn[i]!, 0.03);
+    const strip = makeCard([o0, o1, n1, n0], { paint: gunPaint, paper, thickness: THICK, edgeWidth: EDGE, pxPerUnit: PX, back: 'mirror', contact: { amount: 0, height: 0 }, seed: 66 + i });
+    strip.rotation.x = Math.PI / 2; strip.name = `gunwale ${i}`;
+    gunwale.add(strip);
+  });
+  gunwale.position.y = 0.08 + HULL_H + 0.03; hullG.add(gunwale);
+  const span = (z0: number, z1: number) => Math.min(halfWidthAt(ring, z0), halfWidthAt(ring, z1)) - 0.1;
   if (kind === 'dunga') {
-    hullG.add(Object.assign(lying(rect(-floorW + 0.02, -0.5, floorW - 0.02, -0.12), THWART_Y + 0.08, paper, thwartPaint(v), 72), { name: 'thwart' }));
-    hullG.add(Object.assign(lying(rect(-floorW + 0.02, 0.7, floorW - 0.02, 1.0), THWART_Y + 0.08, paper, thwartPaint(v), 73), { name: 'bow bench' }));
+    hullG.add(Object.assign(lying(rect(-span(-0.5, -0.12), -0.5, span(-0.5, -0.12), -0.12), THWART_Y + 0.08, paper, thwartPaint(v), 72), { name: 'thwart' }));
+    hullG.add(Object.assign(lying(rect(-span(0.7, 1.0), 0.7, span(0.7, 1.0), 1.0), THWART_Y + 0.08, paper, thwartPaint(v), 73), { name: 'bow bench' }));
     for (const side of [1, -1] as const) {
       const pivot = new THREE.Group(); pivot.name = `oar ${side > 0 ? 'left' : 'right'} hinge`;
-      pivot.position.set(side * (W / 2 + 0.0), 0.08 + HULL_H + 0.05, -0.28);
+      pivot.position.set(side * (W / 2 + 0.0), 0.08 + HULL_H + 0.16, -0.28);
       const [pts, paint] = oarPiece(side, v, `oar ${side > 0 ? 'left' : 'right'}`);
       const m = makeCard(pts, { paint, paper, thickness: 0.05, edgeWidth: 0.03, pxPerUnit: 110, seed: 80 + (side > 0 ? 0 : 1), back: 'mirror', folds: [], contact: { amount: 0, height: 0 } });
       m.rotation.x = Math.PI / 2; m.position.set(side * 0.9, 0.0, -0.16); m.name = `oar ${side > 0 ? 'left' : 'right'}`;
       pivot.add(m); hullG.add(pivot);
     }
   } else {
-    hullG.add(Object.assign(lying(rect(-floorW + 0.02, -0.55, floorW - 0.02, -0.15), THWART_Y + 0.08, paper, thwartPaint(v), 72), { name: 'seat bench' }));
+    hullG.add(Object.assign(lying(rect(-span(-0.55, -0.15), -0.55, span(-0.55, -0.15), -0.15), THWART_Y + 0.08, paper, thwartPaint(v), 72), { name: 'seat bench' }));
     // the bow deck carries the swan: the round back of it first, the profile in front, never crossing
-    hullG.add(Object.assign(lying(rect(-floorW, 0.55, floorW, L / 2 - 0.15), 0.08 + HULL_H + 0.06, paper, thwartPaint(v), 74), { name: 'bow deck' }));
+    hullG.add(Object.assign(lying(rect(-span(0.55, L / 2 - 0.15), 0.55, span(0.55, L / 2 - 0.15), L / 2 - 0.15), 0.08 + HULL_H + 0.06, paper, thwartPaint(v), 74), { name: 'bow deck' }));
     const [sp, sPaint] = swanFront();
     const back = standing(sp, 0.7, paper, sPaint, 75); back.position.y = 0.08 + HULL_H + 0.1; back.name = 'swan back'; hullG.add(back);
     const [pp, pPaint] = swanPiece(v);
@@ -206,7 +226,7 @@ function build(kind: BoatKind, variant: 0 | 1, paper: PaperTextures): THREE.Grou
       const frame = piece((g: Ctx, ink) => { g.fillStyle = ink(v.accent); D.rect(g, -0.55, 0, 0.12, 1.5); D.rect(g, 0.43, 0, 0.12, 1.5); D.rect(g, -0.55, 1.4, 1.1, 0.1); }, 1.1, 1.5, 'hood frame', 90);
       const g = new THREE.Group();
       const m = makeCard(frame[0], { paint: frame[1], paper, thickness: THICK, edgeWidth: EDGE, pxPerUnit: 90, back: 'mirror', contact: { amount: 0, height: 0 }, seed: 78 + (sx > 0 ? 0 : 1) });
-      m.rotation.y = -Math.PI / 2; m.position.set(0, 0, -0.45); g.add(m); g.position.set(sx * (W / 2 - 0.08), 0.08 + HULL_H + 0.02, 0); g.name = `hood frame ${sx > 0 ? 'left' : 'right'}`;
+      m.rotation.y = -Math.PI / 2; m.position.set(0, 0, -0.45); g.add(m); g.position.set(sx * (W / 2 - 0.08), 0.08 + HULL_H + 0.07, 0); g.name = `hood frame ${sx > 0 ? 'left' : 'right'}`;
       hullG.add(g);
     }
     for (const sx of [1, -1] as const) {

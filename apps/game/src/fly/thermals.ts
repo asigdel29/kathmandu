@@ -1,6 +1,6 @@
 /**
  * Lift for the paraglider: seeded thermals (a bell of rising air with a ring of sink round it, topped by a puff of
- * paper cloud at its cloud base) and ridge lift (wind pushed up a slope, strongest on slopes that face the sun). Pure
+ * paper cloud at its cloud base, 120-210 m over the ground: a diorama sky, low enough to sit in the frame) and ridge lift (wind pushed up a slope, strongest on slopes that face the sun). Pure
  * maths over plain numbers: the same seed always gives the same thermals, and the lift is a function of position,
  * height above ground, wind and sun only.
  */
@@ -63,7 +63,7 @@ export function thermalInCell(seed: number, i: number, j: number, cell = 480, ch
   const r = (k: number) => hash2(seed + k * 101, i, j);
   return {
     x: (i + 0.15 + 0.7 * r(1)) * cell, z: (j + 0.15 + 0.7 * r(2)) * cell,
-    radius: 45 + 45 * r(3), strength: 1.6 + 1.8 * r(4), base: 320 + 220 * r(5),
+    radius: 45 + 45 * r(3), strength: 1.6 + 1.8 * r(4), base: 120 + 90 * r(5),
   };
 }
 
