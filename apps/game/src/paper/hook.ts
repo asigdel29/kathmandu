@@ -42,7 +42,7 @@ export function countCards(scene: THREE.Scene, camera: THREE.Camera, isGround: (
   const inFrame = () => { _v.project(camera); return Math.abs(_v.x) < 1 && Math.abs(_v.y) < 1 && _v.z < 1; };
   scene.traverseVisible((o) => {
     const mesh = o as THREE.InstancedMesh;
-    if (!mesh.isMesh || isGround(o)) return;
+    if (!mesh.isMesh || isGround(o) || mesh.userData.noCount) return;
     if (mesh.isInstancedMesh) {
       for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, _m); _v.setFromMatrixPosition(_m).applyMatrix4(mesh.matrixWorld); if (_m.elements[0] !== 0 && inFrame()) n++; }
       return;
