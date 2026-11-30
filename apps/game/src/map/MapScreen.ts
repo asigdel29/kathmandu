@@ -68,6 +68,8 @@ export class MapScreen {
   private under?: { canvas: HTMLCanvasElement; tone: Tone; print: Path2D; w: number; h: number };
 
   private pop?: Card;
+  /** The map point the "Drive here" card was opened for (the waypoint itself is cleared when it is reached). */
+  private popAt?: XZ;
 
   /**
    * `onDriveHere` is called with the map point when "Drive here" is pressed in the little card that opens beside a waypoint
@@ -85,7 +87,7 @@ export class MapScreen {
     this.el.append(this.canvas, help);
     if (onDriveHere) {
       const go = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Drive here' }));
-      go.addEventListener('click', () => { const w = this.waypoint; if (w) { this.hidePop(); this.close(); this.onDriveHere?.(w); } });
+      go.addEventListener('click', () => { const w = this.popAt; if (w) { this.hidePop(); this.close(); this.onDriveHere?.(w); } });
       const hinge = h('div', { class: 'tag' }, go);
       this.pop = new Card(h('div', { class: 'map-pop' }, hinge), hinge, 'top');
       this.el.append(this.pop.outer);
@@ -149,6 +151,7 @@ export class MapScreen {
     const w = mapToWorld(this.view, px, py);
     this.waypoint = w;
     this.onWaypoint(w);
+    this.popAt = w;
     this.showPop(clientX, clientY);
   }
 

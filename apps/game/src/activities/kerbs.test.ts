@@ -34,6 +34,23 @@ describe('kerb spots', () => {
     }
   });
 
+  it('prefers streets a taxi can drive down: an alley is only used when nothing wider is in reach', () => {
+    const wideT: TileId = 'x14_y17';
+    const a = node(100, 400), b = node(700, 400), c = node(100, 440), d = node(700, 440);
+    const nav: Nav = { nodes: [a, b, c, d], edges: [
+      { from: a.id, to: b.id, lanes: 2, oneway: false, speed: 30, cls: 'primary', width: 8 },
+      { from: c.id, to: d.id, lanes: 1, oneway: false, speed: 10, cls: 'residential', width: 3 },
+    ] };
+    const g = new NavGraph(); g.addTile(wideT, nav);
+    const r = rng(5);
+    for (let i = 0; i < 30; i++) {
+      const k = pickKerb(g, near, i, { radius: 300, minDist: 25, minSep: 0, r, avoid: [] })!;
+      expect(Math.abs(k.z - (O.z + 400))).toBeCloseTo(8 / 2 + 0.8, 5); // beside the 8 m road, never the 3 m alley
+    }
+    const alleyOnly = new NavGraph(); alleyOnly.addTile(wideT, { nodes: [c, d], edges: [{ from: c.id, to: d.id, lanes: 1, oneway: false, speed: 10, cls: 'residential', width: 3 }] });
+    expect(pickKerb(alleyOnly, near, 0, { radius: 300, minDist: 25, minSep: 0, r, avoid: [] })).toBeDefined();
+  });
+
   it('never picks a footway, keeps its distance from others and gives up when nothing fits', () => {
     const r = rng(9);
     const g = graph();

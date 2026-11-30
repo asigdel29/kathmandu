@@ -315,7 +315,14 @@ async function main(): Promise<void> {
         const spot = nearestRoadSpot(graph, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
         // Already in this vehicle and no new start: carry on from where the car stands.
         if (driving && driving.type === type && !at) return { x: driving.group.position.x, z: driving.group.position.z };
-        if (driving) exit(driving);
+        if (driving) {
+          // The vehicle being left is put away, not parked where the new one starts (they would overlap).
+          const old = driving;
+          exit(old);
+          old.dispose();
+          vehicles.splice(vehicles.indexOf(old), 1);
+          if (old === startCar) startCar = null;
+        }
         const v = new Vehicle(scene, physics, type, tunings.vehicles[type], new THREE.Vector3(spot.x, groundY(spot.x, spot.z), spot.z), spot.yaw, look.paper);
         vehicles.push(v);
         v.controls({ throttle: 0, steer: 0, handbrake: false }, STEP);
