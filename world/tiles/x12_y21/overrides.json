@@ -1,0 +1,17 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1297342698": { "remove": true },
+    "a1806210136": { "remove": true },
+    "a2844820244": { "remove": true },
+    "a686588152": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Satyashwari Shiva Mandir" },
+    "a1807258220": { "style": "institutional", "levels": 2, "roof": "pitched", "name": "AMI Nepal Church" },
+    "a413981592": { "style": "institutional", "levels": 3, "roof": "pitched", "name": "Sitala Higher Secondary School" },
+    "a686595346": { "style": "institutional", "levels": 3 },
+    "a413941492": { "style": "institutional", "levels": 2 },
+    "a438454398": { "style": "institutional", "levels": 1, "roof": "pitched" },
+    "a686512692": { "style": "rcc_plaster_white", "levels": 3, "name": "Eco Home Hotel" },
+    "a2513787726": { "style": "tin_shed", "levels": 1, "name": "Chicken farm" }
+  },
+  "roads": {}
+}

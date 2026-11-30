@@ -1,0 +1,157 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "notes": "Dense RCC hillside suburb west of the Ring Road: tile default raised to four storeys; the Nepalese Army medical campus, the Army rehabilitation centre, schools, the kindergarten, clinics and the community hall are restyled institutional with their tagged levels; one footprint drawn across the loop road in the south-east corner is removed.",
+  "buildings": {
+    "a1293994042": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a1293994044": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a1293994046": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a1788383468": {
+      "levels": 2,
+      "roof": "flat",
+      "name": "Burger house"
+    },
+    "a412701976": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Community Hall"
+    },
+    "a413720234": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "NAIHS Administration Block"
+    },
+    "a413720238": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat",
+      "name": "NAIHS Academic Block"
+    },
+    "a413720240": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat",
+      "name": "NAIHS Hostel Block"
+    },
+    "a413728196": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a413728210": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a413728254": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a413729960": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "pitched"
+    },
+    "a413782960": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Nepalese Army Rehabilitation Centre"
+    },
+    "a413782988": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a413782994": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a413782998": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a414187558": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a414854122": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat",
+      "name": "Rosemary Montessori School"
+    },
+    "a414856634": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a414930730": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a416006966": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Ram Furniture Uddhyog"
+    },
+    "a416016406": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a416016428": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a438455016": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "pitched"
+    },
+    "a438455018": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a438455020": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a438456348": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a5562825": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a687005452": {
+      "remove": true
+    }
+  }
+}
