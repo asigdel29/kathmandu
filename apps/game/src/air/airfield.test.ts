@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { densify, lettersGeometry, polygonGeometry, quadsGeometry, ribbonGeometry, runwayMarkings, type Pt } from './airGeometry.ts';
-import { airfieldCentre, foldFootprint, pointInRing, ringArea, runwayEnds, simplifyRing, SNAP_RANGE_M, snapToAirfield, TIA } from './tia.ts';
+import { airfieldCentre, foldFootprint, inAerodrome, pointInRing, ringArea, runwayEnds, simplifyRing, SNAP_RANGE_M, snapToAirfield, TIA } from './tia.ts';
 
 const flat = () => 2;
 const sloped = (x: number) => x * 0.01;
@@ -107,6 +107,11 @@ describe('Tribhuvan International data', () => {
     // the snapped point is on the line: moving it again changes nothing
     const again = snapToAirfield(s.x, s.z, s.headingDeg)!;
     expect(Math.hypot(again.x - s.x, again.z - s.z)).toBeLessThan(0.01);
+  });
+  it('inAerodrome is true on the runway middle and false in the old city', () => {
+    const e = runwayEnds();
+    expect(inAerodrome((e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2)).toBe(true);
+    expect(inAerodrome(-4000, 4000)).toBe(false);
   });
   it('leaves an aircraft far from every strip where it is', () => {
     expect(snapToAirfield(-4000, 4000, 0)).toBeNull();

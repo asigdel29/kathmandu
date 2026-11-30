@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { BASE_ELEVATION_M } from '@ktm/geo';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import type { PaperMaterials } from '../paper/materials.ts';
-import { Airfield, AERODROME_ELEVATION_M } from './airfield.ts';
+import { Airfield, AERODROME_ELEVATION_M, sheetLift } from './airfield.ts';
 import { airlinePrefix } from './classify.ts';
 import { LiveFlights, type LiveAircraft, type RouteInfo } from './LiveFlights.ts';
 import { AIR_SCALE, Plane } from './paperPlane.ts';
@@ -48,14 +48,14 @@ interface FixtureFile extends FlightsResponse { routes?: Record<string, RouteInf
 
 interface Live { plane: Plane; hex: string; lastSeen: number; leaving: boolean }
 
-export interface AirDebug { enabled: boolean; aircraft: number; planes: number; tags: number; healthDown: boolean; fixture: boolean; callsigns: string[]; terminals: number; airfield: boolean; mode: string }
+export interface AirDebug { enabled: boolean; aircraft: number; planes: number; tags: number; healthDown: boolean; fixture: boolean; callsigns: string[]; /** Where each aircraft is now (world metres; y is the height above the valley floor datum). */ positions: { callsign: string; x: number; y: number; z: number; phase: string }[]; terminals: number; airfield: boolean; mode: string }
 
 const _v = new THREE.Vector3();
 
 export class AirTraffic {
   readonly flights: LiveFlights;
   readonly airfield: Airfield;
-  readonly debug: AirDebug = { enabled: false, aircraft: 0, planes: 0, tags: 0, healthDown: false, fixture: false, callsigns: [], terminals: 0, airfield: false, mode: 'stopped' };
+  readonly debug: AirDebug = { enabled: false, aircraft: 0, planes: 0, tags: 0, healthDown: false, fixture: false, callsigns: [], positions: [], terminals: 0, airfield: false, mode: 'stopped' };
   private readonly planes = new Map<string, Live>();
   private readonly tags: TagLayer;
   private readonly health: HealthTag;
@@ -150,6 +150,7 @@ export class AirTraffic {
     const hs = this.flights.health(now);
     this.debug.aircraft = list.length; this.debug.mode = hs.mode;
     this.debug.callsigns = list.map((a) => a.callsign || a.hex);
+    this.debug.positions = list.map((a) => ({ callsign: a.callsign || a.hex, x: Math.round(a.x), y: Math.round(a.altM - BASE_ELEVATION_M), z: Math.round(a.z), phase: a.phase }));
     this.debug.healthDown = !this.debug.fixture && !hs.ok;
     this.health.set(this.debug.healthDown);
 
@@ -160,7 +161,7 @@ export class AirTraffic {
     const hidden = camera.position.y + BASE_ELEVATION_M > TAG_HIDE_ABOVE_M;
     for (const a of list) {
       const gy = (this.host.heightAt(a.x, a.z) ?? AERODROME_ELEVATION_M) - BASE_ELEVATION_M;
-      const y = a.onGround ? gy + 0.4 : Math.max(gy + 3, a.altM - BASE_ELEVATION_M - 2);
+      const y = a.onGround ? gy + Math.max(0.4, sheetLift(a.x, a.z) - 0.14) : Math.max(gy + 3, a.altM - BASE_ELEVATION_M - 2);
       const d = Math.hypot(a.x - focus.x, a.z - focus.z, y - focus.y);
       if (d > RENDER_RANGE_M && !this.planes.has(a.hex)) continue;
       seen.add(a.hex);

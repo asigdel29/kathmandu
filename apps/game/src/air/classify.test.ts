@@ -46,6 +46,7 @@ describe('flightPhase (reference: KTM 27.6966, 85.3591)', () => {
     ['receding, high and level', { lat: 27.78, lon: 85.39, alt_baro: 15000, track: 25, baro_rate: 0 }, 'passing'],
     ['approaching from far away', { lat: 26.2, lon: 84.9, alt_baro: 20000, track: 22, baro_rate: -500 }, 'passing'],
     ['crossing abeam', { lat: 27.7, lon: 85.6, alt_baro: 8000, track: 180, baro_rate: 0 }, 'passing'],
+    ['just lifted off, climbing hard 2 km from the field', { lat: 27.68, lon: 85.352, alt_baro: 4900, track: 22, baro_rate: 1900 }, 'departing'],
   ];
   it.each(cases)('%s -> %s', (_name, ac, want) => { expect(flightPhase(ac)).toBe(want); });
 });

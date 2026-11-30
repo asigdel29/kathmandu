@@ -126,3 +126,15 @@ export function snapToAirfield(x: number, z: number, headingDeg: number, d: TiaD
   if (diff(hd, headingDeg) > 90) hd = (hd + 180) % 360;
   return { x: best.q[0], z: best.q[1], headingDeg: diff(hd, headingDeg) <= 60 ? hd : headingDeg };
 }
+
+const FENCE_BOX = (() => {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const p of TIA.aerodrome) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+  return { x0, z0, x1, z1 };
+})();
+
+/** Inside the aerodrome fence (world metres). The valley page prints no contour hills there: an airfield is flat ground. */
+export function inAerodrome(x: number, z: number): boolean {
+  if (x < FENCE_BOX.x0 || x > FENCE_BOX.x1 || z < FENCE_BOX.z0 || z > FENCE_BOX.z1) return false;
+  return pointInRing([x, z], TIA.aerodrome);
+}

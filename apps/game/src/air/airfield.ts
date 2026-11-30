@@ -19,7 +19,7 @@ import { PALETTE } from '../paper/palette.ts';
 import type { Paint, Print } from '../paper/kit.ts';
 import { lettersGeometry, outlineGeometry, polygonGeometry, quadsGeometry, ribbonGeometry, runwayMarkings, type HeightFn } from './airGeometry.ts';
 import { markPaper } from './paperPlane.ts';
-import { airfieldCentre, foldFootprint, runwayEnds, TIA, type TiaData } from './tia.ts';
+import { airfieldCentre, foldFootprint, pointInRing, runwayEnds, TIA, type TiaData } from './tia.ts';
 
 type Pt = [number, number];
 const prismFold = (kit3d as unknown as { prismFold(fp: Pt[], opts: Record<string, unknown>): THREE.Group }).prismFold;
@@ -39,9 +39,24 @@ const COLORS = {
   edge: PALETTE.cutEdge,
 };
 /** Lift of each sheet above the terrain, metres (a card's thickness apart): turf, apron, taxiway, runway, markings. */
-const LIFT = { turf: 0.12, apron: 0.3, taxiway: 0.42, runway: 0.54, edge: 0.62, mark: 0.7 };
+const LIFT = { turf: 0.5, apron: 0.7, taxiway: 0.9, runway: 1.1, edge: 1.2, mark: 1.3 };
 
 const rectPts = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+
+const segDist = (p: Pt, a: Pt, b: Pt): number => {
+  const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz);
+};
+
+/** How far above the terrain the printed sheet under (x, z) lies: the runway, a taxiway, an apron, or the turf. */
+export function sheetLift(x: number, z: number, d: TiaData = TIA): number {
+  const p: Pt = [x, z], rl = d.runway.line;
+  for (let i = 0; i + 1 < rl.length; i++) if (segDist(p, rl[i]!, rl[i + 1]!) <= d.runway.width / 2) return LIFT.runway;
+  for (const t of d.taxiways) for (let i = 0; i + 1 < t.line.length; i++) if (segDist(p, t.line[i]!, t.line[i + 1]!) <= t.width / 2) return LIFT.taxiway;
+  if (d.aprons.some((a) => pointInRing(p, a.ring))) return LIFT.apron;
+  return pointInRing(p, d.aerodrome) ? LIFT.turf : 0;
+}
 
 /** Concrete with panel joints: the page's grain plus a faint grid of seams every 14 m, turned to the runway's heading. */
 function apronMaterial(paper: PaperTextures, headingRad: number): THREE.MeshLambertMaterial {
@@ -126,11 +141,14 @@ export class Airfield {
     scene.add(this.group);
     const { headingDeg } = runwayEnds(data);
     this.apron = apronMaterial(paper, (headingDeg * Math.PI) / 180);
-    const decal = (m: THREE.Material) => { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; return m; };
-    const ground = (color: string, key: string) => { const m = groundPaper(paper, { color, key }); return decal(m); };
+    // Every sheet is drawn over the page and over the sheets under it by a depth offset per layer (the terrain's own
+    // triangles never match the sheets' by more than a card's thickness, and without an offset the lower sheets
+    // would poke through in patches).
+    const decal = (m: THREE.Material, level: number) => { m.polygonOffset = true; m.polygonOffsetFactor = -level; m.polygonOffsetUnits = -level; return m; };
+    const ground = (color: string, key: string, level: number) => decal(groundPaper(paper, { color, key }), level);
     this.mats = {
-      turf: ground(COLORS.turf, 'air-turf'), apron: decal(this.apron), taxiway: ground(COLORS.taxiway, 'air-taxi'), runway: ground(COLORS.runway, 'air-runway'),
-      line: decal(materials.matte(COLORS.line, { decal: true })), centreline: decal(materials.matte(COLORS.centreline, { decal: true })), edge: decal(materials.matte(COLORS.edge, { decal: true })),
+      turf: ground(COLORS.turf, 'air-turf', 2), apron: decal(this.apron, 4), taxiway: ground(COLORS.taxiway, 'air-taxi', 6), runway: ground(COLORS.runway, 'air-runway', 8),
+      line: decal(materials.matte(COLORS.line, { decal: true }), 12), centreline: decal(materials.matte(COLORS.centreline, { decal: true }), 12), edge: decal(materials.matte(COLORS.edge, { decal: true }), 10),
     };
   }
 
@@ -189,7 +207,7 @@ export class Airfield {
     this.numerals.forEach((t) => t.dispose()); this.numerals = [];
     for (const [end, label, sign] of [[a, '20', 1], [b, '02', -1]] as const) {
       const tex = numeralsTexture(); drawNumerals(tex, label); this.numerals.push(tex);
-      const m = paperMaterial({ color: '#ffffff', map: tex, alphaTest: 0.5 }); m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -3; m.userData.paper = true;
+      const m = paperMaterial({ color: '#ffffff', map: tex, alphaTest: 0.5 }); m.polygonOffset = true; m.polygonOffsetFactor = -14; m.polygonOffsetUnits = -14; m.userData.paper = true;
       const u = 60;
       const g = lettersGeometry(end[0] + (tx / tl) * sign * u, end[1] + (tz / tl) * sign * u, (tx / tl) * sign, (tz / tl) * sign, 18, 18, h, LIFT.mark);
       const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = 8; this.sheets.add(mesh);

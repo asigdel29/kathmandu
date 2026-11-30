@@ -65,6 +65,7 @@ export const angleDiff = (a: number, b: number): number => { const d = Math.abs(
  *   delta = angle between the track and the bearing to the airport
  *   delta <= 50 (heading toward it), within 80 km, below 25,000 ft, not climbing (<= 300 ft/min) -> arriving
  *   delta >= 130 (heading away), within 80 km, climbing (>= 300 ft/min) or below 9,000 ft -> departing
+ *   within 5 km and climbing (>= 500 ft/min), whatever the heading                    -> departing
  *   anything else (crossing the circle, a long way out, high and level)               -> passing
  */
 export function flightPhase(ac: { lat: number; lon: number; alt_baro: number | 'ground'; track?: number; baro_rate?: number }, ref: { lat: number; lon: number } = KTM): Phase {
@@ -74,6 +75,7 @@ export function flightPhase(ac: { lat: number; lon: number; alt_baro: number | '
   const delta = angleDiff(ac.track, bearing);
   const rate = ac.baro_rate ?? 0;
   if (km <= 80 && delta <= 50 && rate <= 300 && ac.alt_baro <= 25000) return 'arriving';
+  if (km <= 5 && rate >= 500) return 'departing'; // lifted off and climbing right at the field, whichever way it is turning
   if (km <= 80 && delta >= 130 && (rate >= 300 || ac.alt_baro <= 9000)) return 'departing';
   return 'passing';
 }
