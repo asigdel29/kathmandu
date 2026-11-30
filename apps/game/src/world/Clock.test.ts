@@ -65,3 +65,52 @@ it('setTime jumps to a wrapped hour, frozen or not', () => {
   expect(c.time).toBe(2.5);
   expect(c.advance(600)).toBe(2.5);
 });
+
+const NOON_KTM = Date.parse('2026-12-21T06:15:00Z'); // 12:00 in Kathmandu
+
+it('a live clock starts at Kathmandu real time and runs at real speed', () => {
+  const c = Clock.live(NOON_KTM);
+  expect(c.mode).toBe('live');
+  expect(c.time).toBeCloseTo(12, 9);
+  expect(c.date).toEqual({ year: 2026, month: 12, day: 21 });
+  c.advance(3600);
+  expect(c.time).toBeCloseTo(13, 9);
+});
+
+it('syncLive follows the real instant, play mode and frozen clocks ignore it', () => {
+  const c = Clock.live(NOON_KTM);
+  c.syncLive(NOON_KTM + 90 * 60_000);
+  expect(c.time).toBeCloseTo(13.5, 9);
+  c.playDay();
+  expect(c.mode).toBe('play');
+  c.syncLive(NOON_KTM);
+  expect(c.time).toBeCloseTo(13.5, 9);
+  c.advance(120);
+  expect(c.time).toBeCloseTo(14.5, 9);
+  c.goLive(NOON_KTM);
+  expect(c.mode).toBe('live');
+  expect(c.time).toBeCloseTo(12, 9);
+  const f = Clock.live(NOON_KTM, { frozen: true });
+  f.syncLive(NOON_KTM + 3_600_000);
+  expect(f.time).toBeCloseTo(12, 9);
+});
+
+it('a plain clock stays in play mode (the ?t= start)', () => {
+  expect(new Clock(10).mode).toBe('play');
+});
+
+it('syncLive rolls the date at Kathmandu midnight', () => {
+  const c = Clock.live(Date.parse('2026-11-30T18:00:00Z')); // 23:45 on 11-30
+  expect(c.date).toEqual({ year: 2026, month: 11, day: 30 });
+  c.syncLive(Date.parse('2026-11-30T18:30:00Z'));
+  expect(c.date).toEqual({ year: 2026, month: 12, day: 1 });
+  expect(c.time).toBeCloseTo(0.25, 9);
+});
+
+it('sunTimes follow the clock date through the year', () => {
+  const c = new Clock(12, { date: { year: 2026, month: 12, day: 21 } });
+  const dec = c.sunTimes();
+  c.setDate({ year: 2026, month: 6, day: 21 });
+  const jun = c.sunTimes();
+  expect(jun.sunset - jun.sunrise).toBeGreaterThan(dec.sunset - dec.sunrise + 2.5);
+});

@@ -3,6 +3,8 @@
  * upper-left edges, a thin dark line at the silhouette) and a short warm shadow. No text, no glow, no outline stroke
  * beyond the cut edge. Ids for the clip paths are unique per icon.
  */
+import { scheduleHour } from '../paper/moods.ts';
+
 const CUT = '#3B2A1F';
 const LIP = '#F8F0DE';
 const INK = '#2E2520';
@@ -37,8 +39,8 @@ const disc = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 
 export type SkyPhase = 'day' | 'golden' | 'night';
 
 /** Clock phase from the game hour: golden hour around dawn and dusk, night between. */
-export function skyPhase(hour: number): SkyPhase {
-  const h = ((hour % 24) + 24) % 24;
+export function skyPhase(hour: number, sun?: { sunrise: number; sunset: number }): SkyPhase {
+  const h = scheduleHour(hour, sun);
   if (h >= 6.5 && h < 16.5) return 'day';
   if ((h >= 5 && h < 6.5) || (h >= 16.5 && h < 18.5)) return 'golden';
   return 'night';

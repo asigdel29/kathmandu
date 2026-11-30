@@ -1,3 +1,9 @@
+import { kathmanduNow } from './kathmanduTime.ts';
+import { KATHMANDU, sunTimes, type LocalDate, type SunTimes } from './sun.ts';
+
+/** `live` follows Kathmandu's real time; `play` runs the day fast (the `?t=` start and the "Play day" control). */
+export type ClockMode = 'live' | 'play';
+
 /** Real seconds per game hour: 1 game hour per 2 real minutes. */
 export const REAL_SECONDS_PER_GAME_HOUR = 120;
 /** Sun elevation (degrees) at or above which night = 0. */
@@ -31,11 +37,63 @@ export class Clock {
   readonly frozen: boolean;
   private t: number;
   private userPaused = false;
+  private mode_: ClockMode = 'play';
+  private date_: LocalDate;
+  private sun_?: { key: string; times: SunTimes };
 
-  /** start: hours (e.g. 16.5), wrapped into [0,24). frozen clocks never advance. */
-  constructor(start: number, opts: { frozen?: boolean } = {}) {
+  /** start: hours (e.g. 16.5), wrapped into [0,24). frozen clocks never advance. `date` is the local day the sun is computed for (default: today in Kathmandu). */
+  constructor(start: number, opts: { frozen?: boolean; date?: LocalDate } = {}) {
     this.t = wrapHours(start);
     this.frozen = opts.frozen ?? false;
+    const now = kathmanduNow(Date.now());
+    this.date_ = opts.date ?? { year: now.year, month: now.month, day: now.day };
+  }
+
+  /** A clock on Kathmandu's real time at `nowMs`. */
+  static live(nowMs: number, opts: { frozen?: boolean } = {}): Clock {
+    const n = kathmanduNow(nowMs);
+    const c = new Clock(n.hours, { ...opts, date: { year: n.year, month: n.month, day: n.day } });
+    c.mode_ = 'live';
+    return c;
+  }
+
+  get mode(): ClockMode {
+    return this.mode_;
+  }
+
+  /** The local calendar day the sun is computed for. */
+  get date(): LocalDate {
+    return this.date_;
+  }
+
+  setDate(d: LocalDate): void {
+    this.date_ = d;
+  }
+
+  /** Sunrise, solar noon and sunset (local hours) of `date` at Kathmandu; cached per day. */
+  sunTimes(): SunTimes {
+    const d = this.date_, key = `${d.year}-${d.month}-${d.day}`;
+    if (this.sun_?.key !== key) this.sun_ = { key, times: sunTimes(d, KATHMANDU.lat, KATHMANDU.lon, KATHMANDU.tzOffsetMin) };
+    return this.sun_.times;
+  }
+
+  /** Back to the real Kathmandu time ("Live clock"). */
+  goLive(nowMs: number): void {
+    this.mode_ = 'live';
+    this.syncLive(nowMs);
+  }
+
+  /** Run the day fast from the current time ("Play day"): 1 game hour per 2 real minutes. */
+  playDay(): void {
+    this.mode_ = 'play';
+  }
+
+  /** In live mode, snap time and date to the real instant (a frozen or playing clock ignores it). */
+  syncLive(nowMs: number): void {
+    if (this.mode_ !== 'live' || this.frozen) return;
+    const n = kathmanduNow(nowMs);
+    this.t = wrapHours(n.hours);
+    this.date_ = { year: n.year, month: n.month, day: n.day };
   }
 
   get time(): number {
@@ -63,7 +121,7 @@ export class Clock {
   /** Advance by realSeconds of wall time (no-op when paused/frozen); returns the new time. */
   advance(realSeconds: number): number {
     if (this.paused) return this.t;
-    this.t = wrapHours(this.t + realSeconds / REAL_SECONDS_PER_GAME_HOUR);
+    this.t = wrapHours(this.t + realSeconds / (this.mode_ === 'live' ? 3600 : REAL_SECONDS_PER_GAME_HOUR));
     return this.t;
   }
 }
