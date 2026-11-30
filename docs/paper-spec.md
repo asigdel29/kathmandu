@@ -166,6 +166,23 @@ this section by `motion.test.ts`: no `ease-in`, no keyframes, only `transform` a
 only under the pointer media query, a reduced-motion block, `scale(.97)` on press and `scale(.95)` for the closed
 card. `?slowmo=5` slows every card transition five times for review captures; `?debug` shows the plain-text status line.
 
+#### The Drive interface (`ui/ModeBar.ts`, `DrivePicker.ts`, `ActivityHud.ts`, `Toaster.ts`, `ui/driveUi.css`)
+
+Built from the same pieces (`Card`, `.tag`, `.sheet`, `.btn`), so every opening follows the table above.
+
+| Piece | Opens by | Motion | Notes |
+|---|---|---|---|
+| Mode bar (Walk / Drive / Sail / Fly) | always there | switching the selected mode: none, 0 ms | a pressed tab takes the shared `scale(.97)` press (120 ms); Sail and Fly are shown switched off until F5 |
+| Mode tooltip | hover or focus | 160 ms opacity and `scale(.97)` to 1, ease-out; the first waits 500 ms, the next ones open at once with no animation (`TooltipTiming`) | |
+| Drive picker | the Drive tab (pointer) / `G` (key) | pointer: the 180 ms hinge tilt, scaled from the Drive tab; key: none | Esc closes by key (0 ms); a press outside closes by pointer (140 ms) |
+| "Drive here" card on the full map | a click on the map | the 180 ms tilt, scaled from the clicked point | the map itself opens and closes in 0 ms |
+| Activity tag (meter, heat bar, route strip, rating) | the activity starting | the 240 ms system tilt, once | what it shows (the fare, the heat bar, the distance) changes in 0 ms, never animates |
+| Question card ("Meter ma jaane ho?", a ride request) | a passenger or a request | the 240 ms system tilt; answered with a key (`1`, `2`): 0 ms | stands above the vehicle so the person asking stays in view |
+| Toasts ("Fare paid", "Order liyo!") | an activity event | the 240 ms system tilt; the first of each narrative kind ("Fare paid", "Momo aayo! Dhanyabad!") takes the paper rise once (560 ms) | dismissed by a flick above 0.11 px/ms or a drag past 80 px, pointer captured, extra touches ignored; timers pause on a hidden tab (`PausableTimer`, `VisibleClock` in `timing.ts`) |
+
+`driveUi.test.ts` holds `driveUi.css` to the contract (only `transform` and `opacity` transition, ease-out, no keyframes, tooltip
+inside 125-200 ms, no transition on the heat bar or route fill), and `timing.test.ts` the flick, damping, hidden-tab and tooltip rules.
+
 ### Type and colour of the paper interface
 
 Latin text is set in `Georgia, 'Times New Roman', serif`; Devanagari in the system stack `'Noto Sans Devanagari',

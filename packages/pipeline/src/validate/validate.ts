@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, TILE_SIZE_M, inGrid, parseTileId, tileBounds, tileId, tileOrigin } from '@ktm/geo';
-import { Nav, PropsFile, TileMeta } from '@ktm/schema';
+import { Nav, Places, PropsFile, TileMeta, Transit } from '@ktm/schema';
 import { MAX_PROPS_PER_TILE } from '../build/props.ts';
 
 export interface ValidateResult { ok: boolean; errors: string[]; warnings: string[] }
@@ -56,6 +56,38 @@ export function seamErrors(id: string, nav: Nav, neighborNav: (id: string) => Na
     if (diff.length) errors.push(`seam ${id}|${nid}: ${diff.length} border node(s) not on both sides: ${diff.slice(0, MAX_LISTED).join(', ')}`);
   }
   return errors;
+}
+
+/** Margin outside the tile square a route piece or a place may sit (a road crossing the edge is cut on it), m. */
+const ACTIVITY_MARGIN_M = 2;
+
+/** `transit.json` and `places.json` are optional; when present they must parse and stay inside the tile. */
+export function checkActivityFiles(dir: string): { errors: string[] } {
+  const errors: string[] = [];
+  const inside = (x: number, z: number): boolean => x >= -ACTIVITY_MARGIN_M && x <= TILE_SIZE_M + ACTIVITY_MARGIN_M && z >= -ACTIVITY_MARGIN_M && z <= TILE_SIZE_M + ACTIVITY_MARGIN_M;
+  if (existsSync(`${dir}/transit.json`)) {
+    const r = Transit.safeParse(json(`${dir}/transit.json`));
+    if (!r.success) errors.push(`transit.json: ${issues(r.error)}`);
+    else {
+      const ids = new Set<string>();
+      for (const route of r.data.routes) {
+        if (ids.has(route.id)) errors.push(`transit.json: duplicate route ${route.id}`);
+        ids.add(route.id);
+        if (route.pieces.length === 0) errors.push(`transit.json: route ${route.id} has no line in this tile`);
+        const out = route.pieces.flat().filter(([x, z]) => !inside(x, z)).length;
+        if (out) errors.push(`transit.json: route ${route.id} has ${out} point(s) outside the tile`);
+      }
+    }
+  }
+  if (existsSync(`${dir}/places.json`)) {
+    const r = Places.safeParse(json(`${dir}/places.json`));
+    if (!r.success) errors.push(`places.json: ${issues(r.error)}`);
+    else {
+      const out = r.data.places.filter((p) => !inside(p.x, p.z));
+      if (out.length) errors.push(`places.json: ${out.length} place(s) outside the tile: ${out.slice(0, MAX_LISTED).map((p) => p.id).join(', ')}`);
+    }
+  }
+  return { errors };
 }
 
 async function primitiveCount(path: string): Promise<number> {
@@ -129,6 +161,10 @@ export async function validateTile(dir: string, opts: ValidateOptions = {}): Pro
   const outside = nav.nodes.filter((n) => n.x < -1 || n.x > TILE_SIZE_M + 1 || n.z < -1 || n.z > TILE_SIZE_M + 1);
   if (outside.length) errors.push(`nav: ${outside.length} node(s) outside tile: ${outside.slice(0, MAX_LISTED).map((n) => n.id).join(', ')}`);
   if (ids.size !== nav.nodes.length) errors.push(`nav: ${nav.nodes.length - ids.size} duplicate node id(s)`);
+
+  // activity data (optional artifacts, docs/contracts.md section 14)
+  const activity = checkActivityFiles(dir);
+  errors.push(...activity.errors);
 
   // seams
   if (opts.neighborNav) errors.push(...seamErrors(meta.id, nav, opts.neighborNav));

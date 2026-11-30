@@ -19,6 +19,10 @@ import { MISSIONS } from './missions/catalog.ts';
 import { resolveDebugMission } from './missions/debug.ts';
 import { Markers } from './missions/Markers.ts';
 import { MissionSystem } from './missions/MissionSystem.ts';
+import { DriveUi } from './activities/Drive.ts';
+import { rushHour } from './activities/rush.ts';
+import { nearestRoadSpot } from './activities/roadSpot.ts';
+import { ACTIVITIES } from './activities/types.ts';
 import { Physics } from './physics/Physics.ts';
 import { Character, seatKind, seatOffset } from './player/Character.ts';
 import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
@@ -61,6 +65,8 @@ interface KtmDebug {
    mapOpen: boolean; waypoint: XZ | null;
   /** `explore` (the free camera) or `walk` (the chase camera). */
   cameraMode?: string;
+  /** The running Drive activity's kind (none when there is none). */
+  activity?: string;
   /** Live aircraft: the feed, the planes in range and the tags on screen. */
   air?: AirDebug;
 }
@@ -101,7 +107,7 @@ async function main(): Promise<void> {
   const resume = loadResume(storage, location.search);
   // The camera opens in Explore (the free camera over the valley) unless the URL names a spawn, a vehicle, a hero or a
   // mission, or asks for `mode=walk`, or the save was left in a vehicle: then it opens on foot, as those links always did.
-  const walkStart = config.mode === 'walk' || (config.mode !== 'explore' && Boolean(config.spawn || config.vehicle || config.hero || config.autodrive || config.mission || resume.vehicle));
+  const walkStart = config.mode === 'walk' || (config.mode !== 'explore' && Boolean(config.spawn || config.vehicle || config.activity || config.hero || config.autodrive || config.mission || resume.vehicle));
   const startNow = Date.now();
   const startVehicle = config.vehicle ?? (walkStart ? resume.vehicle : undefined);
   const manifest = await loadManifest(config.worldBase);
@@ -226,7 +232,7 @@ async function main(): Promise<void> {
   // Minimap and full map.
   const waypoint = new Waypoint();
   const minimap = new Minimap(document.body);
-  const mapScreen = new MapScreen(document.body, manifest, heroesJson, (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); });
+  const mapScreen = new MapScreen(document.body, manifest, heroesJson, (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); }, (p) => { drive.driveHere(p); });
 
   let ringLv: 0 | 1 | 2 = exploreStart ? ringLevel(exploreStart.dist) : 0;
   let ringWant = ringLv, ringWantSince = 0;
@@ -288,7 +294,7 @@ async function main(): Promise<void> {
   const navTiles = () => [...streamer.loaded().values()].filter((t) => t.lod === 0);
   graph.sync(navTiles());
   const traffic = config.traffic
-    ? new Traffic(scene, physics, graph, tunings.vehicles, { paper: look.paper, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } })
+    ? new Traffic(scene, physics, graph, tunings.vehicles, { ...rushHour(() => clock.time), paper: look.paper, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } })
     : undefined;
   traffic?.update(0, start);
 
@@ -344,6 +350,47 @@ async function main(): Promise<void> {
     enter(v);
   }
 
+  // The Drive interface: the mode bar, the picker, the activity HUD, the paper people, the activities themselves.
+  const activityMarkers = new Markers(scene);
+  let activityMarkerKey = '';
+  const drive = new DriveUi({
+    parent: document.getElementById('paper-ui')!, scene, paper: look.paper, graph, groundY: terrainY, seed: 1,
+    tiles: () => navTiles(),
+    host: {
+      async startDriving(type, at) {
+        // From the free camera the hero is dropped first (the camera moves in behind him); the vehicle then starts from that spot.
+        if (director.mode === 'explore') {
+          await toWalk();
+          while (director.flying) await new Promise<void>((r) => setTimeout(r, 40));
+        }
+        // A pin on the map can be far from the streamed tiles: load them first, then find the road.
+        const to = at ?? { x: focusPoint().x, z: focusPoint().z };
+        if (at) { await streamer.update(new THREE.Vector3(at.x, 0, at.z), true); graph.sync(navTiles()); }
+        const spot = nearestRoadSpot(graph, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
+        // Already in this vehicle and no new start: carry on from where the car stands.
+        if (driving && driving.type === type && !at) return { x: driving.group.position.x, z: driving.group.position.z };
+        if (driving) {
+          // The vehicle being left is put away, not parked where the new one starts (they would overlap).
+          const old = driving;
+          exit(old);
+          old.dispose();
+          vehicles.splice(vehicles.indexOf(old), 1);
+          if (old === startCar) startCar = null;
+        }
+        const v = new Vehicle(scene, physics, type, tunings.vehicles[type], new THREE.Vector3(spot.x, groundY(spot.x, spot.z), spot.z), spot.yaw, look.paper);
+        vehicles.push(v);
+        v.controls({ throttle: 0, steer: 0, handbrake: false }, STEP);
+        physics.step(STEP);
+        player.teleport(spot.x, groundY(spot.x, spot.z) + CAPSULE_LIFT_M, spot.z);
+        v.syncVisual(STEP);
+        enter(v);
+        follow.snap();
+        return { x: spot.x, z: spot.z };
+      },
+      walk() { if (driving) exit(driving); else if (director.mode === 'explore') void toWalk(); },
+      releasePointer() { input.releasePointer(); },
+    },
+  });
   const zero = { throttle: 0, steer: 0, handbrake: false };
   for (const v of vehicles) v.controls(zero, STEP);
   physics.step(STEP); // registers the new colliders with scene queries
@@ -371,7 +418,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { life, follow, director, farField, cameraUi, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air };
+  window.__ktm = { life, follow, director, farField, cameraUi, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air, drive };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
@@ -391,6 +438,13 @@ async function main(): Promise<void> {
     if (i >= 2 && took < WARM_FRAME_MS) break;
   }
   if (debugMission.mission) missions.accept(debugMission.mission.id);
+  // `?activity=`: start it at ready, in `?vehicle=` or the vehicle the activity prefers.
+  const startActivity = async () => {
+    if (!config.activity) return;
+    const info = ACTIVITIES.find((a) => a.id === config.activity)!;
+    await drive.startActivity({ vehicle: driving?.type ?? config.vehicle ?? info.preferred ?? 'taxi', activity: info.id });
+  };
+  await startActivity();
   await air.ready.catch((e: unknown) => console.warn('[air] fixture:', e));
   window.__ktmReady = true;
 
@@ -573,9 +627,9 @@ async function main(): Promise<void> {
     minimapAcc += frameDt;
     if (minimapAcc >= MINIMAP_INTERVAL_S) {
       minimapAcc = 0;
-      minimap.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: missionMarkers, waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
+      minimap.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: [...missionMarkers, ...drive.markers()], waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
     }
-    if (mapScreen.isOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: missionMarkers, waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
+    if (mapScreen.isOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: [...missionMarkers, ...drive.markers()], waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
     debug.mapOpen = mapScreen.isOpen;
     document.body.classList.toggle('map-open', mapScreen.isOpen);
     debug.waypoint = waypoint.target ?? null;
@@ -590,6 +644,15 @@ async function main(): Promise<void> {
     const actor = car ? car.group.position : player.position;
     missions.tick({ dt: steps * STEP, x: actor.x, z: actor.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed && !exploring, timeOfDay: clock.time });
     markers.update(dt, groundY);
+    // Drive activities: G and 1 / 2 are read here; the vehicle's state goes in, the HUD, toasts and paper people come out.
+    const pick = input.digitPressed();
+    drive.update(frameDt, car ? { dt: steps * STEP, x: car.group.position.x, z: car.group.position.z, speed: Math.abs(car.speedMs), yaw: car.yaw, timeOfDay: clock.time } : null,
+      { picker: input.drivePickerPressed, choice: !missions.listOpen && (pick === 1 || pick === 2) ? pick : undefined });
+    const pins = drive.markers();
+    const pinKey = JSON.stringify(pins);
+    if (pinKey !== activityMarkerKey) { activityMarkerKey = pinKey; activityMarkers.set(pins); }
+    activityMarkers.update(dt, groundY);
+    debug.activity = drive.system.view().kind;
     const m = missions.active;
     const placeNow = placeIndex.resolve(focus.x, focus.z, zone);
     hud.setPlace(placeNow);
@@ -676,6 +739,9 @@ async function main(): Promise<void> {
     // the camera is back in the mode the page opened in
     if (exploreStart) { heroAway(); showMode('explore'); director.setView(exploreStart); }
     else { player.mesh.visible = true; player.setActive(driving === null); input.lockEnabled = true; showMode('walk'); director.setMode('walk'); follow.snap(); }
+    // the activity starts over with the world: people, fares and heat as at the start
+    drive.system.stop();
+    if (config.activity && driving) drive.system.start(config.activity, { x: driving.group.position.x, z: driving.group.position.z });
   };
   const stepFixed = (sec: number, fps = 60) => {
     auto = false; audio.record = true;
