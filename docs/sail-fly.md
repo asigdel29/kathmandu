@@ -42,9 +42,9 @@ the speed tag.
 | `flight.ts` | `GliderSim` (about 8:1 at trim, a polar, banked turns that cost height, a landing on any flat), `PigeonSim` (flap to climb, glide to sink, perch), `Flock` (other pigeons that burst away within 7 m and wheel back), `PerchField`. |
 | `sky.ts` | the sun's direction by the hour, a valley breeze, the terrain gradient. |
 | `perches.ts` | four perches round the eave of every roof flat of a paper temple, and the tops of tall buildings. |
-| `paperFlyers.ts` | the pigeon (six cards: back, keel, two head cards, two wings on shoulder hinges), the paraglider (a canopy of three cards in an arch, two line fans printed as strips, a harness card) and the paper cloud puff (four scalloped flats stepped in value). |
+| `paperFlyers.ts` | the pigeon (eight cards: back, keel, two head cards, a crown, a beak, and two wings on shoulder hinges set inside the back card's edge so each root tucks over the back), the paraglider (a canopy of three cards in an arch, two line fans printed as strips, a harness card) and the paper cloud: a puff of four scalloped flats stepped from a cool blue-cream underside to a near-white top, and a bank of three puffs for each thermal. |
 | `Pigeons.ts` | the ambient flock that sits on the tiers and rooftops near the player (`?pigeons=0` turns it off). |
-| `FlightSession.ts` | the two sessions; the puffs float 60 m under their cloud base, so the glider climbs up past the top of its cloud and the lens sees it below. |
+| `FlightSession.ts` | the two sessions; the cloud banks float 30 m under their cloud base (their tops about 17 m under it), so a glider climbing a thermal rises level with its cloud and the lens sees both in focus. |
 
 W flaps (pigeon) or speeds the canopy up (glider), S brakes, Space climbs hard (pigeon), A and D turn. A glider lands
 anywhere flat: on touchdown the pilot steps out after a few seconds (or E).
@@ -52,7 +52,7 @@ anywhere flat: on touchdown the pilot steps out after a few seconds (or E).
 ## Review hooks
 
 `?sail=dunga&launch=pashupati` and `?fly=glider&launch=chandragiri` start already afloat or aloft.
-`__papercraft.ride(action)`, `pigeonAt(x, z)` (perched on the nearest tier), `gliderAt(x, z, aglM, yaw)`,
+`__papercraft.ride(action)`, `pigeonAt(x, z, facing)` (perched on the nearest tier, facing a heading), `perchesNear(x, z, r)`, `gliderAt(x, z, aglM, yaw)`,
 `thermalNear(x, z)`, `groundAt(x, z)` and `flightNow()` drive a capture on the fixed clock.
 
 ## Tests

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { installCanvas } from '../paper/buildings/testing.ts';
 import { paperTextures, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { createPuppet } from '../paper/puppet.ts';
-import { createCloudPuff, createParaglider, createPigeon } from './paperFlyers.ts';
+import { createCloudBank, createCloudPuff, createParaglider, createPigeon } from './paperFlyers.ts';
 import { wingAngle } from './flight.ts';
 
 let paper: PaperTextures;
@@ -15,11 +15,11 @@ beforeAll(() => {
 const names = (g: THREE.Object3D) => { const n: string[] = []; g.traverse((o) => { if ((o as THREE.Mesh).isMesh) n.push(o.name); }); return n; };
 
 describe('the paper pigeon', () => {
-  it('is a handful of named cards: a back, a keel, two head cards and two wings', () => {
+  it('is a handful of named cards: a back, a keel, two head cards, a crown, a beak and two wings', () => {
     const p = createPigeon(paper);
     const n = names(p.group);
-    expect(n.length).toBe(6);
-    expect(new Set(n).size).toBe(6);
+    expect(n.length).toBe(8);
+    expect(new Set(n).size).toBe(8);
     expect(n.filter((x) => x.includes('wing')).length).toBe(2);
   });
 
@@ -28,10 +28,28 @@ describe('the paper pigeon', () => {
     const poses: [string, number, number, number][] = [];
     for (let i = 0; i <= 16; i++) poses.push([`beat ${i}/16`, wingAngle(i / 16, true, false), 0, 0]);
     poses.push(['perched', wingAngle(0, false, true), 0, 0], ['glide', wingAngle(0, false, false), 0, 0], ['banked', 0.2, 0.5, 0.1], ['climb', 0.7, -0.2, 0.4]);
+    poses.push(['wings lowered', -0.3, 0, 0], ['wings fully down', -0.7, 0, 0], ['wings down, banked', -0.7, -0.5, 0.2]);
     for (const [at, wing, bank, pitch] of poses) {
       p.setWing(wing); p.setAttitude(bank, pitch);
       expect(p.clips(), at).toEqual([]);
     }
+  });
+
+  it('hinges each wing where it meets the back card: the root lies over the back, no gap, and the beak is a card with width', () => {
+    const p = createPigeon(paper);
+    p.setWing(0); p.setAttitude(0, 0);
+    p.group.updateMatrixWorld(true);
+    const box = (n: string) => new THREE.Box3().setFromObject(p.group.getObjectByName(n)!);
+    const back = box('pigeon back');
+    for (const [side, wing] of [['left', 1], ['right', -1]] as const) {
+      const w = box(`pigeon wing ${side}`);
+      const rootX = wing > 0 ? w.min.x : w.max.x, backEdge = wing > 0 ? back.max.x : back.min.x;
+      expect(wing * (backEdge - rootX), side).toBeGreaterThan(0.01); // the root starts inside the back's outline
+      expect(Math.abs(w.min.y - back.max.y), side).toBeLessThan(0.06); // and rides just above it
+    }
+    const beak = box('pigeon beak').getSize(new THREE.Vector3());
+    expect(beak.x).toBeGreaterThan(0.12); // seen from above it is a wedge, not a stick
+    expect(beak.z).toBeGreaterThan(0.1);
   });
 
   it('flaps the two wings about their hinges as mirror images, and rotates nothing else', () => {
@@ -95,5 +113,20 @@ describe('a paper cloud puff', () => {
     for (let i = 1; i < ys.length; i++) expect(ys[i]!).toBeGreaterThan(ys[i - 1]!);
     const radii = c.group.children.map((m) => new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).x);
     for (let i = 1; i < radii.length; i++) expect(radii[i]!).toBeLessThan(radii[i - 1]!);
+  });
+});
+
+describe('a paper cloud bank', () => {
+  it('is a main puff with two smaller puffs beside it, each at its own height, so a thermal reads as a cloud and not one disc', () => {
+    const c = createCloudBank(paper, 5, 18);
+    expect(c.group.children.length).toBe(3);
+    expect(c.layers).toBe(12);
+    const sizes = c.group.children.map((g) => new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).x);
+    expect(sizes[0]!).toBeGreaterThan(sizes[1]!);
+    expect(sizes[0]!).toBeGreaterThan(sizes[2]!);
+    const ys = c.group.children.map((g) => g.position.y);
+    expect(new Set(ys).size).toBe(3);
+    // the whole bank stays in the lens's reach: no puff wider than the glider's camera distance
+    expect(sizes[0]!).toBeLessThan(40);
   });
 });

@@ -436,10 +436,10 @@ async function main(): Promise<void> {
     follow.setMode('fly', yaw); follow.yaw = yaw + Math.PI; follow.dist = view.dist; follow.pitch = view.pitch; follow.snap();
   };
   /** The pigeon: from where the player stands, or perched on the nearest temple tier (or roof) to `at`. */
-  const startPigeon = (at?: XZ) => {
+  const startPigeon = (at?: XZ, facing?: number) => {
     leaveAll();
     lastFoot.copy(player.position);
-    const yaw = player.heading;
+    const yaw = facing ?? player.heading;
     const perch: Perch | null = at ? (perches.near(at.x, at.z, 400).find((p) => p.kind === 'tier') ?? perches.near(at.x, at.z, 400)[0] ?? null) : null;
     const x = perch?.x ?? player.position.x, z = perch?.z ?? player.position.z;
     const y = perch?.y ?? groundY(x, z) + 3;
@@ -815,8 +815,10 @@ async function main(): Promise<void> {
     thermalNear: (x: number, z: number) => seededThermals(THERMAL_SEED, { x, z }, 1500).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0],
     groundAt: (x: number, z: number) => groundY(x, z),
     flightNow: () => flight && { kind: flight.kind, ...flight.pose, clouds: flight.kind === 'glider' ? flight.cloudCount : 0 },
-    pigeonAt: async (x: number, z: number) => { await toLaunch({ x, z }); travel = null; startPigeon({ x, z }); },
+    pigeonAt: async (x: number, z: number, facing?: number) => { await toLaunch({ x, z }); travel = null; startPigeon({ x, z }, facing); },
     mode: () => ({ mode: debug.mode, water: water.tileCount, perches: perches.count, pigeons: pigeons?.count ?? 0 }),
+    /** The perches within `r` m of a point, nearest first (a review frame picks one). */
+    perchesNear: (x: number, z: number, r = 60) => perches.near(x, z, r),
   };
   window.__papercraft = hook;
 

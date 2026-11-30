@@ -32,6 +32,9 @@ function card(parent: THREE.Object3D, p: Piece, paper: PaperTextures, name: stri
 
 /* ---------------------------------------------------------------------------------------------- the pigeon */
 
+/** The wing's hinge x from the body's centre line, and how far the wing card rides above the back card. */
+const SHOULDER_X = 0.22, WING_LIFT = 0.07;
+
 const FEATHER = mix(PALETTE.rcc, PALETTE.flagBlue, 0.32);
 const FEATHER_DARK = shade(FEATHER, -0.28);
 const FEATHER_LIGHT = shade(FEATHER, 0.18);
@@ -54,14 +57,28 @@ const keel = (): Piece => piece((g: Ctx, ink) => {
   g.fillStyle = ink(FEATHER, 'print'); D.ell(g, 0.1, 0.2, 0.17, 0.06);
 }, 0.8, 0.3, 'pigeon keel');
 
-/** The head in profile (+x forward): a round head, an orange beak, a marigold-ringed eye. x -0.14..0.2, y 0..0.28. */
+/** The head in profile (+x forward): a round head and a marigold-ringed eye (the beak is its own card). x -0.14..0.2, y 0..0.28. */
 const headSide = (): Piece => piece((g: Ctx, ink) => {
-  g.fillStyle = ink(PALETTE.plaster); D.poly(g, [[0.12, 0.13], [0.2, 0.1], [0.12, 0.06]]);
   g.fillStyle = ink(FEATHER); D.ell(g, 0, 0.14, 0.14, 0.14);
   g.fillStyle = ink(PALETTE.moss); D.ell(g, -0.03, 0.075, 0.1, 0.06);
   g.fillStyle = ink(PALETTE.marigold, 'print'); D.ell(g, 0.05, 0.17, 0.045, 0.045);
   g.fillStyle = ink(PALETTE.ink, 'print'); D.ell(g, 0.055, 0.17, 0.02, 0.02);
 }, 0.44, 0.28, 'pigeon head');
+
+/** The beak, a flat wedge seen from above, its base at v = 0 where the head's profile card ends: a pale cere, an orange bill, a dark tip. x -0.1..0.1, v 0..0.32. */
+const beakPiece = (): Piece => piece((g: Ctx, ink) => {
+  g.fillStyle = ink(PALETTE.marigold); D.poly(g, [[-0.1, 0.0], [0.1, 0.0], [0.08, 0.17], [0.0, 0.32], [-0.08, 0.17]]);
+  g.fillStyle = ink(PALETTE.plaster, 'print'); D.poly(g, [[-0.075, 0.0], [0.075, 0.0], [0.07, 0.09], [-0.07, 0.09]]);
+  g.fillStyle = ink(PALETTE.ink, 'print'); D.poly(g, [[-0.04, 0.22], [0.04, 0.22], [0.0, 0.32]]);
+}, 0.2, 0.32, 'pigeon beak', 120);
+
+/** The crown, a flat oval laid on the top of the head so the head reads as a round form from above (the profile card alone is edge-on there): feather, a moss nape band, an eye each side. x -0.13..0.13, v 0..0.28 (nape to forehead). */
+const crownPiece = (): Piece => piece((g: Ctx, ink) => {
+  g.fillStyle = ink(FEATHER); D.ell(g, 0, 0.14, 0.13, 0.14);
+  g.fillStyle = ink(PALETTE.moss); D.ell(g, 0, 0.07, 0.11, 0.06);
+  g.fillStyle = ink(FEATHER_LIGHT, 'print'); D.ell(g, 0, 0.17, 0.06, 0.07);
+  for (const s of [-1, 1]) { g.fillStyle = ink(PALETTE.marigold, 'print'); D.ell(g, s * 0.085, 0.2, 0.035, 0.035); g.fillStyle = ink(PALETTE.ink, 'print'); D.ell(g, s * 0.085, 0.205, 0.015, 0.015); }
+}, 0.26, 0.28, 'pigeon crown', 120);
 
 /** The head from behind or front: a round card behind the profile one (no eyes: the back of a head). */
 const headBack = (): Piece => piece((g: Ctx, ink) => {
@@ -108,9 +125,14 @@ function buildPigeonTemplate(paper: PaperTextures): THREE.Group {
   // the round back of the head stands first; the profile card stands in front of it, so the two never cross
   card(neck, headBack(), paper, 'pigeon head back', { kind: 'front', y: 0, z: 0, seed: 304, px: 150 });
   card(neck, headSide(), paper, 'pigeon head side', { kind: 'profile', y: 0, z: 0.03 + 0.14 + 0.02, seed: 303, px: 150 });
+  // the crown lies on the head, so from above it is a round form; the beak is a flat wedge at the crown's level, pitched down a little at the tip, its base meeting the crown's front edge
+  card(neck, crownPiece(), paper, 'pigeon crown', { kind: 'flat', y: 0.32, z: -0.12, seed: 306, px: 150 });
+  const beak = card(neck, beakPiece(), paper, 'pigeon beak', { kind: 'flat', y: 0.32, z: 0.175, seed: 305, px: 150 });
+  beak.rotation.x = Math.PI / 2 + 0.15;
   for (const side of [1, -1] as const) {
     const w = new THREE.Group(); w.name = `pigeon shoulder ${side > 0 ? 'left' : 'right'}`;
-    w.position.set(side * 0.31, base + 0.3 + 0.03, -0.1);
+    // the shoulder sits inside the back's edge and the wing card a card's thickness above it, so the root tucks over the back
+    w.position.set(side * SHOULDER_X, base + 0.3 + 0.03 + WING_LIFT, -0.1);
     // the wing card lies in the shoulder's frame: root at the hinge, leading edge forward
     card(w, wingPiece(side), paper, `pigeon wing ${side > 0 ? 'left' : 'right'}`, { kind: 'flat', x: side * 0.45, y: 0, z: -0.4, seed: 310 + (side > 0 ? 0 : 1) });
     body.add(w);
@@ -119,7 +141,7 @@ function buildPigeonTemplate(paper: PaperTextures): THREE.Group {
   return group;
 }
 
-/** A pigeon: six cards (back, keel, two head cards, two wings) with the wings on shoulder hinges. A clone of one printed template per paper: it shares geometry and prints. Origin under the feet, facing +Z. */
+/** A pigeon: eight cards (back, keel, two head cards, a crown, a beak, two wings) with the wings on shoulder hinges. A clone of one printed template per paper: it shares geometry and prints. Origin under the feet, facing +Z. */
 export function createPigeon(paper: PaperTextures): PigeonRig {
   let template = pigeonTemplates.get(paper);
   if (!template) { template = buildPigeonTemplate(paper); pigeonTemplates.set(paper, template); }
@@ -237,7 +259,7 @@ export interface CloudRig { group: THREE.Group; layers: number }
 /** A paper cloud puff: four scalloped flats stepped up in value like nested hills, the cream top catching the light. Origin at the underside. */
 export function createCloudPuff(paper: PaperTextures, seed: number, radius = 26): CloudRig {
   const group = new THREE.Group(); group.name = 'cloud-puff';
-  const tones = [shade(PALETTE.plaster, -0.2), shade(PALETTE.plaster, -0.1), PALETTE.plaster, shade(PALETTE.plaster, 0.08)];
+  const tones = [mix(PALETTE.plaster, PALETTE.flagBlue, 0.4), mix(PALETTE.plaster, PALETTE.flagBlue, 0.2), mix(PALETTE.plaster, '#FFFFFF', 0.3), mix(PALETTE.plaster, '#FFFFFF', 0.62)];
   const rnd = (k: number) => { let h = Math.imul(seed + k * 7919, 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   tones.forEach((tone, i) => {
     const R = radius * (1 - i * 0.2);
@@ -254,4 +276,18 @@ export function createCloudPuff(paper: PaperTextures, seed: number, radius = 26)
     group.add(m);
   });
   return { group, layers: tones.length };
+}
+
+/** A thermal's cloud: a main puff with two smaller ones tucked beside it at slightly different heights, so the bank reads as a cloud and not one big disc. Origin at the main puff's underside. */
+export function createCloudBank(paper: PaperTextures, seed: number, radius = 18): CloudRig {
+  const group = new THREE.Group(); group.name = 'cloud-bank';
+  const main = createCloudPuff(paper, seed, radius);
+  group.add(main.group);
+  const side: [number, number, number, number][] = [[0.95, 0.35, 0.55, -2.5], [-0.8, -0.55, 0.42, 1.5]];
+  side.forEach(([dx, dz, k, dy], i) => {
+    const p = createCloudPuff(paper, seed + 101 * (i + 1), radius * k);
+    p.group.position.set(dx * radius, dy, dz * radius);
+    group.add(p.group);
+  });
+  return { group, layers: main.layers * 3 };
 }

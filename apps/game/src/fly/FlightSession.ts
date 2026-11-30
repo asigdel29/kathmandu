@@ -6,13 +6,13 @@
 import * as THREE from 'three';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { GliderSim, PigeonSim, PerchField, wingAngle, type Perch, type Sky } from './flight.ts';
-import { createCloudPuff, createParaglider, createPigeon, type CloudRig, type GliderRig, type PigeonRig } from './paperFlyers.ts';
+import { createCloudBank, createParaglider, createPigeon, type CloudRig, type GliderRig, type PigeonRig } from './paperFlyers.ts';
 import { seededThermals, type Thermal } from './thermals.ts';
 
 export interface FlightAxes { throttle: number; steer: number; handbrake: boolean }
 
 /** The puff floats this far under the cloud base: the lens looks down, so the glider climbs up past the top of its cloud and sees it below. */
-export const CLOUD_BELOW_BASE_M = 60;
+export const CLOUD_BELOW_BASE_M = 30;
 
 export type FlightKind = 'pigeon' | 'glider';
 
@@ -94,7 +94,7 @@ export class GliderSession {
       const k = `${Math.round(t.x)},${Math.round(t.z)}`;
       keep.add(k);
       if (!this.clouds.has(k)) {
-        const c = createCloudPuff(this.paper, Math.round(t.x * 7 + t.z), t.radius * 0.55);
+        const c = createCloudBank(this.paper, Math.round(t.x * 7 + t.z), t.radius * 0.26);
         c.group.position.set(t.x, this.groundAt(t.x, t.z) + t.base - CLOUD_BELOW_BASE_M, t.z);
         this.cloudHost.add(c.group);
         this.clouds.set(k, c);
