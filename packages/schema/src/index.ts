@@ -2,3 +2,4 @@ export * from './tile.ts';
 export * from './world.ts';
 export * from './vehicle.ts';
 export * from './activities.ts';
+export * from './paper.ts';

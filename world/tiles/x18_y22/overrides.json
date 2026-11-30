@@ -1,0 +1,27 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a1297279472": { "remove": true },
+    "a1817953098": { "remove": true },
+    "a1817953100": { "remove": true },
+    "a1843910470": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Bangalamukhi Mandir" },
+    "a1003746942": { "style": "institutional", "levels": 5, "name": "Metro Ktm Hospital" },
+    "a458257416": { "style": "institutional", "levels": 2 },
+    "a984567794": { "style": "institutional", "levels": 3, "name": "Nepal Medical Council" },
+    "a417688056": { "style": "institutional", "levels": 3, "name": "Tashi Waldorf School" },
+    "a418666982": { "style": "institutional", "levels": 4, "name": "Samye Memorial Buddist Vihara" },
+    "a439044224": { "style": "institutional", "levels": 3, "name": "British gurkha academy college" },
+    "a439044228": { "style": "institutional", "levels": 1 },
+    "a417688050": { "style": "institutional", "levels": 2 },
+    "a417688234": { "style": "institutional", "levels": 2 },
+    "a417688294": { "style": "institutional", "levels": 6 },
+    "a435242694": { "style": "institutional", "levels": 1 },
+    "a435242696": { "style": "institutional", "levels": 2 },
+    "a417688212": { "style": "institutional", "levels": 3 },
+    "a760181546": { "style": "commercial_glass", "levels": 4, "name": "Hotel Laligurans" },
+    "a686365686": { "style": "commercial_glass", "levels": 3, "name": "A-One Gandaki Hotel" },
+    "a360164756": { "style": "commercial_glass", "levels": 3, "name": "Aatithi Party Venue" }
+  },
+  "roads": {}
+}

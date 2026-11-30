@@ -1,13 +1,19 @@
 import { lonLatToLocal, TILE_SIZE_M, tileBounds, tileOrigin, type TileId } from '@ktm/geo';
 import type { Manifest } from '@ktm/schema';
 import type { NavGraph } from '../traffic/NavGraph.ts';
+import { cardSheet, cutPiece, fibreFringe, palette, pathOf, type Tone } from '../ui/mapPaper.ts';
+import { tornRect } from '../ui/paperEdge.ts';
+import { landmarkName } from '../ui/places.ts';
+import { Card, h } from '../ui/Cards.ts';
 import { edgeStyle, type EdgeStyle } from './edgeStyle.ts';
-import { drawDiamond, drawMarker, drawPlayer, MARIGOLD, SAFFRON } from './Minimap.ts';
+import { drawDiamond, drawMarker, drawPlayer } from './Minimap.ts';
 import { mapToWorld, panView, worldToMap, zoomViewAt, type MapView, type XZ } from './projection.ts';
 
 export interface HeroInfo { slug: string; name: string; lat: number; lon: number }
-export interface MapScreenState { x: number; z: number; headingDeg: number; graph: NavGraph; markers: Iterable<XZ>; waypoint?: XZ }
+export interface MapScreenState { x: number; z: number; headingDeg: number; graph: NavGraph; markers: Iterable<XZ>; waypoint?: XZ; tone?: Tone }
 interface Landmark { name: string; x: number; z: number }
+/** What the map prints beside a landmark: Latin name and, where known, the Devanagari. */
+interface Label { latin: string; dev?: string; x: number; z: number }
 
 /** Default and limit scales, CSS pixels per metre. */
 export const MAP_DEFAULT_PX_PER_M = 0.12;
@@ -17,6 +23,8 @@ export const MAP_MAX_PX_PER_M = 4;
 const CLICK_SLOP_PX = 4;
 /** Clicking this close (CSS px) to the waypoint removes it. */
 const WAYPOINT_HIT_PX = 12;
+/** The card margin around the printed area, CSS px. */
+const MARGIN_PX = 36;
 
 /** Landmarks listed in the manifest, placed at their catalog lon/lat, else at the centre of their tile. */
 export function resolveLandmarks(manifest: Manifest, heroes: readonly HeroInfo[]): Landmark[] {
@@ -29,12 +37,27 @@ export function resolveLandmarks(manifest: Manifest, heroes: readonly HeroInfo[]
   });
 }
 
-/** Full-screen north-up map: the manifest grid with content tiles shaded, loaded nav edges, landmarks, markers and a waypoint. */
+/** The same landmarks as printed labels: the short two-script name where the table has one, else the catalog name. */
+export function resolveLabels(manifest: Manifest, heroes: readonly HeroInfo[]): Label[] {
+  const places = resolveLandmarks(manifest, heroes);
+  return Object.keys(manifest.heroes).map((slug, i) => {
+    const p = places[i]!;
+    const n = landmarkName(slug);
+    return { latin: n?.latin ?? p.name, dev: n?.dev, x: p.x, z: p.z };
+  });
+}
+
+/**
+ * The full map: a sheet of card laid over the scene, with the map printed on it inside a torn edge: the manifest grid
+ * (city tiles a little lighter than the hills), loaded nav edges in ink, landmarks in two scripts, mission markers, the
+ * waypoint and the player as cut-paper marks, an atlas neatline with tick marks in the margin and a tab for north.
+ * Opening and closing are instant (the map key is a repeated action).
+ */
 export class MapScreen {
   readonly el: HTMLDivElement;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
-  private landmarks: Landmark[];
+  private labels: Label[];
   private tiles: { id: TileId; content: boolean }[];
   private view: MapView = { cx: 0, cz: 0, pxPerM: MAP_DEFAULT_PX_PER_M, width: 1, height: 1 };
   private dpr = 1;
@@ -42,30 +65,31 @@ export class MapScreen {
   private drag?: { id: number; x: number; y: number; moved: number };
   private waypoint?: XZ;
   private batches = new Map<EdgeStyle, number[]>();
+  private under?: { canvas: HTMLCanvasElement; tone: Tone; print: Path2D; w: number; h: number };
 
-  private pop: HTMLDivElement;
+  private pop?: Card;
 
   /**
-   * `onDriveHere` is called with the map point when "Drive here" is pressed in the little popover that opens beside a
-   * waypoint just set: the Drive picker then starts from there (the map closes first).
+   * `onDriveHere` is called with the map point when "Drive here" is pressed in the little card that opens beside a waypoint
+   * just set (it scales from the clicked point, 0.95 to 1); the map closes first and the Drive picker starts from there.
    */
   constructor(parent: HTMLElement, manifest: Manifest, heroes: readonly HeroInfo[], private onWaypoint: (p: XZ | undefined) => void, private onDriveHere?: (p: XZ) => void) {
-    this.landmarks = resolveLandmarks(manifest, heroes);
+    this.labels = resolveLabels(manifest, heroes);
     this.tiles = Object.entries(manifest.tiles).map(([id, t]) => ({ id: id as TileId, content: t.kind === 'content' }));
     this.el = document.createElement('div');
     this.el.id = 'map-screen';
     this.canvas = document.createElement('canvas');
     const help = document.createElement('div');
-    help.className = 'map-help';
+    help.className = 'map-help tag';
     help.textContent = 'drag to pan · wheel to zoom · click to set waypoint · M to close';
-    this.pop = document.createElement('div');
-    this.pop.className = 'paper-card popover map-pop';
-    this.pop.dataset.open = 'false';
-    const go = document.createElement('button');
-    go.type = 'button'; go.className = 'btn primary'; go.textContent = 'Drive here';
-    go.addEventListener('click', () => { const w = this.waypoint; if (w && this.onDriveHere) { this.hidePop(); this.close(); this.onDriveHere(w); } });
-    this.pop.append(go);
-    this.el.append(this.canvas, help, this.pop);
+    this.el.append(this.canvas, help);
+    if (onDriveHere) {
+      const go = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Drive here' }));
+      go.addEventListener('click', () => { const w = this.waypoint; if (w) { this.hidePop(); this.close(); this.onDriveHere?.(w); } });
+      const hinge = h('div', { class: 'tag' }, go);
+      this.pop = new Card(h('div', { class: 'map-pop' }, hinge), hinge, 'top');
+      this.el.append(this.pop.outer);
+    }
     parent.appendChild(this.el);
     this.ctx = this.canvas.getContext('2d')!;
 
@@ -109,12 +133,15 @@ export class MapScreen {
 
   private resize(): void {
     this.dpr = Math.max(1, window.devicePixelRatio || 1);
-    const w = Math.max(1, Math.round(window.innerWidth * this.dpr)); const h = Math.max(1, Math.round(window.innerHeight * this.dpr));
-    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+    // the sheet is the canvas element (CSS: 90vw x 90vh); its backing store follows its laid-out size
+    const w = Math.max(1, Math.round((this.canvas.clientWidth || window.innerWidth) * this.dpr)); const h = Math.max(1, Math.round((this.canvas.clientHeight || window.innerHeight) * this.dpr));
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.under = undefined; }
     this.view = { ...this.view, width: w, height: h };
   }
 
   private click(px: number, py: number, clientX = 0, clientY = 0): void {
+    const m = MARGIN_PX * this.dpr;
+    if (px < m || py < m || px > this.view.width - m || py > this.view.height - m) return; // the card's margin is not map
     if (this.waypoint) {
       const p = worldToMap(this.view, this.waypoint.x, this.waypoint.z);
       if (Math.hypot(p.px - px, p.py - py) <= WAYPOINT_HIT_PX * this.dpr) { this.waypoint = undefined; this.onWaypoint(undefined); this.hidePop(); return; }
@@ -122,27 +149,52 @@ export class MapScreen {
     const w = mapToWorld(this.view, px, py);
     this.waypoint = w;
     this.onWaypoint(w);
-    if (this.onDriveHere) this.showPop(clientX, clientY);
+    this.showPop(clientX, clientY);
   }
 
-  /** The popover opens at the clicked point and scales from it (not from its centre). */
+  /** The "Drive here" card opens beside the clicked point and scales from it (not from its centre). */
   private showPop(x: number, y: number): void {
-    const left = Math.min(Math.max(8, x + 10), window.innerWidth - 130), top = Math.min(Math.max(8, y + 10), window.innerHeight - 60);
-    this.pop.style.left = `${left}px`; this.pop.style.top = `${top}px`;
-    this.pop.style.transformOrigin = `${x - left}px ${y - top}px`;
-    this.pop.dataset.open = 'true';
+    const pop = this.pop;
+    if (!pop) return;
+    const left = Math.min(Math.max(8, x + 12), window.innerWidth - 150), top = Math.min(Math.max(8, y + 12), window.innerHeight - 70);
+    const o = pop.outer;
+    o.style.left = `${left}px`; o.style.top = `${top}px`;
+    o.style.transformOrigin = `${x - left}px ${y - top}px`;
+    pop.set(true, 'pointer');
   }
 
-  private hidePop(): void { this.pop.dataset.open = 'false'; }
+  private hidePop(): void { this.pop?.set(false, 'pointer'); }
+
+  /** The card and the torn edge of the print, rebuilt when the sheet is resized or the light changes. */
+  private paper(tone: Tone) {
+    const v = this.view;
+    if (this.under && this.under.tone === tone && this.under.w === v.width && this.under.h === v.height) return this.under;
+    const k = this.dpr; const pal = palette(tone);
+    const canvas = document.createElement('canvas'); canvas.width = v.width; canvas.height = v.height;
+    const g = canvas.getContext('2d')!;
+    g.fillStyle = g.createPattern(cardSheet(pal.card, 3), 'repeat')!;
+    g.fillRect(0, 0, v.width, v.height);
+    const m = MARGIN_PX * k;
+    const pts = tornRect(17, m, m, v.width - m, v.height - m, { amp: 0.006, fibre: 0.004, step: 3 * k });
+    fibreFringe(g, pts, [v.width / 2, v.height / 2], pal, 6 * k, 9);
+    this.under = { canvas, tone, print: pathOf(pts), w: v.width, h: v.height };
+    return this.under;
+  }
 
   draw(s: MapScreenState): void {
     if (!this.open_) return;
     this.waypoint = s.waypoint;
+    const tone = s.tone ?? 'day'; const pal = palette(tone);
     const ctx = this.ctx; const v = this.view; const k = this.dpr;
-    ctx.fillStyle = '#121418';
-    ctx.fillRect(0, 0, v.width, v.height);
+    const under = this.paper(tone);
+    ctx.drawImage(under.canvas, 0, 0);
+    ctx.save();
+    ctx.clip(under.print);
+    // The printed ground: a tint multiplied over the card, so the fibre shows through the ink.
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = pal.print; ctx.fillRect(0, 0, v.width, v.height);
+    ctx.globalCompositeOperation = 'source-over';
 
-    // Manifest grid: content tiles shaded, terrain tiles dark, faint cell outlines.
+    // Manifest grid: hills (terrain tiles) a step darker, city tiles left light, faint cell outlines.
     const side = TILE_SIZE_M * v.pxPerM;
     for (const content of [false, true]) {
       ctx.beginPath();
@@ -153,12 +205,11 @@ export class MapScreen {
         if (p.px > v.width || p.py > v.height || p.px + side < 0 || p.py + side < 0) continue;
         ctx.rect(p.px, p.py, side, side);
       }
-      ctx.fillStyle = content ? '#3b4049' : '#1f2226';
-      ctx.fill();
-      if (side > 12) { ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1; ctx.stroke(); }
+      if (!content) { ctx.globalAlpha = 0.65; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = pal.ground; ctx.fill(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } else { ctx.fillStyle = 'rgba(251,246,234,.32)'; ctx.fill(); }
+      if (side > 12) { ctx.strokeStyle = `${pal.timber}1a`; ctx.lineWidth = Math.max(1, k * 0.8); ctx.stroke(); }
     }
 
-    // Loaded nav edges, at the minimap's CSS widths for its scale (1/3 CSS px per metre), growing and shrinking with the zoom.
+    // Loaded nav edges, in ink, at the minimap's CSS widths for its scale (1/3 CSS px per metre), growing and shrinking with the zoom.
     const scale = (k / 2) * Math.min(3, Math.max(0.5, (v.pxPerM / k) * 3));
     for (const b of this.batches.values()) b.length = 0;
     for (const e of s.graph.edges()) {
@@ -181,25 +232,56 @@ export class MapScreen {
       ctx.beginPath();
       for (let i = 0; i < b.length; i += 4) { ctx.moveTo(b[i]!, b[i + 1]!); ctx.lineTo(b[i + 2]!, b[i + 3]!); }
       ctx.setLineDash(st.dash.map((d) => d * k)); ctx.strokeStyle = st.color; ctx.lineWidth = Math.max(k, st.width * scale);
+      ctx.globalAlpha = st.kind === 'path' ? 0.85 : 0.92;
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     ctx.setLineDash([]);
 
-    // Landmarks: white dot with a marigold ring and a label.
-    ctx.font = `${12 * k}px ui-monospace, monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    for (const l of this.landmarks) {
+    // Landmarks: a marigold cut disc with an inked name (and the Devanagari when zoomed in).
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const showDev = v.pxPerM / k > 0.25;
+    for (const l of this.labels) {
       const p = worldToMap(v, l.x, l.z);
-      if (p.px < -200 * k || p.py < -20 * k || p.px > v.width + 20 * k || p.py > v.height + 20 * k) continue;
-      ctx.beginPath(); ctx.arc(p.px, p.py, 5 * k, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff'; ctx.fill();
-      ctx.strokeStyle = MARIGOLD; ctx.lineWidth = 2.5 * k; ctx.stroke();
-      ctx.lineWidth = 3 * k; ctx.strokeStyle = '#000000'; ctx.strokeText(l.name, p.px + 9 * k, p.py);
-      ctx.fillStyle = '#f4efe6'; ctx.fillText(l.name, p.px + 9 * k, p.py);
+      if (p.px < -240 * k || p.py < -30 * k || p.px > v.width + 20 * k || p.py > v.height + 30 * k) continue;
+      drawMarker(ctx, p.px, p.py, 5.5 * k, pal);
+      ctx.font = `italic 600 ${13 * k}px Georgia, 'Times New Roman', serif`;
+      ctx.lineWidth = 3.5 * k; ctx.strokeStyle = `${pal.lip}c0`; ctx.strokeText(l.latin, p.px + 10 * k, p.py);
+      ctx.fillStyle = pal.ink; ctx.fillText(l.latin, p.px + 10 * k, p.py);
+      if (showDev && l.dev) {
+        ctx.font = `600 ${12 * k}px 'Noto Sans Devanagari', 'Kohinoor Devanagari', 'Devanagari Sangam MN', 'Nirmala UI', sans-serif`;
+        ctx.strokeText(l.dev, p.px + 10 * k, p.py + 15 * k); ctx.fillText(l.dev, p.px + 10 * k, p.py + 15 * k);
+      }
     }
 
-    for (const m of s.markers) { const p = worldToMap(v, m.x, m.z); drawMarker(ctx, p.px, p.py, 6 * k); }
-    if (s.waypoint) { const p = worldToMap(v, s.waypoint.x, s.waypoint.z); drawDiamond(ctx, p.px, p.py, 8 * k, SAFFRON); }
+    for (const m of s.markers) { const p = worldToMap(v, m.x, m.z); drawMarker(ctx, p.px, p.py, 6 * k, pal); }
+    if (s.waypoint) { const p = worldToMap(v, s.waypoint.x, s.waypoint.z); drawDiamond(ctx, p.px, p.py, 8 * k, pal); }
     const me = worldToMap(v, s.x, s.z);
-    drawPlayer(ctx, me.px, me.py, s.headingDeg, 10 * k);
+    drawPlayer(ctx, me.px, me.py, s.headingDeg, 11 * k, pal);
+    ctx.restore();
+
+    // The torn edge's own ink bleed, then the atlas neatline with tick marks and the north tab in the margin.
+    ctx.save(); ctx.lineJoin = 'round'; ctx.strokeStyle = `${pal.timber}40`; ctx.lineWidth = 2.5 * k; ctx.stroke(under.print); ctx.restore();
+    const n0 = 12 * k; const n1 = 18 * k;
+    ctx.save();
+    ctx.strokeStyle = `${pal.ink}cc`; ctx.lineWidth = 1.6 * k; ctx.strokeRect(n0, n0, v.width - 2 * n0, v.height - 2 * n0);
+    ctx.strokeStyle = `${pal.ink}8c`; ctx.lineWidth = 0.8 * k; ctx.strokeRect(n1, n1, v.width - 2 * n1, v.height - 2 * n1);
+    ctx.strokeStyle = `${pal.ink}80`; ctx.lineWidth = 1 * k; ctx.beginPath();
+    for (let i = 1; i < 12; i++) {
+      const x = n0 + ((v.width - 2 * n0) * i) / 12; const y = n0 + ((v.height - 2 * n0) * i) / 12;
+      ctx.moveTo(x, n0); ctx.lineTo(x, n1); ctx.moveTo(x, v.height - n0); ctx.lineTo(x, v.height - n1);
+      ctx.moveTo(n0, y); ctx.lineTo(n1, y); ctx.moveTo(v.width - n0, y); ctx.lineTo(v.width - n1, y);
+    }
+    ctx.stroke();
+    // the plate's title, set small in the top margin, and the north tab
+    ctx.fillStyle = `${pal.ink}d9`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = `600 ${10.5 * k}px Georgia, 'Times New Roman', serif`;
+    if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${1.6 * k}px`;
+    ctx.fillText('KATHMANDU VALLEY', 30 * k, 27 * k);
+    if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px';
+    ctx.restore();
+    const tab = new Path2D(); tab.roundRect(-18, -11, 36, 22, 4);
+    cutPiece(ctx, tab, v.width / 2, 27 * k, 0, k, pal.brickDeep, { pal, lit: 1.4, line: 1.8, shadow: 2.2 });
+    ctx.save(); ctx.font = `700 ${18 * k}px Georgia, 'Times New Roman', serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = pal.lip; ctx.fillText('N', v.width / 2, 28 * k); ctx.restore();
   }
 }

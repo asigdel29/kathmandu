@@ -1,19 +1,21 @@
 import type { Toast } from '../activities/types.ts';
-import { el, flush } from './dom.ts';
-import { DURATION_MS, flickDismiss, dampedDrag, PausableTimer } from './motion.ts';
+import { Card, h } from './Cards.ts';
+import { dampedDrag, flickDismiss, PausableTimer } from './timing.ts';
 
 const SHOWN_MS = 2800;
 const NARRATIVE_MS = 3400;
 const MAX_VISIBLE = 3;
+/** A hidden tab never ends a transition: the node goes anyway after this long. */
+const REMOVE_AFTER_MS = 6000;
 
-interface Live { toast: Toast; node: HTMLElement; timer: PausableTimer; closing: boolean }
+interface Live { toast: Toast; card: Card; timer: PausableTimer; closing: boolean }
 
 /**
- * One toast system, mounted once and fed from anywhere (`toaster.show(...)`). Each toast enters from scale(0.95) and
- * opacity 0 with a transition (so a burst of them retargets instead of restarting), leaves faster than it came, and goes
- * on a flick (more than 0.11 px/ms) or a drag past 80 px with the pointer captured and extra touches ignored. Timers take
- * their time from `tick()` and so stand still while the page is hidden. The first narrative toast of each kind (a "Fare
- * paid") takes the paper rise once; after that it is a plain toast.
+ * One toast system, mounted once and fed from anywhere (`toaster.show(...)`). Each toast is a paper tag on the shared
+ * `Card` (docs/paper-spec.md, Interface motion): it enters by the system tilt from scale .95 and opacity 0, leaves faster
+ * than it came, and goes on a flick (more than 0.11 px/ms) or a drag past 80 px, with the pointer captured and extra
+ * touches ignored. Timers take their time from `tick()` and so stand still while the page is hidden. The first narrative
+ * toast of each kind ("Fare paid", "Momo aayo!") takes the paper rise once; after that it is a plain toast.
  */
 export class Toaster {
   readonly root: HTMLElement;
@@ -21,22 +23,20 @@ export class Toaster {
   private risen = new Set<string>();
 
   constructor(parent: HTMLElement) {
-    this.root = el('div', '', '', { id: 'toasts', 'aria-live': 'polite' });
+    this.root = h('div', { id: 'toasts', 'aria-live': 'polite' });
     parent.appendChild(this.root);
   }
 
   get count(): number { return this.live.filter((l) => !l.closing).length; }
 
   show(t: Toast): void {
-    const node = el('div', 'toast paper-card', '', { role: 'status', 'data-tone': t.tone });
-    node.append(el('div', 'toast-text', t.text));
-    if (t.detail) node.append(el('div', 'toast-detail', t.detail));
-    const rise = t.tone === 'narrative' && !this.risen.has(t.text);
-    if (rise) { this.risen.add(t.text); node.dataset.rise = 'true'; }
-    this.root.appendChild(node);
-    flush(node);
-    node.classList.add('in');
-    const live: Live = { toast: t, node, timer: new PausableTimer(t.tone === 'narrative' ? NARRATIVE_MS : SHOWN_MS, () => this.dismiss(live, 0)), closing: false };
+    const hinge = h('div', { class: 'tag toast', role: 'status', 'data-tone': t.tone }, h('div', { class: 'toast-text', text: t.text }), t.detail ? h('div', { class: 'toast-detail', text: t.detail }) : null);
+    const card = new Card(h('div', { class: 'toast-wrap' }, hinge), hinge, 'bottom');
+    this.root.appendChild(card.outer);
+    const first = t.tone === 'narrative' && !this.risen.has(t.text);
+    if (first) this.risen.add(t.text);
+    card.set(true, first ? 'first-time' : 'system');
+    const live: Live = { toast: t, card, timer: new PausableTimer(t.tone === 'narrative' ? NARRATIVE_MS : SHOWN_MS, () => this.dismiss(live, 0)), closing: false };
     this.live.push(live);
     this.drag(live);
     // the oldest leave when too many are up
@@ -47,30 +47,27 @@ export class Toaster {
   /** The page's clock: ms since the last call, 0 while the page is hidden. */
   tick(dtMs: number): void { for (const l of [...this.live]) l.timer.tick(dtMs); }
 
-  pause(): void { for (const l of this.live) l.timer.pause(); }
-  resume(): void { for (const l of this.live) l.timer.resume(); }
-
   private dismiss(l: Live, dx: number): void {
     if (l.closing) return;
     l.closing = true;
     l.timer.cancel();
-    l.node.classList.remove('in');
-    l.node.classList.add('out');
-    if (dx !== 0) l.node.style.transform = `translateX(${Math.sign(dx) * 120}%)`;
-    const done = () => { l.node.remove(); this.live = this.live.filter((x) => x !== l); };
-    l.node.addEventListener('transitionend', (e) => { if (e.target === l.node && e.propertyName === 'opacity') done(); });
-    // a hidden tab never ends a transition: the node goes anyway
-    setTimeout(done, DURATION_MS.toast * 6);
+    const o = l.card.outer;
+    o.classList.remove('snap');
+    if (dx !== 0) o.style.transform = `translateX(${Math.sign(dx) * 120}%)`;
+    l.card.set(false, dx !== 0 ? 'pointer' : 'system');
+    const done = () => { o.remove(); this.live = this.live.filter((x) => x !== l); };
+    o.addEventListener('transitionend', (e) => { if (e.target === o && e.propertyName === 'opacity') done(); });
+    setTimeout(done, REMOVE_AFTER_MS);
   }
 
   private drag(l: Live): void {
-    const n = l.node;
+    const n = l.card.outer;
     let id: number | undefined, x0 = 0, t0 = 0, dx = 0;
     n.addEventListener('pointerdown', (e) => {
-      if (id !== undefined) return; // a second finger does not take over
+      if (id !== undefined || l.closing) return; // a second finger does not take over
       id = e.pointerId; x0 = e.clientX; t0 = e.timeStamp; dx = 0;
       n.setPointerCapture(id);
-      n.dataset.dragging = 'true';
+      n.classList.add('snap'); // no transition while the card follows the pointer
       l.timer.pause();
     });
     n.addEventListener('pointermove', (e) => {
@@ -81,9 +78,8 @@ export class Toaster {
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       id = undefined;
-      delete n.dataset.dragging;
-      if (flickDismiss(dx, e.timeStamp - t0)) this.dismiss(l, dx);
-      else { n.style.transform = ''; l.timer.resume(); }
+      if (flickDismiss(dx, e.timeStamp - t0)) this.dismiss(l, dx || 1);
+      else { n.classList.remove('snap'); n.style.transform = ''; l.timer.resume(); }
     };
     n.addEventListener('pointerup', end);
     n.addEventListener('pointercancel', end);

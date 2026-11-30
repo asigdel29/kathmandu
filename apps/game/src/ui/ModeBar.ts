@@ -1,12 +1,12 @@
 import { MODES, type Mode } from '../activities/types.ts';
-import { el } from './dom.ts';
-import { TooltipTiming } from './motion.ts';
+import { h } from './Cards.ts';
+import { TooltipTiming } from './timing.ts';
 
 export interface ModeBarOptions {
   /** Walk was pressed (an instant switch). */
   onWalk(): void;
   /** Drive was pressed: open the picker. */
-  onDrive(source: 'pointer' | 'keyboard'): void;
+  onDrive(): void;
 }
 
 const TIPS: Record<Mode, string> = {
@@ -17,25 +17,26 @@ const TIPS: Record<Mode, string> = {
 };
 
 /**
- * Walk / Drive / Sail / Fly, the primary control. Switching modes never animates (it is repeated all day); a pressed
- * button gives under the finger (scale 0.97). Sail and Fly are shown and switched off until the vehicle roster arrives.
- * The tooltips wait before the first and then open at once.
+ * Walk / Drive / Sail / Fly, the primary control, as a paper tag of four tabs (docs/paper-spec.md, Interface motion).
+ * Switching modes never animates (it is repeated all day); a pressed tab gives under the finger (scale .97, the shared
+ * `.btn`). Sail and Fly are shown and switched off until the vehicle roster arrives. The first tooltip waits, the next
+ * ones open at once.
  */
 export class ModeBar {
   readonly root: HTMLElement;
   private buttons = new Map<Mode, HTMLButtonElement>();
-  private tip = el('div', 'tooltip', '', { role: 'tooltip', 'data-open': 'false' });
+  private tip = h('div', { class: 'mode-tip', role: 'tooltip', 'data-open': 'false' });
   private timing = new TooltipTiming();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private mode: Mode = 'walk';
 
   constructor(parent: HTMLElement, private opts: ModeBarOptions) {
-    this.root = el('div', 'paper-card', '', { id: 'modebar', role: 'toolbar', 'aria-label': 'Mode' });
+    this.root = h('div', { class: 'tag modebar', id: 'modebar', role: 'toolbar', 'aria-label': 'Mode' });
     for (const m of MODES) {
-      const b = el('button', 'btn mode-btn', '', { type: 'button', 'data-mode': m.id, 'aria-pressed': 'false' });
-      b.append(el('span', 'mode-en', m.label), el('span', 'mode-ne', m.labelNe));
+      const b = h('button', { class: 'btn mode-btn', type: 'button', 'data-mode': m.id, 'aria-pressed': 'false' },
+        h('span', { class: 'mode-en', text: m.label }), h('span', { class: 'mode-ne', lang: 'ne', text: m.labelNe }));
       if (!m.enabled) { b.setAttribute('aria-disabled', 'true'); b.dataset.disabled = 'true'; }
-      b.addEventListener('click', () => this.press(m.id, m.enabled));
+      b.addEventListener('click', (e) => { this.press(m.id, m.enabled); if (e.detail > 0) b.blur(); }); // a pointer press hands the keyboard back to the game
       b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.showTip(m.id, b); });
       b.addEventListener('pointerleave', () => this.hideTip(m.id));
       b.addEventListener('focus', () => this.showTip(m.id, b));
@@ -49,18 +50,18 @@ export class ModeBar {
   }
 
   get driveButton(): HTMLElement { return this.buttons.get('drive')!; }
+  get current(): Mode { return this.mode; }
 
   /** Instant: no transition, whatever sets it (a click, a key, the game). */
   setMode(m: Mode): void {
     this.mode = m;
     for (const [id, b] of this.buttons) { const on = id === m; b.dataset.selected = String(on); b.setAttribute('aria-pressed', String(on)); }
   }
-  get current(): Mode { return this.mode; }
 
   private press(m: Mode, enabled: boolean): void {
     if (!enabled) return;
     if (m === 'walk') this.opts.onWalk();
-    else if (m === 'drive') this.opts.onDrive('pointer');
+    else if (m === 'drive') this.opts.onDrive();
   }
 
   private showTip(id: Mode, b: HTMLElement): void {
@@ -70,7 +71,6 @@ export class ModeBar {
       this.tip.textContent = TIPS[id];
       const bar = this.root.getBoundingClientRect(), r = b.getBoundingClientRect();
       this.tip.style.left = `${r.left - bar.left + r.width / 2}px`;
-      this.tip.style.transformOrigin = '50% 0';
       this.tip.dataset.instant = String(instant);
       this.tip.dataset.open = 'true';
       this.timing.opened(id);

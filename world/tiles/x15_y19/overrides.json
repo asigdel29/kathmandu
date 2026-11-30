@@ -1,0 +1,295 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a338891938": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a338891960": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "amrit science csit classes"
+    },
+    "a346929660": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2,
+      "name": "Dairy Development Corporation"
+    },
+    "a370086320": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 4,
+      "name": "Prabhu Finance"
+    },
+    "a371472526": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "kathmandu metropolitian office-26"
+    },
+    "a371910866": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Nepal Scouts National Heaquarters"
+    },
+    "a387262328": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 5,
+      "name": "Nepal Investment Bank"
+    },
+    "a387268612": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 5,
+      "name": "Metro Park"
+    },
+    "a392172210": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Kali Mata Mandir"
+    },
+    "a407145308": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "name": "Vootoo Food Voutique"
+    },
+    "a407145362": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a409339082": {
+      "style": "rcc_plaster_white",
+      "roof": "flat"
+    },
+    "a411186320": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a411186326": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a413761962": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a413761974": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a413789264": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a413789272": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a413791174": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5,
+      "name": "Blue Mountain Home Stay Nepal"
+    },
+    "a413791218": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5,
+      "name": "Elbrus Home Second Building"
+    },
+    "a413791228": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5,
+      "name": "Elbrus Home Main Building"
+    },
+    "a413793002": {
+      "name": "CIWEC Hospital",
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a413803628": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5,
+      "name": "Famous House Kathmandu"
+    },
+    "a413806704": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a5567299": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Nepal Scout Head Quarter"
+    },
+    "a439551956": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a439801948": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440455784": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440455788": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440455790": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440455792": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Nist College"
+    },
+    "a440455796": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440455800": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440455804": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440455806": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "जनकनाथ स्मृति मा. वि."
+    },
+    "a440455808": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440455810": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440455816": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "National School Of Science"
+    },
+    "a440455818": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440455822": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a440455824": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440829236": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a440829256": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a441154552": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a463670428": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "ASCOL"
+    },
+    "a463670430": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Amrit Campus Boys Hostel"
+    },
+    "a477383602": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a490043412": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a491246354": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a610194434": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a682772798": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a1091614020": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5,
+      "name": "Metro Inn Pvt Ltd"
+    },
+    "a1300043708": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a1302037520": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "name": "Surya Heritage Hotel"
+    },
+    "a1302037530": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a1464342646": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a1812362788": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a24628881": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "श्री शान्ति बिध्यागृह मा. वि."
+    },
+    "a1816652434": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    }
+  },
+  "roads": {}
+}

@@ -5,7 +5,7 @@ import type { NavGraph } from '../traffic/NavGraph.ts';
 import { ActivityHud } from '../ui/ActivityHud.ts';
 import { DrivePicker } from '../ui/DrivePicker.ts';
 import { ModeBar } from '../ui/ModeBar.ts';
-import { VisibleClock } from '../ui/motion.ts';
+import { VisibleClock } from '../ui/timing.ts';
 import type { DriveChoice } from '../ui/pickerModel.ts';
 import { Toaster } from '../ui/Toaster.ts';
 import { ActivitySystem } from './ActivitySystem.ts';
@@ -63,7 +63,7 @@ export class DriveUi {
     this.world = new ActivityWorld(o.scene, o.paper, o.groundY);
     this.toaster = new Toaster(o.parent);
     this.hud = new ActivityHud(o.parent, { onChoose: (n) => this.system.choose(n) });
-    this.modeBar = new ModeBar(o.parent, { onWalk: () => this.walk(), onDrive: (s) => this.picker.open(s) });
+    this.modeBar = new ModeBar(o.parent, { onWalk: () => this.walk(), onDrive: () => this.picker.open('pointer') });
     this.picker = new DrivePicker(o.parent, () => this.modeBar.driveButton, { onStart: (c) => { void this.startActivity(c); }, onOpenChange: (open) => { if (open) o.host.releasePointer(); } });
   }
 
@@ -106,8 +106,8 @@ export class DriveUi {
   update(frameDt: number, t: ActivityTick | null, keys: DriveKeys): void {
     this.data.sync(this.o.tiles());
     this.toaster.tick(this.clock.delta());
-    if (keys.picker) this.picker.toggle('keyboard');
-    if (keys.choice !== undefined && !this.picker.isOpen) this.system.choose(keys.choice);
+    if (keys.picker) this.picker.toggle('key');
+    if (keys.choice !== undefined && !this.picker.isOpen) { this.hud.closeVia = 'key'; this.system.choose(keys.choice); }
     if (t) {
       if (!this.driving) { this.driving = true; this.modeBar.setMode('drive'); }
       if (this.system.active) this.system.tick(t);

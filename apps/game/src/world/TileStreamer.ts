@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { heightAt, parseTileId, tileId, tileIndexAt, tileOrigin, TILE_SIZE_M, type TileId } from '@ktm/geo';
 import { armFold, armRise, type BuildingPaper } from '../paper/index.ts';
+import { tileGesture } from '../paper/buildings/gesture.ts';
 import type { Physics } from '../physics/Physics.ts';
 import type { PropsRenderer } from './PropsRenderer.ts';
 import { desiredTiles } from './rings.ts';
@@ -11,6 +12,12 @@ const MAX_CONCURRENT = 4;
 function disposeGroup(group: THREE.Object3D): void {
   group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   group.removeFromParent();
+}
+
+/** Metres between the smooth surface and the printed step top under (x, z) in a tile (0 where it is not a hill). */
+function stepOffset(tile: LoadedTile, worldX: number, worldZ: number): number {
+  const o = tileOrigin(tile.id);
+  return tile.page.stepOffset(worldX - o.x, worldZ - o.z);
 }
 
 /**
@@ -27,6 +34,8 @@ export class TileStreamer {
   private folding: { tile: LoadedTile; endsAt: number }[] = [];
   private pending?: Promise<void>;
   private focus = new THREE.Vector3();
+  /** Called as a tile of buildings starts to rise or fold (the sound engine's flaps); a gesture is one tile, not one building. */
+  onGesture?: (g: { key: string; up: boolean; x: number; z: number; size: number; delay: number }) => void;
 
   constructor(private scene: THREE.Scene, private physics: Physics, private props: PropsRenderer, private loader: TileLoader, private buildings?: BuildingPaper) {}
 
@@ -71,8 +80,17 @@ export class TileStreamer {
     if (!tile.built || !this.buildings) return;
     const o = tileOrigin(tile.id);
     const d = Math.hypot(o.x + TILE_SIZE_M / 2 - this.focus.x, o.z + TILE_SIZE_M / 2 - this.focus.z);
-    armRise(tile.built, this.focus.x, this.focus.z, this.now(), tileRiseBase(d));
+    const base = tileRiseBase(d);
+    armRise(tile.built, this.focus.x, this.focus.z, this.now(), base);
     this.buildings.active.add(tile.built);
+    this.announce(tile, true, base);
+  }
+
+  /** Tell the sound engine a tile has started to rise or fold: one gesture, at the building that moves first. */
+  private announce(tile: LoadedTile, up: boolean, delay: number): void {
+    if (!this.onGesture || !tile.built) return;
+    const g = tileGesture(tile.built, up);
+    if (g) this.onGesture({ key: `${tile.id}|${up ? 'up' : 'down'}`, up, delay, ...g });
   }
 
   private add(tile: LoadedTile): void {
@@ -89,12 +107,13 @@ export class TileStreamer {
     if (tile.lod === 0) { this.physics.removeTile(id); this.props.removeTile(id); }
     this.tiles.delete(id);
     // buildings fold flat the way they rose (farthest first); the tile leaves once the last one has landed
-    if (fold && tile.built && this.buildings) this.folding.push({ tile, endsAt: armFold(tile.built, this.now()) });
+    if (fold && tile.built && this.buildings) { this.folding.push({ tile, endsAt: armFold(tile.built, this.now()) }); this.announce(tile, false, 0); }
     else this.finish(tile);
   }
 
   private finish(tile: LoadedTile): void {
     if (tile.built) this.buildings?.active.delete(tile.built);
+    tile.page.dispose();
     disposeGroup(tile.group);
   }
 
@@ -114,6 +133,16 @@ export class TileStreamer {
     for (const f of this.folding) this.finish(f.tile);
     this.folding = [];
     for (const tile of this.tiles.values()) this.armTile(tile);
+  }
+
+  /**
+   * How far the printed ground differs from the smooth heightfield at (x, z): the offset that sets a figure's feet on the
+   * step top of a contour hill (physics and walking keep the smooth surface). 0 off the hills and where no tile is loaded.
+   */
+  stepOffsetAt(worldX: number, worldZ: number): number {
+    const c = tileIndexAt(worldX, worldZ);
+    const tile = this.tiles.get(tileId(c.i, c.j));
+    return tile ? stepOffset(tile, worldX, worldZ) : 0;
   }
 
   heightAt(worldX: number, worldZ: number): number | undefined {

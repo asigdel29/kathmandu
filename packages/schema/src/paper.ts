@@ -1,0 +1,148 @@
+import { z } from 'zod';
+
+/**
+ * `world/heroes/<slug>/paper.json`: a landmark built from paper (docs/paper-spec.md) instead of a model file.
+ * The recipe names a kit from `apps/game/src/paper/landmarks/`, its parameters, the seed of its prints and its two
+ * accents. Outlines (the terrace, the plinth, the printed page) come from the hero's own `hero.json` footprint.
+ * Lengths are metres, angles degrees, in the hero's frame: origin at the anchor, +x east, +z south, before the
+ * hero's `rotationDeg` is applied.
+ */
+const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a #rrggbb colour');
+const Metres = z.number().positive().max(400);
+/** A position or offset on the ground in the hero's frame: [x east, z south]. */
+const XZ = z.tuple([z.number().min(-1000).max(1000), z.number().min(-1000).max(1000)]);
+
+/** The stepped stair a hero walks up: `steps` thin treads on stepped stringers, rise <= 1/8 of the 1.7 m hero. */
+export const PlinthParams = z.object({
+  steps: z.number().int().min(1).max(40),
+  width: Metres,
+  /** Tread depth, m. */
+  run: z.number().min(0.25).max(3).default(0.9),
+  /** Rise per step, m (at most 0.2125 = 1.7 / 8). */
+  rise: z.number().min(0.04).max(0.2125).default(0.17),
+  /** Direction the stair climbs toward, degrees clockwise from north (0 = north, 90 = east). */
+  headingDeg: z.number().default(0),
+  /** Stone side walls (a parapet along both flanks), m high above the top tread; 0 = open flanks. */
+  parapet: z.number().min(0).max(3).default(0),
+  /** `ground`: `at` is the landing where the top tread meets the site, and the stair is as long as the ground below needs (the foot lands on the terrain); `none`: `at` is the foot and `steps` is exact. */
+  fit: z.enum(['none', 'ground']).default('none'),
+}).strict();
+export type PlinthParams = z.infer<typeof PlinthParams>;
+
+export const StupaParams = z.object({
+  /** Dome radius, m (the kit scales the whole tower by the recipe's `scale`). */
+  radius: Metres,
+  /** Dome height over its drum, m. */
+  domeHeight: Metres,
+  /** Harmika (the gilded box with the eyes), m square. */
+  harmika: Metres,
+  /** Spire: steps in the stepped stack (thirteen for the great stupas) and its total height, m. */
+  spireSteps: z.number().int().min(3).max(13).default(13),
+  spireHeight: Metres,
+  /** Drum under the dome: sides (an even polygon) and height, m. */
+  drumHeight: z.number().min(0).max(30).default(1.5),
+  /** The tower sits on a plinth of `levels` square steps, half width `halfWidth` at the foot (m), each `rise` high. */
+  plinth: z.object({ halfWidth: Metres, levels: z.number().int().min(1).max(5), rise: z.number().min(0.3).max(6) }).strict().optional(),
+  /** Lotus petals at the dome's crown (Swayambhu) and the colour of the eyes' brow band. */
+  lotus: z.boolean().default(false),
+  /** Prayer flags strung from the spire to the terrace edge (count of lines). */
+  flags: z.number().int().min(0).max(24).default(8),
+}).strict();
+export type StupaParams = z.infer<typeof StupaParams>;
+
+export const PagodaParams = z.object({
+  /** Plan of the lowest storey: a square of `width` m (the kit also turns a polygon plan into prisms). */
+  width: Metres,
+  /** Depth of the plan, m (defaults to the width). */
+  depth: Metres.optional(),
+  /** Roof tiers; each is one storey prism and one roof flat. */
+  tiers: z.number().int().min(1).max(5),
+  /** Storey wall height of the lowest tier, m; upper tiers step down by `shrink`. */
+  storeyHeight: Metres,
+  /** Each tier's plan is `taper` x the one below (0.55-0.95), each storey `shrink` x as high. */
+  taper: z.number().min(0.5).max(0.98).default(0.8),
+  shrink: z.number().min(0.5).max(1).default(0.9),
+  /** Roof overhang past the storey wall, m. */
+  overhang: z.number().min(0.2).max(6).default(1.6),
+  /** Gilt roofs (matte printed gold) or kraft tile roofs. */
+  gilt: z.boolean().default(false),
+  /** Walls of Newari brick, or dark carved timber (Pashupatinath). */
+  body: z.enum(['brick', 'timber']).default('brick'),
+  /** The finial's height, m (the gajur: a lotus base, tiers and a pinnacle in printed gold). */
+  finial: z.number().min(0.5).max(12).default(3),
+  /** A stepped stone podium under the temple (`levels` steps `rise` m high, each `grow` m wider per side than the one above). */
+  podium: z.object({ levels: z.number().int().min(1).max(5), rise: z.number().min(0.2).max(4), grow: z.number().min(0.4).max(4).default(1.4) }).strict().optional(),
+}).strict();
+export type PagodaParams = z.infer<typeof PagodaParams>;
+
+export const ShikharaParams = z.object({
+  /** Square plan, m. */
+  width: Metres,
+  /** Total height, m. */
+  height: Metres,
+  /** Die-cut layers in the stepped stack (curved profile). */
+  layers: z.number().int().min(4).max(24).default(14),
+  /** Small corner towers around the main one. */
+  cornerTowers: z.number().int().min(0).max(4).default(4),
+  /** Gilt amalaka and kalasha on top. */
+  gilt: z.boolean().default(true),
+  /** A stepped square podium under the temple (`levels` steps `rise` m high, each `grow` m wider per side than the one above). */
+  podium: z.object({ levels: z.number().int().min(1).max(5), rise: z.number().min(0.2).max(4), grow: z.number().min(0.4).max(4).default(1.4) }).strict().optional(),
+  /** Arcaded storeys between the podium and the tower. */
+  storeys: z.object({ count: z.number().int().min(1).max(3), height: Metres }).strict().optional(),
+}).strict();
+export type ShikharaParams = z.infer<typeof ShikharaParams>;
+
+/** What stands on a square or terrace: the pieces of an ensemble, each placed in the hero's frame. */
+const Placed = <K extends string, P extends z.ZodTypeAny>(kit: K, params: P) =>
+  z.object({ kit: z.literal(kit), at: XZ, yawDeg: z.number().default(0), scale: z.number().positive().default(1), seedOffset: z.number().int().default(0), params }).strict();
+
+export const EnsemblePart = z.discriminatedUnion('kit', [
+  Placed('pagoda', PagodaParams),
+  Placed('shikhara', ShikharaParams),
+  Placed('stupa', StupaParams),
+  Placed('plinth', PlinthParams),
+  Placed('lion', z.object({ height: z.number().min(0.4).max(6).default(1.6) }).strict()),
+  Placed('column', z.object({ height: z.number().min(2).max(20).default(8), gilt: z.boolean().default(true) }).strict()),
+]);
+export type EnsemblePart = z.infer<typeof EnsemblePart>;
+
+export const EnsembleParams = z.object({ parts: z.array(EnsemblePart).min(1).max(24) }).strict();
+export type EnsembleParams = z.infer<typeof EnsembleParams>;
+
+/** The ground the landmark stands on, printed from the hero's footprint ring. */
+export const SiteParams = z.object({
+  /** `terrace`: stone plinth walls on the footprint (a flat lid `height` m over the anchor, walls reaching `below` m under it);
+   *  `page`: only a printed region (paving, ghats) on the ground; `none`. */
+  kind: z.enum(['terrace', 'page', 'none']).default('none'),
+  height: z.number().min(0).max(8).default(1),
+  below: z.number().min(0).max(30).default(6),
+  /** Paving ink of the printed region (a #rrggbb); the kit picks a stone value from the palette when absent. */
+  paving: Hex.optional(),
+  /** Ghats and water: a polyline (in the hero's frame) drawn as a stepped stone edge with a wash of river beside it. */
+  river: z.array(XZ).min(2).max(12).optional(),
+  riverHalfWidth: z.number().min(2).max(40).default(9),
+}).strict();
+export type SiteParams = z.infer<typeof SiteParams>;
+
+const common = {
+  version: z.literal(1),
+  /** Seed of every print and of every variant choice. */
+  seed: z.number().int().min(0).max(2 ** 31 - 1),
+  /** Toy scale of the landmark: 1 = surveyed size. The stupas are built nearer and chunkier so their top stays in frame. */
+  scale: z.number().min(0.2).max(2).default(1),
+  /** Turns the landmark about the anchor, degrees clockwise from above (the temple's own axis against north). */
+  yawDeg: z.number().default(0),
+  /** The two accents the landmark carries against its base (palette hexes: marigold and prayer-flag blue by default). */
+  accents: z.tuple([Hex, Hex]).default(['#E8902B', '#3F7DB3']),
+  site: SiteParams.default({ kind: 'none', height: 1, below: 6, riverHalfWidth: 9 }),
+};
+
+export const PaperRecipe = z.discriminatedUnion('kit', [
+  z.object({ ...common, kit: z.literal('stupa'), params: StupaParams, plinth: PlinthParams.optional(), plinthAt: XZ.optional() }).strict(),
+  z.object({ ...common, kit: z.literal('pagoda'), params: PagodaParams, plinth: PlinthParams.optional(), plinthAt: XZ.optional() }).strict(),
+  z.object({ ...common, kit: z.literal('shikhara'), params: ShikharaParams, plinth: PlinthParams.optional(), plinthAt: XZ.optional() }).strict(),
+  z.object({ ...common, kit: z.literal('ensemble'), params: EnsembleParams }).strict(),
+]);
+export type PaperRecipe = z.infer<typeof PaperRecipe>;
+export type PaperKit = PaperRecipe['kit'];

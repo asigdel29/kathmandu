@@ -31,7 +31,38 @@ it('writes a schema-valid manifest from built tiles and modelled heroes', async 
   const m = Manifest.parse(buildManifest({ tilesDir: f.outRoot, worldDir: f.worldDir, baseUrl: BASE }));
   expect(m.tiles).toEqual({ x14_y17: { hash: f.meta.inputsHash, kind: 'terrain', zone: f.meta.zone, buildings: 1 } });
   expect(Object.keys(m.heroes)).toEqual(['test-stupa']);
-  expect(m.heroes['test-stupa']).toEqual({ tile: 'x14_y17', url: `${BASE}heroes/test-stupa/${SHA}/model.glb`, sha256: SHA, lat: 27.7043, lon: 85.307, rotationDeg: 0, scale: 1 });
+  expect(m.heroes['test-stupa']).toEqual({ tile: 'x14_y17', url: `${BASE}heroes/test-stupa/${SHA}/model.glb`, sha256: SHA, lat: 27.7043, lon: 85.307, rotationDeg: 0, scale: 1, legacy: true });
+});
+
+const RECIPE = {
+  version: 1, kit: 'pagoda', seed: 7, scale: 1,
+  params: { width: 12, tiers: 3, storeyHeight: 4 },
+};
+
+it('a hero with a paper recipe publishes the recipe and its footprint, no model, and is not legacy', async () => {
+  const f = await builtFixture();
+  mkdirSync(`${f.worldDir}/heroes/paper-temple`, { recursive: true });
+  writeFileSync(`${f.worldDir}/heroes/paper-temple/hero.json`, JSON.stringify({
+    slug: 'paper-temple', name: 'Paper Temple', tier: 'A', lat: 27.7043, lon: 85.307, rotationDeg: 0,
+    footprint: [[85.3069, 27.7042], [85.3071, 27.7042], [85.3071, 27.7044]], model: { sha256: SHA, triangles: 100 },
+  }));
+  writeFileSync(`${f.worldDir}/heroes/paper-temple/paper.json`, JSON.stringify(RECIPE));
+  const m = Manifest.parse(buildManifest({ tilesDir: f.outRoot, worldDir: f.worldDir, baseUrl: BASE }));
+  const h = m.heroes['paper-temple']!;
+  expect(h.legacy).toBe(false);
+  expect(h.url).toBeUndefined(); expect(h.sha256).toBeUndefined();
+  expect(h.paper?.kit).toBe('pagoda');
+  expect(h.paper && h.paper.kit === 'pagoda' ? h.paper.params.tiers : 0).toBe(3);
+  expect(h.footprint).toHaveLength(3);
+  expect(h.footprint![0]).toEqual([expect.any(Number), expect.any(Number)]);
+});
+
+it('a bad paper.json stops the manifest and names the hero', async () => {
+  const f = await builtFixture();
+  mkdirSync(`${f.worldDir}/heroes/broken`, { recursive: true });
+  writeFileSync(`${f.worldDir}/heroes/broken/hero.json`, JSON.stringify({ slug: 'broken', name: 'B', tier: 'A', lat: 27.7043, lon: 85.307, footprint: [[85.3069, 27.7042], [85.3071, 27.7042], [85.3071, 27.7044]] }));
+  writeFileSync(`${f.worldDir}/heroes/broken/paper.json`, JSON.stringify({ ...RECIPE, params: { width: -1, tiers: 3 } }));
+  expect(() => buildManifest({ tilesDir: f.outRoot, worldDir: f.worldDir, baseUrl: BASE })).toThrow(/heroes\/broken\/paper\.json/);
 });
 
 it('merge keeps remote tiles that were not rebuilt and lets local builds win', async () => {

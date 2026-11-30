@@ -1,5 +1,6 @@
 import { ACTIVITIES, VEHICLE_CHOICES } from '../activities/types.ts';
-import { el, flush } from './dom.ts';
+import { Card, h } from './Cards.ts';
+import type { Trigger } from './motion.ts';
 import { PickerModel, type DriveChoice, type DriveStart } from './pickerModel.ts';
 
 export interface DrivePickerOptions {
@@ -9,84 +10,76 @@ export interface DrivePickerOptions {
 }
 
 /**
- * The Drive picker: a popover from the Drive button with the vehicle (taxi, motorbike, Sajha bus, microbus, Safa tempo,
- * truck), the activity (Free drive, Bus route, Taxi fares, Momo delivery, Ride share), where to start (here, or the point
- * "Drive here" took from the map) and "Start driving". Opened with a pointer it scales in from its trigger (200 ms, ease-out,
- * from scale 0.95); opened with the key it appears at once.
+ * The Drive picker: a card of paper sheets that opens from the Drive tab with the vehicle (taxi, motorbike, Sajha bus,
+ * microbus, Safa tempo, truck), the activity (Free drive, Bus route, Taxi fares, Momo delivery, Ride share), where to
+ * start (here, or the point "Drive here" took from the map) and "Start driving". A pointer opens it with the 200 ms hinge
+ * tilt from the trigger (scaled from 0.95, origin at the Drive tab); the G key opens and closes it in 0 ms.
  */
 export class DrivePicker {
-  readonly root: HTMLElement;
+  readonly card: Card;
   readonly model = new PickerModel();
-  private isOpenFlag = false;
   private vehicleBtns = new Map<string, HTMLButtonElement>();
   private activityBtns = new Map<string, HTMLButtonElement>();
-  private startLine = el('div', 'pk-start');
-  private hintLine = el('div', 'pk-hint');
-  private go = el('button', 'btn primary pk-go', 'Start driving', { type: 'button' });
+  private startLine = h('div', { class: 'pk-start' });
+  private hintLine = h('div', { class: 'pk-hint' });
+  private go = h('button', { class: 'btn primary pk-go', type: 'button' }, h('span', { text: 'Start driving' }), h('kbd', { class: 'key', text: '↵' }));
 
   constructor(parent: HTMLElement, private trigger: () => HTMLElement, private opts: DrivePickerOptions) {
-    this.root = el('div', 'paper-card popover', '', { id: 'drive-picker', role: 'dialog', 'aria-label': 'Drive', 'data-open': 'false', 'aria-hidden': 'true' });
-    this.root.append(el('div', 'pk-title', 'Drive'), this.startLine);
-
-    const veh = el('div', 'pk-grid');
+    const veh = h('div', { class: 'pk-grid' });
     for (const v of VEHICLE_CHOICES) {
-      const b = el('button', 'btn pk-vehicle', v.label, { type: 'button', 'data-vehicle': v.type });
+      const b = h('button', { class: 'btn pk-vehicle', type: 'button', 'data-vehicle': v.type }, h('span', { text: v.label }));
       b.addEventListener('click', () => { this.model.pickVehicle(v.type); this.sync(); });
       this.vehicleBtns.set(v.type, b); veh.append(b);
     }
-    this.root.append(el('div', 'pk-label', 'Vehicle'), veh);
-
-    const acts = el('div', 'pk-list');
-    ACTIVITIES.forEach((a, i) => {
-      const b = el('button', 'btn pk-activity', '', { type: 'button', 'data-activity': a.id });
-      b.style.setProperty('--i', String(i));
-      b.append(el('span', 'pk-act-label', a.label), el('span', 'pk-act-blurb', a.blurb));
+    const acts = h('div', { class: 'pk-list' });
+    for (const a of ACTIVITIES) {
+      const b = h('button', { class: 'btn pk-activity', type: 'button', 'data-activity': a.id }, h('span', { class: 'pk-act-label', text: a.label }), h('span', { class: 'pk-act-blurb', text: a.blurb }));
       b.addEventListener('click', () => { this.model.pickActivity(a.id); this.sync(); });
       this.activityBtns.set(a.id, b); acts.append(b);
-    });
-    this.root.append(el('div', 'pk-label', 'Activity'), acts, this.hintLine);
+    }
+    const sheet = (cls: string) => h('div', { class: `sheet ${cls}` });
+    const front = h('div', { class: 'sheet front' }, h('span', { class: 'hole' }),
+      h('h2', {}, h('span', { class: 'dev', lang: 'ne', text: 'चलाउनु' }), h('span', { class: 'latin', text: 'Drive' })),
+      this.startLine, h('div', { class: 'pk-label latin', text: 'Vehicle' }), veh, h('div', { class: 'pk-label latin', text: 'Activity' }), acts, this.hintLine,
+      h('div', { class: 'foot pk-foot' }, this.go, h('span', { class: 'pk-keys', text: 'G opens · Esc closes' })));
+    const hinge = h('div', { class: 'stack drivepick' }, sheet('back2'), sheet('back1'), front);
+    this.card = new Card(h('div', { id: 'drive-picker', class: 'drive-wrap', role: 'dialog', 'aria-label': 'Drive' }, hinge), hinge, 'top');
+    parent.appendChild(this.card.outer);
 
-    const foot = el('div', 'pk-foot');
-    this.go.addEventListener('click', () => { const c = this.model.choice(); this.close('pointer'); this.opts.onStart(c); });
-    foot.append(this.go, el('span', 'pk-keys', 'G opens · Esc closes'));
-    this.root.append(foot);
-    parent.appendChild(this.root);
-
-    addEventListener('keydown', (e: KeyboardEvent) => { if (this.isOpenFlag && e.code === 'Escape') { e.preventDefault(); this.close('keyboard'); } });
+    this.go.addEventListener('click', (e) => { const c = this.model.choice(); this.close(e.detail > 0 ? 'pointer' : 'key'); this.opts.onStart(c); });
+    addEventListener('keydown', (e: KeyboardEvent) => {
+      if (!this.card.isOpen) return;
+      if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); this.close('key'); }
+      else if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); const c = this.model.choice(); this.close('key'); this.opts.onStart(c); }
+    }, true);
     addEventListener('pointerdown', (e: PointerEvent) => {
-      if (!this.isOpenFlag) return;
+      if (!this.card.isOpen) return;
       const t = e.target as Node;
-      if (!this.root.contains(t) && !this.trigger().contains(t)) this.close('pointer');
+      if (!this.card.outer.contains(t) && !this.trigger().contains(t)) this.close('pointer');
     });
     this.sync();
   }
 
-  get isOpen(): boolean { return this.isOpenFlag; }
+  get isOpen(): boolean { return this.card.isOpen; }
 
   setStart(start: DriveStart | undefined): void { this.model.setStart(start); this.sync(); }
 
-  open(source: 'pointer' | 'keyboard'): void {
-    if (this.isOpenFlag) return;
-    this.isOpenFlag = true;
-    this.root.dataset.instant = String(source === 'keyboard');
-    this.root.dataset.stagger = String(source === 'pointer');
-    // scale from the trigger: its centre, in the picker's own box
-    const t = this.trigger().getBoundingClientRect(), r = this.root.getBoundingClientRect();
-    this.root.style.transformOrigin = `${Math.round(t.left + t.width / 2 - r.left)}px ${Math.round(t.top + t.height / 2 - r.top)}px`;
-    flush(this.root);
-    this.root.dataset.open = 'true'; this.root.setAttribute('aria-hidden', 'false');
+  open(via: Trigger): void {
+    if (this.card.isOpen) return;
+    // A popover scales from its trigger: its origin is the Drive tab's centre, in the card's own box.
+    const t = this.trigger().getBoundingClientRect(), o = this.card.outer.getBoundingClientRect();
+    this.card.outer.style.transformOrigin = `${Math.round(t.left + t.width / 2 - o.left)}px ${Math.round(t.top + t.height / 2 - o.top)}px`;
+    this.card.set(true, via);
     this.opts.onOpenChange?.(true);
   }
 
-  close(source: 'pointer' | 'keyboard'): void {
-    if (!this.isOpenFlag) return;
-    this.isOpenFlag = false;
-    this.root.dataset.instant = String(source === 'keyboard');
-    this.root.dataset.open = 'false'; this.root.setAttribute('aria-hidden', 'true');
+  close(via: Trigger): void {
+    if (!this.card.isOpen) return;
+    this.card.set(false, via);
     this.opts.onOpenChange?.(false);
   }
 
-  toggle(source: 'pointer' | 'keyboard'): void { if (this.isOpenFlag) this.close(source); else this.open(source); }
+  toggle(via: Trigger): void { if (this.card.isOpen) this.close(via); else this.open(via); }
 
   private sync(): void {
     const m = this.model;

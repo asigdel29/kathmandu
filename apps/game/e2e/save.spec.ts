@@ -5,7 +5,7 @@ interface KtmWindow {
   __ktmDebug?: { driving: string | null };
   __ktm?: { player: { position: { x: number; z: number } }; clock: { time: number } };
 }
-interface Save { version: number; x: number; y: number; z: number; heading: number; timeOfDay: number; vehicle: string | null; savedAt: number }
+interface Save { version: number; x: number; y: number; z: number; heading: number; timeOfDay: number; vehicle: string | null; savedAt: number; playing?: boolean }
 
 const KEY = 'ktm.save.v1';
 
@@ -47,7 +47,7 @@ test('reload resumes the saved position, time and vehicle', async ({ page }) => 
   expect(first).toMatchObject({ version: 1, vehicle: null });
 
   // Move the saved spot 15 m east, set the time to 09:00 and put the player in a taxi, then reopen the game.
-  const edited: Save = { ...first!, x: first!.x + 15, timeOfDay: 9, vehicle: 'taxi' };
+  const edited: Save = { ...first!, x: first!.x + 15, timeOfDay: 9, vehicle: 'taxi', playing: true };
   await openWithSave(page, edited, '/?traffic=0&freeze=1');
   const resumed = await state(page);
   expect(resumed.driving).toBe('taxi');

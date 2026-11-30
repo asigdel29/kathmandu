@@ -1,8 +1,10 @@
 import type { TileId } from '@ktm/geo';
 import { VehicleType } from '@ktm/schema';
 import type { ActivityId } from './activities/types.ts';
-import { slowmoFromSearch } from './ui/motion.ts';
 import { parseMood, type MoodName } from './paper/moods.ts';
+import { parseLocalDate } from './world/kathmanduTime.ts';
+import type { LocalDate } from './world/sun.ts';
+import { parseWeatherMode, type WeatherMode } from './weather/types.ts';
 
 /** `follow` is the diorama camera (default), `iso` the same camera at pitch 54; `street` is a debug flag only. */
 export type View = 'follow' | 'iso' | 'street';
@@ -12,8 +14,6 @@ export interface Config {
   vehicle?: VehicleType;
   /** `?activity=taxi|bus|momo|ride|free`: start the Drive activity at ready (with `?vehicle=` or the one it prefers). */
   activity?: ActivityId;
-  /** `?slowmo=5`: every interface transition takes 5 times as long (the review captures). */
-  slowmo: number;
   /** Hold the throttle for a few seconds from ready (scripted checks). */
   autodrive: boolean;
   /** Start facing this hero landmark (manifest slug). */
@@ -32,6 +32,25 @@ export interface Config {
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
   mood?: MoodName;
+  /** `?t=` was in the URL: the clock starts at that time and plays the day (otherwise it follows Kathmandu's real time). */
+  timeGiven: boolean;
+  /** `?date=YYYY-MM-DD`: the local day the sun and Tihar are computed for (default: today in Kathmandu). */
+  date?: LocalDate;
+  /** `?weather=live|clear|overcast|rain|mist` (default live; offline falls back to a default sky). */
+  weather?: WeatherMode;
+  /** `?clearair=1`: the "Preview clear air" state. */
+  clearAir: boolean;
+  /** `?tihar=1` shows the Tihar light strings out of season; `?tihar=0` hides them in it. */
+  tihar?: boolean;
+  /** `?flights=<url>`: play a recorded aircraft response (a fixture) instead of the live feed. */
+  flights?: string;
+  /** `?exposure=2`: multiply the grade's exposure. A test flag: the look gate (tools/look) uses it to prove a blown-out frame fails. */
+  exposureScale?: number;
+}
+
+function parseExposureScale(v: string | null): number | undefined {
+  const n = v === null ? NaN : Number(v);
+  return Number.isFinite(n) && n > 0 && n <= 8 ? n : undefined;
 }
 
 export function readConfig(search: string, worldBase: string): Config {
@@ -49,7 +68,6 @@ export function readConfig(search: string, worldBase: string): Config {
     freeze: q.get('freeze') === '1',
     vehicle: vehicle.success ? vehicle.data : undefined,
     activity: (['free', 'bus', 'taxi', 'momo', 'ride'] as const).find((a) => a === q.get('activity')),
-    slowmo: slowmoFromSearch(search),
     autodrive: q.get('autodrive') === '1',
     hero: hero && /^[a-z0-9-]+$/.test(hero) ? hero : undefined,
     traffic: q.get('traffic') !== '0',
@@ -59,5 +77,12 @@ export function readConfig(search: string, worldBase: string): Config {
     test: q.has('test'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
+    timeGiven: q.has('t'),
+    date: parseLocalDate(q.get('date')),
+    weather: parseWeatherMode(q.get('weather')),
+    clearAir: q.get('clearair') === '1',
+    tihar: q.get('tihar') === '1' ? true : q.get('tihar') === '0' ? false : undefined,
+    flights: q.get('flights') && /^[\w./-]+$/.test(q.get('flights')!) ? q.get('flights')! : undefined,
+    exposureScale: parseExposureScale(q.get('exposure')),
   };
 }
