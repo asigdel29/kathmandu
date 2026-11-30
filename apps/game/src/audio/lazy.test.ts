@@ -21,7 +21,7 @@ function fake() {
   return { real, load, calls, sync };
 }
 
-it('loads nothing until the first gesture', async () => {
+it('starts playing on the first gesture and not before', async () => {
   const f = fake();
   const target = new EventTarget();
   const a = new LazyAudio(f.load);
@@ -33,6 +33,21 @@ it('loads nothing until the first gesture', async () => {
   expect(f.load).toHaveBeenCalledTimes(1);
   target.dispatchEvent(new Event('pointerdown'));
   expect(f.load).toHaveBeenCalledTimes(1);
+  expect(f.real.start).toHaveBeenCalledTimes(1);
+});
+
+it('prepares the engine ahead of the gesture without starting it or asking for any sound file', async () => {
+  const f = fake();
+  const a = new LazyAudio(f.load);
+  await a.prepare();
+  expect(f.load).toHaveBeenCalledTimes(1);
+  expect(f.real.start).not.toHaveBeenCalled();
+  expect(a.state.started).toBe(false);
+  a.update(0.016, frame);
+  expect(f.calls).toEqual(['update']);
+  await a.start();
+  expect(f.load).toHaveBeenCalledTimes(1);
+  expect(a.state.started).toBe(true);
 });
 
 it('loads the module once however many times it is started', async () => {

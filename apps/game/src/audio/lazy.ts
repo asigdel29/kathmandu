@@ -9,11 +9,12 @@ export type AudioLoader = () => Promise<AudioModule>;
 
 const initial = (): AudioState => ({ started: false, muted: false, loaded: 0, ambience: 'traffic', weights: { market: 0, traffic: 1, wind: 0 }, bellIn: 30, bells: 0 });
 
-/** The sound code and its six files cost nothing until the first key or pointer press: this stands in for the game's audio until then. */
+/** The six sound files cost nothing until the first key or pointer press, and the sound code only a short fetch after the first frame: this stands in for the game's audio until then. */
 export class LazyAudio {
   private real?: Pick<GameAudio, 'state' | 'start' | 'toggleMute' | 'update'>;
   private bells?: Temples;
   private loading?: Promise<void>;
+  private starting?: Promise<void>;
   private pending = initial();
 
   constructor(private load: AudioLoader) {}
@@ -29,15 +30,25 @@ export class LazyAudio {
     target.addEventListener('keydown', go);
   }
 
-  start(): Promise<void> {
-    this.loading ??= this.load().then(async (m) => {
+  /**
+   * Fetch the sound code and build the silent engine (its AudioContext stays suspended, no sound file is requested).
+   * Opening an audio device can stall the page for a few hundred ms, so main.ts does this while the player is still
+   * reading the first card rather than leaving it to the first key press.
+   */
+  prepare(): Promise<void> {
+    this.loading ??= this.load().then((m) => {
       const real = m.create();
       if (this.pending.muted) real.toggleMute();
       this.real = real;
       this.bells = m.temples();
-      await real.start();
     });
     return this.loading;
+  }
+
+  /** Load the sound files and play: the first gesture. */
+  start(): Promise<void> {
+    this.starting ??= this.prepare().then(() => this.real!.start());
+    return this.starting;
   }
 
   toggleMute(): boolean {

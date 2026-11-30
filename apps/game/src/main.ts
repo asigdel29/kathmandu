@@ -59,6 +59,8 @@ const MINIMAP_INTERVAL_S = 1 / 15;
 const RESUME_LOOK_M = 20;
 /** How long a held screen draws again after something changed on it (a resize, input, the tab shown). */
 const REDRAW_MS = 400;
+/** After the first frame, while the controls card is being read, the sound engine is built. */
+const AUDIO_PREPARE_MS = 1500;
 
 const NO_LIST: ListView = { rows: [], footer: '' };
 type MissionsRuntime = typeof import('./missions/runtime.ts');
@@ -311,6 +313,8 @@ async function main(): Promise<void> {
   if (debugMission.mission) missions?.accept(debugMission.mission.id);
   window.__ktmReady = true;
   if (!missionsEarly) void loadMissions().then(installMissions);
+  // The sound engine is built in the first quiet moment; its files still wait for the first key or pointer press.
+  setTimeout(() => { void audio.prepare(); }, AUDIO_PREPARE_MS);
 
   // Autosave every few seconds and whenever the tab is hidden or shown again.
   const snapshot = (): SaveData => {
