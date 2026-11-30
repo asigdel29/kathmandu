@@ -26,6 +26,8 @@ export interface Config {
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
   mood?: MoodName;
+  /** `?flights=<url>`: play a recorded aircraft response (a fixture) instead of the live feed. */
+  flights?: string;
 }
 
 export function readConfig(search: string, worldBase: string): Config {
@@ -51,5 +53,6 @@ export function readConfig(search: string, worldBase: string): Config {
     test: q.has('test'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
+    flights: q.get('flights') && /^[\w./-]+$/.test(q.get('flights')!) ? q.get('flights')! : undefined,
   };
 }

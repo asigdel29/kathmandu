@@ -36,7 +36,10 @@ export interface FeedHealth { ok: boolean; lastOkMs: number | null; failures: nu
 export interface LiveFlightsOptions {
   endpoint?: string;
   fetchFn?: typeof fetch;
-  routeEndpoint?: string;
+  /** Where callsign routes come from; null turns lookups off (fixtures bring their own routes). */
+  routeEndpoint?: string | null;
+  /** false: never poll (a fixture feeds `ingest` once); everything else still runs. */
+  poll?: boolean;
   /** Pull a taxiing aircraft onto the apron: (x, z, heading) in, the snapped pose out (or null to leave it). */
   snapGround?: (x: number, z: number, headingDeg: number) => { x: number; z: number; headingDeg: number } | null;
   /** Drop an aircraft this long after its last fix. */
@@ -58,7 +61,8 @@ interface RouteEntry { value: RouteInfo | null; at: number }
 export class LiveFlights {
   private readonly endpoint: string;
   private readonly fetchFn: typeof fetch;
-  private readonly routeEndpoint: string;
+  private readonly routeEndpoint: string | null;
+  private readonly pollEnabled: boolean;
   private readonly snapGround: LiveFlightsOptions['snapGround'];
   private readonly maxAgeMs: number;
 
@@ -83,12 +87,15 @@ export class LiveFlights {
   constructor(opts: LiveFlightsOptions = {}) {
     this.endpoint = opts.endpoint ?? '/api/flights';
     this.fetchFn = opts.fetchFn ?? (((...a: Parameters<typeof fetch>) => fetch(...a)) as typeof fetch);
-    this.routeEndpoint = opts.routeEndpoint ?? 'https://api.adsbdb.com/v0/callsign/';
+    this.routeEndpoint = opts.routeEndpoint === undefined ? 'https://api.adsbdb.com/v0/callsign/' : opts.routeEndpoint;
+    this.pollEnabled = opts.poll ?? true;
     this.snapGround = opts.snapGround;
     this.maxAgeMs = opts.maxAgeMs ?? 90_000;
   }
 
   start(nowMs: number): void { this.running = true; this.nextPollAt = nowMs; this.lastNow = nowMs; }
+  /** Forget every aircraft and route (the capture hook's restart). */
+  reset(): void { this.entries.clear(); this.routes.clear(); this.routeQueue = []; this.routeQueued.clear(); }
   stop(): void { this.running = false; }
   setIdle(idle: boolean): void { this.idle = idle; }
   follow(hex: string | null): void { this.following = hex; }
@@ -100,7 +107,7 @@ export class LiveFlights {
     this.lastNow = nowMs;
     if (!this.running) return;
     for (const [hex, e] of this.entries) if (nowMs - e.lastFixMs > this.maxAgeMs) this.entries.delete(hex);
-    if (!this.pollInFlight && nowMs >= this.nextPollAt) this.poll(nowMs);
+    if (this.pollEnabled && !this.pollInFlight && nowMs >= this.nextPollAt) this.poll(nowMs);
     this.pumpRoutes(nowMs);
   }
 
@@ -179,7 +186,11 @@ export class LiveFlights {
 
   // ---- routes ------------------------------------------------------------------------------------------------
 
+  /** Hand the store a route directly (fixtures). */
+  setRoute(callsign: string, route: RouteInfo, nowMs: number): void { this.routes.set(callsign, { value: route, at: nowMs }); }
+
   private queueRoute(callsign: string, nowMs: number): void {
+    if (this.routeEndpoint === null) return;
     const c = this.routes.get(callsign);
     const fresh = c && nowMs - c.at < (c.value ? ROUTE_HIT_TTL_MS : ROUTE_MISS_TTL_MS);
     if (fresh || this.routeQueued.has(callsign)) return;
@@ -194,7 +205,7 @@ export class LiveFlights {
     this.track((async () => {
       let value: RouteInfo | null = null;
       try {
-        const res = await this.fetchFn(this.routeEndpoint + encodeURIComponent(callsign));
+        const res = await this.fetchFn((this.routeEndpoint ?? '') + encodeURIComponent(callsign));
         if (res.ok) value = parseRoute(await res.json());
       } catch { value = null; }
       this.routes.set(callsign, { value, at: nowMs });

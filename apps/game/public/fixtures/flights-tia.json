@@ -1,0 +1,216 @@
+{
+ "fixture": true,
+ "note": "Hand-placed aircraft for captures and tests; not a recording.",
+ "now": 1795925535000,
+ "ac": [
+  {
+   "hex": "70a001",
+   "flight": "BHA801",
+   "r": "9N-AMB",
+   "t": "AT72",
+   "lat": 27.699023,
+   "lon": 85.357308,
+   "alt_baro": "ground",
+   "gs": 0,
+   "track": 270,
+   "baro_rate": 0,
+   "seen_pos": 0.4
+  },
+  {
+   "hex": "06a001",
+   "flight": "QTR651",
+   "r": "A7-BAB",
+   "t": "A320",
+   "lat": 27.699605,
+   "lon": 85.357554,
+   "alt_baro": "ground",
+   "gs": 0,
+   "track": 270,
+   "baro_rate": 0,
+   "seen_pos": 0.4
+  },
+  {
+   "hex": "70a002",
+   "flight": "YTI203",
+   "r": "9N-AMG",
+   "t": "DHC6",
+   "lat": 27.695288,
+   "lon": 85.357384,
+   "alt_baro": "ground",
+   "gs": 12,
+   "track": 22.895130312601907,
+   "baro_rate": 0,
+   "seen_pos": 0.4
+  },
+  {
+   "hex": "70a003",
+   "flight": "SHA307",
+   "r": "9N-ALZ",
+   "t": "AT72",
+   "lat": 27.697642,
+   "lon": 85.357131,
+   "alt_baro": "ground",
+   "gs": 0,
+   "track": 270,
+   "baro_rate": 0,
+   "seen_pos": 0.4
+  },
+  {
+   "hex": "801001",
+   "flight": "IGO1423",
+   "r": "VT-IZX",
+   "t": "A20N",
+   "lat": 27.697033,
+   "lon": 85.356852,
+   "alt_baro": "ground",
+   "gs": 0,
+   "track": 270,
+   "baro_rate": 0,
+   "seen_pos": 0.4
+  },
+  {
+   "hex": "896001",
+   "flight": "FDB571",
+   "r": "A6-FEL",
+   "t": "B38M",
+   "lat": 27.694406,
+   "lon": 85.358174,
+   "alt_baro": "ground",
+   "gs": 110,
+   "track": 22,
+   "baro_rate": 0,
+   "seen_pos": 0.4
+  },
+  {
+   "hex": "896002",
+   "flight": "ABY271",
+   "r": "A6-AOA",
+   "t": "A320",
+   "lat": 27.676426,
+   "lon": 85.349986,
+   "alt_baro": 4636,
+   "gs": 135,
+   "track": 22,
+   "baro_rate": -700,
+   "seen_pos": 0.4
+  },
+  {
+   "hex": "70a004",
+   "flight": "HIM204",
+   "r": "9N-ALQ",
+   "t": "A320",
+   "lat": 27.68713,
+   "lon": 85.35486,
+   "alt_baro": 4849,
+   "gs": 150,
+   "track": 22,
+   "baro_rate": 1900,
+   "seen_pos": 0.4
+  },
+  {
+   "hex": "70a005",
+   "flight": "FTA11",
+   "r": "9N-AMT",
+   "t": "AS50",
+   "lat": 27.69858,
+   "lon": 85.357593,
+   "alt_baro": 4482,
+   "gs": 18,
+   "track": 200,
+   "baro_rate": 0,
+   "seen_pos": 0.4,
+   "category": "A7"
+  }
+ ],
+ "routes": {
+  "BHA801": {
+   "airline": "Buddha Air",
+   "from": {
+    "iata": "KTM",
+    "city": "Kathmandu"
+   },
+   "to": {
+    "iata": "PKR",
+    "city": "Pokhara"
+   }
+  },
+  "QTR651": {
+   "airline": "Qatar Airways",
+   "from": {
+    "iata": "KTM",
+    "city": "Kathmandu"
+   },
+   "to": {
+    "iata": "DOH",
+    "city": "Doha"
+   }
+  },
+  "YTI203": {
+   "airline": "Yeti Airlines",
+   "from": {
+    "iata": "BHR",
+    "city": "Bharatpur"
+   },
+   "to": {
+    "iata": "KTM",
+    "city": "Kathmandu"
+   }
+  },
+  "SHA307": {
+   "airline": "Shree Airlines",
+   "from": {
+    "iata": "KTM",
+    "city": "Kathmandu"
+   },
+   "to": {
+    "iata": "BIR",
+    "city": "Biratnagar"
+   }
+  },
+  "IGO1423": {
+   "airline": "IndiGo",
+   "from": {
+    "iata": "DEL",
+    "city": "Delhi"
+   },
+   "to": {
+    "iata": "KTM",
+    "city": "Kathmandu"
+   }
+  },
+  "FDB571": {
+   "airline": "flydubai",
+   "from": {
+    "iata": "KTM",
+    "city": "Kathmandu"
+   },
+   "to": {
+    "iata": "DXB",
+    "city": "Dubai"
+   }
+  },
+  "ABY271": {
+   "airline": "Air Arabia",
+   "from": {
+    "iata": "SHJ",
+    "city": "Sharjah"
+   },
+   "to": {
+    "iata": "KTM",
+    "city": "Kathmandu"
+   }
+  },
+  "HIM204": {
+   "airline": "Himalaya Airlines",
+   "from": {
+    "iata": "KTM",
+    "city": "Kathmandu"
+   },
+   "to": {
+    "iata": "KUL",
+    "city": "Kuala Lumpur"
+   }
+  }
+ },
+ "source": "adsb.lol"
+}
