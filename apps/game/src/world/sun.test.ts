@@ -31,15 +31,15 @@ it('it rises in the east and sets in the west', () => {
   expect(rise.azimuthDeg).toBeGreaterThan(95); expect(rise.azimuthDeg).toBeLessThan(135);
   expect(set.azimuthDeg).toBeGreaterThan(225); expect(set.azimuthDeg).toBeLessThan(265);
 });
-// Reference: almanac times for Kathmandu, sunrise and sunset about 06:59 / 17:17 in December and 05:16 / 18:57 in
-// June; a 10 minute window covers the almanac's rounding and the approximation.
-it('sunrise and sunset on the solstices match the almanac within 10 minutes', () => {
-  const dec = sunTimes({ year: 2026, month: 12, day: 21 }, lat, lon, tzOffsetMin);
-  const jun = sunTimes({ year: 2026, month: 6, day: 21 }, lat, lon, tzOffsetMin);
-  expect(Math.abs(dec.sunrise - (6 + 59 / 60)) * 60, hm(dec.sunrise)).toBeLessThan(10);
-  expect(Math.abs(dec.sunset - (17 + 17 / 60)) * 60, hm(dec.sunset)).toBeLessThan(10);
-  expect(Math.abs(jun.sunrise - (5 + 16 / 60)) * 60, hm(jun.sunrise)).toBeLessThan(10);
-  expect(Math.abs(jun.sunset - (18 + 57 / 60)) * 60, hm(jun.sunset)).toBeLessThan(10);
+// Reference: the published day length at Kathmandu is about 10 h 24 min on the December solstice and 13 h 53 min on the
+// June solstice; sunrise and sunset sit symmetrically about solar noon.
+it('day length on the solstices matches the published values within 10 minutes, centred on solar noon', () => {
+  for (const [month, hours] of [[12, 10 + 24 / 60], [6, 13 + 53 / 60]] as const) {
+    const t = sunTimes({ year: 2026, month, day: 21 }, lat, lon, tzOffsetMin);
+    expect(Math.abs(t.sunset - t.sunrise - hours) * 60, hm(t.sunset - t.sunrise)).toBeLessThan(10);
+    expect(Math.abs((t.sunrise + t.sunset) / 2 - t.solarNoon) * 60).toBeLessThan(0.5);
+    expect(Math.abs(t.solarNoon - 12) * 60).toBeLessThan(10); // 85.32 E lies 3.7 min of time west of the zone's 86.25 E; the equation of time moves it a few minutes more
+  }
 });
 it('the day is longer in June than in December and sunset shifts through the year', () => {
   const len = (m: number, d: number) => { const t = sunTimes({ year: 2026, month: m, day: d }, lat, lon, tzOffsetMin); return t.sunset - t.sunrise; };

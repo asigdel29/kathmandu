@@ -158,7 +158,7 @@ contract is `docs/paper-spec.md`, Interface motion; `apps/game/src/ui/motion.tes
   saved session restores its time only if it was a played day.
 - **The sun.** `sun.ts` computes elevation and azimuth for an instant and sunrise, solar noon and sunset for a local day (NOAA
   equations). `moodAt(hours, sun)` moves the dawn and dusk windows of the four moods to the day's sunrise and sunset (the authored
-  schedule is built around 06:30 and 17:45): in December golden hour comes about half an hour earlier, in June about an hour later.
+  schedule is built around 06:30 and 17:45): in December golden hour comes about half an hour earlier, in June more than an hour later.
 - **Weather.** `WeatherSystem` serves the live feed (`api.open-meteo.com` every 10 minutes, `air-quality-api.open-meteo.com` every 30,
   polled from the game loop) or a preset: `?weather=live|clear|overcast|rain|mist`; `?clearair=1` is "Preview clear air" (pristine
   PM2.5 and visibility; cloud, rain and wind stay). Offline or stale data (over 40 minutes) falls back to a default dusty sky and the
@@ -174,6 +174,6 @@ contract is `docs/paper-spec.md`, Interface motion; `apps/game/src/ui/motion.tes
 - **Frames.** `?date=2026-11-30&t=14:00&weather=clear` (and `overcast`, `rain`, `mist`, `live`) at the Hanuman Dhoka spawn of the QA
   table above; `tile=x14_y17&x=-5762&z=-372&t=20:30&date=2026-11-08` for the Tihar strings. The live frames need network: the game
   waits up to 2 s for the first answer before its first frame.
-- **Tests.** `world/sun.test.ts` (solstice noon elevation within 1 degree of 90 - latitude +/- 23.44, almanac sunrise and sunset),
+- **Tests.** `world/sun.test.ts` (solstice noon elevation within 1 degree of 90 - latitude +/- 23.44, published day length on both solstices),
   `weather/weather.test.ts` (parsing, the poller with the API blocked, the PM2.5-to-haze mapping), `weather/tihar.test.ts`,
   `weather/placement.test.ts`, `weather/strings.test.ts`; `apps/game/e2e/weather.spec.ts` blocks and mocks the API in a browser.
