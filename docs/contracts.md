@@ -44,12 +44,12 @@ kathmandu/
 
 | Lives in git | Built by CI / workers, stored on R2 (`https://world.<r2-public-host>/`) |
 |---|---|
-| `world/**` JSON + Markdown, Blender `build.py` scripts, pipeline + runtime code | `tiles/<id>/<inputsHash>/{terrain.glb,buildings.glb,roads.glb,water.glb,height.f32,props.json,nav.json,meta.json}` |
+| `world/**` JSON + Markdown, Blender `build.py` scripts, pipeline + runtime code | `tiles/<id>/<inputsHash>/{terrain.glb,buildings.glb,roads.glb,water.glb,height.f32,props.json,nav.json,meta.json}` and, when the tile has any, `{shops.json,stops.json,labels.json}` |
 | `world/heroes/<slug>/hero.json` (includes `model.sha256`) | `heroes/<slug>/<sha256>/model.glb` |
-| nothing binary > 100 KB | `data/v1/features/<id>.geojsonl`, `data/v1/terrain/<id>.f32` (pipeline inputs so CI and workers never re-ingest the whole valley) |
+| nothing binary > 100 KB | `data/v1/features/<id>.geojsonl`, `data/v1/terrain/<id>.f32`, `data/v1/signage/<id>.json` (pipeline inputs so CI and workers never re-ingest the whole valley) |
 | — | `manifest.json` (no-cache; points at hashed, immutable tile paths), `shots/<pr>/<id>-<view>.png` |
 
-`inputsHash = sha256(features.geojsonl + terrain.f32 + overrides.json + props.extra.json + PIPELINE_VERSION)`.
+`inputsHash = sha256(features.geojsonl + terrain.f32 + overrides.json + props.extra.json + data/signage/<id>.json when present + PIPELINE_VERSION)`.
 
 ## 5. Tile artifact formats
 
@@ -62,6 +62,10 @@ kathmandu/
 - `props.json`: `{ "props": [{ "type": "streetlight|tree|water_tank|rebar|powerpole|wires|shrine|sign|awning|billboard|prayer_flags|shutter|banner|transformer|rooftop_clutter|parapet_pots|parked_bike|vendor_cart|rubbish_pile|puddle|taxi_spawn|ped_spawn", "x": 0, "y": 0, "z": 0, "rotY": 0, "scale": 1 }] }` — tile-local coords, Y absolute (elevation − 1300). `rotY` is a heading: the prop's local +Z points along `(sin rotY, cos rotY)`. `wires` also carries an optional `pitch` (radians, slope about local X) and a `scale` that stretches only along Z (span length / 40 m). Drawn as printed paper cards by `apps/game/src/paper/props/` (procedural, no model files; trees are three species of five seeded variants; each kind has 2-5 variants; `wires` are not drawn: thin lines are banned and poles carry printed insulators). Props are instanced only within ~90 m of the camera focus.
 - `nav.json`: `{ "nodes": [{ "id": "n_<cmX>_<cmZ>", "x", "y", "z", "border": bool }], "edges": [{ "from", "to", "lanes", "oneway", "speed", "cls", "width" }] }`. Node ids are **world** coordinates quantised to 1 cm, so the same physical point has the same id in both tiles. Runtime stitches tiles by id. Vehicle roads (`ROAD_SPEC[...].vehicle`) carry `lanes >= 1`; pedestrian-only ways (`footway | path | pedestrian | steps`) are also exported, with `lanes: 0`, `speed: 5` and `width` from `ROAD_SPEC` (since `PIPELINE_VERSION` 4). Vehicles must skip any edge with `lanes === 0` or a foot class (`isDrivable` in `apps/game/src/traffic/NavGraph.ts`); pedestrians walk both. `track` is not exported.
 - `meta.json`: validated by `TileMeta` schema.
+- `shops.json`, `stops.json`, `labels.json` (since `PIPELINE_VERSION` 7; each is written only when it has entries, and the runtime treats a missing file as none): the printed words, cut from OpenStreetMap by `bun run pipeline signage` into `data/signage/<id>.json` (a pipeline input, uploaded to and fetched from `data/v1/signage/` like the other inputs, and part of `inputsHash` when present) and placed by the tile build. Tile-local coordinates, Y absolute (elevation − 1300), validated by `ShopsFile`, `StopsFile`, `LabelsFile` of `@ktm/schema`.
+  - `shops.json`: `{ "boards": [{ id, x, y, z, rotY, w, h, colour 0..4, kind food|pharmacy|bank|craft|general, name?, nameNe? }] }`. One board per shop with a name (`shop=*`, `craft=*`, `amenity=cafe|restaurant|pharmacy|bank`), hung flush on the ground-floor band (bottom at 3.04 m) of the nearest facade within 14 m, at most one per 6 m of frontage (shops with both a Latin and a Devanagari name first). `rotY` is the facade's outward heading. Text only: names, never logos. Unnamed shops keep the blank `sign` prop. A board replaces the blank `sign` prop within `w/2 + 1.1` m of it.
+  - `stops.json`: `{ "stops": [{ id, x, y, z, rotY, name?, nameNe?, refs: string[] }] }`, from `highway=bus_stop` and `public_transport=platform`; `refs` are the route numbers of the bus routes (`route=bus`) that list the stop, or a stop position within 30 m of it, sorted, at most 12 of at most 6 characters. When the tile has a `transit.json` (section 14) its route stops are poles too: a route stop within 12 m of a mapped stop adds the route's `ref` to that disc, and one with no pole beside it gets a pole (named as the route names it), so the stops the bus route activity runs to are the stops that show a number. Both read the extract through one OPL parser (`transit/opl.ts`).
+  - `labels.json`: `{ "places": [{ id, x, z, rank city|town|suburb|tole|hamlet, name?, nameNe? }], "roads": [{ id, cls trunk|primary|secondary, name?, nameNe?, pts: [x, z][] }] }`. Places are `place=*` nodes (neighbourhood names), thinned to one within 160 m; roads are the named primary, secondary and trunk ways clipped to the tile. Place tags lie flat over the roofs and show only when the camera is high; road names are drawn on the HUD, never on the page.
 - Hero: `hero.json` validated by `Hero` schema; model is authored in meters, +Y up, origin at ground level at the landmark's anchor lat/lon, facing +Z = south before `rotationDeg` is applied (rotation is about Y, degrees clockwise seen from above).
 - Hero placement at runtime: `manifest.heroes[<slug>]` = `{ tile, url, sha256, lat, lon, rotationDeg, scale }` (copied from `hero.json`). Once `tile` is loaded, the runtime fetches `<world base>heroes/<slug>/<sha256>/model.glb` and places it at `lonLatToLocal(lon, lat)`, Y = terrain height there − `BASE_ELEVATION_M`, `rotation.y = −rotationDeg·π/180`, uniform `scale`. A missing model logs one warning and is skipped. `?hero=<slug>` starts the player 60 m south of the anchor.
 
@@ -95,7 +99,7 @@ pale rims, knife-thin edge-on cards, flat vector fills, stamped clones, straight
 fog over the frame), plus PBR specular or reflections, bloom, screen-space reflections, film grain, chromatic
 aberration, a horizon or sky in frame, grey or black shadows, GLB sculpted models for anything the camera sees,
 photo textures, saturated video-game green, white paper, sticker halos, stamped clones (4–6 seeded variants per
-kind, twins 3+ widths apart), real brand names or legible signboard text.
+kind, twins 3+ widths apart), brand logos, or any signboard lettering that is not a name taken from OpenStreetMap (shop boards, stop discs and place tags print public map names as paper, `docs/credits.md`).
 
 ## 8. Budgets
 
@@ -105,7 +109,8 @@ kind, twins 3+ widths apart), real brand names or legible signboard text.
 | Loaded tiles | 3×3 full (buildings+roads+props+physics), 7×7 terrain+buildings, 11×11 terrain only |
 | Per-tile download | ≤ 3 MB buildings (gzip; meshopt compression comes later), ≤ 1 MB roads |
 | Buildings per tile | ≤ 8,000 footprints (`validate` fails above it). Added with the footprint merge (section 10): the densest tile, x14_y17, holds about 6,500 footprints against about 1,000 from OpenStreetMap alone; 8,000 leaves about 20 % headroom, and the `buildings.glb` byte limit rose from 8 MB to 12 MB with it (section 5) |
-| Draw calls | ≤ 400 per frame (one mesh per tile per layer; props instanced) |
+| Draw calls | ≤ 400 per frame (one mesh per tile per layer; props instanced; the printed words add one per board colour, stop and tag pool, about 20) |
+| Printed words | ≤ 1.5 ms per frame at 1440p for boards, stops, tags and road names; one text atlas per tile, built within a CPU budget per frame, the nearest 6 kept |
 | Hero models | Tier A ≤ 150k tris, Tier B ≤ 60k, Tier C ≤ 25k, textures ≤ 2048² KTX2 |
 | Time to first frame | ≤ 6 s on 50 Mbit/s |
 
