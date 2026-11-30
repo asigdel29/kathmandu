@@ -8,7 +8,7 @@ class FakeStorage implements SaveStorage {
   removeItem(k: string) { this.map.delete(k); }
 }
 
-const save: SaveData = { version: 1, x: 120.5, y: 3.2, z: -40.25, heading: 1.57, timeOfDay: 7.75, vehicle: 'taxi', savedAt: 1_800_000_000_000 };
+const save: SaveData = { version: 1, x: 120.5, y: 3.2, z: -40.25, heading: 1.57, timeOfDay: 7.75, vehicle: 'taxi', savedAt: 1_800_000_000_000, playing: true };
 const stored = (extra: Record<string, unknown> = {}) => {
   const s = new FakeStorage();
   s.setItem(SAVE_KEY, JSON.stringify({ ...save, ...extra }));
@@ -187,5 +187,15 @@ describe('the controls-card flag', () => {
     expect(loadResume(s, '').controlsSeen).toBe(true);
     stop();
     vi.useRealTimers();
+  });
+});
+
+describe('the live clock is not restored', () => {
+  it('a save from a live clock gives no time, a played day does', () => {
+    const live = stored({ playing: undefined });
+    expect(loadResume(live, '').timeOfDay).toBeUndefined();
+    expect(loadResume(live, '').position).toBeDefined();
+    expect(loadResume(stored(), '').timeOfDay).toBe(7.75);
+    expect(parseSave(JSON.stringify({ ...save, playing: 'yes' }))?.playing).toBeUndefined();
   });
 });
