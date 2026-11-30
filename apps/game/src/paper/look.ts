@@ -45,7 +45,7 @@ export class PaperLook {
   private right = new THREE.Vector3();
   private back = new THREE.Vector3();
 
-  constructor(readonly scene: THREE.Scene, readonly camera: THREE.PerspectiveCamera, readonly opts: { diagKey?: boolean; size?: [number, number] } = {}) {
+  constructor(readonly scene: THREE.Scene, readonly camera: THREE.PerspectiveCamera, readonly opts: { diagKey?: boolean; size?: [number, number]; exposureScale?: number } = {}) {
     const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     const [w, h] = opts.size ?? [innerWidth, innerHeight];
@@ -94,6 +94,7 @@ export class PaperLook {
         : Array.isArray(va) ? va.map((v: number, i: number) => lerp(v, (vb as number[])[i]!, k))
           : k <= 0 || va === vb ? va : k >= 1 ? vb : `#${mixCol(_c, va as string, vb as string, k).getHexString()}`;
     }
+    if (this.opts.exposureScale) this.post.o.exposure *= this.opts.exposureScale; // test flag (?exposure=), see tools/look
     this.post.apply();
     (this.scene.background as THREE.Color).set(this.post.o.haze);
     if (this.opts.diagKey) { L.fill.intensity = 0; L.sky.intensity = 0; PAPER_LIGHT.leak.value.set('#000000'); PANE_GLOW.value = 0; this.lamp = 0; }

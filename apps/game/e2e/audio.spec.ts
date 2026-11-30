@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-interface AudioState { started: boolean; muted: boolean; loaded: number; ambience: string; weights: Record<string, number>; bellIn: number }
+interface AudioState { started: boolean; muted: boolean; loaded: number; night: number; flaps: number; steps: number; notes: number; bells: number; wings: number; rumble: number }
 interface KtmWindow { __ktmReady?: boolean; __ktmDebug?: { audio?: AudioState; temples: number } }
 
-test('audio starts on the first key press and N toggles mute', async ({ page }) => {
+test('sound starts on the first key press, plays no recorded loop, and N toggles mute', async ({ page }) => {
   const errors: Error[] = [];
   page.on('pageerror', (e) => { errors.push(e); });
   const audioRequests: string[] = [];
@@ -25,9 +25,10 @@ test('audio starts on the first key press and N toggles mute', async ({ page }) 
   await page.waitForFunction(() => (window as unknown as KtmWindow).__ktmDebug?.audio?.started === true, null, { timeout: 30_000 });
   const started = await page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug);
   console.log(`audio ${JSON.stringify(started?.audio)} temples=${started?.temples}`);
-  expect(started?.audio?.loaded).toBe(6);
-  const w = started!.audio!.weights;
-  expect(Math.abs(w.market! + w.traffic! + w.wind! - 1)).toBeLessThan(1e-9);
+  expect(started?.audio?.loaded).toBe(1); // the horn is the only recording; everything else is synthesised
+  expect(audioRequests.map((u) => u.split('/').pop())).toEqual(['horn.mp3']);
+  // the piano is scheduled ahead of the audio clock: a few seconds in, notes have been placed (a sparse line, so not many)
+  await page.waitForFunction(() => ((window as unknown as KtmWindow).__ktmDebug?.audio?.notes ?? 0) > 0, null, { timeout: 15_000 });
 
   await page.keyboard.press('KeyN');
   await page.waitForFunction(() => (window as unknown as KtmWindow).__ktmDebug?.audio?.muted === true, null, { timeout: 10_000 });

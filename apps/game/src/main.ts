@@ -24,7 +24,7 @@ import { PaperMenus } from './ui/Menus.ts';
 import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
-import { Clock } from './world/Clock.ts';
+import { Clock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_TIME, PaperLook, puppetClips, runTestCard, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
 import { loadManifest } from './world/manifest.ts';
@@ -80,7 +80,7 @@ async function main(): Promise<void> {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(DIORAMA_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
-  const look = new PaperLook(scene, camera, { diagKey: config.diagKey });
+  const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
   const renderer = look.renderer;
   document.body.appendChild(renderer.domElement);
   addEventListener('resize', () => look.setSize(innerWidth, innerHeight));
@@ -131,10 +131,11 @@ async function main(): Promise<void> {
   });
   const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null };
   window.__ktmDebug = debug;
-  // Sound stays silent until the first key or pointer press (browser autoplay rule).
-  const audio = new GameAudio(camera, scene, `${import.meta.env.BASE_URL}audio/`);
+  // Sound stays silent until the first key or pointer press (browser autoplay rule). It is all paper: flaps, steps, a rumble, a felt piano.
+  const audio = new GameAudio(`${import.meta.env.BASE_URL}audio/`);
   audio.armOnGesture();
   debug.audio = audio.state;
+  streamer.onGesture = (g) => { audio.gesture(g); };
   const temples = new TempleSources();
   // Minimap and full map.
   const waypoint = new Waypoint();
@@ -389,14 +390,17 @@ async function main(): Promise<void> {
     temples.sync(streamer.loaded().values());
     const ti = tileIndexAt(focus.x, focus.z);
     const zone = inGrid(ti.i, ti.j) ? manifest.tiles[tileId(ti.i, ti.j)]?.zone : undefined;
-    audio.update(dt, { position: focus, zone, driving: car !== null, speedMs: speed, temples: temples.all, horn: input.hornPressed });
+    camera.getWorldDirection(camDir);
+    audio.update({
+      t: simTime, position: focus, yaw: Math.atan2(camDir.x, camDir.z), zone, driving: car !== null, speedMs: speed, temples: temples.all, horn: input.hornPressed, night: nightAmount(clock.time),
+      foot: { phase: player.puppet.phase, walking: player.isGrounded && player.puppet.gait > 0.35, onBuilt: heroes.surfaceAt(player.position.x, player.position.z) !== undefined },
+    });
     debug.audio = audio.state; debug.temples = temples.all.length;
     hud.update(dt, focus, clock.time, clock.paused, car ? msToKmh(car.speedMs) : undefined, traffic?.count);
     if (input.mapPressed && mapScreen.toggle(focus.x, focus.z)) input.releasePointer();
     const yaw = car ? car.yaw : player.heading;
     const headingDeg = headingFromDirection(Math.sin(yaw), Math.cos(yaw));
     const info = waypoint.update(focus.x, focus.z);
-    camera.getWorldDirection(camDir);
     hud.setWaypoint(info && { distance: info.distance, relDeg: relativeBearing(info.bearing, headingFromDirection(camDir.x, camDir.z)) });
     minimapAcc += frameDt;
     if (minimapAcc >= MINIMAP_INTERVAL_S) {
@@ -448,11 +452,13 @@ async function main(): Promise<void> {
     look.materials.sweep(scene);
     // every building lies flat again and the rise starts over from the clock's zero, nearest the start first
     look.buildings.rise.reset();
+    audio.record = true; // the hook drives the fixed clock: the sound engine logs what it decides, for the offline mix
+    audio.restart({ x: startPos.x, z: startPos.z, yaw: startHeading });
     streamer.rearm(startPos);
     if (reseat && startCar) enter(startCar);
   };
   const stepFixed = (sec: number, fps = 60) => {
-    auto = false;
+    auto = false; audio.record = true;
     const n = Math.max(1, Math.round(sec * fps));
     for (let i = 0; i < n; i++) tick(sec / n, Math.round((sec / n) / STEP) || 1);
     look.materials.sweep(scene);
@@ -460,7 +466,7 @@ async function main(): Promise<void> {
     return simTime;
   };
   const walkPath = (points: [number, number][]): WalkResult => {
-    auto = false;
+    auto = false; audio.record = true;
     let reached = 0, stuck = false;
     for (const [x, z] of points) {
       let t = 0, best = Infinity, sinceBest = 0;
@@ -482,7 +488,11 @@ async function main(): Promise<void> {
   };
   const hook: PaperHook = {
     restart, step: stepFixed,
-    resume() { last = performance.now(); auto = true; },
+    resume() { last = performance.now(); auto = true; audio.record = false; },
+    /** Walk toward (x, z) on the page like the keys do (null stops): capture.py's route= shots steer the hero with it. */
+    steer(x: number | null, z?: number) { input.steer = x === null || (!x && !z) ? null : { x, z: z ?? 0 }; },
+    /** The paper sounds and the score of the logged run, as base64 WAV stems (capture.py --audio). */
+    renderAudio: (seconds: number, o?: { from?: number }) => audio.renderStems(seconds, o?.from ?? 0),
     // standing pieces: the buildings (one card fold each) plus the other meshes and prop instances; the merged tile meshes and the ground are not pieces
     cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain|relief/i.test(o.name) || (o as THREE.Mesh).userData.paperBuildings === true) + look.buildings.cardsInFrame(camera),
     clips: () => puppetClips(player.puppet),

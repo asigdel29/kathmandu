@@ -1,141 +1,93 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import type { TileMeta } from '@ktm/schema';
-import buildingStyles from '../../../../world/style/building-styles.json';
-import type { LoadedTile } from '../world/TileLoader.ts';
+import { FeltPianoPlayer, feltBuffer, scheduleFeltNote, scheduleWarmBell } from '../paper/lib/paper-music.js';
+import { FLAP_PRESETS, hashSeed, PaperSound } from '../paper/lib/paper-sound.js';
+import { degreeToMidi, ScoreSequencer } from './bhupali.ts';
+import { Rumble, playWings } from './graphs.ts';
+import { BELL_RANGE_M, LifeTimer } from './life.ts';
+import { newLog, renderStems, type AudioLog, type StemResult } from './offline.ts';
+import { FLAP_FALLOFF_M, FLAP_SPACING_JITTER_S, FLAP_SPACING_S, FlapPlanner, FootfallTracker, footSurface, panFor, rumbleLevel, type Gesture } from './paperSfx.ts';
+import { nearestSource } from './temples.ts';
+
+export { TEMPLE_STYLE, TempleSources, templeCentroids, nearestSource } from './temples.ts';
 
 type ZoneId = TileMeta['zone'];
 
-export type Ambience = 'market' | 'traffic' | 'wind';
-export const AMBIENCES: readonly Ambience[] = ['market', 'traffic', 'wind'];
-export type Weights = Record<Ambience, number>;
+/** Seed of the felt piano's timbre, its hall, and the score's phrases: one piece, live and in a capture. */
+export const SCORE_SEED = 17;
+/** Gain of the paper sounds' master, set so a flap peaks about 18 dB under the piano's loudest note (`docs/runbooks/sound.md`). */
+export const PAPER_VOLUME = 1;
+const HORN_GAIN = 0.3;
+const LOG_CAP = 20000;
+/** Every pitch the score can play (the scale ladder from the low Pa to the Sa above), synthesised one per task at start. */
+const SCORE_PITCHES = Array.from({ length: 13 }, (_, k) => degreeToMidi(k - 7));
 
-/** `_style` index of temple_brick in world/style/building-styles.json. */
-export const TEMPLE_STYLE = buildingStyles.styles.indexOf('temple_brick');
-export const BELL_RANGE_M = 80;
-const AMBIENT_GAIN = 0.5;
-const ENGINE_GAIN = 0.6;
-const HORN_GAIN = 0.8;
-const BELL_GAIN = 1;
-
-export const AUDIO_FILES = {
-  market: 'ambience-market.mp3', traffic: 'ambience-traffic.mp3', wind: 'ambience-wind.mp3',
-  engine: 'engine-loop.mp3', horn: 'horn.mp3', bell: 'temple-bell.mp3',
-} as const;
-type Sound = keyof typeof AUDIO_FILES;
-
-/** *-core zones play the market murmur, hills the wind; everything else (and no tile) the traffic hum. */
-export function ambienceForZone(zone: ZoneId | undefined): Ambience {
-  if (zone?.endsWith('-core')) return 'market';
-  if (zone === 'hills') return 'wind';
-  return 'traffic';
+export interface AudioFrame {
+  /** The simulation clock in seconds (the capture's fixed clock, or the live loop's accumulated frame time). */
+  t: number;
+  /** The listener: the hero or the vehicle he drives, and the way the camera looks (radians about +Y, forward = (sin, cos)). */
+  position: THREE.Vector3;
+  yaw: number;
+  zone: ZoneId | undefined;
+  driving: boolean;
+  speedMs: number;
+  temples: readonly THREE.Vector3[];
+  horn: boolean;
+  /** 0 by day .. 1 at night. */
+  night: number;
+  /** The walking puppet: its gait phase (a footfall every half turn), whether he is walking on the ground, and whether he stands on built ground. */
+  foot?: { phase: number; walking: boolean; onBuilt: boolean };
 }
 
-/** Move the bed weights linearly toward a one-hot `target` over `fadeS` seconds. The result always sums to 1. */
-export function crossfadeWeights(current: Weights, target: Ambience, dt: number, fadeS = 2): Weights {
-  const step = fadeS > 0 ? Math.max(0, dt) / fadeS : 1;
-  const out = { market: 0, traffic: 0, wind: 0 };
-  let total = 0;
-  for (const a of AMBIENCES) {
-    const v = Math.min(1, Math.max(0, Number.isFinite(current[a]) ? current[a] : 0));
-    out[a] = a === target ? Math.min(1, v + step) : Math.max(0, v - step);
-    total += out[a];
-  }
-  if (total <= 0) return { market: 0, traffic: 0, wind: 0, [target]: 1 };
-  for (const a of AMBIENCES) out[a] /= total;
-  return out;
+/** A tile or building starting to rise or fold, at a place in the world; it speaks through the flap planner. */
+export interface PaperGesture { key: string; up: boolean; x: number; z: number; size: number; delay?: number }
+
+export interface AudioState {
+  started: boolean; muted: boolean; loaded: number; night: number;
+  flaps: number; steps: number; notes: number; bells: number; wings: number; rumble: number;
 }
 
-/** Engine loop playback rate for a speed in m/s: 0.8 at idle, rising monotonically toward 2.0 (1.9 at 30 m/s). */
-export function engineRate(speedMs: number): number {
-  const s = Number.isFinite(speedMs) ? Math.abs(speedMs) : 0;
-  return 0.8 + 1.2 * (1 - Math.exp(-s / 12));
-}
-
-/** Seconds until the next temple bell: uniform in [20, 40). */
-export function nextBellDelay(rand: () => number = Math.random): number {
-  return 20 + 20 * rand();
-}
-
-/** Centroids of the vertices with style `templeIndex`, one per `cellM` grid cell on XZ (positions xyz interleaved). */
-export function templeCentroids(positions: ArrayLike<number>, styles: ArrayLike<number>, templeIndex = TEMPLE_STYLE, cellM = 20): { x: number; y: number; z: number }[] {
-  const cells = new Map<string, { x: number; y: number; z: number; n: number }>();
-  for (let i = 0; i < styles.length; i++) {
-    if (Math.round(styles[i]!) !== templeIndex) continue;
-    const x = positions[i * 3]!, y = positions[i * 3 + 1]!, z = positions[i * 3 + 2]!;
-    const key = `${Math.floor(x / cellM)},${Math.floor(z / cellM)}`;
-    const c = cells.get(key);
-    if (c) { c.x += x; c.y += y; c.z += z; c.n++; } else cells.set(key, { x, y, z, n: 1 });
-  }
-  return [...cells.values()].map((c) => ({ x: c.x / c.n, y: c.y / c.n, z: c.z / c.n }));
-}
-
-/** World-space bell sources for a loaded tile: temple_brick centroids of its building meshes. */
-export function templeSourcesFromTile(tile: Pick<LoadedTile, 'buildings'>): THREE.Vector3[] {
-  const out: THREE.Vector3[] = [];
-  for (const mesh of tile.buildings ?? []) {
-    const pos = mesh.geometry.getAttribute('position');
-    const sty = mesh.geometry.getAttribute('_style');
-    if (!pos || !sty) continue;
-    mesh.updateWorldMatrix(true, false);
-    // glb buffers are often strided (InterleavedBufferAttribute), so read through the accessors, not `.array`.
-    const n = Math.min(pos.count, sty.count);
-    const p = new Float32Array(n * 3); const s = new Float32Array(n);
-    for (let i = 0; i < n; i++) { p[i * 3] = pos.getX(i); p[i * 3 + 1] = pos.getY(i); p[i * 3 + 2] = pos.getZ(i); s[i] = sty.getX(i); }
-    for (const c of templeCentroids(p, s)) out.push(new THREE.Vector3(c.x, c.y, c.z).applyMatrix4(mesh.matrixWorld));
-  }
-  return out;
-}
-
-/** Bell sources of the loaded tiles, computed once per tile and dropped when the tile unloads. */
-export class TempleSources {
-  private byTile = new Map<string, THREE.Vector3[]>();
-  all: THREE.Vector3[] = [];
-
-  sync(tiles: Iterable<{ id: string; buildings?: THREE.Mesh[] | undefined }>): void {
-    const seen = new Set<string>();
-    let changed = false;
-    for (const t of tiles) {
-      if (!t.buildings) continue;
-      seen.add(t.id);
-      if (!this.byTile.has(t.id)) { this.byTile.set(t.id, templeSourcesFromTile(t)); changed = true; }
-    }
-    for (const id of this.byTile.keys()) if (!seen.has(id)) { this.byTile.delete(id); changed = true; }
-    if (changed) this.all = [...this.byTile.values()].flat();
-  }
-}
-
-/** Nearest source within `maxM` of `p`, if any. */
-export function nearestSource(p: { x: number; y: number; z: number }, sources: readonly THREE.Vector3[], maxM = BELL_RANGE_M): THREE.Vector3 | undefined {
-  let best: THREE.Vector3 | undefined; let bestD = maxM * maxM;
-  for (const s of sources) {
-    const d = (s.x - p.x) ** 2 + (s.y - p.y) ** 2 + (s.z - p.z) ** 2;
-    if (d <= bestD) { bestD = d; best = s; }
-  }
-  return best;
-}
-
-export interface AudioFrame { position: THREE.Vector3; zone: ZoneId | undefined; driving: boolean; speedMs: number; temples: readonly THREE.Vector3[]; horn: boolean }
-export interface AudioState { started: boolean; muted: boolean; loaded: number; ambience: Ambience; weights: Weights; bellIn: number; bells: number }
-
-/** Ambience beds, engine loop, horn and a positional temple bell. Silent until start() (first user gesture). */
+/**
+ * The game's sound, all of it paper: flaps for every rise and fold (one per gesture, never closer than 0.6 s), quiet
+ * footsteps, a rumble under driving that follows the speed and stops at rest, a felt piano playing a sparse line in
+ * Bhupali (slower and quieter at night, with long rests), temple bells and pigeon wings near shrines. Nothing is
+ * constant. Silent until `start()` (the first key or pointer press).
+ *
+ * The same decisions are logged on the simulation clock while the capture hook drives the game (`record`), and
+ * `renderStems` plays the log through the same synthesis offline, so a video's sound is the page's sound.
+ */
 export class GameAudio {
-  readonly listener: THREE.AudioListener;
-  private beds = new Map<Ambience, THREE.Audio>();
-  private engine?: THREE.Audio;
-  private horn?: THREE.Audio;
-  private bell?: THREE.PositionalAudio;
-  private bellAnchor = new THREE.Object3D();
+  readonly sfx = new PaperSound({ spacing: FLAP_SPACING_S, spacingJitter: FLAP_SPACING_JITTER_S, falloff: FLAP_FALLOFF_M, volume: PAPER_VOLUME, flap: FLAP_PRESETS.warm });
+  readonly music = new FeltPianoPlayer({ bars: [], seed: SCORE_SEED });
+  /** Log what happens (the capture hook sets it; a free-running game does not grow a log). */
+  record = false;
+  readonly log: AudioLog = newLog();
+  private planner = new FlapPlanner((f) => { this.speakFlap(f); });
+  private feet = new FootfallTracker();
+  private life = new LifeTimer();
+  private seq = new ScoreSequencer(SCORE_SEED);
+  private pending: { at: number; g: Gesture }[] = [];
+  private listener = { x: 0, z: 0, yaw: 0 };
+  private t = 0;
+  private lastT = 0;
+  private night = 0;
+  private stepCount = 0;
+  private nightAt = -Infinity;
+  private rumbleAt = -Infinity;
+  private rumbleSet = { speed: -1, at: -Infinity };
+  private rumble?: Rumble;
+  private horn?: AudioBuffer;
+  private hornSrc?: AudioBufferSourceNode;
+  private musicT0 = 0;
+  private pumpTimer?: ReturnType<typeof setInterval>;
   private starting?: Promise<void>;
-  private _state: AudioState = { started: false, muted: false, loaded: 0, ambience: 'traffic', weights: { market: 0, traffic: 1, wind: 0 }, bellIn: nextBellDelay(), bells: 0 };
+  private _state: AudioState = { started: false, muted: false, loaded: 0, night: 0, flaps: 0, steps: 0, notes: 0, bells: 0, wings: 0, rumble: 0 };
 
-  constructor(camera: THREE.Object3D, scene: THREE.Scene, private base = '/audio/') {
-    this.listener = new THREE.AudioListener();
-    camera.add(this.listener);
-    this.bellAnchor.name = 'temple-bell';
-    scene.add(this.bellAnchor);
-  }
+  constructor(private base = '/audio/') {}
 
   get state(): AudioState { return this._state; }
+
+  private get live(): boolean { return this._state.started && !this._state.muted; }
 
   /** Start on the first pointer or key press (browsers keep an AudioContext suspended until a gesture). */
   armOnGesture(target: EventTarget = window): void {
@@ -145,66 +97,147 @@ export class GameAudio {
   }
 
   start(): Promise<void> {
-    this.starting ??= this.load();
+    this.starting ??= this.boot();
     return this.starting;
   }
 
   toggleMute(): boolean {
-    this._state.muted = !this._state.muted;
-    this.listener.setMasterVolume(this._state.muted ? 0 : 1);
-    return this._state.muted;
+    const m = !this._state.muted;
+    this._state.muted = m;
+    this.sfx.setMuted(m);
+    this.music.setMuted(m);
+    if (m) { try { this.hornSrc?.stop(); } catch { /* already ended */ } }
+    return m;
   }
 
-  private async load(): Promise<void> {
-    await this.listener.context.resume();
-    const loader = new THREE.AudioLoader();
-    const buffers = new Map<Sound, AudioBuffer>();
-    await Promise.all((Object.keys(AUDIO_FILES) as Sound[]).map(async (k) => {
-      try { buffers.set(k, await loader.loadAsync(this.base + AUDIO_FILES[k])); } catch (e) { console.warn(`audio ${AUDIO_FILES[k]}: ${e instanceof Error ? e.message : String(e)}`); }
-    }));
-    this._state.loaded = buffers.size;
-    const loop = (b: AudioBuffer | undefined, volume: number) => {
-      if (!b) return undefined;
-      const a = new THREE.Audio(this.listener);
-      a.setBuffer(b); a.setLoop(true); a.setVolume(volume); a.play();
-      return a;
-    };
-    for (const a of AMBIENCES) { const s = loop(buffers.get(a), this._state.weights[a] * AMBIENT_GAIN); if (s) this.beds.set(a, s); }
-    this.engine = loop(buffers.get('engine'), 0);
-    const horn = buffers.get('horn');
-    if (horn) { this.horn = new THREE.Audio(this.listener); this.horn.setBuffer(horn); this.horn.setVolume(HORN_GAIN); }
-    const bell = buffers.get('bell');
-    if (bell) {
-      this.bell = new THREE.PositionalAudio(this.listener);
-      this.bell.setBuffer(bell); this.bell.setVolume(BELL_GAIN);
-      this.bell.setDistanceModel('linear'); this.bell.setRefDistance(10); this.bell.setMaxDistance(BELL_RANGE_M); this.bell.setRolloffFactor(1);
-      this.bellAnchor.add(this.bell);
-    }
+  private async boot(): Promise<void> {
+    const ctx = this.sfx.unlock();
+    this.music.unlock(ctx);
+    const master = this.music.chain!.master.gain;
+    master.value = 0.0001; // the piano comes in over a few seconds
+    if (!this._state.muted) master.setTargetAtTime(this.music.score.gain, ctx.currentTime, 1.6);
+    this.rumble = new Rumble(ctx, this.sfx.chain.bus);
+    await ctx.resume();
+    // the score's pitches, one synthesis per task, so the first phrase does not stall the page
+    for (const midi of SCORE_PITCHES) { feltBuffer(ctx, this.music.cache, midi, { seed: SCORE_SEED }); await new Promise((r) => setTimeout(r, 0)); }
+    try {
+      const res = await fetch(`${this.base}horn.mp3`);
+      this.horn = await ctx.decodeAudioData(await res.arrayBuffer());
+      this._state.loaded = 1;
+    } catch (e) { console.warn(`audio horn.mp3: ${e instanceof Error ? e.message : String(e)}`); }
+    this.musicT0 = ctx.currentTime + 0.3;
+    this.pumpTimer = setInterval(() => { this.pump(); }, 400);
     this._state.started = true;
+    this.pump();
   }
 
-  update(dt: number, f: AudioFrame): void {
-    const s = this._state;
-    s.ambience = ambienceForZone(f.zone);
-    s.weights = crossfadeWeights(s.weights, s.ambience, dt);
-    if (!s.started) return;
-    for (const [a, bed] of this.beds) bed.setVolume(s.weights[a] * AMBIENT_GAIN);
-    if (this.engine) {
-      this.engine.setVolume(f.driving ? ENGINE_GAIN : 0);
-      this.engine.setPlaybackRate(engineRate(f.driving ? f.speedMs : 0));
+  /** Schedule the next ~2 s of the score on the audio clock. */
+  private pump(): void {
+    const ctx = this.sfx.ctx, bus = this.music.chain?.bus;
+    if (!ctx || !bus) return;
+    for (const n of this.seq.take(ctx.currentTime - this.musicT0 + 2, () => this.night)) {
+      scheduleFeltNote(ctx, bus, this.music.cache, n.midi, n.vel, this.musicT0 + n.t, { seed: SCORE_SEED, pan: n.pan });
+      this._state.notes++;
     }
-    if (f.horn && f.driving && this.horn) { if (this.horn.isPlaying) this.horn.stop(); this.horn.play(); }
-    s.bellIn -= dt;
-    if (s.bellIn <= 0) {
-      s.bellIn = nextBellDelay();
-      const src = nearestSource(f.position, f.temples);
-      if (src && this.bell) {
-        this.bellAnchor.position.copy(src);
-        this.bellAnchor.updateMatrixWorld();
-        if (this.bell.isPlaying) this.bell.stop();
-        this.bell.play();
+  }
+
+  /** Back to t = 0: the capture hook's restart. Forgets the log, the flap window, the footfalls and the score's place. */
+  restart(listener?: { x: number; z: number; yaw: number }): void {
+    this.t = 0; this.lastT = 0; this.nightAt = -Infinity; this.rumbleAt = -Infinity; this.rumbleSet = { speed: -1, at: -Infinity };
+    this.pending.length = 0;
+    this.planner.reset(); this.feet.reset();
+    this.life = new LifeTimer();
+    this.stepCount = 0;
+    const l = this.log; l.events.length = 0; l.rumble.length = 0; l.bells.length = 0; l.wings.length = 0; l.night.length = 0;
+    if (listener) this.listener = { ...listener };
+  }
+
+  /** A tile or building starts to rise or fold: one flap for the gesture, if it wins its step. */
+  gesture(g: PaperGesture): void {
+    const d = Math.hypot(g.x - this.listener.x, g.z - this.listener.z);
+    this.pending.push({
+      at: this.t + (g.delay ?? 0),
+      g: { size: g.size, up: g.up, pan: panFor(this.listener.x, this.listener.z, this.listener.yaw, g.x, g.z), distance: d, key: g.key, seed: hashSeed('tile', g.key) },
+    });
+  }
+
+  private push<T>(arr: T[], v: T): void { if (this.record && arr.length < LOG_CAP) arr.push(v); }
+
+  private speakFlap(f: Gesture & { t: number }): void {
+    this._state.flaps++;
+    this.push(this.log.events, { t: f.t, kind: 'flap', size: f.size, up: f.up, pan: f.pan, distance: f.distance, seed: f.seed, key: f.key });
+    if (this.live) this.sfx.flap({ size: f.size, up: f.up, pan: f.pan, distance: f.distance, seed: f.seed, key: f.key });
+  }
+
+  private step(foot: 0 | 1, surface: string): void {
+    this._state.steps++;
+    const seed = hashSeed('step', this.stepCount++);
+    this.push(this.log.events, { t: this.t, kind: 'step', surface, foot, pan: 0, seed });
+    if (this.live) this.sfx.step({ surface, foot, seed });
+  }
+
+  /** Once per game tick, with the simulation clock. */
+  update(f: AudioFrame): void {
+    const s = this._state;
+    const dt = Math.min(1, Math.max(0, f.t - this.lastT));
+    this.lastT = f.t; this.t = f.t; this.night = f.night; s.night = f.night;
+    this.listener = { x: f.position.x, z: f.position.z, yaw: f.yaw };
+    if (this.record && f.t - this.nightAt >= 1) { this.nightAt = f.t; this.push(this.log.night, { t: f.t, night: f.night }); }
+
+    // flaps: the gestures that are due this step go to the planner, which voices at most one
+    if (this.pending.length > 0) {
+      const due = this.pending.filter((p) => p.at <= f.t);
+      if (due.length > 0) { this.pending = this.pending.filter((p) => p.at > f.t); for (const p of due) this.planner.add(p.g); }
+    }
+    this.planner.flush(f.t);
+
+    // footsteps, one per half turn of the gait phase, on the surface under him
+    if (f.foot) for (const foot of this.feet.update(f.foot.phase, f.foot.walking && !f.driving)) this.step(foot, footSurface(f.zone, f.foot.onBuilt));
+
+    // the rumble under driving: it follows the speed and is silent at rest
+    const speed = f.driving ? Math.abs(f.speedMs) : 0;
+    s.rumble = rumbleLevel(speed);
+    if (this.record && f.t - this.rumbleAt >= 0.1) { this.rumbleAt = f.t; this.push(this.log.rumble, { t: f.t, speed }); }
+    const ctx = this.sfx.ctx;
+    if (ctx && this.rumble && (Math.abs(speed - this.rumbleSet.speed) > 0.4 || (f.t - this.rumbleSet.at > 0.5 && speed !== this.rumbleSet.speed))) {
+      this.rumbleSet = { speed, at: f.t };
+      this.rumble.set(speed, ctx.currentTime, s.muted);
+    }
+    if (f.horn && f.driving && ctx && this.horn && this.live) this.honk(ctx);
+
+    // life: a bell now and then, pigeons from a temple roof, near a temple only
+    const src = nearestSource(f.position, f.temples, BELL_RANGE_M);
+    const near = src ? Math.hypot(src.x - f.position.x, src.z - f.position.z) : undefined;
+    for (const e of this.life.tick(dt, near, f.night)) {
+      const pan = src ? panFor(f.position.x, f.position.z, f.yaw, src.x, src.z) : 0;
+      if (e.kind === 'bell') {
         s.bells++;
+        this.push(this.log.bells, { t: f.t, midi: e.midi, vel: e.vel, pan, kind: 'bell', dur: 4.2 });
+        if (this.live && ctx && this.music.chain) scheduleWarmBell(ctx, this.music.chain.bus, e.midi, ctx.currentTime + 0.03, { vel: e.vel, pan, dur: 4.2 });
+      } else {
+        s.wings++;
+        this.push(this.log.wings, { t: f.t, seed: e.seed, gain: e.gain, pan });
+        if (this.live && ctx) playWings(ctx, this.sfx.chain.bus, { seed: e.seed, gain: e.gain, pan, when: ctx.currentTime + 0.03 });
       }
     }
+  }
+
+  private honk(ctx: AudioContext): void {
+    try { this.hornSrc?.stop(); } catch { /* already ended */ }
+    const src = ctx.createBufferSource(); src.buffer = this.horn!;
+    const g = ctx.createGain(); g.gain.value = HORN_GAIN;
+    src.connect(g); g.connect(ctx.destination);
+    src.start();
+    this.hornSrc = src;
+  }
+
+  /** Both stems of the window [from, from + seconds) of the logged run, for the capture script. */
+  renderStems(seconds: number, from = 0): Promise<StemResult> {
+    return renderStems(this.log, Math.max(0.25, seconds), Math.max(0, from), { sampleRate: 48000, volume: PAPER_VOLUME, seed: SCORE_SEED });
+  }
+
+  dispose(): void {
+    if (this.pumpTimer) clearInterval(this.pumpTimer);
+    this.music.stop();
   }
 }
