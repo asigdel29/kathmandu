@@ -135,6 +135,7 @@ jobs:
         run: bun run look -- --setup
       - id: gate
         if: steps.changed.outputs.run == 'true'
+        env: { LOOK_BREAK: exposure }
         run: bun run look
       - name: report
         if: always() && steps.changed.outputs.run == 'true' && hashFiles('frames/summary.md') != ''
