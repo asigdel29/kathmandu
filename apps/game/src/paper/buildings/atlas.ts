@@ -5,6 +5,7 @@
  * The facade layers carry their window mask in the alpha channel.
  */
 import * as THREE from 'three';
+import { nextFrame } from '../../frame.ts';
 import { CELL_PX, FACADE_STYLES, paintFacade, paintRoof, ROOF_KINDS, VARIANTS, type FacadeStyle, type RoofKind } from './prints.ts';
 
 export interface PrintStat { kind: 'facade' | 'roof'; key: string; variant: number; ms: number }
@@ -104,8 +105,11 @@ export class PrintAtlas {
     this.roofs.needsUpdate = true;
   }
 
-  /** Paint everything a tile needs, yielding to the browser between prints so the frame loop keeps running. */
-  async ensure(styles: Iterable<number>, roofKinds: Iterable<number>, yieldFn: () => Promise<void> = () => new Promise((r) => setTimeout(r, 0))): Promise<void> {
+  /**
+   * Paint everything a tile needs, yielding between prints so the frame loop keeps running: each print starts on a frame
+   * of its own (a hidden tab, which has none, goes on after 100 ms).
+   */
+  async ensure(styles: Iterable<number>, roofKinds: Iterable<number>, yieldFn: () => Promise<void> = nextFrame): Promise<void> {
     const jobs: Promise<void>[] = [];
     for (const s of new Set(styles)) jobs.push(this.once(`f${s}`, async () => { for (const _ of this.paintFacades(s)) await yieldFn(); }));
     for (const k of new Set(roofKinds)) jobs.push(this.once(`r${k}`, async () => { for (const _ of this.paintRoofs(k)) await yieldFn(); }));

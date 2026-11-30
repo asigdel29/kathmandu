@@ -184,3 +184,22 @@ contract is `docs/paper-spec.md`, Interface motion; `apps/game/src/ui/motion.tes
 - **Tests.** `world/sun.test.ts` (solstice noon elevation within 1 degree of 90 - latitude +/- 23.44, published day length on both solstices),
   `weather/weather.test.ts` (parsing, the poller with the API blocked, the PM2.5-to-haze mapping), `weather/tihar.test.ts`,
   `weather/placement.test.ts`, `weather/strings.test.ts`; `apps/game/e2e/weather.spec.ts` blocks and mocks the API in a browser.
+
+## Drive activities (F4)
+
+`apps/game/src/activities/` (the rules: `taxi.ts`, `momoRun.ts`, `busRoute.ts`, `rideshare.ts`, `rush.ts`; the paper people: `ActivityWorld.ts`) and
+`apps/game/src/ui/` (`ModeBar`, `DrivePicker`, `ActivityHud`, `Toaster`). The activities read two optional per-tile artifacts, `places.json` and
+`transit.json` (docs/contracts.md section 14); a world published without them shows "Waiting for the map to load…" in the taxi, momo and ride
+share cards, and the bus route finds no route.
+
+- **Start one from the URL.** `?activity=taxi|bus|momo|ride|free` (with `&vehicle=` or the vehicle the activity prefers) starts it at ready;
+  `restart()` starts it over. G opens the Drive picker, B the Sail picker and T the Fly picker; 1 and 2 answer a question card.
+- **Frames.** `tile=x15_y17&t=12:00` is the busiest bus and places data in the valley (25 routes, 160 places in the tile). The state is readable
+  from `window.__ktm.drive.system` (`view()`, `markers()`, `actors()`) and `window.__ktm.drive.data` (`places()`, `routes()`); `drive.relocate(type, {x, z})`
+  puts a vehicle on the road nearest a point without touching the running activity. A question card opens by CSS transition, so a still of it is
+  taken after a few `requestAnimationFrame`s, or with the animations paused (see Interface frames above).
+- **Slow motion.** `?slowmo=5`, then pause `document.getAnimations()` at fixed times as in Interface frames; the table in the PR is read from
+  `getAnimations()` at 1x (`effect.getTiming()` gives duration and easing of every transition).
+- **Tests.** `taxi.test.ts` (the meter: flag fall, per 200 m, waiting, night after 21:00), `momo.test.ts` (the heat bar over 360 s, tips by heat left),
+  `busRoute.test.ts` (route order, only the next stop counts), `rush.test.ts` (the clock curve), `ActivitySystem.test.ts` (each run end to end),
+  `kerbs.test.ts`, `filter.test.ts` (motorbikes filtering), `ui/driveUi.test.ts` and `ui/timing.test.ts` (the interface contract).
