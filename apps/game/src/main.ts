@@ -73,6 +73,7 @@ import { WeatherSystem } from './weather/system.ts';
 import { isTihar } from './weather/tihar.ts';
 import { WIND } from './weather/wind.ts';
 import { AirTraffic, type AirDebug } from './air/AirTraffic.ts';
+import { airfieldCentre } from './air/tia.ts';
 import { Layers, loadLayers } from './ui/Layers.ts';
 
 interface KtmDebug {
@@ -142,6 +143,7 @@ async function main(): Promise<void> {
   const startNow = Date.now();
   const startVehicle = config.vehicle ?? (walkStart ? resume.vehicle : undefined);
   const manifest = await loadManifest(config.worldBase);
+  performance.mark('ktm:manifest');
   const tunings = VehicleTunings.parse(vehiclesJson);
 
   const scene = new THREE.Scene();
@@ -158,6 +160,7 @@ async function main(): Promise<void> {
   document.addEventListener('visibilitychange', () => gate.poke(performance.now(), REDRAW_MS));
 
   const physics = await Physics.create();
+  performance.mark('ktm:physics');
   const clock = createClock({ timeGiven: config.timeGiven, timeOfDay: config.timeOfDay, resumeTime: resume.timeOfDay, date: config.date, frozen: config.freeze, nowMs: startNow });
   // Weather: the live feed (polled from the game loop, offline falls back to a default sky) or a chosen preset.
   const weather = new WeatherSystem({
@@ -198,8 +201,10 @@ async function main(): Promise<void> {
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
   // Live aircraft over the valley, the Tribhuvan airfield they use, and the layers switch that turns them on and off.
   const layers = loadLayers(storage, location.search);
+  // The airfield is laid again when ground arrives under it, not whenever any tile anywhere does.
+  const airfieldAt = airfieldCentre();
   const air = new AirTraffic(
-    { scene, camera, paper: look.paper, materials: look.materials, heightAt: (x, z) => streamer.heightAt(x, z), loadedTiles: () => streamer.loaded().size },
+    { scene, camera, paper: look.paper, materials: look.materials, heightAt: (x, z) => streamer.heightAt(x, z), loadedTiles: () => streamer.countNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800) },
     { enabled: layers.air, fixtureUrl: config.flights ? `${import.meta.env.BASE_URL}${config.flights.replace(/^\//, '')}` : undefined },
   );
   new Layers(document.body, layers, (s) => air.setEnabled(s.air), storage);
@@ -297,10 +302,18 @@ async function main(): Promise<void> {
   let ringLv: 0 | 1 | 2 = exploreStart ? ringLevel(exploreStart.dist) : 0;
   let ringWant = ringLv, ringWantSince = 0;
   const RING_SETTLE_MS = 450;
-  await streamer.update(start, true, ringLv);
+  // A player's first frame waits for the tile under the view alone, the rest of the ring streams in around it (nearest first);
+  // a test or a capture run waits for the whole full-detail ring, so its frames do not depend on timing.
+  const lean = !navigator.webdriver && !document.body.classList.contains('capture');
+  await streamer.update(start, exploreStart && lean ? 'nearest' : true, ringLv);
+  performance.mark('ktm:first-tile');
   props.restart(start); // the first tiles pop up around the start, nearest first
   await look.buildings.prewarm(); // every print painted under the loading screen: no baking hitch later while the camera moves
-  if (config.traffic) await prewarmVehicles(look.paper, tunings.vehicles); // and every vehicle card, for the same reason
+  performance.mark('ktm:prewarm');
+  // A player's first frame does not wait for the vehicle cards: they are built one per idle moment once the world is up.
+  // A test or a capture run builds them first, as before.
+  if (config.traffic && !lean) await prewarmVehicles(look.paper, tunings.vehicles); // every vehicle card, so no baking hitch later while the camera moves
+  performance.mark('ktm:vehicles');
   // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
   await heroes.update(streamer.loaded());
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
@@ -654,6 +667,7 @@ async function main(): Promise<void> {
   applyLight();
   look.setLens(director.sharp, director.dist);
   let prevFrame = performance.now();
+  performance.mark('ktm:warm');
   for (let i = 0; i < 12; i++) {
     look.render(0, exploreStart ? exploreTarget() : lensFocus.copy(follow.look).setY(follow.look.y + 0.8));
     await new Promise((r) => requestAnimationFrame(r));
@@ -672,7 +686,12 @@ async function main(): Promise<void> {
   if (config.ride) await doAction(config.ride);
   // Automated runs (the capture hook, tests) record the sound from their first step, so they get the engine before they start.
   if (navigator.webdriver || document.body.classList.contains('capture')) await audio.prepare();
+  performance.mark('ktm:ready');
   window.__ktmReady = true;
+  if (config.traffic && lean) {
+    const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
+    void prewarmVehicles(look.paper, tunings.vehicles, undefined, idle);
+  }
   if (!missionsEarly) void loadMissions().then(installMissions);
 
   // Autosave every few seconds and whenever the tab is hidden or shown again.
@@ -944,7 +963,7 @@ async function main(): Promise<void> {
       const v = { ...director.view };
       // the full-detail ring under the view comes first: he must have ground to land on
       ringLv = 0;
-      await streamer.update(new THREE.Vector3(v.x, 0, v.z), true, 0);
+      await streamer.update(new THREE.Vector3(v.x, 0, v.z), lean ? 'nearest' : true, 0);
       await heroes.update(streamer.loaded());
       if (director.mode !== 'explore' || director.flying) return;
       const gy0 = groundY(v.x, v.z);
