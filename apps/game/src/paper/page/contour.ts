@@ -228,9 +228,9 @@ export function buildRelief(h: Float32Array, n: number, psiField: Float32Array, 
     return step * k;
   };
 
-  return {
-    hasHill, layers: used.size, kLo, kHi, step, pageY, psi,
-    mesh: { positions: Float32Array.from(pos), normals: Float32Array.from(nor), level: Float32Array.from(lev), kind: Float32Array.from(kind), wallV: Float32Array.from(wv), indices: Uint32Array.from(idx) },
-    visualY,
-  };
+  const mesh: ReliefMesh = { positions: Float32Array.from(pos), normals: Float32Array.from(nor), level: Float32Array.from(lev), kind: Float32Array.from(kind), wallV: Float32Array.from(wv), indices: Uint32Array.from(idx) };
+  // `visualY` (above) is kept by the caller and shares this function's closure context with `top` and `wall`, so the
+  // build arrays (millions of boxed numbers on a hill tile) would stay reachable for the life of the tile. Empty them.
+  for (const a of [pos, nor, lev, kind, wv, idx]) a.length = 0;
+  return { hasHill, layers: used.size, kLo, kHi, step, pageY, psi, mesh, visualY };
 }

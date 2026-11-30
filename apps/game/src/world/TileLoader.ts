@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } from '@ktm/geo';
-import { LabelsFile, Nav, Places, PropsFile, ShopsFile, StopsFile, TileMeta, Transit, type Manifest } from '@ktm/schema';
+import { LabelsFile, Places, ShopsFile, StopsFile, Transit, type Manifest, type Nav, type PropsFile, type TileMeta } from '@ktm/schema';
 import { nextFrame } from '../frame.ts';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { waterTriangles } from '../sail/waterTris.ts';
 import { inAerodrome } from '../air/tia.ts';
+import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
 export interface LoadedTile {
@@ -65,7 +66,7 @@ export class TileLoader {
   constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials) {}
 
   private url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.hash}/${file}`; }
-  private async json<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T> { const r = await fetch(this.url(id, file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); return schema.parse(await r.json()); }
+  private async json<T>(id: TileId, file: string, read: (v: unknown) => T): Promise<T> { const r = await fetch(this.url(id, file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); return read(await r.json()); }
   /** An optional artifact: undefined when the tile was published without it (404) or the file does not parse; the game goes on. */
   private async optional<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T | undefined> {
     try {
@@ -96,7 +97,7 @@ export class TileLoader {
     const around: [number, number][] = [];
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if ((dr || dc) && inGrid(here.i + dc, here.j + dr)) around.push([dc, dr]);
     const [meta, height, terrain, water, ...rest] = await Promise.all([
-      this.json(id, 'meta.json', TileMeta), this.heightOf(id), this.glb(id, 'terrain.glb'), this.glb(id, 'water.glb'),
+      this.json(id, 'meta.json', trustedMeta), this.heightOf(id), this.glb(id, 'terrain.glb'), this.glb(id, 'water.glb'),
       ...around.map(([dc, dr]) => this.heightOf(tileId(here.i + dc, here.j + dr))),
     ]);
     if (!height) throw new Error('height.f32: missing');
@@ -116,7 +117,7 @@ export class TileLoader {
       tile.built = await stage(() => this.surfaces.buildings.dress(tile.buildings!, o.x, o.z, lod === 0 ? 0 : 1));
     }
     if (lod === 0) {
-      [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', PropsFile), this.json(id, 'nav.json', Nav)]);
+      [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', trustedProps), this.json(id, 'nav.json', trustedNav)]);
       [tile.places, tile.transit, tile.shops, tile.stops, tile.labels] = await Promise.all([
         this.optional(id, 'places.json', Places), this.optional(id, 'transit.json', Transit),
         this.optional(id, 'shops.json', ShopsFile), this.optional(id, 'stops.json', StopsFile), this.optional(id, 'labels.json', LabelsFile),
