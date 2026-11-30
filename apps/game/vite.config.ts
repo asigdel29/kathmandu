@@ -39,8 +39,32 @@ function worldDir(): Plugin {
   };
 }
 
+// /api/flights is a Pages Function in production (functions/api/flights.ts). Dev and preview answer it with the same
+// module, so the client calls one URL everywhere.
+function flightsApi(): Plugin {
+  type Handler = (ctx: { request: Request; waitUntil(p: Promise<unknown>): void }) => Promise<Response>;
+  const serve = (load: () => Promise<{ onRequestGet: Handler }>): Connect.NextHandleFunction => async (req, res, next) => {
+    if (req.method !== 'GET' || req.url?.split('?')[0] !== '/api/flights') { next(); return; }
+    try {
+      const { onRequestGet } = await load();
+      const out = await onRequestGet({ request: new Request(`http://${req.headers.host ?? 'localhost'}${req.url}`), waitUntil() {} });
+      res.statusCode = out.status;
+      out.headers.forEach((v, k) => res.setHeader(k, v));
+      res.end(Buffer.from(await out.arrayBuffer()));
+    } catch (e) {
+      res.statusCode = 502; res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ error: e instanceof Error ? e.message : 'flights failed' }));
+    }
+  };
+  return {
+    name: 'ktm-flights-api',
+    configureServer(server) { server.middlewares.use(serve(() => server.ssrLoadModule('/functions/api/flights.ts') as Promise<{ onRequestGet: Handler }>)); },
+    configurePreviewServer(server) { server.middlewares.use(serve(() => import('./functions/api/flights.ts') as Promise<{ onRequestGet: Handler }>)); },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
-  plugins: [localTileHashes(), worldDir()],
+  plugins: [localTileHashes(), worldDir(), flightsApi()],
   // No SPA fallback: a missing optional asset (water.glb, a hero model) must be a 404, not index.html.
   appType: 'mpa',
   server: { port: 5173, strictPort: true, fs: { allow: ['../..'] } },

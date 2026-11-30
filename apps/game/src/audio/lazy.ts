@@ -1,27 +1,39 @@
 import type * as THREE from 'three';
-import type { AudioFrame, AudioState, GameAudio } from './Audio.ts';
+import type { AudioFrame, AudioState, GameAudio, PaperGesture } from './Audio.ts';
 
-/** Bell sources of the loaded tiles (the `TempleSources` of Audio.ts). */
+/** Bell sources of the loaded tiles (the `TempleSources` of temples.ts). */
 export interface Temples { all: THREE.Vector3[]; sync(tiles: Iterable<{ id: string; buildings?: THREE.Mesh[] | undefined }>): void }
+/** The part of the game's sound the page drives. */
+export type AudioEngine = Pick<GameAudio, 'state' | 'record' | 'start' | 'toggleMute' | 'gesture' | 'update' | 'restart' | 'renderStems'>;
 /** What the module that holds the sound code offers; it is fetched on the first gesture. */
-export interface AudioModule { create(): Pick<GameAudio, 'state' | 'start' | 'toggleMute' | 'update'>; temples(): Temples }
+export interface AudioModule { create(): AudioEngine; temples(): Temples }
 export type AudioLoader = () => Promise<AudioModule>;
 
-const initial = (): AudioState => ({ started: false, muted: false, loaded: 0, ambience: 'traffic', weights: { market: 0, traffic: 1, wind: 0 }, bellIn: 30, bells: 0 });
+const initial = (): AudioState => ({ started: false, muted: false, loaded: 0, night: 0, flaps: 0, steps: 0, notes: 0, bells: 0, wings: 0, rumble: 0 });
 
-/** The six sound files cost nothing until the first key or pointer press, and the sound code only a short fetch after the first frame: this stands in for the game's audio until then. */
+/**
+ * The sound code (the synthesis, the score, the offline mix) is not needed to draw the city. This stands in for the
+ * game's audio until the first key or pointer press loads it; nothing is audible before that press anyway, so what the
+ * page reports in between (flaps for rising tiles, footfalls, frames) is dropped.
+ */
 export class LazyAudio {
-  private real?: Pick<GameAudio, 'state' | 'start' | 'toggleMute' | 'update'>;
+  private real?: AudioEngine;
   private bells?: Temples;
   private loading?: Promise<void>;
   private starting?: Promise<void>;
   private pending = initial();
+  private wantRecord = false;
+  private wantRestart?: { x: number; z: number; yaw: number } | 'now';
 
   constructor(private load: AudioLoader) {}
 
   get state(): AudioState { return this.real?.state ?? this.pending; }
   /** Bell sources of the loaded tiles; empty until audio is there. */
   get temples(): readonly THREE.Vector3[] { return this.bells?.all ?? []; }
+
+  /** The capture hook logs what the sound decides; held until the engine is there. */
+  get record(): boolean { return this.real?.record ?? this.wantRecord; }
+  set record(v: boolean) { this.wantRecord = v; if (this.real) this.real.record = v; }
 
   /** Load and start on the first pointer or key press (browsers keep an AudioContext suspended until a gesture). */
   armOnGesture(target: EventTarget = window): void {
@@ -30,22 +42,20 @@ export class LazyAudio {
     target.addEventListener('keydown', go);
   }
 
-  /**
-   * Fetch the sound code and build the silent engine (its AudioContext stays suspended, no sound file is requested).
-   * Opening an audio device can stall the page for a few hundred ms, so main.ts does this while the player is still
-   * reading the first card rather than leaving it to the first key press.
-   */
+  /** Fetch the sound code and build the engine (silent: no device opened, no file requested until `start`). */
   prepare(): Promise<void> {
     this.loading ??= this.load().then((m) => {
       const real = m.create();
       if (this.pending.muted) real.toggleMute();
+      real.record = this.wantRecord;
+      if (this.wantRestart) real.restart(this.wantRestart === 'now' ? undefined : this.wantRestart);
       this.real = real;
       this.bells = m.temples();
     });
     return this.loading;
   }
 
-  /** Load the sound files and play: the first gesture. */
+  /** Load the sound code if it is not there yet, then start playing: the first gesture. */
   start(): Promise<void> {
     this.starting ??= this.prepare().then(() => this.real!.start());
     return this.starting;
@@ -59,5 +69,17 @@ export class LazyAudio {
 
   syncTemples(tiles: Iterable<{ id: string; buildings?: THREE.Mesh[] | undefined }>): void { this.bells?.sync(tiles); }
 
-  update(dt: number, f: AudioFrame): void { this.real?.update(dt, f); }
+  gesture(g: PaperGesture): void { this.real?.gesture(g); }
+
+  update(f: AudioFrame): void { this.real?.update(f); }
+
+  /** Back to t = 0 (the capture hook's restart). */
+  restart(listener?: { x: number; z: number; yaw: number }): void {
+    if (this.real) this.real.restart(listener); else this.wantRestart = listener ?? 'now';
+  }
+
+  async renderStems(seconds: number, from = 0): ReturnType<AudioEngine['renderStems']> {
+    await this.prepare();
+    return this.real!.renderStems(seconds, from);
+  }
 }

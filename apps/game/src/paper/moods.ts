@@ -84,9 +84,23 @@ const SCHEDULE: readonly [number, number, MoodName, MoodName][] = [
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
 
-/** The mood blend for a time of day (hours): mood a, blended k of the way to mood b. */
-export function moodAt(hours: number): { a: MoodName; b: MoodName; k: number } {
+/** Sunrise and sunset (local hours) the day's schedule is shifted to. */
+export interface SunHours { sunrise: number; sunset: number }
+/** The schedule above is authored around sunrise 06:30 and sunset 17:45. */
+export const REF_SUNRISE = 6.5;
+export const REF_SUNSET = 17.75;
+
+/** Move an hour onto the authored schedule: the morning follows sunrise, the afternoon and evening follow sunset. */
+export function scheduleHour(hours: number, sun?: SunHours): number {
   const t = ((hours % 24) + 24) % 24;
+  if (!sun) return t;
+  const shifted = t < 12 ? t - (sun.sunrise - REF_SUNRISE) : t - (sun.sunset - REF_SUNSET);
+  return ((shifted % 24) + 24) % 24;
+}
+
+/** The mood blend for a time of day (hours): mood a, blended k of the way to mood b. With the day's sun times the windows shift through the year. */
+export function moodAt(hours: number, sun?: SunHours): { a: MoodName; b: MoodName; k: number } {
+  const t = scheduleHour(hours, sun);
   for (const [from, to, a, b] of SCHEDULE) if (t >= from && t < to) return { a, b, k: smooth((t - from) / (to - from)) };
   const hold: MoodName = t < 5 || t >= 19.5 ? 'night' : t >= 8.5 && t < 16 ? 'day' : t >= 16.5 && t < 17.5 ? 'golden' : 'day';
   return { a: hold, b: hold, k: 0 };

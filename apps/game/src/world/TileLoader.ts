@@ -4,6 +4,7 @@ import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } fro
 import type { Manifest, Nav, PropsFile, TileMeta } from '@ktm/schema';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
+import { inAerodrome } from '../air/tia.ts';
 import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
@@ -92,6 +93,7 @@ export class TileLoader {
     tile.page = await buildPage({
       id, lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
+      flat: (x, z) => inAerodrome(o.x + x, o.z + z),
     });
     this.pageStats.set(id, tile.page.stats);
     group.add(tile.page.group);

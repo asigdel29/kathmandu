@@ -1,21 +1,24 @@
 import { expect, it, vi } from 'vitest';
 import type * as THREE from 'three';
-import { LazyAudio, type AudioLoader } from './lazy.ts';
-import type { AudioFrame, AudioState } from './Audio.ts';
+import { type AudioEngine, type AudioLoader, LazyAudio } from './lazy.ts';
+import type { AudioFrame, AudioState, PaperGesture } from './Audio.ts';
 
-const frame = { position: { x: 0, y: 0, z: 0 }, zone: 'old-core', driving: false, speedMs: 0, temples: [], horn: false } as unknown as AudioFrame;
+const frame = { t: 0, position: { x: 0, y: 0, z: 0 }, yaw: 0, zone: 'old-core', driving: false, speedMs: 0, temples: [], horn: false, night: 0 } as unknown as AudioFrame;
+const gesture: PaperGesture = { key: 'x14_y17', up: true, x: 1, z: 2, size: 1 };
 
 /** A stand-in for the real module: records what the facade asks of it. */
 function fake() {
-  const state: AudioState = { started: false, muted: false, loaded: 0, ambience: 'traffic', weights: { market: 0, traffic: 1, wind: 0 }, bellIn: 30, bells: 0 };
+  const state: AudioState = { started: false, muted: false, loaded: 0, night: 0, flaps: 0, steps: 0, notes: 0, bells: 0, wings: 0, rumble: 0 };
   const calls: string[] = [];
   const real = {
-    state,
-    armOnGesture: vi.fn(),
+    state, record: false,
     start: vi.fn(async () => { state.started = true; }),
     toggleMute: vi.fn(() => { state.muted = !state.muted; return state.muted; }),
     update: vi.fn(() => { calls.push('update'); }),
-  };
+    gesture: vi.fn(() => { calls.push('gesture'); }),
+    restart: vi.fn(() => { calls.push('restart'); }),
+    renderStems: vi.fn(async () => ({ sampleRate: 48000, duration: 1, from: 0, flapCount: 0, paperWavB64: null, musicWavB64: null })),
+  } satisfies AudioEngine;
   const sync = vi.fn();
   const load: AudioLoader = vi.fn(async () => ({ create: () => real, temples: () => ({ all: [] as THREE.Vector3[], sync }) }));
   return { real, load, calls, sync };
@@ -36,14 +39,14 @@ it('starts playing on the first gesture and not before', async () => {
   expect(f.real.start).toHaveBeenCalledTimes(1);
 });
 
-it('prepares the engine ahead of the gesture without starting it or asking for any sound file', async () => {
+it('prepares the engine without starting it', async () => {
   const f = fake();
   const a = new LazyAudio(f.load);
   await a.prepare();
   expect(f.load).toHaveBeenCalledTimes(1);
   expect(f.real.start).not.toHaveBeenCalled();
   expect(a.state.started).toBe(false);
-  a.update(0.016, frame);
+  a.update(frame);
   expect(f.calls).toEqual(['update']);
   await a.start();
   expect(f.load).toHaveBeenCalledTimes(1);
@@ -70,14 +73,16 @@ it('keeps a mute pressed before the module arrived, and hands it over', async ()
   expect(a.state.muted).toBe(false);
 });
 
-it('ignores frames until the module is there, then forwards them', async () => {
+it('drops frames and gestures until the module is there, then forwards them', async () => {
   const f = fake();
   const a = new LazyAudio(f.load);
-  a.update(0.016, frame);
+  a.update(frame);
+  a.gesture(gesture);
   expect(f.calls).toEqual([]);
   await a.start();
-  a.update(0.016, frame);
-  expect(f.calls).toEqual(['update']);
+  a.update(frame);
+  a.gesture(gesture);
+  expect(f.calls).toEqual(['update', 'gesture']);
 });
 
 it('computes the temple bell sources only once audio is there', async () => {
@@ -89,4 +94,28 @@ it('computes the temple bell sources only once audio is there', async () => {
   await a.start();
   a.syncTemples([]);
   expect(f.sync).toHaveBeenCalledTimes(1);
+});
+
+it("holds the capture hook's record and restart until the engine exists", async () => {
+  const f = fake();
+  const a = new LazyAudio(f.load);
+  a.record = true;
+  a.restart({ x: 1, z: 2, yaw: 0 });
+  expect(a.record).toBe(true);
+  await a.prepare();
+  expect(f.real.record).toBe(true);
+  expect(f.real.restart).toHaveBeenCalledWith({ x: 1, z: 2, yaw: 0 });
+  a.record = false;
+  expect(f.real.record).toBe(false);
+  a.restart();
+  expect(f.real.restart).toHaveBeenCalledTimes(2);
+});
+
+it('loads the engine to render the stems of a logged run', async () => {
+  const f = fake();
+  const a = new LazyAudio(f.load);
+  const r = await a.renderStems(4, 1);
+  expect(f.load).toHaveBeenCalledTimes(1);
+  expect(f.real.renderStems).toHaveBeenCalledWith(4, 1);
+  expect(r.sampleRate).toBe(48000);
 });
