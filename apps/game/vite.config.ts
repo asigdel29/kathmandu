@@ -70,5 +70,5 @@ export default defineConfig({
   server: { port: 5173, strictPort: true, fs: { allow: ['../..'] } },
   build: { target: 'es2022', sourcemap: true },
   // Pre-bundled at start-up, so a first load (or a capture run) never hits an "optimized dependencies changed" reload.
-  optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], include: ['three', 'three/addons/loaders/GLTFLoader.js', 'three/addons/utils/SkeletonUtils.js'] },
+  optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], include: ['three', 'three/addons/loaders/GLTFLoader.js', 'three/addons/utils/SkeletonUtils.js', 'three/addons/utils/BufferGeometryUtils.js'] },
 });

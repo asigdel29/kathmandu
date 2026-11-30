@@ -1,0 +1,21 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a1848810102": { "style": "institutional", "levels": 4, "name": "Embassy of The United States" },
+    "a1848810104": { "style": "institutional" },
+    "a1848810106": { "style": "institutional" },
+    "a2907152578": { "levels": 5, "name": "Karma Residences" },
+    "a356863248": { "style": "tin_shed", "levels": 2, "name": "Chapal Karkhana" },
+    "a369133414": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "दया गणेश" },
+    "a369133416": { "levels": 1 },
+    "a369133418": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "ऋषश्वर महादेव" },
+    "a430107232": { "style": "institutional" },
+    "a435240066": { "style": "institutional" },
+    "a474650862": { "remove": true },
+    "a490897618": { "remove": true },
+    "a490897718": { "remove": true }
+  },
+  "roads": {},
+  "notes": "Chundevi quarter between the Kathmandu Ring Road and Lamtangin Marg. Suburb zone with the three-storey default that most mapped footprints already carry. Three footprints under 8 m2 are removed as slivers. The two small footprints that hold the Daya Ganesh and Rishashwar Mahadev POIs are styled as brick temples with pitched roofs, and the unnamed shrine beside them is cut to one storey. The Chundevi temple POI has no footprint, so a shrine prop stands at the point. The United States embassy footprint stands on ground that falls 7 m across it, so it gets a fourth storey to keep the uphill wall above the ground. Kindergartens are set to the institutional style by id. The Chapal Karkhana works is a tin-shed factory block."
+}
