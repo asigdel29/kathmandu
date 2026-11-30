@@ -6,6 +6,7 @@ import type { LoadedTile } from './TileLoader.ts';
 import { modelFile, placeMatrix, RENDERED, tintHex, variantOf, type PropType } from './propPlacement.ts';
 import { LAMP_HEAD_HEIGHT_M, LAMP_HEAD_REACH_M } from './lighting.ts';
 import type { Lamp } from './StreetLights.ts';
+import { withSway } from '../weather/wind.ts';
 
 const CAPACITY = 20_000;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -16,6 +17,8 @@ const GLOW: Partial<Record<PropType, { color: string; gain: number }>> = {
   shrine: { color: PRACTICALS.butterLamp, gain: 1.6 },
 };
 /** Thin geometry that costs more in the shadow pass than it shows there. */
+/** Cloth that hangs from a rail and moves in the wind. */
+const SWAYS = new Set<PropType>(['prayer_flags', 'banner']);
 const NO_SHADOW = new Set<PropType>(['wires', 'prayer_flags', 'puddle', 'banner']);
 
 /** Visible stand-in while a model loads or when its file is missing: a 0.5 m grey post. */
@@ -45,6 +48,8 @@ export class PropsRenderer {
   private gltf?: Promise<typeof import('three/addons/loaders/GLTFLoader.js')>;
   private models = new Map<string, Promise<THREE.Mesh | undefined>>();
   private color = new THREE.Color();
+  /** Anything else that hangs from a tile's props (the Tihar strings) follows the tile in and out. */
+  hooks?: { add(tile: LoadedTile): void; remove(id: TileId): void };
 
   constructor(private scene: THREE.Scene, private mats: PaperMaterials, private modelsBase = '/models/props/') {}
 
@@ -77,7 +82,8 @@ export class PropsRenderer {
       pool.mesh.geometry.dispose();
       pool.mesh.geometry = mesh.geometry;
       (pool.mesh.material as THREE.Material).dispose();
-      pool.mesh.material = modelMaterial(pool.type, mesh.geometry, this.mats);
+      const m = modelMaterial(pool.type, mesh.geometry, this.mats);
+      pool.mesh.material = SWAYS.has(pool.type) ? withSway(cloneMaterial(m), mesh.geometry) : m;
     }
     pool.mesh.visible = true;
   }
@@ -126,6 +132,7 @@ export class PropsRenderer {
     for (const p of touched) { p.mesh.instanceMatrix.needsUpdate = true; if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true; }
     this.slots.set(tile.id, used);
     this.lampsByTile.set(tile.id, lamps);
+    this.hooks?.add(tile);
   }
 
   /** World positions of the streetlight heads of every loaded tile. */
@@ -135,6 +142,7 @@ export class PropsRenderer {
 
   removeTile(id: TileId): void {
     this.lampsByTile.delete(id);
+    this.hooks?.remove(id);
     const used = this.slots.get(id);
     if (!used) return;
     const touched = new Set<Pool>();

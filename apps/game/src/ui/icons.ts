@@ -3,6 +3,8 @@
  * upper-left edges, a thin dark line at the silhouette) and a short warm shadow. No text, no glow, no outline stroke
  * beyond the cut edge. Ids for the clip paths are unique per icon.
  */
+import { scheduleHour } from '../paper/moods.ts';
+
 const CUT = '#3B2A1F';
 const LIP = '#F8F0DE';
 const INK = '#2E2520';
@@ -37,8 +39,8 @@ const disc = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 
 export type SkyPhase = 'day' | 'golden' | 'night';
 
 /** Clock phase from the game hour: golden hour around dawn and dusk, night between. */
-export function skyPhase(hour: number): SkyPhase {
-  const h = ((hour % 24) + 24) % 24;
+export function skyPhase(hour: number, sun?: { sunrise: number; sunset: number }): SkyPhase {
+  const h = scheduleHour(hour, sun);
   if (h >= 6.5 && h < 16.5) return 'day';
   if ((h >= 5 && h < 6.5) || (h >= 16.5 && h < 18.5)) return 'golden';
   return 'night';
@@ -76,4 +78,11 @@ export function arrowIcon(): string {
 /** The map pin used for the player on the maps is drawn on canvas; this is the DOM twin for the legend. */
 export function markerIcon(): string {
   return svg(piece(disc(12, 12, 8), ICON_COLORS.marigold) + `<circle cx="12" cy="12" r="2.6" fill="${INK}" opacity=".8"/>`, 'mission marker');
+}
+
+/** The sky card's button: a cream cloud over a flag-blue rain drop (the weather and the clock live behind it). */
+export function cloudIcon(): string {
+  const cloud = 'M7 17.2A4.1 4.1 0 0 1 6.6 9A5.6 5.6 0 0 1 17.2 7.6A4.8 4.8 0 0 1 17.4 17.2Z';
+  const drop = 'M12 12.2C13.6 14.2 14.4 15.4 14.4 16.5A2.4 2.4 0 0 1 9.6 16.5C9.6 15.4 10.4 14.2 12 12.2Z';
+  return svg(piece(cloud, ICON_COLORS.plaster) + piece(drop, ICON_COLORS.flag, { shadow: false, lit: 0.3, line: 0.5 }), 'sky and weather');
 }
