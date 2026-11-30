@@ -24,6 +24,16 @@ const PAGE = '/?t=12:00';
 const SHOT_PAGE = '/?tile=x14_y17&x=-6169&z=-463&t=12:00&capture';
 
 // ---- compare ---------------------------------------------------------------------------------------------------------
+if (flag('median')) {
+  // bun run perf -- --median dist/perf/a.json dist/perf/b.json ... --label before: the median of runs kept as files (for before and after runs taken in turn)
+  const files = args.slice(args.indexOf('--median') + 1).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--label');
+  const m = median(files.map((f) => JSON.parse(readFileSync(f, 'utf8')) as Result));
+  const name = opt('label') ?? 'median';
+  mkdirSync(join(resolve(HERE, '../../..'), 'dist/perf'), { recursive: true });
+  writeFileSync(join(resolve(HERE, '../../..'), 'dist/perf', `${name}.json`), `${JSON.stringify({ ...m, label: name }, null, 2)}\n`);
+  console.log(table({ ...m, label: name }));
+  process.exit(0);
+}
 if (flag('compare')) {
   const i = args.indexOf('--compare');
   const [a, b] = [args[i + 1], args[i + 2]];
@@ -209,6 +219,10 @@ async function route(url: string): Promise<Result> {
     const lt = longTaskTotals(d.long);
     if (errors.length || d.errors.length) console.warn('page errors:', [...errors, ...d.errors]);
     console.log(`phases: card ${drawRate(d.frames, { from: m.card0!, to: m.walk10! }).toFixed(1)} fps, stand ${drawRate(d.frames, { from: m.stand0!, to: m.stand1! }).toFixed(1)} fps, pause first ${SETTLE_S} s ${drawRate(d.frames, { from: m.pause0!, to: m.pause0! + SETTLE_S * 1000 }).toFixed(1)} fps`);
+    if (flag('verbose')) {
+      const slow = walks.flatMap((win, k) => d.frames.flatMap((f, i) => (i > 0 && f.t > win.from && f.t <= win.to && f.t - d.frames[i - 1]!.t > 60 ? [`walk${k + 1}+${((f.t - win.from) / 1000).toFixed(1)}s ${(f.t - d.frames[i - 1]!.t).toFixed(0)}ms`] : [])));
+      console.log(`slow frames (>60 ms): ${slow.join(', ') || 'none'}; long tasks at: ${d.long.map((l) => `${((l.start - m.card0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms`).join(', ')}`);
+    }
     return {
       label, gpu, viewport: `${vw}x${vh}`,
       appBytesBeforeFirstFrame: app.bytes, appRequestsBeforeFirstFrame: app.requests, worldBytesBeforeFirstFrame: tiles.bytes, worldRequestsBeforeFirstFrame: tiles.requests, firstFrameS: d.ready! / 1000,
@@ -241,6 +255,7 @@ try {
       }
       if (!r) throw new Error('the route did not complete');
       all.push(r);
+      if (runs > 1) console.log(`run ${i + 1}: first frame ${r.firstFrameS.toFixed(2)} s, walk ${r.walkFps.toFixed(1)} fps, worst ${r.worstFrameMs.toFixed(0)} ms, >33 ms ${r.slowFrames}, long tasks ${r.longTasks} (${r.longTaskMs.toFixed(0)} ms), pause ${r.pauseFps.toFixed(1)} fps, heap ${r.heapMb.toFixed(0)} MB`);
     }
     const r = median(all);
     mkdirSync(outDir, { recursive: true });
