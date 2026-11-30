@@ -6,7 +6,8 @@
  */
 import * as THREE from 'three';
 import { enableSoftShadows, fitShadow, PAPER_LIGHT, PaperPost, paperLights, paperTextures, type LensOptions, type PaperLightRig, type PaperTextures } from './lib/paperkit-3d.js';
-import { keyDirection, LENS_DAY, MOODS, moodAt, type Mood, type MoodName } from './moods.ts';
+import { keyDirection, LENS_DAY, MOODS, moodAt, type Mood, type MoodName, type SunHours } from './moods.ts';
+import { adjustHaze, type WeatherLook } from '../weather/mapping.ts';
 import { PAGE_LIGHT } from './page/pageMaterial.ts';
 import { PANE_GLOW, PaperMaterials } from './materials.ts';
 import { BuildingPaper } from './buildings/index.ts';
@@ -41,6 +42,7 @@ export class PaperLook {
   current: { a: MoodName; b: MoodName; k: number } = { a: 'day', b: 'day', k: 0 };
   private post0: LensOptions;
   private applied = false;
+  private weather?: WeatherLook;
   private dirCam = new THREE.Vector3();
   private right = new THREE.Vector3();
   private back = new THREE.Vector3();
@@ -94,15 +96,39 @@ export class PaperLook {
         : Array.isArray(va) ? va.map((v: number, i: number) => lerp(v, (vb as number[])[i]!, k))
           : k <= 0 || va === vb ? va : k >= 1 ? vb : `#${mixCol(_c, va as string, vb as string, k).getHexString()}`;
     }
+    this.applyWeather();
     if (this.opts.exposureScale) this.post.o.exposure *= this.opts.exposureScale; // test flag (?exposure=), see tools/look
     this.post.apply();
     (this.scene.background as THREE.Color).set(this.post.o.haze);
     if (this.opts.diagKey) { L.fill.intensity = 0; L.sky.intensity = 0; PAPER_LIGHT.leak.value.set('#000000'); PANE_GLOW.value = 0; this.lamp = 0; }
   }
 
-  /** The light for a time of day (hours), or a held mood. */
-  setTime(hours: number, held?: MoodName): void {
-    const m = held ? { a: held, b: held, k: 0 } : moodAt(hours);
+  /** Move the blended mood by the weather: cloud softens the key and lifts the fill, a wet page is a step darker, the far haze follows the air. All by day; the night keeps its own light. */
+  private applyWeather(): void {
+    const w = this.weather;
+    if (!w) return;
+    const lerp = THREE.MathUtils.lerp, day = 1 - THREE.MathUtils.clamp(this.lamp, 0, 1);
+    this.lights.key.intensity *= lerp(1, w.keyScale, day);
+    this.lights.fill.intensity *= lerp(1, w.fillBoost, day);
+    const o = this.post.o;
+    o.exposure *= lerp(1, w.exposureScale, day);
+    const h = adjustHaze({ amount: o.hazeAmount, start: o.hazeStart, end: o.hazeEnd }, w, day);
+    o.hazeAmount = h.amount; o.hazeStart = h.start; o.hazeEnd = h.end;
+    if (h.tintMix > 0) o.haze = `#${mixCol(_c, o.haze, w.hazeTint, h.tintMix).getHexString()}`;
+  }
+
+  /** The weather's look (cloud, rain, air); re-applies the current light when it changes. */
+  setWeather(w: WeatherLook): void {
+    const prev = this.weather;
+    if (prev && prev.keyScale === w.keyScale && prev.fillBoost === w.fillBoost && prev.exposureScale === w.exposureScale && prev.hazeScale === w.hazeScale
+      && prev.hazeRangeScale === w.hazeRangeScale && prev.hazeTint === w.hazeTint && prev.hazeTintMix === w.hazeTintMix) { this.weather = w; return; }
+    this.weather = w;
+    this.applied = false;
+  }
+
+  /** The light for a time of day (hours), or a held mood. `sun` shifts the dawn and dusk windows to the day's sunrise and sunset. */
+  setTime(hours: number, held?: MoodName, sun?: SunHours): void {
+    const m = held ? { a: held, b: held, k: 0 } : moodAt(hours, sun);
     const c = this.current;
     if (this.applied && c.a === m.a && c.b === m.b && Math.abs(c.k - m.k) < 1e-4) return;
     this.applied = true;

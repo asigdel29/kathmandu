@@ -128,3 +128,36 @@ Surface photographs from Poly Haven, released under the Creative Commons CC0 1.0
 ## Characters
 
 No third-party models. The hero, the pedestrians and the drivers are paper puppets drawn in code (`apps/game/src/paper/figures.ts`, `puppet.ts`) with the vendored kit; they carry no brand names, logos or text.
+
+## Weather, air quality and the sun
+
+| Data | Source | Author | Licence | Use |
+|---|---|---|---|---|
+| Current weather (temperature, cloud cover, precipitation, weather code, visibility, wind, day flag) | https://open-meteo.com/ , forecast API `https://api.open-meteo.com/v1/forecast` | Open-Meteo.com | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), no key | polled every 10 minutes while the game is on Live weather; read by `apps/game/src/weather/` |
+| Current air quality (PM2.5, US AQI) | https://open-meteo.com/en/docs/air-quality-api , `https://air-quality-api.open-meteo.com/v1/air-quality` | Open-Meteo.com | CC BY 4.0 | polled every 30 minutes; sets the paper haze |
+
+Nothing from these services is stored or redistributed; the numbers move the paper light, haze, rain, mist and sway. The sky card
+(HUD cloud button) carries the line "Weather and air: Open-Meteo.com (CC BY 4.0)."
+
+The sun's position and the day's sunrise and sunset (`apps/game/src/world/sun.ts`) come from the NOAA general solar position
+equations (equation of time, declination, hour angle), a published public formula set implemented here from the equations; no code
+or data file is taken from anywhere. The Tihar dates (`apps/game/src/weather/tihar.ts`) are Laxmi Puja per year from the published
+Nepali calendar, 2026 to 2032.
+
+## Live aircraft feeds (`apps/game/functions/api/flights.ts`, `apps/game/src/air/`)
+
+Aircraft positions are read at play time through the game's own `/api/flights` function, which asks one public
+ADS-B source after another and caches the answer for 10 s. Nothing is bundled; no key is used. Callsign routes come
+from the public route lookup named below, at most two requests in flight, cached in the player's browser session.
+
+| Source | Used for | Terms |
+|---|---|---|
+| adsb.lol (https://api.adsb.lol), community ADS-B network | first source: aircraft within 45 NM of Tribhuvan | open data (ODbL 1.0), no key |
+| adsb.fi open data (https://opendata.adsb.fi) | second source when the first does not answer | open data for non-commercial use, no key |
+| OpenSky Network (https://opensky-network.org) | last source (`states/all` with a bounding box) | research and non-commercial use, credit "The OpenSky Network, https://opensky-network.org" |
+| adsbdb (https://api.adsbdb.com) | callsign to route (from, to, airline name) | free public API, no key |
+
+Aerodrome geometry (runway 02/20, taxiways, aprons, terminals, tower, gates) is derived from OpenStreetMap
+(https://www.openstreetmap.org/copyright, ODbL 1.0, OpenStreetMap contributors) by `tools/tia/extract.ts` into
+`apps/game/src/air/tia.json`. The airline colours in `apps/game/src/air/livery.ts` are plain colours and printed names;
+no logo or trademark artwork ships.

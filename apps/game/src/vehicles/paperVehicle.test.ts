@@ -42,7 +42,7 @@ describe('paper vehicles', () => {
         expect(rig.spec.variant).toBe(variant);
       }
     }
-  }, 120_000);
+  }, 120_000); // prints every vehicle: about 6 s alone, much more on a loaded runner
 
   it('prints the same bytes for the same type and seed, built twice on two separate sheets of paper', () => {
     for (const type of VehicleType.options) {

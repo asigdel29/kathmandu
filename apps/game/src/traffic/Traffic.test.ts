@@ -229,7 +229,7 @@ describe('TrafficSim', () => {
         }
       }
       expect(seen).toBeGreaterThan(10_000);
-    });
+    }, 30_000); // 40,000 expectations: about 4 s alone, more on a loaded runner
 
     it('treats a footway-only spur as a dead end for vehicles, even when it is the only other way on', () => {
       const a = node(0, 50); const b = node(200, 50); const f = node(200, 150);
