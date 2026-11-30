@@ -1,0 +1,79 @@
+/**
+ * Cut-paper icons for the HUD: inline SVG in a 24 x 24 box, each a coloured sheet with its cut edge (a pale lip on the
+ * upper-left edges, a thin dark line at the silhouette) and a short warm shadow. No text, no glow, no outline stroke
+ * beyond the cut edge. Ids for the clip paths are unique per icon.
+ */
+const CUT = '#3B2A1F';
+const LIP = '#F8F0DE';
+const INK = '#2E2520';
+export const ICON_COLORS = { marigold: '#E8902B', gilt: '#C9A24A', brick: '#B0533A', brickDeep: '#8E3F2D', flag: '#3F7DB3', night: '#3A4466', plaster: '#EFE3C9' } as const;
+
+let nextId = 0;
+
+/** One cut piece: shadow, pale sheet, the coloured sheet shifted off it so the lip shows upper-left, the cut line. */
+function piece(d: string, fill: string, opts: { lit?: number; line?: number; shadow?: boolean } = {}): string {
+  const { lit = 0.55, line = 0.7, shadow = true } = opts;
+  const id = `ic${nextId++}`;
+  return (shadow ? `<path d="${d}" fill="rgb(59 42 31)" opacity=".28" transform="translate(.5 .8)"/>` : '')
+    + `<clipPath id="${id}"><path d="${d}"/></clipPath>`
+    + `<path d="${d}" fill="${LIP}"/>`
+    + `<g clip-path="url(#${id})"><path d="${d}" fill="${fill}" transform="translate(${lit} ${lit})"/></g>`
+    + `<path d="${d}" fill="none" stroke="${CUT}" stroke-width="${line}" stroke-linejoin="round"/>`;
+}
+
+const svg = (inner: string, label: string) => `<svg viewBox="0 0 24 24" width="24" height="24" role="img" aria-label="${label}" focusable="false">${inner}</svg>`;
+
+function star(cx: number, cy: number, n: number, rOut: number, rIn: number): string {
+  const pts: string[] = [];
+  for (let i = 0; i < n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 2 === 0 ? rOut : rIn;
+    pts.push(`${(cx + Math.cos(a) * r).toFixed(2)} ${(cy + Math.sin(a) * r).toFixed(2)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
+const disc = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+
+export type SkyPhase = 'day' | 'golden' | 'night';
+
+/** Clock phase from the game hour: golden hour around dawn and dusk, night between. */
+export function skyPhase(hour: number): SkyPhase {
+  const h = ((hour % 24) + 24) % 24;
+  if (h >= 6.5 && h < 16.5) return 'day';
+  if ((h >= 5 && h < 6.5) || (h >= 16.5 && h < 18.5)) return 'golden';
+  return 'night';
+}
+
+/** Sun (day), low brick sun (golden hour) or a cream crescent on a night-blue disc. */
+export function skyIcon(phase: SkyPhase): string {
+  if (phase === 'night') {
+    const moon = 'M15.2 6.2A6.4 6.4 0 1 0 17.8 16.4A5.2 5.2 0 0 1 15.2 6.2Z';
+    return svg(piece(disc(12, 12, 10), ICON_COLORS.night) + piece(moon, ICON_COLORS.plaster, { shadow: false, line: 0.5, lit: 0.4 }), 'night');
+  }
+  const ray = phase === 'day' ? ICON_COLORS.marigold : ICON_COLORS.brick;
+  const core = phase === 'day' ? ICON_COLORS.gilt : ICON_COLORS.marigold;
+  return svg(piece(star(12, 12, 8, 11, 7.6), ray) + piece(disc(12, 12, 4.8), core, { shadow: false, lit: 0.4, line: 0.5 }), phase === 'day' ? 'day' : 'golden hour');
+}
+
+/** A speaker; muted draws a cross over it in brick. */
+export function soundIcon(muted: boolean): string {
+  const body = 'M3.5 9.2H7.2L12 5.2V18.8L7.2 14.8H3.5Z';
+  const waves = `<path d="M15 9.2a4.2 4.2 0 0 1 0 5.6M17.6 6.6a8 8 0 0 1 0 10.8" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>`;
+  const cross = `<path d="M15.2 9.4L21 15.2M21 9.4L15.2 15.2" fill="none" stroke="${ICON_COLORS.brickDeep}" stroke-width="2" stroke-linecap="round"/>`;
+  return svg(piece(body, ICON_COLORS.flag) + (muted ? cross : waves), muted ? 'sound off' : 'sound on');
+}
+
+/** Pause: two bars; play: a triangle. */
+export function pauseIcon(paused: boolean): string {
+  return svg(paused ? piece('M8 4.8L19.6 12L8 19.2Z', ICON_COLORS.brickDeep) : piece('M6.2 5H10V19H6.2Z', ICON_COLORS.brickDeep) + piece('M14 5H17.8V19H14Z', ICON_COLORS.brickDeep), paused ? 'resume' : 'pause');
+}
+
+/** The waypoint arrow: a chevron pointing up, turned by CSS. */
+export function arrowIcon(): string {
+  return svg(piece('M12 2.8L20 20L12 15.6L4 20Z', ICON_COLORS.brick), 'waypoint direction');
+}
+
+/** The map pin used for the player on the maps is drawn on canvas; this is the DOM twin for the legend. */
+export function markerIcon(): string {
+  return svg(piece(disc(12, 12, 8), ICON_COLORS.marigold) + `<circle cx="12" cy="12" r="2.6" fill="${INK}" opacity=".8"/>`, 'mission marker');
+}

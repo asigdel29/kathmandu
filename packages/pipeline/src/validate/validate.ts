@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, TILE_SIZE_M, inGrid, parseTileId, tileBounds, tileId, tileOrigin } from '@ktm/geo';
@@ -10,7 +11,10 @@ export interface ValidateOptions { neighborNav?: (id: string) => Nav | undefined
 
 const REQUIRED = ['meta.json', 'terrain.glb', 'buildings.glb', 'roads.glb', 'props.json', 'nav.json', 'height.f32'] as const;
 const TRI_BUDGET = { terrain: 8_192, buildings: 600_000, roads: 120_000 } as const;
-const BYTE_BUDGET: Record<string, number> = { 'buildings.glb': 8 * 1024 * 1024, 'roads.glb': 2 * 1024 * 1024 };
+const BYTE_BUDGET: Record<string, number> = { 'buildings.glb': 12 * 1024 * 1024, 'roads.glb': 2 * 1024 * 1024 };
+/** docs/contracts.md section 8: footprints per tile, and the buildings download (gzip) per tile. */
+export const MAX_BUILDINGS_PER_TILE = 8_000;
+export const MAX_BUILDINGS_GZIP_BYTES = 3 * 1024 * 1024;
 /** Sanity range for heightmap values (m above sea level); the eastern and southern outskirts dip to about 830 m. */
 const HEIGHT_MIN = 500, HEIGHT_MAX = 3000;
 /** Prop Y may sit this far below the lowest and above the highest ground sample (roof props, tall buildings). */
@@ -100,6 +104,9 @@ export async function validateTile(dir: string, opts: ValidateOptions = {}): Pro
     const n = statSync(`${dir}/${f}`).size;
     if (n > max) errors.push(`${f} ${n} B > ${max} B`);
   }
+  if (meta.counts.buildings > MAX_BUILDINGS_PER_TILE) errors.push(`buildings: ${meta.counts.buildings} footprints > ${MAX_BUILDINGS_PER_TILE}`);
+  const gz = gzipSync(readFileSync(`${dir}/buildings.glb`)).byteLength;
+  if (gz > MAX_BUILDINGS_GZIP_BYTES) errors.push(`buildings.glb ${gz} B gzipped > ${MAX_BUILDINGS_GZIP_BYTES} B`);
 
   // props
   if (props.length >= MAX_PROPS_PER_TILE) errors.push(`props: ${props.length} props, the budget is under ${MAX_PROPS_PER_TILE}`);

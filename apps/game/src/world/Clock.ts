@@ -46,8 +46,18 @@ export class Clock {
     return this.frozen || this.userPaused;
   }
 
+  /** The player paused (P, Esc or the pause button); a frozen clock (`freeze=1`, a debug run) is not a pause the menus show. */
+  get pausedByPlayer(): boolean {
+    return this.userPaused;
+  }
+
   togglePause(): void {
     this.userPaused = !this.userPaused;
+  }
+
+  /** Jump to a time of day (hours), paused or not (the capture hook's restart). */
+  setTime(hours: number): void {
+    this.t = wrapHours(hours);
   }
 
   /** Advance by realSeconds of wall time (no-op when paused/frozen); returns the new time. */

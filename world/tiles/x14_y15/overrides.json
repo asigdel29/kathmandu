@@ -1,0 +1,137 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 4,
+ "buildings": {
+  "a402055164": {
+   "levels": 3,
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a402055192": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a402055200": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a402055146": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a402055222": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a402055214": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442707772": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452879478": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452879480": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452879484": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452879486": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a453010410": {
+   "levels": 2,
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a453010430": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a402055210": {
+   "levels": 2,
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442703864": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442703866": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a463817182": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442701146": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a453013472": {
+   "levels": 8,
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a604739606": {
+   "levels": 5,
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a370067768": {
+   "levels": 4,
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a453013478": {
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a453013522": {
+   "levels": 4,
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a1807580936": {
+   "levels": 2,
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a1807580938": {
+   "levels": 2,
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a668542240": {
+   "levels": 1,
+   "style": "tin_shed",
+   "roof": "flat"
+  },
+  "a1808010734": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a1807955098": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  },
+  "a412138512": {
+   "levels": 1,
+   "style": "temple_brick",
+   "roof": "pitched"
+  }
+ },
+ "roads": {},
+ "notes": "Teku, Pachali and Bakhundol on both banks of the Bagmati. Default storeys raised to four to match the RCC infill. Hospitals, government blocks, schools and Alliance Francaise are institutional; the Tripureshwor Marg complexes, Hotel Orchid and the bank are commercial glass; the dealers' showrooms are two-storey glass; the cold store is a shed. The Pachali Bhairav, Jal Binayak and Ram Mandir footprints are brick shrines with pitched roofs. No footprint in the source data crosses a road centreline or contains another footprint, so nothing is removed."
+}

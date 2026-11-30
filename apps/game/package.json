@@ -1,8 +1,16 @@
 {
-  "name": "@ktm/game", "version": "0.1.0", "private": true, "type": "module",
+  "name": "@ktm/game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
   "dependencies": {
-    "@ktm/geo": "workspace:*", "@ktm/schema": "workspace:*",
-    "three": "0.187.0", "@dimforge/rapier3d-compat": "0.21.0"
+    "@ktm/geo": "workspace:*",
+    "@ktm/schema": "workspace:*",
+    "three": "0.187.0",
+    "@dimforge/rapier3d-compat": "0.21.0"
   },
-  "devDependencies": { "@types/three": "^0.187.0" }
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "@types/three": "^0.187.0"
+  }
 }

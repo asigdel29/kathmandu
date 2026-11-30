@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 7301,
+  "scale": 0.8,
+  "yawDeg": 0,
+  "accents": [
+    "#E8902B",
+    "#3F7DB3"
+  ],
+  "site": {
+    "kind": "page",
+    "height": 1,
+    "below": 6,
+    "riverHalfWidth": 9
+  },
+  "params": {
+    "parts": [
+      {
+        "kit": "shikhara",
+        "at": [
+          0,
+          0
+        ],
+        "yawDeg": -75,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "width": 8.6,
+          "height": 11.5,
+          "layers": 14,
+          "cornerTowers": 4,
+          "gilt": true,
+          "podium": {
+            "levels": 3,
+            "rise": 0.45,
+            "grow": 1.5
+          },
+          "storeys": {
+            "count": 2,
+            "height": 2.5
+          }
+        }
+      },
+      {
+        "kit": "column",
+        "at": [
+          9.6,
+          2.7
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "height": 7.5,
+          "gilt": true
+        }
+      },
+      {
+        "kit": "lion",
+        "at": [
+          8.5,
+          0
+        ],
+        "yawDeg": -75,
+        "scale": 1,
+        "seedOffset": 1,
+        "params": {
+          "height": 1.5
+        }
+      },
+      {
+        "kit": "lion",
+        "at": [
+          7.4,
+          4.2
+        ],
+        "yawDeg": -75,
+        "scale": 1,
+        "seedOffset": 2,
+        "params": {
+          "height": 1.5
+        }
+      },
+      {
+        "kit": "plinth",
+        "at": [
+          6,
+          1.6
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 3,
+        "params": {
+          "steps": 5,
+          "width": 3.2,
+          "run": 0.8,
+          "rise": 0.17,
+          "headingDeg": 285,
+          "parapet": 0.5
+        }
+      },
+      {
+        "kit": "pagoda",
+        "at": [
+          -6.2,
+          19.4
+        ],
+        "yawDeg": -69,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "width": 5.4,
+          "tiers": 2,
+          "storeyHeight": 3.6,
+          "taper": 0.8,
+          "shrink": 0.9,
+          "overhang": 2.6,
+          "gilt": false,
+          "body": "brick",
+          "finial": 2.2
+        }
+      },
+      {
+        "kit": "lion",
+        "at": [
+          -0.1,
+          19.4
+        ],
+        "yawDeg": -75,
+        "scale": 1,
+        "seedOffset": 4,
+        "params": {
+          "height": 1.2
+        }
+      },
+      {
+        "kit": "lion",
+        "at": [
+          -0.9,
+          22.3
+        ],
+        "yawDeg": -75,
+        "scale": 1,
+        "seedOffset": 5,
+        "params": {
+          "height": 1.2
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -7.5,
+          33.7
+        ],
+        "yawDeg": -75,
+        "scale": 1,
+        "seedOffset": 6,
+        "params": {
+          "width": 3.6,
+          "height": 6.5,
+          "layers": 10,
+          "cornerTowers": 0,
+          "gilt": true,
+          "podium": {
+            "levels": 2,
+            "rise": 0.4,
+            "grow": 1
+          }
+        }
+      },
+      {
+        "kit": "column",
+        "at": [
+          5.2,
+          36.5
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 7,
+        "params": {
+          "height": 7,
+          "gilt": true
+        }
+      },
+      {
+        "kit": "pagoda",
+        "at": [
+          -0.8,
+          45.8
+        ],
+        "yawDeg": -75,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "width": 4.4,
+          "tiers": 3,
+          "storeyHeight": 3,
+          "taper": 0.8,
+          "shrink": 0.88,
+          "overhang": 2.4,
+          "gilt": false,
+          "body": "brick",
+          "finial": 2
+        }
+      },
+      {
+        "kit": "pagoda",
+        "at": [
+          -5.7,
+          64.7
+        ],
+        "yawDeg": -75,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "width": 3.4,
+          "tiers": 1,
+          "storeyHeight": 2.4,
+          "taper": 0.8,
+          "shrink": 0.9,
+          "overhang": 1.6,
+          "gilt": false,
+          "body": "brick",
+          "finial": 1.6
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -9.9,
+          78.5
+        ],
+        "yawDeg": -75,
+        "scale": 1,
+        "seedOffset": 8,
+        "params": {
+          "width": 6.2,
+          "height": 5.5,
+          "layers": 9,
+          "cornerTowers": 4,
+          "gilt": true,
+          "podium": {
+            "levels": 2,
+            "rise": 0.4,
+            "grow": 1
+          },
+          "storeys": {
+            "count": 1,
+            "height": 2.4
+          }
+        }
+      },
+      {
+        "kit": "pagoda",
+        "at": [
+          12.9,
+          -12.9
+        ],
+        "yawDeg": -75,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "width": 5.2,
+          "tiers": 2,
+          "storeyHeight": 3.2,
+          "taper": 0.8,
+          "shrink": 0.9,
+          "overhang": 2.5,
+          "gilt": false,
+          "body": "brick",
+          "finial": 2.2
+        }
+      },
+      {
+        "kit": "pagoda",
+        "at": [
+          21.5,
+          -27.7
+        ],
+        "yawDeg": -75,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "width": 5.8,
+          "tiers": 3,
+          "storeyHeight": 3.2,
+          "taper": 0.8,
+          "shrink": 0.88,
+          "overhang": 2.4,
+          "gilt": true,
+          "body": "brick",
+          "finial": 2.2
+        }
+      }
+    ]
+  }
+}

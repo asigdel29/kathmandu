@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import type { MarkerSink, MarkerTarget } from './MissionSystem.ts';
 
 /** Marigold, the mission colour (HUD text, pins, rings). */
@@ -50,7 +50,7 @@ export class Markers implements MarkerSink {
       this.group.remove(p.sprite, p.ring);
     }
     this.pins = targets.map((target) => {
-      const mat = new THREE.SpriteNodeMaterial({ map: this.tex, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
+      const mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
       mat.fog = false;
       mat.opacity = target.current ? 1 : 0.45;
       const sprite = new THREE.Sprite(mat);
@@ -58,7 +58,7 @@ export class Markers implements MarkerSink {
       sprite.scale.set(0.04 * s, 0.06 * s, 1);
       sprite.center.set(0.5, 0);
       sprite.renderOrder = 10;
-      const ringMat = new THREE.MeshBasicNodeMaterial({ color: MARIGOLD, transparent: true, opacity: target.current ? 0.55 : 0.25, depthWrite: false, side: THREE.DoubleSide });
+      const ringMat = new THREE.MeshBasicMaterial({ color: MARIGOLD, transparent: true, opacity: target.current ? 0.55 : 0.25, depthWrite: false, side: THREE.DoubleSide });
       ringMat.fog = false;
       const ring = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.5, target.radius - 0.8), target.radius, 64), ringMat);
       ring.rotation.x = -Math.PI / 2;
