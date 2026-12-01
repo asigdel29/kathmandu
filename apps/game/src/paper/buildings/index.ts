@@ -44,9 +44,9 @@ export class BuildingPaper {
    * otherwise bake them on the way down, each a 100-200 ms block while it moves; baked here they are a one-off 2-3 s
    * under the loading screen.
    */
-  async prewarm(): Promise<void> {
+  async prewarm(pace: () => Promise<void> = () => new Promise<void>((r) => setTimeout(r, 0)), background = false): Promise<void> {
     const styles = FACADE_STYLES.map((_, i) => i), kinds = ROOF_KINDS.map((_, i) => i);
-    await this.atlas.ensure(styles, kinds, () => new Promise<void>((r) => setTimeout(r, 0)));
+    await this.atlas.ensure(styles, kinds, pace, background);
   }
 
   /**
