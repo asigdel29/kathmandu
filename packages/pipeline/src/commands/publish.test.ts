@@ -8,7 +8,7 @@ import { fixtureInputs } from '../../test/fixture-tile.ts';
 import { buildTile } from '../build/tile.ts';
 import { fetchInputs } from './fetch-inputs.ts';
 import { buildManifest, requireBaseUrl } from './manifest.ts';
-import { inputUploads, putCommand, tileUploads } from './upload.ts';
+import { inputUploads, manifestUploads, putCommand, rangeUploads, tileUploads } from './upload.ts';
 
 const BASE = 'http://localhost:5173/world/';
 const SHA = 'a'.repeat(64);
@@ -122,3 +122,24 @@ it('fetches published inputs and skips files already present', async () => {
     server.close();
   }
 });
+
+it('plans the far range uploads, and the manifest carries them only when both range files are built', () => {
+  const dist = mkdtempSync(`${tmpdir()}/ktm-range-`);
+  mkdirSync(`${dist}/range`, { recursive: true });
+  writeFileSync(`${dist}/manifest.json`, '{}');
+  expect(() => rangeUploads(dist)).toThrow(/bun run pipeline range/);
+  expect(manifestUploads(dist).map((i) => i.key)).toEqual(['manifest.json']);
+  writeFileSync(`${dist}/range/range.bin.gz`, new Uint8Array(4));
+  expect(() => rangeUploads(dist)).toThrow(/bun run pipeline range/);
+  expect(manifestUploads(dist).map((i) => i.key)).toEqual(['manifest.json']);
+  writeFileSync(`${dist}/range/peaks.json`, '{"version":1,"peaks":[]}');
+  expect(rangeUploads(dist)).toEqual([
+    { file: `${dist}/range/range.bin.gz`, key: 'data/v1/range/range.bin.gz', contentType: 'application/octet-stream', cacheControl: 'public, max-age=3600', skipIfExists: false },
+    { file: `${dist}/range/peaks.json`, key: 'data/v1/range/peaks.json', contentType: 'application/json', cacheControl: 'public, max-age=3600', skipIfExists: false },
+  ]);
+  const all = manifestUploads(dist);
+  expect(all.map((i) => i.key)).toEqual(['manifest.json', 'data/v1/range/range.bin.gz', 'data/v1/range/peaks.json']);
+  expect(all[0]).toMatchObject({ cacheControl: 'no-cache', skipIfExists: false });
+  expect(putCommand(all[1]!)).toContain('kathmandu-world/data/v1/range/range.bin.gz');
+});
+

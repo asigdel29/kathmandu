@@ -60,10 +60,10 @@ test('Explore is the default; the hash is the camera and a link restores exactly
 });
 
 test('a link beyond the limits is clamped, and a link pasted into the running page moves the camera', async ({ page }) => {
-  await page.goto(`${URL}#0,0,999999,5.0,725.0`);
+  await page.goto(`${URL}#0,0,999999,1.0,725.0`);
   await ready(page);
   const v = await view(page);
-  expect(v.dist).toBe(18000); expect(v.tilt).toBe(30); expect(v.heading).toBe(5);
+  expect(v.dist).toBe(18000); expect(v.tilt).toBe(3); expect(v.heading).toBe(5); // the Explore floor, where the horizon is allowed
   await page.evaluate(() => { location.hash = '#-6169,-463,300,45.0,0.0'; });
   await settled(page);
   await expect.poll(async () => (await view(page)).dist).toBeCloseTo(300, 0);
@@ -71,21 +71,23 @@ test('a link beyond the limits is clamped, and a link pasted into the running pa
 });
 
 test('V hops out to Walk and V again returns to Explore at the same place and heading, without a cut', async ({ page }) => {
+  // The hand-off is 600 ms of game time and the game clamps each frame to 50 ms, so a software renderer (CI: a few
+  // frames a second) takes seconds of wall time to land it. Wait for it to land rather than for a fixed wall time.
+  const SLOW = 60_000;
   await page.goto(`${URL}#0,0,400,50.0,120.0`);
   await ready(page);
   await settled(page);
   const before = await view(page);
   await page.keyboard.press('v');
-  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('walk');
-  await expect.poll(() => page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.cameraMode)).toBe('walk');
+  await expect.poll(() => mode(page), { timeout: SLOW }).toBe('walk');
+  await expect.poll(() => page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.cameraMode), { timeout: SLOW }).toBe('walk');
+  await page.waitForFunction(() => !(window as unknown as KtmWindow).__ktm!.director.flying, null, { timeout: SLOW });
   // the hero is dropped on the ground under the centre of the screen (the view target)
   const hero = await page.evaluate(() => (window as unknown as KtmWindow).__ktm!.player.position);
   expect(Math.hypot(hero.x - before.x, hero.z - before.z)).toBeLessThan(25);
-  await page.waitForTimeout(900); // the 600 ms hand-off
   await page.keyboard.press('v');
-  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('explore');
-  await page.waitForTimeout(900);
-  await settled(page);
+  await expect.poll(() => mode(page), { timeout: SLOW }).toBe('explore');
+  await page.waitForFunction(() => !(window as unknown as KtmWindow).__ktm!.director.flying, null, { timeout: SLOW });
   const after = await view(page);
   expect(Math.hypot(after.x - hero.x, after.z - hero.z)).toBeLessThan(25);
   expect(Math.abs(after.heading - 120)).toBeLessThan(5);

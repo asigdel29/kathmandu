@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   basisOf, cameraPosition, clampView, dragTo, EXPLORE_FOV_DEG, EXPLORE_LIMITS, FlySpring, FLY_MAX_S, formatHash, groundPoint, HOME_VIEW, inertiaStep, MIN_CAMERA_HEIGHT_M,
-  MIN_TILT_DEG, minTiltAt, panBy, panSpeed, parseHash, shortestDeg, tiltBy, turnBy, WALK_LIMITS, WORLD_BOUNDS, wrapDeg, zoomAt, type View,
+  exploreFovAt, MIN_TILT_DEG, minTiltAt, WALK_MIN_TILT_DEG, walkFarAt, panBy, panSpeed, parseHash, shortestDeg, tiltBy, turnBy, WALK_LIMITS, WORLD_BOUNDS, wrapDeg, zoomAt, type View,
 } from './view.ts';
 
 const FOV = EXPLORE_FOV_DEG, ASPECT = 16 / 9;
 const v0: View = { x: -6169, z: -463, dist: 600, tilt: 50, heading: 0 };
 
 describe('clamps', () => {
-  it('keeps the distance in 30 m .. 18 km and the tilt in MIN_TILT_DEG .. 85 deg', () => {
-    expect(MIN_TILT_DEG).toBe(30);
+  it('keeps the distance in 30 m .. 18 km and the tilt in MIN_TILT_DEG (3) .. 85 deg', () => {
+    expect(MIN_TILT_DEG).toBe(3);
     expect(clampView({ ...v0, dist: 5 }).dist).toBe(30);
     expect(clampView({ ...v0, dist: 90000 }).dist).toBe(18000);
-    expect(clampView({ ...v0, tilt: 2 }).tilt).toBe(30);
+    expect(clampView({ ...v0, tilt: 2 }).tilt).toBe(3);
     expect(clampView({ ...v0, tilt: 120 }).tilt).toBe(85);
     expect(clampView({ ...v0, dist: 300, tilt: 45 })).toEqual({ ...v0, dist: 300, tilt: 45 });
   });
@@ -23,15 +23,40 @@ describe('clamps', () => {
     expect(far.x).toBe(WORLD_BOUNDS.maxX);
     expect(far.z).toBe(WORLD_BOUNDS.minZ);
   });
-  it('Walk tilts 30-60 deg and zooms 6-40 m', () => {
+  it('Walk tilts 10-60 deg and zooms 6-40 m', () => {
     expect(clampView({ ...v0, dist: 2, tilt: 80 }, WALK_LIMITS)).toMatchObject({ dist: 6, tilt: 60 });
-    expect(clampView({ ...v0, dist: 400, tilt: 5 }, WALK_LIMITS)).toMatchObject({ dist: 40, tilt: 30 });
+    expect(clampView({ ...v0, dist: 400, tilt: 5 }, WALK_LIMITS).dist).toBe(40);
+    expect(clampView({ ...v0, dist: 400, tilt: 5 }, WALK_LIMITS).tilt).toBeCloseTo(Math.asin(8 / 40) * 180 / Math.PI, 9); // at 40 m the 8 m clearance binds first
+    expect(WALK_LIMITS.minTilt).toBe(10);
   });
   it('keeps the camera above the ground: the tilt floor rises when a lower floor would put it under MIN_CAMERA_HEIGHT_M', () => {
-    // with the floor at 30 deg this never binds (30 m at 30 deg is 15 m up); it is what stops a lowered floor from digging in
-    for (const d of [30, 100, 1000, 18000]) expect(d * Math.sin(minTiltAt(d) * Math.PI / 180)).toBeGreaterThanOrEqual(Math.min(MIN_CAMERA_HEIGHT_M, d * 0.5) - 1e-9);
-    expect(minTiltAt(1000)).toBe(30);
-    expect(minTiltAt(30)).toBe(30);
+    // Explore reaches 3 deg, where a camera 30 m out is only 1.6 m up: the floor rises to put it 8 m up
+    for (const d of [30, 100, 345, 1000, 18000]) expect(d * Math.sin(minTiltAt(d) * Math.PI / 180)).toBeGreaterThanOrEqual(Math.min(MIN_CAMERA_HEIGHT_M, d * 0.5) - 1e-9);
+    expect(minTiltAt(1000)).toBe(MIN_TILT_DEG);
+    expect(minTiltAt(345)).toBe(MIN_TILT_DEG); // 345 m at 3 deg is 18 m up
+    expect(minTiltAt(30)).toBeCloseTo(Math.asin(8 / 30) * 180 / Math.PI, 9);
+    expect(clampView({ ...v0, dist: 100, tilt: 3 }).tilt).toBeCloseTo(Math.asin(8 / 100) * 180 / Math.PI, 9);
+    expect(clampView({ ...v0, dist: 345, tilt: 3 }).tilt).toBe(3);
+    // the Walk floor is 10 deg and obeys the same height rule at short range
+    expect(minTiltAt(14, WALK_MIN_TILT_DEG)).toBeCloseTo(Math.asin(8 / 14) * 180 / Math.PI, 9);
+    expect(minTiltAt(100, WALK_MIN_TILT_DEG)).toBe(WALK_MIN_TILT_DEG);
+  });
+  it('opens the Explore lens at a low tilt so the horizon has room, and leaves 40 deg above 38 deg of tilt', () => {
+    expect(exploreFovAt(60)).toBe(EXPLORE_FOV_DEG);
+    expect(exploreFovAt(38)).toBe(EXPLORE_FOV_DEG);
+    expect(exploreFovAt(20)).toBe(56);
+    expect(exploreFovAt(3)).toBe(56);
+    for (let t = 3; t < 60; t += 1) expect(exploreFovAt(t)).toBeGreaterThanOrEqual(exploreFovAt(t + 1) - 1e-9);
+    // the top edge is above the horizon from 20 deg of tilt down (the owner's 20 deg view shows the skyline): 8 deg above it at 20, 25 at the floor
+    expect(exploreFovAt(20) / 2 - 20).toBeCloseTo(8, 6);
+    expect(exploreFovAt(3) / 2 - 3).toBeCloseTo(25, 6);
+  });
+  it('the Walk far plane opens from 600 m to 3 km as the pitch drops', () => {
+    expect(walkFarAt(45)).toBe(600);
+    expect(walkFarAt(30)).toBe(600);
+    expect(walkFarAt(12)).toBe(3000);
+    expect(walkFarAt(10)).toBe(3000);
+    expect(walkFarAt(21)).toBeGreaterThan(600); expect(walkFarAt(21)).toBeLessThan(3000);
   });
 });
 
@@ -49,7 +74,7 @@ describe('the URL hash', () => {
   });
   it('a link outside the limits is clamped when it is opened, not rejected', () => {
     const v = parseHash('#-6169,-463,99999,5.0,400.0')!;
-    expect(clampView(v)).toEqual({ x: -6169, z: -463, dist: 18000, tilt: 30, heading: 40 });
+    expect(clampView(v)).toEqual({ x: -6169, z: -463, dist: 18000, tilt: 5, heading: 40 });
   });
 });
 
@@ -108,7 +133,7 @@ describe('pan, zoom, turn, tilt', () => {
   it('turns about the target and tilts within the limits', () => {
     expect(turnBy(v0, -30).heading).toBe(330);
     expect(turnBy(v0, 400).heading).toBe(40);
-    expect(tiltBy(v0, -100).tilt).toBe(30);
+    expect(tiltBy(v0, -100).tilt).toBe(3);
     expect(tiltBy(v0, 100).tilt).toBe(85);
     expect(EXPLORE_LIMITS.maxTilt).toBe(85);
   });
