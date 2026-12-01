@@ -28,8 +28,13 @@ export function tileRiseBase(distM: number): number {
   return Math.min(0.5, Math.max(0, (distM - TILE_SIZE_M / 2) / 1600));
 }
 
+/** A tile's grid index as one number, so the per-vertex height lookups never build an id string. */
+const indexKey = (i: number, j: number) => j * 1024 + i;
+
 export class TileStreamer {
   private tiles = new Map<TileId, LoadedTile>();
+  /** The same tiles by grid index (heightAt runs per vertex when the airfield and the paper are laid: no strings there). */
+  private byIndex = new Map<number, LoadedTile>();
   /** Tiles that have been unloaded and are still folding flat; they leave the scene once the last building has landed. */
   private folding: { tile: LoadedTile; endsAt: number }[] = [];
   /** Tiles being fetched and built, by id and detail, so two reconciliations never load the same one twice. */
@@ -38,6 +43,10 @@ export class TileStreamer {
   private want = new Map<TileId, Lod>();
   private wantKey = '';
   private centerP: Promise<void> = Promise.resolve();
+  private nearestP: Promise<void> = Promise.resolve();
+  private gate: Promise<void> = Promise.resolve();
+  /** Tiles other than the one a caller waits for start fetching only once `until` settles (the first frame goes out on the nearest tile's bytes alone). */
+  hold(until: Promise<void>): void { this.gate = until; }
   private allP: Promise<void> = Promise.resolve();
   private focus = new THREE.Vector3();
   private level = 0;
@@ -52,17 +61,17 @@ export class TileStreamer {
    * of the last one does nothing; one whose rings changed starts at once, even while earlier tiles are still loading
    * (a free camera moves faster than tiles arrive), and what is no longer wanted is skipped or dropped on arrival.
    */
-  async update(pos: THREE.Vector3, awaitCenter = false, level = this.level): Promise<void> {
+  async update(pos: THREE.Vector3, awaitCenter: boolean | 'nearest' = false, level = this.level): Promise<void> {
     this.focus.copy(pos);
     this.level = level;
     const c = tileIndexAt(pos.x, pos.z);
     const key = `${c.i},${c.j},${level}`;
     if (key !== this.wantKey) {
       this.wantKey = key;
-      const { center, all } = this.reconcile(c);
-      this.centerP = center; this.allP = all;
+      const { center, all, nearest } = this.reconcile(c, awaitCenter === 'nearest');
+      this.centerP = center; this.allP = all; this.nearestP = nearest;
     }
-    return awaitCenter ? this.centerP : this.allP;
+    return awaitCenter === 'nearest' ? this.nearestP : awaitCenter ? this.centerP : this.allP;
   }
 
   /** True while tiles are still being fetched or built. */
@@ -85,7 +94,7 @@ export class TileStreamer {
   }
 
   /** Starts one reconciliation; `center` settles when the lod-0 ring is in, `all` when every ring is. */
-  private reconcile(c: { i: number; j: number }): { center: Promise<void>; all: Promise<void> } {
+  private reconcile(c: { i: number; j: number }, holdBack = false): { center: Promise<void>; all: Promise<void>; nearest: Promise<void> } {
     const want = desiredTiles(c, this.level);
     this.want = want;
     // a tile that leaves the ring folds away; one that only changes detail (its replacement shows the same buildings) goes at once
@@ -99,15 +108,21 @@ export class TileStreamer {
       const worker = async () => {
         while (next < items.length) {
           const [id, lod] = items[next++]!;
+          await this.gate; // held back until the first frame is up (hold())
           if (this.want.get(id) !== lod) continue; // the camera has moved on
           await this.fetchTile(id, lod);
         }
       };
       await Promise.all(Array.from({ length: Math.min(MAX_CONCURRENT, items.length) }, worker));
     };
-    const center = run(queue.filter(([, lod]) => lod === 0));
+    // The tile under the view alone: when the caller waits for it (a first frame, a hand-off to Walk) it goes first and
+    // the rest of the ring starts once it has landed, so its fetch and its build have the whole thread.
+    const here = inGrid(c.i, c.j) ? tileId(c.i, c.j) : undefined;
+    const lead = here && queue.some(([id, lod]) => id === here && lod === 0) ? this.fetchTile(here, 0) : undefined;
+    const lod0 = queue.filter(([id, lod]) => lod === 0 && !(holdBack && lead && id === here));
+    const center = holdBack && lead ? lead.then(() => run(lod0)) : run(lod0);
     const all = center.then(() => run(queue.filter(([, lod]) => lod !== 0)));
-    return { center, all };
+    return { center, all, nearest: lead ?? Promise.resolve() };
   }
 
   private now(): number { return this.buildings?.rise.time.value ?? 0; }
@@ -133,8 +148,17 @@ export class TileStreamer {
     // a tile that is still folding away under the same id leaves the scene before its replacement stands up
     this.folding = this.folding.filter((f) => { if (f.tile.id !== tile.id) return true; this.finish(f.tile); return false; });
     this.tiles.set(tile.id, tile);
+    { const t = parseTileId(tile.id); this.byIndex.set(indexKey(t.i, t.j), tile); }
     this.scene.add(tile.group);
-    if (tile.lod === 0) { this.physics.addTile(tile); this.props.addTile(tile); this.armTile(tile); }
+    if (tile.lod === 0) {
+      const t0 = performance.now();
+      this.physics.addTile(tile); const t1 = performance.now();
+      this.props.addTile(tile); const t2 = performance.now();
+      this.armTile(tile);
+      performance.measure('ktm:tile:physics.addTile', { start: t0, end: t1 });
+      performance.measure('ktm:tile:props.addTile', { start: t1, end: t2 });
+      performance.measure('ktm:tile:armTile', { start: t2, end: performance.now() });
+    }
   }
 
   private unload(id: TileId, fold: boolean): void {
@@ -142,6 +166,7 @@ export class TileStreamer {
     if (!tile) return;
     if (tile.lod === 0) { this.physics.removeTile(id); this.props.removeTile(id); }
     this.tiles.delete(id);
+    { const t = parseTileId(id); this.byIndex.delete(indexKey(t.i, t.j)); }
     // buildings fold flat the way they rose (farthest first); the tile leaves once the last one has landed
     if (fold && tile.built && this.buildings) { this.folding.push({ tile, endsAt: armFold(tile.built, this.now()) }); this.announce(tile, false, 0); }
     else this.finish(tile);
@@ -186,11 +211,32 @@ export class TileStreamer {
   heightAt(worldX: number, worldZ: number): number | undefined {
     const c = tileIndexAt(worldX, worldZ);
     if (!inGrid(c.i, c.j)) return undefined;
-    const tile = this.tiles.get(tileId(c.i, c.j));
+    const tile = this.byIndex.get(indexKey(c.i, c.j));
     if (!tile) return undefined;
-    const o = tileOrigin(tile.id);
-    return heightAt(tile.height, worldX - o.x, worldZ - o.z);
+    // the tile's group sits at its origin
+    return heightAt(tile.height, worldX - tile.group.position.x, worldZ - tile.group.position.z);
+  }
+
+  /** How many loaded tiles touch the circle (x, z, r): a change key for things laid over a place that must be laid again when its ground arrives. */
+  countNear(x: number, z: number, r: number): number {
+    let n = 0;
+    for (const t of this.tiles.values()) {
+      const o = t.group.position;
+      const dx = Math.max(o.x - x, 0, x - (o.x + TILE_SIZE_M)), dz = Math.max(o.z - z, 0, z - (o.z + TILE_SIZE_M));
+      if (dx * dx + dz * dz <= r * r) n++;
+    }
+    return n;
   }
 
   loaded(): ReadonlyMap<TileId, LoadedTile> { return this.tiles; }
+
+  /**
+   * Settles when every tile within `r` metres of (x, z) that the ring wants at full detail is in: how far a walker may go
+   * before the rest of the ring has arrived (its buildings and ground are what he walks into).
+   */
+  around(x: number, z: number, r: number): Promise<void> {
+    const ids = new Set<TileId>();
+    for (const dx of [-r, 0, r]) for (const dz of [-r, 0, r]) { const c = tileIndexAt(x + dx, z + dz); if (inGrid(c.i, c.j)) ids.add(tileId(c.i, c.j)); }
+    return Promise.all([...ids].filter((id) => this.want.get(id) === 0 && this.tiles.get(id)?.lod !== 0).map((id) => this.fetchTile(id, 0))).then(() => undefined);
+  }
 }
