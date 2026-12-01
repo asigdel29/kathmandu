@@ -2,14 +2,15 @@ import type { HudView, ListView } from '../missions/MissionSystem.ts';
 import { Card, h, pressable } from './Cards.ts';
 import { CONTROLS, EXPLORE_CONTROLS, MOVE_CODES } from './controls.ts';
 import { markerIcon, soundIcon } from './icons.ts';
+import type { MissionCards } from './MissionCards.ts';
 import type { Trigger } from './motion.ts';
+import { cap, heading, sheet } from './parts.ts';
 
 /** What the menus ask of the game. */
 export interface MenuHandlers {
   /** Toggle the game clock's pause (the pause menu follows `paused`). */
   onTogglePause(): void;
   onToggleSound(): void;
-  onAccept(index: number): void;
   /** The controls card was dismissed: remember it. */
   onControlsSeen(): void;
 }
@@ -25,37 +26,18 @@ export interface MenuState {
   mission: HudView | undefined;
 }
 
-const sheet = (cls: string) => h('div', { class: `sheet ${cls}` });
-const heading = (dev: string, latin: string) => h('h2', {}, h('span', { class: 'dev', lang: 'ne', text: dev }), h('span', { class: 'latin', text: latin }));
-const cap = (text: string) => h('kbd', { class: 'key', text });
-
 /** The far range heights come from open data; its terms ask for this line (docs/credits.md). */
 export const TERRAIN_CREDIT = 'Terrain: Mapzen/AWS Terrain Tiles. Map data: OpenStreetMap contributors.';
 
 /**
- * The paper cards: the mission prompt and the mission-end banner (top centre), the mission list (J), the pause menu
- * and the controls card. All of them are `Card`s, so each opens by the motion its trigger earns (motion.ts): keys are
+ * The paper cards: the pause menu and the controls card, plus the mission cards once missions have loaded
+ * (`attachMissions`). All of them are `Card`s, so each opens by the motion its trigger earns (motion.ts): keys are
  * instant, a pointer press tilts the card on its hinge, the first-load controls card and the first mission banner
  * rise once. State comes in through `sync()` every frame; a card only touches the DOM when something changed.
  */
 export class PaperMenus {
   private pointerNext: Trigger | null = null;
-  private bannersShown = 0;
-
-  private readonly prompt: Card;
-  private readonly promptEls = { title: h('span', { class: 'm-title' }), count: h('span', { class: 'm-count' }), time: h('span', { class: 'm-time' }), line: h('div', { class: 'm-line' }), pips: h('div', { class: 'm-pips' }) };
-  private promptKey = '';
-  private pipCount = -1;
-  private readonly idle = h('div', { class: 'tag idle' }, cap('J'), h('span', { text: 'missions' }));
-
-  private readonly banner: Card;
-  private readonly bannerEls = { tone: h('div', { class: 'b-tone' }), title: h('div', { class: 'b-title' }), detail: h('div', { class: 'b-detail' }) };
-  private bannerKey = '';
-
-  private readonly list: Card;
-  private readonly listBody = h('div', { class: 'rows' });
-  private readonly listFoot = h('p', { class: 'foot' });
-  private listKey = '';
+  private missionCards?: MissionCards;
 
   private readonly pause: Card;
   private readonly pauseLine = h('p', { class: 'line' });
@@ -74,22 +56,6 @@ export class PaperMenus {
     this.walkGrid.hidden = mode !== 'walk';
   }
   constructor(root: HTMLElement, private handlers: MenuHandlers) {
-    // Mission prompt, banner and the idle hint share #mission (top centre).
-    const missionEl = document.getElementById('mission') ?? h('div', { id: 'mission' });
-    missionEl.textContent = '';
-    const p = this.promptEls;
-    const promptHinge = h('div', { class: 'tag prompt' }, h('div', { class: 'm-head' }, p.title, p.count, p.time), p.line, p.pips);
-    this.prompt = new Card(h('div', { class: 'prompt-wrap' }, promptHinge), promptHinge, 'top');
-    const b = this.bannerEls;
-    const bannerHinge = h('div', { class: 'banner-stack' }, sheet('back'), h('div', { class: 'sheet front' }, h('span', { class: 'hole' }), b.tone, b.title, b.detail));
-    this.banner = new Card(h('div', { class: 'banner-wrap', role: 'status' }, bannerHinge), bannerHinge, 'top');
-    missionEl.append(this.prompt.outer, this.banner.outer, this.idle);
-    if (!missionEl.parentElement) root.append(missionEl);
-
-    // Mission list (J).
-    const listHinge = h('div', { class: 'stack list' }, sheet('back2'), sheet('back1'), h('div', { class: 'sheet front' }, heading('मिशन', 'Missions'), this.listBody, this.listFoot));
-    this.list = new Card(h('div', { id: 'missions', class: 'center', role: 'dialog', 'aria-label': 'Missions' }, listHinge), listHinge, 'top');
-
     // Pause menu.
     const resume = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Resume' }), cap('P'));
     const controlsBtn = h('button', { class: 'btn', type: 'button' }, h('span', { text: 'Controls' }));
@@ -116,13 +82,16 @@ export class PaperMenus {
     this.controls = new Card(h('div', { class: 'bottom', role: 'dialog', 'aria-label': 'Controls' }, controlsHinge), controlsHinge, 'bottom');
     pressable(gotIt, () => this.dismissControls('pointer'));
 
-    root.append(this.list.outer, this.pause.outer, this.controls.outer);
+    root.append(this.pause.outer, this.controls.outer);
 
     addEventListener('keydown', (e: KeyboardEvent) => this.onKey(e));
   }
 
   /** Pointer presses on a button count as the trigger for the next card change (a short hinge tilt instead of an instant swap). */
   markPointer(): void { this.pointerNext = 'pointer'; }
+
+  /** Add the mission cards (they are built after the first frame, with the missions). */
+  attachMissions(cards: MissionCards): void { this.missionCards = cards; }
 
   get controlsOpen(): boolean { return this.controls.isOpen; }
 
@@ -167,58 +136,6 @@ export class PaperMenus {
     if (this.pauseLine.textContent !== line) this.pauseLine.textContent = line;
     this.pause.set(pauseShown, via);
 
-    // Mission list (J).
-    const lk = JSON.stringify(s.list);
-    if (lk !== this.listKey) { this.listKey = lk; this.buildList(s.list); }
-    this.list.set(s.listOpen, via);
-
-    // Mission prompt / banner / idle hint.
-    const m = s.mission;
-    this.prompt.set(m?.kind === 'step', via);
-    if (m?.kind === 'step') this.fillPrompt(m);
-    if (m?.kind === 'banner') {
-      const key = `${m.tone}|${m.title}|${m.detail}`;
-      if (key !== this.bannerKey) {
-        this.bannerKey = key;
-        this.bannerEls.tone.textContent = m.tone === 'done' ? 'Mission complete' : 'Mission failed';
-        this.bannerEls.title.textContent = m.title;
-        this.bannerEls.detail.textContent = m.detail;
-        this.banner.outer.dataset.tone = m.tone;
-      }
-      if (!this.banner.isOpen) this.bannersShown++;
-      // The first banner of a session is a first-time moment: it rises; later ones tilt in.
-      this.banner.set(true, this.bannersShown <= 1 ? 'first-time' : 'system');
-    } else {
-      this.banner.set(false, 'system');
-      if (!this.banner.isOpen) this.bannerKey = '';
-    }
-    this.idle.hidden = !!m || s.listOpen;
-  }
-
-  private fillPrompt(m: Extract<HudView, { kind: 'step' }>): void {
-    const key = `${m.title}|${m.step}|${m.steps}|${m.remaining ?? ''}|${m.line}`;
-    if (key === this.promptKey) return;
-    this.promptKey = key;
-    const e = this.promptEls;
-    e.title.textContent = m.title;
-    e.count.textContent = `${m.step}/${m.steps}`;
-    e.time.textContent = m.remaining ?? '';
-    e.time.hidden = m.remaining === undefined;
-    e.line.textContent = m.line;
-    if (this.pipCount !== m.steps) {
-      this.pipCount = m.steps;
-      e.pips.replaceChildren(...Array.from({ length: m.steps }, () => h('i')));
-    }
-    [...e.pips.children].forEach((pip, i) => { pip.className = i < m.step - 1 ? 'done' : i === m.step - 1 ? 'now' : ''; });
-  }
-
-  private buildList(v: ListView): void {
-    this.listBody.replaceChildren(...v.rows.map((r) => {
-      const btn = h('button', { class: `row${r.active ? ' active' : ''}`, type: 'button', 'aria-pressed': String(r.active) },
-        cap(r.key), h('span', { class: 'what', text: r.title }), h('span', { class: 'type', text: r.type }), r.active ? h('span', { class: 'flag', 'aria-label': 'active', html: markerIcon() }) : null);
-      pressable(btn, () => { this.pointerNext = 'pointer'; this.handlers.onAccept(r.index); });
-      return btn;
-    }));
-    this.listFoot.textContent = v.footer;
+    this.missionCards?.sync(via, { listOpen: s.listOpen, list: s.list, mission: s.mission });
   }
 }

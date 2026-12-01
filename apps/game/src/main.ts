@@ -3,7 +3,8 @@ import { BASE_ELEVATION_M, inGrid, lonLatToLocal, TILE_SIZE_M, tileId, tileIndex
 import { VehicleTunings, type VehicleType } from '@ktm/schema';
 import vehiclesJson from '../../../world/vehicles.json';
 import heroesJson from '../../../world/heroes/heroes.json';
-import { GameAudio, TempleSources, type AudioState } from './audio/Audio.ts';
+import { LazyAudio } from './audio/lazy.ts';
+import type { AudioState } from './audio/Audio.ts';
 import { CameraDirector } from './camera/Director.ts';
 import { snapToStreet } from './camera/streetSnap.ts';
 import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
@@ -15,10 +16,9 @@ import { MapScreen } from './map/MapScreen.ts';
 import { Minimap } from './map/Minimap.ts';
 import { headingFromDirection, type XZ } from './map/projection.ts';
 import { Waypoint } from './map/waypoint.ts';
-import { MISSIONS } from './missions/catalog.ts';
-import { resolveDebugMission } from './missions/debug.ts';
+import type { DebugMission } from './missions/debug.ts';
 import { Markers } from './missions/Markers.ts';
-import { MissionSystem } from './missions/MissionSystem.ts';
+import type { ListView, MissionSystem } from './missions/MissionSystem.ts';
 import { DriveUi } from './activities/Drive.ts';
 import { rushHour } from './activities/rush.ts';
 import { nearestRoadSpot } from './activities/roadSpot.ts';
@@ -33,9 +33,11 @@ import { CameraUi } from './ui/CameraUi.ts';
 import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
+import { DrawGate } from './render/drawGate.ts';
+import { CameraWatch } from './render/cameraWatch.ts';
 import { prewarmVehicles } from './vehicles/paperVehicle.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
-import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, runTestCard, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
+import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
 import { FarField } from './world/FarField.ts';
 import { ringLevel, RING_STEPS_M } from './world/rings.ts';
@@ -106,6 +108,13 @@ const RESUME_LOOK_M = 20;
 const RING_NEAR_M = RING_STEPS_M[0];
 /** The most the first frame waits for the live weather and air to answer, ms. */
 const LIVE_WAIT_MS = 2000;
+/** How long a held screen draws again after something changed on it (a resize, input, the tab shown). */
+const REDRAW_MS = 400;
+
+const NO_LIST: ListView = { rows: [], footer: '' };
+type MissionsRuntime = typeof import('./missions/runtime.ts');
+let missionsRuntime: Promise<MissionsRuntime> | undefined;
+const loadMissions = (): Promise<MissionsRuntime> => (missionsRuntime ??= import('./missions/runtime.ts'));
 
 /** localStorage, or an inert stand-in where the browser denies access to it. */
 function saveStorage(): SaveStorage {
@@ -113,11 +122,16 @@ function saveStorage(): SaveStorage {
 }
 
 async function main(): Promise<void> {
-  const debugMission = resolveDebugMission(readConfig(location.search, import.meta.env.VITE_WORLD_BASE_URL ?? '/world/'), MISSIONS);
+  const baseConfig = readConfig(location.search, import.meta.env.VITE_WORLD_BASE_URL ?? '/world/');
+  // Missions (the catalog, the system, the pins and the mission cards) load after the first frame; a `?mission=` debug run
+  // needs the catalog to place its spawn, so it waits for them.
+  const missionsEarly = baseConfig.mission ? await loadMissions() : undefined;
+  const debugMission: DebugMission = missionsEarly ? missionsEarly.resolveDebugMission(baseConfig, missionsEarly.MISSIONS) : { config: baseConfig, mission: undefined };
   if (debugMission.warning) console.warn(debugMission.warning);
   const config = debugMission.config;
   if (new URLSearchParams(location.search).has('capture')) document.body.classList.add('capture');
-  if (config.test) { await runTestCard(config); return; }
+  // The paper test card (the material check) is a QA page, not the game: its code loads only for `?test`.
+  if (config.test) { const { runTestCard } = await import('./paper/testScene.ts'); await runTestCard(config); return; }
   if (config.props) { const { runPropsSheet } = await import('./paper/propsSheet.ts'); await runPropsSheet(config); return; }
   const T0 = performance.now();
   // The last session's position, time and vehicle, except where the URL names them explicitly.
@@ -137,7 +151,12 @@ async function main(): Promise<void> {
   const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
   const renderer = look.renderer;
   document.body.appendChild(renderer.domElement);
-  addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); director.aspect = innerWidth / innerHeight; });
+  const gate = new DrawGate();
+  addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); director.aspect = innerWidth / innerHeight; gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
+  // Anything the player does on a held screen (a key, a press, a drag, the wheel) ticks the interface at once and draws again briefly.
+  for (const type of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'wheel', 'focus'] as const) addEventListener(type, () => gate.poke(performance.now(), REDRAW_MS), { passive: true });
+  addEventListener('pointermove', (e: Event) => { if ((e as PointerEvent).buttons !== 0) gate.poke(performance.now(), REDRAW_MS); }, { passive: true });
+  document.addEventListener('visibilitychange', () => gate.poke(performance.now(), REDRAW_MS));
 
   const physics = await Physics.create();
   const clock = createClock({ timeGiven: config.timeGiven, timeOfDay: config.timeOfDay, resumeTime: resume.timeOfDay, date: config.date, frozen: config.freeze, nowMs: startNow });
@@ -231,7 +250,6 @@ async function main(): Promise<void> {
   menus = new PaperMenus(document.getElementById('paper-ui')!, {
     onTogglePause: () => { clock.togglePause(); },
     onToggleSound: () => { audio.toggleMute(); },
-    onAccept: (i) => { missions.accept(i); },
     onControlsSeen: () => { controlsSeen = true; rememberControlsSeen(storage, () => snapshot()); },
   });
   const cameraUi = new CameraUi(document.getElementById('hud')!, {
@@ -250,21 +268,32 @@ async function main(): Promise<void> {
     onWeather: (m) => weather.setMode(m),
     onClearAir: (on) => weather.setClearAir(on),
   });
-  const markers = new Markers(scene);
   // The minimap and full map show the same mission targets as the in-world markers.
   const missionMarkers: XZ[] = [];
-  const missions = new MissionSystem(MISSIONS, {
-    set(targets) { markers.set(targets); missionMarkers.length = 0; for (const t of targets) missionMarkers.push({ x: t.x, z: t.z }); },
-  });
+  let markers: Markers | undefined;
+  let missions: MissionSystem | undefined;
+  const installMissions = (rt: MissionsRuntime) => {
+    const pins = new rt.Markers(scene);
+    markers = pins;
+    missions = new rt.MissionSystem(rt.MISSIONS, {
+      set(targets) { pins.set(targets); missionMarkers.length = 0; for (const t of targets) missionMarkers.push({ x: t.x, z: t.z }); },
+    });
+    menus.attachMissions(new rt.MissionCards(document.getElementById('paper-ui')!, { onAccept: (i) => { missions?.accept(i); }, markPointer: () => { menus.markPointer(); } }));
+    if (window.__ktm) Object.assign(window.__ktm, { missions, markers });
+  };
+  if (missionsEarly) installMissions(missionsEarly);
   const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null, mode: 'walk', altitude: 0 };
   window.__ktmDebug = debug;
   debug.air = air.debug;
-  // Sound stays silent until the first key or pointer press (browser autoplay rule). It is all paper: flaps, steps, a rumble, a felt piano.
-  const audio = new GameAudio(`${import.meta.env.BASE_URL}audio/`);
+  // Sound stays silent until the first key or pointer press (browser autoplay rule); its code loads then too. It is all paper: flaps, steps, a rumble, a felt piano.
+  const audioBase = `${import.meta.env.BASE_URL}audio/`;
+  const audio = new LazyAudio(async () => {
+    const m = await import('./audio/Audio.ts');
+    return { create: () => new m.GameAudio(audioBase), temples: () => new m.TempleSources() };
+  });
   audio.armOnGesture();
   debug.audio = audio.state;
   streamer.onGesture = (g) => { audio.gesture(g); };
-  const temples = new TempleSources();
   // Minimap and full map.
   const waypoint = new Waypoint();
   const minimap = new Minimap(document.body);
@@ -617,7 +646,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { life, follow, director, farField, cameraUi, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, temples, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, skyBackdrop, air, drive };
+  window.__ktm = { life, follow, director, farField, cameraUi, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, skyBackdrop, air, drive };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
@@ -636,7 +665,7 @@ async function main(): Promise<void> {
     const now = performance.now(); const took = now - prevFrame; prevFrame = now;
     if (i >= 2 && took < WARM_FRAME_MS) break;
   }
-  if (debugMission.mission) missions.accept(debugMission.mission.id);
+  if (debugMission.mission) missions?.accept(debugMission.mission.id);
   // `?activity=`: start it at ready, in `?vehicle=` or the vehicle the activity prefers.
   const startActivity = async () => {
     if (!config.activity) return;
@@ -646,7 +675,10 @@ async function main(): Promise<void> {
   await startActivity();
   await air.ready.catch((e: unknown) => console.warn('[air] fixture:', e));
   if (config.ride) await doAction(config.ride);
+  // Automated runs (the capture hook, tests) record the sound from their first step, so they get the engine before they start.
+  if (navigator.webdriver || document.body.classList.contains('capture')) await audio.prepare();
   window.__ktmReady = true;
+  if (!missionsEarly) void loadMissions().then(installMissions);
 
   // Autosave every few seconds and whenever the tab is hidden or shown again.
   const snapshot = (): SaveData => {
@@ -675,9 +707,13 @@ async function main(): Promise<void> {
   let syncAcc = 0.75;
   let propsWarm = false;
 
-  /** Advance the game by frameDt seconds: fixed physics steps (or exactly `forced` of them), then everything else. */
-  const tick = (frameDt: number, forced?: number) => {
+  /**
+   * Advance the game by frameDt seconds: fixed physics steps (or exactly `forced` of them), then everything else.
+   * `riseDt` is the paper's own clock where it differs from the world's: a held world (frameDt 0) still lets paper finish rising.
+   */
+  const tick = (frameDt: number, forced?: number, riseDt = frameDt, camDt = frameDt) => {
     const dt = Math.min(frameDt, 0.05);
+    const cdt = Math.min(camDt, 0.05); // the camera's own step: a held world stands still, the camera does not
     simTime += frameDt;
     // The nav graph follows the streamer; traffic and the maps read it.
     graph.sync(navTiles());
@@ -747,12 +783,12 @@ async function main(): Promise<void> {
     const headingNow = car ? car.yaw : rideYaw() ?? 0;
     // The camera: the director places it in Explore and during a hand-off; on foot, driving, sailing or flying the chase camera does.
     const gestures = exploreInput.drain();
-    const menuOpen = mapScreen.isOpen || missions.listOpen;
+    const menuOpen = mapScreen.isOpen || (missions?.listOpen ?? false);
     const nearVehicle = !car && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
-    const placed = director.update(dt, input, gestures, { eTurns: !car && !rider && !nearVehicle, menuOpen });
+    const placed = director.update(cdt, input, gestures, { eTurns: !car && !rider && !nearVehicle, menuOpen });
     if (!placed) {
-      if (held) { follow.dist = held.dist; follow.update(dt, held.at, input, lookAt, headingNow); }
-      else follow.update(dt, focus, input, lookAt, headingNow);
+      if (held) { follow.dist = held.dist; follow.update(cdt, held.at, input, lookAt, headingNow); }
+      else follow.update(cdt, focus, input, lookAt, headingNow);
       director.syncWalkLens();
     }
     // V walks from the map camera and returns to it; the hand-off is a move, never a cut.
@@ -795,7 +831,7 @@ async function main(): Promise<void> {
     syncAcc += frameDt;
     if (syncAcc >= 0.75) { syncAcc = 0; syncWater(); syncPerches(); }
     pigeons?.update(dt, focus, simTime);
-    look.buildings.rise.advance(Math.min(frameDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
+    look.buildings.rise.advance(Math.min(riseDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
     air.update(frameDt, simTime, held ? held.at : focus); // aircraft, their tags and the airfield, on the same clock
     // Stepping out to a thinner ring level unloads at once. Stepping in loads more tiles, so it waits until the camera has stayed
     // in that band for RING_SETTLE_MS: a zoom that flies through the bands never builds the tiles of the ones it passes.
@@ -827,15 +863,15 @@ async function main(): Promise<void> {
     debug.pedCount = peds?.count ?? 0;
     debug.cameraMode = director.mode;
     if (input.mutePressed && !exploring) audio.toggleMute();
-    temples.sync(streamer.loaded().values());
+    audio.syncTemples(streamer.loaded().values());
     const ti = tileIndexAt(focus.x, focus.z);
     const zone = inGrid(ti.i, ti.j) ? manifest.tiles[tileId(ti.i, ti.j)]?.zone : undefined;
     camera.getWorldDirection(camDir);
     audio.update({
-      t: simTime, position: focus, yaw: Math.atan2(camDir.x, camDir.z), zone, driving: car !== null, speedMs: speed, temples: temples.all, horn: input.hornPressed, night: nightAmount(clock.time, sunNow()),
+      t: simTime, position: focus, yaw: Math.atan2(camDir.x, camDir.z), zone, driving: car !== null, speedMs: speed, temples: audio.temples, horn: input.hornPressed, night: nightAmount(clock.time, sunNow()),
       foot: { phase: player.puppet.phase, walking: player.isGrounded && player.puppet.gait > 0.35, onBuilt: heroes.surfaceAt(player.position.x, player.position.z) !== undefined },
     });
-    debug.audio = audio.state; debug.temples = temples.all.length;
+    debug.audio = audio.state; debug.temples = audio.temples.length;
     const source = weather.source(wallNow), atState = weather.state(wallNow);
     hud.setSky({ sun: sunNow(), tempC: source === 'offline' ? undefined : atState.tempC, live: clock.mode === 'live' });
     sky.sync({
@@ -859,34 +895,34 @@ async function main(): Promise<void> {
     document.body.classList.toggle('map-open', mapScreen.isOpen);
     debug.waypoint = waypoint.target ?? null;
     // Missions tick once per frame on simulated time (zero while frozen); the clock window uses the game clock.
-    if (input.journalPressed) missions.toggleList();
-    if (missions.listOpen) {
+    if (input.journalPressed) missions?.toggleList();
+    if (missions?.listOpen) {
       const d = input.digitPressed();
-      if (d !== undefined) missions.accept(d === 0 ? 9 : d - 1);
-      if (input.abandonPressed) missions.abandon();
+      if (d !== undefined) missions?.accept(d === 0 ? 9 : d - 1);
+      if (input.abandonPressed) missions?.abandon();
     }
     // Missions follow the hero (or his vehicle), not the free camera: panning over a marker completes nothing.
     const actor = car ? car.group.position : player.position;
-    missions.tick({ dt: steps * STEP, x: actor.x, z: actor.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed && !exploring, timeOfDay: clock.time });
-    markers.update(dt, groundY);
+    missions?.tick({ dt: steps * STEP, x: actor.x, z: actor.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed && !exploring, timeOfDay: clock.time });
+    markers?.update(dt, groundY);
     // Drive activities and the three pickers: G, B, V and the digits are read here; the vehicle's state goes in, the HUD, toasts and paper people come out.
     const pick = input.digitPressed();
     drive.update(frameDt, car ? { dt: steps * STEP, x: car.group.position.x, z: car.group.position.z, speed: Math.abs(car.speedMs), yaw: car.yaw, timeOfDay: clock.time } : null,
-      { picker: input.drivePickerPressed, sail: input.sailPickerPressed, fly: input.flyPickerPressed, busy, digit: missions.listOpen ? undefined : pick, mode: debug.mode as Mode });
+      { picker: input.drivePickerPressed, sail: input.sailPickerPressed, fly: input.flyPickerPressed, busy, digit: missions?.listOpen ? undefined : pick, mode: debug.mode as Mode });
     const pins = drive.markers();
     const pinKey = JSON.stringify(pins);
     if (pinKey !== activityMarkerKey) { activityMarkerKey = pinKey; activityMarkers.set(pins); }
     activityMarkers.update(dt, groundY);
     debug.activity = drive.system.view().kind;
-    const m = missions.active;
+    const m = missions?.active;
     const placeNow = placeIndex.resolve(focus.x, focus.z, zone);
     hud.setPlace(placeNow);
     hud.setMuted(audio.state.muted);
     // Pause, the mission list and the mission cards follow the game state; a pause menu needs the mouse back.
     if (clock.pausedByPlayer && input.pointerLocked) input.releasePointer();
     hud.setPaused(clock.pausedByPlayer);
-    menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions.listOpen, list: missions.listView(), mission: missions.hudView(actor.x, actor.z, clock.time) });
-    debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers.count } : null;
+    menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions?.listOpen ?? false, list: missions?.listView() ?? NO_LIST, mission: missions?.hudView(actor.x, actor.z, clock.time) });
+    debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers?.count ?? 0 } : null;
     input.endFrame(!config.freeze && steps === 0);
   };
   /** The lens focuses on the player's chest (or the held look-at point), or on the ground the free camera looks at. */
@@ -1072,12 +1108,32 @@ async function main(): Promise<void> {
   Object.assign(window.__ktm as object, { frameMs, cpuMs, toWalk, toExplore });
   addEventListener('hashchange', () => { director.applyHash(location.hash); });
 
+  // Whether any camera input has moved the camera since the last check (Explore pan, turn, zoom, tilt, a glide's inertia, a
+  // fly-to, Walk): a held screen keeps drawing exactly while this is true. It compares the pose the tick left, before the draw touches it.
+  const cameraWatch = new CameraWatch(camera);
+  const cameraMoved = () => cameraWatch.moved();
+
   renderer.setAnimationLoop((now: number) => {
+    // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
+    if (document.hidden) return;
     // Physics runs in fixed steps; the clock follows wall time so slow frames do not slow the day.
     const frameDt = Math.max(0, (now - last) / 1000);
     if (auto && frameDt > 0) { frameMs.push(frameDt * 1000); if (frameMs.length > 4000) frameMs.shift(); }
     last = now;
     if (!auto) return;
+    // The pause menu, the mission list and the map hold the world: nothing in it moves behind them, so after the paper
+    // has settled nothing is drawn and only the interface ticks (at once on input, else a few times a second).
+    // The camera is not part of the held world: a drag, a key, the wheel, a glide that is still coasting or a fly-to moves it,
+    // and a moving camera keeps the screen drawing until it has come to rest.
+    const worldHeld = clock.pausedByPlayer || missions?.listOpen || mapScreen.isOpen;
+    if (!gate.shouldDraw(now, { hidden: false, held: worldHeld })) {
+      if (!gate.uiDue(now)) return;
+      const tiles = streamer.loaded().size;
+      tick(0, undefined, 0, 0);
+      if (streamer.loaded().size !== tiles || cameraMoved()) gate.poke(now); // a tile that finished loading stands up; a camera input moved the view
+      return;
+    }
+    if (worldHeld) { tick(0, undefined, frameDt, frameDt); if (cameraMoved()) gate.poke(now, REDRAW_MS); render(); return; }
     const t0 = performance.now();
     tick(frameDt);
     const t1 = performance.now();
