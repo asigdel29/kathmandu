@@ -35,12 +35,14 @@ describe('paper heroes at true scale', () => {
   it('Boudhanath rises about 36 m to the spire tip, its dome about 40 m across, on an 80 m or wider mandala', () => {
     const { recipe, footprint } = load('boudhanath');
     const hero = buildPaperHero(recipe, { paper, footprint });
-    expect(hero.height).toBeGreaterThan(35);
-    expect(hero.height).toBeLessThan(37.5);
+    expect(hero.height).toBeGreaterThan(35.5);
+    expect(hero.height).toBeLessThan(37);
     expect(hero.height).toBeGreaterThan(HOUSE_M * 1.9);
     if (recipe.kit !== 'stupa') throw new Error('stupa recipe expected');
-    expect(recipe.params.radius * 2).toBeGreaterThanOrEqual(36);
+    expect(recipe.params.radius * 2).toBeGreaterThanOrEqual(39.5);
     expect(recipe.params.radius * 2).toBeLessThanOrEqual(42);
+    // the dome is a near hemisphere, so the white drum reads above the roofs and not only the spire
+    expect(recipe.params.domeHeight).toBeGreaterThanOrEqual(13.5);
     const b = ringBounds(footprint);
     expect(b.x1 - b.x0).toBeGreaterThanOrEqual(78);
     expect(b.z1 - b.z0).toBeGreaterThanOrEqual(78);
@@ -50,7 +52,7 @@ describe('paper heroes at true scale', () => {
     const { recipe, footprint } = load('boudhanath');
     if (recipe.kit !== 'stupa' || !recipe.params.plinth) throw new Error('stupa with a plinth expected');
     const hw = recipe.params.plinth.halfWidth;
-    expect(hw * 2).toBeGreaterThan(60);
+    expect(hw * 2).toBeGreaterThanOrEqual(63); // the widest square the stepped 81 m survey outline holds
     for (const [x, z] of [[hw, hw], [-hw, hw], [hw, -hw], [-hw, -hw]] as Pt[]) expect(insideRing(footprint, x, z), `corner ${x},${z}`).toBe(true);
     // the dome and its drum stand on the top step
     const top = hw * (1 - (recipe.params.plinth.levels - 1) * 0.17);

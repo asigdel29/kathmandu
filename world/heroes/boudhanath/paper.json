@@ -7,14 +7,14 @@
   "accents": ["#E8902B", "#3F7DB3"],
   "site": { "kind": "terrace", "height": 0.5, "below": 4, "riverHalfWidth": 9 },
   "params": {
-    "radius": 19,
-    "domeHeight": 12,
+    "radius": 19.9,
+    "domeHeight": 14,
     "harmika": 5.8,
     "spireSteps": 13,
-    "spireHeight": 9,
+    "spireHeight": 7,
     "drumHeight": 1.6,
     "lotus": false,
     "flags": 8,
-    "plinth": { "halfWidth": 31, "levels": 3, "rise": 1.5 }
+    "plinth": { "halfWidth": 31.5, "levels": 3, "rise": 1.5 }
   }
 }
