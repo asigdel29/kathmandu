@@ -461,14 +461,16 @@ async function frames(url: string, dir: string): Promise<void> {
     await sleep(Number(opt('settle') ?? 25)); // the ring, the props and the paper rise have all had time to arrive
     mkdirSync(resolve(dir), { recursive: true });
     await page.screenshot({ path: join(resolve(dir), 'explore-core.png') });
-    await page.evaluate(([x, z]) => (window as unknown as { __ktm: KtmHandle }).__ktm.director.flyTo({ x, z, dist: 200, tilt: 45, heading: 35 }, 0.5), [at.x, at.z] as const);
+    // Walk where the street is open (Basantapur Durbar Square); a spot in Asan's alleys puts the chase camera inside a wall by a metre or two, run to run
+    void at;
+    await page.evaluate(([x, z]) => (window as unknown as { __ktm: KtmHandle }).__ktm.director.flyTo({ x, z, dist: 120, tilt: 45, heading: 20 }, 0.5), [-6169, -463] as const);
     await sleep(2);
     await page.evaluate(() => (window as unknown as { __ktm: KtmHandle }).__ktm.toWalk());
     await sleep(3);
-    await page.keyboard.down('w'); await sleep(2.5); await page.keyboard.up('w'); // a few steps down the street
     await sleep(Number(opt('settle') ?? 25) / 2);
-    await page.screenshot({ path: join(resolve(dir), 'walk-asan.png') });
-    console.log(`frames: ${resolve(dir)}/{explore-core,walk-asan}.png`);
+    console.log(await page.evaluate(() => { const k = (window as unknown as { __ktm: { player: { position: { x: number; y: number; z: number } }; streamer: { loaded(): Map<string, { lod: number }> }; camera: { position: { x: number; y: number; z: number } } } }).__ktm; const lod0 = [...k.streamer.loaded()].filter(([, t]) => t.lod === 0).map(([id]) => id).join(' '); const f = (p: { x: number; y: number; z: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`; return `hero ${f(k.player.position)} camera ${f(k.camera.position)} lod0 tiles: ${lod0}`; }));
+    await page.screenshot({ path: join(resolve(dir), 'walk-core.png') });
+    console.log(`frames: ${resolve(dir)}/{explore-core,walk-core}.png`);
   } finally { await browser.close(); }
 }
 

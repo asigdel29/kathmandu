@@ -104,8 +104,8 @@ const CAPSULE_LIFT_M = 1.2;
 const LOST_BELOW_Y = -500;
 const MINIMAP_INTERVAL_S = 1 / 15;
 const RESUME_LOOK_M = 20;
-/** How far around a walker the full-detail tiles must be in before he may move (the walk hand-off waits only for the tile under him). */
-const WALK_REACH_M = 100;
+/** How far around the view's centre the full-detail tiles must be in before the hero is set down (the street he snaps to may lie across a tile edge, and he walks into the buildings there). */
+const WALK_REACH_M = 120;
 /** Beyond this distance the free camera sees the city too small for traffic and people to matter: they stand still. */
 const RING_NEAR_M = RING_STEPS_M[0];
 /** The most the first frame waits for the live weather and air to answer, ms. */
@@ -972,6 +972,8 @@ async function main(): Promise<void> {
       // the full-detail ring under the view comes first: he must have ground to land on
       ringLv = 0;
       await streamer.update(new THREE.Vector3(v.x, 0, v.z), lean ? 'nearest' : true, 0);
+      // The tile under the view is in; the tiles within reach of the spot he is set down on (the street he snaps to may be across a tile edge) follow before he is placed.
+      if (lean) await streamer.around(v.x, v.z, WALK_REACH_M);
       await heroes.update(streamer.loaded());
       if (director.mode !== 'explore' || director.flying) return;
       const gy0 = groundY(v.x, v.z);
@@ -985,8 +987,6 @@ async function main(): Promise<void> {
       input.lockEnabled = true; exploreInput.cancel();
       showMode('walk');
       director.beginWalk({ x: at.x, y: gy + 0.9, z: at.z, heading: at.heading });
-      // The hand-off waited for the tile under him alone: he stands until the tiles within walking reach have come in too.
-      if (lean) { player.hold = true; void streamer.around(at.x, at.z, WALK_REACH_M).finally(() => { player.hold = false; }); }
     } finally { modeBusy = false; }
   };
   /** Explore -> Walk and wait for the hand-off to land (Drive, Sail and Fly all start with the hero on the ground). */
