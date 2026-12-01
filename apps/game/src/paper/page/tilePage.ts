@@ -7,7 +7,8 @@ import { BASE_ELEVATION_M, HEIGHTMAP_N, HEIGHT_STEP } from '@ktm/geo';
 import type { Nav } from '@ktm/schema';
 import { buildRoadMarkings } from '../../world/roadMarkings.ts';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
-import { buildRelief, padHeights, prominence, type Relief } from './contour.ts';
+import { type Relief } from './contour.ts';
+import { computeRelief } from './relief.ts';
 import { coverTextures } from './cover.ts';
 import { markingTris, layerOf, trianglesXZ } from './geometry.ts';
 import { drawMasks, type MaskImage, type MaskInputs } from './masks.ts';
@@ -72,9 +73,28 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   const t0 = performance.now();
   const h = new Float32Array(N * N);
   for (let i = 0; i < N * N; i++) h[i] = inp.height[i]! - BASE_ELEVATION_M;
-  const psi = prominence(padHeights(inp.height, N, inp.neighbour), N);
-  if (inp.flat) for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (inp.flat(c * HEIGHT_STEP, r * HEIGHT_STEP)) psi[r * N + c] = 0;
-  const relief = buildRelief(h, N, psi, HEIGHT_STEP);
+  // the relief (a tenth of a second of arithmetic) and the masks are drawn in workers, side by side
+  let flat: Uint8Array | undefined;
+  if (inp.flat) for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (inp.flat(c * HEIGHT_STEP, r * HEIGHT_STEP)) { flat ??= new Uint8Array(N * N); flat[r * N + c] = 1; }
+  const neighbours: (Float32Array | undefined)[] = [];
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) neighbours.push(dr === 0 && dc === 0 ? undefined : inp.neighbour(dc, dr));
+  const reliefP = computeRelief({ h, height: inp.height as Float32Array, neighbours, flat, n: N, cellM: HEIGHT_STEP });
+
+  // ---- masks
+  const px = MASK_PX[inp.lod];
+  const nav = inp.nav;
+  const marks: number[] = [];
+  if (nav) { const m = buildRoadMarkings(nav, inp.height); marks.push(...markingTris(m.dash), ...markingTris(m.zebra)); }
+  const masks: MaskInputs = {
+    asphalt: trianglesXZ(inp.roads, (m) => layerOf(m) === 'asphalt'),
+    dirt: trianglesXZ(inp.roads, (m) => layerOf(m) === 'unpaved' || layerOf(m) === 'path'),
+    marks: Float32Array.from(marks),
+    water: trianglesXZ(inp.water, () => true),
+    roofs: trianglesXZ(inp.buildings, (m) => layerOf(m) === 'roofs'),
+  };
+  // water edges are seen close up: a tile with water draws mask 2 at the roads' resolution, else at the footprints' (a blur only)
+  const size2 = masks.water!.length ? Math.max(px.foot, px.roads) : px.foot;
+  const [relief, drawn] = await Promise.all([reliefP, drawMasks(px.roads ? masks : { ...masks, asphalt: undefined, dirt: undefined, marks: undefined }, px.roads || 1, size2)]);
 
   // ---- the page mesh: the heightfield (lowered under a hill), the pipeline's triangles
   const pos = new Float32Array(N * N * 3), nor = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2);
@@ -99,21 +119,6 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   for (const name of ['aKind', 'aLevel', 'aWallV']) page.setAttribute(name, new THREE.BufferAttribute(new Float32Array(N * N), 1));
   page.setIndex(new THREE.BufferAttribute(idx, 1));
 
-  // ---- masks
-  const px = MASK_PX[inp.lod];
-  const nav = inp.nav;
-  const marks: number[] = [];
-  if (nav) { const m = buildRoadMarkings(nav, inp.height); marks.push(...markingTris(m.dash), ...markingTris(m.zebra)); }
-  const masks: MaskInputs = {
-    asphalt: trianglesXZ(inp.roads, (m) => layerOf(m) === 'asphalt'),
-    dirt: trianglesXZ(inp.roads, (m) => layerOf(m) === 'unpaved' || layerOf(m) === 'path'),
-    marks: Float32Array.from(marks),
-    water: trianglesXZ(inp.water, () => true),
-    roofs: trianglesXZ(inp.buildings, (m) => layerOf(m) === 'roofs'),
-  };
-  // water edges are seen close up: a tile with water draws mask 2 at the roads' resolution, else at the footprints' (a blur only)
-  const size2 = masks.water!.length ? Math.max(px.foot, px.roads) : px.foot;
-  const drawn = await drawMasks(px.roads ? masks : { ...masks, asphalt: undefined, dirt: undefined, marks: undefined }, px.roads || 1, size2);
   const cover = coverTextures(inp.tints, N);
   const tex = [dataTexture(cover.t0), dataTexture(cover.t1)];
   const m1 = drawn.mask1 ? maskTexture(drawn.mask1) : blankTexture();

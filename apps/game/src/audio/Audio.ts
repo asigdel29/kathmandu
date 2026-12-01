@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { TileMeta } from '@ktm/schema';
 import { FeltPianoPlayer, feltBuffer, scheduleFeltNote, scheduleWarmBell } from '../paper/lib/paper-music.js';
+import { prepareFelt } from './felt.ts';
 import { FLAP_PRESETS, hashSeed, PaperSound } from '../paper/lib/paper-sound.js';
 import { degreeToMidi, ScoreSequencer } from './bhupali.ts';
 import { Rumble, playWings } from './graphs.ts';
@@ -118,8 +119,9 @@ export class GameAudio {
     if (!this._state.muted) master.setTargetAtTime(this.music.score.gain, ctx.currentTime, 1.6);
     this.rumble = new Rumble(ctx, this.sfx.chain.bus);
     await ctx.resume();
-    // the score's pitches, one synthesis per task, so the first phrase does not stall the page
-    for (const midi of SCORE_PITCHES) { feltBuffer(ctx, this.music.cache, midi, { seed: SCORE_SEED }); await new Promise((r) => setTimeout(r, 0)); }
+    // the score's pitches: synthesised in a worker; a pitch it could not give is made here, one per task, so the first phrase does not stall the page
+    const rest = await prepareFelt(ctx, this.music.cache, SCORE_PITCHES, SCORE_SEED);
+    for (const midi of rest) { feltBuffer(ctx, this.music.cache, midi, { seed: SCORE_SEED }); await new Promise((r) => setTimeout(r, 0)); }
     try {
       const res = await fetch(`${this.base}horn.mp3`);
       this.horn = await ctx.decodeAudioData(await res.arrayBuffer());
