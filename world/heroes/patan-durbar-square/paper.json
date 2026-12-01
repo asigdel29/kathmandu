@@ -2,7 +2,7 @@
   "version": 1,
   "kit": "ensemble",
   "seed": 7301,
-  "scale": 0.8,
+  "scale": 1,
   "yawDeg": 0,
   "accents": [
     "#E8902B",
@@ -26,8 +26,8 @@
         "scale": 1,
         "seedOffset": 0,
         "params": {
-          "width": 8.6,
-          "height": 11.5,
+          "width": 10,
+          "height": 10.8,
           "layers": 14,
           "cornerTowers": 4,
           "gilt": true,
