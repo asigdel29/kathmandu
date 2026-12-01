@@ -1,0 +1,16 @@
+{
+  "zone": "suburb",
+  "notes": "Jhamsikhel, Sanepa and Dhobighat in south-west Lalitpur, around Arun Thapa Chowk. Mid-rise RCC blocks of three to four storeys keep the suburb default. Educational blocks in the middle and south of the tile become flat-roofed institutional; gabled schools and one hospital outbuilding get pitched roofs; the Yula Saraswati temple gets temple brick. One exact duplicate footprint and one small footprint drawn onto the Eku Hiti road are removed.",
+  "buildings": {
+    "a6142769": { "remove": true },
+    "a1002682768": { "remove": true },
+    "a457323922": { "levels": 5, "roof": "flat", "style": "institutional" },
+    "a1004695704": { "levels": 5, "roof": "flat", "style": "institutional" },
+    "a458264606": { "levels": 6, "roof": "flat", "style": "institutional" },
+    "a446998642": { "levels": 3, "roof": "pitched", "style": "institutional" },
+    "a455260682": { "levels": 3, "roof": "pitched", "style": "institutional" },
+    "a443649714": { "levels": 1, "roof": "pitched", "style": "institutional" },
+    "a2186568922": { "levels": 2, "roof": "pitched", "style": "temple_brick" }
+  },
+  "roads": {}
+}
