@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { tileGltfLoader } from './tileGltf.ts';
 import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } from '@ktm/geo';
 import { LabelsFile, Places, ShopsFile, StopsFile, Transit, type Manifest, type Nav, type PropsFile, type TileMeta } from '@ktm/schema';
 import { nextFrame } from '../frame.ts';
@@ -65,7 +65,7 @@ export async function timed<T>(name: string, fn: () => Promise<T>): Promise<T> {
 }
 
 export class TileLoader {
-  private gltf = new GLTFLoader();
+  private gltf = tileGltfLoader();
   private heights = new Map<TileId, Promise<Float32Array | undefined>>();
   /** Page stats of the tiles built so far (the capture hook reads them). */
   readonly pageStats = new Map<TileId, PageStats>();

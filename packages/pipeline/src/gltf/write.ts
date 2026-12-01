@@ -1,10 +1,24 @@
 import { writeFileSync } from 'node:fs';
 import { Document, Logger, NodeIO, Primitive } from '@gltf-transform/core';
-import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { quantize } from '@gltf-transform/functions';
+import { MeshoptEncoder } from 'meshoptimizer';
 import type { MeshData } from './mesh.ts';
 
 export interface PrimSpec { name: string; data: MeshData; baseColor: [number, number, number, number]; roughness?: number; metallic?: number; withStyle?: boolean; withColor?: boolean }
+
+/** UV precision, in metres: u and v are lengths (along a facade, up a wall), so a 1.5 cm lattice is invisible and lets meshopt pack the floats. */
+export const UV_STEP_M = 1 / 64;
+
+/** Rounds metre-valued UVs to UV_STEP_M. UVs inside [0, 1] are left to the 12-bit quantisation. */
+export function snapUv(uv: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> {
+  let big = false;
+  for (let i = 0; i < uv.length; i++) if (Math.abs(uv[i]!) > 1) { big = true; break; }
+  if (!big) return uv;
+  const out = new Float32Array(uv.length);
+  for (let i = 0; i < uv.length; i++) out[i] = Math.round(uv[i]! / UV_STEP_M) * UV_STEP_M;
+  return out;
+}
 
 export async function writeGlb(path: string, prims: PrimSpec[]): Promise<{ bytes: number; triangles: number }> {
   const doc = new Document().setLogger(new Logger(Logger.Verbosity.ERROR));
@@ -21,7 +35,7 @@ export async function writeGlb(path: string, prims: PrimSpec[]): Promise<{ bytes
     const prim = doc.createPrimitive().setMode(Primitive.Mode.TRIANGLES!).setName(p.name)
       .setAttribute('POSITION', acc(p.data.positions, 'VEC3'))
       .setAttribute('NORMAL', acc(p.data.normals, 'VEC3'))
-      .setAttribute('TEXCOORD_0', acc(p.data.uvs, 'VEC2'))
+      .setAttribute('TEXCOORD_0', acc(snapUv(p.data.uvs), 'VEC2'))
       .setIndices(acc(p.data.indices, 'SCALAR'));
     if (p.withStyle) {
       prim.setAttribute('_STYLE', acc(p.data.styles, 'SCALAR'));
@@ -34,8 +48,12 @@ export async function writeGlb(path: string, prims: PrimSpec[]): Promise<{ bytes
     triangles += p.data.indices.length / 3;
   }
   await doc.transform(quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, pattern: /^(POSITION|NORMAL|TEXCOORD_0)$/ }));
-  // quantize() adds KHR_mesh_quantization to the document; the writer must know it or the extension is dropped.
-  const glb = await new NodeIO().registerExtensions([KHRMeshQuantization]).writeBinary(doc);
+  // Positions are Int16 and normals 10-bit Int16 now. The writer packs the vertex and index streams with meshopt (EXT_meshopt_compression, required by the file);
+  // its FILTER method stores normals as 8-bit octahedral vectors. Vertices are not reordered: the runtime and the tests rely on the order the builder wrote.
+  await MeshoptEncoder.ready;
+  doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
+  // The writer must know both extensions or they are dropped.
+  const glb = await new NodeIO().registerExtensions([KHRMeshQuantization, EXTMeshoptCompression]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).writeBinary(doc);
   writeFileSync(path, glb);
   return { bytes: glb.byteLength, triangles };
 }

@@ -1,0 +1,452 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a1318951240": {
+      "levels": 2
+    },
+    "a1637269762": {
+      "levels": 2
+    },
+    "a1637269764": {
+      "levels": 2
+    },
+    "a1637269772": {
+      "levels": 2
+    },
+    "a1637284062": {
+      "levels": 2
+    },
+    "a1637284064": {
+      "levels": 2
+    },
+    "a1637291820": {
+      "levels": 2
+    },
+    "a1642165500": {
+      "levels": 1
+    },
+    "a1642165502": {
+      "levels": 2
+    },
+    "a1642165504": {
+      "levels": 2
+    },
+    "a1642246200": {
+      "levels": 2
+    },
+    "a1642246202": {
+      "levels": 1
+    },
+    "a1642246206": {
+      "levels": 2
+    },
+    "a1642246208": {
+      "levels": 2
+    },
+    "a1642246210": {
+      "levels": 2
+    },
+    "a1642246214": {
+      "levels": 2
+    },
+    "a1642246226": {
+      "levels": 2
+    },
+    "a1642246248": {
+      "levels": 2
+    },
+    "a1642246274": {
+      "levels": 2
+    },
+    "a2104360128": {
+      "levels": 2
+    },
+    "a2104362688": {
+      "levels": 2
+    },
+    "a2104362692": {
+      "levels": 2
+    },
+    "a2104362694": {
+      "levels": 2
+    },
+    "a2106470790": {
+      "levels": 2
+    },
+    "a2106470798": {
+      "levels": 2
+    },
+    "a2110571270": {
+      "levels": 1
+    },
+    "a2110571272": {
+      "remove": true
+    },
+    "a2110571274": {
+      "remove": true
+    },
+    "a2112714464": {
+      "levels": 2
+    },
+    "a2112714486": {
+      "levels": 2
+    },
+    "a2112716700": {
+      "levels": 2
+    },
+    "a2112716722": {
+      "levels": 2
+    },
+    "a2112753666": {
+      "levels": 2
+    },
+    "a2112753680": {
+      "levels": 2
+    },
+    "a2112756778": {
+      "style": "newari_brick"
+    },
+    "a2112756782": {
+      "style": "newari_brick"
+    },
+    "a2124058224": {
+      "levels": 2
+    },
+    "a2124069280": {
+      "levels": 2
+    },
+    "a2124069288": {
+      "levels": 2
+    },
+    "a2124069290": {
+      "remove": true
+    },
+    "a2124069302": {
+      "style": "temple_brick",
+      "roof": "pitched",
+      "levels": 2,
+      "name": "नारायण मूर्ति"
+    },
+    "a2124069304": {
+      "style": "newari_brick"
+    },
+    "a2124069306": {
+      "style": "newari_brick"
+    },
+    "a2124069308": {
+      "style": "newari_brick"
+    },
+    "a2124069310": {
+      "style": "newari_brick"
+    },
+    "a2124069312": {
+      "levels": 2
+    },
+    "a2124069320": {
+      "levels": 2
+    },
+    "a2124069334": {
+      "style": "newari_brick"
+    },
+    "a2124069336": {
+      "style": "newari_brick"
+    },
+    "a2124069342": {
+      "style": "newari_brick"
+    },
+    "a2124069344": {
+      "style": "newari_brick"
+    },
+    "a2124069346": {
+      "style": "newari_brick"
+    },
+    "a2124069348": {
+      "style": "newari_brick"
+    },
+    "a2124069350": {
+      "style": "newari_brick"
+    },
+    "a2124069352": {
+      "style": "newari_brick"
+    },
+    "a2124069354": {
+      "style": "newari_brick"
+    },
+    "a2124069356": {
+      "style": "newari_brick"
+    },
+    "a2124069362": {
+      "levels": 2
+    },
+    "a2844847908": {
+      "levels": 2
+    },
+    "a2844847910": {
+      "levels": 2
+    },
+    "a352226106": {
+      "name": "Town Planning Rental Home"
+    },
+    "a355236262": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Panga secondary high school"
+    },
+    "a360433002": {
+      "levels": 2
+    },
+    "a363147072": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a386141348": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a393268298": {
+      "levels": 2
+    },
+    "a401409326": {
+      "levels": 1
+    },
+    "a409039926": {
+      "levels": 2
+    },
+    "a444281890": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a444281892": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a444284420": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a444284422": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Ujjwal School Office Building"
+    },
+    "a444284424": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a444284426": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a444342492": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a472745694": {
+      "levels": 2
+    },
+    "a635530888": {
+      "name": "Panga Party Venue"
+    },
+    "a639027300": {
+      "style": "temple_brick",
+      "roof": "pitched",
+      "levels": 2
+    },
+    "a640707846": {
+      "levels": 4
+    },
+    "a644392196": {
+      "levels": 4
+    },
+    "a645291492": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2,
+      "name": "कीर्तिपुर सामुदायिक स्वास्थ्य केन्द्र"
+    },
+    "a647312172": {
+      "style": "temple_brick",
+      "roof": "pitched",
+      "levels": 2
+    },
+    "a681132998": {
+      "levels": 2
+    },
+    "a681138848": {
+      "levels": 2
+    },
+    "a681138864": {
+      "levels": 2
+    },
+    "a681138900": {
+      "levels": 1
+    },
+    "a681138902": {
+      "levels": 1
+    },
+    "a681138914": {
+      "levels": 2
+    },
+    "a681138916": {
+      "levels": 2
+    },
+    "a681138928": {
+      "levels": 2
+    },
+    "a681138930": {
+      "levels": 2
+    },
+    "a681138940": {
+      "levels": 2
+    },
+    "a681138942": {
+      "levels": 2
+    },
+    "a681140060": {
+      "levels": 2
+    },
+    "a681143052": {
+      "levels": 2
+    },
+    "a682665612": {
+      "levels": 2
+    },
+    "a682667584": {
+      "levels": 2
+    },
+    "a683113392": {
+      "levels": 1
+    },
+    "a683113406": {
+      "levels": 2
+    },
+    "a683113438": {
+      "levels": 1
+    },
+    "a683113474": {
+      "levels": 2
+    },
+    "a683113550": {
+      "levels": 2
+    },
+    "a683131034": {
+      "levels": 2
+    },
+    "a683131072": {
+      "levels": 1
+    },
+    "a683131076": {
+      "levels": 1
+    },
+    "a683426232": {
+      "style": "newari_brick"
+    },
+    "a683426238": {
+      "style": "newari_brick"
+    },
+    "a683426242": {
+      "style": "newari_brick"
+    },
+    "a683426256": {
+      "style": "newari_brick"
+    },
+    "a683430870": {
+      "levels": 2
+    },
+    "a684300364": {
+      "levels": 1
+    },
+    "a684300366": {
+      "levels": 1
+    },
+    "a684300400": {
+      "levels": 2
+    },
+    "a684300412": {
+      "levels": 1
+    },
+    "a684300414": {
+      "levels": 2
+    },
+    "a684300420": {
+      "levels": 2
+    },
+    "a684300426": {
+      "levels": 2
+    },
+    "a684300428": {
+      "levels": 2
+    },
+    "a684300430": {
+      "levels": 1
+    },
+    "a684300432": {
+      "levels": 1
+    },
+    "a684300434": {
+      "levels": 1
+    },
+    "a684300438": {
+      "levels": 2
+    },
+    "a684300440": {
+      "levels": 2
+    },
+    "a684300444": {
+      "levels": 2
+    },
+    "a684300458": {
+      "levels": 1
+    },
+    "a684305376": {
+      "levels": 2
+    },
+    "a684305450": {
+      "levels": 1
+    },
+    "a684305454": {
+      "levels": 1
+    },
+    "a684305458": {
+      "levels": 1
+    },
+    "a684305464": {
+      "levels": 1
+    },
+    "a684305474": {
+      "levels": 1
+    },
+    "a684491336": {
+      "levels": 1
+    },
+    "a685508900": {
+      "levels": 2
+    },
+    "a685508956": {
+      "levels": 2
+    },
+    "a685552644": {
+      "levels": 1
+    },
+    "a685801756": {
+      "levels": 2
+    },
+    "a686996530": {
+      "levels": 2
+    },
+    "a781223762": {
+      "levels": 2
+    },
+    "a781223786": {
+      "levels": 2
+    },
+    "a907032268": {
+      "levels": 1
+    },
+    "a910468122": {
+      "levels": 2
+    }
+  },
+  "roads": {}
+}

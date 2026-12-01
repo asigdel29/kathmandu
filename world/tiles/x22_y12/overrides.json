@@ -1,0 +1,27 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a376880268": { "style": "institutional", "levels": 4, "roof": "flat", "name": "नागरिक सामुदायिक शिक्षण अस्पताल" },
+    "a439238004": { "style": "institutional", "levels": 5, "roof": "flat" },
+    "a439238010": { "style": "institutional", "levels": 1, "roof": "pitched" },
+    "a439238012": { "style": "institutional", "levels": 1, "roof": "flat" },
+    "a443606192": { "style": "institutional", "levels": 5, "roof": "flat" },
+    "a443613818": { "style": "institutional", "levels": 1, "roof": "pitched" },
+    "a443613840": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a443630960": { "style": "institutional", "levels": 1, "roof": "pitched" },
+    "a443630962": { "style": "institutional", "levels": 4, "roof": "flat" },
+    "a443630964": { "style": "institutional", "levels": 1, "roof": "flat" },
+    "a443630968": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a443630970": { "style": "institutional", "levels": 1, "roof": "flat" },
+    "a450022236": { "style": "institutional", "levels": 1, "roof": "flat" },
+    "a450022238": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a450022246": { "style": "institutional", "levels": 5, "roof": "flat" },
+    "a451289268": { "style": "institutional", "levels": 4, "roof": "flat" },
+    "a683786580": { "style": "commercial_glass", "levels": 6, "roof": "flat", "name": "Gatthaghar Complex" },
+    "a376880270": { "style": "commercial_glass", "levels": 3, "roof": "flat", "name": "Nepal Telecom" },
+    "a1019517076": { "style": "tin_shed", "levels": 1, "roof": "flat", "name": "Sufty Paper Industry" }
+  },
+  "roads": {},
+  "notes": "Gatthaghar, Madhyapur Thimi: dense RCC housing (four storeys), schools and a hospital group styled as institutional blocks, Gatthaghar Complex and the Nepal Telecom office as glass-fronted commercial blocks, a paper works as a tin shed. No footprint crosses a road centreline, so nothing is removed."
+}
