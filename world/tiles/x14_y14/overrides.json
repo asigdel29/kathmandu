@@ -1,0 +1,218 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "notes": "Leafy residential Lalitpur quarter of three to four storey RCC houses and apartments with many schools and colleges: tile default raised to four storeys; schools, colleges and kindergartens restyled institutional with their tagged storeys and roof shapes; the unfinished construction footprints get bare-RCC styling; no footprint crosses a road centreline, so nothing is removed.",
+  "buildings": {
+    "a370067770": {
+      "style": "institutional",
+      "levels": 2,
+      "name": "Montessori Children Kingdom"
+    },
+    "a406861582": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a406861642": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a406861668": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a406861688": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a406861700": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a406861712": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a406861720": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a5460971": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "pitched"
+    },
+    "a409802548": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "pitched"
+    },
+    "a442383116": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a442383120": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a442383122": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a442383126": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a442383128": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a442383132": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a442383140": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a442383142": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a442383144": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a442383146": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a443631040": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a443631042": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a443631052": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a443631062": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a443631066": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a443631074": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a443649694": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a443649726": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a443649732": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a443649734": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Lalitpur Nursing Campus"
+    },
+    "a443655198": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a443655200": {
+      "style": "institutional",
+      "levels": 6,
+      "roof": "flat"
+    },
+    "a443655204": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "pitched"
+    },
+    "a443655206": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a443655208": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "pitched"
+    },
+    "a1298792454": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a1299924212": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a409802540": {
+      "style": "commercial_glass",
+      "levels": 5,
+      "roof": "flat",
+      "name": "Chaudhary Group"
+    },
+    "a490521668": {
+      "style": "commercial_glass",
+      "levels": 5,
+      "roof": "flat",
+      "name": "Habitat for Humanity Nepal"
+    },
+    "a412486498": {
+      "style": "rcc_unfinished",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a571722452": {
+      "style": "rcc_unfinished",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a488752536": {
+      "name": "Sanepa House"
+    }
+  }
+}
