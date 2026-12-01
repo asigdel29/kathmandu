@@ -1,0 +1,287 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 4,
+ "notes": "Kupondole is dense three- to five-storey concrete frontage with offices, banks and hotels, so the tile keeps the suburb zone with a default of four storeys. Pulchowk campus buildings in the south-east, schools and clinics are set to flat-roofed institutional (gabled where the map says so, storeys kept from the map). Bank branches and tall office fronts on Kupondole road use glass commercial. Canopies and carports mapped as buildings are single-storey tin sheds. The Ganesh temple mapped as a building is temple brick with a pitched roof. Five footprints under 10 m2 (slivers, an ATM and a hostel point) are removed.",
+ "buildings": {
+  "a1016706300": {
+   "style": "temple_brick",
+   "levels": 2,
+   "roof": "pitched"
+  },
+  "a1016716172": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a1286715664": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a1286720930": {
+   "remove": true
+  },
+  "a1299924216": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 2
+  },
+  "a1299924218": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 2
+  },
+  "a1299924222": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a1299924230": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a1299968798": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 2
+  },
+  "a1301164202": {
+   "remove": true
+  },
+  "a1306010678": {
+   "style": "rcc_plaster_white",
+   "levels": 3,
+   "roof": "flat"
+  },
+  "a1528438594": {
+   "remove": true
+  },
+  "a2184218958": {
+   "remove": true
+  },
+  "a248960340": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a25168631": {
+   "style": "rcc_plaster_pastel",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a269453718": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 2
+  },
+  "a269453778": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a3023821774": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a366804782": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a366804800": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 1
+  },
+  "a366804812": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 2
+  },
+  "a366804814": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 1
+  },
+  "a369080470": {
+   "style": "rcc_plaster_white",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a369080478": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 4
+  },
+  "a369080480": {
+   "style": "rcc_plaster_pastel",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a384092904": {
+   "style": "rcc_plaster_white",
+   "levels": 4,
+   "roof": "flat"
+  },
+  "a386159068": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a386160926": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a388887140": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a406862024": {
+   "style": "rcc_plaster_white",
+   "levels": 4,
+   "roof": "flat"
+  },
+  "a406862082": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a438147200": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 4
+  },
+  "a442689898": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a442689902": {
+   "style": "rcc_plaster_pastel",
+   "levels": 7,
+   "roof": "flat"
+  },
+  "a442689906": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442689916": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442689924": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442689936": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a443601130": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443601132": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443601134": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443601136": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443655210": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443655212": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446815126": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452847196": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452847198": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452847200": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a463260128": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a463574088": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 4
+  },
+  "a490151352": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 5
+  },
+  "a554309034": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a554309050": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a629608314": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 6
+  },
+  "a657179178": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 2
+  },
+  "a667083774": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a681143086": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 3
+  },
+  "a684722386": {
+   "remove": true
+  },
+  "a716397796": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a739244772": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 2
+  },
+  "a739252632": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  }
+ },
+ "roads": {}
+}
