@@ -1,0 +1,74 @@
+import { expect, it } from 'vitest';
+import { gaps, longestIn, longTasksAfter, medianValley, report, valleyTable, violations, worstGapAfter, type Budgets, type ValleyResult } from './budget.ts';
+
+const budgets: Budgets = {
+  target: {
+    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50 },
+    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50 },
+  },
+  limit: {
+    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100 },
+    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100 },
+  },
+};
+
+const run = (over: Partial<ValleyResult> = {}): ValleyResult => ({
+  label: 't', profile: 'desktop', gpu: 'Apple M6', viewport: '1920x1080', dpr: 2, hardware: true,
+  firstFrameS: 2.3, bytesBeforeFirstFrame: 9326 * 1024, coreJsBeforeFirstFrame: 2047 * 1024, worldBeforeFirstFrame: 7000 * 1024, requestsBeforeFirstFrame: 28,
+  exploreFps: 42, walkFps: 40, worstFrameMs: 2500, slowFrames: 90, longTasks: 90, longTaskWorstMs: 2500, longTaskMs: 28000,
+  heapMb: 700, heapAfterGcMb: 150, geometries: 900, textures: 1400, maxGeometries: 1200,
+  switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, ...over,
+});
+
+it('passes a run inside every limit and reports the targets it does not meet', () => {
+  expect(violations(run(), budgets)).toEqual([]);
+  const unmet = gaps(run(), budgets).filter((c) => !c.ok).map((c) => c.name);
+  expect(unmet).toContain('first frame');
+  expect(unmet).toContain('core JS before the first frame');
+  expect(unmet).not.toContain('JS heap retained');
+});
+
+it('names each figure that is past its limit, and holds the frame rate from below', () => {
+  const names = violations(run({ firstFrameS: 4.5, exploreFps: 20, bytesBeforeFirstFrame: 20000 * 1024 }), budgets).map((c) => c.name);
+  expect(names).toEqual(['first frame', 'bytes before the first frame', 'fps']);
+  // the slower of the two phases counts
+  expect(violations(run({ exploreFps: 60, walkFps: 30 }), budgets).map((c) => c.name)).toEqual(['fps']);
+});
+
+it('holds the heap that survives a collection, not the garbage the route leaves', () => {
+  expect(violations(run({ heapMb: 1500, heapAfterGcMb: 200 }), budgets)).toEqual([]);
+  expect(violations(run({ heapAfterGcMb: 260 }), budgets).map((c) => c.name)).toEqual(['JS heap retained']);
+});
+
+it('holds a mode switch to the longest of the three and to one long task', () => {
+  expect(violations(run({ switchDriveMs: 3500 }), budgets).map((c) => c.name)).toEqual(['mode switch']);
+  expect(violations(run({ switchWalkMs: -1 }), budgets).map((c) => c.name)).toEqual(['mode switch']); // never arrived
+  expect(violations(run({ switchLongTaskMs: 120 }), budgets).map((c) => c.name)).toEqual(['mode switch long task']);
+});
+
+it('does not hold a software renderer to the figures that depend on the machine, but holds the bytes and the heap', () => {
+  const slow = run({ hardware: false, firstFrameS: 40, exploreFps: 2, walkFps: 2, worstFrameMs: 9000, longTasks: 900, switchWalkMs: 9000, switchLongTaskMs: 900, bytesBeforeFirstFrame: 20000 * 1024, heapAfterGcMb: 300 });
+  expect(violations(slow, budgets).map((c) => c.name)).toEqual(['bytes before the first frame', 'JS heap retained']);
+});
+
+it('prints the figures against the limits and the owner targets', () => {
+  const r = report(run({ profile: 'phone' }), budgets);
+  expect(r).toContain('### phone');
+  expect(r).toContain('>= 30.0: met');
+  expect(valleyTable(run())).toContain('| time to the first frame of the city | 2.30 s |');
+});
+
+it('takes the median of runs figure by figure', () => {
+  const m = medianValley([run({ firstFrameS: 2 }), run({ firstFrameS: 9 }), run({ firstFrameS: 3 })]);
+  expect(m.firstFrameS).toBe(3);
+  expect(m.profile).toBe('desktop');
+});
+
+it('counts the long tasks that started after the first frame and the worst gap between frames', () => {
+  const tasks = [{ start: 100, duration: 400 }, { start: 3000, duration: 80 }, { start: 3500, duration: 49 }, { start: 5000, duration: 200 }];
+  expect(longTasksAfter(tasks, 2000)).toEqual({ count: 2, worstMs: 200, totalMs: 280 });
+  expect(longestIn(tasks, 2900, 3600)).toBe(80);
+  expect(longestIn(tasks, 1000, 2000)).toBe(0);
+  const frames = [0, 16, 32, 48, 600, 616, 700].map((t) => ({ t }));
+  expect(worstGapAfter(frames, 20)).toEqual({ worstMs: 552, slow: 2 });
+});
