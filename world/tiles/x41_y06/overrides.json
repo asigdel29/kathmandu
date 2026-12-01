@@ -1,0 +1,27 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a684326656": { "style": "temple_brick", "levels": 2, "roof": "pitched" },
+    "a684617152": { "style": "temple_brick", "levels": 2, "roof": "pitched" },
+    "a2179421254": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "बुद्धिनारायण मन्दिर" },
+    "a2189055894": { "style": "temple_brick", "levels": 1, "roof": "pitched", "name": "हनुमान मन्दिर" },
+    "a2189055910": { "style": "temple_brick", "levels": 1, "roof": "pitched" },
+    "a2196610416": { "style": "institutional", "name": "Krishna Prasad Hospital" },
+    "a600557614": { "style": "institutional", "levels": 3, "name": "Subhakamana Movie hall" },
+    "a620476198": { "style": "tin_shed", "levels": 2, "name": "Kabhre Krishi Bazaar" },
+    "a2194124896": { "style": "tin_shed", "levels": 2, "name": "Kabhre Krishi Bazaar" },
+    "a2300698408": { "style": "rcc_plaster_white", "levels": 2, "name": "Masjid" },
+    "a460590424": { "levels": 5 },
+    "a2190883742": { "levels": 4 },
+    "a2170285126": { "remove": true },
+    "a2170459058": { "remove": true },
+    "a2172329492": { "remove": true },
+    "a2172648148": { "remove": true },
+    "a2179425166": { "remove": true },
+    "a2190382108": { "remove": true },
+    "a2191146588": { "remove": true }
+  },
+  "roads": {},
+  "notes": "Southern Banepa between the Araniko Highway and the Banepa-Panauti road. Suburb zone with the three-storey default; the Chandani Chowk frontage on the Highway already carries four and five storeys in the mapped data. Seven footprints under 8 m2 are removed as slivers. The small footprints tagged as Hindu places of worship (three beside the Bhakteshwor pond, one in the south-west) and the footprints holding or beside the Hanuman and Buddhi Narayan POIs are styled as brick temples with pitched roofs. The Bhakteshwor Mahadev POI has no footprint, so a shrine prop stands at the point. Two hillside footprints in the east stand on ground that falls 7 to 11 m across them, so they get four and five storeys to keep the uphill wall above the ground. The Kabhre Krishi Bazaar halls are tin sheds, the cinema and the hospital use the institutional style."
+}

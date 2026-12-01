@@ -69,8 +69,11 @@ test('reload resumes the saved position, time and vehicle', async ({ page }) => 
   await page.goto('/?traffic=0&freeze=1&t=18:00');
   await ready(page);
   expect((await state(page)).time).toBeCloseTo(18, 3);
+  const resetAt = Date.now();
   await page.goto('/?traffic=0&freeze=1&reset=1');
   await ready(page);
-  expect(await readSave(page)).toBeNull();
+  // reset=1 clears the entry; on a slow runner the 5 s autosave may already have written a fresh one, which is not the old state
+  const afterReset = await readSave(page);
+  if (afterReset !== null) expect((JSON.parse(afterReset) as Save).savedAt, 'an entry written after the reset, not the old one').toBeGreaterThanOrEqual(resetAt);
   expect(errors, 'page errors').toEqual([]);
 });

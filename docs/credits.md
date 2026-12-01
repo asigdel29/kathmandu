@@ -7,7 +7,7 @@ vendored under an MIT licence is listed with its notice.
 ## Paper kit (`apps/game/src/paper/lib/*`, `apps/game/src/paper/lights.json`, `tools/look/kit/*`)
 
 The paper look's plumbing (paper textures and material, printed cards, hinges and springs, the light rig, the
-lens, sound and life helpers) is vendored unchanged from the papercraft kit by Shikhar, under the MIT licence.
+lens, sound and life helpers) is vendored from the papercraft kit by Shikhar, under the MIT licence, with one addition: `prismFold` takes a `back` option (the inner face of its walls: kraft by default, `'mirror'` for a printed inside) and the type file says so.
 The look gate's capture and measure scripts (`tools/look/kit/capture.py`, `tools/look/kit/measure.py`) are vendored
 from the same kit, unchanged, under the same notice.
 Everything the camera sees (outlines, prints, palette, moods) is designed in `apps/game/src/paper/` for this
@@ -55,6 +55,17 @@ The footprints of the valley's buildings come from three sets, merged by `bun ru
 
 About card text (rendered by the paper UI): "Buildings: © OpenStreetMap contributors (ODbL), Overture Maps Foundation (ODbL and CDLA-Permissive-2.0), Google Open Buildings v3 (CC BY 4.0)."
 
+## Shop boards, bus stops, place tags and road names (`packages/pipeline/src/signage/`, `apps/game/src/paper/signage/`, `apps/game/src/ui/RoadNames.ts`)
+
+| Source | Link | Attribution | Licence | Used as |
+|---|---|---|---|---|
+| OpenStreetMap | https://www.openstreetmap.org/copyright | OpenStreetMap contributors | ODbL 1.0 | `name`, `name:ne` and `name:en` of `shop=*`, `craft=*`, `amenity=cafe\|restaurant\|pharmacy\|bank` features (shop boards); `highway=bus_stop`, `public_transport=platform` and `route=bus` relations with their `ref` (stop discs); `place=*` nodes (place tags); named `highway=trunk\|primary\|secondary` ways (road names on the HUD) |
+
+Only the names and route numbers are taken, as text, and printed as paper pieces; no logos, no map imagery. The cut files are
+derived data (`data/signage/<id>.json`, `shops.json`, `stops.json`, `labels.json` per tile) and stay under the ODbL: the
+About card's line above covers them. The letters are set in the player's system fonts (Georgia for Latin, the
+Devanagari stack of the interface for Devanagari) onto canvases at run time; no font file ships.
+
 ## Props and street life (`apps/game/src/paper/props/`, `apps/game/src/paper/life.ts`)
 
 Every prop (trees, streetlights, poles, awnings, shrines, carts, bikes and the rest), the pieces that stand with them
@@ -77,42 +88,29 @@ temple bell (the kit's music synthesis). The score is generated in the Bhupali s
 
 ## Vehicles
 
-No third-party models. The six vehicle types are paper constructions in `apps/game/src/vehicles/`, drawn with the vendored kit and documented in `docs/vehicles.md`; they carry no brand names, logos or text.
+No third-party models. The fourteen vehicle types are paper constructions in `apps/game/src/vehicles/`, drawn with the vendored kit and documented in `docs/vehicles.md`; they carry no brand names, logos or text.
 
-## Facade textures
+## Sail and Fly data
 
-PBR texture sets from Poly Haven, released under the Creative Commons CC0 1.0 Universal public domain dedication (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; the authors are listed here anyway. Files live in `apps/game/public/textures/facades/`: per building style one `<style>_diff.jpg` (colour, 1024², JPEG), `<style>_nor.jpg` (tangent-space normal, OpenGL convention) and `<style>_rough.jpg` (roughness, 512²). All three come from the 1k JPG downloads of the listed set. The facade material tints the colour map per style; the flat roofs of every style reuse the `rcc_unfinished` set.
+No third-party models, images or code. The boats (`apps/game/src/sail/`), the pigeon, the paraglider and the cloud puffs
+(`apps/game/src/fly/`) are paper constructions drawn with the vendored kit, and the maths (rowing, current, thermals,
+ridge lift) is written for this project. The data they read is already credited above:
 
-| Style | Source | Author | Licence | Changes |
+| Data | Source | Author | Licence | Use |
 |---|---|---|---|---|
-| `newari_brick` | https://polyhaven.com/a/brick_wall_006 (Brick Wall 006) | Jan Burghardt | CC0 1.0 | re-encoded JPEG, roughness map halved to 512² |
-| `rcc_plaster_white` | https://polyhaven.com/a/white_stucco (White Stucco) | Amal Kumar | CC0 1.0 | re-encoded JPEG, roughness map halved to 512² |
-| `rcc_plaster_pastel` | https://polyhaven.com/a/painted_plaster_wall (Painted Plaster Wall) | Amal Kumar | CC0 1.0 | re-encoded JPEG, roughness map halved to 512²; tinted per style at runtime |
-| `rcc_unfinished` | https://polyhaven.com/a/concrete_layers_02 (Concrete Layers 02) | Rob Tuytel | CC0 1.0 | re-encoded JPEG, roughness map halved to 512² |
-| `commercial_glass` | https://polyhaven.com/a/rectangular_facade_tiles (Rectangular Facade Tiles) | Charlotte Baglioni | CC0 1.0 | re-encoded JPEG, roughness map halved to 512²; tinted blue at runtime |
-| `tin_shed` | https://polyhaven.com/a/corrugated_iron (Corrugated Iron) | Dimitrios Savva, Jenelle van Heerden | CC0 1.0 | re-encoded JPEG, roughness map halved to 512²; tinted blue at runtime |
-| `temple_brick` | https://polyhaven.com/a/church_bricks_02 (Church Bricks 02) | Rob Tuytel | CC0 1.0 | colour map converted from PNG to JPEG, re-encoded JPEG, roughness map halved to 512² |
-| `institutional` | https://polyhaven.com/a/beige_wall_001 (Beige Wall 001) | Dimitrios Savva, Rico Cilliers | CC0 1.0 | re-encoded JPEG, roughness map halved to 512²; tinted per style at runtime |
-| `tile_roof` | https://polyhaven.com/a/clay_roof_tiles_03 (Clay Roof Tiles 03) | Amal Kumar | CC0 1.0 | re-encoded JPEG, roughness map halved to 512² |
-
-## Ground textures
-
-Surface photographs from Poly Haven, released under the Creative Commons CC0 1.0 Universal public domain dedication (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; the authors are listed here anyway. Files live in `apps/game/public/textures/`; each is the 1k (1024 × 1024) diffuse map, re-encoded as progressive JPEG at quality 84. They are sampled in `apps/game/src/materials/terrain.ts` and `road.ts`.
-
-| File | Used for | Source | Author | Licence |
-|---|---|---|---|---|
-| `terrain-dust.jpg` | dusty valley ground (default) | https://polyhaven.com/a/dry_ground_01 | Rob Tuytel | CC0 1.0 |
-| `terrain-grass.jpg` | grass, parks, scrub | https://polyhaven.com/a/rocky_terrain_02 | Amal Kumar | CC0 1.0 |
-| `terrain-farm.jpg` | farmland | https://polyhaven.com/a/farm_soil | Amal Kumar | CC0 1.0 |
-| `terrain-forest.jpg` | forest floor | https://polyhaven.com/a/forest_ground_04 | Rob Tuytel (photography, processing), Rico Cilliers (minor adjustment) | CC0 1.0 |
-| `terrain-rock.jpg` | slopes steeper than 35° | https://polyhaven.com/a/rock_face_03 | Dario Barresi (photography), Rico Cilliers (processing) | CC0 1.0 |
-| `road-asphalt.jpg` | asphalt roads | https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 1.0 |
-| `road-dirt.jpg` | unpaved roads, paths outside the `*-core` zones | https://polyhaven.com/a/dirt_floor | eye-candy.xyz | CC0 1.0 |
-| `road-cobble.jpg` | paths in the `*-core` zones | https://polyhaven.com/a/cobblestone_floor_01 | Rob Tuytel | CC0 1.0 |
+| Water polygons (the Bagmati, the Bishnumati, Taudaha, Rani Pokhari) | https://www.openstreetmap.org/copyright | OpenStreetMap contributors | ODbL 1.0 | the tiles' water triangles are the boats' water: where they may float and the way a river runs |
+| Terrain heights | https://registry.opendata.aws/terrain-tiles/ | Terrain Tiles on AWS (Mapzen and the sources it lists) | per the registry page | the slope under a glider: ridge lift on faces that look at the sun, the launch heading, landing |
+| Launch and ghat positions (Chandragiri, Phulchowki, Nagarkot; Pashupatinath, Tilganga and Teku ghats, Tankeshwor, Rani Pokhari, the Taudaha shore) | public place coordinates, rounded to four decimals | OpenStreetMap contributors | ODbL 1.0 | where a launch picker places the player |
 
 ## Characters
 
 No third-party models. The hero, the pedestrians and the drivers are paper puppets drawn in code (`apps/game/src/paper/figures.ts`, `puppet.ts`) with the vendored kit; they carry no brand names, logos or text.
+
+## Transit and places
+
+Bus routes, bus stops and named places (restaurants, momo shops, neighbourhoods, landmarks) come from OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License 1.0 (https://www.openstreetmap.org/copyright). `bun run pipeline transit` keeps the `type=route` relations with `route=bus` or `route=trolleybus` and their member ways and stop nodes, the `highway=bus_stop` and `public_transport` nodes, and the named features listed in `docs/contracts.md` section 14; each place keeps its OpenStreetMap id, its name in Latin script and in Devanagari where mapped, a kind and its position. Routes are re-ordered and cut per tile; stops and places are not otherwise changed. The data ships as the per-tile `transit.json` and `places.json` and stays under the ODbL.
+
+The activities are an original design (taxi meter and haggling, momo delivery, bus route, ride share); the fare tariff in `apps/game/src/activities/taxi.json` is a toy in the shape of the Kathmandu meter, with its sources named in the file.
 
 ## Weather, air quality and the sun
 
@@ -146,3 +144,7 @@ Aerodrome geometry (runway 02/20, taxiways, aprons, terminals, tower, gates) is 
 (https://www.openstreetmap.org/copyright, ODbL 1.0, OpenStreetMap contributors) by `tools/tia/extract.ts` into
 `apps/game/src/air/tia.json`. The airline colours in `apps/game/src/air/livery.ts` are plain colours and printed names;
 no logo or trademark artwork ships.
+
+## Search index and landmark notes
+
+The search index (`places.json`) is derived from OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright): `place=*` nodes, tagged `historic`, `tourism`, worship, amenity, food and shop features, each with its name, its Devanagari name where mapped, a kind and its position; nothing else from the source is kept. The one-line landmark facts in `world/heroes/heroes.json` are written for this project from public descriptions; the landmark positions are public place coordinates rounded to four decimals (OpenStreetMap contributors, ODbL 1.0). Photo mode prints "Map data © OpenStreetMap contributors" on every saved picture.

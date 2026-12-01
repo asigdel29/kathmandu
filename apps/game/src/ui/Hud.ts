@@ -54,7 +54,8 @@ export class Hud {
   private readonly pauseBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Pause (P)', title: 'Pause (P)' });
   private readonly soundBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Sound (N)', title: 'Sound (N)' });
   private readonly speedNum = h('span', { class: 'num' });
-  private readonly speed = h('div', { class: 'tag speed', hidden: '' }, this.speedNum, h('span', { class: 'unit', text: 'km/h' }));
+  private readonly extra = h('span', { class: 'extra' });
+  private readonly speed = h('div', { class: 'tag speed', hidden: '' }, this.speedNum, h('span', { class: 'unit', text: 'km/h' }), this.extra);
   private readonly placeTag = h('div', { class: 'tag place', 'aria-live': 'polite' }, h('span', { class: 'hole' }), this.dev, this.latin);
   private phase: SkyPhase | undefined;
   private muted: boolean | undefined;
@@ -78,6 +79,9 @@ export class Hud {
     this.setPaused(false);
     this.placeTag.hidden = true;
   }
+
+  /** A second line on the speed tag (the height above the ground while flying); empty text hides it. Instant. */
+  setExtra(text: string): void { if (this.extra.textContent !== text) this.extra.textContent = text; this.extra.hidden = text === ''; }
 
   /** The name tag. Changes in place, instantly. */
   setPlace(p: Place): void {

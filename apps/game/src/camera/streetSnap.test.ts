@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { snapToStreet, SNAP_MAX_M } from './streetSnap.ts';
+
+const tile = { origin: { x: 1000, z: -2000 }, nodes: [{ x: 10, z: 20 }, { x: 50, z: 20 }, { x: 300, z: 300 }] };
+
+describe('snapToStreet', () => {
+  it('moves a point inside a block to the nearest node (tile-local nodes, world result)', () => {
+    const p = snapToStreet(1036, -1975, [tile]);
+    expect(p).toMatchObject({ x: 1050, z: -1980 });
+    expect(p.moved).toBeCloseTo(Math.hypot(14, 5), 9);
+  });
+  it('leaves a point where it is when no node is within reach: open ground stays open', () => {
+    const p = snapToStreet(1150, -1800, [tile]);
+    expect(p).toEqual({ x: 1150, z: -1800, moved: 0, heading: 0 });
+    expect(SNAP_MAX_M).toBe(30);
+  });
+  it('looks across every loaded tile and takes the closest, and an empty world changes nothing', () => {
+    const other = { origin: { x: 1100, z: -2000 }, nodes: [{ x: 0, z: 20 }] };
+    expect(snapToStreet(1095, -1978, [tile, other])).toMatchObject({ x: 1100, z: -1980 });
+    expect(snapToStreet(5, 5, [])).toEqual({ x: 5, z: 5, moved: 0, heading: 0 });
+  });
+});
+
+describe('the lane he faces', () => {
+  const lane = {
+    origin: { x: 0, z: 0 },
+    nodes: [{ id: 'a', x: 0, z: 0 }, { id: 'n', x: 0, z: -40 }, { id: 'e', x: 40, z: 0 }, { id: 's', x: 0, z: 40 }],
+    edges: [{ from: 'a', to: 'n' }, { from: 'a', to: 'e' }, { from: 'a', to: 's' }],
+  };
+  it('turns to the way out of the node that runs closest to the way the camera looked, either direction', () => {
+    expect(snapToStreet(3, 4, [lane], 10)).toMatchObject({ x: 0, z: 0, heading: 0 }); // north
+    expect(snapToStreet(3, 4, [lane], 80).heading).toBeCloseTo(90, 9); // east
+    expect(snapToStreet(3, 4, [lane], 200).heading).toBeCloseTo(180, 9); // south
+    expect(snapToStreet(3, 4, [lane], 350).heading).toBe(0); // across north
+  });
+  it('keeps the camera heading when he was not moved onto a lane', () => {
+    expect(snapToStreet(500, 500, [lane], 123).heading).toBe(123);
+  });
+});

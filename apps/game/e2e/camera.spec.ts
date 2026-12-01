@@ -1,0 +1,106 @@
+import { expect, type Page, test } from '@playwright/test';
+
+interface View { x: number; z: number; dist: number; tilt: number; heading: number }
+interface KtmWindow {
+  __ktmReady?: boolean;
+  __ktmDebug?: { cameraMode?: string };
+  __ktm?: { director: { view: View; flying: boolean; mode: string }; player: { position: { x: number; z: number } } };
+}
+
+async function ready(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const w = window as unknown as KtmWindow;
+    return w.__ktmReady === true || document.getElementById('hud')?.textContent?.startsWith('error:');
+  }, null, { timeout: 120_000 });
+  const hud = await page.locator('#hud').textContent();
+  expect(hud?.startsWith('error:') ? hud : '', 'hud reports an error').toBe('');
+  await page.keyboard.press('Escape'); // the first-load controls card
+}
+const view = (page: Page) => page.evaluate(() => (window as unknown as KtmWindow).__ktm!.director.view);
+const mode = (page: Page) => page.evaluate(() => (window as unknown as KtmWindow).__ktm!.director.mode);
+const settled = (page: Page) => page.waitForFunction(() => !(window as unknown as KtmWindow).__ktm!.director.flying);
+
+const URL = '/?traffic=0&peds=0&freeze=1&reset=1';
+
+test('Explore is the default; the hash is the camera and a link restores exactly that view', async ({ page }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (e) => { errors.push(e); });
+
+  await page.goto(`${URL}#3876,-2140,345,30.0,73.5`);
+  await ready(page);
+  expect(await mode(page)).toBe('explore');
+  expect(await view(page)).toEqual({ x: 3876, z: -2140, dist: 345, tilt: 30, heading: 73.5 });
+  // the page is the camera: nothing rewrote the link the first second
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => location.hash)).toBe('#3876,-2140,345,30.0,73.5');
+
+  // move it: Q turns, R zooms in, PageDown tilts (each key is held until the view answers; software rendering is slow)
+  const hold = async (code: string, changed: (v: View) => boolean) => {
+    await page.keyboard.down(code);
+    await expect.poll(async () => changed(await view(page)), { timeout: 20_000 }).toBe(true);
+    await page.keyboard.up(code);
+  };
+  await hold('KeyQ', (v) => v.heading !== 73.5);
+  await hold('KeyR', (v) => v.dist < 345);
+  await hold('PageDown', (v) => v.tilt > 30);
+  await expect.poll(() => page.evaluate(() => location.hash)).not.toBe('#3876,-2140,345,30.0,73.5');
+  await page.waitForTimeout(400); // the last write lands within a quarter second
+  const hash = await page.evaluate(() => location.hash);
+  expect(hash).toMatch(/^#-?\d+,-?\d+,\d+,\d{1,2}\.\d,\d{1,3}\.\d$/);
+  const moved = await view(page);
+  expect(moved.dist).toBeLessThan(345); expect(moved.tilt).toBeGreaterThan(30); expect(moved.heading).not.toBe(73.5);
+
+  // the round trip: open that link in a fresh load and land on the same view (to the precision the hash carries)
+  await page.goto('about:blank');
+  await page.goto(`${URL}${hash}`);
+  await ready(page);
+  const [x, z, dist, tilt, heading] = hash.slice(1).split(',').map(Number);
+  expect(await view(page)).toEqual({ x, z, dist, tilt, heading });
+  expect(errors, 'page errors').toEqual([]);
+});
+
+test('a link beyond the limits is clamped, and a link pasted into the running page moves the camera', async ({ page }) => {
+  await page.goto(`${URL}#0,0,999999,5.0,725.0`);
+  await ready(page);
+  const v = await view(page);
+  expect(v.dist).toBe(18000); expect(v.tilt).toBe(30); expect(v.heading).toBe(5);
+  await page.evaluate(() => { location.hash = '#-6169,-463,300,45.0,0.0'; });
+  await settled(page);
+  await expect.poll(async () => (await view(page)).dist).toBeCloseTo(300, 0);
+  expect((await view(page)).x).toBeCloseTo(-6169, 0);
+});
+
+test('V hops out to Walk and V again returns to Explore at the same place and heading, without a cut', async ({ page }) => {
+  await page.goto(`${URL}#0,0,400,50.0,120.0`);
+  await ready(page);
+  await settled(page);
+  const before = await view(page);
+  await page.keyboard.press('v');
+  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('walk');
+  await expect.poll(() => page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.cameraMode)).toBe('walk');
+  // the hero is dropped on the ground under the centre of the screen (the view target)
+  const hero = await page.evaluate(() => (window as unknown as KtmWindow).__ktm!.player.position);
+  expect(Math.hypot(hero.x - before.x, hero.z - before.z)).toBeLessThan(25);
+  await page.waitForTimeout(900); // the 600 ms hand-off
+  await page.keyboard.press('v');
+  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('explore');
+  await page.waitForTimeout(900);
+  await settled(page);
+  const after = await view(page);
+  expect(Math.hypot(after.x - hero.x, after.z - hero.z)).toBeLessThan(25);
+  expect(Math.abs(after.heading - 120)).toBeLessThan(5);
+  expect(after.dist).toBeGreaterThan(100);
+});
+
+test('the Walk button and the compass are on screen and work by pointer', async ({ page }) => {
+  await page.goto(`${URL}#0,0,400,50.0,120.0`);
+  await ready(page);
+  const walk = page.getByRole('button', { name: /walk here/i });
+  await expect(walk).toBeVisible();
+  await walk.click();
+  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('walk');
+  await page.getByRole('button', { name: /back to the map camera/i }).click();
+  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('explore');
+  await page.getByRole('button', { name: /north/i }).click();
+  await expect.poll(async () => (await view(page)).heading, { timeout: 30_000 }).toBeLessThan(1); // 300 ms of game time; software rendering is slow
+});

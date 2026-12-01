@@ -22,6 +22,7 @@ export async function runTestCard(config: Config): Promise<void> {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(DIORAMA_FOV_DEG, innerWidth / innerHeight, NEAR_M, FAR_M);
   const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
+  look.worldKey = false; // the material check keeps its camera-relative key
   document.body.appendChild(look.renderer.domElement);
   addEventListener('resize', () => look.setSize(innerWidth, innerHeight));
   const lmSlug = new URLSearchParams(location.search).get('landmark');

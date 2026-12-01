@@ -2,7 +2,7 @@ import { lonLatToLocal } from '@ktm/geo';
 
 /** A place name for the HUD tag: Devanagari first, Latin under it. */
 export interface Place { dev: string; latin: string }
-export interface PlaceHero { slug: string; name: string; lat: number; lon: number }
+export interface PlaceHero { slug: string; name: string; nameNe?: string; lat: number; lon: number }
 export interface PlaceCircle { id: string; lon: number; lat: number; radiusM: number }
 
 /** Landmark names in both scripts, keyed by the hero slug in world/heroes/heroes.json; `r` is how close (m) counts as "at". */
@@ -74,10 +74,11 @@ export interface PlaceIndex { resolve(x: number, z: number, zone?: string): Plac
 export function buildPlaceIndex(heroes: readonly PlaceHero[], circles: readonly PlaceCircle[]): PlaceIndex {
   const landmarks: Anchor[] = [];
   for (const h of heroes) {
-    const n = LANDMARKS[h.slug];
+    // the HUD's own table first (its names and reach were tuned by hand), then the catalogue's two-script name
+    const n = LANDMARKS[h.slug] ?? (h.nameNe ? { dev: h.nameNe, latin: h.name } : undefined);
     if (!n) continue;
     const p = lonLatToLocal(h.lon, h.lat);
-    landmarks.push({ place: { dev: n.dev, latin: n.latin }, x: p.x, z: p.z, r: n.r ?? LANDMARK_R });
+    landmarks.push({ place: { dev: n.dev, latin: n.latin }, x: p.x, z: p.z, r: (n as { r?: number }).r ?? LANDMARK_R });
   }
   const districts: Anchor[] = [];
   for (const c of circles) {

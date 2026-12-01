@@ -27,15 +27,30 @@ export function manifestUpload(distDir: string = PATHS.dist): UploadItem {
   return { file, key: 'manifest.json', contentType: 'application/json', cacheControl: 'no-cache', skipIfExists: false };
 }
 
+/** The search index (`bun run pipeline places`): replaced on every publish, never cached. */
+export function placesUpload(distDir: string = PATHS.dist): UploadItem {
+  const file = `${distDir}/places.json`;
+  if (!existsSync(file)) throw new Error('no dist/places.json; run: bun run pipeline places');
+  return { file, key: 'places.json', contentType: 'application/json', cacheControl: 'no-cache', skipIfExists: false };
+}
+
 /** Pipeline inputs for one tile, so CI and workers can build without the 1 GB OSM extract. */
 export function inputUploads(id: string, dataDir: string = PATHS.data): UploadItem[] {
   parseTileId(id);
   const out: UploadItem[] = [];
   const features = `${dataDir}/features/${id}.geojsonl`;
   if (existsSync(features)) out.push({ file: features, key: `data/v1/features/${id}.geojsonl`, contentType: mime(features), cacheControl: IMMUTABLE, skipIfExists: true });
+  // Activity data is re-derived whenever the extract is, so it is replaced, never skipped.
+  for (const kind of ['transit', 'places'] as const) {
+    const file = `${dataDir}/${kind}/${id}.json`;
+    if (existsSync(file)) out.push({ file, key: `data/v1/${kind}/${id}.json`, contentType: mime(file), cacheControl: 'no-cache', skipIfExists: false });
+  }
   const terrain = `${dataDir}/terrain/${id}.f32`;
   if (!existsSync(terrain)) throw new Error(`no heightmap for ${id}; run: bun run pipeline terrain ${id}`);
   out.push({ file: terrain, key: `data/v1/terrain/${id}.f32`, contentType: mime(terrain), cacheControl: IMMUTABLE, skipIfExists: true });
+  // the printed words of the tile (shop names, bus stops, places), when `bun run pipeline signage` has cut them
+  const signage = `${dataDir}/signage/${id}.json`;
+  if (existsSync(signage)) out.push({ file: signage, key: `data/v1/signage/${id}.json`, contentType: mime(signage), cacheControl: 'no-cache', skipIfExists: false });
   return out;
 }
 
@@ -97,6 +112,7 @@ function upload(items: UploadItem[]): void {
 export async function run(args: string[]): Promise<void> {
   const a = args[0];
   if (a === '--manifest') return upload([manifestUpload()]);
+  if (a === '--places') return upload([placesUpload()]);
   if (a === '--inputs') {
     const ids = args.slice(1);
     if (!ids.length) throw new Error('usage: bun run pipeline upload --inputs <tile> [<tile> ...]');
@@ -111,6 +127,6 @@ export async function run(args: string[]): Promise<void> {
     console.log(`${slug}: model ${model.sha256}, ${model.triangles} triangles recorded in hero.json`);
     return;
   }
-  if (!a || a.startsWith('--')) throw new Error('usage: bun run pipeline upload <tile> [<tile> ...] | --manifest | --inputs <tile> | --hero <slug>');
+  if (!a || a.startsWith('--')) throw new Error('usage: bun run pipeline upload <tile> [<tile> ...] | --manifest | --places | --inputs <tile> | --hero <slug>');
   return upload(args.flatMap((id) => tileUploads(id)));
 }

@@ -1,16 +1,22 @@
 import type { TileId } from '@ktm/geo';
 import { VehicleType } from '@ktm/schema';
+import type { ActivityId } from './activities/types.ts';
+import { parsePlaceRef, type PlaceRef } from './explore/link.ts';
 import { parseMood, type MoodName } from './paper/moods.ts';
+import type { Action } from './modes/pickers.ts';
+import { parseRide } from './modes/ride.ts';
 import { parseLocalDate } from './world/kathmanduTime.ts';
 import type { LocalDate } from './world/sun.ts';
 import { parseWeatherMode, type WeatherMode } from './weather/types.ts';
 
-/** `follow` is the diorama camera (default), `iso` the same camera at pitch 54; `street` is a debug flag only. */
-export type View = 'follow' | 'iso' | 'street';
+/** `follow` is the Walk chase camera (default), `iso` the same camera at pitch 54. */
+export type View = 'follow' | 'iso';
 export interface Config {
   worldBase: string; tile: TileId; spawn?: { x: number; z: number }; view: View; timeOfDay: number; freeze: boolean;
   /** Start already driving a vehicle of this type. */
   vehicle?: VehicleType;
+  /** `?activity=taxi|bus|momo|ride|free`: start the Drive activity at ready (with `?vehicle=` or the one it prefers). */
+  activity?: ActivityId;
   /** Hold the throttle for a few seconds from ready (scripted checks). */
   autodrive: boolean;
   /** Start facing this hero landmark (manifest slug). */
@@ -19,6 +25,8 @@ export interface Config {
   traffic: boolean;
   /** Pedestrians; off with `peds=0`. */
   peds: boolean;
+  /** Printed words (shop boards, bus stops, place tags, road names); off with `signs=0` (the frame-time check compares with and without). */
+  signs: boolean;
   /** `tile=` was in the URL (otherwise `tile` is the default). */
   tileGiven: boolean;
   /** Debug: accept this mission id at ready and spawn at its start (missions/debug.ts). */
@@ -31,6 +39,16 @@ export interface Config {
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
   mood?: MoodName;
+  /** `?place=<landmark slug>|<x>,<z>`: open there (a shared link; the camera hash, when present, wins; the saved position does not). */
+  place?: PlaceRef;
+  /** `?mode=walk|explore`: the camera mode to open in (otherwise Explore, or Walk when the URL names a spawn, vehicle, hero or mission). */
+  mode?: 'explore' | 'walk';
+  /** `?garage=1` (every type) or `?garage=scooter,bus`: park one vehicle of each in a row ahead of the start (the roster check). */
+  garage: VehicleType[];
+  /** `?pigeons=0`: no ambient pigeons on the tiers and rooftops (default on). */
+  pigeons: boolean;
+  /** `?sail=dunga&launch=pashupati` or `?fly=glider&launch=chandragiri`: start afloat or aloft. */
+  ride?: Action;
   /** `?t=` was in the URL: the clock starts at that time and plays the day (otherwise it follows Kathmandu's real time). */
   timeGiven: boolean;
   /** `?date=YYYY-MM-DD`: the local day the sun and Tihar are computed for (default: today in Kathmandu). */
@@ -45,6 +63,13 @@ export interface Config {
   flights?: string;
   /** `?exposure=2`: multiply the grade's exposure. A test flag: the look gate (tools/look) uses it to prove a blown-out frame fails. */
   exposureScale?: number;
+}
+
+/** The vehicle types a `garage` value names: `1` is all of them; a comma list keeps the valid names. */
+export function garageTypes(value: string | null): VehicleType[] {
+  if (!value) return [];
+  if (value === '1') return [...VehicleType.options];
+  return value.split(',').flatMap((v) => { const p = VehicleType.safeParse(v); return p.success ? [p.data] : []; });
 }
 
 function parseExposureScale(v: string | null): number | undefined {
@@ -62,20 +87,27 @@ export function readConfig(search: string, worldBase: string): Config {
     worldBase,
     tile: (q.get('tile') as TileId | null) ?? 'x14_y17',
     spawn: q.has('x') && q.has('z') ? { x: Number(q.get('x')), z: Number(q.get('z')) } : undefined,
-    view: view === 'iso' || view === 'street' ? view : 'follow',
+    view: view === 'iso' ? view : 'follow',
     timeOfDay: Number(hh) + Number(mm) / 60,
     freeze: q.get('freeze') === '1',
     vehicle: vehicle.success ? vehicle.data : undefined,
+    activity: (['free', 'bus', 'taxi', 'momo', 'ride'] as const).find((a) => a === q.get('activity')),
     autodrive: q.get('autodrive') === '1',
     hero: hero && /^[a-z0-9-]+$/.test(hero) ? hero : undefined,
     traffic: q.get('traffic') !== '0',
     peds: q.get('peds') !== '0',
+    signs: q.get('signs') !== '0',
     tileGiven: q.has('tile'),
     mission: q.get('mission') || undefined,
     test: q.has('test'),
     props: q.has('props'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
+    place: parsePlaceRef(q.get('place')),
+    mode: q.get('mode') === 'walk' ? 'walk' : q.get('mode') === 'explore' ? 'explore' : undefined,
+    garage: garageTypes(q.get('garage')),
+    pigeons: q.get('pigeons') !== '0',
+    ride: parseRide(search),
     timeGiven: q.has('t'),
     date: parseLocalDate(q.get('date')),
     weather: parseWeatherMode(q.get('weather')),
