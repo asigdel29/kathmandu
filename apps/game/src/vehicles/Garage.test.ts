@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Prop } from '@ktm/schema';
-import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards } from './Garage.ts';
+import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards, lineupSpawns } from './Garage.ts';
 
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -75,5 +75,21 @@ describe('fixedSteps', () => {
     expect(fixedSteps(0, 1.2, 1 / 60, 200, 1.5).steps).toBe(72);
     expect(fixedSteps(0, 5, 1 / 60, 200, 1.5).steps).toBe(90);
     expect(fixedSteps(0, -1, 1 / 60, 8)).toMatchObject({ steps: 0, acc: 0 });
+  });
+});
+
+describe('lineupSpawns', () => {
+  const kinds = [{ type: 'scooter' as const, width: 0.55 }, { type: 'bus' as const, width: 2.45 }, { type: 'taxi' as const, width: 1.7 }];
+  it('puts every type in one row, centred ahead of the start, facing the look-at, never overlapping', () => {
+    const rows = lineupSpawns({ x: 0, z: 0 }, { x: 0, z: 100 }, kinds);
+    expect(rows.map((r) => r.type)).toEqual(['scooter', 'bus', 'taxi']);
+    for (const r of rows) { expect(r.z).toBeCloseTo(14, 6); expect(r.yaw).toBeCloseTo(0, 6); }
+    const xs = rows.map((r) => r.x);
+    expect((xs[0]! + xs[2]!) / 2).toBeLessThan(2);
+    for (let i = 1; i < rows.length; i++) expect(Math.abs(xs[i]! - xs[i - 1]!)).toBeGreaterThan((kinds[i]!.width + kinds[i - 1]!.width) / 2);
+  });
+  it('turns the row with the heading', () => {
+    const rows = lineupSpawns({ x: 0, z: 0 }, { x: 100, z: 0 }, kinds);
+    for (const r of rows) { expect(r.x).toBeCloseTo(14, 6); expect(r.yaw).toBeCloseTo(Math.PI / 2, 6); }
   });
 });

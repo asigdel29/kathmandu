@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyDirection, MOODS, moodAt } from './moods.ts';
+import { keyAzimuth, keyDirection, MOODS, MOON_AZIMUTH_DEG, moodAt, sunAzimuth, sunDirection } from './moods.ts';
 
 const deg = (r: number) => (r * 180) / Math.PI;
 
@@ -36,6 +36,53 @@ describe('keyDirection', () => {
   it('golden hour keys sit at 28 deg, dusk lower still', () => {
     expect(deg(Math.asin(keyDirection(MOODS.golden.az, MOODS.golden.elev)[1]))).toBeCloseTo(28, 5);
     expect(MOODS.dusk.elev).toBeLessThan(MOODS.golden.elev);
+  });
+});
+
+describe('the world-fixed key', () => {
+  it('turns 15 deg an hour round the compass, 235 deg at noon, golden hour from the west', () => {
+    expect(sunAzimuth(12)).toBe(235);
+    expect(sunAzimuth(13)).toBe(250);
+    expect(sunAzimuth(16.5)).toBeCloseTo(302.5, 6);
+    expect(sunAzimuth(36)).toBe(sunAzimuth(12));
+    expect(sunAzimuth(0)).toBeCloseTo(55, 6);
+    for (let t = 0; t < 24; t += 0.5) { const a = sunAzimuth(t); expect(a).toBeGreaterThanOrEqual(0); expect(a).toBeLessThan(360); }
+  });
+  it('sunDirection is a unit vector in world axes: azimuth 90 is east (+x), 0 is north (-z), 180 south (+z)', () => {
+    const [ex, , ez] = sunDirection(90, 0);
+    expect(ex).toBeCloseTo(1, 6); expect(ez).toBeCloseTo(0, 6);
+    const [, , nz] = sunDirection(0, 0);
+    expect(nz).toBeCloseTo(-1, 6);
+    const [, , sz] = sunDirection(180, 0);
+    expect(sz).toBeCloseTo(1, 6);
+    const [x, y, z] = sunDirection(sunAzimuth(16.5), MOODS.golden.elev);
+    expect(Math.hypot(x, y, z)).toBeCloseTo(1, 6);
+    expect(deg(Math.asin(y))).toBeCloseTo(28, 5);
+    expect(x).toBeLessThan(0); // golden hour: the sun is in the west
+  });
+  it('does not depend on the camera: the same hour gives the same direction', () => {
+    expect(sunDirection(sunAzimuth(10), 50)).toEqual(sunDirection(sunAzimuth(10), 50));
+  });
+  it('puts the noon key 55 deg to the left of the back of a north-facing view, as the spec\'s camera-frame key', () => {
+    // a north-facing camera: its back is south (180); the key stands 55 deg toward its left (west) of that
+    expect(sunAzimuth(12) - 180).toBeCloseTo(MOODS.day.az, 6);
+  });
+});
+
+describe('the moon key (night)', () => {
+  it('is the sun by day and a fixed moon at night, the short way round between', () => {
+    expect(keyAzimuth(12, 0)).toBeCloseTo(sunAzimuth(12), 6);
+    for (const h of [20.5, 23, 1, 3]) expect(keyAzimuth(h, 1)).toBeCloseTo(MOON_AZIMUTH_DEG, 6);
+    const mid = keyAzimuth(19, 0.5), sun = sunAzimuth(19);
+    expect(Math.abs(mid - sun)).toBeLessThan(Math.abs(MOON_AZIMUTH_DEG - sun));
+    expect(keyAzimuth(19, 2)).toBeCloseTo(MOON_AZIMUTH_DEG, 6);
+    for (let t = 0; t < 24; t += 0.25) for (const n of [0, 0.3, 1]) { const a = keyAzimuth(t, n); expect(a).toBeGreaterThanOrEqual(0); expect(a).toBeLessThan(360); }
+  });
+  it('stands at about 45 deg above the horizon, never below it', () => {
+    expect(MOODS.night.elev).toBe(45);
+    for (const m of Object.values(MOODS)) expect(m.elev).toBeGreaterThan(0);
+    const [, y] = sunDirection(keyAzimuth(22, 1), MOODS.night.elev);
+    expect(y).toBeGreaterThan(0.6);
   });
 });
 

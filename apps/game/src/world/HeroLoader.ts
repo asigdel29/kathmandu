@@ -81,6 +81,9 @@ export class HeroLoader {
     return best;
   }
 
+  /** The placed hero groups by slug (the temples the pigeons sit on). */
+  groups(): ReadonlyMap<string, THREE.Group> { return this.placed; }
+
   /** The paper hero built for a slug (its stats, height and walk surface), if it was built from a recipe. */
   paper(slug: string): PaperHero | undefined { return this.built.get(slug); }
 
