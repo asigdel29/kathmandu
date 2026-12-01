@@ -17,7 +17,8 @@ export interface PixelSource { elevationAt(gx: number, gy: number): Promise<numb
 export class TerrariumSource implements PixelSource {
   private tiles = new Map<string, Uint8Array>();
   constructor(private cacheDir: string, private z = TERRARIUM_Z) {}
-  private async tile(tx: number, ty: number): Promise<Uint8Array> {
+  /** The decoded RGBA pixels of one tile at this source's zoom (fetched once, then read from the cache). */
+  async tile(tx: number, ty: number): Promise<Uint8Array> {
     const key = `${tx}/${ty}`;
     const hit = this.tiles.get(key);
     if (hit) return hit;
@@ -41,8 +42,9 @@ export class TerrariumSource implements PixelSource {
   }
 }
 
-export async function sampleElevation(src: PixelSource, lon: number, lat: number): Promise<number> {
-  const p = lonLatToPixel(lon, lat);
+/** Bilinear elevation at a point; `z` must be the zoom the source reads (default: the terrain zoom). */
+export async function sampleElevation(src: PixelSource, lon: number, lat: number, z = TERRARIUM_Z): Promise<number> {
+  const p = lonLatToPixel(lon, lat, z);
   const fx = p.x - 0.5, fy = p.y - 0.5;
   const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
   const [a, b, c, d] = await Promise.all([src.elevationAt(x0, y0), src.elevationAt(x0 + 1, y0), src.elevationAt(x0, y0 + 1), src.elevationAt(x0 + 1, y0 + 1)]);

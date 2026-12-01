@@ -1,6 +1,7 @@
 import type { TileId } from '@ktm/geo';
 import { VehicleType } from '@ktm/schema';
 import type { ActivityId } from './activities/types.ts';
+import { parsePlaceRef, type PlaceRef } from './explore/link.ts';
 import { parseMood, type MoodName } from './paper/moods.ts';
 import type { Action } from './modes/pickers.ts';
 import { parseRide } from './modes/ride.ts';
@@ -26,6 +27,8 @@ export interface Config {
   peds: boolean;
   /** Printed words (shop boards, bus stops, place tags, road names); off with `signs=0` (the frame-time check compares with and without). */
   signs: boolean;
+  /** The paper sky, the far range and the peak tags; off with `sky=0` (the frame-time check compares with and without). */
+  sky: boolean;
   /** `tile=` was in the URL (otherwise `tile` is the default). */
   tileGiven: boolean;
   /** Debug: accept this mission id at ready and spawn at its start (missions/debug.ts). */
@@ -38,6 +41,8 @@ export interface Config {
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
   mood?: MoodName;
+  /** `?place=<landmark slug>|<x>,<z>`: open there (a shared link; the camera hash, when present, wins; the saved position does not). */
+  place?: PlaceRef;
   /** `?mode=walk|explore`: the camera mode to open in (otherwise Explore, or Walk when the URL names a spawn, vehicle, hero or mission). */
   mode?: 'explore' | 'walk';
   /** `?garage=1` (every type) or `?garage=scooter,bus`: park one vehicle of each in a row ahead of the start (the roster check). */
@@ -94,12 +99,14 @@ export function readConfig(search: string, worldBase: string): Config {
     traffic: q.get('traffic') !== '0',
     peds: q.get('peds') !== '0',
     signs: q.get('signs') !== '0',
+    sky: q.get('sky') !== '0',
     tileGiven: q.has('tile'),
     mission: q.get('mission') || undefined,
     test: q.has('test'),
     props: q.has('props'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
+    place: parsePlaceRef(q.get('place')),
     mode: q.get('mode') === 'walk' ? 'walk' : q.get('mode') === 'explore' ? 'explore' : undefined,
     garage: garageTypes(q.get('garage')),
     pigeons: q.get('pigeons') !== '0',

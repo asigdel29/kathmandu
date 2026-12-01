@@ -3,8 +3,8 @@ import type { Input } from '../input/Input.ts';
 import type { Gestures, Ndc } from './ExploreInput.ts';
 import { FollowCamera, headingOfYaw, yawOfHeading } from './FollowCamera.ts';
 import {
-  clamp, clampView, cameraPosition, dragTo, EXPLORE_FOV_DEG, EXPLORE_LIMITS, FlySpring, formatHash, groundPoint, HOME_VIEW, inertiaStep, MIN_CAMERA_HEIGHT_M,
-  panBy, panSpeed, parseHash, sameHash, shortestDeg, tiltBy, turnBy, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG, WALK_FOV_DEG, WALK_LIMITS, wrapDeg, zoomAt,
+  clamp, clampView, cameraPosition, dragTo, EXPLORE_FOV_DEG, exploreFovAt, EXPLORE_LIMITS, FlySpring, formatHash, groundPoint, HOME_VIEW, inertiaStep, MIN_CAMERA_HEIGHT_M,
+  panBy, panSpeed, parseHash, sameHash, shortestDeg, tiltBy, turnBy, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG, WALK_FOV_DEG, WALK_LIMITS, walkFarAt, wrapDeg, zoomAt,
   type Mode, type View,
 } from './view.ts';
 
@@ -67,10 +67,12 @@ export class CameraDirector {
   /** True while the director (not the chase camera) places the camera: all of Explore, and the 600 ms hand-offs. */
   get drives(): boolean { return this.mode === 'explore' || this.flight !== undefined; }
   get flying(): boolean { return this.flight !== undefined; }
+  /** True during the 600 ms hand-off between Explore and Walk (it has a callback to finish; no other move may replace it). */
+  get handingOff(): boolean { return this.flight !== undefined && this.flight.fovFrom !== this.flight.fovTo; }
   /** Set the mode without a move (the opening camera, a restart). */
   setMode(mode: Mode): void {
     this.mode = mode; this.flight = undefined;
-    if (mode === 'explore') { this.fov = EXPLORE_FOV_DEG; this.sharp = 1; } else { this.fov = WALK_FOV_DEG; this.sharp = 0; }
+    if (mode === 'explore') { this.fov = exploreFovAt(this.view.tilt); this.sharp = 1; } else { this.fov = WALK_FOV_DEG; this.sharp = 0; }
   }
   /** The distance that sizes the world around the camera (streaming rings, shadow box, haze). */
   get dist(): number { return this.view.dist; }
@@ -82,7 +84,7 @@ export class CameraDirector {
     this.flight = undefined; this.grab = undefined; this.vel.x = this.vel.z = 0;
     this.view = clampView(v, EXPLORE_LIMITS);
     this.ty = this.host.groundAt(this.view.x, this.view.z) ?? 0;
-    if (mode === 'explore') { this.mode = 'explore'; this.fov = EXPLORE_FOV_DEG; this.sharp = 1; }
+    if (mode === 'explore') { this.mode = 'explore'; this.fov = exploreFovAt(this.view.tilt); this.sharp = 1; }
   }
 
   /** Fly to a view on a critically damped spring (800 ms at most). */
@@ -144,7 +146,7 @@ export class CameraDirector {
     const to = clampView({ x: from.x, z: from.z, dist: keep.dist, tilt: keep.tilt, heading: from.heading }, EXPLORE_LIMITS);
     this.view = from;
     this.ty = f.look.y;
-    this.flight = { spring: new FlySpring(from, to, HANDOFF_S), t: 0, tyFrom: this.ty, tyTo: this.host.groundAt(to.x, to.z) ?? this.ty, fovFrom: this.fov, fovTo: EXPLORE_FOV_DEG, sharpFrom: this.sharp, sharpTo: 1, then };
+    this.flight = { spring: new FlySpring(from, to, HANDOFF_S), t: 0, tyFrom: this.ty, tyTo: this.host.groundAt(to.x, to.z) ?? this.ty, fovFrom: this.fov, fovTo: exploreFovAt(to.tilt), sharpFrom: this.sharp, sharpTo: 1, then };
     this.mode = 'explore';
   }
 
@@ -185,6 +187,7 @@ export class CameraDirector {
     this.sharp = fl.sharpFrom + (fl.sharpTo - fl.sharpFrom) * s;
     // an Explore flight yields to the player's own input (a hand-off between modes does not)
     const handoff = fl.fovFrom !== fl.fovTo;
+    if (!handoff) this.fov = exploreFovAt(this.view.tilt); // an Explore flight keeps the lens of its tilt
     if (!handoff && (g.dragStart || g.zoom.length > 0 || g.turnDeg !== 0 || g.dbl || input.isDown('KeyW') || input.isDown('KeyA') || input.isDown('KeyS') || input.isDown('KeyD'))) {
       this.flight = undefined;
       this.stepExplore(dt, input, g, false);
@@ -242,6 +245,7 @@ export class CameraDirector {
       for (const z of g.zoom) v = zoomAt(v, z.factor, fov, aspect, z.at.x, z.at.y, EXPLORE_LIMITS, this.ty);
     }
     this.view = clampView(v, EXPLORE_LIMITS);
+    this.fov = exploreFovAt(this.view.tilt);
     if (g.dbl && !this.flight) this.flyToPoint(g.dbl);
     // the ground under the view eases to its height; the camera never dips under the ground in front of it
     const gy = this.host.groundAt(this.view.x, this.view.z);
@@ -263,6 +267,7 @@ export class CameraDirector {
   /** Place the camera for the current view. */
   apply(): void {
     const v = this.mode === 'explore' && !this.flight ? (this.view = this.clear(this.view, this.ty)) : this.view;
+    if (this.mode === 'explore' && (!this.flight || this.flight.fovFrom === this.flight.fovTo)) this.fov = exploreFovAt(v.tilt);
     const p = cameraPosition(v, this.ty), cam = this.camera;
     cam.position.set(p.x, p.y, p.z);
     cam.lookAt(v.x, this.ty, v.z);
@@ -279,8 +284,9 @@ export class CameraDirector {
     const cam = this.camera, f = this.follow;
     this.fov = WALK_FOV_DEG; this.sharp = 0;
     this.view = { x: f.look.x, z: f.look.z, dist: f.dist, tilt: f.pitch, heading: headingOfYaw(f.yaw) };
-    if (cam.fov !== WALK_FOV_DEG || cam.near !== 0.5 || cam.far !== 600) {
-      cam.fov = WALK_FOV_DEG; cam.near = 0.5; cam.far = 600; cam.aspect = this.aspect;
+    const far = walkFarAt(f.pitch);
+    if (cam.fov !== WALK_FOV_DEG || cam.near !== 0.5 || cam.far !== far) {
+      cam.fov = WALK_FOV_DEG; cam.near = 0.5; cam.far = far; cam.aspect = this.aspect;
       cam.updateProjectionMatrix();
     }
   }

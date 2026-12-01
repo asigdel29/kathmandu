@@ -13,5 +13,6 @@ export const PATHS = {
   dist: `${ROOT}/dist`,
   tiles: `${ROOT}/dist/tiles`,
   shots: `${ROOT}/dist/shots`,
+  range: `${ROOT}/dist/range`,
   world: `${ROOT}/world`,
 } as const;

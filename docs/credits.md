@@ -74,6 +74,17 @@ and the street's creatures are drawn procedurally in code as printed paper cards
 nothing to attribute. They are covered by the repository's MIT licence; the card kit they are built with is credited
 above.
 
+## Far range terrain (`packages/pipeline/src/range/`, `data/v1/range/`)
+
+The coarse terrain of the far range (the sky card and the Himalaya) and the names and heights of the peaks come from two open sources, built by `bun run pipeline range` into `data/v1/range/` (`docs/contracts.md` section 10). Only numbers are kept: heights on a grid, and for each peak its elevation and position.
+
+| Set | Link | Attribution | Licence | Used as |
+|---|---|---|---|---|
+| Terrain: Mapzen/AWS Terrain Tiles (terrarium) | https://registry.opendata.aws/terrain-tiles/ ; source data credits per https://github.com/tilezen/joerd/blob/master/docs/attribution.md | Mapzen, SRTM, NASA, USGS, ESA/GMTED and others, as listed in the attribution page | Open data on the AWS Open Data registry | heights for the two rings of the far range (zoom 9 and 8 tiles, sampled to 500 m and 1.5 km) |
+| OpenStreetMap | https://www.openstreetmap.org/copyright | OpenStreetMap contributors | ODbL 1.0 | `natural=peak` nodes: elevation (`ele`) and position of the named peaks |
+
+The peak names are written by the game, in English and Devanagari, from `packages/pipeline/src/range/peaks.ts`; the OpenStreetMap name tags are not used. OpenStreetMap data is ODbL; the peak heights are credited to OpenStreetMap contributors in the table above.
+
 ## Audio
 
 All sounds are released under the Creative Commons CC0 1.0 Universal public domain dedication (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; the authors are listed here anyway. The one recording left lives in `apps/game/public/audio/`, mono MP3 at 96 kbps, 44.1 kHz, taken from the public high-quality preview of its Freesound page.
@@ -144,3 +155,7 @@ Aerodrome geometry (runway 02/20, taxiways, aprons, terminals, tower, gates) is 
 (https://www.openstreetmap.org/copyright, ODbL 1.0, OpenStreetMap contributors) by `tools/tia/extract.ts` into
 `apps/game/src/air/tia.json`. The airline colours in `apps/game/src/air/livery.ts` are plain colours and printed names;
 no logo or trademark artwork ships.
+
+## Search index and landmark notes
+
+The search index (`places.json`) is derived from OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright): `place=*` nodes, tagged `historic`, `tourism`, worship, amenity, food and shop features, each with its name, its Devanagari name where mapped, a kind and its position; nothing else from the source is kept. The one-line landmark facts in `world/heroes/heroes.json` are written for this project from public descriptions; the landmark positions are public place coordinates rounded to four decimals (OpenStreetMap contributors, ODbL 1.0). Photo mode prints "Map data © OpenStreetMap contributors" on every saved picture.

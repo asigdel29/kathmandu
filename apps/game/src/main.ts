@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BASE_ELEVATION_M, inGrid, lonLatToLocal, TILE_SIZE_M, tileId, tileIndexAt, tileOrigin } from '@ktm/geo';
+import { BASE_ELEVATION_M, inGrid, lonLatToLocal, TILE_SIZE_M, tileId, tileIndexAt, tileOrigin, type TileId } from '@ktm/geo';
 import { VehicleTunings, type VehicleType } from '@ktm/schema';
 import vehiclesJson from '../../../world/vehicles.json';
 import heroesJson from '../../../world/heroes/heroes.json';
@@ -67,6 +67,7 @@ import { SkyCard } from './ui/SkyCard.ts';
 import { WeatherPaper } from './paper/weatherPaper.ts';
 import { TiharStrings } from './paper/tiharStrings.ts';
 import { Signage } from './paper/signage/Signage.ts';
+import { SkySystem } from './sky/SkySystem.ts';
 import { RoadNames } from './ui/RoadNames.ts';
 import { WeatherPoller } from './weather/poller.ts';
 import { WeatherSystem } from './weather/system.ts';
@@ -75,6 +76,12 @@ import { WIND } from './weather/wind.ts';
 import { AirTraffic, type AirDebug } from './air/AirTraffic.ts';
 import { airfieldCentre } from './air/tia.ts';
 import { Layers, loadLayers } from './ui/Layers.ts';
+import { ExploreUi } from './ui/ExploreUi.ts';
+import { landmarkEntries, loadPlaces, PlaceSearch, type Entry } from './explore/search.ts';
+import { parseLandmarks, tourOrder, tourStops, VisitTracker, type Stop } from './explore/landmarks.ts';
+import { buildLinkUrl, placeView, presetFor, resolvePlace, walkSpawn } from './explore/link.ts';
+import { creditText, drawCreditStrip, hexRgba, PHOTO_H, PHOTO_W, photoFileName, photoView, sameView, type StripContext } from './explore/photo.ts';
+import { flySeconds, Tour } from './explore/tour.ts';
 
 interface KtmDebug {
   speed: number; speedKmh: number; driving: VehicleType | null; vehicles: number; trafficCount: number; audio?: AudioState; temples: number; pedCount: number;
@@ -214,17 +221,21 @@ async function main(): Promise<void> {
   const o = tileOrigin(config.tile);
   const centre = new THREE.Vector3(o.x + TILE_SIZE_M / 2, 0, o.z + TILE_SIZE_M / 2);
   const hashView = parseHash(location.hash);
+  // The landmarks, and a link's place: the camera hash wins for the view, `?place=` names where to open without one.
+  const stops = parseLandmarks(heroesJson);
+  const placeAt = resolvePlace(config.place, stops);
   let exploreStart: View | undefined;
   if (!walkStart) {
     const anchorOf = target ? lonLatToLocal(target.lon, target.lat) : undefined;
     const at = hashView ?? (anchorOf ? { ...HOME_VIEW, x: anchorOf.x, z: anchorOf.z, dist: 300 }
       : config.spawn ? { ...HOME_VIEW, x: config.spawn.x, z: config.spawn.z, dist: 300 }
-        : resume.position ? { ...HOME_VIEW, x: resume.position.x, z: resume.position.z, dist: 500 }
-          : config.tileGiven ? { ...HOME_VIEW, x: centre.x, z: centre.z, dist: 900 } : HOME_VIEW);
+        : placeAt ? placeView(placeAt)
+          : resume.position ? { ...HOME_VIEW, x: resume.position.x, z: resume.position.z, dist: 500 }
+            : config.tileGiven ? { ...HOME_VIEW, x: centre.x, z: centre.z, dist: 900 } : HOME_VIEW);
     exploreStart = clampView(at);
   }
   // A hero target overrides tile centre and spawn: start just south of its anchor, facing it. The Explore view's centre is where the hero stands.
-  const spawn = exploreStart ? { x: exploreStart.x, z: exploreStart.z } : target ? heroSpawn(target) : config.spawn ?? resume.position;
+  const spawn = exploreStart ? { x: exploreStart.x, z: exploreStart.z } : target ? heroSpawn(target) : config.spawn ?? (placeAt ? walkSpawn(placeAt) : undefined) ?? resume.position;
   const start = new THREE.Vector3(spawn?.x ?? centre.x, 200, spawn?.z ?? centre.z);
   const player = new Character(scene, physics, start, look.paper);
   const input = new Input(renderer.domElement);
@@ -232,6 +243,10 @@ async function main(): Promise<void> {
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
   const farField = new FarField(scene, config.worldBase, manifest);
+  // The paper sky, the far range (the valley rim and the Himalaya as a smooth surface cut into stepped card layers) and the named peaks: drawn in their own pass, loaded after the first frame and only when a low or high view needs them.
+  const skyBackdrop = new SkySystem(config.worldBase, config.sky);
+  look.post.backdrop = skyBackdrop.backdrop; look.post.overlay = skyBackdrop.tags;
+  follow.groundAt = (x, z) => groundAtView(x, z);
   const groundAtView = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? farField.heightAt(x, z) : h - BASE_ELEVATION_M; };
   const director = new CameraDirector(camera, follow, { groundAt: groundAtView });
   director.aspect = innerWidth / innerHeight;
@@ -269,6 +284,93 @@ async function main(): Promise<void> {
     onPlayDay: () => clock.playDay(),
     onWeather: (m) => weather.setMode(m),
     onClearAir: (on) => weather.setClearAir(on),
+  });
+  // ---- landmarks, the tour, search and Photo mode (explore/, ui/ExploreUi.ts), on the map camera's own fly-to and hash ----
+  const tracker = new VisitTracker(stops, resume.visited ?? []);
+  const tour = new Tour(tourOrder(tourStops(stops)));
+  let places = new PlaceSearch(landmarkEntries(stops));
+  let photoOn = false;
+  let placeLatin = '';
+  let shownVisits = tracker.count;
+  const stopBySlug = new Map(stops.map((s) => [s.slug, s]));
+  /** On a paper landmark's terrace: a built surface under the point, near that landmark's anchor. */
+  const onPlinth = (slug: string, x: number, z: number): boolean => {
+    const s = stopBySlug.get(slug);
+    return s !== undefined && heroes.surfaceAt(x, z) !== undefined && Math.hypot(s.x - x, s.z - z) < 160;
+  };
+  /** Something to do once the camera is the map camera again (a search from Walk, the tour started from Walk). */
+  let pendingExplore: { run: () => void; until: number } | undefined;
+  const whenExplore = (run: () => void): void => {
+    if (director.mode === 'explore' && !director.handingOff && !modeBusy) { run(); return; }
+    pendingExplore = { run, until: performance.now() + 5000 };
+    if (director.mode === 'walk') toExplore();
+  };
+  const goTo = (e: Entry): void => whenExplore(() => {
+    tour.end();
+    const dist = e.kind === 'landmark' ? 220 : e.kind === 'place' ? 520 : 200;
+    const to = { x: e.x, z: e.z, dist, tilt: 46, heading: director.view.heading };
+    director.flyTo(photoOn ? photoView(to) : to, flySeconds(Math.hypot(e.x - director.view.x, e.z - director.view.z)));
+  });
+  const onVisited = (s: Stop): void => {
+    drive.toaster.show({ id: Date.now(), tone: 'plain', text: s.name, detail: `Landmark ${tracker.count} of ${tracker.total}` });
+  };
+  const capturePhoto = (): HTMLCanvasElement => {
+    const pr = renderer.getPixelRatio();
+    // the frame is 1920 x 1080 whatever the window is: the page is drawn again at that size, then the window's size comes back
+    renderer.setPixelRatio(1);
+    look.setSize(PHOTO_W, PHOTO_H); director.aspect = PHOTO_W / PHOTO_H; director.apply(); applyLight(); render();
+    const out = document.createElement('canvas');
+    out.width = PHOTO_W; out.height = PHOTO_H;
+    const ctx = out.getContext('2d')!;
+    ctx.drawImage(renderer.domElement, 0, 0, PHOTO_W, PHOTO_H);
+    drawCreditStrip(ctx as unknown as StripContext, PHOTO_W, PHOTO_H, creditText(placeLatin || 'Kathmandu Valley', clock.time), hexRgba(look.post.o.shadowTint, 0.5));
+    renderer.setPixelRatio(pr); look.setSize(innerWidth, innerHeight); director.aspect = innerWidth / innerHeight; director.apply(); applyLight(); render();
+    return out;
+  };
+  const linkNow = (): string => {
+    const sky = weather.mode === 'live' ? presetFor(weather.state(Date.now())) : weather.mode;
+    return buildLinkUrl(`${location.origin}${location.pathname}`, location.search, { view: director.view, timeOfDay: clock.time, weather: sky }, stops);
+  };
+  const exploreUi = new ExploreUi(document.getElementById('paper-ui')!, document.getElementById('hud')!, stops, {
+    query: (q) => places.query(q),
+    go: goTo,
+    tourStart: (slug) => whenExplore(() => { exploreUi.closeAll(); if (slug) tour.startAt(slug); else tour.start(director.view.x, director.view.z); }),
+    tourEnd: () => tour.end(), tourPrev: () => tour.prev(), tourNext: () => tour.next(), tourPause: () => tour.togglePause(),
+    photo: (on) => {
+      if (on === photoOn) return;
+      if (!on) { photoOn = false; exploreUi.setPhoto(false); return; }
+      whenExplore(() => {
+        photoOn = true; tour.end(); exploreUi.closeAll(); exploreUi.setPhoto(true);
+        // into the lens' range by a move, never a cut
+        const v = photoView(director.view);
+        if (!sameView(v, director.view)) director.flyTo(v, 0.5);
+      });
+    },
+    save: () => {
+      const name = photoFileName(placeLatin || 'Kathmandu', clock.time);
+      capturePhoto().toBlob((blob) => {
+        if (!blob) { exploreUi.say('The photo could not be saved.'); return; }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = name;
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        exploreUi.say(`Saved ${name}`);
+      }, 'image/png');
+    },
+    copyLink: () => {
+      const url = linkNow();
+      history.replaceState(null, '', url.slice(location.origin.length)); // the address bar carries it too
+      director.noteHash(location.hash);
+      const done = () => exploreUi.say('Link copied');
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => exploreUi.say('The link is in the address bar.'));
+      else exploreUi.say('The link is in the address bar.');
+    },
+    releasePointer: () => input.releasePointer(),
+  });
+  exploreUi.setProgress(new Set(tracker.list()), tracker.total);
+  void loadPlaces(config.worldBase).then((r) => {
+    if (r.ok) { places = new PlaceSearch([...landmarkEntries(stops), ...r.entries]); exploreUi.setIndexState('ready'); }
+    else { console.warn(`places.json: ${r.reason}`); exploreUi.setIndexState('missing'); }
   });
   // The minimap and full map show the same mission targets as the in-world markers.
   const missionMarkers: XZ[] = [];
@@ -661,7 +763,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { life, follow, director, farField, cameraUi, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, air, drive };
+  window.__ktm = { life, follow, director, farField, cameraUi, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, skyBackdrop, air, drive, explore: { ui: exploreUi, tour, tracker, stops, capturePhoto, linkNow, get places() { return places; }, get photoOn() { return photoOn; } } };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
@@ -706,7 +808,7 @@ async function main(): Promise<void> {
   const snapshot = (): SaveData => {
     const car: Vehicle | null = driving;
     const p = car ? car.group.position : sailing || flight ? lastFoot : player.position;
-    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}), ...(clock.mode === 'play' ? { playing: true } : {}) };
+    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker.count > 0 ? { visited: tracker.list() } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
   // First load: the controls card rises once and stays until dismissed (Esc, Enter, the button or the first move key); the save remembers it.
@@ -805,7 +907,7 @@ async function main(): Promise<void> {
     const headingNow = car ? car.yaw : rideYaw() ?? 0;
     // The camera: the director places it in Explore and during a hand-off; on foot, driving, sailing or flying the chase camera does.
     const gestures = exploreInput.drain();
-    const menuOpen = mapScreen.isOpen || (missions?.listOpen ?? false);
+    const menuOpen = mapScreen.isOpen || (missions?.listOpen ?? false) || exploreUi.anyOpen;
     const nearVehicle = !car && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
     const placed = director.update(cdt, input, gestures, { eTurns: !car && !rider && !nearVehicle, menuOpen });
     if (!placed) {
@@ -821,6 +923,27 @@ async function main(): Promise<void> {
     // a button pressed in the middle of a hand-off waits for it to land, then goes
     if (queuedMode && !director.flying && !modeBusy) { const q = queuedMode; queuedMode = undefined; if (q === 'walk' && director.mode === 'explore') void toWalk(); else if (q === 'explore' && director.mode === 'walk') toExplore(); }
     const written = director.hashToWrite(performance.now());
+    // the map camera's own actions: what waited for it, the tour, and Photo mode's lens limits
+    if (pendingExplore) {
+      if (director.mode === 'explore' && !director.handingOff && !modeBusy) { const p = pendingExplore; pendingExplore = undefined; p.run(); }
+      else if (performance.now() > pendingExplore.until) pendingExplore = undefined;
+    }
+    if (tour.active && director.mode !== 'explore') tour.end();
+    if (photoOn && director.mode !== 'explore') { photoOn = false; exploreUi.setPhoto(false); }
+    if (tour.active) {
+      // the player took the camera: the tour holds where it is rather than dragging the view back
+      const panKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => input.isDown(k));
+      if (!menuOpen && (gestures.dragStart || gestures.zoom.length > 0 || gestures.turnDeg !== 0 || gestures.tiltDeg !== 0 || gestures.dbl || panKeys)) tour.interrupt();
+      for (const ev of tour.update(frameDt, { flying: director.flying, at: director.view, ready: (s) => streamer.loaded().has(s.tile as TileId) })) {
+        if (ev.type === 'fly') director.flyTo(ev.view, ev.seconds);
+        else if (ev.type === 'arrive' && tracker.mark(ev.stop.slug)) onVisited(ev.stop);
+      }
+    }
+    exploreUi.setTour(tour.stop, tour.position, tour.length, tour.paused);
+    if (photoOn && director.mode === 'explore' && !director.flying) {
+      const pv = photoView(director.view);
+      if (!sameView(pv, director.view)) { director.view = pv; director.apply(); }
+    }
     if (written) history.replaceState(null, '', written);
     // Everything that follows the camera (streaming, sound, tags, maps) follows the ground it looks at while the director places it.
     if (director.drives) focus.copy(exploreTarget());
@@ -927,6 +1050,9 @@ async function main(): Promise<void> {
     const actor = car ? car.group.position : player.position;
     missions?.tick({ dt: steps * STEP, x: actor.x, z: actor.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed && !exploring, timeOfDay: clock.time });
     markers?.update(dt, groundY);
+    // Landmarks visited on foot (or in a vehicle): within 60 m of the anchor, or on its plinth. The map camera visits nothing by panning.
+    if (director.mode === 'walk' && !director.flying) for (const s of tracker.update(actor.x, actor.z, onPlinth)) onVisited(s);
+    if (tracker.count !== shownVisits) { shownVisits = tracker.count; exploreUi.setProgress(new Set(tracker.list()), tracker.total); }
     // Drive activities and the three pickers: G, B, V and the digits are read here; the vehicle's state goes in, the HUD, toasts and paper people come out.
     const pick = input.digitPressed();
     drive.update(frameDt, car ? { dt: steps * STEP, x: car.group.position.x, z: car.group.position.z, speed: Math.abs(car.speedMs), yaw: car.yaw, timeOfDay: clock.time } : null,
@@ -938,6 +1064,7 @@ async function main(): Promise<void> {
     debug.activity = drive.system.view().kind;
     const m = missions?.active;
     const placeNow = placeIndex.resolve(focus.x, focus.z, zone);
+    placeLatin = placeNow.latin;
     hud.setPlace(placeNow);
     hud.setMuted(audio.state.muted);
     // Pause, the mission list and the mission cards follow the game state; a pause menu needs the mouse back.
@@ -952,6 +1079,11 @@ async function main(): Promise<void> {
     PAGE_TIME.value = simTime; // the river's drift runs on the simulated clock
     if (director.drives) lensFocus.copy(exploreTarget());
     else if (held) lensFocus.copy(held.at); else lensFocus.copy(follow.look).setY(follow.look.y + 0.6);
+    const exploring = director.mode === 'explore';
+    skyBackdrop.update({
+      mode: exploring ? 'explore' : 'walk', tilt: director.drives ? director.view.tilt : follow.pitch, groundY: director.drives ? director.ty : follow.look.y,
+      dist: director.drives ? director.dist : 0, camera, viewportW: innerWidth, viewportH: innerHeight, time: simTime,
+    }, look.skyState(camera), weather.look(Date.now()));
     look.render(simTime, lensFocus);
     roadNames.update(camera, lensFocus, innerWidth, innerHeight);
   };

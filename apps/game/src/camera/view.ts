@@ -9,8 +9,10 @@ import { GRID, TILE_SIZE_M } from '@ktm/geo';
 
 const DEG = Math.PI / 180;
 
-/** The lowest tilt (degrees below the horizon) of both modes. Until the paper sky exists no view may show the horizon; lowering this one number is how that opens up. */
-export const MIN_TILT_DEG = 30;
+/** The lowest tilt (degrees below the horizon) of Explore: the paper sky and the range show at the top of a low view (docs/paper-spec.md, SKY and RANGE). */
+export const MIN_TILT_DEG = 3;
+/** The lowest tilt of the Walk chase camera (and of Drive, Sail and Fly): 10 deg keeps rooftops against the sky without the hero going under the horizon. */
+export const WALK_MIN_TILT_DEG = 10;
 export const EXPLORE_MAX_TILT_DEG = 85;
 export const WALK_MAX_TILT_DEG = 60;
 export const EXPLORE_MIN_DIST_M = 30;
@@ -42,14 +44,25 @@ export const WORLD_BOUNDS = {
   minZ: GRID.zMax - GRID.rows * TILE_SIZE_M, maxZ: GRID.zMax,
 };
 
-/** Lowest tilt allowed at a distance: MIN_TILT_DEG, raised so the camera stays MIN_CAMERA_HEIGHT_M above the ground it looks at. */
-export function minTiltAt(dist: number): number {
-  return Math.max(MIN_TILT_DEG, Math.asin(clamp(MIN_CAMERA_HEIGHT_M / Math.max(dist, 1e-6), 0, 1)) / DEG);
+/** Lowest tilt allowed at a distance: the mode's floor, raised so the camera stays MIN_CAMERA_HEIGHT_M above the ground it looks at. */
+export function minTiltAt(dist: number, floor = MIN_TILT_DEG): number {
+  return Math.max(floor, Math.asin(clamp(MIN_CAMERA_HEIGHT_M / Math.max(dist, 1e-6), 0, 1)) / DEG);
 }
 
-export interface Limits { minDist: number; maxDist: number; maxTilt: number }
-export const EXPLORE_LIMITS: Limits = { minDist: EXPLORE_MIN_DIST_M, maxDist: EXPLORE_MAX_DIST_M, maxTilt: EXPLORE_MAX_TILT_DEG };
-export const WALK_LIMITS: Limits = { minDist: WALK_MIN_DIST_M, maxDist: WALK_MAX_DIST_M, maxTilt: WALK_MAX_TILT_DEG };
+export interface Limits { minDist: number; maxDist: number; minTilt: number; maxTilt: number }
+export const EXPLORE_LIMITS: Limits = { minDist: EXPLORE_MIN_DIST_M, maxDist: EXPLORE_MAX_DIST_M, minTilt: MIN_TILT_DEG, maxTilt: EXPLORE_MAX_TILT_DEG };
+export const WALK_LIMITS: Limits = { minDist: WALK_MIN_DIST_M, maxDist: WALK_MAX_DIST_M, minTilt: WALK_MIN_TILT_DEG, maxTilt: WALK_MAX_TILT_DEG };
+
+/**
+ * The Explore lens at a tilt: 40 deg down to 38 deg of tilt, then it opens to 56 deg by 20 deg of tilt, so a low view
+ * has room above the horizon for the rim, the range and the sky (at 40 deg the top edge only reaches the horizon at
+ * 20 deg of tilt). Walk keeps its 28 deg macro lens.
+ */
+export const EXPLORE_FOV_WIDE_DEG = 56;
+export function exploreFovAt(tiltDeg: number): number {
+  const k = clamp((38 - tiltDeg) / 18, 0, 1);
+  return EXPLORE_FOV_DEG + (EXPLORE_FOV_WIDE_DEG - EXPLORE_FOV_DEG) * k * k * (3 - 2 * k);
+}
 
 /** A view inside the limits of a mode: distance, tilt (with the ground clearance), heading in [0, 360) and the world extents. */
 export function clampView(v: View, limits: Limits = EXPLORE_LIMITS): View {
@@ -58,7 +71,7 @@ export function clampView(v: View, limits: Limits = EXPLORE_LIMITS): View {
     x: clamp(v.x, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX),
     z: clamp(v.z, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ),
     dist,
-    tilt: clamp(v.tilt, Math.min(minTiltAt(dist), limits.maxTilt), limits.maxTilt),
+    tilt: clamp(v.tilt, Math.min(minTiltAt(dist, limits.minTilt), limits.maxTilt), limits.maxTilt),
     heading: wrapDeg(v.heading),
   };
 }
@@ -204,4 +217,14 @@ export class FlySpring {
   }
 
   done(t: number): boolean { return t >= this.duration; }
+}
+
+/**
+ * The Walk camera's far plane (m) at a pitch: 600 from above 30 deg down (the page is all that is in view), opening to
+ * 3 km by 12 deg, so a low look along a street shows the city that is loaded rather than a cut at 600 m, with the sky
+ * and the range behind it.
+ */
+export function walkFarAt(pitchDeg: number): number {
+  const k = clamp((30 - pitchDeg) / 18, 0, 1);
+  return 600 + (3000 - 600) * k * k * (3 - 2 * k);
 }
