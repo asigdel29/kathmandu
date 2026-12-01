@@ -132,6 +132,7 @@ kind, twins 3+ widths apart), brand logos, or any signboard lettering that is no
 - Partition (`bun run pipeline partition`): `tiles with features: 1530 / 1530`, `content tiles: 1419` (111 terrain tiles).
 - World base URL: `WORLD_BASE_URL=https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/` (bucket `kathmandu-world`; tiles under `tiles/<id>/<inputsHash>/`, inputs under `data/v1/`, manifest at `manifest.json`).
 - App: Cloudflare Pages project `kathmandu`, https://kathmandu-9av.pages.dev (custom domain later).
+- Far range (`bun run pipeline range`, then `bun run pipeline upload --range`; `upload --manifest` also publishes it when `dist/range` is built): `data/v1/range/range.bin.gz` is the gzip (level 9) of the KRNG file described in `packages/geo/src/range.ts`: two rings of Int16 heights, 157 x 157 samples at 500 m and 131 x 121 at 1.5 km (90 km west, 105 km east, 60 km south, 120 km north), stored as differences. `data/v1/range/peaks.json` is `{version: 1, peaks: [...]}`, the curated OpenStreetMap `natural=peak` nodes (`packages/pipeline/src/range/peaks.ts`) with English and Devanagari names, elevation, and position in world metres. Sources: Terrain: Mapzen/AWS Terrain Tiles (terrarium, zoom 9 and 8, https://registry.opendata.aws/terrain-tiles/); peaks: OpenStreetMap natural=peak nodes from the Geofabrik Nepal extract (`asia/nepal-latest.osm.pbf`), read with osmium. Both objects are fixed keys, not hash-addressed, and are cached for an hour.
 
 ## 11. Verified orientations
 

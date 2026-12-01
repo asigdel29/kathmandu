@@ -240,3 +240,5 @@ body.capture #modebar, body.capture #hud, body.capture #mission, body.capture #m
 .sky-grid .btn { justify-content: center; padding: 11px 8px; }
 .sky-grid .btn[aria-pressed='true'] { background: var(--paper), var(--marigold); box-shadow: var(--cutline), 1px 1px 1px rgb(var(--shadow) / .5); }
 .stack.sky .foot { margin-top: 14px; }
+
+.stack .foot.credit { margin-top: 14px; font-size: 11px; opacity: 0.75; }

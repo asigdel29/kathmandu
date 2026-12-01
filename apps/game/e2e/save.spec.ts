@@ -69,11 +69,13 @@ test('reload resumes the saved position, time and vehicle', async ({ page }) => 
   await page.goto('/?traffic=0&freeze=1&t=18:00');
   await ready(page);
   expect((await state(page)).time).toBeCloseTo(18, 3);
-  const resetAt = Date.now();
-  await page.goto('/?traffic=0&freeze=1&reset=1');
-  await ready(page);
-  // reset=1 clears the entry; on a slow runner the 5 s autosave may already have written a fresh one, which is not the old state
-  const afterReset = await readSave(page);
-  if (afterReset !== null) expect((JSON.parse(afterReset) as Save).savedAt, 'an entry written after the reset, not the old one').toBeGreaterThanOrEqual(resetAt);
+  // reset=1 ignores and clears the entry. The 5 s autosave may already have written a fresh one by the time a slow
+  // runner has finished loading, so the check is that the planted entry is gone and was not restored, not that none exists.
+  const planted: Save = { ...first!, x: first!.x + 400, timeOfDay: 3, vehicle: null };
+  await openWithSave(page, planted, '/?traffic=0&freeze=1&reset=1');
+  const fresh = await state(page);
+  expect(Math.hypot(fresh.x - planted.x, fresh.z - planted.z), 'distance from the planted spot (m)').toBeGreaterThan(100);
+  const left = await readSave(page);
+  if (left !== null) expect((JSON.parse(left) as Save).x).not.toBeCloseTo(planted.x, 1);
   expect(errors, 'page errors').toEqual([]);
 });

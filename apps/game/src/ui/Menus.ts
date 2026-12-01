@@ -26,6 +26,9 @@ export interface MenuState {
   mission: HudView | undefined;
 }
 
+/** The far range heights come from open data; its terms ask for this line (docs/credits.md). */
+export const TERRAIN_CREDIT = 'Terrain: Mapzen/AWS Terrain Tiles. Map data: OpenStreetMap contributors.';
+
 /**
  * The paper cards: the pause menu and the controls card, plus the mission cards once missions have loaded
  * (`attachMissions`). All of them are `Card`s, so each opens by the motion its trigger earns (motion.ts): keys are
@@ -57,7 +60,7 @@ export class PaperMenus {
     const resume = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Resume' }), cap('P'));
     const controlsBtn = h('button', { class: 'btn', type: 'button' }, h('span', { text: 'Controls' }));
     const pauseHinge = h('div', { class: 'stack pause' }, sheet('back2'), sheet('back1'),
-      h('div', { class: 'sheet front' }, heading('विराम', 'Paused'), this.pauseLine, h('div', { class: 'menu' }, resume, controlsBtn, this.soundBtn)));
+      h('div', { class: 'sheet front' }, heading('विराम', 'Paused'), this.pauseLine, h('div', { class: 'menu' }, resume, controlsBtn, this.soundBtn), h('div', { class: 'foot credit' }, h('span', { text: TERRAIN_CREDIT }))));
     this.pause = new Card(h('div', { class: 'center', role: 'dialog', 'aria-label': 'Paused' }, pauseHinge), pauseHinge, 'top');
     pressable(resume, () => { this.pointerNext = 'pointer'; handlers.onTogglePause(); });
     pressable(controlsBtn, () => this.openControls('pointer', true));
