@@ -1,0 +1,595 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a413733818": {
+      "levels": 2
+    },
+    "a413779408": {
+      "levels": 2
+    },
+    "a413779426": {
+      "levels": 2
+    },
+    "a414558380": {
+      "levels": 2
+    },
+    "a414558446": {
+      "levels": 2
+    },
+    "a414558476": {
+      "levels": 2
+    },
+    "a414582638": {
+      "levels": 1
+    },
+    "a414680006": {
+      "levels": 3,
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Trust Care Montessori Elementary"
+    },
+    "a414958802": {
+      "levels": 1
+    },
+    "a414958810": {
+      "levels": 2
+    },
+    "a414959504": {
+      "levels": 2
+    },
+    "a414959538": {
+      "remove": true
+    },
+    "a414960074": {
+      "levels": 2
+    },
+    "a415374814": {
+      "levels": 2
+    },
+    "a415374834": {
+      "levels": 2
+    },
+    "a415374838": {
+      "levels": 2
+    },
+    "a415374868": {
+      "levels": 2
+    },
+    "a415379386": {
+      "levels": 2
+    },
+    "a415379414": {
+      "levels": 2
+    },
+    "a415379430": {
+      "levels": 2
+    },
+    "a416339244": {
+      "levels": 2
+    },
+    "a683809626": {
+      "levels": 1
+    },
+    "a683809634": {
+      "levels": 1
+    },
+    "a684670658": {
+      "levels": 2
+    },
+    "a686468858": {
+      "levels": 2
+    },
+    "a686468860": {
+      "levels": 2
+    },
+    "a686468866": {
+      "levels": 2
+    },
+    "a686468876": {
+      "levels": 1
+    },
+    "a686468880": {
+      "levels": 2
+    },
+    "a686468890": {
+      "levels": 2
+    },
+    "a686468908": {
+      "levels": 1
+    },
+    "a686468914": {
+      "levels": 2
+    },
+    "a686468924": {
+      "levels": 2
+    },
+    "a686487312": {
+      "levels": 2
+    },
+    "a686487314": {
+      "levels": 2
+    },
+    "a686487386": {
+      "levels": 2
+    },
+    "a686487400": {
+      "levels": 1
+    },
+    "a686512678": {
+      "levels": 2
+    },
+    "a686524404": {
+      "levels": 2
+    },
+    "a686524414": {
+      "levels": 2
+    },
+    "a686524418": {
+      "levels": 2
+    },
+    "a686524420": {
+      "levels": 2
+    },
+    "a686524422": {
+      "levels": 1
+    },
+    "a686524434": {
+      "levels": 2
+    },
+    "a686524440": {
+      "levels": 1
+    },
+    "a686524442": {
+      "levels": 2
+    },
+    "a686524448": {
+      "remove": true
+    },
+    "a686524450": {
+      "levels": 1
+    },
+    "a686524464": {
+      "remove": true
+    },
+    "a686524478": {
+      "levels": 2
+    },
+    "a686524492": {
+      "levels": 2
+    },
+    "a686524500": {
+      "remove": true
+    },
+    "a686541854": {
+      "levels": 2
+    },
+    "a686541882": {
+      "levels": 2
+    },
+    "a686541888": {
+      "levels": 2
+    },
+    "a686541898": {
+      "levels": 2
+    },
+    "a686541908": {
+      "levels": 1
+    },
+    "a686541916": {
+      "levels": 1
+    },
+    "a686541936": {
+      "levels": 1
+    },
+    "a686541940": {
+      "levels": 2
+    },
+    "a686541946": {
+      "levels": 2
+    },
+    "a686541960": {
+      "levels": 1
+    },
+    "a686541992": {
+      "levels": 2
+    },
+    "a686541994": {
+      "levels": 2
+    },
+    "a686541996": {
+      "levels": 2
+    },
+    "a686542002": {
+      "levels": 1
+    },
+    "a686565476": {
+      "levels": 2
+    },
+    "a686565492": {
+      "levels": 1
+    },
+    "a686580672": {
+      "levels": 2
+    },
+    "a686613550": {
+      "levels": 2
+    },
+    "a686629174": {
+      "remove": true
+    },
+    "a686648784": {
+      "levels": 1
+    },
+    "a686648792": {
+      "levels": 2
+    },
+    "a686648854": {
+      "levels": 1
+    },
+    "a686648858": {
+      "levels": 2
+    },
+    "a686648870": {
+      "levels": 1
+    },
+    "a686648878": {
+      "levels": 2
+    },
+    "a686648902": {
+      "levels": 1
+    },
+    "a686656472": {
+      "levels": 2
+    },
+    "a687010548": {
+      "levels": 2
+    },
+    "a905180248": {
+      "levels": 2
+    },
+    "a905181954": {
+      "levels": 2
+    },
+    "a905181958": {
+      "levels": 2
+    },
+    "a1297399870": {
+      "levels": 1
+    },
+    "a1297399896": {
+      "levels": 2
+    },
+    "a1297399902": {
+      "levels": 2
+    },
+    "a1297399916": {
+      "levels": 1
+    },
+    "a1297399918": {
+      "levels": 2
+    },
+    "a1297399920": {
+      "levels": 2
+    },
+    "a1297399934": {
+      "levels": 2
+    },
+    "a1297399942": {
+      "levels": 1
+    },
+    "a1297399946": {
+      "levels": 2
+    },
+    "a1297399948": {
+      "levels": 1
+    },
+    "a1297399950": {
+      "levels": 2
+    },
+    "a1297399954": {
+      "levels": 2
+    },
+    "a1297399956": {
+      "levels": 2
+    },
+    "a1297403260": {
+      "levels": 2
+    },
+    "a1297403268": {
+      "levels": 2
+    },
+    "a1297403274": {
+      "levels": 1
+    },
+    "a1297958968": {
+      "levels": 2
+    },
+    "a1297958970": {
+      "levels": 2
+    },
+    "a1297958972": {
+      "levels": 2
+    },
+    "a1297958976": {
+      "levels": 2
+    },
+    "a1297958984": {
+      "levels": 2
+    },
+    "a1297958988": {
+      "levels": 2
+    },
+    "a1297985016": {
+      "levels": 1
+    },
+    "a1297985038": {
+      "levels": 2
+    },
+    "a1297985076": {
+      "levels": 2
+    },
+    "a1298049832": {
+      "levels": 2
+    },
+    "a1298049834": {
+      "levels": 2
+    },
+    "a1298049836": {
+      "levels": 2
+    },
+    "a1298049838": {
+      "levels": 1
+    },
+    "a1298049846": {
+      "levels": 1
+    },
+    "a1298049848": {
+      "levels": 1
+    },
+    "a1298049856": {
+      "levels": 2
+    },
+    "a1298049864": {
+      "levels": 2
+    },
+    "a1298049886": {
+      "levels": 2
+    },
+    "a1298049896": {
+      "levels": 2
+    },
+    "a1298049904": {
+      "levels": 2
+    },
+    "a1298049928": {
+      "levels": 2
+    },
+    "a1298185384": {
+      "levels": 2
+    },
+    "a1298185414": {
+      "levels": 2
+    },
+    "a1298185426": {
+      "levels": 2
+    },
+    "a1298185428": {
+      "levels": 2
+    },
+    "a1298185430": {
+      "levels": 1
+    },
+    "a1298185456": {
+      "levels": 2
+    },
+    "a1298185460": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a1298216788": {
+      "remove": true
+    },
+    "a1298224150": {
+      "levels": 2
+    },
+    "a1298760220": {
+      "levels": 2
+    },
+    "a1299616414": {
+      "levels": 2
+    },
+    "a1299616424": {
+      "levels": 2
+    },
+    "a1299616426": {
+      "remove": true
+    },
+    "a1299616428": {
+      "levels": 2
+    },
+    "a1299616438": {
+      "levels": 1
+    },
+    "a1420002724": {
+      "levels": 2
+    },
+    "a2345801046": {
+      "remove": true
+    },
+    "a2345801060": {
+      "remove": true
+    },
+    "a2345801062": {
+      "remove": true
+    },
+    "a2345801074": {
+      "levels": 2
+    },
+    "a2345801076": {
+      "remove": true
+    },
+    "a2345801096": {
+      "levels": 2
+    },
+    "a2345801114": {
+      "levels": 2
+    },
+    "a2345801124": {
+      "levels": 2
+    },
+    "a2345801128": {
+      "levels": 1
+    },
+    "a2345801130": {
+      "levels": 1
+    },
+    "a2345801136": {
+      "levels": 1
+    },
+    "a2345801140": {
+      "levels": 2
+    },
+    "a2345801150": {
+      "remove": true
+    },
+    "a2345801160": {
+      "levels": 2
+    },
+    "a2345801162": {
+      "levels": 1
+    },
+    "a2345801166": {
+      "levels": 1
+    },
+    "a2345801174": {
+      "levels": 2
+    },
+    "a2345801176": {
+      "levels": 2
+    },
+    "a2345801178": {
+      "levels": 1
+    },
+    "a2345801188": {
+      "levels": 2
+    },
+    "a2345801190": {
+      "remove": true
+    },
+    "a2345801206": {
+      "levels": 2
+    },
+    "a2345801214": {
+      "levels": 2
+    },
+    "a2345801216": {
+      "levels": 2
+    },
+    "a2345801218": {
+      "levels": 2
+    },
+    "a2345801220": {
+      "levels": 1
+    },
+    "a2345801222": {
+      "levels": 2
+    },
+    "a2345801226": {
+      "levels": 2
+    },
+    "a2345801228": {
+      "levels": 2
+    },
+    "a2345801244": {
+      "levels": 2
+    },
+    "a2345801248": {
+      "levels": 2
+    },
+    "a2345801256": {
+      "levels": 2
+    },
+    "a2345801258": {
+      "levels": 2
+    },
+    "a2345801260": {
+      "levels": 1
+    },
+    "a2345801262": {
+      "levels": 1
+    },
+    "a2345801268": {
+      "levels": 2
+    },
+    "a2345801270": {
+      "levels": 1
+    },
+    "a2345801272": {
+      "levels": 1
+    },
+    "a2345801274": {
+      "levels": 2
+    },
+    "a2345801276": {
+      "levels": 2
+    },
+    "a2345801280": {
+      "levels": 2
+    },
+    "a2345801308": {
+      "levels": 1
+    },
+    "a2345801316": {
+      "levels": 1
+    },
+    "a2345801322": {
+      "levels": 2
+    },
+    "a2345801326": {
+      "levels": 2
+    },
+    "a2345801330": {
+      "levels": 2
+    },
+    "a2345801336": {
+      "levels": 1
+    },
+    "a2345801340": {
+      "levels": 2
+    },
+    "a2345801342": {
+      "levels": 2
+    },
+    "a2381508774": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a2381508776": {
+      "levels": 1,
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a2841750784": {
+      "levels": 2
+    },
+    "a2841750798": {
+      "levels": 2
+    },
+    "a2952473082": {
+      "levels": 2,
+      "style": "temple_brick",
+      "roof": "flat"
+    },
+    "a2952473084": {
+      "levels": 3,
+      "style": "temple_brick",
+      "roof": "flat",
+      "name": "Triten Norbutse Bonpo Monastery"
+    }
+  },
+  "roads": {},
+  "notes": "Hillside housing on the western edge of Kathmandu below the forested slope of Raniban, around Buddha Chowk and the Triten Norbutse Bonpo Monastery. Thirteen small footprints that sit across road surfaces are removed; footprints under 22 m2 and under 40 m2 with no storey count are set to one and two storeys; the monastery buildings, the Montessori school and the three polytunnels are styled."
+}
