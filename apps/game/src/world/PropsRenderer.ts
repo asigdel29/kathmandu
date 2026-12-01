@@ -143,7 +143,7 @@ export class PropsRenderer {
   addTile(tile: LoadedTile): void {
     if (!tile.props || this.slots.has(tile.id)) return;
     this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props as Prop[]));
-    this.refresh(true, true);
+    this.refresh(true, true, this.budgetMs);
     this.hooks?.add(tile);
   }
 
@@ -161,13 +161,17 @@ export class PropsRenderer {
     const insts: Inst[] = [];
     const cells = new Map<string, Cell>();
     const lamps: Lamp[] = [];
+    const renderer = this;
     all.forEach((prop, n) => {
-      const v = this.variant(prop.type, variants[n]!);
-      if (!v) return;
+      if (!kindOf(prop.type)) return;
+      const vi = variants[n]!;
+      // The variant (its paper is baked on first use) is built when the prop's cell first comes within reach, not when the tile arrives: a tile seen from afar costs no baking.
+      let baked: Variant | undefined;
+      const v = { get variant(): Variant { return (baked ??= renderer.variant(prop.type, vi)!); } };
       // half of the parked bikes nose the other way: turned about the vertical axis by 180 deg, the card shows its mirrored back
       const rotY = prop.type === 'parked_bike' && hash2(prop.x, prop.z, 9) > 0.5 ? prop.rotY + Math.PI : prop.rotY;
       const place = placeMatrix({ ...prop, rotY }, o, new THREE.Matrix4());
-      const inst: Inst = { variant: v, idx: -1, place, cur: place.clone(), yaw: rotY, at: new THREE.Vector3(o.x + prop.x, prop.y, o.z + prop.z), phase: hash2(prop.x, prop.z, 3), blob: -1 };
+      const inst: Inst = { get variant() { return v.variant; }, idx: -1, place, cur: place.clone(), yaw: rotY, at: new THREE.Vector3(o.x + prop.x, prop.y, o.z + prop.z), phase: hash2(prop.x, prop.z, 3), blob: -1 };
       insts.push(inst);
       const cx = Math.floor(inst.at.x / CELL_M), cz = Math.floor(inst.at.z / CELL_M), key = `${cx}:${cz}`;
       let cell = cells.get(key);
@@ -189,19 +193,35 @@ export class PropsRenderer {
    * drawn: a city of props costs what the street around the hero costs. With `rise`, the props that come into reach
    * near the focus rise on their hinges (nearest first); the ones at the edge are simply up.
    */
-  private refresh(force: boolean, rise: boolean): void {
+  private refresh(force: boolean, rise: boolean, budgetMs = Infinity): void {
     if (!Number.isFinite(this.focus.x)) return;
-    if (!force && Math.hypot(this.focus.x - this.refreshed.x, this.focus.z - this.refreshed.z) < REFRESH_MOVE_M) return;
+    if (!force && !this.pending && Math.hypot(this.focus.x - this.refreshed.x, this.focus.z - this.refreshed.z) < REFRESH_MOVE_M) return;
     this.refreshed.copy(this.focus);
+    this.pending = false;
     const half = CELL_M * 0.71;
+    const t0 = performance.now();
+    const want: { d: number; cell: Cell }[] = [];
     for (const slot of this.allSlots()) {
       for (const cell of slot.cells.values()) {
         const d = Math.hypot(cell.x - this.focus.x, cell.z - this.focus.z) - half;
-        if (!cell.active && d < ACTIVE_RADIUS_M) this.activate(cell, rise);
+        if (!cell.active && d < ACTIVE_RADIUS_M) want.push({ d, cell });
         else if (cell.active && d > ACTIVE_RADIUS_M + ACTIVE_HYSTERESIS_M) this.deactivate(cell);
       }
     }
+    // Nearest first. A cell brings its props' paper with it (baked on first use), so with a budget the cells that do not fit
+    // wait for a later frame: the street around the focus stands first and the rest follows without a long frame.
+    if (Number.isFinite(budgetMs)) want.sort((a, b) => a.d - b.d);
+    const asRise = rise || this.pendingRise;
+    for (const { cell } of want) {
+      if (performance.now() - t0 > budgetMs) { this.pending = true; this.pendingRise = asRise; continue; }
+      this.activate(cell, asRise);
+    }
+    if (!this.pending) this.pendingRise = false;
   }
+  private pending = false;
+  private pendingRise = false;
+  /** Milliseconds a refresh may spend baking the paper of newly reached props before it leaves the rest to the next frame (Infinity: all at once, for tests and captures). */
+  budgetMs = Infinity;
 
   private activate(cell: Cell, rise: boolean): void {
     cell.active = true;
@@ -335,11 +355,11 @@ export class PropsRenderer {
   }
 
   /** Everything flat, then rising again from the nearest: the capture hook's restart(). */
-  restart(focus: THREE.Vector3): void {
+  restart(focus: THREE.Vector3, budgetMs = Infinity): void {
     this.focus.copy(focus);
     this.time = 0; PROP_TIME.value = 0;
     for (const s of this.allSlots()) for (const cell of s.cells.values()) if (cell.active) this.deactivate(cell);
-    this.refresh(true, true);
+    this.refresh(true, true, budgetMs);
   }
 
   /** Pose a rising prop at progress p: the foot hinge turned by (1 - p) of its fold, then each card at its sampled pose. */
@@ -360,7 +380,7 @@ export class PropsRenderer {
   update(dt: number, focus: THREE.Vector3): void {
     this.time += dt; PROP_TIME.value = this.time;
     this.focus.copy(focus);
-    this.refresh(false, false);
+    this.refresh(false, false, this.budgetMs);
     this.turnAll();
     this.shadeAll();
     for (const v of this.variants.values()) {
