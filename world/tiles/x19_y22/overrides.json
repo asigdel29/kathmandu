@@ -1,0 +1,21 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a687180634": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Temple" },
+    "a418605822": { "style": "rcc_plaster_white", "levels": 2, "roof": "flat", "name": "sekuwa corner" },
+    "a407142756": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a439254632": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a439254648": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a418622102": { "style": "institutional", "levels": 2, "roof": "pitched" },
+    "a439272596": { "style": "institutional", "levels": 1, "roof": "pitched" },
+    "a433409456": { "style": "institutional", "levels": 1, "roof": "pitched" },
+    "a433409458": { "style": "institutional", "levels": 1, "roof": "pitched" },
+    "a433409460": { "style": "institutional", "levels": 1, "roof": "pitched" },
+    "a433409462": { "style": "institutional", "levels": 1, "roof": "pitched" },
+    "a418621972": { "remove": true },
+    "a1292468976": { "remove": true }
+  },
+  "roads": {},
+  "notes": "Zone stays suburb with the three-storey default. Two footprints drawn across Pratham Marg are removed; school blocks keep their mapped storeys, and the gabled ones get pitched roofs."
+}
