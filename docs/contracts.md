@@ -106,7 +106,7 @@ kind, twins 3+ widths apart), brand logos, or any signboard lettering that is no
 | Metric | Budget |
 |---|---|
 | Frame time | ≤ 16.6 ms on M-series Mac at 1440p; ≤ 33 ms on a 2020 Intel laptop at 1080p |
-| Loaded tiles | 3×3 full (buildings+roads+props+physics), 7×7 terrain+buildings, 11×11 terrain only |
+| Loaded tiles | 3×3 full (buildings+roads+props+walk walls), 7×7 terrain+buildings, 11×11 terrain only |
 | Per-tile download | ≤ 3 MB buildings (gzip; meshopt compression comes later), ≤ 1 MB roads |
 | Buildings per tile | ≤ 8,000 footprints (`validate` fails above it). Added with the footprint merge (section 10): the densest tile, x14_y17, holds about 6,500 footprints against about 1,000 from OpenStreetMap alone; 8,000 leaves about 20 % headroom, and the `buildings.glb` byte limit rose from 8 MB to 12 MB with it (section 5) |
 | Draw calls | ≤ 400 per frame (one mesh per tile per layer; props instanced; the printed words add one per board colour, stop and tag pool, about 20) |
@@ -137,6 +137,8 @@ kind, twins 3+ widths apart), brand logos, or any signboard lettering that is no
 ## 11. Verified orientations
 
 - **Rapier heightfield** (`apps/game/src/physics/Physics.ts`): Rapier's heightfield matrix is column-major with rows along local Z and columns along local X, so `heights[c * 65 + r] = height[r * 65 + c]` (r = `height.f32` row, north→south / local z increasing; c = column, west→east), scale `(800, 1, 800)`, collider translated to the tile centre. Verified 2026-11-26 in the browser on `x12_y18` (Swayambhu hill): downward ray casts match `height.f32` to 0.000 m at six asymmetric points (the swapped layout would be off by up to 33.1 m), and the character walked 173 m uphill toward the summit (north-west), climbing 75.7 m with its centre 0.87–1.05 m above the sampled ground (capsule half-height 0.9 m): it neither floats nor sinks.
+
+- **Walking** (`apps/game/src/physics/walker.ts`, `walls.ts`): the hero on foot is a circle of radius 0.35 m on the terrain heightfield, stopped by the building outlines as 2D wall segments with a height span (a triangle of a building mesh with a near-horizontal normal, \|n.y\| < 0.3, is a wall), bucketed in a 6 m grid per tile and per hero. Streets of the nav graph cut the walls they cross; a hero set down inside a building walks out of it. No physics engine is involved; Rapier is loaded on demand for vehicles only (`PhysicsHost`, see `docs/vehicles.md`).
 
 ## 12. Missions
 

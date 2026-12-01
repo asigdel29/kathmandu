@@ -1,7 +1,7 @@
-import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { VehicleTuning, VehicleType } from '@ktm/schema';
-import type { Physics } from '../physics/Physics.ts';
+import type { PhysicsHost } from '../physics/PhysicsHost.ts';
+import type { GroundBox } from '../physics/walls.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import type { PuppetKind } from '../paper/puppet.ts';
 import { seatOffset } from '../vehicles/seats.ts';
@@ -469,14 +469,17 @@ interface CarView { rig: VehicleRig; roll: number; wheel: WheelState }
 export class Traffic {
   readonly sim: TrafficSim;
   private views = new Map<number, CarView>();
-  private colliders = new Map<number, { body: RAPIER.RigidBody; collider: RAPIER.Collider }>();
   private headings = new Map<number, number>();
   private colliderRadius: number;
   private groundY?: (x: number, z: number) => number | undefined;
   private paper?: PaperTextures;
   private up = new THREE.Vector3(0, 1, 0);
 
-  constructor(private scene: THREE.Scene, private physics: Physics, graph: NavGraph, private tunings: Record<VehicleType, VehicleTuning>, opts: TrafficViewOptions = {}) {
+  /**
+   * `physics`: the on-call rigid-body world. Traffic moves along its edges without it; only once it is up (a vehicle is being
+   * driven) do the cars near the player also get kinematic boxes in it, so the player's vehicle can hit them.
+   */
+  constructor(private scene: THREE.Scene, private physics: PhysicsHost, graph: NavGraph, private tunings: Record<VehicleType, VehicleTuning>, opts: TrafficViewOptions = {}) {
     const { colliderRadius = COLLIDER_RADIUS_M, groundY, paper, ...simOpts } = opts;
     this.colliderRadius = colliderRadius;
     this.groundY = groundY;
@@ -559,36 +562,35 @@ export class Traffic {
   }
 
   /** Number of vehicles that currently have a collider (debug). */
-  get colliderCount(): number { return this.colliders.size; }
+  get colliderCount(): number { return this.physics.boxes?.size ?? 0; }
+
+  /** The cars within `r` metres of (x, z), as the ground boxes a walker is stopped by (their drawn pose). */
+  boxesNear(x: number, z: number, r: number): GroundBox[] {
+    const out: GroundBox[] = [];
+    for (const a of this.sim.cars) {
+      const reach = r + a.length / 2;
+      if (Math.abs(a.x - x) > reach || Math.abs(a.z - z) > reach) continue;
+      const t = this.tunings[a.type];
+      const view = this.views.get(a.id);
+      out.push({ x: a.x, z: a.z, yaw: this.headings.get(a.id) ?? a.yaw, halfWidth: t.width / 2, halfLength: t.length / 2, top: (view ? view.rig.root.position.y : a.y) + t.height + 0.2 });
+    }
+    return out;
+  }
 
   private syncCollider(a: TrafficCar, cy: number, yaw: number, player: XZ): void {
+    const boxes = this.physics.boxes;
+    if (!boxes) return; // the world is not loaded: nothing is driven, nothing to hit
     const d = Math.hypot(a.x - player.x, a.z - player.z);
-    let c = this.colliders.get(a.id);
-    if (!c && d > this.colliderRadius) return;
-    if (c && d > this.colliderRadius + COLLIDER_HYSTERESIS_M) { this.dropCollider(a.id); return; }
-    const rot = { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
-    if (!c) {
-      const t = this.tunings[a.type];
-      const w = this.physics.world;
-      const body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(a.x, cy, a.z).setRotation(rot));
-      const collider = w.createCollider(RAPIER.ColliderDesc.cuboid(t.width / 2, t.height / 2, t.length / 2), body);
-      c = { body, collider };
-      this.colliders.set(a.id, c);
-      return;
-    }
-    c.body.setNextKinematicTranslation({ x: a.x, y: cy, z: a.z });
-    c.body.setNextKinematicRotation(rot);
+    const has = boxes.has(a.id);
+    if (!has && d > this.colliderRadius) return;
+    if (has && d > this.colliderRadius + COLLIDER_HYSTERESIS_M) { boxes.drop(a.id); return; }
+    const t = this.tunings[a.type];
+    boxes.put(a.id, a.x, cy, a.z, yaw, t.width / 2, t.height / 2, t.length / 2);
   }
 
-  private dropCollider(id: number): void {
-    const c = this.colliders.get(id);
-    if (!c) return;
-    this.physics.world.removeRigidBody(c.body); // removes the attached collider too
-    this.colliders.delete(id);
-  }
+  private dropCollider(id: number): void { this.physics.boxes?.drop(id); }
 
   dispose(): void {
-    for (const id of [...this.colliders.keys()]) this.dropCollider(id);
-    for (const id of [...this.views.keys()]) this.dropView(id);
+    for (const id of new Set([...this.sim.cars.map((c) => c.id), ...this.views.keys()])) { this.dropCollider(id); this.dropView(id); }
   }
 }

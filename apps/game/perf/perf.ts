@@ -474,6 +474,92 @@ async function frames(url: string, dir: string): Promise<void> {
   } finally { await browser.close(); }
 }
 
+// ---- Walk to Drive ---------------------------------------------------------------------------------------------------
+/** A page that stands the hero in Basantapur on foot, with parked vehicles near: no card, no capture hook. */
+const DRIVE_PAGE = '/?tile=x14_y17&x=-6169&z=-463&t=12:00&weather=clear&date=2026-02-01&tihar=0';
+
+interface DriveRun { kind: 'warm' | 'cold'; switchMs: number; longestTaskMs: number; longTasks: number; physicsReadyBefore: boolean; walkedFromM: number; drivenM: number }
+type DriveHandle = { vehicles: { position: { x: number; y: number; z: number }; yaw: number; type: string }[]; player: { position: { x: number; y: number; z: number }; teleport(x: number, y: number, z: number): void; heading: number }; follow: { yaw: number; snap(): void }; physics?: { isReady?: boolean; started?: boolean } };
+
+/**
+ * Press E beside a parked vehicle and time how long until the hero is driving it (and the longest main-thread task inside that window).
+ * `warm`: the hero walks up to it from 14 m, so the physics has been loading since he came within 10 m; `cold`: he is set down beside
+ * it and presses E at once. Both start from a fresh page.
+ */
+async function driveRun(url: string, kind: 'warm' | 'cold', profile: Profile): Promise<DriveRun> {
+  const p = PROFILES[profile];
+  const browser = await launch(flag('headless'));
+  try {
+    const ci = flag('ci');
+    const [w, h, dpr] = ci ? (profile === 'desktop' ? [960, 540, 1] : [p.w, p.h, 1]) : [p.w, p.h, p.dpr];
+    const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
+    await context.addInitScript(RECORDER);
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    if (p.cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: p.cpu });
+    if (p.net) { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 170, downloadThroughput: (9 * 1024 * 1024) / 8, uploadThroughput: (1.5 * 1024 * 1024) / 8 }); }
+    await page.goto(`${url}${DRIVE_PAGE}`, { waitUntil: 'commit' });
+    await page.waitForFunction(() => (window as unknown as { __perf?: { ready: number | null } }).__perf?.ready != null, null, { timeout: Number(opt('timeout') ?? 300) * 1000, polling: 100 });
+    await page.keyboard.press('Escape'); // the controls card
+    await sleep(Number(opt('settle') ?? 8)); // the first street fills in
+    // The hero is set down `m` metres behind the vehicle nearest him, on the line it is parked along (the street), facing it.
+    const setDown = (m: number) => page.evaluate((from) => {
+      const k = (window as unknown as { __ktm: DriveHandle }).__ktm;
+      const here = k.player.position;
+      const v = [...k.vehicles].sort((a, b) => Math.hypot(a.position.x - here.x, a.position.z - here.z) - Math.hypot(b.position.x - here.x, b.position.z - here.z))[0]!;
+      const yaw = v.yaw;
+      k.player.teleport(v.position.x - Math.sin(yaw) * from, v.position.y + 0.6, v.position.z - Math.cos(yaw) * from);
+      k.player.heading = yaw; k.follow.yaw = yaw + Math.PI; k.follow.snap(); // W walks the way the camera looks
+    }, m);
+    // Wait until the main thread has been free of long tasks for a while: the tiles around the new place are in, so the switch is not measured against them.
+    const quiet = async (forMs: number) => {
+      const end = Date.now() + 60_000;
+      while (Date.now() < end) {
+        const since = await page.evaluate(() => { const l = (window as unknown as { __perf: Dump }).__perf.long; const last = l[l.length - 1]; return last ? performance.now() - (last.start + last.duration) : 1e9; });
+        if (since > forMs) return;
+        await sleep(0.2);
+      }
+    };
+    const walkedFromM = kind === 'warm' ? 14 : 1.5;
+    await setDown(40); // outside the 10 m in which the physics starts to load
+    await quiet(4000);
+    await setDown(walkedFromM);
+    const near = () => page.evaluate(() => {
+      const k = (window as unknown as { __ktm: DriveHandle }).__ktm;
+      const here = k.player.position;
+      return Math.min(...k.vehicles.map((v) => Math.hypot(v.position.x - here.x, v.position.z - here.z)));
+    });
+    if (kind === 'warm') {
+      await page.keyboard.down('w');
+      const until = Date.now() + 20_000;
+      while ((await near()) > 2.4 && Date.now() < until) await sleep(0.05);
+      await page.keyboard.up('w');
+    }
+    const readyBefore = await page.evaluate(() => { const ph = (window as unknown as { __ktm: DriveHandle }).__ktm.physics; return ph?.isReady ?? true; });
+    const t0 = await page.evaluate(() => performance.now());
+    await page.keyboard.press('e');
+    const ms = await page.evaluate(async (start) => {
+      const dbg = () => (window as unknown as { __ktmDebug: { driving: unknown } }).__ktmDebug.driving;
+      while (!dbg() && performance.now() - start < 20_000) await new Promise((r) => setTimeout(r, 1));
+      return dbg() ? performance.now() - start : -1;
+    }, t0);
+    // the vehicle must also drive: W held for 1.5 s moves it
+    const at = () => page.evaluate(() => { const v = (window as unknown as { __ktm: DriveHandle }).__ktm.vehicles.find((q) => (q as { occupied?: boolean }).occupied); return v ? [v.position.x, v.position.z] : [0, 0]; });
+    const from = await at();
+    await page.keyboard.down("w"); await sleep(1.5); await page.keyboard.up("w");
+    const to = await at();
+    const drivenM = Math.hypot(to[0]! - from[0]!, to[1]! - from[1]!);
+    await sleep(0.3);
+    const d = await dump(page);
+    const inWindow = d.long.filter((l) => l.start + l.duration >= t0 && l.start <= t0 + Math.max(ms, 0) + 300);
+    if (flag('verbose')) {
+      const stages = await page.evaluate(() => performance.getEntriesByType('measure').filter((m) => m.name.startsWith('ktm:physics')).map((m) => `${m.name.slice(4)} @${(m.startTime).toFixed(0)} +${m.duration.toFixed(0)}`).join(', '));
+      console.log(`${kind}: E at ${t0.toFixed(0)}; long tasks in the window: ${inWindow.map((l) => `${(l.start - t0).toFixed(0)}+${l.duration.toFixed(0)}`).join(', ') || 'none'}; ${stages || 'no physics stages'}`);
+    }
+    return { kind, switchMs: ms, longestTaskMs: Math.max(0, ...inWindow.map((l) => l.duration)), longTasks: inWindow.length, physicsReadyBefore: readyBefore, walkedFromM, drivenM };
+  } finally { await browser.close(); }
+}
+
 // ---- main ------------------------------------------------------------------------------------------------------------
 if (!flag('no-build')) build();
 const dist = join(root, 'apps/game/dist');
@@ -485,7 +571,18 @@ try {
   const shotOut = opt('shot');
   if (opt('frames')) await frames(server.url, opt('frames')!);
   else if (shotOut) await shot(server.url, shotOut);
-  else if (opt('route') !== 'legacy') {
+  else if (opt('route') === 'drive') {
+    const profile = (opt('profile') ?? 'desktop') as Profile;
+    const runs = Number(opt('runs') ?? 1);
+    const rows: DriveRun[] = [];
+    for (const kind of ['warm', 'cold'] as const) for (let i = 0; i < runs; i++) rows.push(await driveRun(server.url, kind, profile));
+    const line = (r: DriveRun) => `| ${r.kind} | ${r.walkedFromM} m | ${r.physicsReadyBefore ? 'yes' : 'no'} | ${r.switchMs < 0 ? 'never' : `${r.switchMs.toFixed(0)} ms`} | ${r.longestTaskMs.toFixed(0)} ms (${r.longTasks}) | ${r.drivenM.toFixed(1)} m |`;
+    const text = `| E pressed | hero started | physics up before E | Walk to Drive | longest task in the switch (count) | driven in the next 1.5 s |\n| --- | --- | --- | --- | --- | --- |\n${rows.map(line).join('\n')}`;
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(join(outDir, `${label}-drive-${profile}.json`), `${JSON.stringify(rows, null, 2)}\n`);
+    writeFileSync(join(outDir, `${label}-drive-${profile}.md`), `${text}\n`);
+    console.log(`\n${text}\n\nsaved to ${outDir}/${label}-drive-${profile}.{json,md}`);
+  } else if (opt('route') !== 'legacy') {
     const results = await valleyRuns(server.url);
     const budgets = JSON.parse(readFileSync(join(HERE, 'budgets.json'), 'utf8')) as Budgets;
     mkdirSync(outDir, { recursive: true });

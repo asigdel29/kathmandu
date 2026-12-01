@@ -7,6 +7,8 @@ import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type Pap
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { waterTriangles } from '../sail/waterTris.ts';
 import { inAerodrome } from '../air/tia.ts';
+import { addMeshWalls } from '../physics/meshWalls.ts';
+import { WallBuilder, type WallGrid } from '../physics/walls.ts';
 import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
@@ -18,6 +20,8 @@ export interface LoadedTile {
   places?: Places; transit?: Transit;
   /** The dressed buildings of a full-detail tile (printed, rising). */
   built?: BuiltTile;
+  /** The outlines of the tile's buildings as walls in a 2D grid: what the hero on foot is stopped by (full-detail tiles only). */
+  walls?: WallGrid;
   /** The printed page (ground, roads, river, contour hills): its meshes are in `group`. */
   page: TilePage;
   /** The tile's water as 9 floats per triangle in world coordinates (the boats' lookup; empty where the tile has no water). */
@@ -139,6 +143,22 @@ export class TileLoader {
     this.pageStats.set(id, tile.page.stats);
     group.add(tile.page.group);
     if (buildings) group.add(buildings);
+    // The walk's walls come from the same meshes the rigid-body world once took, read once here instead of building colliders.
+    if (lod === 0 && tile.buildings?.length) {
+      const t0 = performance.now();
+      group.updateMatrixWorld(true);
+      const b = new WallBuilder();
+      for (const m of tile.buildings) addMeshWalls(b, m);
+      tile.walls = b.grid();
+      // the lanes of the nav graph run through some outlines (the two are mapped apart): no wall stands in a lane
+      if (tile.nav) {
+        const nodes = new Map(tile.nav.nodes.map((n) => [n.id, n]));
+        const streets: number[] = [];
+        for (const e of tile.nav.edges) { const a = nodes.get(e.from), c = nodes.get(e.to); if (a && c) streets.push(o.x + a.x, o.z + a.z, o.x + c.x, o.z + c.z); }
+        tile.walls = tile.walls.without(streets);
+      }
+      performance.measure('ktm:tile:walls', { start: t0, end: performance.now() });
+    }
     return tile;
   }
 }
