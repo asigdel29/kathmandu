@@ -15,7 +15,7 @@
     "overhang": 2.2,
     "gilt": true,
     "body": "timber",
-    "finial": 4.8,
+    "finial": 4.1,
     "podium": { "levels": 3, "rise": 0.32, "grow": 1.4 }
   },
   "plinth": { "steps": 4, "width": 3.5, "run": 0.9, "rise": 0.17, "headingDeg": 37.2, "parapet": 0.4 },
