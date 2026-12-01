@@ -1,0 +1,213 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a417316306": {
+      "remove": true
+    },
+    "a418860226": {
+      "remove": true
+    },
+    "a418867412": {
+      "remove": true
+    },
+    "a418873504": {
+      "remove": true
+    },
+    "a1814149742": {
+      "remove": true
+    },
+    "a1814149784": {
+      "remove": true
+    },
+    "a1814149786": {
+      "remove": true
+    },
+    "a1814149802": {
+      "remove": true
+    },
+    "a1814149804": {
+      "remove": true
+    },
+    "a1814149850": {
+      "remove": true
+    },
+    "a1814149854": {
+      "remove": true
+    },
+    "a1814149856": {
+      "remove": true
+    },
+    "a1814149862": {
+      "remove": true
+    },
+    "a1814150046": {
+      "remove": true
+    },
+    "a1814150048": {
+      "remove": true
+    },
+    "a1814150050": {
+      "remove": true
+    },
+    "a1814150052": {
+      "remove": true
+    },
+    "a1814150054": {
+      "remove": true
+    },
+    "a1814150056": {
+      "remove": true
+    },
+    "a1814150066": {
+      "remove": true
+    },
+    "a1816254932": {
+      "remove": true
+    },
+    "a1816254950": {
+      "remove": true
+    },
+    "a1816254956": {
+      "remove": true
+    },
+    "a1816255112": {
+      "remove": true
+    },
+    "a1816255174": {
+      "remove": true
+    },
+    "a1816501598": {
+      "remove": true
+    },
+    "a1816501602": {
+      "remove": true
+    },
+    "a1816501604": {
+      "remove": true
+    },
+    "a1816501614": {
+      "remove": true
+    },
+    "a1816501616": {
+      "remove": true
+    },
+    "a1816501648": {
+      "remove": true
+    },
+    "a1817953056": {
+      "remove": true
+    },
+    "a1817953058": {
+      "remove": true
+    },
+    "a1817953060": {
+      "remove": true
+    },
+    "a2157410720": {
+      "remove": true
+    },
+    "a417447076": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Phaimalchuli Karuneshwor Durga Mandir"
+    },
+    "a418865788": {
+      "style": "institutional",
+      "levels": 2,
+      "name": "Church"
+    },
+    "a417068022": {
+      "style": "institutional",
+      "levels": 2,
+      "name": "Navin Church"
+    },
+    "a417318068": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a417318338": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a417318340": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a419923378": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a417318332": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a417447038": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a417447082": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a433407290": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a433407294": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a439261280": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a442590528": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a442590530": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a442590538": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a442590540": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a442590546": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a453936898": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a417318754": {
+      "style": "tin_shed",
+      "levels": 2,
+      "name": "Deurali-Janta Pharmaceutical"
+    },
+    "a682035704": {
+      "style": "institutional",
+      "levels": 5
+    },
+    "a1817953178": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a1817953176": {
+      "style": "institutional",
+      "levels": 4
+    },
+    "a1817953170": {
+      "style": "institutional",
+      "levels": 3
+    }
+  },
+  "roads": {}
+}

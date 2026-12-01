@@ -1,0 +1,25 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a4843347": { "style": "institutional", "levels": 4, "roof": "flat", "name": "TU Teaching Hospital" },
+    "a362854692": { "style": "institutional", "levels": 6, "roof": "flat", "name": "ManMohan Cardiothoracic Vascular & Transplant Center" },
+    "a363122584": { "style": "institutional", "levels": 4, "roof": "flat", "name": "TUTH Emergency" },
+    "a363122588": { "style": "institutional", "levels": 4, "roof": "flat", "name": "Ganeshman Singh ENT Building, TUTH" },
+    "a363122598": { "style": "institutional", "levels": 3, "roof": "flat", "name": "Maharajgunj Medical Campus" },
+    "a386886002": { "style": "institutional", "levels": 3, "roof": "flat", "name": "Kanti Children Hospital" },
+    "a363122570": { "style": "institutional", "name": "BP Koirala Lions Eye Care Centre" },
+    "a880036120": { "style": "institutional", "levels": 3, "name": "Department of Information and Technology" },
+    "a880036100": { "style": "rcc_plaster_pastel", "levels": 3, "roof": "flat", "name": "Maharajgunj Medical Campus Hostel" },
+    "a880036104": { "style": "rcc_plaster_pastel", "levels": 3, "roof": "flat", "name": "Maharajganj Nursing Campus Hostel" },
+    "a617782300": { "style": "rcc_plaster_pastel", "levels": 4, "roof": "flat", "name": "TUTH Post Graduate Hostel" },
+    "a1843983652": { "style": "rcc_plaster_white", "levels": 3, "name": "Embassy of Brazil (Residence)" },
+    "a396220430": { "style": "rcc_plaster_pastel", "name": "Yeti Hostel" },
+    "a386886076": { "style": "commercial_glass", "levels": 3, "name": "Yeti Foodland and Restaurant" },
+    "a407389992": { "style": "commercial_glass", "levels": 3, "name": "Royal Party Venue" },
+    "a2792289388": { "style": "commercial_glass", "levels": 3, "name": "BREWPUBLIC NORTH" },
+    "a1814383320": { "remove": true },
+    "a1814383328": { "remove": true }
+  },
+  "notes": "Maharajgunj hospital precinct. Default four storeys for the dense lanes; hospital and campus blocks are institutional; two small footprints cut by a service road inside the hospital grounds are removed."
+}
