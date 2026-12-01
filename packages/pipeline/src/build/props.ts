@@ -3,9 +3,9 @@ export type XZ = [number, number];
 export type Hash = (s: string) => number;
 export type YAt = (x: number, z: number) => number;
 
-/** Height of the span wires above the ground at a pole (insulator tips on the upper crossarm; tools/props/powerpole.py). */
+/** Height of the span wires above the ground at a pole (insulator tips on the upper crossarm of the paper pole, apps/game/src/paper/props/street.ts). */
 export const WIRE_HEIGHT_M = 7.8;
-/** Length of tools/props/wires.glb along +Z; a span's `scale` is its length divided by this. */
+/** Nominal span length (m): a `wires` prop's `scale` is its span length divided by this. */
 export const WIRE_SPAN_M = 40;
 /** Longest span that still gets a wire bundle; a longer gap means a pole is missing or lies in another tile. */
 const MAX_WIRE_SPAN_M = 70;
