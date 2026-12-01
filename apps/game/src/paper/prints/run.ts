@@ -5,6 +5,7 @@ import { buildPaperHero } from '../landmarks/recipe.ts';
 import { kindOf, variantSeed } from '../props/kinds.ts';
 import { vehicleTemplate } from '../../vehicles/paperVehicle.ts';
 import { buildTerminalPieces } from '../../air/terminals.ts';
+import { buildPuppetTemplate } from '../puppet.ts';
 import { TIA } from '../../air/tia.ts';
 import type { PrintJob } from './jobs.ts';
 
@@ -17,5 +18,6 @@ export function runJob(j: PrintJob, paper: PaperTextures): void {
     case 'facades': { const name = FACADE_STYLES[j.style]; if (name) for (let v = 0; v < VARIANTS; v++) paintFacade(name, v); return; }
     case 'roofs': { const name = ROOF_KINDS[j.roof]; if (name) for (let v = 0; v < VARIANTS; v++) paintRoof(name, v); return; }
     case 'terminals': buildTerminalPieces(TIA, paper, j.from); return;
+    case 'puppet': buildPuppetTemplate(j.puppet, paper, j.bust); return;
   }
 }

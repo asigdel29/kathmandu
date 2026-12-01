@@ -4,7 +4,7 @@
     "phone": { "firstFrameS": 3, "bytesBeforeFirstFrameKb": 600, "coreJsKb": 250, "fps": 30, "worstFrameMs": 100, "longTasks": 0, "heapMb": 250, "switchMs": 100, "switchLongTaskMs": 50 }
   },
   "limit": {
-    "desktop": { "firstFrameS": 4, "bytesBeforeFirstFrameKb": 10000, "coreJsKb": 2100, "fps": 35, "worstFrameMs": 5000, "longTasks": 110, "heapMb": 300, "switchMs": 1000, "switchLongTaskMs": 500 },
-    "phone": { "firstFrameS": 25, "bytesBeforeFirstFrameKb": 10000, "coreJsKb": 2100, "fps": 25, "worstFrameMs": 8000, "longTasks": 100, "heapMb": 300, "switchMs": 20000, "switchLongTaskMs": 500 }
+    "desktop": { "firstFrameS": 4, "bytesBeforeFirstFrameKb": 10000, "coreJsKb": 2100, "fps": 45, "worstFrameMs": 1000, "longTasks": 80, "heapMb": 300, "switchMs": 1000, "switchLongTaskMs": 300 },
+    "phone": { "firstFrameS": 25, "bytesBeforeFirstFrameKb": 10000, "coreJsKb": 2100, "fps": 40, "worstFrameMs": 1500, "longTasks": 80, "heapMb": 300, "switchMs": 20000, "switchLongTaskMs": 500 }
   }
 }

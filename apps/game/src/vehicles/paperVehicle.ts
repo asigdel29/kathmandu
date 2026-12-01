@@ -505,6 +505,11 @@ export async function prepareVehicle(type: VehicleType, variant: VariantIndex, p
   if (records) prints.replay(records, () => vehicleTemplate(type, variant, paper, t)); else vehicleTemplate(type, variant, paper, t);
 }
 
+/** Both variants of a type, so a vehicle of it can be made at once. */
+export function prepareVehicleType(type: VehicleType, paper: PaperTextures, t: VehicleTuning): Promise<unknown> {
+  return Promise.all(([0, 1] as const).map((variant) => prepareVehicle(type, variant, paper, t)));
+}
+
 /** A new instance of a type's variant, with its rig found by name. */
 export function instantiateVariant(type: VehicleType, variant: VariantIndex, paper: PaperTextures, t: VehicleTuning): VehicleRig {
   const root = vehicleTemplate(type, variant, paper, t).clone(true);

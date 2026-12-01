@@ -1,6 +1,7 @@
 /** What the print worker can build, by name (see replay.ts). The builds themselves are in run.ts, which only the worker loads. */
 import type { PaperRecipe, VehicleTuning, VehicleType } from '@ktm/schema';
 import type { VariantIndex } from '../../vehicles/vehicleSpec.ts';
+import type { PuppetKind } from '../puppet.ts';
 
 export type PrintJob =
   | { kind: 'vehicle'; type: VehicleType; variant: VariantIndex; tuning: VehicleTuning }
@@ -8,6 +9,8 @@ export type PrintJob =
   | { kind: 'prop'; type: string; index: number }
   | { kind: 'facades'; style: number }
   | { kind: 'roofs'; roof: number }
+  /** A puppet kind's template (the cards of a person, full length or the bust of a driver). */
+  | { kind: 'puppet'; puppet: PuppetKind; bust: boolean }
   /** The airfield's terminals and tower, risen nearest `from` first (the order sets their print seeds). */
   | { kind: 'terminals'; from: { x: number; z: number } };
 
@@ -19,5 +22,6 @@ export function jobKey(j: PrintJob): string {
     case 'facades': return `facades:${j.style}`;
     case 'roofs': return `roofs:${j.roof}`;
     case 'terminals': return 'terminals';
+    case 'puppet': return `puppet:${j.puppet}:${j.bust}`;
   }
 }
