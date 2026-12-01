@@ -1,0 +1,31 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "notes": "Basundhara Chauki on Tokha Road: dense four-storey RCC housing, so the default is four storeys instead of three like the neighbouring Basundhara and Loktantrik Chowk tiles. Two footprints under 8 m2 are removed as slivers, and six footprints with a residential lane drawn through them (8-35 m of centreline inside each, including the Lord Party Palace footprint) are removed. Footprints tagged building=college or kindergarten are not mapped by the default picker and are styled by id, as are the hospital building, the municipality offices and the police association office (institutional). Hotels, the CRS office and the shop on Tokha Road are commercial glass; the Horizon Apartment towers and the other apartment blocks are plaster RCC. Ram Mandhir is a small brick temple.",
+  "buildings": {
+    "a685747146": { "remove": true },
+    "a685747154": { "remove": true },
+    "a394635192": { "remove": true },
+    "a394679584": { "remove": true },
+    "a683534158": { "remove": true },
+    "a683534164": { "remove": true },
+    "a1298179210": { "remove": true },
+    "a2171522548": { "remove": true },
+    "a394670424": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Ram Mandhir" },
+    "a394257886": { "style": "institutional", "levels": 6 },
+    "a430112140": { "style": "institutional", "levels": 1 },
+    "a435053722": { "style": "institutional", "levels": 3 },
+    "a446550840": { "style": "institutional", "levels": 3 },
+    "a1816250882": { "style": "institutional", "levels": 4, "name": "दक्षिण एसियाली पोलिक्लिनिक तथा निदान केन्द्र" },
+    "a412154364": { "style": "institutional", "levels": 2, "name": "Tokha Municipality office" },
+    "a2476991164": { "style": "institutional", "levels": 3, "name": "Tokha Municipality office" },
+    "a394977558": { "style": "institutional", "levels": 2, "name": "Nepal Purva prahari sangathan" },
+    "a394679452": { "style": "commercial_glass", "levels": 5, "name": "Hotel Kumari Inn Pvt. Ltd." },
+    "a684022216": { "style": "commercial_glass", "levels": 5, "name": "Nepal CRS Co. LTD" },
+    "a394679292": { "style": "commercial_glass", "levels": 2, "name": "Sangraula Khudra Pasal" },
+    "a386886000": { "style": "rcc_plaster_white", "levels": 15, "name": "Horizon Apartment" },
+    "a386886120": { "style": "rcc_plaster_white", "levels": 8, "name": "Horizon Apartment" },
+    "a682905066": { "style": "rcc_plaster_pastel", "levels": 5 },
+    "a1489730248": { "style": "rcc_plaster_pastel", "levels": 5 }
+  }
+}

@@ -14,7 +14,48 @@ Status: early construction. The pipeline, runtime and world tiles are under acti
 
 ## Measuring speed
 
-`bun run perf` builds the game, serves the build and drives it in a real browser window with the GPU on, along one fixed
+`bun run perf` builds the game, serves the build and drives it in a real browser along the **valley route**, once on each
+profile, and prints one table per profile with every figure against `apps/game/perf/budgets.json`.
+
+| Profile | Window | Machine |
+|---|---|---|
+| desktop | 1920x1080 at DPR 2 | this Mac's GPU, no throttle |
+| phone | 390x844 at DPR 2 | CPU 4x slower, Fast 4G (9 Mbps down, 1.5 Mbps up, 170 ms round trip) through CDP |
+
+The route is about 60 s: load, put the controls card away, six 5 s Explore legs across the valley (Boudha, Bhaktapur,
+Patan, Kirtipur, Swayambhu, Asan), the switch to Walk, 20 s walking in Asan, the switch back to Explore, 2 s still, the switch
+to Drive and 4 s driving. The recorder logs every animation frame, every draw call and every long task, and the game
+leaves user-timing marks (`ktm:*`) for its start-up stages and the time each tile's parse, dress, page, physics and props
+steps take.
+
+| Figure | Budget (owner target) |
+|---|---|
+| first frame of the city | 1.5 s desktop, 3 s phone |
+| bytes before the first frame, gzip | 600 KB, of which core JS 250 KB |
+| frame rate, Explore and Walk | 60 fps desktop (worst frame 33 ms), 30 fps phone |
+| long tasks over 50 ms after the first frame | none |
+| JS heap that survives a collection, after the route | 250 MB |
+| switch to Walk, Explore, Drive | 100 ms each, no long task inside |
+
+`budgets.json` holds two sets per profile. `target` is the owner's budget above. `limit` is what the build must hold today:
+`bun run perf -- --check` (the `ci / perf` job) exits 1 when a figure is past its `limit`, and prints which targets are
+still not met. A limit only moves toward its target, in the pull request that earns it. On a software renderer (the CI
+runner, `--ci`) the time, frame-rate, long-task and mode-switch figures are printed but not held, since they measure the
+runner; the bytes and the heap are.
+
+```sh
+bun run perf                                     # both profiles, tables and the figures against the budgets
+bun run perf -- --check --ci --headless          # what CI runs (a software renderer, a small window)
+bun run perf -- --profile phone --label x --runs 3   # one profile, the median of three; keeps dist/perf/x-phone.{json,md}
+bun run perf -- --vcompare dist/perf/before-desktop.json dist/perf/after-desktop.json
+bun run perf -- --cpuprofile --profile desktop   # also prints where the main thread spends its time (top self time by function and file)
+bun run perf -- --world-url https://.../         # tiles and manifest from the published bucket instead of dist/
+bun run perf -- --root ../other-checkout         # measure another checkout with this route
+```
+
+### The earlier route (`--route legacy`)
+
+`bun run perf -- --route legacy` builds the game, serves the build and drives it in a real browser window with the GPU on, along one fixed
 60 s route: load, 5 s standing behind the controls card, walk 20 s (W held, a short D tap every 3 s), pause 10 s, resume,
 walk 20 s, stand 5 s. A recorder injected before the page loads logs every animation frame, every draw call and every long
 task. It prints one table:
