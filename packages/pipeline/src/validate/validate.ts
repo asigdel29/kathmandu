@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { readGlb } from '../gltf/io.ts';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, TILE_SIZE_M, inGrid, parseTileId, tileBounds, tileId, tileOrigin } from '@ktm/geo';
 import { Nav, Places, PropsFile, LabelsFile, ShopsFile, StopsFile, TileMeta, Transit, type ShopBoard } from '@ktm/schema';
 import { MAX_PROPS_PER_TILE } from '../build/props.ts';
@@ -106,7 +105,7 @@ export function checkActivityFiles(dir: string): { errors: string[] } {
 }
 
 async function primitiveCount(path: string): Promise<number> {
-  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(path);
+  const doc = await readGlb(path);
   return doc.getRoot().listMeshes().reduce((n, m) => n + m.listPrimitives().length, 0);
 }
 

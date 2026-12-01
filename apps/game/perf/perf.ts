@@ -12,7 +12,7 @@
 //   bun run perf -- --shot dist/perf/x14_y17-after.png     a 1920x1080 frame of x14_y17 (restart(); step(3.2)), no route
 //   bun run perf -- --frames dir [--settle 25]   the review frames at 1920x1080: Explore over the core and Walk in Asan, as a player sees them
 //
-// Options: --root <repo> (measure another checkout, e.g. a worktree of main), --world <dir> (tiles and manifest, default
+// Options: --tile-encoding identity (serve the tile files plain, as the bucket did before they were uploaded gzipped), --root <repo> (measure another checkout, e.g. a worktree of main), --world <dir> (tiles and manifest, default
 // KTM_WORLD_DIR, else <repo>/dist, else the one-tile fixture), --world-url <base> (tiles and manifest from a published
 // bucket instead), --size 1280x720 (legacy route), --runs N (the median of N), --no-build, --headless, --verbose.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -90,8 +90,10 @@ function build(): void {
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm',
   '.glb': 'model/gltf-binary', '.f32': 'application/octet-stream', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.png': 'image/png', '.map': 'application/json' };
-/** What a CDN compresses on the way out; models, images and audio go as they are. */
+/** What a CDN compresses on the way out; images and audio go as they are. Tile objects (models, heights, json) are stored gzipped with Content-Encoding: gzip, `upload` does that; `--tile-encoding identity` serves them plain, as the bucket did before. */
 const COMPRESSED = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.wasm', '.map']);
+const TILES_GZIPPED = (opt('tile-encoding') ?? 'gzip') !== 'identity';
+const onWire = (path: string, ext: string): boolean => COMPRESSED.has(ext) || (TILES_GZIPPED && path.startsWith('/world/tiles/'));
 const stripHash = (p: string) => p.replace(/^(\/world\/(?:tiles|heroes)\/[^/]+)\/[0-9a-f]{64}\//, '$1/');
 
 function serve(dist: string, world: string): { url: string; stop: () => void } {
@@ -102,13 +104,14 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
       const path = decodeURIComponent(new URL(req.url).pathname);
       if (path.startsWith('/world/') && opt('world-url')) {
         // Tiles and the manifest from a published bucket: forwarded, then compressed the way a local file would be.
-        const up = await fetch(`${opt('world-url')!.replace(/\/+$/, '')}${path.slice('/world'.length)}`, { headers: { 'Accept-Encoding': 'identity' } });
+        const up = await fetch(`${opt('world-url')!.replace(/\/+$/, '')}${path.slice('/world'.length)}`, { headers: { 'Accept-Encoding': 'gzip' } });
         if (!up.ok) return new Response(null, { status: up.status });
         const ext = extname(path);
         const raw = new Uint8Array(await up.arrayBuffer());
         const headers: Record<string, string> = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' };
         let out = raw;
-        if (COMPRESSED.has(ext)) { out = Bun.gzipSync(raw); headers['Content-Encoding'] = 'gzip'; }
+        // What the bucket sends is what a browser would get: a tile object stored gzipped (Content-Encoding: gzip) goes on gzipped, a plain one stays plain.
+        if (COMPRESSED.has(ext) || up.headers.get('content-encoding') === 'gzip') { out = Bun.gzipSync(raw); headers['Content-Encoding'] = 'gzip'; }
         headers['Content-Length'] = String(out.byteLength);
         return new Response(req.method === 'HEAD' ? null : (out as unknown as BodyInit), { headers });
       }
@@ -122,7 +125,7 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
       const ext = extname(file);
       const headers: Record<string, string> = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' };
       let body: Uint8Array | undefined;
-      if (COMPRESSED.has(ext)) {
+      if (onWire(path, ext)) {
         body = gz.get(file) ?? Bun.gzipSync(readFileSync(file));
         gz.set(file, body);
         headers['Content-Encoding'] = 'gzip';
