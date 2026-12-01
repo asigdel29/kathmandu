@@ -1,6 +1,7 @@
 import type { TileId } from '@ktm/geo';
 import { VehicleType } from '@ktm/schema';
 import type { ActivityId } from './activities/types.ts';
+import { parsePlaceRef, type PlaceRef } from './explore/link.ts';
 import { parseMood, type MoodName } from './paper/moods.ts';
 import type { Action } from './modes/pickers.ts';
 import { parseRide } from './modes/ride.ts';
@@ -38,6 +39,8 @@ export interface Config {
   diagKey: boolean;
   /** `?mood=day|golden|dusk|night`: hold one light mood instead of following the clock. */
   mood?: MoodName;
+  /** `?place=<landmark slug>|<x>,<z>`: open there (a shared link; the camera hash, when present, wins; the saved position does not). */
+  place?: PlaceRef;
   /** `?mode=walk|explore`: the camera mode to open in (otherwise Explore, or Walk when the URL names a spawn, vehicle, hero or mission). */
   mode?: 'explore' | 'walk';
   /** `?garage=1` (every type) or `?garage=scooter,bus`: park one vehicle of each in a row ahead of the start (the roster check). */
@@ -100,6 +103,7 @@ export function readConfig(search: string, worldBase: string): Config {
     props: q.has('props'),
     diagKey: q.get('diag') === 'key',
     mood: parseMood(q.get('mood')),
+    place: parsePlaceRef(q.get('place')),
     mode: q.get('mode') === 'walk' ? 'walk' : q.get('mode') === 'explore' ? 'explore' : undefined,
     garage: garageTypes(q.get('garage')),
     pigeons: q.get('pigeons') !== '0',
