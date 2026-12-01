@@ -1,0 +1,377 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a412139534": {
+      "name": "Shuman Baral's house"
+    },
+    "a430186434": {
+      "style": "institutional",
+      "name": "Bhaktapur English School"
+    },
+    "a430187480": {
+      "name": "Paramount Physical Fitness Club"
+    },
+    "a430187880": {
+      "name": "Singh Hardware"
+    },
+    "a430192640": {
+      "name": "Grocery shop"
+    },
+    "a433009672": {
+      "style": "institutional",
+      "name": "Bal Sudhar Griha"
+    },
+    "a438147040": {
+      "roof": "pitched"
+    },
+    "a439236504": {
+      "style": "institutional"
+    },
+    "a439236506": {
+      "style": "institutional"
+    },
+    "a439236508": {
+      "style": "institutional"
+    },
+    "a439236510": {
+      "style": "institutional"
+    },
+    "a439236512": {
+      "style": "institutional",
+      "roof": "pitched"
+    },
+    "a439236514": {
+      "style": "institutional"
+    },
+    "a439236516": {
+      "style": "institutional"
+    },
+    "a439236518": {
+      "style": "institutional",
+      "roof": "pitched"
+    },
+    "a439236520": {
+      "style": "institutional"
+    },
+    "a439236522": {
+      "style": "institutional"
+    },
+    "a439237124": {
+      "style": "institutional"
+    },
+    "a439237126": {
+      "style": "institutional"
+    },
+    "a439237128": {
+      "style": "institutional"
+    },
+    "a439237130": {
+      "style": "institutional"
+    },
+    "a439949560": {
+      "style": "institutional"
+    },
+    "a440531534": {
+      "style": "institutional"
+    },
+    "a440531544": {
+      "style": "institutional"
+    },
+    "a440531546": {
+      "style": "institutional"
+    },
+    "a450022220": {
+      "style": "institutional",
+      "name": "Aastha Mahila Secondary School"
+    },
+    "a450022232": {
+      "style": "institutional"
+    },
+    "a450823886": {
+      "style": "institutional"
+    },
+    "a450823892": {
+      "style": "institutional"
+    },
+    "a450823898": {
+      "style": "institutional"
+    },
+    "a450845062": {
+      "style": "institutional"
+    },
+    "a450850048": {
+      "style": "institutional"
+    },
+    "a450850050": {
+      "style": "institutional"
+    },
+    "a466722746": {
+      "style": "institutional",
+      "name": "Montessori Kinderworld Bhaktapur Branch"
+    },
+    "a466722902": {
+      "remove": true
+    },
+    "a467876306": {
+      "levels": 2
+    },
+    "a467930582": {
+      "levels": 2
+    },
+    "a467930646": {
+      "levels": 2
+    },
+    "a469064034": {
+      "remove": true
+    },
+    "a469064062": {
+      "levels": 2
+    },
+    "a469064064": {
+      "style": "institutional",
+      "name": "shiva yog sadhana kendra newa"
+    },
+    "a469064078": {
+      "levels": 2
+    },
+    "a469064088": {
+      "levels": 2
+    },
+    "a469064096": {
+      "levels": 2
+    },
+    "a469064114": {
+      "levels": 1
+    },
+    "a469064126": {
+      "levels": 2
+    },
+    "a469077722": {
+      "levels": 2
+    },
+    "a469077728": {
+      "levels": 2
+    },
+    "a469077788": {
+      "levels": 2
+    },
+    "a469481780": {
+      "levels": 2
+    },
+    "a469481806": {
+      "levels": 2
+    },
+    "a469481904": {
+      "levels": 2
+    },
+    "a469518040": {
+      "levels": 2
+    },
+    "a469936446": {
+      "levels": 2
+    },
+    "a469936458": {
+      "remove": true
+    },
+    "a683041920": {
+      "style": "institutional",
+      "name": "Samjhana Laboratory clinic"
+    },
+    "a683070200": {
+      "levels": 1
+    },
+    "a688773008": {
+      "levels": 1
+    },
+    "a688773010": {
+      "levels": 1
+    },
+    "a688773012": {
+      "levels": 1
+    },
+    "a688773014": {
+      "levels": 2
+    },
+    "a1013240294": {
+      "levels": 2
+    },
+    "a1019582494": {
+      "style": "commercial_glass",
+      "name": "Krisibikas Bank"
+    },
+    "a1343383524": {
+      "levels": 2
+    },
+    "a1606298830": {
+      "levels": 2
+    },
+    "a2137517970": {
+      "name": "The White House"
+    },
+    "a2704148880": {
+      "levels": 2
+    },
+    "a2704148882": {
+      "levels": 2
+    },
+    "a2706175468": {
+      "levels": 2
+    },
+    "a2706175470": {
+      "levels": 2
+    },
+    "a2706175474": {
+      "levels": 2
+    },
+    "a2706175476": {
+      "levels": 2
+    },
+    "a2709151956": {
+      "levels": 1
+    },
+    "a2709169382": {
+      "levels": 2
+    },
+    "a2713700470": {
+      "levels": 2
+    },
+    "a2713700476": {
+      "levels": 2
+    },
+    "a2719042584": {
+      "levels": 2
+    },
+    "a2719391294": {
+      "levels": 2
+    },
+    "a2719391298": {
+      "levels": 2
+    },
+    "a2719394582": {
+      "remove": true
+    },
+    "a2721715750": {
+      "levels": 2
+    },
+    "a2721786224": {
+      "levels": 2
+    },
+    "a2726537156": {
+      "levels": 2
+    },
+    "a2729484182": {
+      "levels": 2
+    },
+    "a2729484184": {
+      "levels": 2
+    },
+    "a2731956466": {
+      "levels": 2
+    },
+    "a2732428028": {
+      "levels": 2
+    },
+    "a2732428032": {
+      "levels": 2
+    },
+    "a2732428048": {
+      "remove": true
+    },
+    "a2732433342": {
+      "levels": 2
+    },
+    "a2732433344": {
+      "levels": 2
+    },
+    "a2732433356": {
+      "levels": 2
+    },
+    "a2736573330": {
+      "levels": 2
+    },
+    "a2736626128": {
+      "levels": 2
+    },
+    "a2736626130": {
+      "levels": 2
+    },
+    "a2746585958": {
+      "levels": 2
+    },
+    "a2746585960": {
+      "levels": 2
+    },
+    "a2746585984": {
+      "levels": 1
+    },
+    "a2768504868": {
+      "levels": 2
+    },
+    "a2935238238": {
+      "levels": 2
+    },
+    "a2936290620": {
+      "levels": 2
+    },
+    "a2936295352": {
+      "levels": 2
+    },
+    "a2936295354": {
+      "levels": 2
+    },
+    "a2936295370": {
+      "levels": 1
+    },
+    "a2936295378": {
+      "levels": 2
+    },
+    "a2938064032": {
+      "levels": 2
+    },
+    "a2938066992": {
+      "levels": 2
+    },
+    "a2938747254": {
+      "levels": 2
+    },
+    "a2944378414": {
+      "levels": 2
+    },
+    "a2944389548": {
+      "levels": 2
+    },
+    "a2944429762": {
+      "levels": 2
+    },
+    "a2944429766": {
+      "levels": 2
+    },
+    "a2969878172": {
+      "levels": 2
+    },
+    "a2969878174": {
+      "style": "institutional",
+      "name": "Crystal Dental Hospital"
+    },
+    "a2969878176": {
+      "levels": 2
+    },
+    "a2969878178": {
+      "levels": 2
+    },
+    "a2969878180": {
+      "levels": 1
+    },
+    "a2969878182": {
+      "levels": 2
+    },
+    "a3154829046": {
+      "levels": 2
+    },
+    "a3154829048": {
+      "levels": 2
+    }
+  },
+  "roads": {}
+}

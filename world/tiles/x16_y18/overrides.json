@@ -1,0 +1,220 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a413736704": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 3,
+      "name": "Narayanhiti Palace Museum"
+    },
+    "a413736716": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a413736766": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2,
+      "name": "Sri Sadan"
+    },
+    "a1002284930": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2,
+      "name": "Sri Sadan"
+    },
+    "a413758810": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1,
+      "name": "Gate"
+    },
+    "a1813177560": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a478100000": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Chinese Embassy"
+    },
+    "a424415140": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a432886746": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a432886756": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a432886772": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a432886776": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a463812664": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a432886758": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 2
+    },
+    "a432886770": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 2
+    },
+    "a430069816": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 6
+    },
+    "a430069818": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 1
+    },
+    "a458259226": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a458259228": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a652630270": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 6,
+      "name": "Yak & Yeti"
+    },
+    "a5389969": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5,
+      "name": "Hotel Kaze Darbar"
+    },
+    "a478099958": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5,
+      "name": "Hotel Brihaspati"
+    },
+    "a1297350418": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a1297349764": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 5
+    },
+    "a358936612": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 8
+    },
+    "a386181314": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 10
+    },
+    "a478101174": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 7
+    },
+    "a881114768": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 7
+    },
+    "a2825955234": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 9
+    },
+    "a990860936": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 12,
+      "name": "Kathmandu Neurology Clinic & Cognitive Center"
+    },
+    "a16121639": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 6,
+      "name": "ICTC"
+    },
+    "a478095514": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a370297916": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "name": "Kuber Plaza"
+    },
+    "a994699786": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "name": "Citizens Bank International"
+    },
+    "a859100084": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "name": "Nepal SBI Bank Limited, Corporate Office"
+    },
+    "a476869204": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "name": "Commerz & Trust Bank Ltd"
+    },
+    "a885576810": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "name": "Agrawal Bhawan, Kamalpokhari"
+    },
+    "a477060470": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "name": "La Chan Plaza"
+    },
+    "a358966526": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Big mart"
+    },
+    "a476563626": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 3,
+      "name": "SSANGYONG"
+    }
+  },
+  "roads": {},
+  "notes": "Narayan Chaur, Naxal and Hattisar: the Narayanhiti palace compound and Nag Pokhari pond in the west and middle, a tight RCC grid of 4-storey blocks around them, Kamal Pokhari in the south-east; the palace buildings, schools, hospitals, hotels, banks and towers are restyled."
+}
