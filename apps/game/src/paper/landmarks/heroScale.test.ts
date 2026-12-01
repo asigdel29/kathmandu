@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { footprintInHeroFrame } from '@ktm/geo';
 import { PaperRecipe } from '@ktm/schema';
-import { buildPaperHero, insideRing, ringBounds, riverBandAt, type Pt } from './index.ts';
+import { buildPaperHero, ringBounds, riverBandAt, type Pt } from './index.ts';
 import { fakePaper } from './testkit.ts';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
 
@@ -48,12 +48,14 @@ describe('paper heroes at true scale', () => {
     expect(b.z1 - b.z0).toBeGreaterThanOrEqual(78);
   });
 
-  it('keeps the Boudhanath plinth inside the survey ring, so the ring of houses never overlaps the platform', () => {
-    const { recipe, footprint } = load('boudhanath');
+  it('sizes the Boudhanath plinth to about 80 m, clear of the ring of houses', () => {
+    const { recipe } = load('boudhanath');
     if (recipe.kit !== 'stupa' || !recipe.params.plinth) throw new Error('stupa with a plinth expected');
     const hw = recipe.params.plinth.halfWidth;
-    expect(hw * 2).toBeGreaterThanOrEqual(63); // the widest square the stepped 81 m survey outline holds
-    for (const [x, z] of [[hw, hw], [-hw, hw], [hw, -hw], [-hw, -hw]] as Pt[]) expect(insideRing(footprint, x, z), `corner ${x},${z}`).toBe(true);
+    expect(hw * 2).toBeGreaterThanOrEqual(76); // brief: 80-100 m across; 76 m is as wide as the houses allow
+    // In the tile data the nearest house corner that is built stands 39.6 m from the stupa centre (square metric, hero
+    // frame, both rotation senses checked), so the foot of the plinth keeps at least 1 m of paving to it.
+    expect(hw).toBeLessThanOrEqual(38.6);
     // the dome and its drum stand on the top step
     const top = hw * (1 - (recipe.params.plinth.levels - 1) * 0.17);
     expect(recipe.params.radius * 1.04).toBeLessThan(top);
