@@ -1,0 +1,303 @@
+{
+ "zone": "commercial",
+ "defaultLevels": 4,
+ "notes": "Tripureshwor is the office, bank, hospital and college district between the Bagmati bridge and Thapathali: no old core, so the tile takes the commercial zone with four storeys as the default. Schools, colleges, hospitals and government offices are flat-roofed institutional blocks (gabled where the map says so, storeys kept from the map); malls and towers are glass commercial; the Dasharath Rangasala stand keeps its mapped 13 m height as a flat institutional ring. Footprints are not removed: no road runs through a footprint in this tile.",
+ "buildings": {
+  "a1025095500": {
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a1286594770": {
+   "style": "temple_brick",
+   "roof": "pitched",
+   "levels": 1,
+   "name": "Harihar Temple"
+  },
+  "a1300890712": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a1300922894": {
+   "roof": "pitched"
+  },
+  "a1300922896": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a1301071692": {
+   "roof": "pitched"
+  },
+  "a1308848068": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a1308848070": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a1347090042": {
+   "roof": "pitched"
+  },
+  "a1347090044": {
+   "roof": "pitched"
+  },
+  "a1347090046": {
+   "roof": "pitched"
+  },
+  "a1347090052": {
+   "roof": "pitched"
+  },
+  "a1810525820": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 9
+  },
+  "a2166321304": {
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a2166321306": {
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a227387230": {
+   "style": "temple_brick",
+   "roof": "pitched",
+   "levels": 3,
+   "name": "Tripureshwor Mahadev Temple"
+  },
+  "a2346454300": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a2347178184": {
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a2347331680": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a249930214": {
+   "style": "commercial_glass",
+   "roof": "flat"
+  },
+  "a272871516": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 7
+  },
+  "a3178981": {
+   "style": "temple_brick",
+   "roof": "flat",
+   "levels": 2
+  },
+  "a371886302": {
+   "style": "institutional",
+   "roof": "pitched",
+   "levels": 3
+  },
+  "a371886304": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a388114050": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a40203337": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 5
+  },
+  "a414586130": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a414586132": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a414586148": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a414586152": {
+   "style": "temple_brick",
+   "roof": "pitched",
+   "levels": 2,
+   "name": "Kumari Temple"
+  },
+  "a414586174": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a414586188": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a430781766": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a430781768": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a430797146": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a437972494": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a437975658": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a437975660": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a442689896": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442689922": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442689928": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442689934": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442689938": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443631048": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443631060": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443631072": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443631078": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444949160": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444949162": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a446514516": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446514520": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446514524": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446514540": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452707192": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 12
+  },
+  "a452707200": {
+   "roof": "pitched"
+  },
+  "a452707226": {
+   "roof": "pitched"
+  },
+  "a452707286": {
+   "roof": "pitched"
+  },
+  "a452707300": {
+   "roof": "pitched"
+  },
+  "a452707338": {
+   "roof": "pitched"
+  },
+  "a452710044": {
+   "roof": "pitched"
+  },
+  "a452713240": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452714486": {
+   "roof": "pitched"
+  },
+  "a452716814": {
+   "roof": "pitched"
+  },
+  "a452716826": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452718030": {
+   "roof": "pitched"
+  },
+  "a453037818": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a456970190": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a456970192": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a463259670": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a488735644": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a5853333": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a600839254": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a683553852": {
+   "style": "temple_brick",
+   "roof": "pitched",
+   "levels": 2
+  },
+  "a995065988": {
+   "style": "commercial_glass",
+   "roof": "flat",
+   "levels": 7
+  }
+ },
+ "roads": {}
+}
