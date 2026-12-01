@@ -1,0 +1,96 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a1819248604": {
+      "remove": true
+    },
+    "a1829158996": {
+      "remove": true
+    },
+    "a2043730464": {
+      "remove": true
+    },
+    "a2043730466": {
+      "remove": true
+    },
+    "a2048371928": {
+      "remove": true
+    },
+    "a3100634320": {
+      "levels": 5
+    },
+    "a415334580": {
+      "name": "Jadibuti Production",
+      "style": "tin_shed",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a415334598": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Puspanjali Hall",
+      "levels": 3
+    },
+    "a430199406": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Community Center",
+      "levels": 3
+    },
+    "a439695400": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a439696482": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a439696872": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a439947884": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a445733536": {
+      "name": "Araniko Bus Byabasayi Sangh",
+      "style": "rcc_plaster_white",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a453705726": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Hamro Sahayatri Hospital and Birthing Center",
+      "levels": 4
+    },
+    "a623549728": {
+      "name": "Far Eastern Trading Company",
+      "style": "rcc_plaster_white",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a685401564": {
+      "name": "Siddhartha Fuel Centre",
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a688360402": {
+      "remove": true
+    },
+    "a731444676": {
+      "name": "Raut Complex",
+      "style": "commercial_glass",
+      "levels": 5,
+      "roof": "flat"
+    }
+  },
+  "notes": "Nirwachan Chowk, east of Jadibuti: dense RCC lanes and the Araniko Highway along the south edge."
+}
