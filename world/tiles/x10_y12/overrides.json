@@ -1,0 +1,2172 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a5247351": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a6940287": {
+      "style": "newari_brick"
+    },
+    "a6940289": {
+      "style": "newari_brick"
+    },
+    "a9729151": {
+      "levels": 2
+    },
+    "a360436332": {
+      "style": "commercial_glass",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Kirtipur Cineplex"
+    },
+    "a362481964": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Technical and Skill Center for Blind and Disabled"
+    },
+    "a389465468": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Panga Balkumari Sub Health Post"
+    },
+    "a389743592": {
+      "style": "newari_brick"
+    },
+    "a389743596": {
+      "style": "newari_brick"
+    },
+    "a389743600": {
+      "levels": 1
+    },
+    "a392185620": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185628": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185636": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185638": {
+      "style": "newari_brick"
+    },
+    "a392185656": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185674": {
+      "levels": 1
+    },
+    "a392185676": {
+      "levels": 2
+    },
+    "a392185680": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185692": {
+      "style": "newari_brick"
+    },
+    "a392185696": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185700": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185708": {
+      "levels": 2
+    },
+    "a392185716": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185722": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185724": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185726": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185728": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185730": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185732": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185734": {
+      "style": "newari_brick"
+    },
+    "a392185738": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185740": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185758": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185760": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185764": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185766": {
+      "levels": 1
+    },
+    "a392185772": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185778": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185790": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185792": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185794": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185802": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185810": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185814": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185816": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185826": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185828": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185830": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185840": {
+      "levels": 2
+    },
+    "a392185842": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185852": {
+      "style": "newari_brick"
+    },
+    "a392185854": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185858": {
+      "style": "newari_brick"
+    },
+    "a392185860": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a392185862": {
+      "style": "newari_brick"
+    },
+    "a392185864": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185868": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185872": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185876": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185878": {
+      "style": "newari_brick"
+    },
+    "a392185884": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185886": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185892": {
+      "style": "newari_brick"
+    },
+    "a392185898": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185912": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185914": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185916": {
+      "style": "newari_brick"
+    },
+    "a392185918": {
+      "style": "newari_brick"
+    },
+    "a392185920": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185936": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185944": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185956": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392185960": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392185968": {
+      "style": "newari_brick"
+    },
+    "a392555054": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555062": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555066": {
+      "style": "newari_brick"
+    },
+    "a392555070": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555074": {
+      "remove": true
+    },
+    "a392555076": {
+      "levels": 2
+    },
+    "a392555078": {
+      "style": "newari_brick"
+    },
+    "a392555080": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555082": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555084": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555086": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555088": {
+      "style": "newari_brick"
+    },
+    "a392555092": {
+      "levels": 1
+    },
+    "a392555094": {
+      "levels": 1
+    },
+    "a392555096": {
+      "levels": 2
+    },
+    "a392555098": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555100": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555102": {
+      "levels": 2
+    },
+    "a392555104": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555106": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555110": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555112": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555114": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555118": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555120": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555122": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555124": {
+      "levels": 1
+    },
+    "a392555128": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555130": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555132": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555136": {
+      "style": "newari_brick"
+    },
+    "a392555138": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555140": {
+      "style": "newari_brick"
+    },
+    "a392555144": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555146": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555148": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555150": {
+      "style": "newari_brick"
+    },
+    "a392555152": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555154": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555158": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555160": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555162": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555164": {
+      "style": "newari_brick"
+    },
+    "a392555166": {
+      "levels": 2
+    },
+    "a392555172": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555174": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555178": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555180": {
+      "style": "newari_brick"
+    },
+    "a392555182": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555184": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555190": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555194": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555196": {
+      "style": "newari_brick"
+    },
+    "a392555198": {
+      "style": "newari_brick"
+    },
+    "a392555200": {
+      "remove": true
+    },
+    "a392555202": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555208": {
+      "style": "newari_brick"
+    },
+    "a392555210": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555212": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555214": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555216": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555218": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555220": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555224": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555226": {
+      "levels": 1
+    },
+    "a392555228": {
+      "style": "newari_brick"
+    },
+    "a392555230": {
+      "remove": true
+    },
+    "a392555234": {
+      "levels": 2
+    },
+    "a392555236": {
+      "style": "newari_brick"
+    },
+    "a392555238": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555240": {
+      "levels": 2
+    },
+    "a392555242": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555244": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555246": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555250": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555254": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555258": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555260": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555262": {
+      "levels": 2
+    },
+    "a392555264": {
+      "levels": 2
+    },
+    "a392555266": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a392555268": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555272": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555274": {
+      "style": "newari_brick"
+    },
+    "a392555276": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a392555278": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a401407658": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a401409176": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a402244854": {
+      "style": "newari_brick"
+    },
+    "a411207678": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Nagau Community Building"
+    },
+    "a421401186": {
+      "style": "newari_brick"
+    },
+    "a444277336": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a444281888": {
+      "style": "newari_brick",
+      "levels": 2,
+      "name": "Dhokashi Bichah guthi"
+    },
+    "a444281894": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a516922760": {
+      "style": "newari_brick"
+    },
+    "a516922762": {
+      "style": "newari_brick"
+    },
+    "a516922764": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a516922766": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a516922768": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516929780": {
+      "style": "newari_brick"
+    },
+    "a516929782": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516929784": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516929786": {
+      "style": "newari_brick"
+    },
+    "a516929788": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516930998": {
+      "style": "newari_brick"
+    },
+    "a516931000": {
+      "style": "newari_brick"
+    },
+    "a516931002": {
+      "style": "newari_brick"
+    },
+    "a516939430": {
+      "style": "newari_brick"
+    },
+    "a516939438": {
+      "style": "newari_brick"
+    },
+    "a516939442": {
+      "style": "newari_brick"
+    },
+    "a516939446": {
+      "style": "newari_brick"
+    },
+    "a516939448": {
+      "style": "newari_brick"
+    },
+    "a516939450": {
+      "style": "newari_brick"
+    },
+    "a516939454": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516939456": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a516939460": {
+      "style": "newari_brick"
+    },
+    "a516954066": {
+      "style": "newari_brick"
+    },
+    "a516954072": {
+      "style": "newari_brick"
+    },
+    "a516954074": {
+      "style": "newari_brick"
+    },
+    "a516954076": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516954078": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516954080": {
+      "style": "newari_brick"
+    },
+    "a516954082": {
+      "style": "newari_brick"
+    },
+    "a516954084": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516954086": {
+      "style": "newari_brick"
+    },
+    "a516954088": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516954090": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516954092": {
+      "style": "newari_brick"
+    },
+    "a516954094": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a516954096": {
+      "style": "newari_brick"
+    },
+    "a516954098": {
+      "style": "newari_brick"
+    },
+    "a516954220": {
+      "style": "newari_brick"
+    },
+    "a516960770": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516960772": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a516964362": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516964364": {
+      "style": "newari_brick"
+    },
+    "a516964366": {
+      "style": "newari_brick"
+    },
+    "a516964368": {
+      "style": "newari_brick"
+    },
+    "a516964370": {
+      "style": "newari_brick"
+    },
+    "a516964372": {
+      "style": "newari_brick"
+    },
+    "a516964376": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516964378": {
+      "style": "newari_brick"
+    },
+    "a516964380": {
+      "style": "newari_brick"
+    },
+    "a516964382": {
+      "style": "newari_brick"
+    },
+    "a516964384": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a516964386": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516964388": {
+      "style": "newari_brick"
+    },
+    "a516964390": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a516964392": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a516964394": {
+      "style": "newari_brick"
+    },
+    "a517127940": {
+      "style": "newari_brick"
+    },
+    "a517127942": {
+      "style": "newari_brick"
+    },
+    "a517127944": {
+      "style": "newari_brick"
+    },
+    "a517127946": {
+      "style": "newari_brick"
+    },
+    "a517127950": {
+      "style": "newari_brick"
+    },
+    "a517127952": {
+      "style": "newari_brick"
+    },
+    "a517127954": {
+      "style": "newari_brick"
+    },
+    "a517127962": {
+      "style": "newari_brick"
+    },
+    "a517349136": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a517349138": {
+      "style": "newari_brick"
+    },
+    "a517349140": {
+      "style": "newari_brick"
+    },
+    "a517349142": {
+      "style": "newari_brick"
+    },
+    "a517349144": {
+      "style": "newari_brick"
+    },
+    "a517349146": {
+      "style": "newari_brick"
+    },
+    "a517349150": {
+      "style": "newari_brick"
+    },
+    "a517349158": {
+      "style": "newari_brick"
+    },
+    "a517349170": {
+      "style": "newari_brick"
+    },
+    "a517349174": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a517349178": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a517349182": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a517349186": {
+      "style": "newari_brick"
+    },
+    "a517349190": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a517349194": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a517349200": {
+      "style": "newari_brick"
+    },
+    "a584775340": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a599565166": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Balkumari Upovokta Committee"
+    },
+    "a644392180": {
+      "style": "newari_brick"
+    },
+    "a644392188": {
+      "style": "newari_brick"
+    },
+    "a647309870": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Balkumari Temple"
+    },
+    "a647309872": {
+      "remove": true
+    },
+    "a667927340": {
+      "levels": 1,
+      "style": "temple_brick",
+      "roof": "pitched",
+      "name": "MahanKal"
+    },
+    "a681121528": {
+      "levels": 1
+    },
+    "a681121538": {
+      "levels": 1
+    },
+    "a681121540": {
+      "levels": 1
+    },
+    "a681128658": {
+      "levels": 2
+    },
+    "a681128664": {
+      "style": "newari_brick"
+    },
+    "a682004530": {
+      "levels": 2
+    },
+    "a682190252": {
+      "style": "newari_brick"
+    },
+    "a682190282": {
+      "style": "newari_brick"
+    },
+    "a684244666": {
+      "style": "newari_brick"
+    },
+    "a684244672": {
+      "style": "newari_brick"
+    },
+    "a684244674": {
+      "style": "newari_brick"
+    },
+    "a684244680": {
+      "style": "newari_brick"
+    },
+    "a684244682": {
+      "style": "newari_brick"
+    },
+    "a684244684": {
+      "style": "newari_brick"
+    },
+    "a684244686": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a684244698": {
+      "style": "newari_brick"
+    },
+    "a684244704": {
+      "levels": 1
+    },
+    "a684244708": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a684244710": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a684244712": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a684244714": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a684244720": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a684244722": {
+      "style": "newari_brick"
+    },
+    "a684244724": {
+      "style": "newari_brick"
+    },
+    "a684244726": {
+      "style": "newari_brick"
+    },
+    "a684244730": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a684244736": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a684244738": {
+      "style": "newari_brick"
+    },
+    "a684244740": {
+      "style": "newari_brick"
+    },
+    "a684244742": {
+      "style": "newari_brick"
+    },
+    "a684244744": {
+      "style": "newari_brick"
+    },
+    "a684244746": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a684244748": {
+      "style": "newari_brick"
+    },
+    "a684244750": {
+      "style": "newari_brick"
+    },
+    "a684244752": {
+      "style": "newari_brick"
+    },
+    "a684244754": {
+      "style": "newari_brick"
+    },
+    "a684244756": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a684244758": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a684244760": {
+      "style": "newari_brick"
+    },
+    "a684274602": {
+      "style": "newari_brick"
+    },
+    "a684469642": {
+      "levels": 2
+    },
+    "a684469664": {
+      "levels": 2
+    },
+    "a684472028": {
+      "levels": 1
+    },
+    "a684472030": {
+      "levels": 1
+    },
+    "a684472032": {
+      "levels": 2
+    },
+    "a684472034": {
+      "levels": 2
+    },
+    "a684472036": {
+      "levels": 2
+    },
+    "a684472044": {
+      "levels": 1
+    },
+    "a684472050": {
+      "levels": 1
+    },
+    "a684472052": {
+      "levels": 2
+    },
+    "a684472056": {
+      "levels": 2
+    },
+    "a684472058": {
+      "levels": 2
+    },
+    "a684472060": {
+      "levels": 2
+    },
+    "a684472068": {
+      "levels": 2
+    },
+    "a684472102": {
+      "levels": 2
+    },
+    "a684472104": {
+      "levels": 2
+    },
+    "a684472108": {
+      "levels": 2
+    },
+    "a684472110": {
+      "levels": 1
+    },
+    "a684472112": {
+      "levels": 2
+    },
+    "a684472114": {
+      "levels": 2
+    },
+    "a684477848": {
+      "levels": 2
+    },
+    "a684477852": {
+      "levels": 2
+    },
+    "a685558778": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a685558790": {
+      "levels": 1
+    },
+    "a692294864": {
+      "style": "newari_brick"
+    },
+    "a692294868": {
+      "style": "newari_brick"
+    },
+    "a692294872": {
+      "style": "newari_brick"
+    },
+    "a692294876": {
+      "style": "newari_brick"
+    },
+    "a693151970": {
+      "levels": 2
+    },
+    "a693151980": {
+      "levels": 2
+    },
+    "a693153946": {
+      "style": "newari_brick"
+    },
+    "a693153948": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a693153950": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693153952": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693153954": {
+      "levels": 1
+    },
+    "a693153956": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a693153958": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a693153960": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693153962": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a693153964": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a693153966": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693153968": {
+      "levels": 1
+    },
+    "a693153970": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a693155992": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a693155994": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a693155996": {
+      "style": "newari_brick"
+    },
+    "a693155998": {
+      "style": "newari_brick"
+    },
+    "a693156000": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693156002": {
+      "style": "newari_brick"
+    },
+    "a693156004": {
+      "style": "newari_brick"
+    },
+    "a693156006": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693156008": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693156010": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a693156012": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693156014": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693156016": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693156018": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693156020": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a693156022": {
+      "style": "newari_brick"
+    },
+    "a693156024": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693156026": {
+      "style": "newari_brick"
+    },
+    "a693156028": {
+      "style": "newari_brick"
+    },
+    "a693156030": {
+      "style": "newari_brick"
+    },
+    "a693156032": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693156034": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a693156036": {
+      "style": "newari_brick"
+    },
+    "a693156038": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a693156040": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a905356474": {
+      "style": "newari_brick"
+    },
+    "a1112386816": {
+      "style": "newari_brick"
+    },
+    "a1155317786": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1629598732": {
+      "style": "newari_brick"
+    },
+    "a1629598734": {
+      "style": "newari_brick"
+    },
+    "a1629598736": {
+      "style": "newari_brick"
+    },
+    "a1629598738": {
+      "style": "newari_brick"
+    },
+    "a1629598740": {
+      "style": "newari_brick"
+    },
+    "a1637288520": {
+      "style": "newari_brick"
+    },
+    "a1637288522": {
+      "style": "newari_brick"
+    },
+    "a1637288524": {
+      "style": "newari_brick"
+    },
+    "a1637288526": {
+      "style": "newari_brick"
+    },
+    "a1637291844": {
+      "style": "newari_brick"
+    },
+    "a1637291846": {
+      "style": "newari_brick"
+    },
+    "a1642151026": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151028": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151030": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151032": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151034": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151036": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151038": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151040": {
+      "style": "newari_brick"
+    },
+    "a1642151042": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151044": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151046": {
+      "style": "newari_brick"
+    },
+    "a1642151048": {
+      "style": "newari_brick"
+    },
+    "a1642151050": {
+      "style": "newari_brick"
+    },
+    "a1642151052": {
+      "style": "newari_brick"
+    },
+    "a1642151054": {
+      "style": "newari_brick"
+    },
+    "a1642151056": {
+      "style": "newari_brick"
+    },
+    "a1642151058": {
+      "style": "newari_brick"
+    },
+    "a1642151060": {
+      "style": "newari_brick"
+    },
+    "a1642151062": {
+      "style": "newari_brick"
+    },
+    "a1642151064": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151066": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151068": {
+      "style": "newari_brick"
+    },
+    "a1642151070": {
+      "style": "newari_brick"
+    },
+    "a1642151072": {
+      "style": "newari_brick"
+    },
+    "a1642151074": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642151076": {
+      "style": "newari_brick"
+    },
+    "a1642151078": {
+      "style": "newari_brick"
+    },
+    "a1642151080": {
+      "style": "newari_brick"
+    },
+    "a1642151082": {
+      "style": "newari_brick"
+    },
+    "a1642151084": {
+      "style": "newari_brick"
+    },
+    "a1642156012": {
+      "style": "newari_brick"
+    },
+    "a1642156014": {
+      "style": "newari_brick"
+    },
+    "a1642156016": {
+      "style": "newari_brick"
+    },
+    "a1642156018": {
+      "style": "newari_brick"
+    },
+    "a1642156020": {
+      "style": "newari_brick"
+    },
+    "a1642156022": {
+      "style": "newari_brick"
+    },
+    "a1642156024": {
+      "style": "newari_brick"
+    },
+    "a1642156026": {
+      "style": "newari_brick"
+    },
+    "a1642156028": {
+      "style": "newari_brick"
+    },
+    "a1642156030": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642156032": {
+      "style": "newari_brick"
+    },
+    "a1642156034": {
+      "style": "newari_brick"
+    },
+    "a1642156036": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642156038": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642156040": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642156042": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642156044": {
+      "style": "newari_brick"
+    },
+    "a1642156046": {
+      "style": "newari_brick"
+    },
+    "a1642156048": {
+      "style": "newari_brick"
+    },
+    "a1642156050": {
+      "style": "newari_brick"
+    },
+    "a1642156052": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159098": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159100": {
+      "style": "newari_brick"
+    },
+    "a1642159102": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159104": {
+      "style": "newari_brick"
+    },
+    "a1642159106": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159108": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159110": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159112": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159114": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159116": {
+      "style": "newari_brick"
+    },
+    "a1642159118": {
+      "style": "newari_brick"
+    },
+    "a1642159120": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159122": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a1642159124": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159126": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a1642159128": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a1642159130": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159132": {
+      "style": "newari_brick"
+    },
+    "a1642159134": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642159136": {
+      "style": "newari_brick"
+    },
+    "a1642159138": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642165442": {
+      "style": "newari_brick"
+    },
+    "a1642165446": {
+      "style": "newari_brick"
+    },
+    "a1642165448": {
+      "style": "newari_brick"
+    },
+    "a1642165450": {
+      "style": "newari_brick"
+    },
+    "a1642165452": {
+      "style": "newari_brick"
+    },
+    "a1642165454": {
+      "style": "newari_brick"
+    },
+    "a1642165456": {
+      "style": "newari_brick"
+    },
+    "a1642165458": {
+      "style": "newari_brick"
+    },
+    "a1642165462": {
+      "style": "newari_brick"
+    },
+    "a1642165464": {
+      "style": "newari_brick"
+    },
+    "a1642165468": {
+      "style": "newari_brick"
+    },
+    "a1642165486": {
+      "levels": 2
+    },
+    "a1642165490": {
+      "levels": 2
+    },
+    "a1642165492": {
+      "style": "newari_brick"
+    },
+    "a1642165494": {
+      "style": "newari_brick"
+    },
+    "a1642165496": {
+      "style": "newari_brick"
+    },
+    "a1642165498": {
+      "style": "newari_brick"
+    },
+    "a1642259010": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259012": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259014": {
+      "style": "newari_brick"
+    },
+    "a1642259016": {
+      "style": "newari_brick"
+    },
+    "a1642259018": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259020": {
+      "style": "newari_brick"
+    },
+    "a1642259022": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259024": {
+      "style": "newari_brick"
+    },
+    "a1642259026": {
+      "style": "newari_brick"
+    },
+    "a1642259028": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259030": {
+      "style": "newari_brick"
+    },
+    "a1642259032": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259034": {
+      "style": "newari_brick"
+    },
+    "a1642259036": {
+      "style": "newari_brick"
+    },
+    "a1642259038": {
+      "style": "newari_brick"
+    },
+    "a1642259040": {
+      "style": "newari_brick"
+    },
+    "a1642259042": {
+      "style": "newari_brick"
+    },
+    "a1642259044": {
+      "style": "newari_brick"
+    },
+    "a1642259046": {
+      "style": "newari_brick"
+    },
+    "a1642259048": {
+      "style": "newari_brick"
+    },
+    "a1642259050": {
+      "style": "newari_brick"
+    },
+    "a1642259052": {
+      "style": "newari_brick"
+    },
+    "a1642259054": {
+      "style": "newari_brick"
+    },
+    "a1642259056": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259058": {
+      "style": "newari_brick"
+    },
+    "a1642259060": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259062": {
+      "style": "newari_brick"
+    },
+    "a1642259064": {
+      "style": "newari_brick"
+    },
+    "a1642259066": {
+      "style": "newari_brick"
+    },
+    "a1642259068": {
+      "style": "newari_brick"
+    },
+    "a1642259070": {
+      "style": "newari_brick"
+    },
+    "a1642259072": {
+      "style": "newari_brick"
+    },
+    "a1642259074": {
+      "style": "newari_brick"
+    },
+    "a1642259076": {
+      "style": "newari_brick"
+    },
+    "a1642259078": {
+      "style": "newari_brick"
+    },
+    "a1642259080": {
+      "style": "newari_brick"
+    },
+    "a1642259082": {
+      "style": "newari_brick"
+    },
+    "a1642259084": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259086": {
+      "style": "newari_brick"
+    },
+    "a1642259088": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259090": {
+      "style": "newari_brick"
+    },
+    "a1642259092": {
+      "style": "newari_brick"
+    },
+    "a1642259094": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259098": {
+      "style": "newari_brick"
+    },
+    "a1642259100": {
+      "style": "newari_brick"
+    },
+    "a1642259102": {
+      "style": "newari_brick"
+    },
+    "a1642259104": {
+      "style": "newari_brick"
+    },
+    "a1642259106": {
+      "style": "newari_brick"
+    },
+    "a1642259128": {
+      "style": "newari_brick"
+    },
+    "a1642259134": {
+      "style": "newari_brick"
+    },
+    "a1642259136": {
+      "style": "newari_brick"
+    },
+    "a1642259138": {
+      "style": "newari_brick"
+    },
+    "a1642259140": {
+      "style": "newari_brick"
+    },
+    "a1642259142": {
+      "style": "newari_brick"
+    },
+    "a1642259144": {
+      "style": "newari_brick"
+    },
+    "a1642259146": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259148": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259150": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259152": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259154": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642259156": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642265286": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a1642265292": {
+      "style": "newari_brick"
+    },
+    "a1642265296": {
+      "style": "newari_brick"
+    },
+    "a1642265298": {
+      "style": "newari_brick"
+    },
+    "a1642265300": {
+      "style": "newari_brick"
+    },
+    "a1642265302": {
+      "style": "newari_brick"
+    },
+    "a1642265304": {
+      "style": "newari_brick"
+    },
+    "a1642265306": {
+      "style": "newari_brick"
+    },
+    "a1642265338": {
+      "style": "newari_brick"
+    },
+    "a1642265344": {
+      "style": "newari_brick"
+    },
+    "a1642265352": {
+      "levels": 2
+    },
+    "a2104361640": {
+      "levels": 2
+    },
+    "a2110596686": {
+      "style": "newari_brick"
+    },
+    "a2110596688": {
+      "style": "newari_brick"
+    },
+    "a2110596690": {
+      "style": "newari_brick"
+    },
+    "a2110596704": {
+      "style": "newari_brick"
+    },
+    "a2110596706": {
+      "style": "newari_brick"
+    },
+    "a2110596708": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a2110596710": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a2110596712": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a2110596714": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a2110596716": {
+      "style": "newari_brick"
+    },
+    "a2110596718": {
+      "style": "newari_brick"
+    },
+    "a2110596720": {
+      "levels": 1,
+      "style": "newari_brick"
+    },
+    "a2110596722": {
+      "style": "newari_brick"
+    },
+    "a2110596724": {
+      "style": "newari_brick"
+    },
+    "a2110596726": {
+      "style": "newari_brick"
+    },
+    "a2110596728": {
+      "style": "newari_brick"
+    },
+    "a2110596730": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a2110596732": {
+      "style": "newari_brick"
+    },
+    "a2110596734": {
+      "style": "newari_brick"
+    },
+    "a2110596736": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a2110596738": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a2110596740": {
+      "style": "newari_brick"
+    },
+    "a2110596742": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a2110596744": {
+      "style": "newari_brick"
+    },
+    "a2110596746": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a2110596748": {
+      "style": "newari_brick"
+    },
+    "a2110596750": {
+      "style": "newari_brick"
+    },
+    "a2110596752": {
+      "style": "newari_brick"
+    },
+    "a2110596754": {
+      "style": "newari_brick"
+    },
+    "a2110596756": {
+      "style": "newari_brick"
+    },
+    "a2112314294": {
+      "levels": 2
+    },
+    "a2112314304": {
+      "levels": 1
+    },
+    "a2112314312": {
+      "levels": 1
+    },
+    "a2112314314": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a2112314318": {
+      "levels": 2
+    },
+    "a2112314326": {
+      "levels": 2
+    },
+    "a2112733528": {
+      "levels": 2
+    },
+    "a2112733530": {
+      "levels": 1
+    },
+    "a2112733532": {
+      "levels": 2
+    },
+    "a2112733538": {
+      "levels": 2
+    },
+    "a2121871850": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a2121871852": {
+      "style": "newari_brick"
+    },
+    "a2121871854": {
+      "style": "newari_brick"
+    },
+    "a2121871856": {
+      "style": "newari_brick"
+    },
+    "a2121871858": {
+      "style": "newari_brick"
+    },
+    "a2121871884": {
+      "style": "newari_brick"
+    },
+    "a2121871886": {
+      "style": "newari_brick"
+    },
+    "a2121871888": {
+      "style": "newari_brick"
+    },
+    "a2121871890": {
+      "style": "newari_brick"
+    },
+    "a2121871892": {
+      "style": "newari_brick"
+    },
+    "a2121871894": {
+      "style": "newari_brick"
+    },
+    "a2121871896": {
+      "style": "newari_brick"
+    },
+    "a2121871898": {
+      "style": "newari_brick"
+    },
+    "a2121871900": {
+      "style": "newari_brick"
+    },
+    "a2121871902": {
+      "style": "newari_brick"
+    },
+    "a2121871904": {
+      "style": "newari_brick"
+    },
+    "a2121871906": {
+      "style": "newari_brick"
+    },
+    "a2121871908": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a2121871910": {
+      "style": "newari_brick"
+    },
+    "a2121871912": {
+      "style": "newari_brick"
+    },
+    "a2121871916": {
+      "style": "newari_brick"
+    },
+    "a2121871918": {
+      "style": "newari_brick"
+    },
+    "a2121871920": {
+      "style": "newari_brick"
+    },
+    "a2121871922": {
+      "remove": true
+    },
+    "a2121871924": {
+      "style": "newari_brick"
+    },
+    "a2121871926": {
+      "style": "newari_brick"
+    },
+    "a2121871930": {
+      "style": "newari_brick"
+    },
+    "a2121871942": {
+      "levels": 2
+    },
+    "a2121876364": {
+      "levels": 2,
+      "style": "newari_brick"
+    },
+    "a2121876366": {
+      "style": "newari_brick"
+    },
+    "a2121876368": {
+      "style": "newari_brick"
+    },
+    "a2121876370": {
+      "style": "newari_brick"
+    },
+    "a2121909626": {
+      "levels": 2
+    },
+    "a2122619794": {
+      "style": "newari_brick"
+    },
+    "a2122620094": {
+      "levels": 2
+    },
+    "a2122620096": {
+      "style": "newari_brick"
+    },
+    "a2122620098": {
+      "style": "newari_brick"
+    },
+    "a2122620100": {
+      "style": "newari_brick"
+    },
+    "a2122620106": {
+      "style": "newari_brick"
+    },
+    "a2122620108": {
+      "style": "newari_brick"
+    },
+    "a2122620110": {
+      "style": "newari_brick"
+    },
+    "a2122620112": {
+      "style": "newari_brick"
+    },
+    "a2122620114": {
+      "style": "newari_brick"
+    },
+    "a2122620118": {
+      "style": "newari_brick"
+    },
+    "a2122620120": {
+      "style": "newari_brick"
+    },
+    "a2122620122": {
+      "style": "newari_brick"
+    },
+    "a2122620124": {
+      "style": "newari_brick"
+    },
+    "a2122620126": {
+      "style": "newari_brick"
+    },
+    "a2122620128": {
+      "style": "newari_brick"
+    },
+    "a2122620130": {
+      "style": "newari_brick"
+    },
+    "a2122620132": {
+      "style": "newari_brick"
+    },
+    "a2122620148": {
+      "levels": 2
+    },
+    "a2844847906": {
+      "levels": 2
+    }
+  },
+  "roads": {},
+  "notes": "Panga (पाँगा) in Kirtipur: a Newar settlement of dense brick lanes (Khipaku, Lachhi, Dhwakhaphah) between Nagaun in the north and the Panga Road ridge, with newer RCC houses and farmland around it. The tile is zoned suburb with three storeys; footprints inside the three Newar blocks (Panga centre, the Dhokashi side to the north-east and Nagaun in the north) get brick style. Sheds under 22 m2 are one storey, small houses under 40 m2 two. Temples are brick with pitched roofs; the cineplex is glass; the school, health post and community buildings are institutional."
+}

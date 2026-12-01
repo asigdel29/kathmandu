@@ -1,0 +1,323 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "notes": "Dense RCC housing on the hillside around Tinchuli and Arubari, east of Boudha. Default storeys stay at three; footprints under 22 m2 are set to one storey and those under 40 m2 to two where the data gives no storey count. Six footprints that lie more than 30 percent inside a road surface are removed. The municipality office, health post, pre-school, hospital building and the two Buddhist institutions are restyled.",
+  "buildings": {
+    "a1034296146": {
+      "style": "temple_brick",
+      "levels": 3,
+      "name": "अन्तर्राष्ट्रिय बौद्ध एकेडेमी"
+    },
+    "a1035093196": {
+      "remove": true
+    },
+    "a1039804488": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Todddler Int'l Pre-School"
+    },
+    "a1812836104": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Gokarneshwor Municipality Office"
+    },
+    "a1820070212": {
+      "levels": 1
+    },
+    "a1820089476": {
+      "levels": 2
+    },
+    "a1821400548": {
+      "levels": 2
+    },
+    "a1821400572": {
+      "levels": 2
+    },
+    "a1821414082": {
+      "levels": 1
+    },
+    "a1821440368": {
+      "levels": 2
+    },
+    "a1821440370": {
+      "levels": 2
+    },
+    "a1821584046": {
+      "levels": 1
+    },
+    "a1821584050": {
+      "levels": 1
+    },
+    "a1821584060": {
+      "levels": 1
+    },
+    "a1821584064": {
+      "levels": 2
+    },
+    "a1821584066": {
+      "levels": 2
+    },
+    "a1821584072": {
+      "levels": 2
+    },
+    "a1821755874": {
+      "levels": 2
+    },
+    "a1821755926": {
+      "levels": 2
+    },
+    "a1821802314": {
+      "levels": 1
+    },
+    "a1821802316": {
+      "levels": 1
+    },
+    "a1821802330": {
+      "levels": 2
+    },
+    "a1822369138": {
+      "levels": 1
+    },
+    "a1822369176": {
+      "levels": 2
+    },
+    "a1822369204": {
+      "levels": 2
+    },
+    "a1822369222": {
+      "levels": 2
+    },
+    "a1822369224": {
+      "levels": 2
+    },
+    "a1822369230": {
+      "levels": 2
+    },
+    "a1822369248": {
+      "levels": 1
+    },
+    "a1822369250": {
+      "levels": 2
+    },
+    "a1822369302": {
+      "remove": true
+    },
+    "a1822369354": {
+      "levels": 2
+    },
+    "a1822403084": {
+      "levels": 2
+    },
+    "a1822403120": {
+      "levels": 2
+    },
+    "a1822403142": {
+      "levels": 2
+    },
+    "a1822403186": {
+      "levels": 2
+    },
+    "a1822403190": {
+      "levels": 2
+    },
+    "a1822572376": {
+      "levels": 2
+    },
+    "a1822572394": {
+      "levels": 2
+    },
+    "a1822879330": {
+      "levels": 1
+    },
+    "a1822880272": {
+      "levels": 2
+    },
+    "a1822883006": {
+      "levels": 1
+    },
+    "a1822885584": {
+      "levels": 1
+    },
+    "a1822886152": {
+      "levels": 2
+    },
+    "a1822887180": {
+      "levels": 1
+    },
+    "a1822889006": {
+      "levels": 2
+    },
+    "a1822889010": {
+      "levels": 2
+    },
+    "a1822889816": {
+      "levels": 2
+    },
+    "a1822889866": {
+      "levels": 2
+    },
+    "a1822889868": {
+      "remove": true
+    },
+    "a1822889874": {
+      "levels": 2
+    },
+    "a1822890762": {
+      "levels": 2
+    },
+    "a1822891308": {
+      "levels": 2
+    },
+    "a1822893040": {
+      "levels": 2
+    },
+    "a1822897414": {
+      "remove": true
+    },
+    "a1822901760": {
+      "levels": 1
+    },
+    "a1822902388": {
+      "levels": 2
+    },
+    "a1822911336": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "हिमालय उपचार केन्द्र"
+    },
+    "a1822911360": {
+      "levels": 2
+    },
+    "a1822911374": {
+      "levels": 1
+    },
+    "a1822911376": {
+      "levels": 1
+    },
+    "a1822911398": {
+      "levels": 2
+    },
+    "a1822929250": {
+      "levels": 1
+    },
+    "a1822929260": {
+      "levels": 2
+    },
+    "a1822929264": {
+      "levels": 2
+    },
+    "a1822929304": {
+      "levels": 2
+    },
+    "a1822929364": {
+      "levels": 2
+    },
+    "a1822929366": {
+      "levels": 2
+    },
+    "a1822929370": {
+      "levels": 2
+    },
+    "a1822929514": {
+      "levels": 1
+    },
+    "a1823045960": {
+      "levels": 2
+    },
+    "a1823046090": {
+      "levels": 2
+    },
+    "a1823048214": {
+      "levels": 2
+    },
+    "a1823069438": {
+      "levels": 1
+    },
+    "a1823077528": {
+      "levels": 2
+    },
+    "a1823099314": {
+      "levels": 1
+    },
+    "a1823099394": {
+      "levels": 2
+    },
+    "a1823099468": {
+      "levels": 2
+    },
+    "a1823099558": {
+      "levels": 2
+    },
+    "a1823417772": {
+      "levels": 2
+    },
+    "a1823418798": {
+      "remove": true
+    },
+    "a1823624332": {
+      "levels": 2
+    },
+    "a1827180368": {
+      "levels": 2
+    },
+    "a1828308992": {
+      "levels": 2
+    },
+    "a2791873240": {
+      "style": "temple_brick",
+      "levels": 3,
+      "name": "Taklung Kagyu Tashi Pal Monastic School"
+    },
+    "a2822802784": {
+      "levels": 2
+    },
+    "a2973049384": {
+      "levels": 1
+    },
+    "a2973049386": {
+      "levels": 1
+    },
+    "a2973049388": {
+      "levels": 1
+    },
+    "a2973049400": {
+      "levels": 2
+    },
+    "a2973049402": {
+      "levels": 2
+    },
+    "a392557556": {
+      "name": "NPN Building"
+    },
+    "a437180054": {
+      "name": "Chapa Ghar"
+    },
+    "a442663216": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat",
+      "name": "G.S. School"
+    },
+    "a453767836": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Jorpati Sub Health Post"
+    },
+    "a686141516": {
+      "levels": 2
+    },
+    "a686141624": {
+      "levels": 2
+    },
+    "a686141632": {
+      "levels": 2
+    },
+    "a686141644": {
+      "remove": true
+    }
+  }
+}

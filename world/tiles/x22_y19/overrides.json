@@ -1,0 +1,199 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a681554778": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "White Gompa"
+    },
+    "a755464628": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Sidheswori Temple"
+    },
+    "a1638901176": {
+      "style": "temple_brick",
+      "levels": 1,
+      "roof": "pitched",
+      "name": "Radha-Krishna Temple"
+    },
+    "a755476358": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Gonarkeswor Municipality Office"
+    },
+    "a2084167458": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat",
+      "name": "Centennial College"
+    },
+    "a2084170634": {
+      "style": "rcc_plaster_white",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Peace Banquet Hall"
+    },
+    "a1043510022": {
+      "style": "commercial_glass",
+      "levels": 3,
+      "roof": "flat",
+      "name": "T-mart"
+    },
+    "a1638941422": {
+      "remove": true
+    },
+    "a909608454": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Karma Thinley Gompa"
+    },
+    "a412176546": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a439849260": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a439849268": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a439849280": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a439849286": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a439849288": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a439849292": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a439849296": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a439857180": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a439857184": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a439857186": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a439857192": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a439857202": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a439857210": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a439857218": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a442725380": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a442725382": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a442726912": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a442726914": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a442732662": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a442732666": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a442732668": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a452673004": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a452673006": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a452673008": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a454532568": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a454532570": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a454532576": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    }
+  },
+  "roads": {},
+  "notes": "Nayabasti (Jorpati side of Gokarneshwor): a hillside of three-storey houses and small schools in tight lanes, with the Chabahil-Boudha-Jorpati road crossing the middle. Temples and the college take the temple and institutional styles. The Chamunda Temple outline is a 67 x 64 m walled compound crossed by footpaths, so it is removed and the shrine stands at its point; schools take the institutional style."
+}
