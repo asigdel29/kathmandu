@@ -13,14 +13,14 @@ import { adjustHaze, type WeatherLook } from '../weather/mapping.ts';
 import { PAGE_LIGHT } from './page/pageMaterial.ts';
 import { PANE_GLOW, PaperMaterials } from './materials.ts';
 import { BuildingPaper } from './buildings/index.ts';
-import { PALETTE, STOCK } from './palette.ts';
+import { PALETTE } from './palette.ts';
+import { stockTextures, UNIT } from './stock.ts';
 
 /** The only look mode: the realistic path (node materials, TSL post) is gone. */
 export type LookMode = 'paper';
 export const LOOK_MODE: LookMode = 'paper';
 
-/** Kit values are authored for a 3.6-unit hero; the game's hero is 1.7 m. */
-export const UNIT = 1.7 / 3.6;
+export { UNIT };
 /** Half-size of the key's shadow box (m) and its distance from the look-at point: covers the diorama frame. */
 export const SHADOW_EXTENT_M = 42;
 export const SHADOW_DISTANCE_M = 150;
@@ -100,7 +100,7 @@ export class PaperLook {
     this.renderer = r;
     scene.background = new THREE.Color(PALETTE.hazeDay);
     scene.fog = null;
-    this.paper = paperTextures(r, { color: STOCK, unitsPerTile: 6 * UNIT });
+    this.paper = stockTextures(r);
     this.materials = new PaperMaterials(this.paper);
     this.buildings = new BuildingPaper(this.paper, r);
     const d = MOODS.day;

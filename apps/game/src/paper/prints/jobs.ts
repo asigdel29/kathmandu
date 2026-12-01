@@ -1,0 +1,23 @@
+/** What the print worker can build, by name (see replay.ts). The builds themselves are in run.ts, which only the worker loads. */
+import type { PaperRecipe, VehicleTuning, VehicleType } from '@ktm/schema';
+import type { VariantIndex } from '../../vehicles/vehicleSpec.ts';
+
+export type PrintJob =
+  | { kind: 'vehicle'; type: VehicleType; variant: VariantIndex; tuning: VehicleTuning }
+  | { kind: 'hero'; slug: string; recipe: PaperRecipe; footprint?: [number, number][] }
+  | { kind: 'prop'; type: string; index: number }
+  | { kind: 'facades'; style: number }
+  | { kind: 'roofs'; roof: number }
+  /** The airfield's terminals and tower, risen nearest `from` first (the order sets their print seeds). */
+  | { kind: 'terminals'; from: { x: number; z: number } };
+
+export function jobKey(j: PrintJob): string {
+  switch (j.kind) {
+    case 'vehicle': return `vehicle:${j.type}:${j.variant}`;
+    case 'hero': return `hero:${j.slug}`;
+    case 'prop': return `prop:${j.type}:${j.index}`;
+    case 'facades': return `facades:${j.style}`;
+    case 'roofs': return `roofs:${j.roof}`;
+    case 'terminals': return 'terminals';
+  }
+}

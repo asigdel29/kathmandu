@@ -230,6 +230,17 @@ export class TileStreamer {
 
   loaded(): ReadonlyMap<TileId, LoadedTile> { return this.tiles; }
 
+  /** The id and height grid of every loaded tile that touches the circle (x, z, r): what the airfield's worker lays its sheets on. */
+  heightsNear(x: number, z: number, r: number): { id: TileId; height: Float32Array }[] {
+    const out: { id: TileId; height: Float32Array }[] = [];
+    for (const t of this.tiles.values()) {
+      const o = t.group.position;
+      const dx = Math.max(o.x - x, 0, x - (o.x + TILE_SIZE_M)), dz = Math.max(o.z - z, 0, z - (o.z + TILE_SIZE_M));
+      if (dx * dx + dz * dz <= r * r) out.push({ id: t.id, height: t.height });
+    }
+    return out;
+  }
+
   /**
    * Settles when every tile within `r` metres of (x, z) that the ring wants at full detail is in: how far a walker may go
    * before the rest of the ring has arrived (its buildings and ground are what he walks into).

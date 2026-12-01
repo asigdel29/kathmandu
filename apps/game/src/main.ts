@@ -36,6 +36,7 @@ import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
 import { prewarmVehicles } from './vehicles/paperVehicle.ts';
+import { prints } from './paper/prints/service.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
@@ -213,7 +214,8 @@ async function main(): Promise<void> {
   // The airfield is laid again when ground arrives under it, not whenever any tile anywhere does.
   const airfieldAt = airfieldCentre();
   const air = new AirTraffic(
-    { scene, camera, paper: look.paper, materials: look.materials, heightAt: (x, z) => streamer.heightAt(x, z), loadedTiles: () => streamer.countNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800) },
+    { scene, camera, paper: look.paper, materials: look.materials, heightAt: (x, z) => streamer.heightAt(x, z), loadedTiles: () => streamer.countNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800),
+      terrain: () => streamer.heightsNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800) },
     { enabled: layers.air, fixtureUrl: config.flights ? `${import.meta.env.BASE_URL}${config.flights.replace(/^\//, '')}` : undefined },
   );
   new Layers(document.body, layers, (s) => air.setEnabled(s.air), storage);
@@ -409,6 +411,7 @@ async function main(): Promise<void> {
   // A player's first frame waits for the tile under the view alone, the rest of the ring streams in around it (nearest first);
   // a test or a capture run waits for the whole full-detail ring, so its frames do not depend on timing.
   const lean = !navigator.webdriver && !document.body.classList.contains('capture');
+  prints.enabled = lean; // a player's paper is printed in the print worker; a test or a capture prints on this thread, as it always did
   // The rest of the ring is held back until the first frame is out: until then the one tile has the network and the thread to itself.
   let releaseTiles = (): void => {};
   if (exploreStart && lean) streamer.hold(new Promise<void>((r) => { releaseTiles = r; }));

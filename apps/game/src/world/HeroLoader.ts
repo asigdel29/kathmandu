@@ -4,6 +4,8 @@ import { BASE_ELEVATION_M, lonLatToLocal } from '@ktm/geo';
 import type { Manifest, ManifestHero } from '@ktm/schema';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { buildPaperHero, type PaperHero } from '../paper/landmarks/index.ts';
+import { prints } from '../paper/prints/service.ts';
+import { releasePrints } from '../paper/prints/replay.ts';
 import type { Physics } from '../physics/Physics.ts';
 
 export interface HeroTransform { position: { x: number; y: number; z: number }; rotationY: number; scale: number }
@@ -90,12 +92,18 @@ export class HeroLoader {
   /** The placed group for a slug, if loaded. */
   get(slug: string): THREE.Group | undefined { return this.placed.get(slug); }
 
-  /** A hero built from its paper recipe: no fetch, no model file. */
-  private buildPaper(slug: string, hero: ManifestHero): void {
+  /** A hero built from its paper recipe: no fetch, no model file. Its cards are printed in the print worker where there is one. */
+  private async buildPaper(slug: string, hero: ManifestHero): Promise<void> {
     const { paper } = this.opts;
     if (!paper || !hero.paper) { this.failed.add(slug); console.warn(`hero ${slug}: no paper textures to print its recipe on`); return; }
+    this.inFlight.add(slug);
     try {
-      const built = buildPaperHero(hero.paper, { paper, footprint: hero.footprint as [number, number][] | undefined, heightAt: frameHeightAt(hero, this.heightAt) });
+      const footprint = hero.footprint as [number, number][] | undefined;
+      const records = await prints.prepare({ kind: 'hero', slug, recipe: hero.paper, footprint });
+      // the tile went away while the cards were being printed: drop them
+      if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { if (records) releasePrints(records); return; }
+      const build = () => buildPaperHero(hero.paper!, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt) });
+      const built = records ? prints.replay(records, build).result : build();
       const group = new THREE.Group(); group.name = `hero:${slug}`; group.add(built.group);
       applyHeroTransform(group, heroTransform(hero, this.heightAt));
       this.scene.add(group);
@@ -103,11 +111,13 @@ export class HeroLoader {
       this.opts.physics?.addHero(slug, group, built.solids);
     } catch (e) {
       this.failed.add(slug); console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      this.inFlight.delete(slug);
     }
   }
 
   private async load(slug: string, hero: ManifestHero): Promise<void> {
-    if (hero.paper) { this.buildPaper(slug, hero); return; }
+    if (hero.paper) { await this.buildPaper(slug, hero); return; }
     if (!hero.sha256) { this.failed.add(slug); console.warn(`hero ${slug}: neither a paper recipe nor a model`); return; }
     // a model file: a legacy hero, rebuilt as paper by its hero card
     const url = heroModelUrl(this.worldBase, slug, hero.sha256);

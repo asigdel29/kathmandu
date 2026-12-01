@@ -5,7 +5,8 @@ import type { Physics } from '../physics/Physics.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import type { PuppetKind } from '../paper/puppet.ts';
 import { seatOffset } from '../vehicles/seats.ts';
-import { driverClone, instantiateVariant, setRoll, type VehicleRig } from '../vehicles/paperVehicle.ts';
+import { prints } from '../paper/prints/service.ts';
+import { driverClone, hasVehicleTemplate, instantiateVariant, prepareVehicle, setRoll, type VehicleRig } from '../vehicles/paperVehicle.ts';
 import { hashSeed, variantOf } from '../vehicles/vehicleSpec.ts';
 import { IDM, idmAccel, idmStep } from './idm.ts';
 import { laneCentre } from './lane.ts';
@@ -488,7 +489,10 @@ export class Traffic {
   /** A vehicle's paper rig with its seated driver (a bust in a car, the full rider on a motorbike). */
   private createView(a: TrafficCar): CarView | undefined {
     if (!this.paper) return undefined;
-    const rig = instantiateVariant(a.type, variantOf(a.id), this.paper, this.tunings[a.type]);
+    // a vehicle whose cards are not built yet is printed in the worker first; it shows when they are
+    const variant = variantOf(a.id);
+    if (prints.available && !hasVehicleTemplate(a.type, variant, this.paper)) { void prepareVehicle(a.type, variant, this.paper, this.tunings[a.type]); return undefined; }
+    const rig = instantiateVariant(a.type, variant, this.paper, this.tunings[a.type]);
     const driver = TWO_WHEELERS.includes(a.type)
       ? driverClone('rider', 'bike', this.paper, false)
       : driverClone(DRIVER_KINDS[hashSeed(a.id) % DRIVER_KINDS.length]!, 'car', this.paper, true);
