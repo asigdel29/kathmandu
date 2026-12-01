@@ -128,8 +128,7 @@ it('exports foot-class ways to nav.json as lanes 0, speed 5 edges with the ROAD_
 
 it('carries a footprint grade into the meta counts and the _GRADE vertex attribute', async () => {
   const { readFileSync: read, writeFileSync: write } = await import('node:fs');
-  const { NodeIO } = await import('@gltf-transform/core');
-  const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions');
+  const { readGlb } = await import('../gltf/io.ts');
   const { BUILDING_GRADES } = await import('@ktm/schema');
   const sq = (x: number) => [[x, 200], [x + 10, 200], [x + 10, 210], [x, 210], [x, 200]];
   const lines = [
@@ -144,7 +143,7 @@ it('carries a footprint grade into the meta counts and the _GRADE vertex attribu
   const res = await buildTile('x14_y17', { ...inp, outDir: dir, quiet: true });
   // w2 has no grade property (older features): graded from its tags, 3 storeys is `real`
   expect(res.meta.counts.buildingsByGrade).toEqual({ tall: 1, infill: 1, detected: 1, real: 1 });
-  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(`${dir}/buildings.glb`);
+  const doc = await readGlb(`${dir}/buildings.glb`);
   const walls = doc.getRoot().listMeshes()[0]!.listPrimitives()[0]!; // primitive 0 = walls
   const grades = walls.getAttribute('_GRADE')!;
   expect(grades.getComponentType()).toBe(5121); // UNSIGNED_BYTE

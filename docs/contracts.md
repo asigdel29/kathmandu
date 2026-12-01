@@ -69,6 +69,8 @@ kathmandu/
 - Hero: `hero.json` validated by `Hero` schema; model is authored in meters, +Y up, origin at ground level at the landmark's anchor lat/lon, facing +Z = south before `rotationDeg` is applied (rotation is about Y, degrees clockwise seen from above).
 - Hero placement at runtime: `manifest.heroes[<slug>]` = `{ tile, url, sha256, lat, lon, rotationDeg, scale }` (copied from `hero.json`). Once `tile` is loaded, the runtime fetches `<world base>heroes/<slug>/<sha256>/model.glb` and places it at `lonLatToLocal(lon, lat)`, Y = terrain height there − `BASE_ELEVATION_M`, `rotation.y = −rotationDeg·π/180`, uniform `scale`. A missing model logs one warning and is skipped. `?hero=<slug>` starts the player 60 m south of the anchor.
 
+**Compressed geometry and delivery (since `PIPELINE_VERSION` 8).** Every tile `.glb` is written with `KHR_mesh_quantization` (Int16 `POSITION`, 14 bits over the mesh bounds, undone by the node transform) and `EXT_meshopt_compression`, which is **required**: a reader needs a meshopt decoder (the game registers `MeshoptDecoder` in `TileLoader`; the pipeline's `validate` and tests read through `readGlb` in `packages/pipeline/src/gltf/io.ts`). Normals are stored as 8-bit octahedral vectors; UVs, which are lengths in metres, are rounded to 1/64 m (`snapUv`); vertices are not reordered, so the order the builder wrote is the order the game reads. Every object under `tiles/<id>/<inputsHash>/` is uploaded gzipped with `Content-Encoding: gzip` and its own `Content-Type` (`model/gltf-binary`, `application/json`, `application/octet-stream`), so the browser decodes it and the bytes on the wire are the gzip. Check with `curl -sI -H 'Accept-Encoding: gzip' <object url>`. A change of format bumps `PIPELINE_VERSION`, which is part of `inputsHash`, so it lands under new paths and `skipIfExists` cannot keep the old files; older objects may stay, the manifest decides what players see.
+
 ## 6. Ownership and merge rules
 
 - A tile change may touch only `world/tiles/<its id>/**`. A landmark change may touch only `world/heroes/<its slug>/**`. CI fails any PR labelled `tile` or `hero` that touches other paths.
@@ -107,7 +109,7 @@ kind, twins 3+ widths apart), brand logos, or any signboard lettering that is no
 |---|---|
 | Frame time | ≤ 16.6 ms on M-series Mac at 1440p; ≤ 33 ms on a 2020 Intel laptop at 1080p |
 | Loaded tiles | 3×3 full (buildings+roads+props+walk walls), 7×7 terrain+buildings, 11×11 terrain only |
-| Per-tile download | ≤ 3 MB buildings (gzip; meshopt compression comes later), ≤ 1 MB roads |
+| Per-tile download | ≤ 3 MB buildings on the wire (meshopt-compressed and gzipped, section 5), ≤ 1 MB roads |
 | Buildings per tile | ≤ 8,000 footprints (`validate` fails above it). Added with the footprint merge (section 10): the densest tile, x14_y17, holds about 6,500 footprints against about 1,000 from OpenStreetMap alone; 8,000 leaves about 20 % headroom, and the `buildings.glb` byte limit rose from 8 MB to 12 MB with it (section 5) |
 | Draw calls | ≤ 400 per frame (one mesh per tile per layer; props instanced; the printed words add one per board colour, stop and tag pool, about 20) |
 | Printed words | ≤ 1.5 ms per frame at 1440p for boards, stops, tags and road names; one text atlas per tile, built within a CPU budget per frame, the nearest 6 kept |

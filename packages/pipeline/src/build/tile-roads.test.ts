@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { readGlb } from '../gltf/io.ts';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, HEIGHT_STEP } from '@ktm/geo';
 import { Nav } from '@ktm/schema';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -29,7 +28,7 @@ function segDist([px, pz]: XZ, pts: XZ[]): number {
 type P3 = [number, number, number];
 /** Asphalt ribbon vertices in world space: L, C, R per centreline sample. */
 async function asphaltRibbon(path: string): Promise<P3[]> {
-  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(path);
+  const doc = await readGlb(path);
   const node = doc.getRoot().listNodes().find((n) => n.getMesh())!;
   const m = node.getWorldMatrix();
   const prim = node.getMesh()!.listPrimitives().find((p) => p.getMaterial()?.getName() === 'asphalt')!;

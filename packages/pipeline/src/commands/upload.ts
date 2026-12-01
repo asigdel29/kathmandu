@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { gzipSync } from 'node:zlib';
 import { parseTileId, RANGE_KEYS } from '@ktm/geo';
 import { TileMeta } from '@ktm/schema';
 import { PATHS } from '../paths.ts';
@@ -8,7 +10,8 @@ export const BUCKET = 'kathmandu-world';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const MIME: Record<string, string> = { '.glb': 'model/gltf-binary', '.json': 'application/json', '.f32': 'application/octet-stream', '.geojsonl': 'application/octet-stream' };
 
-export interface UploadItem { file: string; key: string; contentType: string; cacheControl: string; skipIfExists: boolean }
+/** `contentEncoding`: the object is stored encoded and served with that header, so the browser decodes it; the file on disk stays plain. */
+export interface UploadItem { file: string; key: string; contentType: string; cacheControl: string; skipIfExists: boolean; contentEncoding?: 'gzip' }
 
 const mime = (f: string): string => MIME[f.slice(f.lastIndexOf('.'))] ?? 'application/octet-stream';
 
@@ -18,7 +21,7 @@ export function tileUploads(id: string, tilesDir: string = PATHS.tiles): UploadI
   const dir = `${tilesDir}/${id}`;
   if (!existsSync(`${dir}/meta.json`)) throw new Error(`no build for ${id}; run: bun run pipeline build ${id}`);
   const meta = TileMeta.parse(JSON.parse(readFileSync(`${dir}/meta.json`, 'utf8')));
-  return readdirSync(dir).sort().map((f) => ({ file: `${dir}/${f}`, key: `tiles/${id}/${meta.inputsHash}/${f}`, contentType: mime(f), cacheControl: IMMUTABLE, skipIfExists: true }));
+  return readdirSync(dir).sort().map((f) => ({ file: `${dir}/${f}`, key: `tiles/${id}/${meta.inputsHash}/${f}`, contentType: mime(f), cacheControl: IMMUTABLE, skipIfExists: true, contentEncoding: 'gzip' as const }));
 }
 
 export function manifestUpload(distDir: string = PATHS.dist): UploadItem {
@@ -110,8 +113,16 @@ export function writeHeroModel(slug: string, model: HeroModel, worldDir: string 
 }
 
 /** wrangler 4 defaults to local (miniflare) storage; --remote targets the real bucket. */
-export function putCommand(it: UploadItem, wrangler: string[] = ['wrangler']): string[] {
-  return [...wrangler, 'r2', 'object', 'put', `${BUCKET}/${it.key}`, '--remote', '--file', it.file, '--content-type', it.contentType, '--cache-control', it.cacheControl];
+export function putCommand(it: UploadItem, wrangler: string[] = ['wrangler'], file: string = it.file): string[] {
+  const cmd = [...wrangler, 'r2', 'object', 'put', `${BUCKET}/${it.key}`, '--remote', '--file', file, '--content-type', it.contentType, '--cache-control', it.cacheControl];
+  if (it.contentEncoding) cmd.push('--content-encoding', it.contentEncoding);
+  return cmd;
+}
+
+/** The bytes that are stored for an item: the file itself, or its gzip when the item carries `Content-Encoding: gzip`. */
+export function payload(it: UploadItem): Uint8Array {
+  const raw = readFileSync(it.file);
+  return it.contentEncoding === 'gzip' ? gzipSync(raw, { level: 9 }) : raw;
 }
 
 function wranglerCmd(): string[] { return (process.env.WRANGLER ?? 'wrangler').split(' ').filter(Boolean); }
@@ -125,7 +136,10 @@ function upload(items: UploadItem[]): void {
   let put = 0, skipped = 0;
   for (const it of items) {
     if (it.skipIfExists && exists(it.key)) { skipped++; console.log(`skip ${it.key}`); continue; }
-    const p = Bun.spawnSync(putCommand(it, wranglerCmd()), { stdout: 'ignore', stderr: 'inherit' });
+    let file = it.file, scratch: string | undefined;
+    if (it.contentEncoding) { scratch = mkdtempSync(`${tmpdir()}/ktm-put-`); file = `${scratch}/object`; writeFileSync(file, payload(it)); }
+    const p = Bun.spawnSync(putCommand(it, wranglerCmd(), file), { stdout: 'ignore', stderr: 'inherit' });
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
     if (p.exitCode !== 0) throw new Error(`upload failed: ${it.key}`);
     put++; console.log(`put ${it.key}`);
   }

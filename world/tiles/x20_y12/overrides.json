@@ -1,0 +1,25 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a2941748798": { "remove": true },
+    "a2941748800": { "remove": true },
+    "a1829288440": { "remove": true },
+    "a455789532": { "style": "institutional", "levels": 5, "roof": "flat", "name": "BP Eye Foundation (CHEERS)" },
+    "a685402108": { "style": "tin_shed", "levels": 1, "roof": "flat", "name": "Manohara Tarkari Bazar" },
+    "a2608017304": { "style": "tin_shed", "levels": 1, "roof": "flat", "name": "मनोहरा तरकारी बजार" },
+    "a1423978376": { "style": "institutional", "levels": 3, "roof": "flat", "name": "Kakhara school" },
+    "a357831668": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a423502018": { "style": "institutional", "levels": 2, "roof": "flat" },
+    "a439694282": { "style": "institutional", "levels": 2, "roof": "flat" },
+    "a439694474": { "style": "institutional", "levels": 1, "roof": "flat" },
+    "a445729326": { "style": "institutional", "levels": 3, "roof": "flat", "name": "Manohara Samudayik Swastha Kendra" },
+    "a1035197426": { "style": "institutional", "levels": 2, "roof": "flat", "name": "Madhyapur Ayarbed Ausadlaya" },
+    "a1829512684": { "style": "rcc_plaster_pastel", "levels": 1, "roof": "flat", "name": "Chattu Chai" },
+    "a1876726928": { "style": "commercial_glass", "levels": 3, "roof": "flat" },
+    "a1876727640": { "style": "rcc_plaster_pastel", "levels": 2, "roof": "flat" },
+    "a1891089708": { "style": "rcc_plaster_white", "levels": 2, "roof": "flat", "name": "Meat Shop" },
+    "a1891089710": { "style": "rcc_plaster_white", "levels": 2, "roof": "flat" },
+    "a1891089712": { "style": "rcc_plaster_white", "levels": 2, "roof": "flat" }
+  }
+}
