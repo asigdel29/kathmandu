@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { View } from '../config.ts';
 import type { Input } from '../input/Input.ts';
-import { clamp, MIN_TILT_DEG, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG, WALK_MAX_DIST_M, WALK_MAX_TILT_DEG, WALK_MIN_DIST_M, wrapDeg } from './view.ts';
+import { clamp, WALK_MIN_TILT_DEG, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG, WALK_MAX_DIST_M, WALK_MAX_TILT_DEG, WALK_MIN_DIST_M, wrapDeg } from './view.ts';
 
 export type CameraMode = 'foot' | 'drive' | 'sail' | 'fly';
 
@@ -11,10 +11,12 @@ export const DIORAMA_FOV_DEG = 28;
 export const PITCH_DEFAULT_DEG = 46;
 /** Camera to look-at distance, metres: the 1.7 m hero is ~9.5 % of the frame height at this distance and FOV (spec: 6-10 %). */
 export const DIORAMA_DIST_M = 36;
-/** The chase camera tilts within MIN_TILT_DEG..60 deg below the horizon (view.ts); `view=iso` starts it at ISO_PITCH_DEG. */
-export const PITCH_MIN_DEG = MIN_TILT_DEG;
+/** The chase camera tilts within WALK_MIN_TILT_DEG..60 deg below the horizon (view.ts); `view=iso` starts it at ISO_PITCH_DEG. */
+export const PITCH_MIN_DEG = WALK_MIN_TILT_DEG;
 export const PITCH_MAX_DEG = WALK_MAX_TILT_DEG;
 export const ISO_PITCH_DEG = 54;
+/** The chase camera never sits lower than this above the ground under it (m): at the 10 deg floor of Walk a slope behind the hero would otherwise swallow it. */
+export const MIN_CAMERA_ABOVE_GROUND_M = 1.8;
 /** A steady walk trails the look-at point by this much time (critically damped spring, omega = 2 / lag). */
 export const SPRING_LAG_S = 0.4;
 /** While driving the view swings round behind the vehicle with this time constant. */
@@ -77,6 +79,8 @@ export class FollowCamera {
   private vel = new THREE.Vector3();
   private goal = new THREE.Vector3();
   private first = true;
+  /** Ground height (world Y) under a point, where known: the camera is held above it. */
+  groundAt?: (x: number, z: number) => number | undefined;
 
   constructor(readonly camera: THREE.PerspectiveCamera, public view: View) {
     camera.near = NEAR_M; camera.far = FAR_M;
@@ -124,6 +128,8 @@ export class FollowCamera {
       this.first = false;
     } else springStep(this.look, this.vel, this.goal, dt);
     dioramaPosition(this.look, this.yaw, this.pitch, this.dist, cam.position);
+    const g = this.groundAt?.(cam.position.x, cam.position.z);
+    if (g !== undefined && Number.isFinite(g) && cam.position.y < g + MIN_CAMERA_ABOVE_GROUND_M) cam.position.y = g + MIN_CAMERA_ABOVE_GROUND_M;
     cam.lookAt(this.look);
   }
 }

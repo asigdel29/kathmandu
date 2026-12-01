@@ -55,6 +55,10 @@ export class PaperPost {
   view: number;
   bandScale?: number;
   magnify?: number;
+  /** An optional pass drawn before the scene (the paper sky and far range); the scene then draws over it on a cleared depth. */
+  backdrop: { active: boolean; render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera): void } | null;
+  /** An optional pass drawn over the finished frame, given the scene's depth texture (the peak tags). */
+  overlay: { active: boolean; render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, depth: THREE.DepthTexture): void } | null;
   apply(): void;
   setSize(w: number, h: number): void;
   render(time?: number): void;
