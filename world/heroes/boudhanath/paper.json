@@ -2,19 +2,19 @@
   "version": 1,
   "kit": "stupa",
   "seed": 5121,
-  "scale": 0.5,
+  "scale": 1,
   "yawDeg": 0,
   "accents": ["#E8902B", "#3F7DB3"],
   "site": { "kind": "terrace", "height": 0.5, "below": 4, "riverHalfWidth": 9 },
   "params": {
-    "radius": 15.4,
-    "domeHeight": 9.6,
-    "harmika": 7.2,
+    "radius": 19,
+    "domeHeight": 12,
+    "harmika": 5.8,
     "spireSteps": 13,
-    "spireHeight": 7.4,
-    "drumHeight": 2.2,
+    "spireHeight": 9.5,
+    "drumHeight": 1.6,
     "lotus": false,
     "flags": 8,
-    "plinth": { "halfWidth": 34, "levels": 3, "rise": 2.2 }
+    "plinth": { "halfWidth": 31, "levels": 3, "rise": 1.5 }
   }
 }

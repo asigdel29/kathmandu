@@ -2,21 +2,21 @@
   "version": 1,
   "kit": "pagoda",
   "seed": 3319,
-  "scale": 0.5,
+  "scale": 1,
   "yawDeg": 37.2,
   "accents": ["#E8902B", "#3F7DB3"],
   "site": { "kind": "page", "height": 1, "below": 6, "river": [[14, 60], [30, 38], [52, 4], [75, -30], [90, -60]], "riverHalfWidth": 9 },
   "params": {
     "width": 15.5,
     "tiers": 2,
-    "storeyHeight": 8.5,
+    "storeyHeight": 6.8,
     "taper": 0.78,
     "shrink": 0.9,
     "overhang": 2.2,
     "gilt": true,
     "body": "timber",
-    "finial": 6,
-    "podium": { "levels": 3, "rise": 0.4, "grow": 1.6 }
+    "finial": 4.8,
+    "podium": { "levels": 3, "rise": 0.32, "grow": 1.4 }
   },
   "plinth": { "steps": 4, "width": 3.5, "run": 0.9, "rise": 0.17, "headingDeg": 37.2, "parapet": 0.4 },
   "plinthAt": [-6, 7.9]
