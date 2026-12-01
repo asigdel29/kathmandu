@@ -1,0 +1,1051 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a411198542": {
+      "levels": 2
+    },
+    "a411198594": {
+      "levels": 2
+    },
+    "a414271520": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a414271522": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a414271524": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a414271528": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a414271536": {
+      "style": "institutional"
+    },
+    "a414271544": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a414271566": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a414271568": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a414271574": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a414271576": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a414271580": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a423781440": {
+      "levels": 2
+    },
+    "a423797022": {
+      "remove": true
+    },
+    "a423797054": {
+      "remove": true
+    },
+    "a449315708": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a449315710": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a449315712": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a449315718": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a488726886": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a488727106": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a595545870": {
+      "levels": 2
+    },
+    "a595547858": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a595547882": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a595626904": {
+      "levels": 2
+    },
+    "a8042355": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a604740572": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a605731918": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a605731922": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a605731930": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a605731952": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a605731954": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a21927557": {
+      "style": "institutional",
+      "levels": 2,
+      "name": "Army Museum"
+    },
+    "a681949340": {
+      "levels": 2
+    },
+    "a682145580": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a682145584": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a682145594": {
+      "levels": 2
+    },
+    "a683598298": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a683651892": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a684213012": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a684213016": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a684627464": {
+      "levels": 2
+    },
+    "a684627468": {
+      "levels": 2
+    },
+    "a684628004": {
+      "levels": 2
+    },
+    "a684628008": {
+      "levels": 2
+    },
+    "a684880218": {
+      "levels": 2
+    },
+    "a685719982": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a685719988": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a685719998": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a685720010": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a686297664": {
+      "levels": 2
+    },
+    "a686299944": {
+      "levels": 2
+    },
+    "a686305666": {
+      "levels": 1
+    },
+    "a686306190": {
+      "levels": 1
+    },
+    "a686951738": {
+      "levels": 2
+    },
+    "a686951742": {
+      "levels": 1
+    },
+    "a686951748": {
+      "levels": 2
+    },
+    "a686951756": {
+      "levels": 2
+    },
+    "a686951768": {
+      "levels": 2
+    },
+    "a686954988": {
+      "levels": 2
+    },
+    "a686955000": {
+      "levels": 1
+    },
+    "a686956510": {
+      "levels": 2
+    },
+    "a686964826": {
+      "levels": 2
+    },
+    "a686974438": {
+      "levels": 2
+    },
+    "a686987648": {
+      "levels": 2
+    },
+    "a740440774": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a903297846": {
+      "levels": 2
+    },
+    "a905168832": {
+      "levels": 2
+    },
+    "a905168834": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1034324956": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1034324960": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1034324964": {
+      "levels": 2
+    },
+    "a1034324972": {
+      "levels": 2
+    },
+    "a1034324986": {
+      "levels": 2
+    },
+    "a1034324988": {
+      "levels": 1
+    },
+    "a1034325010": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1034325022": {
+      "levels": 1
+    },
+    "a1034451958": {
+      "levels": 2
+    },
+    "a1035668130": {
+      "remove": true
+    },
+    "a1035738346": {
+      "remove": true
+    },
+    "a1035739416": {
+      "levels": 2
+    },
+    "a1287738250": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1298804146": {
+      "levels": 2
+    },
+    "a1298804150": {
+      "levels": 2
+    },
+    "a1298804160": {
+      "levels": 2
+    },
+    "a1298804164": {
+      "levels": 2
+    },
+    "a1298804220": {
+      "levels": 2
+    },
+    "a1298804222": {
+      "levels": 1
+    },
+    "a1299689374": {
+      "levels": 2
+    },
+    "a1299689390": {
+      "levels": 2
+    },
+    "a1299689400": {
+      "levels": 1
+    },
+    "a1299689444": {
+      "levels": 1
+    },
+    "a1299689450": {
+      "levels": 1
+    },
+    "a1299689458": {
+      "levels": 1
+    },
+    "a1299689464": {
+      "levels": 2
+    },
+    "a1299689470": {
+      "levels": 2
+    },
+    "a1299765580": {
+      "levels": 2
+    },
+    "a1299765584": {
+      "levels": 1
+    },
+    "a1299765612": {
+      "levels": 1
+    },
+    "a1299765628": {
+      "levels": 1
+    },
+    "a1299765654": {
+      "levels": 2
+    },
+    "a1299765656": {
+      "levels": 2
+    },
+    "a1299765682": {
+      "levels": 2
+    },
+    "a1299765692": {
+      "levels": 2
+    },
+    "a1299765696": {
+      "remove": true
+    },
+    "a1300017288": {
+      "levels": 2
+    },
+    "a1300017302": {
+      "levels": 2
+    },
+    "a1300017330": {
+      "levels": 2
+    },
+    "a1300017332": {
+      "levels": 2
+    },
+    "a1300017354": {
+      "levels": 2
+    },
+    "a1301000348": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1301023480": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1301023484": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1301023488": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1301048676": {
+      "levels": 2
+    },
+    "a1301048686": {
+      "levels": 2
+    },
+    "a1301048692": {
+      "levels": 2
+    },
+    "a1301048702": {
+      "levels": 2
+    },
+    "a1301048728": {
+      "levels": 2
+    },
+    "a1301048730": {
+      "levels": 2
+    },
+    "a1301048778": {
+      "levels": 2
+    },
+    "a1301048784": {
+      "levels": 2
+    },
+    "a1301826106": {
+      "levels": 2
+    },
+    "a1303078176": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1303944690": {
+      "levels": 2
+    },
+    "a1598590356": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1598590358": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1805842312": {
+      "levels": 2
+    },
+    "a1805896072": {
+      "levels": 1
+    },
+    "a1805896074": {
+      "levels": 1
+    },
+    "a1805896076": {
+      "levels": 1
+    },
+    "a1805896078": {
+      "levels": 1
+    },
+    "a1805896080": {
+      "levels": 2
+    },
+    "a1805896084": {
+      "levels": 2
+    },
+    "a1805896092": {
+      "levels": 2
+    },
+    "a1805896110": {
+      "levels": 1
+    },
+    "a1805896112": {
+      "levels": 2
+    },
+    "a1805896114": {
+      "levels": 2
+    },
+    "a1805896120": {
+      "levels": 1
+    },
+    "a1805896128": {
+      "levels": 1
+    },
+    "a1805896140": {
+      "levels": 2
+    },
+    "a1805896142": {
+      "levels": 2
+    },
+    "a1805896144": {
+      "levels": 2
+    },
+    "a1805896146": {
+      "remove": true
+    },
+    "a1805896148": {
+      "levels": 2
+    },
+    "a1805896152": {
+      "levels": 2
+    },
+    "a1805896162": {
+      "levels": 2
+    },
+    "a1805896164": {
+      "levels": 1
+    },
+    "a1805896170": {
+      "levels": 2
+    },
+    "a1805896172": {
+      "levels": 2
+    },
+    "a1805896182": {
+      "remove": true
+    },
+    "a1805896184": {
+      "levels": 2
+    },
+    "a1805896186": {
+      "levels": 2
+    },
+    "a1805896188": {
+      "levels": 2
+    },
+    "a1805896190": {
+      "levels": 2
+    },
+    "a1805896192": {
+      "levels": 2
+    },
+    "a1805896194": {
+      "levels": 2
+    },
+    "a1805896196": {
+      "levels": 2
+    },
+    "a1805896202": {
+      "remove": true
+    },
+    "a1805896204": {
+      "levels": 2
+    },
+    "a1805896206": {
+      "levels": 2
+    },
+    "a1805896208": {
+      "levels": 2
+    },
+    "a1805896210": {
+      "levels": 2
+    },
+    "a1805896212": {
+      "levels": 1
+    },
+    "a1805896214": {
+      "levels": 2
+    },
+    "a1805896216": {
+      "levels": 1
+    },
+    "a1805896218": {
+      "levels": 2
+    },
+    "a1805896220": {
+      "levels": 2
+    },
+    "a1805896224": {
+      "levels": 2
+    },
+    "a1805896226": {
+      "levels": 1
+    },
+    "a1805896228": {
+      "levels": 2
+    },
+    "a1805896230": {
+      "levels": 1
+    },
+    "a1805896232": {
+      "levels": 2
+    },
+    "a1805896236": {
+      "levels": 1
+    },
+    "a1805896238": {
+      "levels": 2
+    },
+    "a1805896246": {
+      "levels": 2
+    },
+    "a1805896250": {
+      "levels": 2
+    },
+    "a1805922286": {
+      "levels": 2
+    },
+    "a1805922296": {
+      "levels": 2
+    },
+    "a1805922312": {
+      "levels": 1
+    },
+    "a1805922316": {
+      "levels": 2
+    },
+    "a1805922342": {
+      "levels": 2
+    },
+    "a1805922344": {
+      "levels": 2
+    },
+    "a1805922346": {
+      "levels": 1
+    },
+    "a1805922348": {
+      "levels": 2
+    },
+    "a1805922350": {
+      "levels": 2
+    },
+    "a1805922358": {
+      "levels": 2
+    },
+    "a1805922364": {
+      "levels": 1
+    },
+    "a1805922366": {
+      "levels": 2
+    },
+    "a1805922380": {
+      "levels": 1
+    },
+    "a1805938012": {
+      "levels": 2
+    },
+    "a1805938034": {
+      "levels": 1
+    },
+    "a1805938036": {
+      "levels": 1
+    },
+    "a1805938044": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1805938048": {
+      "levels": 2
+    },
+    "a1805938050": {
+      "levels": 2
+    },
+    "a1805938052": {
+      "levels": 2
+    },
+    "a1805938054": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1805965040": {
+      "levels": 2
+    },
+    "a1805965042": {
+      "levels": 2
+    },
+    "a1805965044": {
+      "levels": 1
+    },
+    "a1805965046": {
+      "levels": 1
+    },
+    "a1806206282": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1806206288": {
+      "levels": 1
+    },
+    "a1806207580": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1806267632": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1806267636": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1806267640": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1806267646": {
+      "levels": 2
+    },
+    "a1806267648": {
+      "levels": 2
+    },
+    "a1806924774": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1806924778": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1806924780": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1806924800": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1806924802": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1806924818": {
+      "levels": 2
+    },
+    "a1807477788": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1807477790": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1807477792": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1807477794": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1807477796": {
+      "levels": 2
+    },
+    "a1807477800": {
+      "levels": 2
+    },
+    "a1807477810": {
+      "levels": 1
+    },
+    "a1807477812": {
+      "levels": 1
+    },
+    "a1807477816": {
+      "levels": 1
+    },
+    "a1807477818": {
+      "levels": 1
+    },
+    "a1807477832": {
+      "levels": 1
+    },
+    "a1807477834": {
+      "levels": 1
+    },
+    "a1807477836": {
+      "levels": 2
+    },
+    "a1807477850": {
+      "levels": 2
+    },
+    "a1807477852": {
+      "levels": 2
+    },
+    "a1807477858": {
+      "levels": 2
+    },
+    "a1807477860": {
+      "levels": 1
+    },
+    "a1807502246": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1807502252": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1807502256": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1807503810": {
+      "levels": 2
+    },
+    "a1807503812": {
+      "levels": 2
+    },
+    "a1808001056": {
+      "levels": 1
+    },
+    "a1808001204": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1808019338": {
+      "levels": 2
+    },
+    "a1808019472": {
+      "levels": 1
+    },
+    "a1808019476": {
+      "levels": 1
+    },
+    "a24557923": {
+      "style": "institutional",
+      "levels": 2,
+      "name": "Chhauni Museum"
+    },
+    "a1808388208": {
+      "levels": 2
+    },
+    "a1808388210": {
+      "levels": 2
+    },
+    "a1808388214": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1808388216": {
+      "levels": 2
+    },
+    "a1808388222": {
+      "levels": 2
+    },
+    "a1808388240": {
+      "levels": 2
+    },
+    "a1808388242": {
+      "levels": 2
+    },
+    "a1808388244": {
+      "levels": 2
+    },
+    "a1808389412": {
+      "levels": 1
+    },
+    "a1808389416": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1808691886": {
+      "levels": 2
+    },
+    "a1808691890": {
+      "levels": 1
+    },
+    "a1808691892": {
+      "levels": 2
+    },
+    "a1808691896": {
+      "levels": 2
+    },
+    "a1808698748": {
+      "levels": 2
+    },
+    "a1808698750": {
+      "levels": 1
+    },
+    "a1808698754": {
+      "remove": true
+    },
+    "a1808698756": {
+      "levels": 2
+    },
+    "a1808698758": {
+      "levels": 1
+    },
+    "a1808698760": {
+      "levels": 2
+    },
+    "a1808698776": {
+      "levels": 1
+    },
+    "a1808698778": {
+      "levels": 1
+    },
+    "a1808698780": {
+      "levels": 2
+    },
+    "a1808698784": {
+      "levels": 1
+    },
+    "a1808698786": {
+      "levels": 1
+    },
+    "a1808698788": {
+      "levels": 1
+    },
+    "a1808698792": {
+      "levels": 2
+    },
+    "a1808698794": {
+      "levels": 1
+    },
+    "a1808698796": {
+      "levels": 2
+    },
+    "a1808698798": {
+      "levels": 1
+    },
+    "a1808698800": {
+      "levels": 1
+    },
+    "a1808699962": {
+      "levels": 2
+    },
+    "a1808705994": {
+      "levels": 2
+    },
+    "a1808705996": {
+      "levels": 2
+    },
+    "a1808706598": {
+      "levels": 2
+    },
+    "a1808706682": {
+      "levels": 1
+    },
+    "a1808706900": {
+      "levels": 2
+    },
+    "a1808833524": {
+      "remove": true
+    },
+    "a1809496044": {
+      "levels": 2
+    },
+    "a1809496084": {
+      "levels": 2
+    },
+    "a1809496086": {
+      "levels": 2
+    },
+    "a1809496088": {
+      "levels": 1
+    },
+    "a1809496094": {
+      "levels": 2
+    },
+    "a1809496096": {
+      "levels": 2
+    },
+    "a1809889590": {
+      "levels": 1
+    },
+    "a1809889592": {
+      "levels": 1
+    },
+    "a1809889594": {
+      "levels": 1
+    },
+    "a1809889612": {
+      "levels": 1
+    },
+    "a1809889614": {
+      "levels": 1
+    },
+    "a1809889618": {
+      "levels": 2
+    },
+    "a1809889632": {
+      "levels": 2
+    },
+    "a1809889648": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1810102682": {
+      "levels": 2
+    },
+    "a1810923644": {
+      "levels": 2
+    },
+    "a1810923650": {
+      "levels": 2
+    },
+    "a1810923656": {
+      "levels": 2
+    },
+    "a1810923662": {
+      "levels": 2
+    },
+    "a1810923664": {
+      "levels": 2
+    },
+    "a1811700830": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1811700838": {
+      "levels": 2
+    },
+    "a1811700840": {
+      "levels": 2
+    },
+    "a1811700858": {
+      "levels": 2
+    },
+    "a1811700864": {
+      "levels": 1
+    },
+    "a1811700866": {
+      "levels": 2
+    },
+    "a2737392092": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a2793001450": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a2827995104": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a2845346508": {
+      "levels": 1
+    },
+    "a2845346510": {
+      "levels": 2
+    },
+    "a2845346512": {
+      "levels": 1
+    },
+    "a2845346514": {
+      "levels": 2
+    },
+    "a2845346516": {
+      "levels": 2
+    },
+    "a2845346518": {
+      "levels": 1
+    },
+    "a2845346520": {
+      "levels": 1
+    },
+    "a2845346522": {
+      "levels": 1
+    },
+    "a2845346526": {
+      "levels": 1
+    },
+    "a2845346528": {
+      "levels": 1
+    }
+  }
+}
