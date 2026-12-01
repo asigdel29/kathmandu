@@ -100,9 +100,9 @@ test('the Walk button and the compass are on screen and work by pointer', async 
   const walk = page.getByRole('button', { name: /walk here/i });
   await expect(walk).toBeVisible();
   await walk.click();
-  await expect.poll(() => mode(page)).toBe('walk');
+  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('walk');
   await page.getByRole('button', { name: /back to the map camera/i }).click();
-  await expect.poll(() => mode(page)).toBe('explore');
+  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('explore');
   await page.getByRole('button', { name: /north/i }).click();
   await expect.poll(async () => (await view(page)).heading, { timeout: 30_000 }).toBeLessThan(1); // 300 ms of game time; software rendering is slow
 });

@@ -155,3 +155,7 @@ Aerodrome geometry (runway 02/20, taxiways, aprons, terminals, tower, gates) is 
 (https://www.openstreetmap.org/copyright, ODbL 1.0, OpenStreetMap contributors) by `tools/tia/extract.ts` into
 `apps/game/src/air/tia.json`. The airline colours in `apps/game/src/air/livery.ts` are plain colours and printed names;
 no logo or trademark artwork ships.
+
+## Search index and landmark notes
+
+The search index (`places.json`) is derived from OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright): `place=*` nodes, tagged `historic`, `tourism`, worship, amenity, food and shop features, each with its name, its Devanagari name where mapped, a kind and its position; nothing else from the source is kept. The one-line landmark facts in `world/heroes/heroes.json` are written for this project from public descriptions; the landmark positions are public place coordinates rounded to four decimals (OpenStreetMap contributors, ODbL 1.0). Photo mode prints "Map data © OpenStreetMap contributors" on every saved picture.
