@@ -109,11 +109,18 @@ export class PrintAtlas {
    * Paint everything a tile needs, yielding between prints so the frame loop keeps running: each print starts on a frame
    * of its own (a hidden tab, which has none, goes on after 100 ms).
    */
-  async ensure(styles: Iterable<number>, roofKinds: Iterable<number>, yieldFn: () => Promise<void> = nextFrame): Promise<void> {
-    const jobs: Promise<void>[] = [];
-    for (const s of new Set(styles)) jobs.push(this.once(`f${s}`, async () => { for (const _ of this.paintFacades(s)) await yieldFn(); }));
-    for (const k of new Set(roofKinds)) jobs.push(this.once(`r${k}`, async () => { for (const _ of this.paintRoofs(k)) await yieldFn(); }));
-    await Promise.all(jobs);
+  /** Callers waiting on prints right now (a tile being dressed): a background job (prewarm) paints at frame pace while there are any. */
+  private urgent = 0;
+
+  async ensure(styles: Iterable<number>, roofKinds: Iterable<number>, yieldFn: () => Promise<void> = nextFrame, background = false): Promise<void> {
+    const step = background ? () => (this.urgent > 0 ? nextFrame() : yieldFn()) : yieldFn;
+    if (!background) this.urgent++;
+    try {
+      const jobs: Promise<void>[] = [];
+      for (const s of new Set(styles)) jobs.push(this.once(`f${s}`, async () => { for (const _ of this.paintFacades(s)) await step(); }));
+      for (const k of new Set(roofKinds)) jobs.push(this.once(`r${k}`, async () => { for (const _ of this.paintRoofs(k)) await step(); }));
+      await Promise.all(jobs);
+    } finally { if (!background) this.urgent--; }
   }
 
   /** One painting job per print set, shared by every tile that asks for it while it runs. */

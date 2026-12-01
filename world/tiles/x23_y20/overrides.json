@@ -1,0 +1,322 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a413757814": {
+      "levels": 2
+    },
+    "a413757832": {
+      "levels": 2
+    },
+    "a442735502": {
+      "style": "institutional"
+    },
+    "a442735504": {
+      "style": "institutional"
+    },
+    "a442736898": {
+      "style": "institutional"
+    },
+    "a442736900": {
+      "style": "institutional"
+    },
+    "a442738490": {
+      "style": "institutional"
+    },
+    "a442738492": {
+      "style": "institutional"
+    },
+    "a442738494": {
+      "style": "institutional"
+    },
+    "a458523784": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a458523786": {
+      "style": "institutional"
+    },
+    "a458523788": {
+      "style": "institutional"
+    },
+    "a479691914": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a545029228": {
+      "style": "institutional",
+      "levels": 2,
+      "name": "Brahmasmi Academy, Think Tank Foundation"
+    },
+    "a545029340": {
+      "style": "institutional",
+      "levels": 2,
+      "name": "Banus ECD PreSchool"
+    },
+    "a681208652": {
+      "remove": true
+    },
+    "a681568580": {
+      "levels": 2
+    },
+    "a682551138": {
+      "style": "institutional",
+      "levels": 2,
+      "name": "Shubha Bihan Kids Home School"
+    },
+    "a683393468": {
+      "levels": 2
+    },
+    "a683416122": {
+      "levels": 2
+    },
+    "a683416124": {
+      "levels": 2
+    },
+    "a683420146": {
+      "levels": 2
+    },
+    "a683420174": {
+      "levels": 2
+    },
+    "a683420178": {
+      "levels": 2
+    },
+    "a683421630": {
+      "levels": 2
+    },
+    "a683421978": {
+      "levels": 1
+    },
+    "a683422636": {
+      "levels": 2
+    },
+    "a683422664": {
+      "levels": 1
+    },
+    "a686098690": {
+      "levels": 2
+    },
+    "a686098692": {
+      "levels": 2
+    },
+    "a686098710": {
+      "levels": 2
+    },
+    "a686110898": {
+      "levels": 2
+    },
+    "a686110912": {
+      "levels": 2
+    },
+    "a686110918": {
+      "levels": 2
+    },
+    "a686110920": {
+      "levels": 2
+    },
+    "a686110924": {
+      "levels": 2
+    },
+    "a686110932": {
+      "levels": 2
+    },
+    "a686110936": {
+      "levels": 2
+    },
+    "a686110938": {
+      "levels": 2
+    },
+    "a686110944": {
+      "levels": 2
+    },
+    "a686945422": {
+      "levels": 2
+    },
+    "a686951966": {
+      "levels": 2
+    },
+    "a686951970": {
+      "levels": 2
+    },
+    "a686952804": {
+      "remove": true
+    },
+    "a1004504312": {
+      "levels": 2
+    },
+    "a1121974174": {
+      "levels": 2
+    },
+    "a1121974194": {
+      "levels": 2
+    },
+    "a1121974198": {
+      "levels": 2
+    },
+    "a1122102410": {
+      "levels": 2
+    },
+    "a1122102418": {
+      "levels": 2
+    },
+    "a1122654110": {
+      "remove": true
+    },
+    "a1123609294": {
+      "remove": true
+    },
+    "a1123609316": {
+      "levels": 2
+    },
+    "a1123612036": {
+      "levels": 2
+    },
+    "a1123612044": {
+      "levels": 2
+    },
+    "a1124047298": {
+      "levels": 1
+    },
+    "a1294507322": {
+      "levels": 2
+    },
+    "a1294525524": {
+      "levels": 2
+    },
+    "a1294525532": {
+      "levels": 2
+    },
+    "a1295456384": {
+      "levels": 2
+    },
+    "a1296006130": {
+      "levels": 2
+    },
+    "a1296006164": {
+      "levels": 2
+    },
+    "a1296006174": {
+      "levels": 2
+    },
+    "a1296006436": {
+      "remove": true
+    },
+    "a1296006456": {
+      "levels": 2
+    },
+    "a1296029196": {
+      "remove": true
+    },
+    "a1296029252": {
+      "levels": 2
+    },
+    "a1296029282": {
+      "levels": 2
+    },
+    "a1296051248": {
+      "levels": 2
+    },
+    "a1296051258": {
+      "levels": 2
+    },
+    "a1296051280": {
+      "remove": true
+    },
+    "a1296051338": {
+      "levels": 2
+    },
+    "a1296051352": {
+      "remove": true
+    },
+    "a1296051404": {
+      "levels": 2
+    },
+    "a1296051408": {
+      "levels": 2
+    },
+    "a1296051410": {
+      "levels": 2
+    },
+    "a1296051412": {
+      "levels": 2
+    },
+    "a1296093382": {
+      "levels": 2
+    },
+    "a1296093384": {
+      "levels": 2
+    },
+    "a1296093396": {
+      "levels": 2
+    },
+    "a1296093532": {
+      "levels": 2
+    },
+    "a1296104080": {
+      "remove": true
+    },
+    "a1296104340": {
+      "levels": 2
+    },
+    "a1296104344": {
+      "remove": true
+    },
+    "a1296104356": {
+      "levels": 2
+    },
+    "a1296104390": {
+      "levels": 2
+    },
+    "a1296104422": {
+      "levels": 2
+    },
+    "a1296104424": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a2052741814": {
+      "levels": 1,
+      "style": "temple_brick",
+      "roof": "pitched",
+      "name": "krishna mandhir"
+    },
+    "a2084176764": {
+      "style": "commercial_glass",
+      "levels": 2
+    },
+    "a2084176766": {
+      "levels": 2,
+      "name": "sherpa restaurant"
+    },
+    "a2739034136": {
+      "remove": true
+    },
+    "a2784570938": {
+      "levels": 2
+    },
+    "a2784581060": {
+      "levels": 2
+    },
+    "a2784581074": {
+      "levels": 2
+    },
+    "a2784602138": {
+      "levels": 2
+    },
+    "a2785321716": {
+      "levels": 2
+    },
+    "a2787592528": {
+      "levels": 2
+    },
+    "a2787614400": {
+      "remove": true
+    },
+    "a2787614426": {
+      "remove": true
+    }
+  }
+}

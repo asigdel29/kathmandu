@@ -1,0 +1,98 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 3,
+ "buildings": {
+  "a2381491720": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a2381491722": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a2572331006": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a2572331008": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a2572331010": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a2572331012": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a2572331014": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a2572331016": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a2572331018": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a2741042126": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a412692748": {
+   "style": "temple_brick",
+   "levels": 1,
+   "roof": "pitched"
+  },
+  "a412692750": {
+   "remove": true
+  },
+  "a412952844": {
+   "style": "temple_brick",
+   "levels": 2,
+   "roof": "pitched"
+  },
+  "a448951406": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a448951454": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a448967552": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a683297502": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a683297506": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a684894842": {
+   "style": "institutional",
+   "levels": 3,
+   "roof": "flat"
+  },
+  "a684894948": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat"
+  }
+ }
+}

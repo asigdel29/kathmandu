@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { tileGltfLoader } from './tileGltf.ts';
 import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } from '@ktm/geo';
 import { LabelsFile, Places, ShopsFile, StopsFile, Transit, type Manifest, type Nav, type PropsFile, type TileMeta } from '@ktm/schema';
 import { nextFrame } from '../frame.ts';
@@ -58,8 +58,14 @@ export function stage<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** Run `fn` and leave a user-timing measure of how long it took (the perf route sums them by name). */
+export async function timed<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  const t0 = performance.now();
+  try { return await fn(); } finally { performance.measure(`ktm:tile:${name}`, { start: t0, end: performance.now() }); }
+}
+
 export class TileLoader {
-  private gltf = new GLTFLoader();
+  private gltf = tileGltfLoader();
   private heights = new Map<TileId, Promise<Float32Array | undefined>>();
   /** Page stats of the tiles built so far (the capture hook reads them). */
   readonly pageStats = new Map<TileId, PageStats>();
@@ -77,7 +83,8 @@ export class TileLoader {
   }
   private async glb(id: TileId, file: string): Promise<THREE.Group | undefined> {
     const r = await fetch(this.url(id, file)); if (r.status === 404) return undefined; if (!r.ok) throw new Error(`${file}: ${r.status}`);
-    return (await this.gltf.parseAsync(await r.arrayBuffer(), '')).scene;
+    const buf = await r.arrayBuffer();
+    return (await timed(`parse ${file}`, () => this.gltf.parseAsync(buf, ''))).scene;
   }
   /** A tile's terrain heights, fetched once and kept: neighbours need them to draw the hill outlines across the border. */
   private heightOf(id: TileId): Promise<Float32Array | undefined> {
@@ -114,7 +121,7 @@ export class TileLoader {
         tile.buildings!.push(m);
       });
       // Full-detail tiles get printed, rising buildings; the far ring plain card (no print, no rise).
-      tile.built = await stage(() => this.surfaces.buildings.dress(tile.buildings!, o.x, o.z, lod === 0 ? 0 : 1));
+      tile.built = await stage(() => timed('dress', () => this.surfaces.buildings.dress(tile.buildings!, o.x, o.z, lod === 0 ? 0 : 1)));
     }
     if (lod === 0) {
       [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', trustedProps), this.json(id, 'nav.json', trustedNav)]);
@@ -124,11 +131,11 @@ export class TileLoader {
       ]);
     }
     // The page prints the ground, roads, river and markings from the model files' geometry; those files are not drawn as meshes.
-    tile.page = await stage(() => buildPage({
+    tile.page = await stage(() => timed('page', async () => buildPage({
       id, lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
       flat: (x, z) => inAerodrome(o.x + x, o.z + z),
-    }));
+    })));
     this.pageStats.set(id, tile.page.stats);
     group.add(tile.page.group);
     if (buildings) group.add(buildings);
