@@ -207,7 +207,7 @@ async function main(): Promise<void> {
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
   const farField = new FarField(scene, config.worldBase, manifest);
-  // The paper sky, the far range (the valley rim and the Himalaya as stepped contour card) and the named peaks: drawn in their own pass, loaded after the first frame and only when a low or high view needs them.
+  // The paper sky, the far range (the valley rim and the Himalaya as a smooth surface cut into stepped card layers) and the named peaks: drawn in their own pass, loaded after the first frame and only when a low or high view needs them.
   const skyBackdrop = new SkySystem(config.worldBase, config.sky);
   look.post.backdrop = skyBackdrop.backdrop; look.post.overlay = skyBackdrop.tags;
   follow.groundAt = (x, z) => groundAtView(x, z);

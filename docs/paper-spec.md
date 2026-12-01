@@ -130,12 +130,19 @@ HAZE BAND       The paper haze joins the range to the sky: #E6D6BC by day, #C9A4
 LIVE WEATHER    Hooks, driven from the weather look each frame: cloud cover brings in cut-paper clouds (three layers each:
                 cut edge, shaded card, lit card; day #F4EDE0 / #C9CBD0, golden #F6D2B4, dusk #C3A4C0, night #4A5784), rank by
                 rank, drifting slowly with the game clock; pm2.5 sets the haze density; rain and mist add a grey-blue tint.
-RANGE           Heights are quantised into card layers, each a flat top with a cut edge at its step: 8 m to 9 km, 40 m to
-                18 km, 120 m to 36 km, 240 m beyond. Each band is a value step lighter and cooler with distance. The Himalaya
-                stand up to 1.7 times true height from 25 km to 90 km out (a paper model reads best a little tall); the
-                tags and the shader use the same function. Never smooth: the steps are the look.
-SNOW            Cream card #F6F1E6 (never white) with a cut edge above the snow line 5,100 m minus 300 m times the north-face
-                factor (4,800 m on north faces, 5,200 m on south faces).
+RANGE           One smooth surface, cut into card layers per pixel. The pipeline's height rings are resampled with a bicubic
+                curve (held between the cell corners, no overshoot) to a grid three times finer, so ridges, valleys and
+                silhouettes are smooth curves and never DEM cells. The range shader quantises the true height to the layer
+                step (8 m to 9 km, 40 m to 18 km, 80 m to 36 km, 160 m beyond, each a multiple of the one before), so each
+                level is a flat card with its own outline and a cut edge exactly where the surface crosses it. A step is
+                drawn as a flat top and the riser in front of the next card, in the proportion a stepped model shows from
+                the camera (the riser is lit or shaded by which way it faces); a dark line runs along the top of each riser
+                and a soft shadow lies on the card below; the lines fade out where a layer is under 3 to 7 px and the tones under 2 to 5 px. Each band is a
+                value step lighter and cooler with distance. The Himalaya stand up to 1.7 times true height from 25 km to
+                90 km out (a paper model reads best a little tall); the tags and the shader use the same function. Never
+                voxels or pixel steps along an outline; a layer is told from its neighbour only where it is big on screen.
+SNOW            Cream card #F6F1E6 (never white) above the snow line, 5,100 m minus 300 m times the north-face factor (4,800 m
+                on north faces, 5,200 m on south faces). It is cut like every other layer: smooth outline, crisp edge.
 PEAKS           Paper tags on thin sticks (card 168 x 62 px, stick 44 px), English in Georgia and Devanagari from the system
                 stack, ink #2E2520 on plaster #EFE3C9, brick rule #8E3F2D, the height under the names. OpenStreetMap
                 natural=peak with a name and an elevation, curated to 13: Manaslu, Himalchuli, Ganesh Himal, Langtang
@@ -144,9 +151,9 @@ PEAKS           Paper tags on thin sticks (card 168 x 62 px, stick 44 px), Engli
                 clock. Explore at 40 deg of tilt or lower; Walk only at 16 deg or lower (the camera looks at the skyline).
                 A tag hides behind the world where a roof or ridge stands in front of its summit.
 BANNED          Photo textures, gradients smoother than the three stops, white snow, bloom, a hard black horizon line, stripes
-                from alternating layers (a layer is told from its neighbour only where it is large on screen), tags over the
-                interface.
-QA              Frames at 1920x1080: Boudha at 345 m and 20 deg by day; Swayambhu at 1 km looking north-east at golden hour;
+                from alternating layers (a layer is told from its neighbour only where it is large on screen), blocky or
+                pixel-stepped outlines on the range, tags over the interface.
+QA              Frames at 1920x1080: Boudhanath (lat 27.7214711, lon 85.3619721, stupa in frame) at 345 m and 20 deg by day; Swayambhu at 1 km looking north-east at golden hour;
                 the valley from 18 km at 15 deg; Walk at 10 deg with rooftops against the sky; Boudha at night at low tilt.
 ```
 

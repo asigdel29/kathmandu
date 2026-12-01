@@ -86,16 +86,16 @@ export function resolveSky(a: MoodName, b: MoodName = a, k = 0): ResolvedSky {
 const STOPS: readonly [number, string][] = [
   [1300, '#D6C8A4'], [1500, '#C6BA8E'], [1800, '#7F8E58'], [2400, '#6E7E4C'], [3000, '#8E9560'], [3700, '#A39A72'], [4400, '#A58F78'], [5000, '#9E978F'],
 ];
-const STOP_RGB = STOPS.map(([e, h]) => [e, hexRgb(h)] as const);
+export const LAYER_STOPS = STOPS.map(([e, h]) => [e, hexRgb(h)] as const);
 /** The paper white of the snow (cream, never white) and its shaded step. */
 export const SNOW_TOP = '#F6F1E6';
 const COOL_NORTH = hexRgb('#8F9AB0');
 
 /** The linear colour of a card top at an elevation: stepped lighter going up, a touch lighter on alternate layers so neighbours read as separate cards. */
 export function layerColor(elevation: number, north: number, parity: number): [number, number, number] {
-  let rgb: RGB = STOP_RGB[STOP_RGB.length - 1]![1];
-  for (let i = 0; i + 1 < STOP_RGB.length; i++) {
-    const [e0, c0] = STOP_RGB[i]!, [e1, c1] = STOP_RGB[i + 1]!;
+  let rgb: RGB = LAYER_STOPS[LAYER_STOPS.length - 1]![1];
+  for (let i = 0; i + 1 < LAYER_STOPS.length; i++) {
+    const [e0, c0] = LAYER_STOPS[i]!, [e1, c1] = LAYER_STOPS[i + 1]!;
     if (elevation < e1) { rgb = mixRgb(c0, c1, Math.max(0, Math.min(1, (elevation - e0) / (e1 - e0)))); break; }
   }
   // alternate layers are told apart in the shader, by how big a layer is on the screen (a thin layer would only stripe)

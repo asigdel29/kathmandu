@@ -2,7 +2,7 @@
  * The paper sky and the far range, drawn in their own pass before the world with their own near and far planes (the
  * world's camera reaches only as far as its view needs; the range reaches 120 km). One full-screen draw for the printed
  * sky (gradient on cardstock with a quiet fibre, the paper sun, the moon and its pinhole stars, the haze band), one for
- * the cut-paper clouds, one for the stepped contour card of the range: three draw calls (the peak tags are the fourth,
+ * the cut-paper clouds, one for the range (a smooth surface cut into stepped card layers in its shader): three draw calls (the peak tags are the fourth,
  * `Peaks.ts`).
  *
  * Both go through `PaperPost` as depth-less pixels (the world is drawn over them after the depth is cleared), and the
@@ -11,8 +11,8 @@
  */
 import * as THREE from 'three';
 import { buildClouds } from './clouds.ts';
-import type { Contour } from './contour.ts';
-import { hexRgb, linear, mixRgb, RANGE_EXAGGERATION, resolveSky, type ResolvedSky, type RGB } from './skyMoods.ts';
+import { ZONES, type Contour } from './contour.ts';
+import { hexRgb, LAYER_STOPS, linear, mixRgb, RANGE_EXAGGERATION, resolveSky, SNOW_TOP, type ResolvedSky, type RGB } from './skyMoods.ts';
 import type { MoodName } from '../paper/moods.ts';
 
 const SKY_VERT = /* glsl */`
@@ -98,57 +98,104 @@ void main() {
 }
 `;
 
+/** `float stepAt( float d )`: the layer step by distance from the valley (the zones of contour.ts). */
+const stepGlsl = (): string => {
+  const zs = ZONES.map((z) => (Number.isFinite(z.to) ? `d < ${z.to.toFixed(1)} ? ${z.step.toFixed(1)} : ` : `${z.step.toFixed(1)}`)).join('');
+  return `float stepAt( float d ) { return ${zs}; }`;
+};
+const v3 = (c: readonly number[]): string => `vec3( ${c.map((x) => x.toFixed(5)).join(', ')} )`;
+/** `vec3 layerDisplay( float e )`: the display colour of a card at elevation e, the same stops as `layerColor`. */
+const layerGlsl = (): string => {
+  const S = LAYER_STOPS;
+  let body = `vec3 c = ${v3(S[S.length - 1]![1])};\n`;
+  for (let i = 0; i + 1 < S.length; i++) {
+    const [e0, c0] = S[i]!, [e1, c1] = S[i + 1]!;
+    body += `  ${i ? 'else ' : ''}if ( e < ${e1.toFixed(1)} ) c = mix( ${v3(c0)}, ${v3(c1)}, clamp( ( e - ${e0.toFixed(1)} ) / ${(e1 - e0).toFixed(1)}, 0.0, 1.0 ) );\n`;
+  }
+  return `vec3 layerDisplay( float e ) {\n  ${body}  return c;\n}`;
+};
+
 const RANGE_VERT = /* glsl */`
-attribute vec4 aNormal; attribute vec4 aColor; attribute vec2 aAux; uniform float uExag;
-varying vec3 vN; varying vec3 vCol; varying vec2 vAux; varying vec2 vLay; varying float vTop; varying vec3 vWorld; varying float vDist;
+attribute vec3 aInfo; uniform float uExag;
+varying vec3 vWorld; varying vec3 vInfo; varying float vDist; varying float vEx;
 void main() {
-  vN = aNormal.xyz;
-  vCol = aColor.rgb * aColor.rgb;   // stored as the square root of the linear colour
-  vTop = aAux.x > 65000.0 ? 1.0 : 0.0;
-  // a wall: metres below its top edge and its height; a top: the layer's step in metres and whether it is an odd layer
-  float sq = floor( aAux.y * 0.5 );
-  vAux = vTop > 0.5 ? vec2( 0.0 ) : aAux / 4.0;
-  vLay = vec2( sq / 4.0, aAux.y - 2.0 * sq );
+  vInfo = aInfo;
   // the far ranges stand a little taller than true (see rangeExaggeration)
   vec3 P = position;
   float tt = clamp( ( length( P.xz ) - 25000.0 ) / 65000.0, 0.0, 1.0 );
-  P.y *= 1.0 + uExag * tt * tt * ( 3.0 - 2.0 * tt );
+  vEx = 1.0 + uExag * tt * tt * ( 3.0 - 2.0 * tt );
+  P.y *= vEx;
   vWorld = P;
   vDist = distance( P, cameraPosition );
   gl_Position = projectionMatrix * viewMatrix * vec4( P, 1.0 );
 }
 `;
 
+// The range is one smooth surface; the cards are cut here, per pixel. The height is quantised to the layer's step (a flat
+// card per level), the cut edge falls where the surface crosses a level, and the colour is the card's: so a layer has a
+// smooth outline and a crisp edge at any distance. Lines and card tones fade where a layer is only a few pixels thick.
 const RANGE_FRAG = /* glsl */`
 precision highp float;
-varying vec3 vN; varying vec3 vCol; varying vec2 vAux; varying vec2 vLay; varying float vTop; varying vec3 vWorld; varying float vDist;
-uniform vec3 uSun; uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uHaze; uniform vec3 uCool; uniform vec3 uEdge;
-uniform vec3 uHazeP; uniform vec2 uFocus; uniform vec2 uRight; uniform float uPx; uniform float uAerial; uniform float uWet; uniform vec3 uWetCol;
+varying vec3 vWorld; varying vec3 vInfo; varying float vDist; varying float vEx;
+uniform vec3 uSun; uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uHaze; uniform vec3 uCool; uniform vec3 uEdge; uniform vec3 uSnow;
+uniform vec3 uHazeP; uniform vec2 uFocus; uniform vec2 uRight; uniform float uAerial; uniform float uWet; uniform vec3 uWetCol;
 ${NOISE}
+${stepGlsl()}
+${layerGlsl()}
+vec3 toLinear( vec3 c ) { return mix( c / 12.92, pow( ( c + 0.055 ) / 1.055, vec3( 2.4 ) ), step( vec3( 0.04045 ), c ) ); }
 void main() {
-  vec3 n = normalize( vN );
-  bool wall = vTop < 0.5;
-  float ndl = dot( n, uSun );
-  float lit = clamp( ( ndl + 0.3 ) / 1.3, 0.0, 1.0 );
-  vec3 col = vCol * ( uAmb + uKey * lit );
-  float px = max( vDist * uPx, 0.01 );
-  if ( wall ) {
-    // the card's edge: a touch darker toward its foot where it meets the card below
-    float t = clamp( vAux.x / max( vAux.y, 0.01 ), 0.0, 1.0 );
-    col *= mix( 1.0, 0.84, t * t );
-    // the cut edge: a thin dark line along the top of each riser, a pale lip under it on the lit faces
-    float w = px * 1.5;
-    float fade = smoothstep( 3.5, 9.0, vAux.y / px );
-    float line = ( 1.0 - smoothstep( w * 0.55, w, vAux.x ) ) * fade;
-    float lip = smoothstep( w * 0.9, w * 1.2, vAux.x ) * ( 1.0 - smoothstep( w * 1.8, w * 2.8, vAux.x ) ) * fade * clamp( ndl * 2.0, 0.0, 1.0 );
-    col = mix( col, col * 1.18 + 0.02, lip * 0.55 );
-    col = mix( col, uEdge, line * 0.8 );
-  }
-  if ( !wall ) {
-    // alternate cards a touch apart, but only while a layer is big enough on the screen to read as a card (a thin one would stripe)
-    float lay = vLay.x / px;
-    col *= 1.0 + ( vLay.y > 0.5 ? 0.045 : -0.03 ) * smoothstep( 2.5, 8.0, lay );
-  }
+  float h = vInfo.x; vec2 g = vInfo.yz;
+  float s = stepAt( length( vWorld.xz ) );
+  float k = floor( h / s ), f = h / s - k, lvl = k * s;
+  float gl = length( g );
+  // the share of the slope that faces north (-z), -1..1: the snow lies lower there, the card is a little cooler
+  float north = gl > 1e-6 ? min( 1.0, gl / 0.15 ) * ( g.y / gl ) : 0.0;
+  bool snow = lvl >= 5100.0 - 300.0 * north;
+  vec3 disp = layerDisplay( lvl );
+  disp = mix( disp, vec3( 0.5608, 0.6039, 0.6902 ), max( 0.0, north ) * 0.08 );
+  disp = min( vec3( 1.0 ), disp * ( 1.007 + 0.12 * clamp( ( lvl - 1300.0 ) / 4500.0, 0.0, 1.0 ) ) );
+  vec3 base = snow ? uSnow : toLinear( disp );
+  // layers on the screen: pixels per step, and where this pixel lies between the contours
+  float hpx = max( fwidth( h ), 0.002 );
+  float bandPx = s / hpx;
+  float up = f * s / hpx;
+  float fade = smoothstep( 1.8, 5.0, bandPx );
+  float lineFade = smoothstep( 3.0, 7.5, bandPx );
+  // What the eye sees of a stack of cards is a flat top and the riser (the cut face) in front of the next card. Each
+  // step of the smooth surface is drawn as the two, in the proportion a stepped model would show from here: the riser
+  // is the share r / ( r + t ), r the height of the riser on the screen, t the depth of the top.
+  vec3 V = cameraPosition - vWorld;
+  float vh = max( length( V.xz ), 1.0 );
+  float cosE = vh / length( V ), sinE = V.y / length( V );
+  vec2 down = normalize( -g + vec2( 1e-7 ) );
+  float c = dot( down, V.xz / vh );
+  float tanPhi = max( gl * vEx, 0.012 );
+  float r = s * cosE * smoothstep( 0.0, 0.3, c );
+  float t = ( s / tanPhi ) * abs( c ) * max( sinE, 0.0 );
+  float rho = clamp( r / ( r + t + 1e-4 ), 0.0, 0.92 );
+  float aa = 1.0 / max( bandPx, 1.0 );
+  float onRiser = smoothstep( 1.0 - rho - aa, 1.0 - rho + aa, f ) * fade;
+  // light: the top faces up (with a little of the slope under it), the riser faces downhill
+  vec3 nS = normalize( vec3( -g.x * vEx, 1.0, -g.y * vEx ) );
+  vec3 nT = normalize( mix( vec3( 0.0, 1.0, 0.0 ), nS, 0.25 ) );
+  vec3 nR = normalize( vec3( down.x, 0.12, down.y ) );
+  float litT = clamp( ( dot( nT, uSun ) + 0.3 ) / 1.3, 0.0, 1.0 );
+  float litR = clamp( ( dot( nR, uSun ) + 0.3 ) / 1.3, 0.0, 1.0 );
+  vec3 top = base * ( uAmb + uKey * litT );
+  vec3 riser = base * ( uAmb + uKey * litR ) * 0.8;
+  vec3 col = mix( top, riser, onRiser );
+  // the cut edge: a thin dark line along the top of each riser, a pale lip on the card just behind it where it looks at the light, a soft shadow where the riser meets the card below
+  float w = 1.3;
+  float line = ( 1.0 - smoothstep( w * 0.5, w, up ) ) * lineFade;
+  float lipFace = clamp( dot( down, normalize( uSun.xz + vec2( 1e-6 ) ) ) * 1.6, 0.0, 1.0 ) * smoothstep( 0.0, 0.02, gl );
+  float lip = smoothstep( w, w + 0.5, up ) * ( 1.0 - smoothstep( w + 0.9, w + 2.2, up ) ) * lineFade * lipFace;
+  float footPx = ( ( 1.0 - rho ) - f ) * bandPx;     // pixels above the foot of the riser (on the card below)
+  float foot = ( 1.0 - smoothstep( 0.0, 2.6, footPx ) ) * step( 0.0, footPx ) * fade * step( 0.05, rho );
+  col *= 1.0 - 0.18 * foot;
+  col = mix( col, col * 1.2 + 0.02, lip * 0.6 );
+  col = mix( col, uEdge, line * 0.8 );
+  // alternate cards a touch apart, but only while a layer is big enough on the screen to read as a card (a thin one would stripe)
+  col *= 1.0 + ( mod( k, 2.0 ) > 0.5 ? 0.06 : -0.045 ) * smoothstep( 1.5, 4.5, bandPx );
   // the quietest fibre
   col *= 1.0 + ( hash21( floor( gl_FragCoord.xy ) ) - 0.5 ) * 0.02;
   // aerial perspective as value steps: each band of distance a step paler and cooler, joined to the world's own haze
@@ -248,7 +295,7 @@ export class Backdrop {
       uniforms: u.clone({
         uSun: { value: new THREE.Vector3(0.5, 0.8, 0.3) }, uAmb: { value: new THREE.Vector3() }, uKey: { value: new THREE.Vector3() }, uHaze: { value: new THREE.Vector3() },
         uCool: { value: new THREE.Vector3() }, uEdge: { value: new THREE.Vector3() }, uHazeP: { value: new THREE.Vector3(1, 2, 0.5) }, uFocus: { value: new THREE.Vector2() },
-        uRight: { value: new THREE.Vector2(1, 0) }, uPx: { value: 0.0007 }, uAerial: { value: 1 }, uExag: { value: RANGE_EXAGGERATION }, uWet: { value: 0 }, uWetCol: { value: new THREE.Vector3() },
+        uRight: { value: new THREE.Vector2(1, 0) }, uSnow: { value: new THREE.Vector3(...linear(hexRgb(SNOW_TOP))) }, uAerial: { value: 1 }, uExag: { value: RANGE_EXAGGERATION }, uWet: { value: 0 }, uWetCol: { value: new THREE.Vector3() },
       }),
     });
     // cut-paper clouds: one draw, the cover decides how many show
@@ -268,19 +315,18 @@ export class Backdrop {
 
   get hasRange(): boolean { return this.range !== undefined; }
   /** Triangles of the range, 0 before it has loaded. */
-  get rangeTriangles(): number { return this.range ? (this.range.geometry.getAttribute('position').count / 3) : 0; }
+  get rangeTriangles(): number { return this.range ? ((this.range.geometry.getIndex()?.count ?? 0) / 3) : 0; }
   /** Draw calls the backdrop makes (the sky, and the range once it is in). */
   get drawCalls(): number { return 2 + (this.range ? 1 : 0); }
 
-  /** Put the range's cut card in. Frees the CPU copy of every attribute once the GPU has it. */
+  /** Put the range's smooth surface in. Frees the CPU copy of every attribute once the GPU has it. */
   setRange(c: Contour): void {
     this.range?.geometry.dispose(); if (this.range) this.scene.remove(this.range);
     const g = new THREE.BufferGeometry();
-    const attr = <T extends THREE.BufferAttribute>(a: T): T => { a.onUpload(function (this: THREE.BufferAttribute) { (this as unknown as { array: unknown }).array = null; }); return a; };
-    g.setAttribute('position', attr(new THREE.BufferAttribute(c.positions, 3)));
-    g.setAttribute('aNormal', attr(new THREE.BufferAttribute(c.normals, 4, true)));
-    g.setAttribute('aColor', attr(new THREE.BufferAttribute(c.colors, 4, true)));
-    g.setAttribute('aAux', attr(new THREE.BufferAttribute(c.aux, 2, false)));
+    const free = function (this: THREE.BufferAttribute) { (this as unknown as { array: unknown }).array = null; };
+    const pos = new THREE.BufferAttribute(c.positions, 3), info = new THREE.BufferAttribute(c.info, 3), idx = new THREE.BufferAttribute(c.indices, 1);
+    pos.onUpload(free); info.onUpload(free); idx.onUpload(free);
+    g.setAttribute('position', pos); g.setAttribute('aInfo', info); g.setIndex(idx);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 400_000);
     const m = new THREE.Mesh(g, this.rangeMat);
     m.frustumCulled = false; m.renderOrder = 0; m.name = 'far-range';
@@ -337,7 +383,7 @@ export class Backdrop {
     s.uFwd!.value.set(0, 0, -1).applyQuaternion(c.quaternion); s.uRight!.value.set(1, 0, 0).applyQuaternion(c.quaternion); s.uUp!.value.set(0, 1, 0).applyQuaternion(c.quaternion);
     s.uTan!.value.set(t * main.aspect, t);
     const px = (2 * t) / Math.max(1, r.getDrawingBufferSize(this.size).y);
-    s.uPxAng!.value = px; this.rangeMat.uniforms.uPx!.value = px;
+    s.uPxAng!.value = px;
     r.render(this.scene, c);
     r.clearDepth();
   }

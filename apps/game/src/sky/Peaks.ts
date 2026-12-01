@@ -7,10 +7,9 @@
  */
 import * as THREE from 'three';
 import { BASE_ELEVATION_M } from '@ktm/geo';
-import { stepAt } from './contour.ts';
 import { rangeExaggeration } from './skyMoods.ts';
 
-export interface Peak { id: string; en: string; ne: string; ele: number; x: number; z: number; kind: 'rim' | 'himal' }
+export interface Peak { id: string; en: string; ne: string; ele: number; x: number; z: number; kind: 'rim' | 'himal'; /** the height (m a.s.l.) of the range's smooth surface at the summit, once the range is loaded: the stick stands on it */ surface?: number }
 export interface PeaksFile { version: 1; peaks: Peak[] }
 
 /** Tags the screen holds at once. */
@@ -18,10 +17,9 @@ export const MAX_TAGS = 20;
 /** The card and the stick, in pixels of a 1080-high frame. */
 export const CARD_W = 168, CARD_H = 62, STICK_H = 44, STICK_W = 3;
 
-/** The summit as the range draws it: the top of its layer (the card under the stick), stood up like the rest of the far range, m above the datum. */
+/** The summit as the range draws it: the top of the smooth surface under the stick (the named elevation until the range is in), stood up like the rest of the far range, m above the datum. */
 export function summitY(p: Peak): number {
-  const s = stepAt(Math.hypot(p.x, p.z));
-  return (Math.floor(p.ele / s) * s - BASE_ELEVATION_M) * rangeExaggeration(Math.hypot(p.x, p.z));
+  return ((p.surface ?? p.ele) - BASE_ELEVATION_M) * rangeExaggeration(Math.hypot(p.x, p.z));
 }
 
 export interface Candidate { id: string; /** screen centre of the card, px */ x: number; y: number; w: number; h: number; /** higher wins */ priority: number }

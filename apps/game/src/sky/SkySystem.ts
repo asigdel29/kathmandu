@@ -4,14 +4,22 @@
  * backdrop and the peak tags are told each frame (the world's light, haze and weather).
  */
 import * as THREE from 'three';
-import { decodeRange, RANGE_KEYS } from '@ktm/geo';
+import { decodeRange, RANGE_KEYS, type RangeRing } from '@ktm/geo';
 import { Backdrop, type BackdropLight, type BackdropWeather, type MainHaze } from './Backdrop.ts';
-import { ContourBuilder } from './contour.ts';
+import { ContourBuilder, surfaceAt } from './contour.ts';
 import { PeakTags, tagsVisible, type PeaksFile } from './Peaks.ts';
-import { layerColor, needsBackdrop, snowColor, topRayDeg } from './skyMoods.ts';
-import { snowLine } from './contour.ts';
+import { needsBackdrop, topRayDeg } from './skyMoods.ts';
 import type { MoodName } from '../paper/moods.ts';
 import type { WeatherLook } from '../weather/mapping.ts';
+
+/** Each peak's stick stands on the smooth surface the range draws: the highest point within a kilometre of the named summit (the surface is a sample, so the summit may sit a cell away). */
+export function standOnSurface(file: PeaksFile, rings: readonly RangeRing[]): void {
+  for (const p of file.peaks) {
+    let top = -Infinity;
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) top = Math.max(top, surfaceAt(rings, p.x + dx * 300, p.z + dz * 300) ?? -Infinity);
+    if (Number.isFinite(top)) p.surface = top;
+  }
+}
 
 export type SkyLoad = 'idle' | 'loading' | 'building' | 'ready' | 'failed' | 'off';
 
@@ -108,9 +116,10 @@ export class SkySystem {
     this.state = 'loading';
     try {
       const [heights, peaks] = await Promise.all([this.fetchHeights(), this.fetchPeaks()]);
+      standOnSurface(peaks, heights);
       this.tags.setPeaks(peaks);
       this.tags.setLight(this.backdrop.palette.amb, this.backdrop.palette.key);
-      this.builder = new ContourBuilder(heights, { color: layerColor, snow: (e, n) => e >= snowLine(n), snowColor });
+      this.builder = new ContourBuilder(heights);
       this.state = 'building';
     } catch (e) {
       this.state = 'failed';

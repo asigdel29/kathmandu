@@ -6,12 +6,13 @@ const peak = (over: Partial<Peak>): Peak => ({ id: 'n1', en: 'Test', ne: 'टे
 const cand = (id: string, x: number, y: number, priority = 1): Candidate => ({ id, x, y, w: 168, h: 62, priority });
 
 describe('peak tags', () => {
-  it('stand on the top of the summit layer, stood up like the far range', () => {
-    // Shivapuri, 12.4 km out: 40 m layers, no exaggeration yet
-    expect(summitY(peak({}))).toBe(Math.floor(2732 / 40) * 40 - BASE_ELEVATION_M);
-    // Langtang Lirung, 63 km out: 240 m layers and stood up 1.5 times or more
-    const l = peak({ id: 'n3', ele: 7227, x: 14465, z: -61652, kind: 'himal' });
-    const flat = Math.floor(7227 / 240) * 240 - BASE_ELEVATION_M;
+  it('stand on the smooth surface under the summit, stood up like the far range', () => {
+    // Shivapuri, 12.4 km out: no exaggeration yet; before the range is in the stick stands at the named elevation
+    expect(summitY(peak({}))).toBe(2732 - BASE_ELEVATION_M);
+    expect(summitY(peak({ surface: 2690 }))).toBe(2690 - BASE_ELEVATION_M);
+    // Langtang Lirung, 63 km out: stood up 1.3 to 1.7 times
+    const l = peak({ id: 'n3', ele: 7227, x: 14465, z: -61652, kind: 'himal', surface: 7100 });
+    const flat = 7100 - BASE_ELEVATION_M;
     expect(summitY(l)).toBeGreaterThan(flat * 1.3);
     expect(summitY(l)).toBeLessThan(flat * 1.7);
   });

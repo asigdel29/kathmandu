@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { backdropWeather, BUILD_SLICE_MS, FIRST_FRAMES, reachesBeyondPages } from './SkySystem.ts';
+import { backdropWeather, BUILD_SLICE_MS, FIRST_FRAMES, reachesBeyondPages, standOnSurface } from './SkySystem.ts';
+import type { Peak } from './Peaks.ts';
 import { lookFor } from '../weather/mapping.ts';
 import type { WeatherState } from '../weather/types.ts';
 
@@ -46,5 +47,17 @@ describe('loading never touches the first frame', () => {
   it('waits for the first frames and builds in short slices', () => {
     expect(FIRST_FRAMES).toBeGreaterThanOrEqual(30);
     expect(BUILD_SLICE_MS).toBeLessThanOrEqual(4);
+  });
+});
+
+describe('the sticks of the peak tags', () => {
+  it('stand on the highest point of the range surface within a kilometre of the named summit', () => {
+    const heights = new Int16Array(11 * 11).fill(4000); heights[5 * 11 + 5] = 6900;
+    const rings = [{ spacing: 1500, x0: -7500, z0: -7500, cols: 11, rows: 11, heights }];
+    const file = { version: 1 as const, peaks: [{ id: 'a', en: 'A', ne: 'ए', ele: 7000, x: 300, z: -300, kind: 'himal' as const }, { id: 'b', en: 'B', ne: 'बी', ele: 5000, x: 99_000, z: 0, kind: 'himal' as const }] };
+    standOnSurface(file, rings);
+    expect((file.peaks[0] as Peak).surface).toBeGreaterThan(6000);
+    expect((file.peaks[0] as Peak).surface).toBeLessThanOrEqual(6900);
+    expect((file.peaks[1] as Peak).surface).toBeUndefined(); // beyond the rings: the named elevation stands in
   });
 });
