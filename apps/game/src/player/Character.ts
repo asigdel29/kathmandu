@@ -21,6 +21,7 @@ const FEET_BELOW_CENTRE_M = 0.9;
 const JUMP_SPEED = 5.5;
 
 export { seatOffset };
+const ZERO_MOVE = new THREE.Vector3();
 
 /** The seat pose a vehicle type takes: astride on a two-wheeler, legs forward in everything else. */
 export function seatKind(type: VehicleType): Seat { return type === 'motorbike' || type === 'scooter' || type === 'delivery' ? 'bike' : 'car'; }
@@ -44,6 +45,8 @@ export class Character {
   /** Facing, radians about +Y (forward = (sin h, cos h)); setting it turns the figure at once. */
   get heading(): number { return this._heading; }
   set heading(h: number) { this._heading = h; if (!this.vehicle) this.mesh.rotation.y = h; }
+  /** True while the ground and buildings around him are still arriving: he stands (gravity still holds him) until they have. */
+  hold = false;
   private velY = 0; private grounded = false;
   private body: RAPIER.RigidBody; private collider: RAPIER.Collider; private ctl: RAPIER.KinematicCharacterController;
 
@@ -85,11 +88,11 @@ export class Character {
 
   update(dt: number, input: Input, camera: THREE.Camera): void {
     if (this.vehicle) return;
-    const dir = input.moveVector(camera);
+    const dir = this.hold ? ZERO_MOVE : input.moveVector(camera);
     const target = dir.lengthSq() > 0 ? (input.run ? 5.5 : 2.2) : 0;
     this.speed += (target - this.speed) * Math.min(1, dt * 10);
     if (dir.lengthSq() > 0) this.heading = dampAngle(this.heading, Math.atan2(dir.x, dir.z), 12, dt);
-    const jump = this.grounded && input.jumpPressed;
+    const jump = this.grounded && input.jumpPressed && !this.hold;
     this.velY = jump ? JUMP_SPEED : this.velY - 9.81 * dt;
     const move = { x: Math.sin(this.heading) * this.speed * dt, y: this.velY * dt, z: Math.cos(this.heading) * this.speed * dt };
     this.ctl.computeColliderMovement(this.collider, move);

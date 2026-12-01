@@ -229,4 +229,14 @@ export class TileStreamer {
   }
 
   loaded(): ReadonlyMap<TileId, LoadedTile> { return this.tiles; }
+
+  /**
+   * Settles when every tile within `r` metres of (x, z) that the ring wants at full detail is in: how far a walker may go
+   * before the rest of the ring has arrived (its buildings and ground are what he walks into).
+   */
+  around(x: number, z: number, r: number): Promise<void> {
+    const ids = new Set<TileId>();
+    for (const dx of [-r, 0, r]) for (const dz of [-r, 0, r]) { const c = tileIndexAt(x + dx, z + dz); if (inGrid(c.i, c.j)) ids.add(tileId(c.i, c.j)); }
+    return Promise.all([...ids].filter((id) => this.want.get(id) === 0 && this.tiles.get(id)?.lod !== 0).map((id) => this.fetchTile(id, 0))).then(() => undefined);
+  }
 }

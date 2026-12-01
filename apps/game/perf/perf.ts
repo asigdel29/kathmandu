@@ -154,13 +154,12 @@ const RECORDER = `(() => {
   let ready;
   Object.defineProperty(window, '__ktmReady', { configurable: true, get: () => ready, set: (v) => { ready = v; if (v && P.ready === null) P.ready = performance.now(); } });
   P.mark = (name) => { P.marks[name] = performance.now(); return P.marks[name]; };
-  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.loaf.push({ start: e.startTime, duration: e.duration, blocking: e.blockingDuration, scripts: (e.scripts || []).map((s) => ({ name: s.invoker || s.sourceFunctionName || '', fn: s.sourceFunctionName || '', url: (s.sourceURL || '').split('/').pop(), pos: s.sourceCharPosition, duration: s.duration })).sort((a, b) => b.duration - a.duration).slice(0, 3) })); }).observe({ type: 'long-animation-frame', buffered: true }); } catch (e) { /* not in this browser */ }
-  P.loaf = P.loaf || []; P.geoMax = 0;
+  P.geoMax = 0;
   setInterval(() => { const i = window.__ktm && window.__ktm.look && window.__ktm.look.renderer && window.__ktm.look.renderer.info; if (i) P.geoMax = Math.max(P.geoMax, i.memory.geometries); }, 500);
   addEventListener('error', (e) => P.errors.push(String(e.message)));
 })();`;
 
-interface Dump { frames: FrameSample[]; long: LongTask[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number; loaf: { start: number; duration: number; blocking: number; scripts: { name: string; fn: string; url: string; pos: number; duration: number }[] }[] }
+interface Dump { frames: FrameSample[]; long: LongTask[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
 const dump = (page: Page) => page.evaluate(() => (window as unknown as { __perf: Dump }).__perf);
 const mark = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { __perf: { mark(n: string): number } }).__perf.mark(n), name);
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
@@ -324,7 +323,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     if (profiling) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
     await page.goto(`${url}${PAGE}`, { waitUntil: 'commit' });
     await page.waitForFunction(() => (window as unknown as { __perf?: { ready: number | null } }).__perf?.ready != null || document.getElementById('hud')?.textContent?.startsWith('error:'), null, { timeout: Number(opt('timeout') ?? 300) * 1000, polling: 100 })
-      .catch(async (e: Error) => { throw new Error(`the game did not get ready: ${e.message}; hud: ${(await page.locator('#hud').textContent().catch(() => '')) ?? ''}`); });
+      .catch(async (e: Error) => { throw new Error(`the game did not get ready: ${e.message}; hud: ${(await page.locator('#hud').textContent().catch(() => '')) ?? ''}; stages: ${await page.evaluate(() => performance.getEntriesByType('mark').filter((m) => m.name.startsWith('ktm:')).map((m) => `${m.name.slice(4)} ${(m.startTime / 1000).toFixed(2)}`).join(', ')).catch(() => '?')}`); });
     const hud = (await page.locator('#hud').textContent()) ?? '';
     if (hud.startsWith('error:')) throw new Error(`the game reported ${hud}`);
     const gpu = await gpuName(page);
@@ -394,10 +393,6 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const world = bytesBefore(resources, frame, isWorld);
     const total = bytesBefore(resources, Infinity);
     const longestInSwitch = Math.max(0, ...switches.map((s) => (s.ms < 0 ? 0 : longestIn(d.long, s.t0, s.t0 + s.ms + SWITCH_SETTLE_MS))));
-    if (flag('loaf')) {
-      const top = [...d.loaf].filter((l) => l.start >= frame).sort((a, b) => b.duration - a.duration).slice(0, 10);
-      console.log(`longest animation frames after the first (s into the route, ms, scripts):\n${top.map((l) => `  ${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)} ms  ${l.scripts.map((s) => `${s.name || s.fn} ${s.url}:${s.pos} ${s.duration.toFixed(0)}`).join(' | ')}`).join('\n')}`);
-    }
     if (errors.length || d.errors.length) console.warn('page errors:', [...errors, ...d.errors]);
     if (flag('verbose')) {
       const slow = d.frames.flatMap((f, i) => (i > 0 && f.t > frame + 500 && f.t - d.frames[i - 1]!.t > 60 ? [`${((f.t - m.explore0!) / 1000).toFixed(1)}s ${(f.t - d.frames[i - 1]!.t).toFixed(0)}ms`] : []));
@@ -462,13 +457,16 @@ async function frames(url: string, dir: string): Promise<void> {
     const at = lonLatToLocal(85.3103, 27.7066); // Asan
     await page.goto(`${url}${PAGE}#-6169,-463,300,45,20`);
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000 });
+    await page.keyboard.press('Escape'); // the controls card
     await sleep(Number(opt('settle') ?? 25)); // the ring, the props and the paper rise have all had time to arrive
     mkdirSync(resolve(dir), { recursive: true });
     await page.screenshot({ path: join(resolve(dir), 'explore-core.png') });
     await page.evaluate(([x, z]) => (window as unknown as { __ktm: KtmHandle }).__ktm.director.flyTo({ x, z, dist: 200, tilt: 45, heading: 35 }, 0.5), [at.x, at.z] as const);
     await sleep(2);
     await page.evaluate(() => (window as unknown as { __ktm: KtmHandle }).__ktm.toWalk());
-    await sleep(Number(opt('settle') ?? 25));
+    await sleep(3);
+    await page.keyboard.down('w'); await sleep(2.5); await page.keyboard.up('w'); // a few steps down the street
+    await sleep(Number(opt('settle') ?? 25) / 2);
     await page.screenshot({ path: join(resolve(dir), 'walk-asan.png') });
     console.log(`frames: ${resolve(dir)}/{explore-core,walk-asan}.png`);
   } finally { await browser.close(); }

@@ -104,6 +104,8 @@ const CAPSULE_LIFT_M = 1.2;
 const LOST_BELOW_Y = -500;
 const MINIMAP_INTERVAL_S = 1 / 15;
 const RESUME_LOOK_M = 20;
+/** How far around a walker the full-detail tiles must be in before he may move (the walk hand-off waits only for the tile under him). */
+const WALK_REACH_M = 100;
 /** Beyond this distance the free camera sees the city too small for traffic and people to matter: they stand still. */
 const RING_NEAR_M = RING_STEPS_M[0];
 /** The most the first frame waits for the live weather and air to answer, ms. */
@@ -983,6 +985,8 @@ async function main(): Promise<void> {
       input.lockEnabled = true; exploreInput.cancel();
       showMode('walk');
       director.beginWalk({ x: at.x, y: gy + 0.9, z: at.z, heading: at.heading });
+      // The hand-off waited for the tile under him alone: he stands until the tiles within walking reach have come in too.
+      if (lean) { player.hold = true; void streamer.around(at.x, at.z, WALK_REACH_M).finally(() => { player.hold = false; }); }
     } finally { modeBusy = false; }
   };
   /** Explore -> Walk and wait for the hand-off to land (Drive, Sail and Fly all start with the hero on the ground). */
