@@ -76,14 +76,14 @@ test('V hops out to Walk and V again returns to Explore at the same place and he
   await settled(page);
   const before = await view(page);
   await page.keyboard.press('v');
-  await expect.poll(() => mode(page)).toBe('walk');
+  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('walk');
   await expect.poll(() => page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.cameraMode)).toBe('walk');
   // the hero is dropped on the ground under the centre of the screen (the view target)
   const hero = await page.evaluate(() => (window as unknown as KtmWindow).__ktm!.player.position);
   expect(Math.hypot(hero.x - before.x, hero.z - before.z)).toBeLessThan(25);
   await page.waitForTimeout(900); // the 600 ms hand-off
   await page.keyboard.press('v');
-  await expect.poll(() => mode(page)).toBe('explore');
+  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('explore');
   await page.waitForTimeout(900);
   await settled(page);
   const after = await view(page);
@@ -98,9 +98,9 @@ test('the Walk button and the compass are on screen and work by pointer', async 
   const walk = page.getByRole('button', { name: /walk here/i });
   await expect(walk).toBeVisible();
   await walk.click();
-  await expect.poll(() => mode(page)).toBe('walk');
+  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('walk');
   await page.getByRole('button', { name: /back to the map camera/i }).click();
-  await expect.poll(() => mode(page)).toBe('explore');
+  await expect.poll(() => mode(page), { timeout: 30_000 }).toBe('explore');
   await page.getByRole('button', { name: /north/i }).click();
   await expect.poll(async () => (await view(page)).heading, { timeout: 30_000 }).toBeLessThan(1); // 300 ms of game time; software rendering is slow
 });

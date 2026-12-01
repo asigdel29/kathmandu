@@ -67,6 +67,8 @@ export class CameraDirector {
   /** True while the director (not the chase camera) places the camera: all of Explore, and the 600 ms hand-offs. */
   get drives(): boolean { return this.mode === 'explore' || this.flight !== undefined; }
   get flying(): boolean { return this.flight !== undefined; }
+  /** True during the 600 ms hand-off between Explore and Walk (it has a callback to finish; no other move may replace it). */
+  get handingOff(): boolean { return this.flight !== undefined && this.flight.fovFrom !== this.flight.fovTo; }
   /** Set the mode without a move (the opening camera, a restart). */
   setMode(mode: Mode): void {
     this.mode = mode; this.flight = undefined;
