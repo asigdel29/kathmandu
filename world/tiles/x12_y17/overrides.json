@@ -49,7 +49,7 @@
     },
     "a414271580": {
       "style": "institutional",
-      "levels": 2
+      "levels": 3
     },
     "a423781440": {
       "levels": 2
@@ -62,7 +62,7 @@
     },
     "a449315708": {
       "style": "institutional",
-      "levels": 2
+      "levels": 3
     },
     "a449315710": {
       "style": "institutional",
@@ -128,7 +128,7 @@
     },
     "a21927557": {
       "style": "institutional",
-      "levels": 2,
+      "levels": 4,
       "name": "Army Museum"
     },
     "a681949340": {
@@ -249,7 +249,7 @@
     },
     "a905168834": {
       "style": "institutional",
-      "levels": 2
+      "levels": 3
     },
     "a1034324956": {
       "style": "institutional",
@@ -665,7 +665,7 @@
     },
     "a1806206282": {
       "style": "institutional",
-      "levels": 2
+      "levels": 3
     },
     "a1806206288": {
       "levels": 1
@@ -676,7 +676,7 @@
     },
     "a1806267632": {
       "style": "institutional",
-      "levels": 2
+      "levels": 3
     },
     "a1806267636": {
       "style": "institutional",
@@ -780,7 +780,7 @@
     },
     "a1807502256": {
       "style": "institutional",
-      "levels": 2
+      "levels": 3
     },
     "a1807503810": {
       "levels": 2
@@ -1007,7 +1007,7 @@
     },
     "a2737392092": {
       "style": "institutional",
-      "levels": 2
+      "levels": 3
     },
     "a2793001450": {
       "style": "institutional",
@@ -1046,6 +1046,45 @@
     },
     "a2845346528": {
       "levels": 1
+    },
+    "a1300017340": {
+      "levels": 4
+    },
+    "a686964834": {
+      "levels": 4
+    },
+    "a1805896244": {
+      "levels": 4
+    },
+    "a423796962": {
+      "levels": 4
+    },
+    "a686956512": {
+      "levels": 4
+    },
+    "a1299689378": {
+      "levels": 4
+    },
+    "a686951724": {
+      "levels": 4
+    },
+    "a686964854": {
+      "levels": 4
+    },
+    "a1299689350": {
+      "levels": 4
+    },
+    "a1299912874": {
+      "levels": 4
+    },
+    "a1299689382": {
+      "levels": 4
+    },
+    "a595558734": {
+      "levels": 4
+    },
+    "a1808691908": {
+      "levels": 4
     }
   }
 }
