@@ -54,18 +54,21 @@ export interface Limits {
   longTasks: number;
   heapMb: number;
   switchMs: number;
+  /** The longest task allowed inside a mode switch, ms. */
+  switchLongTaskMs: number;
 }
 
 export interface Budgets { target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
 
 /** Figures that depend on the machine's speed, not on the build: a software renderer reports them but is not held to them. */
-const HARDWARE_ONLY = new Set(['first frame', 'fps', 'worst frame', 'long tasks', 'mode switch']);
+const HARDWARE_ONLY = new Set(['first frame', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task']);
 
 export interface Check { name: string; value: number; limit: number; unit: string; ok: boolean; /** The figure only means something on a real GPU. */ hardwareOnly: boolean }
 
 const checks = (r: ValleyResult, l: Limits): Check[] => {
   const fps = Math.min(r.exploreFps, r.walkFps);
-  const sw = Math.max(r.switchWalkMs, r.switchExploreMs, r.switchDriveMs);
+  // a switch that never arrived (-1) counts as the 20 s the route waits for it
+  const sw = Math.max(...[r.switchWalkMs, r.switchExploreMs, r.switchDriveMs].map((v) => (v < 0 ? 20000 : v)));
   const c = (name: string, value: number, limit: number, unit: string, atLeast = false): Check => ({ name, value, limit, unit, ok: atLeast ? value >= limit : value <= limit, hardwareOnly: HARDWARE_ONLY.has(name) });
   return [
     c('first frame', r.firstFrameS, l.firstFrameS, 's'),
@@ -76,7 +79,7 @@ const checks = (r: ValleyResult, l: Limits): Check[] => {
     c('long tasks', r.longTasks, l.longTasks, 'over 50 ms'),
     c('JS heap retained', r.heapAfterGcMb, l.heapMb, 'MB'),
     c('mode switch', sw, l.switchMs, 'ms'),
-    c('mode switch long task', r.switchLongTaskMs, 50, 'ms'),
+    c('mode switch long task', r.switchLongTaskMs, l.switchLongTaskMs, 'ms'),
   ];
 };
 

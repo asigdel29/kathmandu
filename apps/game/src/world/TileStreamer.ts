@@ -44,6 +44,9 @@ export class TileStreamer {
   private wantKey = '';
   private centerP: Promise<void> = Promise.resolve();
   private nearestP: Promise<void> = Promise.resolve();
+  private gate: Promise<void> = Promise.resolve();
+  /** Tiles other than the one a caller waits for start fetching only once `until` settles (the first frame goes out on the nearest tile's bytes alone). */
+  hold(until: Promise<void>): void { this.gate = until; }
   private allP: Promise<void> = Promise.resolve();
   private focus = new THREE.Vector3();
   private level = 0;
@@ -105,6 +108,7 @@ export class TileStreamer {
       const worker = async () => {
         while (next < items.length) {
           const [id, lod] = items[next++]!;
+          await this.gate; // held back until the first frame is up (hold())
           if (this.want.get(id) !== lod) continue; // the camera has moved on
           await this.fetchTile(id, lod);
         }
@@ -146,7 +150,15 @@ export class TileStreamer {
     this.tiles.set(tile.id, tile);
     { const t = parseTileId(tile.id); this.byIndex.set(indexKey(t.i, t.j), tile); }
     this.scene.add(tile.group);
-    if (tile.lod === 0) { this.physics.addTile(tile); this.props.addTile(tile); this.armTile(tile); }
+    if (tile.lod === 0) {
+      const t0 = performance.now();
+      this.physics.addTile(tile); const t1 = performance.now();
+      this.props.addTile(tile); const t2 = performance.now();
+      this.armTile(tile);
+      performance.measure('ktm:tile:physics.addTile', { start: t0, end: t1 });
+      performance.measure('ktm:tile:props.addTile', { start: t1, end: t2 });
+      performance.measure('ktm:tile:armTile', { start: t2, end: performance.now() });
+    }
   }
 
   private unload(id: TileId, fold: boolean): void {

@@ -1,10 +1,10 @@
 {
   "target": {
-    "desktop": { "firstFrameS": 1.5, "bytesBeforeFirstFrameKb": 600, "coreJsKb": 250, "fps": 59, "worstFrameMs": 33, "longTasks": 0, "heapMb": 250, "switchMs": 100 },
-    "phone": { "firstFrameS": 3, "bytesBeforeFirstFrameKb": 600, "coreJsKb": 250, "fps": 30, "worstFrameMs": 100, "longTasks": 0, "heapMb": 250, "switchMs": 100 }
+    "desktop": { "firstFrameS": 1.5, "bytesBeforeFirstFrameKb": 600, "coreJsKb": 250, "fps": 59, "worstFrameMs": 33, "longTasks": 0, "heapMb": 250, "switchMs": 100, "switchLongTaskMs": 50 },
+    "phone": { "firstFrameS": 3, "bytesBeforeFirstFrameKb": 600, "coreJsKb": 250, "fps": 30, "worstFrameMs": 100, "longTasks": 0, "heapMb": 250, "switchMs": 100, "switchLongTaskMs": 50 }
   },
   "limit": {
-    "desktop": { "firstFrameS": 100, "bytesBeforeFirstFrameKb": 100000, "coreJsKb": 100000, "fps": 0, "worstFrameMs": 100000, "longTasks": 100000, "heapMb": 100000, "switchMs": 100000 },
-    "phone": { "firstFrameS": 100, "bytesBeforeFirstFrameKb": 100000, "coreJsKb": 100000, "fps": 0, "worstFrameMs": 100000, "longTasks": 100000, "heapMb": 100000, "switchMs": 100000 }
+    "desktop": { "firstFrameS": 4, "bytesBeforeFirstFrameKb": 10000, "coreJsKb": 2100, "fps": 35, "worstFrameMs": 5000, "longTasks": 110, "heapMb": 300, "switchMs": 1000, "switchLongTaskMs": 500 },
+    "phone": { "firstFrameS": 25, "bytesBeforeFirstFrameKb": 10000, "coreJsKb": 2100, "fps": 25, "worstFrameMs": 8000, "longTasks": 100, "heapMb": 300, "switchMs": 20000, "switchLongTaskMs": 500 }
   }
 }

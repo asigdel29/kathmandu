@@ -305,10 +305,15 @@ async function main(): Promise<void> {
   // A player's first frame waits for the tile under the view alone, the rest of the ring streams in around it (nearest first);
   // a test or a capture run waits for the whole full-detail ring, so its frames do not depend on timing.
   const lean = !navigator.webdriver && !document.body.classList.contains('capture');
+  // The rest of the ring is held back until the first frame is out: until then the one tile has the network and the thread to itself.
+  let releaseTiles = (): void => {};
+  if (exploreStart && lean) streamer.hold(new Promise<void>((r) => { releaseTiles = r; }));
+  if (lean) props.budgetMs = 8;
   await streamer.update(start, exploreStart && lean ? 'nearest' : true, ringLv);
   performance.mark('ktm:first-tile');
-  props.restart(start); // the first tiles pop up around the start, nearest first
-  await look.buildings.prewarm(); // every print painted under the loading screen: no baking hitch later while the camera moves
+  props.restart(start, props.budgetMs); // the first tiles pop up around the start, nearest first; a player's first frame bakes only the nearest few props (the street fills in over the next frames)
+  // A player's first frame does not wait for every print: the tile's own are painted with it, the rest one per idle moment once the world is up.
+  if (!lean) await look.buildings.prewarm(); // every print painted under the loading screen: no baking hitch later while the camera moves
   performance.mark('ktm:prewarm');
   // A player's first frame does not wait for the vehicle cards: they are built one per idle moment once the world is up.
   // A test or a capture run builds them first, as before.
@@ -688,9 +693,10 @@ async function main(): Promise<void> {
   if (navigator.webdriver || document.body.classList.contains('capture')) await audio.prepare();
   performance.mark('ktm:ready');
   window.__ktmReady = true;
-  if (config.traffic && lean) {
+  releaseTiles();
+  if (lean) {
     const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
-    void prewarmVehicles(look.paper, tunings.vehicles, undefined, idle);
+    void look.buildings.prewarm(idle, true).then(() => (config.traffic ? prewarmVehicles(look.paper, tunings.vehicles, undefined, idle) : undefined));
   }
   if (!missionsEarly) void loadMissions().then(installMissions);
 
