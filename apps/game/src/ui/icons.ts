@@ -86,3 +86,29 @@ export function cloudIcon(): string {
   const drop = 'M12 12.2C13.6 14.2 14.4 15.4 14.4 16.5A2.4 2.4 0 0 1 9.6 16.5C9.6 15.4 10.4 14.2 12 12.2Z';
   return svg(piece(cloud, ICON_COLORS.plaster) + piece(drop, ICON_COLORS.flag, { shadow: false, lit: 0.3, line: 0.5 }), 'sky and weather');
 }
+
+/** The search button: a lens (cream, with the glass picked out in pale card) on a timber handle. */
+export function searchIcon(): string {
+  return svg(`<path d="M15.2 15.2L20.6 20.6" fill="none" stroke="${CUT}" stroke-width="4.2" stroke-linecap="round"/><path d="M15.2 15.2L20.6 20.6" fill="none" stroke="#5A3A28" stroke-width="2.6" stroke-linecap="round"/>`
+    + piece(disc(10.2, 10.2, 6.6), ICON_COLORS.plaster) + `<circle cx="10.2" cy="10.2" r="3.8" fill="${ICON_COLORS.flag}" opacity=".35"/>`, 'search places');
+}
+
+/** The Photo button: a camera body in brick with a cream lens. */
+export function cameraIcon(): string {
+  return svg(piece('M3.4 8.4H7.4L8.8 6H15.2L16.6 8.4H20.6V19.2H3.4Z', ICON_COLORS.brick) + piece(disc(12, 13.6, 4), ICON_COLORS.plaster, { shadow: false }) + `<circle cx="12" cy="13.6" r="1.7" fill="${INK}" opacity=".85"/>`, 'photo mode');
+}
+
+/** A landmark flag: a timber pole and a marigold pennant. */
+export function flagIcon(): string {
+  return svg(piece('M5.8 3.2H7.6V21H5.8Z', '#5A3A28', { lit: 0.3 }) + piece('M7.6 4.4L19.4 8.6L7.6 12.8Z', ICON_COLORS.marigold), 'landmark');
+}
+
+/** A visited landmark's stamp: a gilt disc with a tick. */
+export function stampIcon(): string {
+  return svg(piece(disc(12, 12, 9), ICON_COLORS.gilt) + `<path d="M7.6 12.4L10.8 15.6L16.6 8.8" fill="none" stroke="${ICON_COLORS.brickDeep}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`, 'visited');
+}
+
+/** Tour: previous and next landmark (a bar and a triangle), end (a square). */
+export function prevIcon(): string { return svg(piece('M17.4 5.4V18.6L8.4 12Z', ICON_COLORS.brickDeep) + piece('M5.6 5.4H8V18.6H5.6Z', ICON_COLORS.brickDeep), 'previous landmark'); }
+export function nextIcon(): string { return svg(piece('M6.6 5.4V18.6L15.6 12Z', ICON_COLORS.brickDeep) + piece('M16 5.4H18.4V18.6H16Z', ICON_COLORS.brickDeep), 'next landmark'); }
+export function stopIcon(): string { return svg(piece('M6.6 6.6H17.4V17.4H6.6Z', ICON_COLORS.brickDeep), 'end the tour'); }

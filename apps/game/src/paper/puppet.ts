@@ -54,6 +54,8 @@ export interface Puppet {
   setSeat(seat: Seat | null): void;
   /** 0 on the ground .. 1 at the top of a jump (arms up, legs kicked back). */
   setAir(amount: number): void;
+  /** 0 arm down .. 1 one arm raised overhead and swaying (a person hailing a taxi); `phase` (radians) swings it. Standing figures only. */
+  setWave(amount: number, phase?: number): void;
   /** Pose the limbs at a gait phase and walking amount directly (used by the clip check and the tests). */
   poseAt(phase: number, gait: number): void;
   /** Card pairs cutting into each other in the pose now (the kit's cardClips). */
@@ -82,6 +84,8 @@ const HIP_X = 0.115;
 const SEAT_ARM = -1.05, SEAT_LEG = -1.45, BIKE_LEG = -1.0, BIKE_SPLAY = 0.34, BIKE_ARM = -0.85;
 /** Jump: arms up and forward, legs kicked back. */
 const AIR_ARM = -2.5, AIR_LEG = 0.5;
+/** Wave: one arm straight up in its own plane (so it stays clear of the face card in front of it), swaying outward from the head by up to this much (radians), never inward through the face and headgear. */
+const WAVE_ARM = -Math.PI, WAVE_SWAY = 0.3;
 
 type Pt = [number, number];
 
@@ -240,6 +244,7 @@ export function createPuppet(kind: PuppetKind, paper: PaperTextures, opts: Puppe
   const state: GaitState = newGait(0);
   let seat: Seat | null = null;
   let air = 0;
+  let wave = 0, wavePhase = 0;
   let stride = puppetStride(1, LEG_LEN, s.swingGain);
 
   /** Set every hinge from the gait state, the seat and the air amount. */
@@ -259,6 +264,8 @@ export function createPuppet(kind: PuppetKind, paper: PaperTextures, opts: Puppe
     }
     arms[0]!.rotation.x = legR * ARM_GAIN + armSeat + a * AIR_ARM;
     arms[1]!.rotation.x = legL * ARM_GAIN + armSeat + a * AIR_ARM;
+    // a raised arm replaces the swing of the second arm, in the same hinge (rotation about the shoulder, then a sway in the card's plane)
+    if (wave > 0) { arms[1]!.rotation.x += (WAVE_ARM - arms[1]!.rotation.x) * wave; arms[1]!.rotation.z = ((Math.sin(wavePhase) - 1) / 2) * WAVE_SWAY * wave; } else arms[1]!.rotation.z = 0;
     // seated, the whole figure drops so its hips sit on the seat point; the torso is lifted clear of the legs' plane
     if (seat) {
       rig.position.y = (seat === 'car' ? SEATED_HIP_M : 0) / scale - HIP_Y;
@@ -286,6 +293,7 @@ export function createPuppet(kind: PuppetKind, paper: PaperTextures, opts: Puppe
     },
     setSeat(next) { seat = next; apply(state.phase, state.gait); },
     setAir(amount) { air = Math.min(1, Math.max(0, amount)); apply(state.phase, state.gait); },
+    setWave(amount, phase = 0) { wave = Math.min(1, Math.max(0, amount)); wavePhase = phase; apply(state.phase, state.gait); },
     poseAt(phase, gait) { state.phase = phase; state.gait = gait; apply(phase, gait); },
     clips() { group.updateMatrixWorld(true); return cardClips(group); },
   };
@@ -311,6 +319,9 @@ export function puppetClips(p: Puppet): { a: string; b: string; kind: string; de
   p.poseAt(0, 0);
   for (const a of [0.5, 1]) { p.setAir(a); check(`jump ${a}`); }
   p.setAir(0);
+  // hailing: one arm up, at both ends of its sway, standing
+  for (const ph of [-Math.PI / 2, 0, Math.PI / 2]) { p.setWave(1, ph); check(`wave ${ph.toFixed(2)}`); }
+  p.setWave(0);
   for (const seat of ['car', 'bike'] as const) { p.setSeat(seat); check(`seated ${seat}`); }
   p.setSeat(null);
   p.poseAt(save.phase, save.gait);

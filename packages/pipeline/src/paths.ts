@@ -7,8 +7,12 @@ export const PATHS = {
   data: `${ROOT}/data`,
   features: `${ROOT}/data/features`,
   terrain: `${ROOT}/data/terrain`,
+  signage: `${ROOT}/data/signage`,
+  transit: `${ROOT}/data/transit`,
+  places: `${ROOT}/data/places`,
   dist: `${ROOT}/dist`,
   tiles: `${ROOT}/dist/tiles`,
   shots: `${ROOT}/dist/shots`,
+  range: `${ROOT}/dist/range`,
   world: `${ROOT}/world`,
 } as const;

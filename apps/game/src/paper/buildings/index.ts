@@ -8,7 +8,7 @@ import type { PaperTextures } from '../lib/paperkit-3d.js';
 import { PrintAtlas, roofKindFor } from './atlas.ts';
 import { armFold, armRise, armStanding, bakeTile, type BuiltTile } from './bake.ts';
 import { facadeRoofMaterial, facadeWallMaterial, plainBuildingMaterial, risingDepthMaterial } from './material.ts';
-import { FACADE_STYLES } from './prints.ts';
+import { FACADE_STYLES, ROOF_KINDS } from './prints.ts';
 import { RiseClock } from './rise.ts';
 
 export { armFold, armRise, armStanding, bakeTile, chooseVariants, type BuiltTile } from './bake.ts';
@@ -37,6 +37,16 @@ export class BuildingPaper {
     this.plain = plainBuildingMaterial(paper);
     this.depthWall = risingDepthMaterial('wall', this.rise);
     this.depthRoof = risingDepthMaterial('roof', this.rise);
+  }
+
+  /**
+   * Paint every facade and roof print now, before the first frame. A free camera that zooms in from far out would
+   * otherwise bake them on the way down, each a 100-200 ms block while it moves; baked here they are a one-off 2-3 s
+   * under the loading screen.
+   */
+  async prewarm(): Promise<void> {
+    const styles = FACADE_STYLES.map((_, i) => i), kinds = ROOF_KINDS.map((_, i) => i);
+    await this.atlas.ensure(styles, kinds, () => new Promise<void>((r) => setTimeout(r, 0)));
   }
 
   /**

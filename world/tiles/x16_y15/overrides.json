@@ -1,0 +1,383 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a1000072574": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a1000862160": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a1005121498": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a1033126842": {
+      "remove": true
+    },
+    "a1286598428": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a1286615630": {
+      "levels": 3
+    },
+    "a1286618702": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a1290446860": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a1290446866": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a1299564074": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a1810256334": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a1810619778": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "गणेश मन्दिर"
+    },
+    "a1810645100": {
+      "remove": true
+    },
+    "a1810645102": {
+      "remove": true
+    },
+    "a24586427": {
+      "style": "institutional",
+      "roof": "flat",
+      "remove": true
+    },
+    "a24732957": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a2748702548": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a31755149": {
+      "style": "tin_shed",
+      "roof": "flat"
+    },
+    "a358190196": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a358190746": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a368218308": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a386586416": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a396221466": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a409812724": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a409812938": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a413236496": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a414586124": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a414586142": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a414586154": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a414586168": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a414586170": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a414586178": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Nepal Art Council"
+    },
+    "a414586184": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a423499516": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a423499522": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a423499526": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a423499528": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a423499534": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a430761134": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a430775744": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a430775746": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a438492614": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a449988502": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a449988508": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a449988516": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a449990274": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a449990282": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a449994990": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a449995038": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450017392": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450017394": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450017400": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a450017404": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450017408": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a450017410": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450017412": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450017414": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450027422": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450046172": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450046174": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a450046178": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452670346": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a452670360": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452671744": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a452671754": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a452671776": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a452673104": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452674368": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452698324": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a452698374": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452698384": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a452698422": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452698634": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452698654": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452712600": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452715506": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452715634": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452715706": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452715726": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452717368": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a452717528": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a488729518": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 6
+    },
+    "a5501033": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a5573659": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a648024698": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a648024716": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a678980682": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a683316286": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a683316288": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a683316290": {
+      "style": "commercial_glass",
+      "roof": "flat"
+    },
+    "a683464928": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a685263296": {
+      "levels": 3
+    },
+    "a913383134": {
+      "remove": true
+    }
+  },
+  "roads": {},
+  "notes": "Babarmahal and the Maitighar and Thapathali edge of Kathmandu: a government and office quarter with ministries, departments and a few mid-rise towers among three-storey RCC lanes. The suburb zone and three-storey default stay. Government, school, college and hospital buildings and the large unlabelled compounds take the institutional style with flat roofs; offices and commercial blocks of five storeys or more take the glass style. Footprints under 8 m2 and one duplicated footprint are removed. Buildings that stand on sloping ground get extra storeys so the uphill wall clears the ground. The Ganesh Mandir POI sits inside a small footprint, styled as a brick temple with a pitched roof; the Hanumansthan and wayside shrine POIs have no footprint and get shrine props."
+}

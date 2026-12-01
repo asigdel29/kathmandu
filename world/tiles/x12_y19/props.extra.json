@@ -1,0 +1,16 @@
+{ "props": [
+  {"type": "taxi_spawn", "x": 125.91, "y": 16.88, "z": 438.15, "rotY": 2.108, "scale": 1},
+  {"type": "taxi_spawn", "x": 343.64, "y": 3.78, "z": 316.03, "rotY": 2.085, "scale": 1},
+  {"type": "taxi_spawn", "x": 533.17, "y": 5.86, "z": 216.23, "rotY": 2.072, "scale": 1},
+  {"type": "taxi_spawn", "x": 702.42, "y": 20.93, "z": 677.69, "rotY": 2.918, "scale": 1},
+  {"type": "ped_spawn", "x": 381.88, "y": 7.82, "z": 613.8, "rotY": 2.627, "scale": 1},
+  {"type": "ped_spawn", "x": 411.83, "y": 6.0, "z": 561.98, "rotY": 2.602, "scale": 1},
+  {"type": "ped_spawn", "x": 442.93, "y": 6.2, "z": 510.83, "rotY": 2.593, "scale": 1},
+  {"type": "ped_spawn", "x": 466.26, "y": 5.33, "z": 456.25, "rotY": 2.534, "scale": 1},
+  {"type": "ped_spawn", "x": 185.77, "y": 21.61, "z": 619.84, "rotY": 0.005, "scale": 1},
+  {"type": "ped_spawn", "x": 88.98, "y": 33.86, "z": 717.12, "rotY": 1.832, "scale": 1},
+  {"type": "ped_spawn", "x": 214.93, "y": 30.2, "z": 693.34, "rotY": 1.147, "scale": 1},
+  {"type": "ped_spawn", "x": 748.19, "y": 16.24, "z": 765.03, "rotY": -1.629, "scale": 1},
+  {"type": "ped_spawn", "x": 550.31, "y": 5.07, "z": 205.03, "rotY": -2.719, "scale": 1},
+  {"type": "ped_spawn", "x": 733.59, "y": 0.57, "z": 221.2, "rotY": 0.499, "scale": 1}
+] }

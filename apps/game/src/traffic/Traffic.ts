@@ -9,7 +9,7 @@ import { driverClone, instantiateVariant, setRoll, type VehicleRig } from '../ve
 import { hashSeed, variantOf } from '../vehicles/vehicleSpec.ts';
 import { IDM, idmAccel, idmStep } from './idm.ts';
 import { laneCentre } from './lane.ts';
-import { MIN_ROAD_WIDTH_M, pickVehicleType, spinStep, steerAngle } from './mix.ts';
+import { MIN_ROAD_WIDTH_M, TWO_WHEELERS, pickVehicleType, spinStep, steerAngle } from './mix.ts';
 import { isDrivable, type Exit, type GraphEdge, type NavGraph } from './NavGraph.ts';
 
 interface XZ { x: number; z: number }
@@ -33,6 +33,13 @@ export interface TrafficOptions {
   /** Spawn attempts per step. */
   spawnAttempts: number;
   random: () => number;
+  /**
+   * Share of `max` the sim aims to hold right now, 0..1 (rush hour: 1 at the peaks, 0.4 at 03:00). Cars already on the
+   * road beyond it are not removed, they simply stop being replaced. Default 1.
+   */
+  density?: () => number;
+  /** Multiplies an edge's chance of getting a spawn at its midpoint (junctions known to jam). Default 1 everywhere. */
+  spawnWeight?: (x: number, z: number) => number;
 }
 
 export const TRAFFIC_DEFAULTS: TrafficOptions = {
@@ -57,6 +64,8 @@ export interface TrafficCar {
   yielding: boolean;
   /** Seconds spent yielding in a row; past YIELD_PATIENCE_S the vehicle goes anyway, which breaks any standoff. */
   yieldTime: number;
+  /** Sideways shift from the lane centre toward the kerb (the left), m: a motorbike filtering past a stopped vehicle. */
+  lat: number;
   /** Planned exits after the current edge, nearest first. */
   route: Exit[];
   /** World pose of the lane centre under the vehicle; yaw with forward = (sin yaw, cos yaw). y is interpolated from the nodes. */
@@ -75,6 +84,16 @@ const SPAWN_SPACING_M = 15;
 /** Nor within this straight-line distance of any vehicle. */
 const SPAWN_CLEARANCE_M = 6;
 const MIN_SPAWN_EDGE_M = 8;
+/** A motorbike filters past vehicles slower than this (m/s), along the kerb, when the lane has room. */
+const FILTER_BELOW_MS = 3;
+/** Clear space it keeps beside the vehicle it passes, m; and how far it may overhang the lane edge, m. */
+const FILTER_CLEARANCE_M = 0.15;
+const FILTER_EDGE_SLACK_M = 0.25;
+/** It crawls at this speed (m/s) while it filters, shifts sideways at FILTER_LATERAL_MS, and watches this far behind and ahead, m. */
+const FILTER_SPEED_MS = 4;
+const FILTER_LATERAL_MS = 1.5;
+const FILTER_BEHIND_M = 6;
+const FILTER_AHEAD_M = 14;
 /** Below this distance to the next edge, its lower speed limit applies, m. */
 const LIMIT_PREVIEW_M = 25;
 /** Obstacles (player, drivable vehicles) are noticed this far ahead, m. */
@@ -111,7 +130,7 @@ export class TrafficSim {
     const spec = this.specs[type];
     const a: TrafficCar = {
       id: this.nextId++, type, length: spec.length, width: spec.width, maxSpeed: kmh(spec.maxSpeedKmh), eagerness: 0.85 + 0.15 * this.opts.random(),
-      edge, forward, s, v, accel: 0, yielding: false, yieldTime: 0, route: [], x: 0, y: 0, z: 0, yaw: 0,
+      edge, forward, s, v, accel: 0, yielding: false, yieldTime: 0, lat: 0, route: [], x: 0, y: 0, z: 0, yaw: 0,
     };
     this.planRoute(a);
     this.pose(a);
@@ -124,7 +143,7 @@ export class TrafficSim {
   step(dt: number, player: XZ, obstacles: readonly XZ[] = []): void {
     this.despawn(player);
     this.spawn(player);
-    if (this.cars.length >= this.opts.max) this.filled = true;
+    if (this.cars.length >= this.cap()) this.filled = true;
     if (dt <= 0 || this.cars.length === 0) return;
 
     // Lanes (directed edges) sorted by position, and who is near which junction node.
@@ -150,7 +169,9 @@ export class TrafficSim {
     // Accelerations from the pre-step state, then integrate.
     const gaps = new Map<TrafficCar, number>();
     for (const a of this.cars) {
-      const limit = this.limitFor(a);
+      let limit = this.limitFor(a);
+      const filtering = this.filterLateral(a, lanes, dt);
+      if (filtering) limit = Math.min(limit, FILTER_SPEED_MS);
       let { gap, dv } = this.leader(a, lanes);
       const block = this.obstacleGap(a, obstacles);
       if (block < gap) { gap = block; dv = a.v; }
@@ -168,6 +189,12 @@ export class TrafficSim {
       if (!this.advance(a, r.ds)) { this.cars.splice(i, 1); this.onDespawn?.(a); continue; }
       this.pose(a);
     }
+  }
+
+  /** How many vehicles the sim aims to hold now: `max` scaled by the density. */
+  private cap(): number {
+    const d = this.opts.density?.() ?? 1;
+    return Math.max(0, Math.round(this.opts.max * Math.min(1, Math.max(0, Number.isFinite(d) ? d : 1))));
   }
 
   private despawn(player: XZ): void {
@@ -191,7 +218,7 @@ export class TrafficSim {
       if (!isDrivable(e) || e.length < MIN_SPAWN_EDGE_M) continue;
       const a = this.graph.node(e.from)!; const b = this.graph.node(e.to)!;
       if (segmentDistance(player, a, b) > r) continue;
-      total += e.length * (e.speed / 25);
+      total += e.length * (e.speed / 25) * (this.opts.spawnWeight ? this.opts.spawnWeight((a.x + b.x) / 2, (a.z + b.z) / 2) : 1);
       edges.push(e); cum.push(total);
     }
     this.candidates = { edges, cum, total, version: this.graph.version, at: { x: player.x, z: player.z } };
@@ -200,11 +227,12 @@ export class TrafficSim {
 
   private spawn(player: XZ): void {
     const o = this.opts;
-    if (this.cars.length >= o.max) return;
+    const cap = this.cap();
+    if (this.cars.length >= cap) return;
     const c = this.spawnCandidates(player);
     if (c.edges.length === 0) return;
     const minD = Math.max(o.playerClearance, this.filled ? o.minSpawnDistance : 0);
-    for (let k = 0; k < o.spawnAttempts && this.cars.length < o.max; k++) {
+    for (let k = 0; k < o.spawnAttempts && this.cars.length < cap; k++) {
       const pick = o.random() * c.total;
       let lo = 0; let hi = c.cum.length - 1;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (c.cum[mid]! < pick) lo = mid + 1; else hi = mid; }
@@ -297,7 +325,10 @@ export class TrafficSim {
   private leader(a: TrafficCar, lanes: Map<number, TrafficCar[]>): { gap: number; dv: number } {
     const lane = lanes.get(laneKey(a.edge, a.forward))!;
     const i = lane.indexOf(a);
-    const ahead = lane[i + 1];
+    let k = i + 1;
+    // A motorbike that has moved over to the kerb sees past the vehicles it can filter by.
+    if (a.type === 'motorbike') while (lane[k] && this.filterOffset(a, lane[k]!) !== undefined && a.lat >= this.filterOffset(a, lane[k]!)! - 0.1) k++;
+    const ahead = lane[k];
     if (ahead) return { gap: ahead.s - a.s - (ahead.length + a.length) / 2, dv: a.v - ahead.v };
     let dist = a.edge.length - a.s;
     for (const x of a.route) {
@@ -360,7 +391,40 @@ export class TrafficSim {
     return { x: c.x, y: n0.y + (n1.y - n0.y) * t, z: c.z, yaw: Math.atan2(n1.x - n0.x, n1.z - n0.z) };
   }
 
-  private pose(a: TrafficCar): void { Object.assign(a, this.lanePoint(a.edge, a.forward, a.s)); }
+  private pose(a: TrafficCar): void {
+    Object.assign(a, this.lanePoint(a.edge, a.forward, a.s));
+    // forward = (sin yaw, cos yaw), so the left-hand side (the kerb) is (cos yaw, -sin yaw)
+    if (a.lat !== 0) { a.x += a.lat * Math.cos(a.yaw); a.z -= a.lat * Math.sin(a.yaw); }
+  }
+
+  /**
+   * How far (m) a motorbike must sit toward the kerb to pass `b` in its lane, or undefined when it cannot: `b` is not a
+   * motorbike, is standing or crawling, and the lane leaves room beside it (the bike may overhang the lane edge a little).
+   */
+  private filterOffset(a: TrafficCar, b: TrafficCar): number | undefined {
+    if (b.type === 'motorbike' || b.v >= FILTER_BELOW_MS) return undefined;
+    const need = b.width / 2 + a.width / 2 + FILTER_CLEARANCE_M;
+    return a.edge.width / 4 - need >= -a.width / 2 - FILTER_EDGE_SLACK_M ? need : undefined;
+  }
+
+  /**
+   * Eases a motorbike's sideways shift toward what the vehicles near it in its lane need (those it can filter past, from
+   * 6 m behind to 14 m ahead), and back to the lane centre once they are behind it. True while it is filtering.
+   */
+  private filterLateral(a: TrafficCar, lanes: Map<number, TrafficCar[]>, dt: number): boolean {
+    if (a.type !== 'motorbike') return false;
+    let target = 0;
+    for (const b of lanes.get(laneKey(a.edge, a.forward)) ?? []) {
+      if (b === a) continue;
+      const ds = b.s - a.s;
+      if (ds < -FILTER_BEHIND_M || ds > FILTER_AHEAD_M) continue;
+      const need = this.filterOffset(a, b);
+      if (need !== undefined) target = Math.max(target, need);
+    }
+    const step = FILTER_LATERAL_MS * dt;
+    a.lat += Math.max(-step, Math.min(step, target - a.lat));
+    return target > 0 || a.lat > 0.05;
+  }
 }
 
 /** Distance from p to segment ab in XZ. */
@@ -425,7 +489,7 @@ export class Traffic {
   private createView(a: TrafficCar): CarView | undefined {
     if (!this.paper) return undefined;
     const rig = instantiateVariant(a.type, variantOf(a.id), this.paper, this.tunings[a.type]);
-    const driver = a.type === 'motorbike'
+    const driver = TWO_WHEELERS.includes(a.type)
       ? driverClone('rider', 'bike', this.paper, false)
       : driverClone(DRIVER_KINDS[hashSeed(a.id) % DRIVER_KINDS.length]!, 'car', this.paper, true);
     driver.position.copy(seatOffset(a.type));
@@ -471,7 +535,7 @@ export class Traffic {
         ws.steer += (steerAngle(wheelbase, yawRate, a.v) - ws.steer) * Math.min(1, dt * STEER_EASE);
         for (const w of view.rig.wheels) {
           w.pivot.rotation.y = w.steer ? ws.steer : 0;
-          w.spin.rotation.x = ws.spin;
+          w.spin.rotation.x = ws.spin * w.spinScale;
         }
         const target = Math.max(-ROLL_MAX, Math.min(ROLL_MAX, yawRate * a.v * ROLL_PER_LATERAL));
         view.roll += (target - view.roll) * Math.min(1, turnDt * ROLL_EASE);
