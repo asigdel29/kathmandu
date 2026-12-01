@@ -2,13 +2,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
+import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { Manifest } from '@ktm/schema';
 import { fixtureInputs } from '../../test/fixture-tile.ts';
 import { buildTile } from '../build/tile.ts';
 import { fetchInputs } from './fetch-inputs.ts';
 import { buildManifest, requireBaseUrl } from './manifest.ts';
-import { inputUploads, manifestUploads, putCommand, rangeUploads, tileUploads } from './upload.ts';
+import { inputUploads, manifestUploads, payload, putCommand, rangeUploads, tileUploads } from './upload.ts';
 
 const BASE = 'http://localhost:5173/world/';
 const SHA = 'a'.repeat(64);
@@ -87,7 +88,10 @@ it('plans hash-addressed immutable uploads with wrangler --remote', async () => 
   expect(items.map((i) => i.key.split('/').at(-1))).toEqual(['buildings.glb', 'height.f32', 'labels.json', 'meta.json', 'nav.json', 'props.json', 'roads.glb', 'terrain.glb']);
   for (const i of items) expect(i.key.startsWith(`tiles/x14_y17/${f.meta.inputsHash}/`)).toBe(true);
   const glb = items.find((i) => i.key.endsWith('.glb'))!;
-  expect(putCommand(glb)).toEqual(['wrangler', 'r2', 'object', 'put', `kathmandu-world/${glb.key}`, '--remote', '--file', glb.file, '--content-type', 'model/gltf-binary', '--cache-control', 'public, max-age=31536000, immutable']);
+  expect(putCommand(glb)).toEqual(['wrangler', 'r2', 'object', 'put', `kathmandu-world/${glb.key}`, '--remote', '--file', glb.file, '--content-type', 'model/gltf-binary', '--cache-control', 'public, max-age=31536000, immutable', '--content-encoding', 'gzip']);
+  // every tile object goes up gzipped, with the header that tells the browser so
+  for (const i of items) expect(i.contentEncoding).toBe('gzip');
+  expect(putCommand(glb, ['wrangler'], '/tmp/x.gz')).toEqual(['wrangler', 'r2', 'object', 'put', `kathmandu-world/${glb.key}`, '--remote', '--file', '/tmp/x.gz', '--content-type', 'model/gltf-binary', '--cache-control', 'public, max-age=31536000, immutable', '--content-encoding', 'gzip']);
   const data = mkdtempSync(`${tmpdir()}/ktm-data-`);
   mkdirSync(`${data}/terrain`); writeFileSync(`${data}/terrain/x14_y17.f32`, new Uint8Array(4));
   expect(inputUploads('x14_y17', data).map((i) => i.key)).toEqual(['data/v1/terrain/x14_y17.f32']);
@@ -143,3 +147,13 @@ it('plans the far range uploads, and the manifest carries them only when both ra
   expect(putCommand(all[1]!)).toContain('kathmandu-world/data/v1/range/range.bin.gz');
 });
 
+
+it('stores a tile object as its gzip and leaves the plain files alone', async () => {
+  const f = await builtFixture();
+  const glb = tileUploads('x14_y17', f.outRoot).find((i) => i.key.endsWith('buildings.glb'))!;
+  const plain = readFileSync(glb.file);
+  const stored = payload(glb);
+  expect(stored[0]).toBe(0x1f); expect(stored[1]).toBe(0x8b); // gzip magic
+  expect(Buffer.from(gunzipSync(stored)).equals(plain)).toBe(true);
+  expect(Buffer.from(payload({ ...glb, contentEncoding: undefined })).equals(plain)).toBe(true);
+});
