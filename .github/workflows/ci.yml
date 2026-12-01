@@ -100,6 +100,47 @@ jobs:
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "no Cloudflare token: skipping shot publish"; exit 0; fi
           bun run pipeline pr-comment ${{ github.event.pull_request.number }}
+  perf:
+    name: ci / perf
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      # The route runs on the published tiles; empty falls back to the URL recorded in docs/contracts.md section 10.
+      WORLD_BASE_URL: ${{ vars.WORLD_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: scope
+        # Always reports a result so the check can be required: the route runs only when the game, the budgets or this workflow changed.
+        run: |
+          BASE=${{ github.event.pull_request.base.sha || github.event.before }}
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then echo "run=true" >> $GITHUB_OUTPUT; exit 0; fi
+          if git diff --name-only $BASE ${{ github.sha }} | grep -qE '^(apps/game/|packages/geo/|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "run=true" >> $GITHUB_OUTPUT; else echo "run=false" >> $GITHUB_OUTPUT; echo "no game change: nothing to measure"; fi
+      - if: steps.scope.outputs.run == 'true'
+        uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.4 }
+      - if: steps.scope.outputs.run == 'true'
+        run: bun install --frozen-lockfile
+      - if: steps.scope.outputs.run == 'true'
+        run: bunx playwright install --with-deps chromium
+      - name: measure the valley route on both profiles and check the budgets
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          WORLD="${WORLD_BASE_URL:-https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/}"
+          bun run perf -- --check --ci --headless --label ci --world-url "$WORLD" | tee dist-perf.log
+      - name: report
+        if: always() && steps.scope.outputs.run == 'true' && hashFiles('dist/perf/ci-desktop.md') != ''
+        run: |
+          echo '## perf' >> $GITHUB_STEP_SUMMARY
+          for f in dist/perf/ci-desktop.md dist/perf/ci-phone.md; do [ -f "$f" ] && { cat "$f"; echo; } >> $GITHUB_STEP_SUMMARY; done
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.scope.outputs.run == 'true'
+        with:
+          name: perf-${{ github.run_id }}
+          path: |
+            dist/perf/
+            dist-perf.log
+          if-no-files-found: warn
   look:
     name: ci / look
     runs-on: ubuntu-latest
