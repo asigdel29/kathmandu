@@ -1,0 +1,236 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 3,
+ "notes": "Dense suburb of three-storey concrete houses along the Ring Road. Schools and colleges are flat-roofed institutional blocks (gabled where the map says so); the hospital compound, ward office and Ganesh Mandir are styled; a restaurant outline duplicated inside the Revive Leisure Park compound and a 32 m2 college sliver inside it are removed.",
+ "buildings": {
+  "a2185804058": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "pitched"
+  },
+  "a2793213474": {
+   "style": "rcc_plaster_white",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a412960154": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a441504296": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a441504608": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443271316": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a443271318": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443271320": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443275770": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443275772": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443275774": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a443275776": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a444999426": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a444999428": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445576478": {
+   "style": "rcc_plaster_white",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a445576480": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445576482": {
+   "remove": true
+  },
+  "a445576484": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445576486": {
+   "remove": true
+  },
+  "a445576488": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445577002": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a445577890": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a445577892": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446026716": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446031718": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446031720": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446031722": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446031724": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446031726": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446031728": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446034528": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446034530": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446034532": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446034534": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446046974": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446046976": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a446063774": {
+   "style": "institutional",
+   "levels": 3,
+   "roof": "flat"
+  },
+  "a446068254": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a446068270": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a446068304": {
+   "style": "institutional",
+   "roof": "pitched"
+  },
+  "a446068326": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452673576": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452673586": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a452673590": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a554955472": {
+   "style": "rcc_plaster_white",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a684685662": {
+   "style": "institutional",
+   "levels": 3,
+   "roof": "flat"
+  },
+  "a684685664": {
+   "style": "institutional",
+   "levels": 4,
+   "roof": "flat"
+  },
+  "a684686780": {
+   "style": "commercial_glass",
+   "levels": 3,
+   "roof": "flat"
+  },
+  "a684689796": {
+   "style": "rcc_plaster_white",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a902930984": {
+   "style": "rcc_plaster_pastel",
+   "levels": 5,
+   "roof": "flat"
+  },
+  "a990243778": {
+   "style": "rcc_plaster_white",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a990245822": {
+   "style": "commercial_glass",
+   "levels": 3,
+   "roof": "flat"
+  },
+  "a990274482": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a991240942": {
+   "style": "temple_brick",
+   "levels": 2,
+   "roof": "pitched"
+  }
+ }
+}
