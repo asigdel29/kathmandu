@@ -1,0 +1,166 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a2066748616": {
+      "style": "rcc_plaster_pastel",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Arjun Complex"
+    },
+    "a2066754480": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Marketplace"
+    },
+    "a2066754482": {
+      "style": "rcc_plaster_white",
+      "levels": 2,
+      "roof": "flat",
+      "name": "kirana store"
+    },
+    "a3075288890": {
+      "style": "rcc_plaster_pastel",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Neupane Residence"
+    },
+    "a413026756": {
+      "style": "rcc_plaster_pastel",
+      "levels": 2,
+      "roof": "flat",
+      "name": "yubraj home"
+    },
+    "a413611496": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Nepal police"
+    },
+    "a438040232": {
+      "style": "rcc_plaster_white",
+      "levels": 2,
+      "roof": "flat",
+      "name": "hari and jayraj stores"
+    },
+    "a438073132": {
+      "style": "rcc_plaster_white",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a439447902": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Gothatar Polyclinic and lab centre"
+    },
+    "a439621854": {
+      "style": "commercial_glass",
+      "levels": 4,
+      "roof": "flat",
+      "name": "Nepal Development Bank"
+    },
+    "a439621858": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a440573370": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Gandhi Samudayek Hospital"
+    },
+    "a441253000": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Vegetable market"
+    },
+    "a442983476": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a442983492": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "गणेश मन्दिर"
+    },
+    "a442983572": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 1,
+      "name": "New Holy Cross School"
+    },
+    "a442983582": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a445679902": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 4
+    },
+    "a445679904": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 1
+    },
+    "a445679906": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 2
+    },
+    "a445679908": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 2
+    },
+    "a445679910": {
+      "style": "institutional",
+      "roof": "pitched",
+      "levels": 2
+    },
+    "a445679912": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 4,
+      "name": "New Star Pole English Secondary School"
+    },
+    "a445679914": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a445680744": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a445680746": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 4
+    },
+    "a445680748": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a445680750": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a445680752": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 5
+    }
+  },
+  "notes": "Zone kept as suburb with three storeys as the default; schools, clinic, hospital, bank and police post styled institutional or commercial from their mapped tags; the Ganesh temple and the two market buildings restyled. No footprints cross a road, so none are removed."
+}
