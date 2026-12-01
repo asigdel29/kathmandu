@@ -1,16 +1,26 @@
 // `bun run perf`: build the game, serve it, drive it in a real (GPU) browser along a fixed 60 s route and print one table.
 //
-//   bun run perf                       measure this checkout, label "run"
-//   bun run perf -- --label before     ... and keep dist/perf/before.json
-//   bun run perf -- --compare dist/perf/before.json dist/perf/after.json
+//   bun run perf                       the valley route on the desktop profile (1920x1080 at DPR 2) and the phone profile
+//                                      (390x844 at DPR 2, 4x CPU throttle, Fast 4G); the tables and the figures against budgets.json
+//   bun run perf -- --check            ... and exit 1 when a figure is past its limit (the CI job)
+//   bun run perf -- --label before     keep dist/perf/before-<profile>.{json,md}
+//   bun run perf -- --vcompare dist/perf/before-desktop.json dist/perf/after-desktop.json
+//   bun run perf -- --profile desktop  one profile only (or phone);  --ci: a small window, for a software renderer
+//   bun run perf -- --route legacy     S1's route (stand, walk, pause, walk) and its table
+//   bun run perf -- --compare dist/perf/before.json dist/perf/after.json     (legacy tables)
+//   bun run perf -- --cpuprofile       print where the main thread spends its time on the valley route (top self-time)
 //   bun run perf -- --shot dist/perf/x14_y17-after.png     a 1920x1080 frame of x14_y17 (restart(); step(3.2)), no route
+//   bun run perf -- --frames dir [--settle 25]   the review frames at 1920x1080: Explore over the core and Walk in Asan, as a player sees them
 //
 // Options: --root <repo> (measure another checkout, e.g. a worktree of main), --world <dir> (tiles and manifest, default
-// KTM_WORLD_DIR, else <repo>/dist, else the one-tile fixture), --size 1280x720, --no-build, --headless.
+// KTM_WORLD_DIR, else <repo>/dist, else the one-tile fixture), --world-url <base> (tiles and manifest from a published
+// bucket instead), --size 1280x720 (legacy route), --runs N (the median of N), --no-build, --headless, --verbose.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
+import { lonLatToLocal } from '@ktm/geo';
+import { gaps, longestIn, longTasksAfter, medianValley, report, valleyCompare, valleyTable, violations, worstGapAfter, type Budgets, type Profile, type ValleyResult } from './budget.ts';
 import { bytesBefore, compare, drawRate, isWorld, longTaskTotals, median, SETTLE_S, table, walkStats, type FrameSample, type LongTask, type Resource, type Result, type Window } from './summary.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -36,6 +46,13 @@ if (flag('median')) {
   console.log(table({ ...m, label: name }));
   process.exit(0);
 }
+if (flag('vcompare')) {
+  const i = args.indexOf('--vcompare');
+  const [a, b] = [args[i + 1], args[i + 2]];
+  if (!a || !b) throw new Error('usage: bun run perf -- --vcompare <before.json> <after.json>');
+  console.log(valleyCompare(JSON.parse(readFileSync(a, 'utf8')) as ValleyResult, JSON.parse(readFileSync(b, 'utf8')) as ValleyResult));
+  process.exit(0);
+}
 if (flag('compare')) {
   const i = args.indexOf('--compare');
   const [a, b] = [args[i + 1], args[i + 2]];
@@ -50,6 +67,7 @@ const label = opt('label') ?? 'run';
 const outDir = join(resolve(HERE, '../../..'), 'dist/perf');
 
 function worldDir(): string {
+  if (opt('world-url')) return resolve(root, 'dist');
   const given = opt('world') ?? process.env.KTM_WORLD_DIR;
   if (given) return resolve(given);
   for (const d of [join(root, 'dist'), join(HERE, '../../../dist')]) if (existsSync(join(d, 'manifest.json')) && existsSync(join(d, 'tiles/x14_y17/buildings.glb'))) return d;
@@ -82,6 +100,18 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
     port: 0,
     async fetch(req) {
       const path = decodeURIComponent(new URL(req.url).pathname);
+      if (path.startsWith('/world/') && opt('world-url')) {
+        // Tiles and the manifest from a published bucket: forwarded, then compressed the way a local file would be.
+        const up = await fetch(`${opt('world-url')!.replace(/\/+$/, '')}${path.slice('/world'.length)}`, { headers: { 'Accept-Encoding': 'identity' } });
+        if (!up.ok) return new Response(null, { status: up.status });
+        const ext = extname(path);
+        const raw = new Uint8Array(await up.arrayBuffer());
+        const headers: Record<string, string> = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' };
+        let out = raw;
+        if (COMPRESSED.has(ext)) { out = Bun.gzipSync(raw); headers['Content-Encoding'] = 'gzip'; }
+        headers['Content-Length'] = String(out.byteLength);
+        return new Response(req.method === 'HEAD' ? null : (out as unknown as BodyInit), { headers });
+      }
       let base = dist, rel = path;
       if (path.startsWith('/world/')) { base = world; rel = stripHash(path).slice('/world'.length); }
       if (rel.endsWith('/')) rel += 'index.html';
@@ -124,16 +154,20 @@ const RECORDER = `(() => {
   let ready;
   Object.defineProperty(window, '__ktmReady', { configurable: true, get: () => ready, set: (v) => { ready = v; if (v && P.ready === null) P.ready = performance.now(); } });
   P.mark = (name) => { P.marks[name] = performance.now(); return P.marks[name]; };
+  P.geoMax = 0;
+  setInterval(() => { const i = window.__ktm && window.__ktm.look && window.__ktm.look.renderer && window.__ktm.look.renderer.info; if (i) P.geoMax = Math.max(P.geoMax, i.memory.geometries); }, 500);
   addEventListener('error', (e) => P.errors.push(String(e.message)));
 })();`;
 
-interface Dump { frames: FrameSample[]; long: LongTask[]; ready: number | null; marks: Record<string, number>; errors: string[] }
+interface Dump { frames: FrameSample[]; long: LongTask[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
 const dump = (page: Page) => page.evaluate(() => (window as unknown as { __perf: Dump }).__perf);
 const mark = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { __perf: { mark(n: string): number } }).__perf.mark(n), name);
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 
 async function launch(headless: boolean) {
-  return chromium.launch({ headless, args: ['--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--enable-precise-memory-info', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+  // CI has no GPU: its software renderer (--ci) is switched on explicitly, and `hardware: false` in the result keeps the time and frame figures out of the check.
+  const software = flag('ci') ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
+  return chromium.launch({ headless, args: [...software, '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--enable-precise-memory-info', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
 }
 
 async function gpuName(page: Page): Promise<string> {
@@ -161,7 +195,7 @@ async function shot(url: string, out: string): Promise<void> {
 }
 
 // ---- the route -------------------------------------------------------------------------------------------------------
-async function route(url: string): Promise<Result> {
+async function legacyRoute(url: string): Promise<Result> {
   const browser = await launch(flag('headless'));
   try {
     const context = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 1 });
@@ -238,6 +272,208 @@ async function route(url: string): Promise<Result> {
   } finally { await browser.close(); }
 }
 
+// ---- the valley route ------------------------------------------------------------------------------------------------
+const PROFILES: Record<Profile, { w: number; h: number; dpr: number; cpu: number; net: boolean }> = {
+  desktop: { w: 1920, h: 1080, dpr: 2, cpu: 1, net: false },
+  // A mid phone: a 390x844 window at DPR 2, the CPU four times slower, Fast 4G (9 Mbps down, 1.5 Mbps up, 170 ms round trip).
+  phone: { w: 390, h: 844, dpr: 2, cpu: 4, net: true },
+};
+/** The valley route, in seconds: Explore over six legs, the switch to Walk, a walk in Asan, the switch back, a short drive. */
+export const VALLEY = { leg: 5, legs: 6, walk: 20, rest: 2, drive: 4 } as const;
+const SWITCH_SETTLE_MS = 700; // the camera's hand-off between modes runs 600 ms after the mode has changed
+
+/** Explore's legs, as (lon, lat, heading): Boudha, Bhaktapur, Patan, Kirtipur, Swayambhu, then Asan, where the walk begins. */
+const LEGS: [number, number, number][] = [[85.3620, 27.7215, 20], [85.4298, 27.6722, 100], [85.3240, 27.6766, 190], [85.2778, 27.6654, 250], [85.2905, 27.7149, 320], [85.3103, 27.7066, 35]];
+
+type KtmHandle = { director: { mode: string; flying: boolean; view: { x: number; z: number }; flyTo(v: unknown, s: number): void }; toWalk(): Promise<void>; toExplore(): void; drive: { relocate(type: string, p: { x: number; z: number }): Promise<unknown> }; look: { renderer: { info: { memory: { geometries: number; textures: number } } } } };
+
+/** Run a mode switch in the page and time it: [started, took] in the page's clock, took -1 when the mode never arrived. */
+async function timedSwitch(page: Page, kind: 'walk' | 'explore' | 'drive'): Promise<{ t0: number; ms: number }> {
+  return page.evaluate(async (k) => {
+    const g = window as unknown as { __ktm: KtmHandle; __ktmDebug: { driving: unknown } };
+    const arrived = () => (k === 'walk' ? g.__ktm.director.mode === 'walk' : k === 'explore' ? g.__ktm.director.mode === 'explore' : Boolean(g.__ktmDebug.driving));
+    for (let i = 0; i < 400 && g.__ktm.director.flying; i++) await new Promise((r) => setTimeout(r, 10));
+    const t0 = performance.now();
+    if (k === 'walk') void g.__ktm.toWalk(); else if (k === 'explore') g.__ktm.toExplore(); else void g.__ktm.drive.relocate('taxi', { x: g.__ktm.director.view.x, z: g.__ktm.director.view.z });
+    while (!arrived() && performance.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 2));
+    return { t0, ms: arrived() ? performance.now() - t0 : -1 };
+  }, kind);
+}
+
+async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult> {
+  const ci = flag('ci');
+  const p = PROFILES[profile];
+  const [w, h, dpr] = ci ? (profile === 'desktop' ? [960, 540, 1] : [p.w, p.h, 1]) : [p.w, p.h, p.dpr];
+  const browser = await launch(flag('headless'));
+  try {
+    const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
+    await context.addInitScript(RECORDER);
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Performance.enable');
+    if (p.cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: p.cpu });
+    if (p.net) { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 170, downloadThroughput: (9 * 1024 * 1024) / 8, uploadThroughput: (1.5 * 1024 * 1024) / 8 }); }
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    if (flag('verbose')) {
+      page.on('console', (m) => console.log(`[console ${m.type()}] ${m.text()}`));
+      page.on('response', (r) => { if (r.status() >= 400) console.log(`[${r.status()}] ${r.url()}`); });
+    }
+    const profiling = flag('cpuprofile');
+    if (profiling) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
+    await page.goto(`${url}${PAGE}`, { waitUntil: 'commit' });
+    await page.waitForFunction(() => (window as unknown as { __perf?: { ready: number | null } }).__perf?.ready != null || document.getElementById('hud')?.textContent?.startsWith('error:'), null, { timeout: Number(opt('timeout') ?? 300) * 1000, polling: 100 })
+      .catch(async (e: Error) => { throw new Error(`the game did not get ready: ${e.message}; hud: ${(await page.locator('#hud').textContent().catch(() => '')) ?? ''}; stages: ${await page.evaluate(() => performance.getEntriesByType('mark').filter((m) => m.name.startsWith('ktm:')).map((m) => `${m.name.slice(4)} ${(m.startTime / 1000).toFixed(2)}`).join(', ')).catch(() => '?')}`); });
+    const hud = (await page.locator('#hud').textContent()) ?? '';
+    if (hud.startsWith('error:')) throw new Error(`the game reported ${hud}`);
+    const gpu = await gpuName(page);
+    const hardware = !/swiftshader|llvmpipe|software/i.test(gpu);
+
+    // The controls card stands in front of the first view: put it away, as a player does, then cross the valley.
+    await page.keyboard.press('Escape');
+    await sleep(1);
+    await mark(page, 'explore0');
+    for (let leg = 0; leg < VALLEY.legs; leg++) {
+      const [lon, lat, heading] = LEGS[leg]!;
+      const at = lonLatToLocal(lon, lat);
+      const view = { x: at.x, z: at.z, dist: leg === VALLEY.legs - 1 ? 260 : 1400, tilt: leg === VALLEY.legs - 1 ? 40 : 45, heading };
+      await page.evaluate(([v, s]) => (window as unknown as { __ktm: KtmHandle }).__ktm.director.flyTo(v, s), [view, VALLEY.leg] as const);
+      await sleep(VALLEY.leg);
+    }
+    await mark(page, 'explore1');
+
+    const switches: { t0: number; ms: number }[] = [];
+    const toWalk = await timedSwitch(page, 'walk'); switches.push(toWalk);
+    await sleep(SWITCH_SETTLE_MS / 1000);
+    await mark(page, 'walk0');
+    await page.keyboard.down('w');
+    const end = Date.now() + VALLEY.walk * 1000;
+    while (Date.now() < end) { await sleep(2.6); await page.keyboard.down('d'); await sleep(0.4); await page.keyboard.up('d'); }
+    await page.keyboard.up('w');
+    await mark(page, 'walk1');
+    const toExplore = await timedSwitch(page, 'explore'); switches.push(toExplore);
+    await sleep(VALLEY.rest);
+    const toDrive = await timedSwitch(page, 'drive'); switches.push(toDrive);
+    await page.keyboard.down('w'); await sleep(VALLEY.drive); await page.keyboard.up('w');
+    await mark(page, 'end');
+
+    const stages = await page.evaluate(() => {
+      const marks = performance.getEntriesByType('mark').filter((m) => m.name.startsWith('ktm:')).map((m) => `${m.name.slice(4)} ${(m.startTime / 1000).toFixed(2)}`).join(', ');
+      const sums = new Map<string, { n: number; ms: number; worst: number }>();
+      for (const m of performance.getEntriesByType('measure')) if (m.name.startsWith('ktm:tile:')) { const e = sums.get(m.name.slice(9)) ?? { n: 0, ms: 0, worst: 0 }; e.n++; e.ms += m.duration; e.worst = Math.max(e.worst, m.duration); sums.set(m.name.slice(9), e); }
+      const first = performance.getEntriesByType('measure').filter((m) => m.name.startsWith('ktm:tile:')).slice(0, 14).map((m) => `${m.name.slice(9)}@${(m.startTime / 1000).toFixed(2)}+${m.duration.toFixed(0)}`).join(' ');
+      return `${marks}\n  first tile work: ${first}\n  tile work: ${[...sums].map(([k, e]) => `${k} ${e.n}x ${e.ms.toFixed(0)} ms (worst ${e.worst.toFixed(0)})`).join('; ')}`;
+    });
+    console.log(`${profile} stages (s): ${stages}`);
+    const d = await dump(page);
+    const resources = await page.evaluate(() => [
+      ...(performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]).map((e) => ({ name: e.name, responseEnd: e.responseEnd, transferSize: e.transferSize })),
+      ...(performance.getEntriesByType('resource') as PerformanceResourceTiming[]).map((e) => ({ name: e.name, responseEnd: e.responseEnd, transferSize: e.transferSize })),
+    ] satisfies Resource[]);
+    const heapOf = async () => ((await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'JSHeapUsedSize')?.value ?? 0) / 1048576;
+    const heapMb = await heapOf();
+    const gl = await page.evaluate(() => { const i = (window as unknown as { __ktm: KtmHandle }).__ktm.look.renderer.info.memory; return { geometries: i.geometries, textures: i.textures }; });
+    if (profiling) {
+      const { profile: cpu } = await cdp.send('Profiler.stop');
+      mkdirSync(outDir, { recursive: true });
+      writeFileSync(join(outDir, `${label}-${profile}-cpu.json`), JSON.stringify(cpu));
+      printTop(cpu as unknown as { nodes: CpuNode[]; samples: number[]; timeDeltas: number[] });
+    }
+    await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage');
+    const heapAfterGcMb = await heapOf();
+
+    const m = d.marks;
+    const frame = d.ready!;
+    const win: Window[] = [{ from: m.explore0!, to: m.explore1! }, { from: m.walk0!, to: m.walk1! }];
+    const ex = walkStats(d.frames, [win[0]!]), wk = walkStats(d.frames, [win[1]!]);
+    const gap = worstGapAfter(d.frames, frame + 500);
+    const lt = longTasksAfter(d.long, frame);
+    const all = bytesBefore(resources, frame);
+    const js = bytesBefore(resources, frame, (r) => !isWorld(r) && new URL(r.name).pathname.endsWith('.js'));
+    const world = bytesBefore(resources, frame, isWorld);
+    const total = bytesBefore(resources, Infinity);
+    const longestInSwitch = Math.max(0, ...switches.map((s) => (s.ms < 0 ? 0 : longestIn(d.long, s.t0, s.t0 + s.ms + SWITCH_SETTLE_MS))));
+    if (errors.length || d.errors.length) console.warn('page errors:', [...errors, ...d.errors]);
+    if (flag('verbose')) {
+      const slow = d.frames.flatMap((f, i) => (i > 0 && f.t > frame + 500 && f.t - d.frames[i - 1]!.t > 60 ? [`${((f.t - m.explore0!) / 1000).toFixed(1)}s ${(f.t - d.frames[i - 1]!.t).toFixed(0)}ms`] : []));
+      console.log(`slow frames (>60 ms): ${slow.join(', ') || 'none'}\nlong tasks: ${d.long.filter((l) => l.start >= frame).map((l) => `${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms`).join(', ')}\nswitches: ${switches.map((s) => `${s.ms.toFixed(0)}ms@${((s.t0 - m.explore0!) / 1000).toFixed(1)}s`).join(', ')}`);
+    }
+    return {
+      label, profile, gpu, viewport: `${w}x${h}`, dpr, hardware, firstFrameS: frame / 1000,
+      bytesBeforeFirstFrame: all.bytes, coreJsBeforeFirstFrame: js.bytes, worldBeforeFirstFrame: world.bytes, requestsBeforeFirstFrame: all.requests,
+      exploreFps: ex.fps, walkFps: wk.fps, worstFrameMs: gap.worstMs, slowFrames: gap.slow,
+      longTasks: lt.count, longTaskWorstMs: lt.worstMs, longTaskMs: lt.totalMs,
+      heapMb, heapAfterGcMb, geometries: gl.geometries, textures: gl.textures, maxGeometries: d.geoMax,
+      switchWalkMs: toWalk.ms, switchExploreMs: toExplore.ms, switchDriveMs: toDrive.ms, switchLongTaskMs: longestInSwitch,
+      bytesTotal: total.bytes,
+    };
+  } finally { await browser.close(); }
+}
+
+interface CpuNode { id: number; callFrame: { functionName: string; url: string; lineNumber: number } }
+function printTop(profile: { nodes: CpuNode[]; samples: number[]; timeDeltas: number[] }): void {
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const self = new Map<string, number>();
+  const file = new Map<string, number>();
+  profile.samples.forEach((id, i) => {
+    const n = byId.get(id); if (!n) return;
+    const dt = profile.timeDeltas[i] ?? 0;
+    const cf = n.callFrame;
+    const key = `${cf.functionName || '(anonymous)'} ${cf.url.split('/').pop() ?? ''}:${cf.lineNumber}`;
+    self.set(key, (self.get(key) ?? 0) + dt);
+    const f = cf.url.split('/').pop() || cf.functionName || '(native)';
+    file.set(f, (file.get(f) ?? 0) + dt);
+  });
+  const top = (m: Map<string, number>, k: number) => [...m].sort((a, b) => b[1] - a[1]).slice(0, k).map(([name, us]) => `  ${(us / 1000).toFixed(0).padStart(7)} ms  ${name}`).join('\n');
+  console.log(`main-thread self time by function:\n${top(self, 30)}\nby file:\n${top(file, 8)}`);
+}
+
+async function valleyRuns(url: string): Promise<ValleyResult[]> {
+  const only = opt('profile') as Profile | undefined;
+  const out: ValleyResult[] = [];
+  for (const profile of (only ? [only] : ['desktop', 'phone']) as Profile[]) {
+    const runs = Number(opt('runs') ?? 1);
+    const all: ValleyResult[] = [];
+    for (let i = 0; i < runs; i++) {
+      let r: ValleyResult | undefined;
+      for (let attempt = 0; attempt < 2 && !r; attempt++) {
+        try { r = await valleyRoute(url, profile); } catch (e) { console.warn(`${profile} run failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}${attempt === 0 ? '; trying again' : ''}`); }
+      }
+      if (!r) throw new Error(`the ${profile} route did not complete`);
+      all.push(r);
+      console.log(`${profile} run ${i + 1}/${runs}: first frame ${r.firstFrameS.toFixed(2)} s, explore ${r.exploreFps.toFixed(1)} fps, walk ${r.walkFps.toFixed(1)} fps, worst ${r.worstFrameMs.toFixed(0)} ms, long tasks ${r.longTasks}, heap ${r.heapMb.toFixed(0)} MB, before first frame ${(r.bytesBeforeFirstFrame / 1024).toFixed(0)} KB`);
+    }
+    out.push(medianValley(all));
+  }
+  return out;
+}
+
+// ---- same-view frames --------------------------------------------------------------------------------------------------
+/** The two review frames at 1920x1080: Explore over the core (Basantapur) and Walk in Asan, as a player sees them after the world has settled. */
+async function frames(url: string, dir: string): Promise<void> {
+  const browser = await launch(flag('headless'));
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
+    const at = lonLatToLocal(85.3103, 27.7066); // Asan
+    await page.goto(`${url}${PAGE}#-6169,-463,300,45,20`);
+    await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000 });
+    await page.keyboard.press('Escape'); // the controls card
+    await sleep(Number(opt('settle') ?? 25)); // the ring, the props and the paper rise have all had time to arrive
+    mkdirSync(resolve(dir), { recursive: true });
+    await page.screenshot({ path: join(resolve(dir), 'explore-core.png') });
+    // Walk where the street is open (Basantapur Durbar Square); a spot in Asan's alleys puts the chase camera inside a wall by a metre or two, run to run
+    void at;
+    await page.evaluate(([x, z]) => (window as unknown as { __ktm: KtmHandle }).__ktm.director.flyTo({ x, z, dist: 120, tilt: 45, heading: 20 }, 0.5), [-6169, -463] as const);
+    await sleep(2);
+    await page.evaluate(() => (window as unknown as { __ktm: KtmHandle }).__ktm.toWalk());
+    await sleep(3);
+    await sleep(Number(opt('settle') ?? 25) / 2);
+    console.log(await page.evaluate(() => { const k = (window as unknown as { __ktm: { player: { position: { x: number; y: number; z: number } }; streamer: { loaded(): Map<string, { lod: number }> }; camera: { position: { x: number; y: number; z: number } } } }).__ktm; const lod0 = [...k.streamer.loaded()].filter(([, t]) => t.lod === 0).map(([id]) => id).join(' '); const f = (p: { x: number; y: number; z: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`; return `hero ${f(k.player.position)} camera ${f(k.camera.position)} lod0 tiles: ${lod0}`; }));
+    await page.screenshot({ path: join(resolve(dir), 'walk-core.png') });
+    console.log(`frames: ${resolve(dir)}/{explore-core,walk-core}.png`);
+  } finally { await browser.close(); }
+}
+
 // ---- main ------------------------------------------------------------------------------------------------------------
 if (!flag('no-build')) build();
 const dist = join(root, 'apps/game/dist');
@@ -247,8 +483,25 @@ console.log(`world: ${world}`);
 const server = serve(dist, world);
 try {
   const shotOut = opt('shot');
-  if (shotOut) await shot(server.url, shotOut);
-  else {
+  if (opt('frames')) await frames(server.url, opt('frames')!);
+  else if (shotOut) await shot(server.url, shotOut);
+  else if (opt('route') !== 'legacy') {
+    const results = await valleyRuns(server.url);
+    const budgets = JSON.parse(readFileSync(join(HERE, 'budgets.json'), 'utf8')) as Budgets;
+    mkdirSync(outDir, { recursive: true });
+    let failed = false;
+    for (const r of results) {
+      writeFileSync(join(outDir, `${label}-${r.profile}.json`), `${JSON.stringify(r, null, 2)}\n`);
+      const note = Number(opt('runs') ?? 1) > 1 ? `median of ${opt('runs')} runs` : '1 run';
+      writeFileSync(join(outDir, `${label}-${r.profile}.md`), `${valleyTable(r)}\n\n${r.gpu}, ${r.viewport} at DPR ${r.dpr}, ${r.profile} profile, ${note}\n`);
+      console.log(`\n${valleyTable(r)}\n\n${report(r, budgets)}`);
+      const over = violations(r, budgets);
+      if (over.length) { failed = true; console.log(`\n${r.profile}: OVER the limit held today: ${over.map((c) => `${c.name} ${c.value.toFixed(1)} ${c.unit} (limit ${c.limit})`).join('; ')}`); }
+      const unmet = gaps(r, budgets).filter((c) => !c.ok && (r.hardware || !c.hardwareOnly));
+      if (unmet.length) console.log(`${r.profile}: owner targets not met yet: ${unmet.map((c) => c.name).join(', ')}`);
+    }
+    if (flag('check') && failed) { console.error('\nperf: a figure is past its limit'); server.stop(); process.exit(1); }
+  } else {
     const runs = Number(opt('runs') ?? 1);
     const all: Result[] = [];
     for (let i = 0; i < runs; i++) {
@@ -256,7 +509,7 @@ try {
       let r: Result | undefined;
       // A browser that dies mid-route (a closed window on a shared desktop) costs one retry, not the whole series.
       for (let attempt = 0; attempt < 2 && !r; attempt++) {
-        try { r = await route(server.url); } catch (e) { console.warn(`run failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}${attempt === 0 ? '; trying again' : ''}`); }
+        try { r = await legacyRoute(server.url); } catch (e) { console.warn(`run failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}${attempt === 0 ? '; trying again' : ''}`); }
       }
       if (!r) throw new Error('the route did not complete');
       all.push(r);
