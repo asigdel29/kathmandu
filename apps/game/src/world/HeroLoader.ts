@@ -6,7 +6,10 @@ import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { buildPaperHero, type PaperHero } from '../paper/landmarks/index.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints } from '../paper/prints/replay.ts';
-import type { Physics } from '../physics/Physics.ts';
+import type { PhysicsHost } from '../physics/PhysicsHost.ts';
+import { addObjectWalls } from '../physics/meshWalls.ts';
+import { WallBuilder, type WallGrid } from '../physics/walls.ts';
+import type { WalkWorld } from '../physics/walker.ts';
 
 export interface HeroTransform { position: { x: number; y: number; z: number }; rotationY: number; scale: number }
 export type HeightFn = (worldX: number, worldZ: number) => number | undefined;
@@ -44,20 +47,35 @@ function disposeGroup(group: THREE.Object3D): void {
   group.removeFromParent();
 }
 
+/** The walls of a placed paper hero: the upright cards of its meshes, and each solid volume as a closed outline from under the ground to its top. */
+export function heroWalls(root: THREE.Object3D, solids: { ring: [number, number][]; height: number }[]): WallGrid {
+  const b = new WallBuilder();
+  addObjectWalls(b, root);
+  const v = new THREE.Vector3();
+  for (const s of solids) {
+    const lo = v.set(0, -3, 0).applyMatrix4(root.matrixWorld).y, hi = v.set(0, s.height, 0).applyMatrix4(root.matrixWorld).y;
+    b.ring(s.ring.map(([x, z]) => { v.set(x, 0, z).applyMatrix4(root.matrixWorld); return [v.x, v.z] as const; }), lo, hi);
+  }
+  return b.grid();
+}
+
 export class HeroLoader {
   private gltf = new GLTFLoader();
   private placed = new Map<string, THREE.Group>();
   private inFlight = new Set<string>();
   private failed = new Set<string>();
   private loaded: ReadonlyMap<string, unknown> = new Map();
-  /** `paper`: the paper textures a hero built from a recipe is printed on; `physics`: collide with paper heroes (their stairs are climbable). */
-  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Physics } = {}) {}
+  /**
+   * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
+   * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
+   */
+  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld } = {}) {}
   private built = new Map<string, PaperHero>();
 
   /** Starts loading every hero whose manifest `tile` is in `loaded` and whose anchor height is available (heightAt not undefined); removes+disposes heroes whose tile is no longer loaded (they may load again later). Returns a promise that settles when the loads started by this call have finished (never rejects). */
   update(loaded: ReadonlyMap<string, unknown>): Promise<void> {
     this.loaded = loaded;
-    for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile)) { this.opts.physics?.removeHero(slug); this.built.delete(slug); disposeGroup(g); this.placed.delete(slug); }
+    for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile)) { this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`); this.built.delete(slug); disposeGroup(g); this.placed.delete(slug); }
     const started: Promise<void>[] = [];
     for (const [slug, hero] of Object.entries(this.manifest.heroes)) {
       if (!loaded.has(hero.tile) || this.placed.has(slug) || this.inFlight.has(slug) || this.failed.has(slug)) continue;
@@ -109,6 +127,7 @@ export class HeroLoader {
       this.scene.add(group);
       this.placed.set(slug, group); this.built.set(slug, built);
       this.opts.physics?.addHero(slug, group, built.solids);
+      if (this.opts.walk) this.opts.walk.set(`hero:${slug}`, heroWalls(group, built.solids));
     } catch (e) {
       this.failed.add(slug); console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
