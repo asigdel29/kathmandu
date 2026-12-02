@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
+import { firstSampleOf, longTaskBreakdown, type CpuProfile } from './cpuTop.ts';
 import { lonLatToLocal } from '@ktm/geo';
 import { gaps, longestIn, longTasksAfter, medianValley, report, valleyCompare, valleyTable, violations, worstGapAfter, type Budgets, type Profile, type ValleyResult } from './budget.ts';
 import { bytesBefore, compare, drawRate, isWorld, longTaskTotals, median, SETTLE_S, table, walkStats, type FrameSample, type LongTask, type Resource, type Result, type Window } from './summary.ts';
@@ -84,7 +85,8 @@ function worldDir(): string {
 function build(): void {
   console.log(`building ${root}/apps/game ...`);
   const env = { ...process.env }; delete env.VITE_WORLD_BASE_URL; // the build then reads /world/, which the server below answers from the world dir
-  const r = Bun.spawnSync(['bun', 'run', 'build:app'], { cwd: root, stdout: 'ignore', stderr: 'inherit', env });
+  // --readable keeps the function names in the build, so a long frame's scripts can be read (not for the numbers that are kept).
+  const r = Bun.spawnSync(flag('readable') ? ['bun', '--cwd', 'apps/game', 'vite', 'build', '--minify', 'false'] : ['bun', 'run', 'build:app'], { cwd: root, stdout: 'ignore', stderr: 'inherit', env });
   if (r.exitCode !== 0) throw new Error('build failed');
 }
 
@@ -142,7 +144,7 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
 const RECORDER = `(() => {
   // A person's visit, not an automated one: the game builds its sound engine at once for automated runs (capture, tests) and on the first key press for people.
   Object.defineProperty(navigator, 'webdriver', { get: () => false });
-  const P = window.__perf = { frames: [], long: [], ready: null, marks: {}, draws: 0, errors: [] };
+  const P = window.__perf = { frames: [], long: [], loaf: [], ready: null, marks: {}, draws: 0, errors: [] };
   for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
     if (!C) continue;
     for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
@@ -151,9 +153,25 @@ const RECORDER = `(() => {
     }
   }
   let seen = 0;
+  // GL calls that stalled the main thread (a buffer or texture upload, a program link): what they were and how long they took.
+  P.gl = [];
+  for (const C of [window.WebGL2RenderingContext]) {
+    if (!C) continue;
+    for (const m of ['bufferData', 'texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D', 'generateMipmap', 'linkProgram', 'getProgramInfoLog', 'getShaderInfoLog', 'compileShader']) {
+      const o = C.prototype[m];
+      if (!o) continue;
+      C.prototype[m] = function () {
+        const t = performance.now(); const r = o.apply(this, arguments); const d = performance.now() - t;
+        if (d > 6) { const a = arguments; const src = m === 'bufferData' ? a[1] : a[a.length - 1]; P.gl.push({ m, t, d, bytes: src && src.byteLength ? src.byteLength : 0, w: m.startsWith('tex') && typeof a[3] === 'number' ? a[3] : 0, at: src && src.byteLength > 4e6 ? String(new Error().stack).split(String.fromCharCode(10)).slice(2, 6).map((s) => s.trim().split('/').pop()).join(' < ') : '' }); }
+        return r;
+      };
+    }
+  }
   const loop = (t) => { P.frames.push({ t, draws: P.draws - seen }); seen = P.draws; requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.long.push({ start: e.startTime, duration: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) { P.errors.push(String(e)); }
+  // Long animation frames name the scripts that ran in them (with --readable the build keeps its function names).
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.loaf.push({ start: e.startTime, duration: e.duration, block: e.blockingDuration, scripts: (e.scripts || []).map((s) => ({ d: s.duration, f: s.sourceFunctionName, u: (s.sourceURL || '').split('/').pop(), c: s.sourceCharPosition, inv: s.invoker, t: s.invokerType })) }); }).observe({ type: 'long-animation-frame', buffered: true }); } catch (e) { P.errors.push(String(e)); }
   let ready;
   Object.defineProperty(window, '__ktmReady', { configurable: true, get: () => ready, set: (v) => { ready = v; if (v && P.ready === null) P.ready = performance.now(); } });
   P.mark = (name) => { P.marks[name] = performance.now(); return P.marks[name]; };
@@ -162,7 +180,8 @@ const RECORDER = `(() => {
   addEventListener('error', (e) => P.errors.push(String(e.message)));
 })();`;
 
-interface Dump { frames: FrameSample[]; long: LongTask[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
+interface Loaf { start: number; duration: number; block: number; scripts: { d: number; f: string; u: string; c: number; inv: string; t: string }[] }
+interface Dump { frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
 const dump = (page: Page) => page.evaluate(() => (window as unknown as { __perf: Dump }).__perf);
 const mark = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { __perf: { mark(n: string): number } }).__perf.mark(n), name);
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
@@ -331,6 +350,8 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     if (hud.startsWith('error:')) throw new Error(`the game reported ${hud}`);
     const gpu = await gpuName(page);
     const hardware = !/swiftshader|llvmpipe|software/i.test(gpu);
+    // A named busy loop the profile can find: it ties the profiler's clock to the page's, so a long task can be read in the profile.
+    const syncAt = profiling ? await page.evaluate(() => { const t0 = performance.now(); (function ktmSync() { while (performance.now() - t0 < 40); })(); return t0; }) : 0;
 
     // The controls card stands in front of the first view: put it away, as a player does, then cross the valley.
     await page.keyboard.press('Escape');
@@ -359,6 +380,27 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const toDrive = await timedSwitch(page, 'drive'); switches.push(toDrive);
     await page.keyboard.down('w'); await sleep(VALLEY.drive); await page.keyboard.up('w');
     await mark(page, 'end');
+    // Draw calls: what each loaded tile adds to a frame, by detail (meshes shown; a mesh that casts a shadow is drawn again in the shadow pass), and the calls per frame.
+    const { out: drawn, heavy } = await page.evaluate(() => {
+      const k = (window as unknown as { __ktm: { scene: { traverse(f: (o: unknown) => void): void }; streamer: { loaded(): Map<string, { lod: number; group: { traverse(f: (o: { isMesh?: boolean; visible: boolean; castShadow: boolean; name: string }) => void): void } }> } } }).__ktm;
+      // the heaviest geometries in the scene (verbose only): what a first draw has to upload
+      const heavy: { name: string; parent: string; verts: number; mb: number; attrs: string }[] = [];
+      k.scene.traverse((o) => {
+        const m = o as { isMesh?: boolean; name: string; parent?: { name: string; parent?: { name: string } }; material?: { type: string; name: string }; userData: Record<string, unknown>; geometry?: { attributes: Record<string, { array: { byteLength: number }; count: number; itemSize: number }>; index: { array: { byteLength: number } } | null } };
+        if (!m.isMesh || !m.geometry) return;
+        let bytes = m.geometry.index?.array.byteLength ?? 0, verts = 0;
+        for (const a of Object.values(m.geometry.attributes)) { bytes += a.array.byteLength; verts = Math.max(verts, a.count); }
+        if (bytes > 8e6) heavy.push({ name: `${m.name}|${m.material?.type}|${m.material?.name}|${Object.keys(m.userData).join('+')}`, parent: `${m.parent?.parent?.name ?? ''}/${m.parent?.name ?? ''}`, verts, mb: bytes / 1048576, attrs: Object.entries(m.geometry.attributes).map(([n, a]) => `${n}${a.itemSize}`).join(',') });
+      });
+      heavy.sort((a, b) => b.mb - a.mb);
+      const out: Record<number, { tiles: number; calls: number[]; shadow: number[]; names: Record<string, number> }> = { 0: { tiles: 0, calls: [], shadow: [], names: {} }, 1: { tiles: 0, calls: [], shadow: [], names: {} }, 2: { tiles: 0, calls: [], shadow: [], names: {} } };
+      for (const t of k.streamer.loaded().values()) {
+        let calls = 0, shadow = 0;
+        t.group.traverse((o) => { if (o.isMesh && o.visible) { calls++; if (o.castShadow) shadow++; out[t.lod]!.names[o.name || '?'] = (out[t.lod]!.names[o.name || '?'] ?? 0) + 1; } });
+        const e = out[t.lod]!; e.tiles++; e.calls.push(calls); e.shadow.push(shadow);
+      }
+      return { out, heavy: heavy.slice(0, 10) };
+    });
 
     const stages = await page.evaluate(() => {
       const marks = performance.getEntriesByType('mark').filter((m) => m.name.startsWith('ktm:')).map((m) => `${m.name.slice(4)} ${(m.startTime / 1000).toFixed(2)}`).join(', ');
@@ -381,6 +423,12 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       mkdirSync(outDir, { recursive: true });
       writeFileSync(join(outDir, `${label}-${profile}-cpu.json`), JSON.stringify(cpu));
       printTop(cpu as unknown as { nodes: CpuNode[]; samples: number[]; timeDeltas: number[] });
+      const sync = firstSampleOf(cpu as CpuProfile, 'ktmSync');
+      if (sync !== undefined) {
+        const offsetUs = sync - syncAt * 1000;
+        const longs = d.long.filter((l) => l.start >= d.ready!).map((l) => ({ from: l.start, to: l.start + l.duration, label: `${((l.start - d.marks.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms` }));
+        console.log(`what each long task was made of (with everything the function called):\n${longTaskBreakdown(cpu as CpuProfile, offsetUs, longs).join('\n')}`);
+      }
     }
     await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage');
     const heapAfterGcMb = await heapOf();
@@ -395,11 +443,16 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const js = bytesBefore(resources, frame, (r) => !isWorld(r) && new URL(r.name).pathname.endsWith('.js'));
     const world = bytesBefore(resources, frame, isWorld);
     const total = bytesBefore(resources, Infinity);
+    const callsMedian = (() => { const c = d.frames.filter((f) => f.t > frame + 500).map((f) => f.draws).sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)]! : 0; })();
     const longestInSwitch = Math.max(0, ...switches.map((s) => (s.ms < 0 ? 0 : longestIn(d.long, s.t0, s.t0 + s.ms + SWITCH_SETTLE_MS))));
     if (errors.length || d.errors.length) console.warn('page errors:', [...errors, ...d.errors]);
     if (flag('verbose')) {
       const slow = d.frames.flatMap((f, i) => (i > 0 && f.t > frame + 500 && f.t - d.frames[i - 1]!.t > 60 ? [`${((f.t - m.explore0!) / 1000).toFixed(1)}s ${(f.t - d.frames[i - 1]!.t).toFixed(0)}ms`] : []));
       console.log(`slow frames (>60 ms): ${slow.join(', ') || 'none'}\nlong tasks: ${d.long.filter((l) => l.start >= frame).map((l) => `${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms`).join(', ')}\nswitches: ${switches.map((s) => `${s.ms.toFixed(0)}ms@${((s.t0 - m.explore0!) / 1000).toFixed(1)}s`).join(', ')}`);
+      console.log(`long frames (>50 ms) and their scripts:\n${d.loaf.filter((l) => l.start >= frame && l.duration > 50).map((l) => `  ${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms: ${l.scripts.filter((s) => s.d > 4).map((s) => `${s.d.toFixed(0)}ms ${s.t}:${s.inv}${s.f ? ` ${s.f}` : ''} ${s.u}@${s.c}`).join(' | ') || 'no script over 4 ms (render or style)'}`).join('\n')}`);
+      console.log(`GL calls over 6 ms after the first frame:\n${d.gl.filter((g) => g.t >= frame).map((g) => `  ${((g.t - m.explore0!) / 1000).toFixed(1)}s ${g.d.toFixed(0)}ms ${g.m}${g.bytes ? ` ${(g.bytes / 1048576).toFixed(1)} MB` : ''}${g.w ? ` ${g.w}px` : ''}${g.at ? ` @ ${g.at}` : ''}`).join('\n')}`);
+      console.log(`heaviest geometries: ${heavy.map((h) => `${h.parent}/${h.name} ${h.verts} verts ${h.mb.toFixed(1)} MB [${h.attrs}]`).join('; ') || 'none over 8 MB'}`);
+      console.log(`tile draw calls (meshes shown; shadow pass in brackets): ${[0, 1, 2].map((l) => `lod ${l}: ${drawn[l]!.tiles} tiles, max ${Math.max(0, ...drawn[l]!.calls)} [${Math.max(0, ...drawn[l]!.shadow)}], meshes ${JSON.stringify(drawn[l]!.names)}`).join('; ')}`);
     }
     return {
       label, profile, gpu, viewport: `${w}x${h}`, dpr, hardware, firstFrameS: frame / 1000,
@@ -409,6 +462,8 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       heapMb, heapAfterGcMb, geometries: gl.geometries, textures: gl.textures, maxGeometries: d.geoMax,
       switchWalkMs: toWalk.ms, switchExploreMs: toExplore.ms, switchDriveMs: toDrive.ms, switchLongTaskMs: longestInSwitch,
       bytesTotal: total.bytes,
+      tileDrawsLod0: Math.max(0, ...drawn[0]!.calls), tileDrawsLod1: Math.max(0, ...drawn[1]!.calls), tileDrawsLod2: Math.max(0, ...drawn[2]!.calls),
+      drawsPerFrame: callsMedian,
     };
   } finally { await browser.close(); }
 }
