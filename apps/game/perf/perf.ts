@@ -162,7 +162,18 @@ const RECORDER = `(() => {
       if (!o) continue;
       C.prototype[m] = function () {
         const t = performance.now(); const r = o.apply(this, arguments); const d = performance.now() - t;
-        if (d > 6) { const a = arguments; const src = m === 'bufferData' ? a[1] : a[a.length - 1]; P.gl.push({ m, t, d, bytes: src && src.byteLength ? src.byteLength : 0, w: m.startsWith('tex') && typeof a[3] === 'number' ? a[3] : 0, at: src && src.byteLength > 4e6 ? String(new Error().stack).split(String.fromCharCode(10)).slice(2, 6).map((s) => s.trim().split('/').pop()).join(' < ') : '' }); }
+        if (d > 6 && m === 'getProgramInfoLog') {
+          // which program it was: the defines three put in its shaders (lights, shadows, skinning, maps, ...)
+          let at = '';
+          try {
+            const nl = String.fromCharCode(10);
+            const sh = this.getAttachedShaders(arguments[0]) || [];
+            const text = sh.map((x) => this.getShaderSource(x) || '').join(nl);
+            const defs = text.split(nl).filter((l) => /^#define (NUM_|USE_|SHADOWMAP|ALPHATEST|DOUBLE_SIDED|FLAT_SHADED|VERTEX_COLORS|PHYSICALLY|TONE|OPAQUE|DITHER|INSTANC|MAX_|BONE)/.test(l)).map((l) => l.slice(8).split(' ').slice(0, 2).join('='));
+            at = [...new Set(defs)].slice(0, 16).join(',') + ' | ' + text.split(nl).filter((l) => l.startsWith('#define NUM_') || l.startsWith('#define MAX_')).slice(0, 8).join('; ');
+          } catch (e) { at = 'unknown'; }
+          P.gl.push({ m, t, d, bytes: 0, w: 0, at });
+        } else if (d > 6) { const a = arguments; const src = m === 'bufferData' ? a[1] : a[a.length - 1]; P.gl.push({ m, t, d, bytes: src && src.byteLength ? src.byteLength : 0, w: m.startsWith('tex') && typeof a[3] === 'number' ? a[3] : 0, at: src && src.byteLength > 4e6 ? String(new Error().stack).split(String.fromCharCode(10)).slice(2, 6).map((s) => s.trim().split('/').pop()).join(' < ') : '' }); }
         return r;
       };
     }
@@ -381,7 +392,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await page.keyboard.down('w'); await sleep(VALLEY.drive); await page.keyboard.up('w');
     await mark(page, 'end');
     // Draw calls: what each loaded tile adds to a frame, by detail (meshes shown; a mesh that casts a shadow is drawn again in the shadow pass), and the calls per frame.
-    const { out: drawn, heavy } = await page.evaluate(() => {
+    const { out: drawn, heavy, census } = await page.evaluate(() => {
       const k = (window as unknown as { __ktm: { scene: { traverse(f: (o: unknown) => void): void }; streamer: { loaded(): Map<string, { lod: number; group: { traverse(f: (o: { isMesh?: boolean; visible: boolean; castShadow: boolean; name: string }) => void): void } }> } } }).__ktm;
       // the heaviest geometries in the scene (verbose only): what a first draw has to upload
       const heavy: { name: string; parent: string; verts: number; mb: number; attrs: string }[] = [];
@@ -393,13 +404,26 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
         if (bytes > 8e6) heavy.push({ name: `${m.name}|${m.material?.type}|${m.material?.name}|${Object.keys(m.userData).join('+')}`, parent: `${m.parent?.parent?.name ?? ''}/${m.parent?.name ?? ''}`, verts, mb: bytes / 1048576, attrs: Object.entries(m.geometry.attributes).map(([n, a]) => `${n}${a.itemSize}`).join(',') });
       });
       heavy.sort((a, b) => b.mb - a.mb);
+      // what is drawn at the end of the route, by the group it hangs from (all visible meshes: the count the frustum does not yet thin out)
+      const census: Record<string, { meshes: number; shadow: number; instanced: number; mats: Set<unknown>; maps: Set<unknown>; geos: Set<unknown> }> = {};
+      const walk = (o: { material?: { map?: unknown }; geometry?: unknown; visible: boolean; name: string; type: string; isMesh?: boolean; isPoints?: boolean; isLine?: boolean; isInstancedMesh?: boolean; castShadow?: boolean; children: unknown[] }, path: string, depth: number): void => {
+        if (!o.visible) return;
+        const here = depth <= 2 ? `${path}/${o.name || o.type}` : path;
+        if (o.isMesh || o.isPoints || o.isLine) {
+          const e = (census[here.replace(/x\d+_y\d+/g, 'tile')] ??= { meshes: 0, shadow: 0, instanced: 0, mats: new Set(), maps: new Set(), geos: new Set() });
+          e.mats.add(o.material); e.maps.add(o.material?.map); e.geos.add(o.geometry);
+          e.meshes++; if (o.castShadow) e.shadow++; if (o.isInstancedMesh) e.instanced++;
+        }
+        for (const c of o.children) walk(c as never, here, depth + 1);
+      };
+      walk(k.scene as never, '', 0);
       const out: Record<number, { tiles: number; calls: number[]; shadow: number[]; names: Record<string, number> }> = { 0: { tiles: 0, calls: [], shadow: [], names: {} }, 1: { tiles: 0, calls: [], shadow: [], names: {} }, 2: { tiles: 0, calls: [], shadow: [], names: {} } };
       for (const t of k.streamer.loaded().values()) {
         let calls = 0, shadow = 0;
         t.group.traverse((o) => { if (o.isMesh && o.visible) { calls++; if (o.castShadow) shadow++; out[t.lod]!.names[o.name || '?'] = (out[t.lod]!.names[o.name || '?'] ?? 0) + 1; } });
         const e = out[t.lod]!; e.tiles++; e.calls.push(calls); e.shadow.push(shadow);
       }
-      return { out, heavy: heavy.slice(0, 10) };
+      return { out, heavy: heavy.slice(0, 10), census: Object.fromEntries(Object.entries(census).map(([n, e]) => [n, { meshes: e.meshes, shadow: e.shadow, instanced: e.instanced, mats: e.mats.size, maps: e.maps.size, geos: e.geos.size }])) };
     });
 
     const stages = await page.evaluate(() => {
@@ -451,6 +475,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       console.log(`slow frames (>60 ms): ${slow.join(', ') || 'none'}\nlong tasks: ${d.long.filter((l) => l.start >= frame).map((l) => `${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms`).join(', ')}\nswitches: ${switches.map((s) => `${s.ms.toFixed(0)}ms@${((s.t0 - m.explore0!) / 1000).toFixed(1)}s`).join(', ')}`);
       console.log(`long frames (>50 ms) and their scripts:\n${d.loaf.filter((l) => l.start >= frame && l.duration > 50).map((l) => `  ${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms: ${l.scripts.filter((s) => s.d > 4).map((s) => `${s.d.toFixed(0)}ms ${s.t}:${s.inv}${s.f ? ` ${s.f}` : ''} ${s.u}@${s.c}`).join(' | ') || 'no script over 4 ms (render or style)'}`).join('\n')}`);
       console.log(`GL calls over 6 ms after the first frame:\n${d.gl.filter((g) => g.t >= frame).map((g) => `  ${((g.t - m.explore0!) / 1000).toFixed(1)}s ${g.d.toFixed(0)}ms ${g.m}${g.bytes ? ` ${(g.bytes / 1048576).toFixed(1)} MB` : ''}${g.w ? ` ${g.w}px` : ''}${g.at ? ` @ ${g.at}` : ''}`).join('\n')}`);
+      console.log(`visible meshes by group: ${Object.entries(census).sort((a, b) => b[1].meshes - a[1].meshes).slice(0, 14).map(([n, e]) => `${n} ${e.meshes} (${e.shadow} cast, ${e.instanced} instanced, ${e.mats} materials, ${e.maps} maps, ${e.geos} geometries)`).join('; ')}`);
       console.log(`heaviest geometries: ${heavy.map((h) => `${h.parent}/${h.name} ${h.verts} verts ${h.mb.toFixed(1)} MB [${h.attrs}]`).join('; ') || 'none over 8 MB'}`);
       console.log(`tile draw calls (meshes shown; shadow pass in brackets): ${[0, 1, 2].map((l) => `lod ${l}: ${drawn[l]!.tiles} tiles, max ${Math.max(0, ...drawn[l]!.calls)} [${Math.max(0, ...drawn[l]!.shadow)}], meshes ${JSON.stringify(drawn[l]!.names)}`).join('; ')}`);
     }

@@ -164,7 +164,7 @@ export class TileLoader {
     tile.page = await stage(() => timed('page', async () => buildPage({
       id, lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
-      flat: (x, z) => inAerodrome(o.x + x, o.z + z),
+      flat: (x, z) => inAerodrome(o.x + x, o.z + z), pause: nextFrame,
     })));
     this.pageStats.set(id, tile.page.stats);
     boundTile(tile.page.group, sphere);

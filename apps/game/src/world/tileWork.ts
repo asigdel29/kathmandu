@@ -7,6 +7,7 @@ import { requestBuffers, type DressRequest, type DressResult } from './dressJob.
 import type { TileReply, TileRequest } from './tileWorker.ts';
 
 class TileWork {
+  readonly totals = { jobs: 0, failed: 0 };
   private worker: Worker | null | undefined;
   private next = 1;
   private pending = new Map<number, (r: DressResult | undefined) => void>();
@@ -19,7 +20,7 @@ class TileWork {
       const w = new Worker(new URL('./tileWorker.ts', import.meta.url), { type: 'module' });
       w.onmessage = (e: MessageEvent<TileReply>) => {
         const done = this.pending.get(e.data.id); this.pending.delete(e.data.id);
-        if (e.data.error) console.warn(`tile work: ${e.data.error}`);
+        if (e.data.error) { this.totals.failed++; console.warn(`tile work: ${e.data.error}`); } else this.totals.jobs++;
         done?.(e.data.result);
       };
       w.onerror = () => { this.worker = null; const stuck = [...this.pending.values()]; this.pending.clear(); for (const f of stuck) f(undefined); };

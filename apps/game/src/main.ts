@@ -40,6 +40,7 @@ import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicRes
 import { prepareVehicleType, prewarmVehicles } from './vehicles/paperVehicle.ts';
 import { preparePuppet } from './paper/puppet.ts';
 import { FIGURE_KINDS } from './people/PedFigures.ts';
+import { tileWork } from './world/tileWork.ts';
 import { prints } from './paper/prints/service.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
@@ -101,6 +102,8 @@ interface KtmDebug {
   activity?: string;
   /** Live aircraft: the feed, the planes in range and the tags on screen. */
   air?: AirDebug;
+  /** What the workers have done so far: print jobs (and the failures) and tile dressing jobs. */
+  workers?: { prints: { jobs: number; failed: number; hit: number; miss: number }; tiles: { jobs: number; failed: number } };
 }
 declare global { interface Window { __ktmReady?: boolean; __ktm?: unknown; __ktmDebug?: KtmDebug } }
 
@@ -170,7 +173,7 @@ async function main(): Promise<void> {
   const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
   // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
   // way of the start); a test or a capture prints on this thread, as it always did.
-  const printsInWorker = !navigator.webdriver && !document.body.classList.contains('capture');
+  const printsInWorker = new URLSearchParams(location.search).has('workers') || (!navigator.webdriver && !document.body.classList.contains('capture')); // `?workers` puts the worker path on under a test too
   prints.enabled = false;
   const renderer = look.renderer;
   document.body.appendChild(renderer.domElement);
@@ -408,6 +411,7 @@ async function main(): Promise<void> {
   const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null, mode: 'walk', altitude: 0 };
   window.__ktmDebug = debug;
   debug.air = air.debug;
+  debug.workers = { prints: prints.totals, tiles: tileWork.totals };
   // Sound stays silent until the first key or pointer press (browser autoplay rule); its code loads then too. It is all paper: flaps, steps, a rumble, a felt piano.
   const audioBase = `${import.meta.env.BASE_URL}audio/`;
   const audio = new LazyAudio(async () => {
@@ -858,7 +862,10 @@ async function main(): Promise<void> {
   releaseTiles();
   if (lean) {
     const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
-    void look.buildings.prewarm(idle, true).then(() => (config.traffic ? prewarmVehicles(look.paper, tunings.vehicles, undefined, idle) : undefined));
+    // The walker is hidden until the first Walk: its shaders are compiled now, in parallel by the driver, so that showing it
+    // does not stop a frame while they link.
+    const warmWalker = async (): Promise<void> => { await idle(); await renderer.compileAsync(player.mesh, camera, scene).catch(() => undefined); };
+    void look.buildings.prewarm(idle, true).then(() => (config.traffic ? prewarmVehicles(look.paper, tunings.vehicles, undefined, idle) : undefined)).then(warmWalker);
     // the people and the drivers' cards, printed in the print worker while the street fills
     for (const k of FIGURE_KINDS) void preparePuppet(k, look.paper);
     void preparePuppet('rider', look.paper);

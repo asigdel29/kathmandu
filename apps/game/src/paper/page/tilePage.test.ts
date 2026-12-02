@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BASE_ELEVATION_M, HEIGHTMAP_N } from '@ktm/geo';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
 import { buildPage } from './tilePage.ts';
@@ -54,5 +54,21 @@ describe('a tile page', () => {
     expect(meshes[0]!.castShadow).toBe(false);
     expect(meshes[0]!.geometry.getAttribute('aCast')).toBeUndefined();
     page.dispose();
+  });
+});
+
+describe('a tile page built in slices', () => {
+  it('hands the frame back along the way and builds the same page', async () => {
+    let pauses = 0;
+    const slow = vi.spyOn(performance, 'now');
+    let t = 0; slow.mockImplementation(() => (t += 3)); // every look at the clock costs 3 ms: each slice runs out at once
+    const sliced = await buildPage({ id: 'x01_y01', lod: 0, zone: 'valley', height: heights(true), neighbour: () => undefined, tints: new Float32Array(N * N * 3).fill(0.5), paper, pause: async () => { pauses++; } });
+    slow.mockRestore();
+    const whole = await build(true);
+    expect(pauses).toBeGreaterThan(3);
+    const a = sliced.group.children[0] as THREE.Mesh, b = whole.group.children[0] as THREE.Mesh;
+    expect(a.geometry.getAttribute('position').count).toBe(b.geometry.getAttribute('position').count);
+    expect([...a.geometry.getAttribute('position').array.slice(0, 600)]).toEqual([...b.geometry.getAttribute('position').array.slice(0, 600)]);
+    sliced.dispose(); whole.dispose();
   });
 });

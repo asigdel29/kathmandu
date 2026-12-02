@@ -48,13 +48,32 @@ const detachOffscreen: Detach = (c) => (c as OffscreenCanvas).transferToImageBit
 export function recordPrints<T>(fn: () => T, detach: Detach = detachOffscreen): { result: T; records: PrintRecord[] } {
   const live: { sig: string; r: PrintResult }[] = [];
   setPrintHook((pts, opts, draw) => { const r = draw(pts, opts); live.push({ sig: printSig(pts, opts), r }); return r; });
+  canvasHook = (key, w, h, draw) => {
+    const c = mainCanvas(w, h); draw(c);
+    live.push({ sig: `canvas:${key}:${w}x${h}`, r: { canvas: c, glow: null, box: NO_BOX, pxPerUnit: 1, mean: '#000' } as PrintResult });
+    return c;
+  };
   let result: T;
-  try { result = fn(); } finally { setPrintHook(null); }
+  try { result = fn(); } finally { setPrintHook(null); canvasHook = null; }
   const records = live.map(({ sig, r }): PrintRecord => ({ sig, image: detach(r.canvas), glow: r.glow ? detach(r.glow) : null, box: r.box, pxPerUnit: r.pxPerUnit, mean: r.mean }));
   return { result, records };
 }
 
 export interface ReplayStats { hit: number; miss: number }
+
+/**
+ * A canvas a builder paints by hand (not through the kit's `printCard`): the ground of a hero's page, say. `key` names
+ * everything that decides what is painted. Recorded like a print in the worker, answered from the record on the main
+ * thread; with neither (a test, a capture) it is painted on the spot.
+ */
+type CanvasHook = (key: string, w: number, h: number, draw: (c: AnyCanvas) => void) => AnyCanvas;
+let canvasHook: CanvasHook | null = null;
+const NO_BOX = { x0: 0, y0: 0, x1: 0, y1: 0, w: 0, h: 0 } as unknown as PrintResult['box'];
+
+export function printedCanvas(key: string, w: number, h: number, draw: (c: AnyCanvas) => void): AnyCanvas {
+  if (canvasHook) return canvasHook(key, w, h, draw);
+  const c = mainCanvas(w, h); draw(c); return c;
+}
 
 /** Drop a record that will not be used (its pictures are released). */
 export function releasePrints(records: readonly PrintRecord[]): void {
@@ -99,10 +118,18 @@ export function replayPrints<T>(records: readonly PrintRecord[], fn: () => T, ma
     const ready = rec.canvas && make === mainCanvas;
     return { canvas: ready ? rec.canvas! : paint(rec.image, make), box: rec.box, pxPerUnit: rec.pxPerUnit, mean: rec.mean, glow: rec.glow ? (ready && rec.glowCanvas ? rec.glowCanvas : paint(rec.glow, make)) : null };
   });
+  canvasHook = (key, w, h, draw) => {
+    const sig = `canvas:${key}:${w}x${h}`;
+    const at = records.findIndex((r, i) => !used[i] && r.sig === sig);
+    if (at < 0) { stats.miss++; const c = make(w, h); draw(c); return c; }
+    used[at] = true; stats.hit++;
+    const rec = records[at]!;
+    return rec.canvas && make === mainCanvas ? rec.canvas : paint(rec.image, make);
+  };
   try {
     return { result: fn(), stats };
   } finally {
-    setPrintHook(null);
+    setPrintHook(null); canvasHook = null;
     records.forEach((r, i) => { if (!used[i]) releasePrints([r]); });
   }
 }

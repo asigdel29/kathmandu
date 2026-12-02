@@ -9,7 +9,7 @@ import { buildRoadMarkings } from '../../world/roadMarkings.ts';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
 import { type Relief } from './contour.ts';
 import { computeRelief } from './relief.ts';
-import { coverTextures } from './cover.ts';
+import { coverTexturesSliced } from './cover.ts';
 import { markingTris, layerOf, trianglesXZ } from './geometry.ts';
 import { drawMasks, type MaskImage, type MaskInputs } from './masks.ts';
 import { createPageMaterial } from './pageMaterial.ts';
@@ -31,7 +31,12 @@ export interface PageInput {
   paper: PaperTextures;
   /** Tile-local metres (x, z) where the ground is flat by decree (an airfield): no contour hill is printed there. */
   flat?: (x: number, z: number) => boolean;
+  /** Called between the phases of the build once a few milliseconds are spent (the loader gives it a frame back); default: build in one go. */
+  pause?: () => Promise<void>;
 }
+
+/** Milliseconds one frame gives a page build before it lets the frame go. */
+const PAGE_SLICE_MS = 4;
 
 export interface PageStats { maskMs: number; buildMs: number; hillLayers: number; roadTris: number; maskPx: number }
 
@@ -88,11 +93,13 @@ function hillDepthMaterial(): THREE.MeshDepthMaterial {
 
 export async function buildPage(inp: PageInput): Promise<TilePage> {
   const t0 = performance.now();
+  let mark = t0;
+  const slice = async (): Promise<void> => { if (inp.pause && performance.now() - mark > PAGE_SLICE_MS) { await inp.pause(); mark = performance.now(); } };
   const h = new Float32Array(N * N);
   for (let i = 0; i < N * N; i++) h[i] = inp.height[i]! - BASE_ELEVATION_M;
   // the relief (a tenth of a second of arithmetic) and the masks are drawn in workers, side by side
   let flat: Uint8Array | undefined;
-  if (inp.flat) for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (inp.flat(c * HEIGHT_STEP, r * HEIGHT_STEP)) { flat ??= new Uint8Array(N * N); flat[r * N + c] = 1; }
+  if (inp.flat) for (let r = 0; r < N; r++) { for (let c = 0; c < N; c++) if (inp.flat(c * HEIGHT_STEP, r * HEIGHT_STEP)) { flat ??= new Uint8Array(N * N); flat[r * N + c] = 1; } await slice(); }
   const neighbours: (Float32Array | undefined)[] = [];
   for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) neighbours.push(dr === 0 && dc === 0 ? undefined : inp.neighbour(dc, dr));
   const reliefP = computeRelief({ h, height: inp.height as Float32Array, neighbours, flat, n: N, cellM: HEIGHT_STEP });
@@ -101,7 +108,9 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   const px = MASK_PX[inp.lod];
   const nav = inp.nav;
   const marks: number[] = [];
+  await slice();
   if (nav) { const m = buildRoadMarkings(nav, inp.height); marks.push(...markingTris(m.dash), ...markingTris(m.zebra)); }
+  await slice();
   const masks: MaskInputs = {
     asphalt: trianglesXZ(inp.roads, (m) => layerOf(m) === 'asphalt'),
     dirt: trianglesXZ(inp.roads, (m) => layerOf(m) === 'unpaved' || layerOf(m) === 'path'),
@@ -116,13 +125,14 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   // ---- the page mesh: the heightfield (lowered under a hill), the pipeline's triangles
   const pos = new Float32Array(N * N * 3), nor = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2);
   const Y = (r: number, c: number) => relief.pageY[Math.min(Math.max(r, 0), N - 1) * N + Math.min(Math.max(c, 0), N - 1)]!;
-  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+  for (let r = 0; r < N; r++) { if (!(r & 15)) await slice(); for (let c = 0; c < N; c++) {
     const i = r * N + c, x = c * HEIGHT_STEP, z = r * HEIGHT_STEP;
     pos[i * 3] = x; pos[i * 3 + 1] = Y(r, c); pos[i * 3 + 2] = z;
     const nx = (Y(r, c - 1) - Y(r, c + 1)) / (2 * HEIGHT_STEP), nz = (Y(r - 1, c) - Y(r + 1, c)) / (2 * HEIGHT_STEP), l = Math.hypot(nx, 1, nz);
     nor[i * 3] = nx / l; nor[i * 3 + 1] = 1 / l; nor[i * 3 + 2] = nz / l;
     uv[i * 2] = x / 10; uv[i * 2 + 1] = z / 10;
-  }
+  } }
+  await slice();
   const idx = new Uint32Array((N - 1) * (N - 1) * 6);
   let o = 0;
   for (let r = 0; r + 1 < N; r++) for (let c = 0; c + 1 < N; c++) {
@@ -157,7 +167,9 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
     page.setIndex(new THREE.BufferAttribute(both, 1));
   } else page.setIndex(new THREE.BufferAttribute(idx, 1));
 
-  const cover = coverTextures(inp.tints, N);
+  await slice();
+  const cover = await coverTexturesSliced(inp.tints, N, slice);
+  await slice();
   const tex = [dataTexture(cover.t0), dataTexture(cover.t1)];
   const m1 = drawn.mask1 ? maskTexture(drawn.mask1) : blankTexture();
   const m2 = drawn.mask2 ? maskTexture(drawn.mask2) : blankTexture();

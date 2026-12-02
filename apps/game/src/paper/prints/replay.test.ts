@@ -48,3 +48,27 @@ it('releases the canvases of a record that was never used', () => {
   expect(c.width).toBe(1);
   expect(r.canvas).toBeUndefined();
 });
+
+it('records a hand-painted canvas in the worker and answers it from the record on the main thread', async () => {
+  const { printedCanvas, recordPrints } = await import('./replay.ts');
+  const draw = vi.fn();
+  const { result, records } = recordPrints(() => printedCanvas('page:abc', 30, 20, draw), () => picture());
+  expect(draw).toHaveBeenCalledTimes(1);
+  expect(records.map((r) => r.sig)).toEqual(['canvas:page:abc:30x20']);
+  expect(result).toBe(canvases[0]);
+
+  // the main thread's second run takes the picture and does not paint
+  const again = vi.fn();
+  const out = replayPrints(records, () => printedCanvas('page:abc', 30, 20, again));
+  expect(again).not.toHaveBeenCalled();
+  expect(out.stats).toEqual({ hit: 1, miss: 0 });
+  // a page that differs (another key, or another size) is painted on the spot, never taken from the wrong record
+  const other = vi.fn();
+  const miss = replayPrints(records.length ? [record()] : [], () => printedCanvas('page:xyz', 30, 20, other));
+  expect(other).toHaveBeenCalledTimes(1);
+  expect(miss.stats.miss).toBe(1);
+  // and with no worker or record at all, it is painted at once
+  const plain = vi.fn();
+  printedCanvas('page:abc', 8, 8, plain);
+  expect(plain).toHaveBeenCalledTimes(1);
+});
