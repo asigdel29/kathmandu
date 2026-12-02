@@ -2,13 +2,19 @@
 import type { PaperRecipe, VehicleTuning, VehicleType } from '@ktm/schema';
 import type { VariantIndex } from '../../vehicles/vehicleSpec.ts';
 import type { PuppetKind } from '../puppet.ts';
+import type { TileHeights } from '../../world/heroFrame.ts';
+
+export type CreatureName = 'dog' | 'dogLying' | 'cow';
 
 export type PrintJob =
   | { kind: 'vehicle'; type: VehicleType; variant: VariantIndex; tuning: VehicleTuning }
-  | { kind: 'hero'; slug: string; recipe: PaperRecipe; footprint?: [number, number][] }
+  /** `frame` and `tiles`: where the hero stands and the terrain around it, so its stairs and terraces are printed on the ground they will stand on (flat without them). */
+  | { kind: 'hero'; slug: string; recipe: PaperRecipe; footprint?: [number, number][]; frame?: { lat: number; lon: number; rotationDeg: number }; tiles?: TileHeights[] }
   | { kind: 'prop'; type: string; index: number }
   | { kind: 'facades'; style: number }
   | { kind: 'roofs'; roof: number }
+  /** The street's creatures (the dog standing and lying, the cow), each built with the seed the street gives it. */
+  | { kind: 'creature'; name: CreatureName }
   /** A puppet kind's template (the cards of a person, full length or the bust of a driver). */
   | { kind: 'puppet'; puppet: PuppetKind; bust: boolean }
   /** The airfield's terminals and tower, risen nearest `from` first (the order sets their print seeds). */
@@ -23,5 +29,6 @@ export function jobKey(j: PrintJob): string {
     case 'roofs': return `roofs:${j.roof}`;
     case 'terminals': return 'terminals';
     case 'puppet': return `puppet:${j.puppet}:${j.bust}`;
+    case 'creature': return `creature:${j.name}`;
   }
 }

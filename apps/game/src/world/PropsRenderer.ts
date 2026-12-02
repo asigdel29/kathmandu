@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { tileOrigin, type TileId } from '@ktm/geo';
 import type { Prop } from '@ktm/schema';
+import { planProps, type PropPlan } from '../paper/props/plan.ts';
 import { PANE_GLOW, type PaperMaterials } from '../paper/index.ts';
 import { bakeVariant, RISE_STEPS, type Baked } from '../paper/props/bake.ts';
 import { kindOf, variantSeed, type KindSpec } from '../paper/props/kinds.ts';
@@ -8,8 +9,7 @@ import { prints } from '../paper/prints/service.ts';
 import type { PrintRecord } from '../paper/prints/replay.ts';
 import { applyBillboard, applySway, crossTurn, PROP_TIME, riseCurve, riseDelay } from '../paper/props/sway.ts';
 import type { LoadedTile } from './TileLoader.ts';
-import { dressFor } from '../paper/props/dressing.ts';
-import { assignVariants, hash2, placeMatrix, RENDERED } from './propPlacement.ts';
+import { hash2, placeMatrix, RENDERED } from './propPlacement.ts';
 import { LAMP_HEAD_HEIGHT_M, LAMP_HEAD_REACH_M } from './lighting.ts';
 import type { Lamp } from './StreetLights.ts';
 
@@ -75,7 +75,7 @@ interface Inst {
 }
 /** A square of the page (CELL_M wide): its props are instanced only while it is within reach of the focus. */
 interface Cell { x: number; z: number; items: Inst[]; active: boolean }
-interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; props: readonly Prop[] }
+interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; plan: PropPlan }
 
 export interface PropSite { type: string; x: number; y: number; z: number; rotY: number; scale: number }
 
@@ -179,7 +179,7 @@ export class PropsRenderer {
 
   addTile(tile: LoadedTile): void {
     if (!tile.props || this.slots.has(tile.id)) return;
-    this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props as Prop[]));
+    this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props, undefined, tile.propPlan));
     this.refresh(true, true, this.budgetMs);
     this.hooks?.add(tile);
   }
@@ -190,37 +190,38 @@ export class PropsRenderer {
     this.refresh(true, true);
   }
 
-  private add(id: string, o: { x: number; z: number }, list: readonly Prop[], given?: ArrayLike<number>): TileSlot {
-    const kept = given ? list : list.filter((p) => RENDERED.has(p.type));
-    // the pieces that stand with them (pots, tufts, crates), derived from the tile's own props
-    const all: readonly Prop[] = given ? kept : [...kept, ...(dressFor(kept) as unknown as Prop[])];
-    const variants = given ?? assignVariants(all);
+  /** `plan`: the props dressed and given their variants (made in a worker as the tile loaded); without one it is worked out here. */
+  private add(id: string, o: { x: number; z: number }, list: readonly Prop[], given?: ArrayLike<number>, plan: PropPlan = planProps(list, given)): TileSlot {
     const insts: Inst[] = [];
     const cells = new Map<string, Cell>();
     const lamps: Lamp[] = [];
     const renderer = this;
-    all.forEach((prop, n) => {
-      if (!kindOf(prop.type)) return;
-      const vi = variants[n]!;
+    const site = { x: 0, y: 0, z: 0, rotY: 0, scale: 1 };
+    for (let n = 0; n < plan.count; n++) {
+      const type = plan.types[plan.type[n]!]!;
+      if (!kindOf(type)) continue;
+      const vi = plan.variant[n]!;
+      const px = plan.x[n]!, py = plan.y[n]!, pz = plan.z[n]!, pRot = plan.rotY[n]!, pScale = plan.scale[n]!;
       // The variant (its paper is baked on first use) is built when the prop's cell first comes within reach, not when the tile arrives: a tile seen from afar costs no baking.
       let baked: Variant | undefined;
-      const v = { get variant(): Variant { return (baked ??= renderer.variant(prop.type, vi)!); } };
+      const v = { get variant(): Variant { return (baked ??= renderer.variant(type, vi)!); } };
       // half of the parked bikes nose the other way: turned about the vertical axis by 180 deg, the card shows its mirrored back
-      const rotY = prop.type === 'parked_bike' && hash2(prop.x, prop.z, 9) > 0.5 ? prop.rotY + Math.PI : prop.rotY;
-      const place = placeMatrix({ ...prop, rotY }, o, new THREE.Matrix4());
-      const inst: Inst = { type: prop.type, vi, get variant() { return v.variant; }, idx: -1, place, cur: place.clone(), yaw: rotY, at: new THREE.Vector3(o.x + prop.x, prop.y, o.z + prop.z), phase: hash2(prop.x, prop.z, 3), blob: -1 };
+      const rotY = type === 'parked_bike' && hash2(px, pz, 9) > 0.5 ? pRot + Math.PI : pRot;
+      site.x = px; site.y = py; site.z = pz; site.rotY = rotY; site.scale = pScale;
+      const place = placeMatrix(site, o, new THREE.Matrix4());
+      const inst: Inst = { type, vi, get variant() { return v.variant; }, idx: -1, place, cur: place.clone(), yaw: rotY, at: new THREE.Vector3(o.x + px, py, o.z + pz), phase: hash2(px, pz, 3), blob: -1 };
       insts.push(inst);
       const cx = Math.floor(inst.at.x / CELL_M), cz = Math.floor(inst.at.z / CELL_M), key = `${cx}:${cz}`;
       let cell = cells.get(key);
       if (!cell) cells.set(key, cell = { x: (cx + 0.5) * CELL_M, z: (cz + 0.5) * CELL_M, items: [], active: false });
       cell.items.push(inst);
-      if (prop.type === 'streetlight') {
-        const reach = LAMP_HEAD_REACH_M * prop.scale;
-        lamps.push({ key: `${id}:${n}`, x: o.x + prop.x + Math.cos(prop.rotY) * reach, y: prop.y + LAMP_HEAD_HEIGHT_M * prop.scale, z: o.z + prop.z - Math.sin(prop.rotY) * reach });
+      if (type === 'streetlight') {
+        const reach = LAMP_HEAD_REACH_M * pScale;
+        lamps.push({ key: `${id}:${n}`, x: o.x + px + Math.cos(pRot) * reach, y: py + LAMP_HEAD_HEIGHT_M * pScale, z: o.z + pz - Math.sin(pRot) * reach });
       }
-    });
+    }
     this.lampsByTile.set(id, lamps);
-    return { insts, cells, origin: o, props: kept };
+    return { insts, cells, origin: o, plan };
   }
 
   private *allSlots(): Iterable<TileSlot> { yield* this.slots.values(); yield* this.extra.values(); }
@@ -358,7 +359,8 @@ export class PropsRenderer {
   /** Every prop of a type in the loaded tiles (shrines for incense, rooftops for pigeons, carts for dogs). */
   *sites(type: string): Iterable<PropSite> {
     for (const s of [...this.slots.values(), ...this.extra.values()]) {
-      for (const p of s.props) if (p.type === type) yield { type: p.type, x: s.origin.x + p.x, y: p.y, z: s.origin.z + p.z, rotY: p.rotY, scale: p.scale };
+      const p = s.plan;
+      for (let i = 0; i < p.kept; i++) if (p.types[p.type[i]!] === type) yield { type, x: s.origin.x + p.x[i]!, y: p.y[i]!, z: s.origin.z + p.z[i]!, rotY: p.rotY[i]!, scale: p.scale[i]! };
     }
   }
 

@@ -1,0 +1,50 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { setPrintHook } from '../lib/paperkit-2d.js';
+import { prepaint, printSig, releasePrints, replayPrints, type PrintRecord } from './replay.ts';
+
+/** A canvas that only counts what is drawn onto it. */
+const canvases: { w: number; h: number; draws: number }[] = [];
+const fakeDocument = {
+  createElement: () => {
+    const c = { width: 0, height: 0, draws: 0, getContext: () => ({ drawImage: () => { c.draws++; } }) };
+    canvases.push(c as unknown as { w: number; h: number; draws: number });
+    return c;
+  },
+};
+const picture = () => ({ width: 8, height: 4, close: vi.fn() }) as unknown as ImageBitmap;
+
+const PTS: [number, number][] = [[0, 0], [1, 0], [1, 1]];
+const record = (): PrintRecord => ({ sig: printSig(PTS, { pxPerUnit: 8 }), image: picture(), glow: picture(), box: { x0: 0, y0: 0, x1: 1, y1: 1, w: 1, h: 1 } as PrintRecord['box'], pxPerUnit: 8, mean: '#aaa' });
+
+beforeEach(() => { canvases.length = 0; vi.stubGlobal('document', fakeDocument); });
+afterEach(() => { vi.unstubAllGlobals(); setPrintHook(null); });
+
+it('copies a record onto canvases once, ahead of the replay', () => {
+  const r = record();
+  prepaint(r); prepaint(r);
+  expect(canvases).toHaveLength(2); // the picture and its glow, once
+  expect(canvases.every((c) => c.draws === 1)).toBe(true);
+  expect(r.image.close).toHaveBeenCalledTimes(1);
+});
+
+it('answers a print from the canvases it was given, without drawing again', async () => {
+  const { printCard } = await import('../lib/paperkit-2d.js');
+  const r = record();
+  prepaint(r);
+  const before = canvases.length;
+  const out = replayPrints([r], () => printCard(PTS, { pxPerUnit: 8, paint: () => { throw new Error('drawn on the spot'); } } as never));
+  expect(out.stats).toEqual({ hit: 1, miss: 0 });
+  expect(out.result.canvas).toBe(r.canvas);
+  expect(out.result.glow).toBe(r.glowCanvas);
+  expect(canvases).toHaveLength(before); // nothing was copied by the replay
+});
+
+it('releases the canvases of a record that was never used', () => {
+  const r = record();
+  prepaint(r);
+  const c = r.canvas as unknown as { width: number };
+  c.width = 512;
+  releasePrints([r]);
+  expect(c.width).toBe(1);
+  expect(r.canvas).toBeUndefined();
+});

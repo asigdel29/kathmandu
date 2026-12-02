@@ -23,6 +23,8 @@ export interface PrintRecord {
   sig: string;
   image: ImageBitmap; glow: ImageBitmap | null;
   box: PrintResult['box']; pxPerUnit: number; mean: string;
+  /** The pictures already drawn onto canvases (`prepaint`): the replay then takes them as they are. */
+  canvas?: AnyCanvas; glowCanvas?: AnyCanvas;
 }
 
 /** Hash of everything that decides a print except the paint function itself. */
@@ -56,7 +58,7 @@ export interface ReplayStats { hit: number; miss: number }
 
 /** Drop a record that will not be used (its pictures are released). */
 export function releasePrints(records: readonly PrintRecord[]): void {
-  for (const r of records) { r.image.close(); r.glow?.close(); }
+  for (const r of records) { r.image.close(); r.glow?.close(); for (const c of [r.canvas, r.glowCanvas]) if (c) { c.width = c.height = 1; } r.canvas = r.glowCanvas = undefined; }
 }
 
 const mainCanvas = (w: number, h: number): AnyCanvas => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -67,6 +69,16 @@ function paint(img: ImageBitmap, make: (w: number, h: number) => AnyCanvas): Any
   (c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D).drawImage(img, 0, 0);
   img.close();
   return c;
+}
+
+/**
+ * Draw a record's pictures onto canvases now, so that the replay (which runs inside a build, in one go) finds them done.
+ * Copying a picture onto a canvas is the slowest part of a replay; a caller that has many records does it a few at a time.
+ */
+export function prepaint(r: PrintRecord): void {
+  if (r.canvas) return;
+  r.canvas = paint(r.image, mainCanvas);
+  if (r.glow) r.glowCanvas = paint(r.glow, mainCanvas);
 }
 
 /**
@@ -84,12 +96,13 @@ export function replayPrints<T>(records: readonly PrintRecord[], fn: () => T, ma
     if (at < 0) { stats.miss++; return draw(pts, opts); }
     used[at] = true; cursor = at + 1; stats.hit++;
     const rec = records[at]!;
-    return { canvas: paint(rec.image, make), box: rec.box, pxPerUnit: rec.pxPerUnit, mean: rec.mean, glow: rec.glow ? paint(rec.glow, make) : null };
+    const ready = rec.canvas && make === mainCanvas;
+    return { canvas: ready ? rec.canvas! : paint(rec.image, make), box: rec.box, pxPerUnit: rec.pxPerUnit, mean: rec.mean, glow: rec.glow ? (ready && rec.glowCanvas ? rec.glowCanvas : paint(rec.glow, make)) : null };
   });
   try {
     return { result: fn(), stats };
   } finally {
     setPrintHook(null);
-    records.forEach((r, i) => { if (!used[i]) { r.image.close(); r.glow?.close(); } });
+    records.forEach((r, i) => { if (!used[i]) releasePrints([r]); });
   }
 }
