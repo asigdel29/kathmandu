@@ -7,13 +7,18 @@ import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type Pap
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { waterTriangles } from '../sail/waterTris.ts';
 import { inAerodrome } from '../air/tia.ts';
-import { addMeshWalls } from '../physics/meshWalls.ts';
-import { WallBuilder, type WallGrid } from '../physics/walls.ts';
+import { WallGrid } from '../physics/walls.ts';
 import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';
+import { boundTile, tileSphere } from './tileBounds.ts';
+import { propsPlanner } from './propsPlanner.ts';
+import type { DressOut } from '../paper/buildings/index.ts';
+import type { PropPlan } from '../paper/props/plan.ts';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
 export interface LoadedTile {
   id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[];
+  /** The props dressed and given their variants, worked out in a worker as the tile loaded (absent where there is none: the renderer does it then). */
+  propPlan?: PropPlan;
   /** Printed words (shop boards, bus stops, place tags and road names): optional files of a full-detail tile. */
   shops?: ShopsFile; stops?: StopsFile; labels?: LabelsFile;
   /** Optional activity data of a full-detail tile (docs/contracts.md section 14); absent on tiles published without it. */
@@ -68,6 +73,15 @@ export async function timed<T>(name: string, fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } finally { performance.measure(`ktm:tile:${name}`, { start: t0, end: performance.now() }); }
 }
 
+/** The streets of a nav graph as 4 floats each (ax, az, bx, bz, world metres): the lanes a wall must not stand in. */
+function streetsOf(nav: Nav | undefined, o: { x: number; z: number }): number[] {
+  const streets: number[] = [];
+  if (!nav) return streets;
+  const nodes = new Map(nav.nodes.map((n) => [n.id, n]));
+  for (const e of nav.edges) { const a = nodes.get(e.from), c = nodes.get(e.to); if (a && c) streets.push(o.x + a.x, o.z + a.z, o.x + c.x, o.z + c.z); }
+  return streets;
+}
+
 export class TileLoader {
   private gltf = tileGltfLoader();
   private heights = new Map<TileId, Promise<Float32Array | undefined>>();
@@ -114,21 +128,33 @@ export class TileLoader {
     if (!height) throw new Error('height.f32: missing');
     const near = new Map<string, Float32Array | undefined>(around.map(([dc, dr], k) => [`${dc},${dr}`, rest[k]]));
     const tile: LoadedTile = { id, lod, group, meta, height, page: undefined as unknown as TilePage, waterTris: waterTriangles(water, o.x, o.z) };
+    // every mesh of the tile is culled by this sphere: none scans its vertices for its own when it is first in view
+    const sphere = tileSphere(height);
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
+    // A full-detail tile's data files arrive alongside its models: the walls the dressing works out stand clear of its nav graph's streets.
+    const files = lod === 0 ? Promise.all([this.json(id, 'props.json', trustedProps), this.json(id, 'nav.json', trustedNav)]) : undefined;
+    files?.catch(() => undefined);
+    const dressed: DressOut = {};
     if (lod <= 1) {
       [buildings, roads] = await Promise.all([this.glb(id, 'buildings.glb'), this.glb(id, 'roads.glb')]);
       tile.buildings = [];
       buildings?.updateMatrixWorld(true);
+      if (buildings) boundTile(buildings, sphere);
       buildings?.traverse((m) => {
         if (!(m instanceof THREE.Mesh)) return;
         m.userData.layer = (m.material as THREE.Material).name; // the page reads the roofs for the footprints
         tile.buildings!.push(m);
       });
-      // Full-detail tiles get printed, rising buildings; the far ring plain card (no print, no rise).
-      tile.built = await stage(() => timed('dress', () => this.surfaces.buildings.dress(tile.buildings!, o.x, o.z, lod === 0 ? 0 : 1)));
+      if (files) [tile.props, tile.nav] = await files;
+      // Full-detail tiles get printed, rising buildings; the far ring plain card (no print, no rise). The arithmetic is done in a worker; each
+      // step that touches the scene starts on a frame of its own.
+      tile.built = await this.surfaces.buildings.dress(tile.buildings, o.x, o.z, lod === 0 ? 0 : 1, {
+        walls: lod === 0 && tile.buildings.length ? { streets: streetsOf(tile.nav, o) } : undefined, out: dressed,
+        light: (fn) => stage(() => timed('dress', async () => fn())),
+      });
     }
     if (lod === 0) {
-      [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', trustedProps), this.json(id, 'nav.json', trustedNav)]);
+      tile.propPlan = await propsPlanner.plan(tile.props!.props);
       [tile.places, tile.transit, tile.shops, tile.stops, tile.labels] = await Promise.all([
         this.optional(id, 'places.json', Places), this.optional(id, 'transit.json', Transit),
         this.optional(id, 'shops.json', ShopsFile), this.optional(id, 'stops.json', StopsFile), this.optional(id, 'labels.json', LabelsFile),
@@ -141,23 +167,13 @@ export class TileLoader {
       flat: (x, z) => inAerodrome(o.x + x, o.z + z),
     })));
     this.pageStats.set(id, tile.page.stats);
+    boundTile(tile.page.group, sphere);
     group.add(tile.page.group);
     if (buildings) group.add(buildings);
     // The walk's walls come from the same meshes the rigid-body world once took, read once here instead of building colliders.
-    if (lod === 0 && tile.buildings?.length) {
-      const t0 = performance.now();
-      group.updateMatrixWorld(true);
-      const b = new WallBuilder();
-      for (const m of tile.buildings) addMeshWalls(b, m);
-      tile.walls = b.grid();
-      // the lanes of the nav graph run through some outlines (the two are mapped apart): no wall stands in a lane
-      if (tile.nav) {
-        const nodes = new Map(tile.nav.nodes.map((n) => [n.id, n]));
-        const streets: number[] = [];
-        for (const e of tile.nav.edges) { const a = nodes.get(e.from), c = nodes.get(e.to); if (a && c) streets.push(o.x + a.x, o.z + a.z, o.x + c.x, o.z + c.z); }
-        tile.walls = tile.walls.without(streets);
-      }
-      performance.measure('ktm:tile:walls', { start: t0, end: performance.now() });
+    if (dressed.outline) {
+      const outline = new WallGrid(dressed.outline.segs, undefined, dressed.outline.parts);
+      tile.walls = dressed.kept ? new WallGrid(dressed.kept.segs, outline, dressed.kept.parts) : outline;
     }
     return tile;
   }

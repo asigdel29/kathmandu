@@ -220,7 +220,7 @@ async function main(): Promise<void> {
   };
   const streetLights = new StreetLights(scene, () => props.lamps());
   const streamer = new TileStreamer(scene, physics, walk, props, loader, look.buildings);
-  const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk });
+  const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r) });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
   // Live aircraft over the valley, the Tribhuvan airfield they use, and the layers switch that turns them on and off.
@@ -432,6 +432,7 @@ async function main(): Promise<void> {
   let releaseTiles = (): void => {};
   if (exploreStart && lean) streamer.hold(new Promise<void>((r) => { releaseTiles = r; }));
   if (lean) props.budgetMs = 8;
+  if (lean) void audio.prime(); // the audio device opens now, under the loading screen, not on the first key press in the middle of a walk
   await streamer.update(start, exploreStart && lean ? 'nearest' : true, ringLv);
   performance.mark('ktm:first-tile');
   props.restart(start, props.budgetMs); // the first tiles pop up around the start, nearest first; a player's first frame bakes only the nearest few props (the street fills in over the next frames)
