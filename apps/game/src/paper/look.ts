@@ -13,14 +13,14 @@ import { adjustHaze, type WeatherLook } from '../weather/mapping.ts';
 import { PAGE_LIGHT } from './page/pageMaterial.ts';
 import { PANE_GLOW, PaperMaterials } from './materials.ts';
 import { BuildingPaper } from './buildings/index.ts';
-import { PALETTE, STOCK } from './palette.ts';
+import { PALETTE } from './palette.ts';
+import { stockTextures, UNIT } from './stock.ts';
 
 /** The only look mode: the realistic path (node materials, TSL post) is gone. */
 export type LookMode = 'paper';
 export const LOOK_MODE: LookMode = 'paper';
 
-/** Kit values are authored for a 3.6-unit hero; the game's hero is 1.7 m. */
-export const UNIT = 1.7 / 3.6;
+export { UNIT };
 /** Half-size of the key's shadow box (m) and its distance from the look-at point: covers the diorama frame. */
 export const SHADOW_EXTENT_M = 42;
 export const SHADOW_DISTANCE_M = 150;
@@ -92,7 +92,8 @@ export class PaperLook {
 
   constructor(readonly scene: THREE.Scene, readonly camera: THREE.PerspectiveCamera, readonly opts: { diagKey?: boolean; size?: [number, number]; exposureScale?: number } = {}) {
     const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    this.basePixelRatio = Math.min(devicePixelRatio, 1.5);
+    r.setPixelRatio(this.basePixelRatio);
     const [w, h] = opts.size ?? [innerWidth, innerHeight];
     r.setSize(w, h);
     r.shadowMap.enabled = true;
@@ -100,7 +101,7 @@ export class PaperLook {
     this.renderer = r;
     scene.background = new THREE.Color(PALETTE.hazeDay);
     scene.fog = null;
-    this.paper = paperTextures(r, { color: STOCK, unitsPerTile: 6 * UNIT });
+    this.paper = stockTextures(r);
     this.materials = new PaperMaterials(this.paper);
     this.buildings = new BuildingPaper(this.paper, r);
     const d = MOODS.day;
@@ -113,7 +114,7 @@ export class PaperLook {
     PAPER_LIGHT.leak.value.set(d.leak);
     enableSoftShadows(this.lights.key, { softness: 0.26, maxPenumbra: 1.4 * UNIT, sheet: 0.3 * UNIT });
     scaleSoftShadowByRadius();
-    this.post = new PaperPost(r, scene, camera, LENS_DAY);
+    this.post = new PaperPost(r, scene, camera, { ...LENS_DAY, dofScale: 0.5 }); // the Walk lens's blur is drawn at half size (see the grade pass)
     this.post0 = { ...this.post.o, tint: [...this.post.o.tint] as [number, number, number] };
     this.dirCam.set(...keyDirection(d.az, d.elev));
     this.elev = d.elev;
@@ -269,6 +270,21 @@ export class PaperLook {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
     this.post.setSize(w, h);
+  }
+
+  /** The pixel ratio the screen asks for, capped at 1.5 (a larger frame costs more than it shows). */
+  private readonly basePixelRatio: number;
+  private scale = 1;
+  /** The share of the base pixel ratio the frame is drawn at now (dynamic resolution; 1 = full). */
+  get renderScale(): number { return this.scale; }
+
+  /** Draw at `scale` of the base pixel ratio: the canvas and the post chain's targets are resized, nothing else changes. */
+  setRenderScale(scale: number): void {
+    if (scale === this.scale) return;
+    this.scale = scale;
+    const size = this.renderer.getSize(new THREE.Vector2());
+    this.renderer.setPixelRatio(this.basePixelRatio * scale);
+    this.post.setSize(size.x, size.y);
   }
 
   /** Render one frame through the lens, focused on `focus` (the player's chest). */

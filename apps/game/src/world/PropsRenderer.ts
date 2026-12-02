@@ -4,6 +4,8 @@ import type { Prop } from '@ktm/schema';
 import { PANE_GLOW, type PaperMaterials } from '../paper/index.ts';
 import { bakeVariant, RISE_STEPS, type Baked } from '../paper/props/bake.ts';
 import { kindOf, variantSeed, type KindSpec } from '../paper/props/kinds.ts';
+import { prints } from '../paper/prints/service.ts';
+import type { PrintRecord } from '../paper/prints/replay.ts';
 import { applyBillboard, applySway, crossTurn, PROP_TIME, riseCurve, riseDelay } from '../paper/props/sway.ts';
 import type { LoadedTile } from './TileLoader.ts';
 import { dressFor } from '../paper/props/dressing.ts';
@@ -63,6 +65,8 @@ class Pool {
 interface Variant { key: string; kind: KindSpec; baked: Baked; settled: Pool; parts?: Pool[] }
 interface Rise { t: number; idx: number[] }
 interface Inst {
+  /** The prop type and the variant it takes (its paper is built when its cell is first reached). */
+  type: string; vi: number;
   variant: Variant; /** Slot in the variant's pool; -1 while the prop's cell is out of reach. */ idx: number;
   /** Where the prop stands (its tile's data); `cur` is the same turned to the lens when the kind is a cross (turnCross). */
   place: THREE.Matrix4; cur: THREE.Matrix4; yaw: number; at: THREE.Vector3; rise?: Rise; phase: number;
@@ -110,7 +114,11 @@ export class PropsRenderer {
     if (v) return v;
     const kind = kindOf(type);
     if (!kind) return undefined;
-    const root = kind.build({ paper: this.mats.paper, seed: variantSeed(type, index), variant: index });
+    const build = () => kind.build({ paper: this.mats.paper, seed: variantSeed(type, index), variant: index });
+    // its cards were printed in the print worker: the build here only assembles them
+    const records = this.records.get(key);
+    this.records.delete(key);
+    const root = records && records.length ? prints.replay(records, build).result : build();
     const baked = bakeVariant(root, this.mats.paper, { glowColor: kind.glow?.color });
     if (kind.sway) applySway(baked.material, kind.sway);
     if (kind.billboard !== undefined) applyBillboard(baked.material, kind.billboard);
@@ -118,6 +126,28 @@ export class PropsRenderer {
     v = { key, kind, baked, settled };
     this.variants.set(key, v);
     return v;
+  }
+
+  /** Prints of variants drawn in the print worker, waiting for their build (an empty list: the worker could not, build and print here). */
+  private records = new Map<string, PrintRecord[]>();
+  private asked = new Set<string>();
+  private inflight = 0;
+  private urgent = 0;
+
+  /** Can the variant be built without printing on this thread? Asks the print worker for it the first time it is not. */
+  private ready(type: string, index: number, urgent: boolean): boolean {
+    const key = `${type}:${index}`;
+    if (this.variants.has(key) || this.records.has(key) || !prints.available || !kindOf(type)) return true;
+    if (!this.asked.has(key)) {
+      this.asked.add(key);
+      this.inflight++; if (urgent) this.urgent++;
+      void prints.prepare({ kind: 'prop', type, index }).then((recs) => {
+        this.records.set(key, recs ?? []);
+        this.inflight--; if (urgent) this.urgent--;
+        this.pending = true;
+      });
+    }
+    return false;
   }
 
   /** The rising parts of a variant: one pool per card that moves while it rises, built when first needed. */
@@ -128,16 +158,23 @@ export class PropsRenderer {
   /** Bake every variant a kind can have, within a time budget per call: the first tiles bake what they need, the rest warm up in the background. Returns true when done. */
   prewarm(budgetMs = 6): boolean {
     const t0 = performance.now();
+    let waiting = false;
     for (const type of RENDERED) {
       const kind = kindOf(type);
       if (!kind) continue;
       for (let i = 0; i < kind.variants; i++) {
         if (this.variants.has(`${type}:${i}`)) continue;
+        // in the background the worker gets one print at a time, so a street that needs a print now is not queued behind them
+        if (prints.available && !this.records.has(`${type}:${i}`)) {
+          waiting = true;
+          if (this.urgent === 0 && this.inflight < 2) this.ready(type, i, false);
+          continue;
+        }
         this.variant(type, i);
         if (performance.now() - t0 > budgetMs) return false;
       }
     }
-    return true;
+    return !waiting;
   }
 
   addTile(tile: LoadedTile): void {
@@ -171,7 +208,7 @@ export class PropsRenderer {
       // half of the parked bikes nose the other way: turned about the vertical axis by 180 deg, the card shows its mirrored back
       const rotY = prop.type === 'parked_bike' && hash2(prop.x, prop.z, 9) > 0.5 ? prop.rotY + Math.PI : prop.rotY;
       const place = placeMatrix({ ...prop, rotY }, o, new THREE.Matrix4());
-      const inst: Inst = { get variant() { return v.variant; }, idx: -1, place, cur: place.clone(), yaw: rotY, at: new THREE.Vector3(o.x + prop.x, prop.y, o.z + prop.z), phase: hash2(prop.x, prop.z, 3), blob: -1 };
+      const inst: Inst = { type: prop.type, vi, get variant() { return v.variant; }, idx: -1, place, cur: place.clone(), yaw: rotY, at: new THREE.Vector3(o.x + prop.x, prop.y, o.z + prop.z), phase: hash2(prop.x, prop.z, 3), blob: -1 };
       insts.push(inst);
       const cx = Math.floor(inst.at.x / CELL_M), cz = Math.floor(inst.at.z / CELL_M), key = `${cx}:${cz}`;
       let cell = cells.get(key);
@@ -214,9 +251,16 @@ export class PropsRenderer {
     const asRise = rise || this.pendingRise;
     for (const { cell } of want) {
       if (performance.now() - t0 > budgetMs) { this.pending = true; this.pendingRise = asRise; continue; }
+      // a cell whose paper is still being printed in the worker waits for it (the street around the focus first, as with a budget)
+      if (!this.cellReady(cell)) { this.pending = true; this.pendingRise = asRise; continue; }
       this.activate(cell, asRise);
     }
     if (!this.pending) this.pendingRise = false;
+  }
+  private cellReady(cell: Cell): boolean {
+    let ok = true;
+    for (const inst of cell.items) if (!this.ready(inst.type, inst.vi, true)) ok = false;
+    return ok;
   }
   private pending = false;
   private pendingRise = false;

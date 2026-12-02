@@ -18,6 +18,7 @@ import { VehicleType, type VehicleTuning } from '@ktm/schema';
 import { makeCard, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import * as kit3d from '../paper/lib/paperkit-3d.js';
 import { registerGlow } from '../paper/glow.ts';
+import { prints } from '../paper/prints/service.ts';
 import { PALETTE } from '../paper/palette.ts';
 import type { Paint, Print } from '../paper/kit.ts';
 import { createPuppet, type PuppetKind, type Seat } from '../paper/puppet.ts';
@@ -479,14 +480,34 @@ export function vehicleTemplate(type: VehicleType, variant: VariantIndex, paper:
 
 /**
  * Build every type's two variants now, one per turn of the event loop. Their printed cards cost 50-250 ms each the first
- * time one is needed, which a free camera would feel as a stall the moment traffic first appears below it.
+ * time one is needed; they are printed in the print worker, in parallel, and only assembled here.
  */
 export async function prewarmVehicles(paper: PaperTextures, tunings: Record<string, VehicleTuning>, types: readonly VehicleType[] = VehicleType.options, pace: () => Promise<void> = () => new Promise<void>((r) => setTimeout(r, 0))): Promise<void> {
+  const jobs: Promise<void>[] = [];
   for (const type of types) {
     const t = tunings[type];
     if (!t) continue;
-    for (const variant of [0, 1] as const) { vehicleTemplate(type, variant, paper, t); await pace(); }
+    for (const variant of [0, 1] as const) jobs.push(prepareVehicle(type, variant, paper, t).then(pace));
   }
+  await Promise.all(jobs);
+}
+
+/** Whether the template of a type and variant is built (instantiating it then costs a clone, no printing). */
+export function hasVehicleTemplate(type: VehicleType, variant: VariantIndex, paper: PaperTextures): boolean {
+  return cacheOf(templates, paper).has(`${type}:${variant}`);
+}
+
+/** Build a template, its cards printed by the print worker where there is one (else here, as `vehicleTemplate` does). */
+export async function prepareVehicle(type: VehicleType, variant: VariantIndex, paper: PaperTextures, t: VehicleTuning): Promise<void> {
+  if (hasVehicleTemplate(type, variant, paper)) return;
+  const records = await prints.prepare({ kind: 'vehicle', type, variant, tuning: t });
+  if (hasVehicleTemplate(type, variant, paper)) return;
+  if (records) prints.replay(records, () => vehicleTemplate(type, variant, paper, t)); else vehicleTemplate(type, variant, paper, t);
+}
+
+/** Both variants of a type, so a vehicle of it can be made at once. */
+export function prepareVehicleType(type: VehicleType, paper: PaperTextures, t: VehicleTuning): Promise<unknown> {
+  return Promise.all(([0, 1] as const).map((variant) => prepareVehicle(type, variant, paper, t)));
 }
 
 /** A new instance of a type's variant, with its rig found by name. */

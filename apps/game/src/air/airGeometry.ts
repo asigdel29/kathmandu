@@ -9,7 +9,7 @@ export type Pt = [number, number];
 /** Terrain height at (x, z) in world y. */
 export type HeightFn = (x: number, z: number) => number;
 
-interface Mesh { pos: number[]; uv: number[]; idx: number[] }
+export interface Mesh { pos: number[]; uv: number[]; idx: number[] }
 const newMesh = (): Mesh => ({ pos: [], uv: [], idx: [] });
 
 function toGeometry(m: Mesh): THREE.BufferGeometry {
@@ -54,7 +54,8 @@ export function densify(line: Pt[], step: number): Pt[] {
 }
 
 /** A strip `width` wide along a polyline (corners mitred), draped on the terrain. */
-export function ribbonGeometry(line: Pt[], width: number, h: HeightFn, lift: number, step = 12): THREE.BufferGeometry {
+export function ribbonGeometry(line: Pt[], width: number, h: HeightFn, lift: number, step = 12): THREE.BufferGeometry { return toGeometry(ribbonMesh(line, width, h, lift, step)); }
+export function ribbonMesh(line: Pt[], width: number, h: HeightFn, lift: number, step = 12): Mesh {
   const p = densify(line, step), m = newMesh(), hw = width / 2;
   const dir = (i: number): Pt => {
     const a = p[Math.max(0, i - 1)]!, b = p[Math.min(p.length - 1, i + 1)]!;
@@ -67,16 +68,20 @@ export function ribbonGeometry(line: Pt[], width: number, h: HeightFn, lift: num
     if (prev) { tri(m, prev[0], prev[1], l); tri(m, prev[1], r, l); }
     prev = [l, r];
   }
-  return toGeometry(m);
+  return m;
 }
 
 /** The outline of a ring as a closed ribbon (the printed cut line round a sheet). */
 export function outlineGeometry(ring: Pt[], width: number, h: HeightFn, lift: number, step = 12): THREE.BufferGeometry {
   return ribbonGeometry([...ring, ring[0]!], width, h, lift, step);
 }
+export function outlineMesh(ring: Pt[], width: number, h: HeightFn, lift: number, step = 12): Mesh {
+  return ribbonMesh([...ring, ring[0]!], width, h, lift, step);
+}
 
 /** A polygon (no holes) triangulated, every triangle split until its edges are under `step`, draped on the terrain. */
-export function polygonGeometry(ring: Pt[], h: HeightFn, lift: number, step = 20): THREE.BufferGeometry {
+export function polygonGeometry(ring: Pt[], h: HeightFn, lift: number, step = 20): THREE.BufferGeometry { return toGeometry(polygonMesh(ring, h, lift, step)); }
+export function polygonMesh(ring: Pt[], h: HeightFn, lift: number, step = 20): Mesh {
   const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
   const faces = THREE.ShapeUtils.triangulateShape(contour, []);
   const m = newMesh();
@@ -88,13 +93,14 @@ export function polygonGeometry(ring: Pt[], h: HeightFn, lift: number, step = 20
     sub(a, ab, ca); sub(ab, b, bc); sub(ca, bc, c); sub(ab, bc, ca);
   };
   for (const [i, j, k] of faces) sub(ring[i!]!, ring[j!]!, ring[k!]!);
-  return toGeometry(m);
+  return m;
 }
 
 export interface Quad { cx: number; cz: number; /** unit direction of the long side */ dx: number; dz: number; len: number; wid: number }
 
 /** Flat quads (marking bars, dashes), each draped on the terrain by its own four corners. */
-export function quadsGeometry(quads: Quad[], h: HeightFn, lift: number): THREE.BufferGeometry {
+export function quadsGeometry(quads: Quad[], h: HeightFn, lift: number): THREE.BufferGeometry { return toGeometry(quadsMesh(quads, h, lift)); }
+export function quadsMesh(quads: Quad[], h: HeightFn, lift: number): Mesh {
   const m = newMesh();
   for (const q of quads) {
     const nx = -q.dz, nz = q.dx, hl = q.len / 2, hw = q.wid / 2;
@@ -102,22 +108,21 @@ export function quadsGeometry(quads: Quad[], h: HeightFn, lift: number): THREE.B
     const v = c.map(([x, z]) => vert(m, x, z, h, lift));
     tri(m, v[0]!, v[1]!, v[2]!); tri(m, v[0]!, v[2]!, v[3]!);
   }
-  return toGeometry(m);
+  return m;
 }
 
 /** A textured quad for lettering: its image's up is along `t` (the direction of travel), draped by its corners. */
 export function lettersGeometry(cx: number, cz: number, tx: number, tz: number, width: number, height: number, h: HeightFn, lift: number): THREE.BufferGeometry {
+  return toGeometry(lettersMesh(cx, cz, tx, tz, width, height, h, lift));
+}
+export function lettersMesh(cx: number, cz: number, tx: number, tz: number, width: number, height: number, h: HeightFn, lift: number): Mesh {
   const rx = -tz, rz = tx;   // right of the direction of travel, seen from above
   const corner = (sx: number, st: number): Pt => [cx + rx * sx * width / 2 + tx * st * height / 2, cz + rz * sx * width / 2 + tz * st * height / 2];
   const cs: [Pt, number, number][] = [[corner(-1, -1), 0, 0], [corner(1, -1), 1, 0], [corner(1, 1), 1, 1], [corner(-1, 1), 0, 1]];
   const m = newMesh();
   const ids = cs.map(([[x, z], u, v]) => { m.pos.push(x, h(x, z) + lift, z); m.uv.push(u, v); return m.pos.length / 3 - 1; });
   tri(m, ids[0]!, ids[1]!, ids[2]!); tri(m, ids[0]!, ids[2]!, ids[3]!);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(m.uv, 2));
-  g.setIndex(m.idx); flatNormals(g);
-  return g;
+  return m;
 }
 
 export interface RunwayFrame { a: Pt; b: Pt; width: number }

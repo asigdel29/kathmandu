@@ -36,7 +36,11 @@ import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, ya
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
-import { prewarmVehicles } from './vehicles/paperVehicle.ts';
+import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
+import { prepareVehicleType, prewarmVehicles } from './vehicles/paperVehicle.ts';
+import { preparePuppet } from './paper/puppet.ts';
+import { FIGURE_KINDS } from './people/PedFigures.ts';
+import { prints } from './paper/prints/service.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
@@ -164,6 +168,10 @@ async function main(): Promise<void> {
   const camera = new THREE.PerspectiveCamera(EXPLORE_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
   const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
+  // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
+  // way of the start); a test or a capture prints on this thread, as it always did.
+  const printsInWorker = !navigator.webdriver && !document.body.classList.contains('capture');
+  prints.enabled = false;
   const renderer = look.renderer;
   document.body.appendChild(renderer.domElement);
   const gate = new DrawGate();
@@ -220,7 +228,8 @@ async function main(): Promise<void> {
   // The airfield is laid again when ground arrives under it, not whenever any tile anywhere does.
   const airfieldAt = airfieldCentre();
   const air = new AirTraffic(
-    { scene, camera, paper: look.paper, materials: look.materials, heightAt: (x, z) => streamer.heightAt(x, z), loadedTiles: () => streamer.countNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800) },
+    { scene, camera, paper: look.paper, materials: look.materials, heightAt: (x, z) => streamer.heightAt(x, z), loadedTiles: () => streamer.countNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800),
+      terrain: () => streamer.heightsNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800) },
     { enabled: layers.air, fixtureUrl: config.flights ? `${import.meta.env.BASE_URL}${config.flights.replace(/^\//, '')}` : undefined },
   );
   new Layers(document.body, layers, (s) => air.setEnabled(s.air), storage);
@@ -244,6 +253,7 @@ async function main(): Promise<void> {
   // A hero target overrides tile centre and spawn: start just south of its anchor, facing it. The Explore view's centre is where the hero stands.
   const spawn = exploreStart ? { x: exploreStart.x, z: exploreStart.z } : target ? heroSpawn(target) : config.spawn ?? (placeAt ? walkSpawn(placeAt) : undefined) ?? resume.position;
   const start = new THREE.Vector3(spawn?.x ?? centre.x, 200, spawn?.z ?? centre.z);
+  await preparePuppet('hero', look.paper); // the hero's cards are printed in the print worker before he is made
   // The ground under the hero's feet: the terrain and a paper hero's terraces and stairs; nowhere (undefined) until the tile under him is in.
   const walkGround = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : Math.max(h - BASE_ELEVATION_M, heroes.surfaceAt(x, z) ?? -Infinity); };
   const player = new Character(scene, new KinematicWalker(walk, walkGround), start, look.paper);
@@ -512,13 +522,16 @@ async function main(): Promise<void> {
   const vehicles: Vehicle[] = [];
   const spawnTiles = [...streamer.loaded().values()].flatMap((t) => (t.lod === 0 && t.props ? [{ origin: tileOrigin(t.id), props: t.props.props }] : []));
   const spawns = propSpawns(spawnTiles, start);
-  for (const s of spawns.length > 0 ? spawns : fallbackSpawns(start, lookAt)) {
+  const spawnList = spawns.length > 0 ? spawns : fallbackSpawns(start, lookAt);
+  await Promise.all([...new Set(spawnList.map((s) => s.type))].map((type) => prepareVehicleType(type, look.paper, tunings.vehicles[type]))); // their cards, printed in the print worker
+  for (const s of spawnList) {
     vehicles.push(new Vehicle(scene, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
   }
 
   if (config.garage.length > 0) {
     // the roster line-up: one parked vehicle of each named type in a row across the view
     const kinds = config.garage.map((type) => ({ type, width: tunings.vehicles[type].width }));
+    await Promise.all([...new Set(config.garage)].map((type) => prepareVehicleType(type, look.paper, tunings.vehicles[type])));
     for (const s of lineupSpawns(start, lookAt, kinds)) vehicles.push(new Vehicle(scene, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
   }
 
@@ -721,6 +734,7 @@ async function main(): Promise<void> {
 
   let startCar: Vehicle | null = null;
   if (startVehicle) {
+    await prepareVehicleType(startVehicle, look.paper, tunings.vehicles[startVehicle]);
     const v = new Vehicle(scene, startVehicle, tunings.vehicles[startVehicle], new THREE.Vector3(start.x, groundY(start.x, start.z), start.z), yawTowards(start, lookAt), look.paper);
     vehicles.push(v);
     startCar = v;
@@ -749,6 +763,7 @@ async function main(): Promise<void> {
         const spot = nearestRoadSpot(graph, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
         // Already in this vehicle and no new start: carry on from where the car stands.
         if (driving && driving.type === type && !at) return { x: driving.group.position.x, z: driving.group.position.z };
+        await prepareVehicleType(type, look.paper, tunings.vehicles[type]); // its cards, printed in the print worker
         // The physics world is up (and holds the tiles) before a vehicle is stood in it.
         await physics.ready();
         if (driving) {
@@ -804,7 +819,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { life, follow, director, farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, skyBackdrop, air, drive, explore: { ui: exploreUi, tour, tracker, stops, capturePhoto, linkNow, get places() { return places; }, get photoOn() { return photoOn; } } };
+  window.__ktm = { prints, life, follow, director, farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, skyBackdrop, air, drive, explore: { ui: exploreUi, tour, tracker, stops, capturePhoto, linkNow, get places() { return places; }, get photoOn() { return photoOn; } } };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
@@ -838,10 +853,15 @@ async function main(): Promise<void> {
   if (navigator.webdriver || document.body.classList.contains('capture')) await audio.prepare();
   performance.mark('ktm:ready');
   window.__ktmReady = true;
+  prints.enabled = printsInWorker;
   releaseTiles();
   if (lean) {
     const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
     void look.buildings.prewarm(idle, true).then(() => (config.traffic ? prewarmVehicles(look.paper, tunings.vehicles, undefined, idle) : undefined));
+    // the people and the drivers' cards, printed in the print worker while the street fills
+    for (const k of FIGURE_KINDS) void preparePuppet(k, look.paper);
+    void preparePuppet('rider', look.paper);
+    for (const k of ['kurta', 'jeans', 'sari'] as const) void preparePuppet(k, look.paper, true);
   }
   if (!missionsEarly) void loadMissions().then(installMissions);
 
@@ -1318,6 +1338,7 @@ async function main(): Promise<void> {
   // fly-to, Walk): a held screen keeps drawing exactly while this is true. It compares the pose the tick left, before the draw touches it.
   const cameraWatch = new CameraWatch(camera);
   const cameraMoved = () => cameraWatch.moved();
+  const dyn = new DynamicResolution({ enabled: dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver });
 
   renderer.setAnimationLoop((now: number) => {
     // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
@@ -1341,6 +1362,9 @@ async function main(): Promise<void> {
     }
     if (worldHeld) { tick(0, undefined, frameDt, frameDt); if (cameraMoved()) gate.poke(now, REDRAW_MS); render(); return; }
     const t0 = performance.now();
+    // Dynamic resolution: a frame that runs long draws the next ones with fewer pixels; headroom gives them back.
+    const dynScale = dyn.sample(frameDt * 1000, now);
+    if (dynScale !== undefined) look.setRenderScale(dynScale);
     tick(frameDt);
     const t1 = performance.now();
     render();
