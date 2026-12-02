@@ -226,7 +226,7 @@ async function main(): Promise<void> {
   const streamer = new TileStreamer(scene, physics, walk, props, loader, look.buildings);
   // New shader programs are linked in parallel by the driver before what needs them is shown: a first draw would otherwise wait for the link on this thread.
   const precompile = (o: THREE.Object3D): Promise<void> => renderer.compileAsync(o, camera, scene).then(() => undefined, () => undefined);
-  streamer.precompile = precompile; props.precompile = precompile;
+  streamer.precompile = precompile; props.precompile = precompile; signage.precompile = precompile;
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r) });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
