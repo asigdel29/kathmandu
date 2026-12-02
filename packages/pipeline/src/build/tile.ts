@@ -2,14 +2,15 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import Flatbush from 'flatbush';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, PIPELINE_VERSION, TILE_SIZE_M, hash01, heightAt, localToLonLat, lonLatToLocal, tileOrigin } from '@ktm/geo';
-import { BUILDING_GRADES, Hero, Nav, Overrides, Places, PropsFile, SignageInput, TileMeta, Transit, gradeIndex, type BuildingGrade, type BusStop, type LabelsFile, type Prop, type ShopBoard } from '@ktm/schema';
+import { BUILDING_GRADES, Hero, Lod1Meta, Nav, Overrides, Places, PropsFile, SignageInput, TileMeta, Transit, gradeIndex, type BuildingGrade, type BusStop, type LabelsFile, type Prop, type ShopBoard } from '@ktm/schema';
 import { assignGrade, parseHeight, parseLevels } from '../buildings/merge.ts';
 import { resamplePolyline } from '../geom/resample.ts';
 import { MeshBuilder } from '../gltf/mesh.ts';
 import { writeGlb } from '../gltf/write.ts';
 import { PATHS } from '../paths.ts';
 import { defaultLevels, pickStyle, styleIndex, zoneAt, type Zone } from '../style/style.ts';
-import { buildingHeight, extrudeBuilding, roofKind } from './buildings.ts';
+import { buildingHeight, extrudeBuilding, roofKind, type BuildingInput } from './buildings.ts';
+import { writeLod1 } from './lod1.ts';
 import { flattenUnderRoads, meshHeightAt, type RoadLine } from './flatten.ts';
 import { FACADE_REACH_M, MAX_PROPS_PER_TILE, alongPolyline, facadeProps, pointInRing, roofProps, streetProps, treesInRing, utilityProps, type RoadInfo, type XZ } from './props.ts';
 import { capProps } from './budget.ts';
@@ -100,11 +101,21 @@ function heroFootprints(worldDir: string, origin: { x: number; z: number }): { s
 
 const inTile = (p: { x: number; z: number }): boolean => p.x >= 0 && p.x < TILE_SIZE_M && p.z >= 0 && p.z < TILE_SIZE_M;
 
-export async function buildTile(id: string, opts: BuildOptions = {}): Promise<BuildResult> {
+/** Everything a tile is built from, as read, and the hash of it (the tile's path key). */
+interface TileInputs {
+  origin: { x: number; z: number };
+  featuresBytes: Uint8Array; hm: Float32Array;
+  overrides: Overrides; propsExtra: PropsFile;
+  transitText: string | undefined; placesText: string | undefined; transitData: Transit | undefined;
+  heroes: { slug: string; ring: XZ[] }[];
+  signage: SignageInput | undefined;
+  inputsHash: string;
+}
+
+function readTileInputs(id: string, opts: BuildOptions): TileInputs {
   const featuresDir = opts.featuresDir ?? PATHS.features;
   const terrainDir = opts.terrainDir ?? PATHS.terrain;
   const worldDir = opts.worldDir ?? PATHS.world;
-  const dir = opts.outDir ?? `${PATHS.tiles}/${id}`;
   const origin = tileOrigin(id);
 
   // 1. inputs
@@ -130,6 +141,37 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const signagePath = `${opts.signageDir ?? PATHS.signage}/${id}.json`;
   const signageText = readText(signagePath, '');
   const signage = signageText ? SignageInput.parse(JSON.parse(signageText)) : undefined;
+
+  // 2. inputs hash
+  const hasher = createHash('sha256');
+  hasher.update(String(PIPELINE_VERSION)); hasher.update(featuresBytes); hasher.update(terrainBytes);
+  hasher.update(overridesText); hasher.update(propsExtraText); hasher.update(JSON.stringify(heroes));
+  if (signageText) { hasher.update('signage'); hasher.update(signageText); }
+  if (transitText !== undefined) { hasher.update('transit'); hasher.update(transitText); }
+  if (placesText !== undefined) { hasher.update('places'); hasher.update(placesText); }
+  return { origin, featuresBytes, hm, overrides, propsExtra, transitText, placesText, transitData, heroes, signage, inputsHash: hasher.digest('hex') };
+}
+
+/** The hash `buildTile` would give the tile now, without building it: what tells a current build from a stale one. */
+export function tileInputsHash(id: string, opts: BuildOptions = {}): string {
+  return readTileInputs(id, opts).inputsHash;
+}
+
+export async function buildTile(id: string, opts: BuildOptions = {}): Promise<BuildResult> {
+  return (await build(id, opts, false)).full!;
+}
+
+/**
+ * Only the tile's LOD-1 variant (`lod1/` beside the full files), for a tile whose full build is current: the full
+ * files are neither read nor written, so their hashes and their uploaded objects stay as they are.
+ */
+export async function buildTileLod1(id: string, opts: BuildOptions = {}): Promise<Lod1Meta> {
+  return (await build(id, opts, true)).lod1;
+}
+
+async function build(id: string, opts: BuildOptions, lod1Only: boolean): Promise<{ full?: BuildResult; lod1: Lod1Meta }> {
+  const dir = opts.outDir ?? `${PATHS.tiles}/${id}`;
+  const { origin, featuresBytes, hm, overrides, propsExtra, transitText, placesText, transitData, heroes, signage, inputsHash } = readTileInputs(id, opts);
   const features: Feature[] = new TextDecoder().decode(featuresBytes).split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as Feature);
   const roads = features.filter((f) => f.kind === 'road' && f.geometry.type === 'LineString');
   const roadList: { f: Feature; pts: XZ[]; spec: RoadSpec; sampled: XZ[] }[] = [];
@@ -152,15 +194,6 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   }
   const flat = flattenUnderRoads(hm, roadLines, ROAD_LIFT);
 
-  // 2. inputs hash
-  const hasher = createHash('sha256');
-  hasher.update(String(PIPELINE_VERSION)); hasher.update(featuresBytes); hasher.update(terrainBytes);
-  hasher.update(overridesText); hasher.update(propsExtraText); hasher.update(JSON.stringify(heroes));
-  if (signageText) { hasher.update('signage'); hasher.update(signageText); }
-  if (transitText !== undefined) { hasher.update('transit'); hasher.update(transitText); }
-  if (placesText !== undefined) { hasher.update('places'); hasher.update(placesText); }
-  const inputsHash = hasher.digest('hex');
-
   // 3. zone
   let minH = Infinity, sumH = 0;
   for (const h of hm) { minH = Math.min(minH, h); sumH += h; }
@@ -178,7 +211,7 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     for (const rings of polys(f.geometry)) if (rings[0] && rings[0].length >= 3) greens.push({ ring: rings[0], color: LANDCOVER[g.key]!, id: f.id, trees: g.trees });
   }
   mkdirSync(dir, { recursive: true });
-  const terrain = await writeGlb(`${dir}/terrain.glb`, [{ name: 'terrain', data: terrainMesh(flat, greens), baseColor: [1, 1, 1, 1], withColor: true }]);
+  const terrain = lod1Only ? { bytes: 0, triangles: 0 } : await writeGlb(`${dir}/terrain.glb`, [{ name: 'terrain', data: terrainMesh(flat, greens), baseColor: [1, 1, 1, 1], withColor: true }]);
 
   // 6. commercial-road index
   const segs: [number, number, number, number][] = [];
@@ -237,6 +270,7 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const generated: Prop[] = [];
   const facades: FacadeBuilding[] = [];
   let buildingCount = 0;
+  const lod1Input: BuildingInput[] = [];
   const gradeCounts: Partial<Record<BuildingGrade, number>> = {};
   for (const f of features) {
     if (f.kind !== 'building') continue;
@@ -257,14 +291,18 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     let minY = Infinity; for (const [x, z] of outer) minY = Math.min(minY, yAt(x, z));
     const by = minY - 0.3;
     const roof = roofKind(zone, outer, ov?.roof);
-    extrudeBuilding({ rings, baseY: by, height, style: styleIndex(style), roof, roofStyle: styleIndex('tile_roof'), grade: gradeIndex(grade) }, walls, roofs);
+    if (!lod1Only) extrudeBuilding({ rings, baseY: by, height, style: styleIndex(style), roof, roofStyle: styleIndex('tile_roof'), grade: gradeIndex(grade) }, walls, roofs);
+    lod1Input.push({ rings, baseY: by, height, style: styleIndex(style), roof, roofStyle: styleIndex('tile_roof') });
     gradeCounts[grade] = (gradeCounts[grade] ?? 0) + 1;
+    if (lod1Only) continue;
     // Water tanks, rebar and the other roof clutter stand on flat roofs only.
     if (roof === 'flat') generated.push(...roofProps(openRing(outer), by + height, style, f.id, hash01));
     generated.push(...facadeProps(openRing(outer), by + 0.3, height, f.id, nearestShopRoad, hash01));
     if (signage?.shops.length) facades.push({ id: f.id, ring: openRing(outer), baseY: by + 0.3, height });
     buildingCount++;
   }
+  // The LOD-1 pass stops here: the block masses are all it needs of the tile.
+  if (lod1Only) return { lod1: await writeLod1(dir, inputsHash, lod1Input) };
 
   // 8. roads, nav, roadside props
   const mats = { asphalt: new MeshBuilder(), unpaved: new MeshBuilder(), path: new MeshBuilder() };
@@ -419,11 +457,13 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
     bytes, inputsHash, builtAt: new Date().toISOString(),
   });
   writeFileSync(`${dir}/meta.json`, JSON.stringify(meta, null, 2));
+  const lod1 = await writeLod1(dir, inputsHash, lod1Input);
 
   // 13. report
   const lines = [
     `terrain.glb ${fmt(terrain.bytes)} B ${fmt(terrain.triangles)} tris`,
     `buildings.glb ${fmt(buildings.bytes)} B ${fmt(buildings.triangles)} tris`,
+    `lod1/buildings.glb ${fmt(lod1.bytes)} B ${fmt(lod1.triangles)} tris (${fmt(lod1.buildings)} blocks, ${fmt(lod1.dropped)} too small)`,
     `roads.glb ${fmt(roadsGlb.bytes)} B ${fmt(roadsGlb.triangles)} tris`,
     waterOut.bytes ? `water.glb ${fmt(waterOut.bytes)} B ${fmt(waterOut.triangles)} tris` : 'water.glb 0 B 0 tris (not written)',
     `props.json ${fmt(bytes['props.json']!)} B ${fmt(propsFile.props.length)} props, nav.json ${fmt(bytes['nav.json']!)} B ${fmt(nav.nodes.length)} nodes ${fmt(nav.edges.length)} edges`,
@@ -437,5 +477,5 @@ export async function buildTile(id: string, opts: BuildOptions = {}): Promise<Bu
   const droppedTotal = Object.values(kept.dropped).reduce((a, b) => a + b, 0);
   if (droppedTotal) lines.push(`props over budget: dropped ${fmt(droppedTotal)} (${Object.entries(kept.dropped).map(([k, v]) => `${k} ${v}`).join(', ')})`);
   if (!opts.quiet) { for (const l of lines) console.log(l); console.log(`meta: ${dir}/meta.json`); }
-  return { dir, meta, lines };
+  return { full: { dir, meta, lines }, lod1 };
 }
