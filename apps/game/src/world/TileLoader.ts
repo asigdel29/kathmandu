@@ -124,6 +124,9 @@ export class TileLoader {
     const here = parseTileId(id);
     const around: [number, number][] = [];
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if ((dr || dc) && inGrid(here.i + dc, here.j + dr)) around.push([dc, dr]);
+    // The building and road models are asked for with the first files, not after them: a first frame has no round trip to spare.
+    const models = lod <= 1 ? Promise.all([this.glb(id, 'buildings.glb', variant), this.glb(id, 'roads.glb')]) : undefined;
+    models?.catch(() => undefined); // its failure surfaces where it is awaited below
     const [meta, height, terrain, water, ...rest] = await Promise.all([
       this.json(id, 'meta.json', trustedMeta), this.heightOf(id), this.glb(id, 'terrain.glb'), this.glb(id, 'water.glb'),
       ...around.map(([dc, dr]) => { const n = tileId(here.i + dc, here.j + dr); return preview ? Promise.resolve(this.heightsIn.get(n)) : this.heightOf(n); }),
@@ -133,7 +136,10 @@ export class TileLoader {
     const tile: LoadedTile = { id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, meta, height, page: undefined as unknown as TilePage, waterTris: waterTriangles(water, o.x, o.z) };
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
     if (lod <= 1) {
-      [buildings, roads] = await Promise.all([this.glb(id, 'buildings.glb', variant), this.glb(id, 'roads.glb')]);
+      [buildings, roads] = await models!;
+      // A variant the manifest lists but the bucket does not have (an upload still in flight): the far ring takes the full file, a preview waits for its tile.
+      const fromVariant = variant && buildings !== undefined;
+      if (variant && !buildings && !preview) buildings = await this.glb(id, 'buildings.glb');
       tile.buildings = [];
       buildings?.updateMatrixWorld(true);
       buildings?.traverse((m) => {
@@ -141,7 +147,7 @@ export class TileLoader {
         m.userData.layer = (m.material as THREE.Material).name; // the page reads the roofs for the footprints
         tile.buildings!.push(m);
       });
-      if (variant) deriveLod1Attributes(tile.buildings);
+      if (fromVariant) deriveLod1Attributes(tile.buildings);
       // Full-detail tiles get printed, rising buildings; a preview plain walls under printed roofs; the far ring plain card (no print, no rise).
       tile.built = await stage(() => timed('dress', () => this.surfaces.buildings.dress(tile.buildings!, o.x, o.z, full ? 0 : preview ? 'preview' : 1)));
     }
