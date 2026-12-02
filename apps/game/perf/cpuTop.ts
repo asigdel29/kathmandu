@@ -53,6 +53,33 @@ export function longTaskBreakdown(p: CpuProfile, offsetUs: number, windows: { fr
   });
 }
 
+/** The same, summed over every window: what a set of slow frames was made of, all together (by self time and with callees). */
+export function summedBreakdown(p: CpuProfile, offsetUs: number, windows: { from: number; to: number }[], rows = 14): string {
+  const { byId, parent, at } = index(p);
+  const total = new Map<string, number>(), self = new Map<string, number>();
+  let busy = 0, w = 0;
+  for (let i = 0; i < p.samples.length; i++) {
+    const t = at[i]!;
+    while (w < windows.length && windows[w]!.to * 1000 + offsetUs <= t) w++;
+    if (w >= windows.length) break;
+    if (t < windows[w]!.from * 1000 + offsetUs) continue;
+    const dt = p.timeDeltas[i + 1] ?? p.timeDeltas[i]!;
+    const leaf = byId.get(p.samples[i]!);
+    if (!leaf || leaf.callFrame.functionName === '(idle)') continue;
+    busy += dt;
+    self.set(keyOf(leaf), (self.get(keyOf(leaf)) ?? 0) + dt);
+    const seen = new Set<string>();
+    for (let id: number | undefined = p.samples[i]; id !== undefined; id = parent.get(id)) {
+      const k = keyOf(byId.get(id)!);
+      if (seen.has(k) || k.startsWith('(root)') || k.startsWith('(program)')) continue;
+      seen.add(k);
+      total.set(k, (total.get(k) ?? 0) + dt);
+    }
+  }
+  const fmt = (m: Map<string, number>) => [...m].sort((x, y) => y[1] - x[1]).slice(0, rows).map(([k, us]) => `${(us / 1000).toFixed(0).padStart(6)} ms ${k.replace(/ index-[^:]*/, '')}`).join('\n');
+  return `${windows.length} frames, ${(busy / 1000).toFixed(0)} ms of work\nby self time:\n${fmt(self)}\nwith callees:\n${fmt(total)}`;
+}
+
 if (import.meta.main) {
   const [file, mode = 'total', rows = '60'] = process.argv.slice(2);
   if (!file) throw new Error('usage: bun apps/game/perf/cpuTop.ts <cpuprofile.json> [self|total] [rows]');

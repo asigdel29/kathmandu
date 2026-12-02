@@ -40,6 +40,7 @@ import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicRes
 import { prepareVehicleType, prewarmVehicles } from './vehicles/paperVehicle.ts';
 import { preparePuppet } from './paper/puppet.ts';
 import { FIGURE_KINDS } from './people/PedFigures.ts';
+import { preparePigeon } from './fly/paperFlyers.ts';
 import { tileWork } from './world/tileWork.ts';
 import { prints } from './paper/prints/service.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
@@ -223,6 +224,9 @@ async function main(): Promise<void> {
   };
   const streetLights = new StreetLights(scene, () => props.lamps());
   const streamer = new TileStreamer(scene, physics, walk, props, loader, look.buildings);
+  // New shader programs are linked in parallel by the driver before what needs them is shown: a first draw would otherwise wait for the link on this thread.
+  const precompile = (o: THREE.Object3D): Promise<void> => renderer.compileAsync(o, camera, scene).then(() => undefined, () => undefined);
+  streamer.precompile = precompile; props.precompile = precompile;
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r) });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
@@ -869,6 +873,7 @@ async function main(): Promise<void> {
     // the people and the drivers' cards, printed in the print worker while the street fills
     for (const k of FIGURE_KINDS) void preparePuppet(k, look.paper);
     void preparePuppet('rider', look.paper);
+    if (config.pigeons) void preparePigeon(look.paper);
     for (const k of ['kurta', 'jeans', 'sari'] as const) void preparePuppet(k, look.paper, true);
   }
   if (!missionsEarly) void loadMissions().then(installMissions);

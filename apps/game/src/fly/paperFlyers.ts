@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { cardClips, makeCard, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { D, drawnPiece, mix, shade, type Ctx, type Draw, type Paint, type Pt } from '../paper/kit.ts';
 import { registerGlow } from '../paper/glow.ts';
+import { releasePrints } from '../paper/prints/replay.ts';
+import { prints } from '../paper/prints/service.ts';
 import { PALETTE } from '../paper/palette.ts';
 
 const T = 0.03, EDGE = 0.025, PX = 120;
@@ -141,10 +143,24 @@ function buildPigeonTemplate(paper: PaperTextures): THREE.Group {
   return group;
 }
 
-/** A pigeon: eight cards (back, keel, two head cards, a crown, a beak, two wings) with the wings on shoulder hinges. A clone of one printed template per paper: it shares geometry and prints. Origin under the feet, facing +Z. */
-export function createPigeon(paper: PaperTextures): PigeonRig {
+/** The printed template of the pigeon (built once per paper). */
+export function pigeonTemplateOf(paper: PaperTextures): THREE.Group {
   let template = pigeonTemplates.get(paper);
   if (!template) { template = buildPigeonTemplate(paper); pigeonTemplates.set(paper, template); }
+  return template;
+}
+
+/** Build the pigeon's template with its cards printed in the print worker where there is one (the main thread only assembles them). */
+export async function preparePigeon(paper: PaperTextures): Promise<void> {
+  if (pigeonTemplates.has(paper)) return;
+  const records = await prints.prepare({ kind: 'pigeon' });
+  if (pigeonTemplates.has(paper)) { if (records) releasePrints(records); return; }
+  if (records) prints.replay(records, () => pigeonTemplateOf(paper)); else pigeonTemplateOf(paper);
+}
+
+/** A pigeon: eight cards (back, keel, two head cards, a crown, a beak, two wings) with the wings on shoulder hinges. A clone of one printed template per paper: it shares geometry and prints. Origin under the feet, facing +Z. */
+export function createPigeon(paper: PaperTextures): PigeonRig {
+  const template = pigeonTemplateOf(paper);
   const group = template.clone(true);
   const body = group.getObjectByName('pigeon-body')!;
   const wings = [group.getObjectByName('pigeon shoulder left')!, group.getObjectByName('pigeon shoulder right')!];

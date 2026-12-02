@@ -74,8 +74,8 @@ class PrintService {
   }
 
   /** Run a build with a record answering its prints; counts what was answered. */
-  replay<T>(records: readonly PrintRecord[], build: () => T): { result: T; stats: ReplayStats } {
-    const out = replayPrints(records, build);
+  replay<T>(records: readonly PrintRecord[], build: () => T, keep = false): { result: T; stats: ReplayStats } {
+    const out = replayPrints(records, build, undefined, keep);
     this.totals.hit += out.stats.hit; this.totals.miss += out.stats.miss;
     return out;
   }

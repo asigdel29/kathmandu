@@ -25,6 +25,8 @@ export interface PrintRecord {
   box: PrintResult['box']; pxPerUnit: number; mean: string;
   /** The pictures already drawn onto canvases (`prepaint`): the replay then takes them as they are. */
   canvas?: AnyCanvas; glowCanvas?: AnyCanvas;
+  /** Answered a print already (a replay kept for the next step of a build done in slices). */
+  taken?: boolean;
 }
 
 /** Hash of everything that decides a print except the paint function itself. */
@@ -104,25 +106,25 @@ export function prepaint(r: PrintRecord): void {
  * Run `fn` with the kit's prints answered from `records`, in order. Returns what `fn` returns and how many prints were
  * answered (`hit`) and how many had to be drawn here (`miss`). Used on the main thread. Pictures not used are released.
  */
-export function replayPrints<T>(records: readonly PrintRecord[], fn: () => T, make: (w: number, h: number) => AnyCanvas = mainCanvas): { result: T; stats: ReplayStats } {
+export function replayPrints<T>(records: readonly PrintRecord[], fn: () => T, make: (w: number, h: number) => AnyCanvas = mainCanvas, keep = false): { result: T; stats: ReplayStats } {
   const used = new Array<boolean>(records.length).fill(false);
   const stats: ReplayStats = { hit: 0, miss: 0 };
   let cursor = 0;
   setPrintHook((pts, opts, draw) => {
     const sig = printSig(pts, opts);
     let at = -1;
-    for (let i = cursor; i < records.length; i++) if (!used[i] && records[i]!.sig === sig) { at = i; break; }
+    for (let i = cursor; i < records.length; i++) if (!used[i] && !records[i]!.taken && records[i]!.sig === sig) { at = i; break; }
     if (at < 0) { stats.miss++; return draw(pts, opts); }
-    used[at] = true; cursor = at + 1; stats.hit++;
+    used[at] = true; records[at]!.taken = true; cursor = at + 1; stats.hit++;
     const rec = records[at]!;
     const ready = rec.canvas && make === mainCanvas;
     return { canvas: ready ? rec.canvas! : paint(rec.image, make), box: rec.box, pxPerUnit: rec.pxPerUnit, mean: rec.mean, glow: rec.glow ? (ready && rec.glowCanvas ? rec.glowCanvas : paint(rec.glow, make)) : null };
   });
   canvasHook = (key, w, h, draw) => {
     const sig = `canvas:${key}:${w}x${h}`;
-    const at = records.findIndex((r, i) => !used[i] && r.sig === sig);
+    const at = records.findIndex((r, i) => !used[i] && !r.taken && r.sig === sig);
     if (at < 0) { stats.miss++; const c = make(w, h); draw(c); return c; }
-    used[at] = true; stats.hit++;
+    used[at] = true; records[at]!.taken = true; stats.hit++;
     const rec = records[at]!;
     return rec.canvas && make === mainCanvas ? rec.canvas : paint(rec.image, make);
   };
@@ -130,6 +132,6 @@ export function replayPrints<T>(records: readonly PrintRecord[], fn: () => T, ma
     return { result: fn(), stats };
   } finally {
     setPrintHook(null); canvasHook = null;
-    records.forEach((r, i) => { if (!used[i]) releasePrints([r]); });
+    if (!keep) records.forEach((r, i) => { if (!used[i] && !r.taken) releasePrints([r]); });
   }
 }

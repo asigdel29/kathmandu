@@ -51,6 +51,8 @@ export class TileStreamer {
   private allP: Promise<void> = Promise.resolve();
   private focus = new THREE.Vector3();
   private level = 0;
+  /** Links the shader programs of an object in the background (the renderer's parallel compile), so its first frame waits on nothing. */
+  precompile?: (o: THREE.Object3D) => Promise<void>;
   /** Called as a tile of buildings starts to rise or fold (the sound engine's flaps); a gesture is one tile, not one building. */
   onGesture?: (g: { key: string; up: boolean; x: number; z: number; size: number; delay: number }) => void;
 
@@ -86,6 +88,7 @@ export class TileStreamer {
         try {
           const tile = await this.loader.load(id, lod);
           if (!tile) return;
+          await this.precompile?.(tile.group); // its shader programs are linked in the background before it is shown
           if (this.want.get(id) === lod && !this.tiles.has(id)) this.add(tile); else this.finish(tile);
         } catch (e) { console.warn(`tile ${id} lod ${lod}:`, e); } finally { this.loading.delete(key); }
       })();

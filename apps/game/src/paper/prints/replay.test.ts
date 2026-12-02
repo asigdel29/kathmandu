@@ -72,3 +72,17 @@ it('records a hand-painted canvas in the worker and answers it from the record o
   printedCanvas('page:abc', 8, 8, plain);
   expect(plain).toHaveBeenCalledTimes(1);
 });
+
+it('a replay that keeps the rest answers one print per step, each record once', async () => {
+  const { printCard } = await import('../lib/paperkit-2d.js');
+  const a = record(), b = { ...record(), sig: printSig(PTS, { pxPerUnit: 16 }) };
+  prepaint(a); prepaint(b);
+  const paintNever = () => { throw new Error('drawn on the spot'); };
+  const first = replayPrints([a, b], () => printCard(PTS, { pxPerUnit: 8, paint: paintNever } as never), undefined, true);
+  expect(first.stats).toEqual({ hit: 1, miss: 0 });
+  expect(b.canvas).toBeDefined(); // the second record was kept for the next step
+  const second = replayPrints([a, b], () => printCard(PTS, { pxPerUnit: 16, paint: paintNever } as never), undefined, true);
+  expect(second.stats).toEqual({ hit: 1, miss: 0 });
+  expect(second.result.canvas).toBe(b.canvas);
+  expect([a, b].every((r) => r.taken)).toBe(true);
+});

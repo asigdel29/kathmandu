@@ -32,8 +32,15 @@ class Pool {
   /** Instances in use: a pool with none is not drawn. */
   live = 0;
   next = 0;
+  /** True while the shader program of the pool's material is still being linked in the background: the pool is not drawn yet, so no frame waits on the link. */
+  private holding = false;
   constructor(private scene: THREE.Scene, private geometry: THREE.BufferGeometry, private material: THREE.Material, readonly name: string, private cast: boolean, private counts: boolean, capacity = 64) {
     this.mesh = this.make(capacity);
+  }
+  /** Keep the pool out of the frame until `ready` settles (a program being linked in parallel). */
+  hold(ready: Promise<void>): void {
+    this.holding = true; this.mesh.visible = false;
+    void ready.then(() => { this.holding = false; if (this.live > 0) this.mesh.visible = true; });
   }
   private make(capacity: number): THREE.InstancedMesh {
     const m = new THREE.InstancedMesh(this.geometry, this.material, capacity);
@@ -44,7 +51,7 @@ class Pool {
     return m;
   }
   alloc(): number {
-    this.live++; this.mesh.visible = true;
+    this.live++; this.mesh.visible = !this.holding;
     const i = this.free.pop();
     if (i !== undefined) return i;
     if (this.next >= this.mesh.instanceMatrix.count) {
@@ -55,7 +62,7 @@ class Pool {
       this.mesh = bigger;
     }
     this.mesh.count = Math.max(this.mesh.count, this.next + 1);
-    this.mesh.visible = true;
+    this.mesh.visible = !this.holding;
     return this.next++;
   }
   set(i: number, m: THREE.Matrix4): void { this.mesh.setMatrixAt(i, m); this.mesh.instanceMatrix.needsUpdate = true; }
@@ -105,6 +112,8 @@ export class PropsRenderer {
   private shadedFor = new THREE.Vector2(NaN, NaN);
   /** Anything else that hangs from a tile's props (the Tihar strings) follows the tile in and out. */
   hooks?: { add(tile: LoadedTile): void; remove(id: TileId): void };
+  /** Links the shader programs of an object in the background (the renderer's parallel compile), so its first frame waits on nothing. */
+  precompile?: (o: THREE.Object3D) => Promise<void>;
 
   constructor(private scene: THREE.Scene, private mats: PaperMaterials, private lens?: THREE.Camera) {}
 
@@ -123,6 +132,7 @@ export class PropsRenderer {
     if (kind.sway) applySway(baked.material, kind.sway);
     if (kind.billboard !== undefined) applyBillboard(baked.material, kind.billboard);
     const settled = new Pool(this.scene, baked.geometry, baked.material, `props:${key}`, kind.castShadow !== false, true);
+    if (this.precompile) settled.hold(this.precompile(settled.mesh));
     v = { key, kind, baked, settled };
     this.variants.set(key, v);
     return v;
@@ -152,7 +162,11 @@ export class PropsRenderer {
 
   /** The rising parts of a variant: one pool per card that moves while it rises, built when first needed. */
   private partsOf(v: Variant): Pool[] {
-    return (v.parts ??= v.baked.parts.map((p, i) => new Pool(this.scene, p.geometry, v.baked.material, `props:${v.key}:part${i}`, v.kind.castShadow !== false, false, 16)));
+    return (v.parts ??= v.baked.parts.map((p, i) => {
+      const pool = new Pool(this.scene, p.geometry, v.baked.material, `props:${v.key}:part${i}`, v.kind.castShadow !== false, false, 16);
+      if (this.precompile) pool.hold(this.precompile(pool.mesh));
+      return pool;
+    }));
   }
 
   /** Bake every variant a kind can have, within a time budget per call: the first tiles bake what they need, the rest warm up in the background. Returns true when done. */
@@ -303,6 +317,7 @@ export class PropsRenderer {
     const mat = this.blobMaterial = new THREE.MeshBasicMaterial({ color: this.shade.tint, alphaMap: map, transparent: true, opacity: this.shade.opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const pool = new Pool(this.scene, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, 'props:contact', false, false, 128);
     pool.mesh.receiveShadow = false; pool.mesh.renderOrder = -1;
+    if (this.precompile) pool.hold(this.precompile(pool.mesh));
     return (this.blobs = pool);
   }
 
