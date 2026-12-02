@@ -399,6 +399,10 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const longestInSwitch = Math.max(0, ...switches.map((s) => (s.ms < 0 ? 0 : longestIn(d.long, s.t0, s.t0 + s.ms + SWITCH_SETTLE_MS))));
     if (errors.length || d.errors.length) console.warn('page errors:', [...errors, ...d.errors]);
     if (flag('verbose')) {
+      const early = resources.filter((r) => r.responseEnd <= frame).sort((x, y) => y.transferSize - x.transferSize);
+      console.log(`before the first frame, by request (gzip KB): ${early.map((r) => `${(r.transferSize / 1024).toFixed(1)} ${new URL(r.name).pathname.replace(/[0-9a-f]{64}/, '<hash>')}`).join('; ')}`);
+    }
+    if (flag('verbose')) {
       const slow = d.frames.flatMap((f, i) => (i > 0 && f.t > frame + 500 && f.t - d.frames[i - 1]!.t > 60 ? [`${((f.t - m.explore0!) / 1000).toFixed(1)}s ${(f.t - d.frames[i - 1]!.t).toFixed(0)}ms`] : []));
       console.log(`slow frames (>60 ms): ${slow.join(', ') || 'none'}\nlong tasks: ${d.long.filter((l) => l.start >= frame).map((l) => `${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms`).join(', ')}\nswitches: ${switches.map((s) => `${s.ms.toFixed(0)}ms@${((s.t0 - m.explore0!) / 1000).toFixed(1)}s`).join(', ')}`);
     }
