@@ -17,15 +17,19 @@ import { type PaperMaterials } from '../paper/materials.ts';
 import { groundPaper } from './groundPaper.ts';
 import { PALETTE } from '../paper/palette.ts';
 import type { Paint, Print } from '../paper/kit.ts';
-import { lettersGeometry, outlineGeometry, polygonGeometry, quadsGeometry, ribbonGeometry, runwayMarkings, type HeightFn } from './airGeometry.ts';
+import type { HeightFn } from './airGeometry.ts';
+import { AERODROME_ELEVATION_M, buildSheets, LIFT, type Sheet, type TerrainTile } from './airfieldMesh.ts';
+import { layInWorker, sheetsWorkerAvailable } from './airfieldSheets.ts';
+import { buildTerminalPieces } from './terminals.ts';
+import { prints } from '../paper/prints/service.ts';
+import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
 import { markPaper } from './paperPlane.ts';
 import { airfieldCentre, foldFootprint, pointInRing, runwayEnds, TIA, type TiaData } from './tia.ts';
 
 type Pt = [number, number];
 const prismFold = (kit3d as unknown as { prismFold(fp: Pt[], opts: Record<string, unknown>): THREE.Group }).prismFold;
 
-/** Surface elevation of the aerodrome (metres above sea level): the height used where no terrain tile is loaded yet. */
-export const AERODROME_ELEVATION_M = 1338;
+export { AERODROME_ELEVATION_M };
 /** The airfield is built once the player is within this distance of its edge (the terrain rings reach ~4 km). */
 export const BUILD_RANGE_M = 3000;
 
@@ -38,8 +42,6 @@ const COLORS = {
   centreline: PALETTE.marigold,
   edge: PALETTE.cutEdge,
 };
-/** Lift of each sheet above the terrain, metres (a card's thickness apart): turf, apron, taxiway, runway, markings. */
-const LIFT = { turf: 0.5, apron: 0.7, taxiway: 0.9, runway: 1.1, edge: 1.2, mark: 1.3 };
 
 const rectPts = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
@@ -96,31 +98,6 @@ const solid = (color: string, accent?: string): Paint => (P: Print) => {
   P.felt(0.22);
 };
 
-/** A terminal's wall: cream upper storey, a timber eave band, a glazed lower band of lit panes between piers. */
-function terminalWall(body: string, trim: string): Paint {
-  return (P: Print) => {
-    const b = P.box, w = b.x1 - b.x0, h = b.y1 - b.y0, y = (f: number) => b.y0 + f * h;
-    P.fill(body);
-    P.layer(rectPts(b.x0, y(0.88), b.x1, b.y1), PALETTE.timber, { rim: 0.2, depth: 0.5 });                // eave band
-    P.layer(rectPts(b.x0, b.y0, b.x1, y(0.12)), PALETTE.rcc, { rim: 0.2, depth: 0.4 });                    // plinth
-    const n = Math.max(3, Math.round(w / 4.2)), step = w / n;
-    const panes = (g: CanvasRenderingContext2D) => { for (let i = 0; i < n; i++) g.fillRect(b.x0 + i * step + step * 0.12, y(0.2), step * 0.76, y(0.58) - y(0.2)); };
-    P.layer(panes, '#34414F', { depth: 0.45, rim: 0.1 });
-    P.glow(panes);
-    P.layer((g) => { for (let i = 0; i < n; i++) g.fillRect(b.x0 + i * step + step * 0.2, y(0.66), step * 0.6, y(0.8) - y(0.66)); }, trim, { depth: 0.4 }); // clerestory ribbon
-    P.felt(0.22);
-  };
-}
-function terminalRoof(color: string, rib: string): Paint {
-  return (P: Print) => {
-    const b = P.box, w = b.x1 - b.x0, d = b.y1 - b.y0;
-    P.fill(color);
-    P.layer((g) => { const n = Math.max(4, Math.round(w / 6)); for (let i = 0; i < n; i++) g.fillRect(b.x0 + (i + 0.4) * (w / n), b.y0 + d * 0.04, (w / n) * 0.2, d * 0.92); }, rib, { depth: 0.5 });
-    P.layer(rectPts(b.x0 + w * 0.02, b.y0 + d * 0.02, b.x1 - w * 0.02, b.y0 + d * 0.06), PALETTE.timber, { depth: 0.4 });
-    P.felt(0.22);
-  };
-}
-
 interface Riser { group: THREE.Group; fold: (p: number) => void; spring: FlapSpring; delay: number; at: number }
 
 export class Airfield {
@@ -159,76 +136,75 @@ export class Airfield {
 
   /**
    * Build (or re-drape) the airfield when the player is within range. `loaded` changes whenever a terrain tile arrives,
-   * so the sheets are laid again on the better heights; `heightAt` is elevation above sea level, or undefined where no
-   * tile is loaded.
+   * so the sheets are laid again on the better ground; `heightAt` is elevation above sea level, or undefined where no
+   * tile is loaded. With `terrain` (the height grids of the tiles near the airfield) the sheets are made in a worker and
+   * laid when they arrive; without it (a test, a capture) they are made here at once.
    */
-  sync(focus: THREE.Vector3, loaded: number, heightAt: (x: number, z: number) => number | undefined): void {
+  sync(focus: THREE.Vector3, loaded: number, heightAt: (x: number, z: number) => number | undefined, terrain?: () => TerrainTile[]): void {
     const d = Math.hypot(focus.x - this.centre.x, focus.z - this.centre.z);
     if (d > this.centre.radius + BUILD_RANGE_M || loaded === this.builtFor) return;
-    this.builtFor = loaded;
     const h: HeightFn = (x, z) => (heightAt(x, z) ?? AERODROME_ELEVATION_M) - BASE_ELEVATION_M;
-    this.lay(h);
-    if (this.risers.length === 0) { this.riseFrom.copy(focus); this.raise(h); }
+    if (!terrain || this.workerFailed || !prints.available || !sheetsWorkerAvailable()) {
+      this.builtFor = loaded;
+      this.lay(buildSheets(this.data, h));
+      if (this.risers.length === 0) { this.riseFrom.copy(focus); this.raise(h); }
+      return;
+    }
+    if (this.busy) return; // sheets of an earlier ground are being made; the next frame asks again if the ground has changed since
+    this.busy = true;
+    const first = this.risers.length === 0;
+    const from = { x: focus.x, z: focus.z };
+    const made: [Promise<Sheet[]>, Promise<PrintRecord[] | undefined>] = [
+      layInWorker(this.data, terrain()),
+      first ? prints.prepare({ kind: 'terminals', from }) : Promise.resolve(undefined),
+    ];
+    void Promise.all(made).then(([sheets, records]) => {
+      this.busy = false;
+      if (this.gone) { if (records) releasePrints(records); return; }
+      this.builtFor = loaded;
+      this.lay(sheets);
+      if (this.risers.length === 0) { this.riseFrom.set(from.x, 0, from.z); this.raise(h, records); }
+    }, () => { this.busy = false; this.workerFailed = true; /* the worker failed: the next frame lays the sheets here */ });
+  }
+  private busy = false;
+  private gone = false;
+  private workerFailed = false;
+  private numeralMats: THREE.Material[] = [];
+
+  /** Put the sheets in the scene, replacing the earlier ones: the main thread only wraps the arrays in geometry. */
+  private lay(sheets: readonly Sheet[]): void {
+    for (const c of [...this.sheets.children]) { (c as THREE.Mesh).geometry.dispose(); this.sheets.remove(c); }
+    for (const s of sheets) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(s.uv, 2));
+      g.setIndex(new THREE.BufferAttribute(s.idx, 1));
+      // a printed sheet is lit as a flat sheet: normals straight up, so the terrain's small tilts never show as streaks
+      const n = new Float32Array(s.pos.length);
+      for (let i = 1; i < n.length; i += 3) n[i] = 1;
+      g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+      const mesh = new THREE.Mesh(g, s.numeral === undefined ? this.mats[s.key]! : this.numeralMaterial(s.numeral));
+      mesh.receiveShadow = true; mesh.renderOrder = s.order; mesh.frustumCulled = true;
+      this.sheets.add(mesh);
+    }
   }
 
-  private mesh(g: THREE.BufferGeometry, key: string, order: number): THREE.Mesh {
-    const m = new THREE.Mesh(g, this.mats[key]!);
-    m.receiveShadow = true; m.renderOrder = order; m.frustumCulled = true;
-    this.sheets.add(m);
+  /** The runway numerals, "20" at the north end and "02" at the south end, each its own print. */
+  private numeralMaterial(n: number): THREE.Material {
+    let m = this.numeralMats[n];
+    if (!m) {
+      const tex = numeralsTexture(); drawNumerals(tex, n === 0 ? '20' : '02'); this.numerals.push(tex);
+      const mat = paperMaterial({ color: '#ffffff', map: tex, alphaTest: 0.5 }); mat.polygonOffset = true; mat.polygonOffsetFactor = -14; mat.polygonOffsetUnits = -14; mat.userData.paper = true;
+      m = this.numeralMats[n] = mat;
+    }
     return m;
   }
 
-  private lay(h: HeightFn): void {
-    for (const c of [...this.sheets.children]) { (c as THREE.Mesh).geometry.dispose(); this.sheets.remove(c); }
-    const d = this.data;
-    this.mesh(polygonGeometry(d.aerodrome, h, LIFT.turf, 12), 'turf', 0);
-    this.mesh(outlineGeometry(d.aerodrome, 0.5, h, LIFT.turf + 0.02, 10), 'edge', 1);
-    for (const a of d.aprons) {
-      this.mesh(polygonGeometry(a.ring, h, LIFT.apron, 10), 'apron', 2);
-      this.mesh(outlineGeometry(a.ring, 0.3, h, LIFT.apron + 0.04, 8), 'edge', 3);
-    }
-    // taxiways and stand lead-ins: one sheet per width, merged
-    for (const t of d.taxiways) {
-      this.mesh(ribbonGeometry(t.line, t.width, h, LIFT.taxiway, 10), 'taxiway', 4);
-      this.mesh(ribbonGeometry(t.line, 0.45, h, LIFT.mark, 8), 'centreline', 6);
-    }
-    for (const p of d.parking) this.mesh(ribbonGeometry(p.line, 0.4, h, LIFT.mark, 6), 'centreline', 6);
-    // the runway: strip, displaced thresholds, cut edges, markings
-    const { a, b } = runwayEnds(d);
-    this.mesh(ribbonGeometry([a, b], d.runway.width, h, LIFT.runway, 14), 'runway', 5);
-    for (const t of d.runway.thresholds) this.mesh(ribbonGeometry(t, d.runway.width, h, LIFT.runway, 14), 'runway', 5);
-    const hw = d.runway.width / 2, tx = (b[0] - a[0]), tz = (b[1] - a[1]), tl = Math.hypot(tx, tz), nx = -tz / tl, nz = tx / tl;
-    for (const s of [1, -1]) this.mesh(ribbonGeometry([[a[0] + nx * s * hw, a[1] + nz * s * hw], [b[0] + nx * s * hw, b[1] + nz * s * hw]], 0.5, h, LIFT.edge, 14), 'edge', 6);
-    const mk = runwayMarkings({ a, b, width: d.runway.width });
-    this.mesh(quadsGeometry(mk.centre, h, LIFT.mark), 'line', 7);
-    this.mesh(quadsGeometry(mk.edges, h, LIFT.mark), 'line', 7);
-    this.mesh(quadsGeometry(mk.bars, h, LIFT.mark), 'line', 7);
-    // numerals at each end, read from the approach: "20" at the north end (landing south-west), "02" at the south end
-    this.numerals.forEach((t) => t.dispose()); this.numerals = [];
-    for (const [end, label, sign] of [[a, '20', 1], [b, '02', -1]] as const) {
-      const tex = numeralsTexture(); drawNumerals(tex, label); this.numerals.push(tex);
-      const m = paperMaterial({ color: '#ffffff', map: tex, alphaTest: 0.5 }); m.polygonOffset = true; m.polygonOffsetFactor = -14; m.polygonOffsetUnits = -14; m.userData.paper = true;
-      const u = 60;
-      const g = lettersGeometry(end[0] + (tx / tl) * sign * u, end[1] + (tz / tl) * sign * u, (tx / tl) * sign, (tz / tl) * sign, 18, 18, h, LIFT.mark);
-      const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = 8; this.sheets.add(mesh);
-    }
-  }
-
-  /** The folded pieces: terminals and the control tower, risen from the player outward. */
-  private raise(h: HeightFn): void {
-    const d = this.data;
-    const pieces: { ring: Pt[]; height: number; kind: 'terminal' | 'tower'; name: string }[] = [
-      ...d.terminals.map((t) => ({ ring: t.ring, height: Math.max(6, t.height) * 1.3, kind: 'terminal' as const, name: t.name })),
-      ...d.towers.map((ring) => ({ ring, height: 22, kind: 'tower' as const, name: 'tower' })),
-    ];
-    pieces.sort((p, q) => dist2(p.ring, this.riseFrom) - dist2(q.ring, this.riseFrom));
-    pieces.forEach((p, i) => {
-      const fp = foldFootprint(p.ring, p.kind === 'tower' ? 0.5 : 3, p.kind === 'tower' ? 8 : 12);
-      const walls = p.kind === 'tower' ? [terminalWall(PALETTE.plaster, PALETTE.marigold)] : [terminalWall(p.name.startsWith('International') ? '#C98F6E' : PALETTE.plaster, PALETTE.flagBlue), terminalWall(PALETTE.plaster, PALETTE.marigold)];
-      const node = prismFold(fp.footprint, {
-        h: p.height, roof: 'flat', paper: this.paper, thickness: 0.12, edgeWidth: 0.08, print: { pxPerUnit: 14 }, center: true, seed: 21 + i,
-        paints: { wall: walls, roof: terminalRoof(p.kind === 'tower' ? PALETTE.rcc : PALETTE.kraft, p.kind === 'tower' ? PALETTE.timber : PALETTE.brickDeep) },
-      });
+  /** The folded pieces: terminals and the control tower, risen from the player outward. Their cards come from the print worker when it made them. */
+  private raise(h: HeightFn, records?: PrintRecord[]): void {
+    const build = () => buildTerminalPieces(this.data, this.paper, this.riseFrom);
+    const pieces = records ? prints.replay(records, build).result : build();
+    pieces.forEach(({ node, fp }, i) => {
       const g = new THREE.Group(); g.add(node); g.rotation.y = fp.yaw; g.position.set(fp.centroid[0], 0, fp.centroid[1]);
       g.position.y = Math.max(...fp.footprint.map(([x, z]) => h(x, z))) + 0.05;
       registerGlow(g);
@@ -253,10 +229,9 @@ export class Airfield {
   }
 
   dispose(): void {
+    this.gone = true;
     for (const c of this.sheets.children) (c as THREE.Mesh).geometry.dispose();
     this.numerals.forEach((t) => t.dispose());
     this.group.removeFromParent();
   }
 }
-
-function dist2(ring: Pt[], p: THREE.Vector3): number { let x = 0, z = 0; for (const q of ring) { x += q[0] / ring.length; z += q[1] / ring.length; } return (x - p.x) ** 2 + (z - p.z) ** 2; }

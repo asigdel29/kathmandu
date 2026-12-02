@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
-import { createPuppet, type Puppet, type PuppetKind } from '../paper/puppet.ts';
+import { createPuppet, hasPuppetTemplate, preparePuppet, type Puppet, type PuppetKind } from '../paper/puppet.ts';
+import { prints } from '../paper/prints/service.ts';
 
 /** The four paper people of the valley, by variant: a man in a kurta, a youth in jeans and a jacket, a schoolgirl, a woman in a sari. */
 export const FIGURE_KINDS: readonly PuppetKind[] = ['kurta', 'jeans', 'school', 'sari'];
@@ -144,6 +145,8 @@ export class FigurePool {
 
   private acquire(a: FigurePerson): void {
     const v = variantOf(a.id);
+    // a kind whose cards are not printed yet is printed in the worker first; the person gets a figure when they are
+    if (prints.available && !this.free[v]!.length && !hasPuppetTemplate(FIGURE_KINDS[v]!, this.paper!)) { void preparePuppet(FIGURE_KINDS[v]!, this.paper!); return; }
     const fig = this.free[v]!.pop() ?? new PedFigure(this.paper!, v, a.id);
     if (!fig.root.parent) this.scene.add(fig.root);
     fig.assign(a.id, a);
