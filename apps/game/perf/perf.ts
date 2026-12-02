@@ -11,6 +11,7 @@
 //   bun run perf -- --cpuprofile       print where the main thread spends its time on the valley route (top self-time)
 //   bun run perf -- --shot dist/perf/x14_y17-after.png     a 1920x1080 frame of x14_y17 (restart(); step(3.2)), no route
 //   bun run perf -- --frames dir [--settle 25]   the review frames at 1920x1080: Explore over the core and Walk in Asan, as a player sees them
+//   bun run perf -- --lod1-frames dir [--settle 25]   the same Explore view as a player's first frame draws it (the tile's LOD-1 variants), then the ring of variants, then once the full tiles have arrived
 //
 // Options: --tile-encoding identity (serve the tile files plain, as the bucket did before they were uploaded gzipped), --root <repo> (measure another checkout, e.g. a worktree of main), --world <dir> (tiles and manifest, default
 // KTM_WORLD_DIR, else <repo>/dist, else the one-tile fixture), --world-url <base> (tiles and manifest from a published
@@ -398,6 +399,10 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const longestInSwitch = Math.max(0, ...switches.map((s) => (s.ms < 0 ? 0 : longestIn(d.long, s.t0, s.t0 + s.ms + SWITCH_SETTLE_MS))));
     if (errors.length || d.errors.length) console.warn('page errors:', [...errors, ...d.errors]);
     if (flag('verbose')) {
+      const early = resources.filter((r) => r.responseEnd <= frame).sort((x, y) => y.transferSize - x.transferSize);
+      console.log(`before the first frame, by request (gzip KB): ${early.map((r) => `${(r.transferSize / 1024).toFixed(1)} ${new URL(r.name).pathname.replace(/[0-9a-f]{64}/, '<hash>')}`).join('; ')}`);
+    }
+    if (flag('verbose')) {
       const slow = d.frames.flatMap((f, i) => (i > 0 && f.t > frame + 500 && f.t - d.frames[i - 1]!.t > 60 ? [`${((f.t - m.explore0!) / 1000).toFixed(1)}s ${(f.t - d.frames[i - 1]!.t).toFixed(0)}ms`] : []));
       console.log(`slow frames (>60 ms): ${slow.join(', ') || 'none'}\nlong tasks: ${d.long.filter((l) => l.start >= frame).map((l) => `${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms`).join(', ')}\nswitches: ${switches.map((s) => `${s.ms.toFixed(0)}ms@${((s.t0 - m.explore0!) / 1000).toFixed(1)}s`).join(', ')}`);
     }
@@ -474,6 +479,37 @@ async function frames(url: string, dir: string): Promise<void> {
     console.log(await page.evaluate(() => { const k = (window as unknown as { __ktm: { player: { position: { x: number; y: number; z: number } }; streamer: { loaded(): Map<string, { lod: number }> }; camera: { position: { x: number; y: number; z: number } } } }).__ktm; const lod0 = [...k.streamer.loaded()].filter(([, t]) => t.lod === 0).map(([id]) => id).join(' '); const f = (p: { x: number; y: number; z: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`; return `hero ${f(k.player.position)} camera ${f(k.camera.position)} lod0 tiles: ${lod0}`; }));
     await page.screenshot({ path: join(resolve(dir), 'walk-core.png') });
     console.log(`frames: ${resolve(dir)}/{explore-core,walk-core}.png`);
+  } finally { await browser.close(); }
+}
+
+// ---- the first frame, then the full tiles -------------------------------------------------------------------------------
+type StreamHandle = { __ktm: { streamer: { loaded(): Map<string, { lod: number; preview?: boolean }> } } };
+/** Explore over the core as a person opens it (lean: the first frame stands on the tile's LOD-1 variants), at the first frame, when the ring of variants is up, and when every tile is at full detail. */
+async function lod1Frames(url: string, dir: string): Promise<void> {
+  const browser = await launch(flag('headless'));
+  try {
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    await context.addInitScript(RECORDER); // a person's visit: the game streams as it does for one (the capture hook's full ring is off)
+    const page = await context.newPage();
+    const out = resolve(dir);
+    mkdirSync(out, { recursive: true });
+    const tiles = () => page.evaluate(() => { const l = (window as unknown as StreamHandle).__ktm?.streamer.loaded(); return l ? [...l.values()].map((t) => (t.preview ? 'preview' : `lod${t.lod}`)) : []; });
+    await page.goto(`${url}${PAGE}#-6169,-463,300,45,20`, { waitUntil: 'commit' });
+    await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000, polling: 20 });
+    await page.screenshot({ path: join(out, 'first-frame.png') });
+    console.log(`first frame: ${(await tiles()).join(' ')}`);
+    await page.keyboard.press('Escape'); // the controls card
+    // the ring of variants: every tile there is, none yet at full detail, caught as it stands
+    let ring = false;
+    for (let i = 0; i < 400 && !ring; i++) {
+      const t = await tiles();
+      if (t.length >= 3 && t.every((k) => k === 'preview')) { await page.screenshot({ path: join(out, 'lod1-ring.png') }); console.log(`ring: ${t.join(' ')}`); ring = true; } else if (t.includes('lod0')) break;
+      await sleep(0.02);
+    }
+    if (!ring) console.log('ring: no frame with every tile a variant and none full (the full tile was quicker)');
+    await sleep(Number(opt('settle') ?? 25)); // the full tiles, the props and the paper rise have all had time to arrive
+    await page.screenshot({ path: join(out, 'full.png') });
+    console.log(`settled: ${(await tiles()).join(' ')}\nframes: ${out}/{first-frame,lod1-ring,full}.png`);
   } finally { await browser.close(); }
 }
 
@@ -572,7 +608,8 @@ console.log(`world: ${world}`);
 const server = serve(dist, world);
 try {
   const shotOut = opt('shot');
-  if (opt('frames')) await frames(server.url, opt('frames')!);
+  if (opt('lod1-frames')) await lod1Frames(server.url, opt('lod1-frames')!);
+  else if (opt('frames')) await frames(server.url, opt('frames')!);
   else if (shotOut) await shot(server.url, shotOut);
   else if (opt('route') === 'drive') {
     const profile = (opt('profile') ?? 'desktop') as Profile;

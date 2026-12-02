@@ -425,14 +425,17 @@ async function main(): Promise<void> {
   let ringLv: 0 | 1 | 2 = exploreStart ? ringLevel(exploreStart.dist) : 0;
   let ringWant = ringLv, ringWantSince = 0;
   const RING_SETTLE_MS = 450;
-  // A player's first frame waits for the tile under the view alone, the rest of the ring streams in around it (nearest first);
-  // a test or a capture run waits for the whole full-detail ring, so its frames do not depend on timing.
+  // A player's first frame waits for the tile under the view alone, drawn from its LOD-1 variant (a light file of block masses)
+  // when it has one; the rest of the ring's variants stream in around it, then the full tiles (nearest first), each rising in
+  // its variant's place. A test or a capture run waits for the whole full-detail ring, so its frames do not depend on timing.
   const lean = !navigator.webdriver && !document.body.classList.contains('capture');
+  // A start on foot waits for its full tiles and needs no variants first; they join once the first frame is up.
+  streamer.previews = lean && Boolean(exploreStart);
   // The rest of the ring is held back until the first frame is out: until then the one tile has the network and the thread to itself.
   let releaseTiles = (): void => {};
   if (exploreStart && lean) streamer.hold(new Promise<void>((r) => { releaseTiles = r; }));
   if (lean) props.budgetMs = 8;
-  await streamer.update(start, exploreStart && lean ? 'nearest' : true, ringLv);
+  await streamer.update(start, exploreStart && lean ? 'preview' : true, ringLv);
   performance.mark('ktm:first-tile');
   props.restart(start, props.budgetMs); // the first tiles pop up around the start, nearest first; a player's first frame bakes only the nearest few props (the street fills in over the next frames)
   // A player's first frame does not wait for every print: the tile's own are painted with it, the rest one per idle moment once the world is up.
@@ -520,13 +523,20 @@ async function main(): Promise<void> {
 
   // Parked vehicles at the taxi_spawn props of the loaded lod-0 tiles, else one of each type near the spawn.
   const vehicles: Vehicle[] = [];
-  const spawnTiles = [...streamer.loaded().values()].flatMap((t) => (t.lod === 0 && t.props ? [{ origin: tileOrigin(t.id), props: t.props.props }] : []));
-  const spawns = propSpawns(spawnTiles, start);
-  const spawnList = spawns.length > 0 ? spawns : fallbackSpawns(start, lookAt);
-  await Promise.all([...new Set(spawnList.map((s) => s.type))].map((type) => prepareVehicleType(type, look.paper, tunings.vehicles[type]))); // their cards, printed in the print worker
-  for (const s of spawnList) {
-    vehicles.push(new Vehicle(scene, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
-  }
+  const spawnParked = async () => {
+    const spawnTiles = [...streamer.loaded().values()].flatMap((t) => (t.lod === 0 && t.props ? [{ origin: tileOrigin(t.id), props: t.props.props }] : []));
+    const spawns = propSpawns(spawnTiles, start);
+    const spawnList = spawns.length > 0 ? spawns : fallbackSpawns(start, lookAt);
+    await Promise.all([...new Set(spawnList.map((s) => s.type))].map((type) => prepareVehicleType(type, look.paper, tunings.vehicles[type]))); // their cards, printed in the print worker
+    for (const s of spawnList) {
+      vehicles.push(new Vehicle(scene, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
+    }
+  };
+  // The first frame stands on the tile's LOD-1 variant, which has no props: the parked vehicles are set out once the full tile
+  // is in (the player is in Explore until then, and Walk waits for that tile).
+  const startTile = (() => { const c = tileIndexAt(start.x, start.z); return inGrid(c.i, c.j) ? tileId(c.i, c.j) : undefined; })();
+  const parkLater = startTile !== undefined && streamer.loaded().get(startTile)?.preview === true;
+  if (!parkLater) await spawnParked();
 
   if (config.garage.length > 0) {
     // the roster line-up: one parked vehicle of each named type in a row across the view
@@ -855,6 +865,8 @@ async function main(): Promise<void> {
   window.__ktmReady = true;
   prints.enabled = printsInWorker;
   releaseTiles();
+  streamer.previews = lean;
+  if (parkLater) void streamer.whenFull(startTile!).then(spawnParked);
   if (lean) {
     const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
     void look.buildings.prewarm(idle, true).then(() => (config.traffic ? prewarmVehicles(look.paper, tunings.vehicles, undefined, idle) : undefined));

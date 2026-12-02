@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { footprintInHeroFrame, GRID, TILE_SIZE_M, lonLatToLocal, tileId, tileIndexAt } from '@ktm/geo';
 import { Hero, Manifest, PaperRecipe, TileMeta } from '@ktm/schema';
 import { PATHS } from '../paths.ts';
+import { readLod1 } from '../build/lod1.ts';
 
 export interface ManifestOptions { tilesDir: string; worldDir: string; baseUrl: string; merge?: Manifest; now?: Date }
 
@@ -26,7 +27,9 @@ export function buildManifest(o: ManifestOptions): Manifest {
       const p = `${o.tilesDir}/${id}/meta.json`;
       if (!existsSync(p)) continue;
       const m = TileMeta.parse(JSON.parse(readFileSync(p, 'utf8')));
-      tiles[m.id] = { hash: m.inputsHash, kind: m.kind, zone: m.zone, buildings: m.counts.buildings };
+      // the variant counts only when it was made from this build's inputs (a stale lod1/ beside a rebuilt tile is ignored)
+      const lod1 = readLod1(`${o.tilesDir}/${id}`, m.inputsHash);
+      tiles[m.id] = { hash: m.inputsHash, kind: m.kind, zone: m.zone, buildings: m.counts.buildings, ...(lod1 ? { lod1: lod1.hash } : {}) };
     }
   }
   const heroes: Manifest['heroes'] = {};

@@ -4,6 +4,7 @@ import { readGlb } from '../gltf/io.ts';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, TILE_SIZE_M, inGrid, parseTileId, tileBounds, tileId, tileOrigin } from '@ktm/geo';
 import { Nav, Places, PropsFile, LabelsFile, ShopsFile, StopsFile, TileMeta, Transit, type ShopBoard } from '@ktm/schema';
 import { MAX_PROPS_PER_TILE } from '../build/props.ts';
+import { lod1Dir, readLod1 } from '../build/lod1.ts';
 import { FRONTAGE_M } from '../signage/boards.ts';
 
 /** A tile draws at most this many printed shop boards (a text atlas holds them). */
@@ -29,6 +30,8 @@ const BYTE_BUDGET: Record<string, number> = { 'buildings.glb': 12 * 1024 * 1024,
 /** docs/contracts.md section 8: footprints per tile, and the buildings download (gzip) per tile. */
 export const MAX_BUILDINGS_PER_TILE = 8_000;
 export const MAX_BUILDINGS_GZIP_BYTES = 3 * 1024 * 1024;
+/** The LOD-1 variant's buildings, gzip (docs/contracts.md section 10): a first frame waits for it. */
+export const MAX_LOD1_GZIP_BYTES = 400 * 1024;
 /** Sanity range for heightmap values (m above sea level); the eastern and southern outskirts dip to about 830 m. */
 const HEIGHT_MIN = 500, HEIGHT_MAX = 3000;
 /** Prop Y may sit this far below the lowest and above the highest ground sample (roof props, tall buildings). */
@@ -224,6 +227,21 @@ export async function validateTile(dir: string, opts: ValidateOptions = {}): Pro
       else if (tris === 0 && f !== 'terrain.glb') warnings.push(`${f}: empty layer`);
     } catch (e) {
       errors.push(`${f}: unreadable (${(e as Error).message})`);
+    }
+  }
+
+  // the LOD-1 variant (docs/contracts.md section 10): made from this build, light, and readable
+  const lod1File = `${lod1Dir(dir)}/buildings.glb`;
+  if (!existsSync(`${lod1Dir(dir)}/lod1.json`)) warnings.push(`no LOD-1 variant; run: bun run pipeline lod1 ${meta.id}`);
+  else if (!readLod1(dir, meta.inputsHash)) errors.push(`lod1: not made from this build (its inputs or its version differ); run: bun run pipeline lod1 ${meta.id}`);
+  else {
+    const lod1Gz = gzipSync(readFileSync(lod1File)).byteLength;
+    if (lod1Gz > MAX_LOD1_GZIP_BYTES) errors.push(`lod1/buildings.glb ${lod1Gz} B gzipped > ${MAX_LOD1_GZIP_BYTES} B`);
+    try {
+      const names = (await readGlb(lod1File)).getRoot().listMaterials().map((m) => m.getName());
+      if (names.some((n) => n !== 'walls' && n !== 'roofs')) errors.push(`lod1/buildings.glb: layers ${names.join(', ')}, expected walls and roofs`);
+    } catch (e) {
+      errors.push(`lod1/buildings.glb: unreadable (${(e as Error).message})`);
     }
   }
   return done();

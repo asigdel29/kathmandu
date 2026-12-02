@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { parseTileId, RANGE_KEYS } from '@ktm/geo';
 import { TileMeta } from '@ktm/schema';
 import { PATHS } from '../paths.ts';
+import { lod1Dir, readLod1 } from '../build/lod1.ts';
 
 export const BUCKET = 'kathmandu-world';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -21,7 +22,23 @@ export function tileUploads(id: string, tilesDir: string = PATHS.tiles): UploadI
   const dir = `${tilesDir}/${id}`;
   if (!existsSync(`${dir}/meta.json`)) throw new Error(`no build for ${id}; run: bun run pipeline build ${id}`);
   const meta = TileMeta.parse(JSON.parse(readFileSync(`${dir}/meta.json`, 'utf8')));
-  return readdirSync(dir).sort().map((f) => ({ file: `${dir}/${f}`, key: `tiles/${id}/${meta.inputsHash}/${f}`, contentType: mime(f), cacheControl: IMMUTABLE, skipIfExists: true, contentEncoding: 'gzip' as const }));
+  const full = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort()
+    .map((f) => ({ file: `${dir}/${f}`, key: `tiles/${id}/${meta.inputsHash}/${f}`, contentType: mime(f), cacheControl: IMMUTABLE, skipIfExists: true, contentEncoding: 'gzip' as const }));
+  return [...full, ...lod1Uploads(id, tilesDir)];
+}
+
+/**
+ * The LOD-1 variant of a built tile (docs/contracts.md section 10), under its own hash: a published tile gets it without
+ * one of its full files moving. Empty when the tile has no variant made from its current build.
+ */
+export function lod1Uploads(id: string, tilesDir: string = PATHS.tiles): UploadItem[] {
+  parseTileId(id);
+  const dir = `${tilesDir}/${id}`;
+  if (!existsSync(`${dir}/meta.json`)) throw new Error(`no build for ${id}; run: bun run pipeline build ${id}`);
+  const meta = TileMeta.parse(JSON.parse(readFileSync(`${dir}/meta.json`, 'utf8')));
+  const lod1 = readLod1(dir, meta.inputsHash);
+  if (!lod1) return [];
+  return [{ file: `${lod1Dir(dir)}/buildings.glb`, key: `tiles/${id}/${lod1.hash}/lod1/buildings.glb`, contentType: mime('buildings.glb'), cacheControl: IMMUTABLE, skipIfExists: true, contentEncoding: 'gzip' }];
 }
 
 export function manifestUpload(distDir: string = PATHS.dist): UploadItem {
@@ -154,6 +171,11 @@ export async function run(args: string[]): Promise<void> {
     return upload(rangeUploads());
   }
   if (a === '--places') return upload([placesUpload()]);
+  if (a === '--lod1') {
+    const ids = args.slice(1);
+    if (!ids.length) throw new Error('usage: bun run pipeline upload --lod1 <tile> [<tile> ...]');
+    return upload(ids.flatMap((id) => { const items = lod1Uploads(id); if (!items.length) throw new Error(`no LOD-1 variant for ${id}; run: bun run pipeline lod1 ${id}`); return items; }));
+  }
   if (a === '--inputs') {
     const ids = args.slice(1);
     if (!ids.length) throw new Error('usage: bun run pipeline upload --inputs <tile> [<tile> ...]');
@@ -168,6 +190,6 @@ export async function run(args: string[]): Promise<void> {
     console.log(`${slug}: model ${model.sha256}, ${model.triangles} triangles recorded in hero.json`);
     return;
   }
-  if (!a || a.startsWith('--')) throw new Error('usage: bun run pipeline upload <tile> [<tile> ...] | --manifest | --range | --places | --inputs <tile> | --hero <slug>');
+  if (!a || a.startsWith('--')) throw new Error('usage: bun run pipeline upload <tile> [<tile> ...] | --lod1 <tile> [<tile> ...] | --manifest | --range | --places | --inputs <tile> | --hero <slug>');
   return upload(args.flatMap((id) => tileUploads(id)));
 }

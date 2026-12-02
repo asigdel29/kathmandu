@@ -10,6 +10,7 @@ import { armFold, armRise, armStanding, bakeTile, type BuiltTile } from './bake.
 import { facadeRoofMaterial, facadeWallMaterial, plainBuildingMaterial, risingDepthMaterial } from './material.ts';
 import { FACADE_STYLES, ROOF_KINDS } from './prints.ts';
 import { RiseClock } from './rise.ts';
+import { stylesOf } from '../../world/lod1.ts';
 
 export { armFold, armRise, armStanding, bakeTile, chooseVariants, type BuiltTile } from './bake.ts';
 export { groupBuildings, type BuildingGroup } from './groups.ts';
@@ -51,9 +52,21 @@ export class BuildingPaper {
 
   /**
    * Dress a loaded tile's building meshes. Full detail (lod 0): printed, rising, casting shadows; the prints the tile
-   * needs are painted first (yielding between prints). The far ring gets plain card.
+   * needs are painted first (yielding between prints). The far ring gets plain card. A preview (`'preview'`, the LOD-1
+   * variant standing in for a full tile that has not arrived) gets plain card walls and printed roofs, standing.
    */
-  async dress(meshes: THREE.Mesh[], originX: number, originZ: number, lod: 0 | 1): Promise<BuiltTile | undefined> {
+  async dress(meshes: THREE.Mesh[], originX: number, originZ: number, lod: 0 | 1 | 'preview'): Promise<BuiltTile | undefined> {
+    if (lod === 'preview') {
+      const roofs = meshes.filter((m) => m.userData.layer === 'roofs');
+      const kinds = new Set<number>();
+      for (const m of roofs) for (const s of stylesOf(m)) { const name = FACADE_STYLES[s] ?? 'rcc_unfinished'; kinds.add(roofKindFor(name, name === 'tile_roof')); }
+      await this.atlas.ensure([], kinds);
+      for (const m of meshes) {
+        m.castShadow = true; m.receiveShadow = true;
+        if (m.userData.layer === 'roofs') { m.material = this.roof; m.customDepthMaterial = this.depthRoof; } else m.material = this.plain;
+      }
+      return undefined;
+    }
     if (lod !== 0) {
       for (const m of meshes) { m.material = this.plain; m.castShadow = true; m.receiveShadow = true; }
       return undefined;
