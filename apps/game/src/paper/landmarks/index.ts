@@ -7,7 +7,7 @@ export { stupa, domeSliceOutline, type StupaOptions } from './stupa.ts';
 export { shikhara, shikharaWidths, type ShikharaOptions } from './shikhara.ts';
 export { plinth, MAX_RISE_M, type PlinthOptions } from './plinth.ts';
 export { lion, column } from './ensemble.ts';
-export { site, terrace, printedPage, type SiteOptions } from './site.ts';
+export { site, terrace, printedPage, riverBandAt, type SiteOptions } from './site.ts';
 export { buildPaperHero, type BuildContext, type PaperHero } from './recipe.ts';
 export * from './geometry.ts';
 export type { KitContext, Landmark } from './types.ts';
