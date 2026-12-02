@@ -1,0 +1,95 @@
+/**
+ * Prints drawn once, in a worker, and handed to the main thread as pictures.
+ *
+ * A paper card is printed by running a paint function on a 2D canvas: 50-250 ms of drawing per card, and a vehicle, a
+ * temple or a street prop is a dozen cards. The builders that make them (vehicles, landmarks, street props, the
+ * airfield's terminals, the facade prints) are deterministic and sit on the kit's `printCard`. So the whole build runs
+ * once in a worker with every print RECORDED, the pictures come back as ImageBitmaps, and the build runs again on the
+ * main thread with the kit's print hook answering each `printCard` call from the record, in order. The main thread then
+ * only assembles geometry and materials; it never draws.
+ *
+ * A record answers a call only when its signature (the outline, the resolution, the seed, the options) matches; any
+ * call that does not match is drawn on the spot as before, so a builder that differs between the two runs costs time
+ * but never shows a wrong card.
+ */
+import type { PrintOptions, PrintResult } from '../lib/paperkit-2d.js';
+import { setPrintHook } from '../lib/paperkit-2d.js';
+
+type Pt = readonly [number, number];
+type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
+
+/** One recorded print: its signature and the picture (and the glow picture, when the card has lit panes). */
+export interface PrintRecord {
+  sig: string;
+  image: ImageBitmap; glow: ImageBitmap | null;
+  box: PrintResult['box']; pxPerUnit: number; mean: string;
+}
+
+/** Hash of everything that decides a print except the paint function itself. */
+export function printSig(pts: readonly Pt[], o: PrintOptions): string {
+  let h = 2166136261 >>> 0;
+  const mix = (s: string) => { for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; };
+  for (const p of pts) mix(`${p[0].toFixed(4)},${p[1].toFixed(4)};`);
+  mix(`|${o.pxPerUnit ?? 64}|${o.scale ?? 1}|${o.seed ?? 1}|${o.maxPx ?? 2048}|${o.tooth ?? 0.45}|${o.effects ?? 1}|${o.bleed ?? ''}|${o.sheet ? (o.sheet as AnyCanvas).width : 0}`);
+  for (const hole of o.holes ?? []) { mix('#'); for (const p of hole) mix(`${p[0].toFixed(4)},${p[1].toFixed(4)};`); }
+  return `${pts.length}:${h.toString(16)}`;
+}
+
+/** Move a drawn canvas into a picture (the canvas is emptied). */
+export type Detach = (c: AnyCanvas) => ImageBitmap;
+const detachOffscreen: Detach = (c) => (c as OffscreenCanvas).transferToImageBitmap();
+
+/**
+ * Run `fn` and record every print it makes. Used in the worker. The pictures are taken after `fn` returns, so the build
+ * can go on using its canvases (as textures, as the faces of layered cards) until it is done.
+ */
+export function recordPrints<T>(fn: () => T, detach: Detach = detachOffscreen): { result: T; records: PrintRecord[] } {
+  const live: { sig: string; r: PrintResult }[] = [];
+  setPrintHook((pts, opts, draw) => { const r = draw(pts, opts); live.push({ sig: printSig(pts, opts), r }); return r; });
+  let result: T;
+  try { result = fn(); } finally { setPrintHook(null); }
+  const records = live.map(({ sig, r }): PrintRecord => ({ sig, image: detach(r.canvas), glow: r.glow ? detach(r.glow) : null, box: r.box, pxPerUnit: r.pxPerUnit, mean: r.mean }));
+  return { result, records };
+}
+
+export interface ReplayStats { hit: number; miss: number }
+
+/** Drop a record that will not be used (its pictures are released). */
+export function releasePrints(records: readonly PrintRecord[]): void {
+  for (const r of records) { r.image.close(); r.glow?.close(); }
+}
+
+const mainCanvas = (w: number, h: number): AnyCanvas => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+/** A canvas holding a picture. The same kind of context the kit draws with (CPU raster, read back often). */
+function paint(img: ImageBitmap, make: (w: number, h: number) => AnyCanvas): AnyCanvas {
+  const c = make(img.width, img.height);
+  (c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D).drawImage(img, 0, 0);
+  img.close();
+  return c;
+}
+
+/**
+ * Run `fn` with the kit's prints answered from `records`, in order. Returns what `fn` returns and how many prints were
+ * answered (`hit`) and how many had to be drawn here (`miss`). Used on the main thread. Pictures not used are released.
+ */
+export function replayPrints<T>(records: readonly PrintRecord[], fn: () => T, make: (w: number, h: number) => AnyCanvas = mainCanvas): { result: T; stats: ReplayStats } {
+  const used = new Array<boolean>(records.length).fill(false);
+  const stats: ReplayStats = { hit: 0, miss: 0 };
+  let cursor = 0;
+  setPrintHook((pts, opts, draw) => {
+    const sig = printSig(pts, opts);
+    let at = -1;
+    for (let i = cursor; i < records.length; i++) if (!used[i] && records[i]!.sig === sig) { at = i; break; }
+    if (at < 0) { stats.miss++; return draw(pts, opts); }
+    used[at] = true; cursor = at + 1; stats.hit++;
+    const rec = records[at]!;
+    return { canvas: paint(rec.image, make), box: rec.box, pxPerUnit: rec.pxPerUnit, mean: rec.mean, glow: rec.glow ? paint(rec.glow, make) : null };
+  });
+  try {
+    return { result: fn(), stats };
+  } finally {
+    setPrintHook(null);
+    records.forEach((r, i) => { if (!used[i]) { r.image.close(); r.glow?.close(); } });
+  }
+}
