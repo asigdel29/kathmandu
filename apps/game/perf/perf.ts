@@ -369,20 +369,35 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await page.keyboard.press('Escape');
     await sleep(1);
     await mark(page, 'explore0');
-    // every shader program built from here on, and the object it was built for (verbose reports them next to the GL stalls)
+    // every shader program that appears from here on, and the meshes that use it (verbose reports them next to the GL stalls):
+    // each frame, a new entry in the renderer's program list is matched to the visible meshes whose material runs it
     await page.evaluate(() => {
-      const k = (window as unknown as { __ktm: { scene: { traverse(f: (o: { material?: unknown }) => void): void } } }).__ktm;
+      type Obj = { name: string; type: string; visible: boolean; material?: unknown; isInstancedMesh?: boolean; parent?: Obj | null; children: Obj[] };
+      const k = (window as unknown as { __ktm: { scene: Obj; look: { renderer: { info: { programs?: { cacheKey: string }[] }; properties: { get(m: unknown): { currentProgram?: { cacheKey: string } } } } } } }).__ktm;
       const P = (window as unknown as { __perf: { builds?: { t: number; what: string }[] } }).__perf; P.builds = [];
-      let proto: { onBuild?: (o: unknown, p: unknown, r: unknown) => void } | null = null;
-      k.scene.traverse((o) => { if (!proto && o.material) { let p = Object.getPrototypeOf(o.material); while (p && Object.getPrototypeOf(p) && Object.getPrototypeOf(p).constructor?.name !== 'EventDispatcher' && Object.getPrototypeOf(p).constructor?.name !== 'Object') p = Object.getPrototypeOf(p); proto = p; } });
-      if (!proto) return;
-      const p0 = proto as { onBuild: (o: unknown, p: unknown, r: unknown) => void };
-      const was = p0.onBuild;
-      p0.onBuild = function (this: { type: string; name: string }, o: unknown, params: unknown, r: unknown) {
-        const ob = o as { name: string; type: string; isInstancedMesh?: boolean; parent?: { name: string; parent?: { name: string } } };
-        P.builds!.push({ t: performance.now(), what: `${ob.type} "${ob.name}" in ${ob.parent?.parent?.name ?? ''}/${ob.parent?.name ?? ''} ${this.type} "${this.name}"${ob.isInstancedMesh ? ' instanced' : ''}` });
-        was?.call(this, o, params, r);
+      const r = k.look.renderer;
+      const seen = new Set((r.info.programs ?? []).map((p) => p.cacheKey));
+      const path = (o: Obj): string => { const a: string[] = []; for (let p: Obj | null | undefined = o; p && a.length < 4; p = p.parent) a.push(p.name || p.type); return a.join(' < '); };
+      const tick = (): void => {
+        const programs = r.info.programs ?? [];
+        if (programs.some((p) => !seen.has(p.cacheKey))) {
+          const fresh = new Set(programs.map((p) => p.cacheKey).filter((c) => !seen.has(c)));
+          const found: string[] = [];
+          const walk = (o: Obj): void => {
+            const m = o.material;
+            for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
+              const key = r.properties.get(mat).currentProgram?.cacheKey;
+              if (key && fresh.has(key)) { found.push(`${o.type}${o.isInstancedMesh ? ' instanced' : ''} ${path(o)} (${(mat as { type: string }).type} "${(mat as { name: string }).name}", ${o.visible ? 'visible' : 'hidden'})`); fresh.delete(key); }
+            }
+            for (const c of o.children) walk(c);
+          };
+          walk(k.scene);
+          for (const p of programs) seen.add(p.cacheKey);
+          P.builds!.push({ t: performance.now(), what: found.join(' | ') || `${fresh.size} program(s), none on a mesh now (a shadow or depth pass)` });
+        }
+        requestAnimationFrame(tick);
       };
+      requestAnimationFrame(tick);
     });
     for (let leg = 0; leg < VALLEY.legs; leg++) {
       const [lon, lat, heading] = LEGS[leg]!;
