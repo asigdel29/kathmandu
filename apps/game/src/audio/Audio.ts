@@ -102,6 +102,16 @@ export class GameAudio {
     return this.starting;
   }
 
+  /**
+   * Open the audio device and build the mixing chains now, while the page loads: opening a device blocks the thread for
+   * a tenth of a second, which is better spent under the loading screen than in the middle of a walk. Nothing is
+   * audible: the context stays suspended until the first press, and `start` then only has the music to start.
+   */
+  prime(): void {
+    if (this.sfx.ctx) return;
+    this.music.unlock(this.sfx.unlock());
+  }
+
   toggleMute(): boolean {
     const m = !this._state.muted;
     this._state.muted = m;

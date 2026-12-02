@@ -69,6 +69,23 @@ function maskTexture(img: MaskImage): THREE.Texture {
   return t;
 }
 
+let hillDepth: THREE.MeshDepthMaterial | undefined;
+/**
+ * The depth material of the page's shadow pass. Only the hills cast shadows: the page's own triangles are sent outside the
+ * clip volume (`aCast` is 0 on them), so the one mesh that holds both draws the same shadows the hills drew when they were a mesh of their own.
+ */
+function hillDepthMaterial(): THREE.MeshDepthMaterial {
+  if (hillDepth) return hillDepth;
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aCast;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nif ( aCast < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );');
+  };
+  m.customProgramCacheKey = () => 'paper-page-hill-depth-v1';
+  return (hillDepth = m);
+}
+
 export async function buildPage(inp: PageInput): Promise<TilePage> {
   const t0 = performance.now();
   const h = new Float32Array(N * N);
@@ -112,12 +129,33 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
     const a = r * N + c, b = a + 1, d = a + N, e = d + 1;
     idx[o++] = a; idx[o++] = d; idx[o++] = b; idx[o++] = b; idx[o++] = d; idx[o++] = e;
   }
+  // One geometry draws the page and the hills on it (they share the material): the page's vertices first, the hills' after, the
+  // hills' marked in `aCast` (only they cast shadows: see the depth material below). One draw call for the whole tile's ground.
+  const hill = relief.hasHill ? relief.mesh : undefined;
+  const nPage = N * N, nHill = hill ? hill.positions.length / 3 : 0, total = nPage + nHill;
   const page = new THREE.BufferGeometry();
-  page.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  page.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  page.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  for (const name of ['aKind', 'aLevel', 'aWallV']) page.setAttribute(name, new THREE.BufferAttribute(new Float32Array(N * N), 1));
-  page.setIndex(new THREE.BufferAttribute(idx, 1));
+  const all = (page_: Float32Array, hill_: ArrayLike<number> | undefined, size: number): Float32Array => {
+    if (!hill_) return page_;
+    const out = new Float32Array(total * size); out.set(page_); out.set(hill_ as ArrayLike<number>, nPage * size); return out;
+  };
+  const hillUv = hill ? new Float32Array(nHill * 2) : undefined;
+  if (hill && hillUv) for (let i = 0; i < nHill; i++) { hillUv[i * 2] = hill.positions[i * 3]! / 10; hillUv[i * 2 + 1] = hill.positions[i * 3 + 2]! / 10; }
+  page.setAttribute('position', new THREE.BufferAttribute(all(pos, hill?.positions, 3), 3));
+  page.setAttribute('normal', new THREE.BufferAttribute(all(nor, hill?.normals, 3), 3));
+  page.setAttribute('uv', new THREE.BufferAttribute(all(uv, hillUv, 2), 2));
+  page.setAttribute('aKind', new THREE.BufferAttribute(all(new Float32Array(nPage), hill?.kind, 1), 1));
+  page.setAttribute('aLevel', new THREE.BufferAttribute(all(new Float32Array(nPage), hill?.level, 1), 1));
+  page.setAttribute('aWallV', new THREE.BufferAttribute(all(new Float32Array(nPage), hill?.wallV, 1), 1));
+  if (hill) {
+    const cast = new Float32Array(total); cast.fill(1, nPage);
+    page.setAttribute('aCast', new THREE.BufferAttribute(cast, 1));
+  }
+  if (hill) {
+    const both = new Uint32Array(idx.length + hill.indices.length);
+    both.set(idx);
+    for (let i = 0, o2 = idx.length; i < hill.indices.length; i++) both[o2 + i] = hill.indices[i]! + nPage;
+    page.setIndex(new THREE.BufferAttribute(both, 1));
+  } else page.setIndex(new THREE.BufferAttribute(idx, 1));
 
   const cover = coverTextures(inp.tints, N);
   const tex = [dataTexture(cover.t0), dataTexture(cover.t1)];
@@ -131,23 +169,8 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   const group = new THREE.Group(); group.name = 'page';
   group.userData.cover = cover; // for the capture hook's debugging
   const pageMesh = new THREE.Mesh(page, material); pageMesh.name = 'terrain'; pageMesh.receiveShadow = true;
+  if (hill) { pageMesh.castShadow = true; pageMesh.customDepthMaterial = hillDepthMaterial(); }
   group.add(pageMesh);
-  let reliefGeo: THREE.BufferGeometry | undefined;
-  if (relief.hasHill) {
-    const m = relief.mesh;
-    reliefGeo = new THREE.BufferGeometry();
-    reliefGeo.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
-    reliefGeo.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
-    const ruv = new Float32Array((m.positions.length / 3) * 2);
-    for (let i = 0; i < m.positions.length / 3; i++) { ruv[i * 2] = m.positions[i * 3]! / 10; ruv[i * 2 + 1] = m.positions[i * 3 + 2]! / 10; }
-    reliefGeo.setAttribute('uv', new THREE.BufferAttribute(ruv, 2));
-    reliefGeo.setAttribute('aKind', new THREE.BufferAttribute(m.kind, 1));
-    reliefGeo.setAttribute('aLevel', new THREE.BufferAttribute(m.level, 1));
-    reliefGeo.setAttribute('aWallV', new THREE.BufferAttribute(m.wallV, 1));
-    reliefGeo.setIndex(new THREE.BufferAttribute(m.indices, 1));
-    const rm = new THREE.Mesh(reliefGeo, material); rm.name = 'relief'; rm.castShadow = true; rm.receiveShadow = true;
-    group.add(rm);
-  }
 
   const stats: PageStats = { maskMs: drawn.ms, buildMs: performance.now() - t0, hillLayers: relief.layers, roadTris: (masks.asphalt!.length + masks.dirt!.length) / 6, maskPx: px.roads };
   return {
@@ -162,7 +185,7 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
       return y - hh;
     },
     dispose() {
-      page.dispose(); reliefGeo?.dispose(); material.dispose();
+      page.dispose(); material.dispose();
       for (const t of tex) t.dispose();
       if (m1 !== blank) m1.dispose();
       if (m2 !== blank) m2.dispose();
