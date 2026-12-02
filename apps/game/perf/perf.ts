@@ -11,6 +11,7 @@
 //   bun run perf -- --cpuprofile       print where the main thread spends its time on the valley route (top self-time)
 //   bun run perf -- --shot dist/perf/x14_y17-after.png     a 1920x1080 frame of x14_y17 (restart(); step(3.2)), no route
 //   bun run perf -- --frames dir [--settle 25]   the review frames at 1920x1080: Explore over the core and Walk in Asan, as a player sees them
+//   bun run perf -- --lod1-frames dir [--settle 25]   the same Explore view as a player's first frame draws it (the tile's LOD-1 variants), then the ring of variants, then once the full tiles have arrived
 //
 // Options: --tile-encoding identity (serve the tile files plain, as the bucket did before they were uploaded gzipped), --root <repo> (measure another checkout, e.g. a worktree of main), --world <dir> (tiles and manifest, default
 // KTM_WORLD_DIR, else <repo>/dist, else the one-tile fixture), --world-url <base> (tiles and manifest from a published
@@ -477,6 +478,37 @@ async function frames(url: string, dir: string): Promise<void> {
   } finally { await browser.close(); }
 }
 
+// ---- the first frame, then the full tiles -------------------------------------------------------------------------------
+type StreamHandle = { __ktm: { streamer: { loaded(): Map<string, { lod: number; preview?: boolean }> } } };
+/** Explore over the core as a person opens it (lean: the first frame stands on the tile's LOD-1 variants), at the first frame, when the ring of variants is up, and when every tile is at full detail. */
+async function lod1Frames(url: string, dir: string): Promise<void> {
+  const browser = await launch(flag('headless'));
+  try {
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    await context.addInitScript(RECORDER); // a person's visit: the game streams as it does for one (the capture hook's full ring is off)
+    const page = await context.newPage();
+    const out = resolve(dir);
+    mkdirSync(out, { recursive: true });
+    const tiles = () => page.evaluate(() => { const l = (window as unknown as StreamHandle).__ktm?.streamer.loaded(); return l ? [...l.values()].map((t) => (t.preview ? 'preview' : `lod${t.lod}`)) : []; });
+    await page.goto(`${url}${PAGE}#-6169,-463,300,45,20`, { waitUntil: 'commit' });
+    await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000, polling: 20 });
+    await page.screenshot({ path: join(out, 'first-frame.png') });
+    console.log(`first frame: ${(await tiles()).join(' ')}`);
+    await page.keyboard.press('Escape'); // the controls card
+    // the ring of variants: every tile there is, none yet at full detail, caught as it stands
+    let ring = false;
+    for (let i = 0; i < 400 && !ring; i++) {
+      const t = await tiles();
+      if (t.length >= 3 && t.every((k) => k === 'preview')) { await page.screenshot({ path: join(out, 'lod1-ring.png') }); console.log(`ring: ${t.join(' ')}`); ring = true; } else if (t.includes('lod0')) break;
+      await sleep(0.02);
+    }
+    if (!ring) console.log('ring: no frame with every tile a variant and none full (the full tile was quicker)');
+    await sleep(Number(opt('settle') ?? 25)); // the full tiles, the props and the paper rise have all had time to arrive
+    await page.screenshot({ path: join(out, 'full.png') });
+    console.log(`settled: ${(await tiles()).join(' ')}\nframes: ${out}/{first-frame,lod1-ring,full}.png`);
+  } finally { await browser.close(); }
+}
+
 // ---- main ------------------------------------------------------------------------------------------------------------
 if (!flag('no-build')) build();
 const dist = join(root, 'apps/game/dist');
@@ -486,7 +518,8 @@ console.log(`world: ${world}`);
 const server = serve(dist, world);
 try {
   const shotOut = opt('shot');
-  if (opt('frames')) await frames(server.url, opt('frames')!);
+  if (opt('lod1-frames')) await lod1Frames(server.url, opt('lod1-frames')!);
+  else if (opt('frames')) await frames(server.url, opt('frames')!);
   else if (shotOut) await shot(server.url, shotOut);
   else if (opt('route') !== 'legacy') {
     const results = await valleyRuns(server.url);
