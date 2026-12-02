@@ -1,0 +1,128 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { tileId, tileIndexAt, tileOrigin, type TileId } from '@ktm/geo';
+import type { PhysicsHost } from '../physics/PhysicsHost.ts';
+import type { WalkWorld } from '../physics/walker.ts';
+import type { PropsRenderer } from './PropsRenderer.ts';
+import type { LoadedTile, Lod, TileLoader } from './TileLoader.ts';
+import { TileStreamer } from './TileStreamer.ts';
+
+const C = { i: 14, j: 17 };
+const centre = (): THREE.Vector3 => { const o = tileOrigin(tileId(C.i, C.j)); return new THREE.Vector3(o.x + 400, 0, o.z + 400); };
+
+/** A loader that answers when told to: every load is a call in `log` that settles when its `release` runs. */
+function fakeLoader(variants: (id: TileId) => boolean) {
+  const log: string[] = [];
+  const pending = new Map<string, () => void>();
+  const loader = {
+    hasVariant: variants,
+    load(id: TileId, lod: Lod, preview = false): Promise<LoadedTile> {
+      const name = `${id}:${preview ? 'preview' : lod}`;
+      log.push(name);
+      return new Promise((resolve) => {
+        pending.set(name, () => {
+          const group = new THREE.Group();
+          resolve({ id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, height: new Float32Array(65 * 65), page: { group, dispose() {}, stepOffset: () => 0, relief: undefined, stats: undefined } } as unknown as LoadedTile);
+        });
+      });
+    },
+  };
+  const release = async (name: string) => { for (let i = 0; i < 20 && !pending.has(name); i++) await new Promise((r) => setTimeout(r, 0)); pending.get(name)!(); pending.delete(name); await new Promise((r) => setTimeout(r, 0)); };
+  return { loader: loader as unknown as TileLoader, log, release, pending };
+}
+
+const stubs = { physics: { addTile() {}, removeTile() {} } as unknown as PhysicsHost, walk: { set() {}, remove() {} } as unknown as WalkWorld, props: { addTile() {}, removeTile() {} } as unknown as PropsRenderer };
+const streamerOf = (loader: TileLoader, previews: boolean) => { const s = new TileStreamer(new THREE.Scene(), stubs.physics, stubs.walk, stubs.props, loader); s.previews = previews; return s; };
+const here = tileId(C.i, C.j);
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+describe('previews', () => {
+  it('draws the tile under the view from its variant first and holds every other tile until released', async () => {
+    const f = fakeLoader(() => true);
+    const s = streamerOf(f.loader, true);
+    let release = () => {};
+    s.hold(new Promise<void>((r) => { release = r; }));
+    let first = false;
+    const p = s.update(centre(), 'preview', 0).then(() => { first = true; });
+    await settle();
+    expect(f.log).toEqual([`${here}:preview`]);
+    expect(first).toBe(false);
+    await f.release(`${here}:preview`);
+    await p;
+    expect(first).toBe(true);
+    expect(s.loaded().get(here)).toMatchObject({ lod: 1, preview: true });
+    // nothing else has started: the first frame has the network to itself
+    await settle();
+    expect(f.log).toEqual([`${here}:preview`]);
+    release();
+    await settle(); await settle();
+    // the other tiles' variants come next (four at a time), none at full detail yet
+    expect(f.log.slice(1).every((l) => l.endsWith(':preview'))).toBe(true);
+    expect(f.log).toHaveLength(5);
+  });
+
+  it('then the full tiles, nearest first, each replacing its variant', async () => {
+    const f = fakeLoader(() => true);
+    const s = streamerOf(f.loader, true);
+    await (async () => { const p = s.update(centre(), 'preview', 0); await f.release(`${here}:preview`); await p; })();
+    // let every other variant land
+    for (let k = 0; k < 20; k++) { for (const name of [...f.pending.keys()]) if (name.endsWith(':preview')) await f.release(name); if (s.loaded().size === 9) break; await settle(); }
+    expect(s.loaded().size).toBe(9);
+    expect([...s.loaded().values()].every((t) => t.preview)).toBe(true);
+    // the first full load is the tile under the view
+    const fulls = f.log.filter((l) => !l.endsWith(':preview'));
+    expect(fulls[0]).toBe(`${here}:0`);
+    await f.release(`${here}:0`);
+    expect(s.loaded().get(here)).toMatchObject({ lod: 0 });
+    expect(s.loaded().get(here)!.preview).toBeUndefined();
+    expect(s.loaded().size).toBe(9);
+    // a variant that lands after its full tile is dropped, not drawn over it
+    expect(f.pending.has(`${here}:preview`)).toBe(false);
+  });
+
+  it('keeps a preview while the ring still wants the tile at full detail, and drops it when the tile leaves the ring', async () => {
+    const f = fakeLoader(() => true);
+    const s = streamerOf(f.loader, true);
+    const p = s.update(centre(), 'preview', 0); await f.release(`${here}:preview`); await p;
+    const east = tileOrigin(tileId(C.i + 1, C.j));
+    // the view moves one tile east: the old centre is still in the ring, its preview stays
+    void s.update(new THREE.Vector3(east.x + 400, 0, east.z + 400), false, 0);
+    await settle();
+    expect(s.loaded().get(here)?.preview).toBe(true);
+    // far away: nothing is wanted here any more
+    void s.update(new THREE.Vector3(tileOrigin(tileId(C.i + 8, C.j)).x, 0, east.z), false, 0);
+    await settle();
+    expect(s.loaded().has(here)).toBe(false);
+    void tileIndexAt;
+  });
+
+  it('goes straight to full detail when previews are off or the tile has no variant', async () => {
+    for (const [previews, has] of [[false, true], [true, false]] as const) {
+      const f = fakeLoader(() => has);
+      const s = streamerOf(f.loader, previews);
+      const p = s.update(centre(), 'preview', 0);
+      await settle();
+      expect(f.log).toEqual([`${here}:0`]);
+      await f.release(`${here}:0`); await p;
+      expect(s.loaded().get(here)?.lod).toBe(0);
+      expect(f.log.some((l) => l.endsWith(':preview'))).toBe(false);
+    }
+  });
+
+  it("'nearest' waits for the full tile even when a preview is already standing, and whenFull does the same by id", async () => {
+    const f = fakeLoader(() => true);
+    const s = streamerOf(f.loader, true);
+    let p = s.update(centre(), 'preview', 0); await f.release(`${here}:preview`); await p;
+    let full = false;
+    p = s.update(centre(), 'nearest', 0).then(() => { full = true; });
+    await settle();
+    expect(f.log).toContain(`${here}:0`);
+    expect(full).toBe(false);
+    const w = s.whenFull(here); // the same load, not a second one
+    expect(f.log.filter((l) => l === `${here}:0`)).toHaveLength(1);
+    await f.release(`${here}:0`); await p; await w;
+    expect(full).toBe(true);
+    expect(s.loaded().get(here)?.lod).toBe(0);
+    await s.whenFull(here); // already in
+  });
+});

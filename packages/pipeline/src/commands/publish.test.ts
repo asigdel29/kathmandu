@@ -30,7 +30,7 @@ it('writes a schema-valid manifest from built tiles and modelled heroes', async 
   mkdirSync(`${f.worldDir}/heroes/unmodelled`, { recursive: true });
   writeFileSync(`${f.worldDir}/heroes/unmodelled/hero.json`, JSON.stringify({ slug: 'unmodelled', name: 'U', tier: 'C', lat: 27.7, lon: 85.3, footprint: [[85.3, 27.7], [85.31, 27.7], [85.31, 27.71]] }));
   const m = Manifest.parse(buildManifest({ tilesDir: f.outRoot, worldDir: f.worldDir, baseUrl: BASE }));
-  expect(m.tiles).toEqual({ x14_y17: { hash: f.meta.inputsHash, kind: 'terrain', zone: f.meta.zone, buildings: 1 } });
+  expect(m.tiles).toEqual({ x14_y17: { hash: f.meta.inputsHash, kind: 'terrain', zone: f.meta.zone, buildings: 1, lod1: expect.stringMatching(/^[0-9a-f]{64}$/) } });
   expect(Object.keys(m.heroes)).toEqual(['test-stupa']);
   expect(m.heroes['test-stupa']).toEqual({ tile: 'x14_y17', url: `${BASE}heroes/test-stupa/${SHA}/model.glb`, sha256: SHA, lat: 27.7043, lon: 85.307, rotationDeg: 0, scale: 1, legacy: true });
 });
@@ -84,9 +84,11 @@ it('requires a base url ending in a slash', () => {
 
 it('plans hash-addressed immutable uploads with wrangler --remote', async () => {
   const f = await builtFixture();
-  const items = tileUploads('x14_y17', f.outRoot);
+  const all = tileUploads('x14_y17', f.outRoot);
+  // the full files, then the LOD-1 variant under a hash of its own (contracts.md section 10)
+  const items = all.filter((i) => i.key.startsWith(`tiles/x14_y17/${f.meta.inputsHash}/`));
   expect(items.map((i) => i.key.split('/').at(-1))).toEqual(['buildings.glb', 'height.f32', 'labels.json', 'meta.json', 'nav.json', 'props.json', 'roads.glb', 'terrain.glb']);
-  for (const i of items) expect(i.key.startsWith(`tiles/x14_y17/${f.meta.inputsHash}/`)).toBe(true);
+  expect(all).toHaveLength(items.length + 1);
   const glb = items.find((i) => i.key.endsWith('.glb'))!;
   expect(putCommand(glb)).toEqual(['wrangler', 'r2', 'object', 'put', `kathmandu-world/${glb.key}`, '--remote', '--file', glb.file, '--content-type', 'model/gltf-binary', '--cache-control', 'public, max-age=31536000, immutable', '--content-encoding', 'gzip']);
   // every tile object goes up gzipped, with the header that tells the browser so

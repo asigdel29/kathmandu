@@ -13,6 +13,8 @@ export interface BuildingInput {
   /** Style index for pitched roof slopes; defaults to TILE_ROOF_STYLE. */
   roofStyle?: number;
   grade?: number;
+  /** Style index of a flat roof's lid when it differs from the walls' (the LOD-1 variant prints a gabled building's roof as tile). */
+  flatRoofStyle?: number;
 }
 
 /** Ridge rise = ROOF_PITCH * OBB short side. */
@@ -148,6 +150,6 @@ export function extrudeBuilding(b: BuildingInput, walls: MeshBuilder, roofs: Mes
   const tris = earcut(flat, holes.length ? holes : undefined, 2);
   for (let t = 0; t < tris.length; t += 3) {
     const P = (k: number): V3 => [flat[tris[t + k]! * 2]!, top, flat[tris[t + k]! * 2 + 1]!];
-    roofs.pushTriUp(P(0), P(1), P(2), b.style, grade);
+    roofs.pushTriUp(P(0), P(1), P(2), b.flatRoofStyle ?? b.style, grade);
   }
 }
