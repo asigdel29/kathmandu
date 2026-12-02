@@ -39,6 +39,17 @@ function polylineDistance(line: readonly Pt[], x: number, z: number): number {
   return best;
 }
 
+export type RiverBand = 'wash' | 'stoneDark' | 'stone' | 'stoneLit';
+
+/** Which print lies at distance `d` from the river line of half width `hw`: the wash in the middle, then three stepped ghat stones going out (darkest first), then paving (null). */
+export function riverBandAt(d: number, hw: number): RiverBand | null {
+  if (d < hw) return 'wash';
+  if (d < hw * 1.12) return 'stoneDark';
+  if (d < hw * 1.28) return 'stone';
+  if (d < hw * 1.5) return 'stoneLit';
+  return null;
+}
+
 export function printedPage(ring: readonly Pt[], o: SiteOptions): Landmark {
   const r = cleanRing(ring, 0.5), b = ringBounds(r), W = b.x1 - b.x0, D = b.z1 - b.z0;
   const ppm = Math.min(14, 2048 / Math.max(W, D)), cw = Math.ceil(W * ppm), ch = Math.ceil(D * ppm);
@@ -56,15 +67,11 @@ export function printedPage(ring: readonly Pt[], o: SiteOptions): Landmark {
   // the river line: stepped stone ghats on both banks, a grey-green wash between
   const line = o.river;
   if (line && line.length > 1) {
-    const hw = o.riverHalfWidth ?? 9, bands: [number, string][] = [[hw * 1.5, INK.stoneLit], [hw * 1.28, INK.stone], [hw * 1.12, INK.stoneDark], [hw, '#7E8468']];
+    const hw = o.riverHalfWidth ?? 9, inks: Record<RiverBand, string> = { wash: '#7E8468', stoneDark: INK.stoneDark, stone: INK.stone, stoneLit: INK.stoneLit };
     const step = 1.5, dist = (x: number, z: number) => polylineDistance(line, x, z);
     for (let y = 0; y < ch; y += step) for (let x = 0; x < cw; x += step) {
-      const wx = b.x0 + (x + step / 2) / ppm, wz = b.z0 + (y + step / 2) / ppm, d = dist(wx, wz);
-      const band = bands.find(([lim]) => d < lim);
-      if (band && d < bands[0]![0]) {
-        const k = band[0] === hw ? 0 : 1;
-        g.fillStyle = k ? band[1] : mixWash(band[1], rnd() * 0.12); g.fillRect(x, y, step + 1, step + 1);
-      }
+      const wx = b.x0 + (x + step / 2) / ppm, wz = b.z0 + (y + step / 2) / ppm, band = riverBandAt(dist(wx, wz), hw);
+      if (band) { g.fillStyle = band === 'wash' ? mixWash(inks.wash, rnd() * 0.12) : inks[band]; g.fillRect(x, y, step + 1, step + 1); }
     }
     // ripple marks along the water
     g.strokeStyle = 'rgba(236,226,204,0.55)'; g.lineWidth = Math.max(1, 0.12 * ppm); g.lineCap = 'round';

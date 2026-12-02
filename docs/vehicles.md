@@ -37,7 +37,8 @@ Seven at a time is what a software renderer holds.
 | `vehicles/vehicleLayout.ts` | `vehicleLayout(type, tuning)`: every part in metres (prisms, floor and dash cards, the motorbike profile, lamps, wheels), and the seat points. Pure. |
 | `vehicles/paperVehicle.ts` | Builds the printed template per (type, variant) once, clones it per vehicle, and drives the rig. |
 | `vehicles/seats.ts` | `seatOffset(type)`: the point on the floor under the seated driver's hips, in the vehicle's ground frame. |
-| `vehicles/Vehicle.ts` | The drivable vehicle: physics, colliders, controls and steering as before; the paper rig is synced to the physics wheels. |
+| `vehicles/Vehicle.ts` | The drivable vehicle: controls and steering as before; its rigid body (`vehicles/VehicleBody.ts`) is made when the physics engine is up (`attach`), until then it is a visual only; the paper rig is synced to the physics wheels. |
+| `physics/PhysicsHost.ts` | Rapier in its own chunk, loaded on the first call of `preload()` (the Drive picker opens, or the hero comes within 10 m of a vehicle) or of `startDriving`. Holds the world for the vehicles and the kinematic boxes of traffic and parked vehicles (`KinematicBoxes`); the hero on foot never needs it. |
 | `traffic/Traffic.ts` | The simulation (`TrafficSim`, unchanged) and its view: one rig per car, drivers seated, kinematic colliders. |
 
 ## Frame and sizes
