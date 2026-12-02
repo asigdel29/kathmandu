@@ -12,6 +12,7 @@ import { tileWork } from '../../world/tileWork.ts';
 import { facadeRoofMaterial, facadeWallMaterial, plainBuildingMaterial, risingDepthMaterial } from './material.ts';
 import { FACADE_STYLES, ROOF_KINDS } from './prints.ts';
 import { RiseClock } from './rise.ts';
+import { stylesOf } from '../../world/lod1.ts';
 
 export { armFold, armRise, armStanding, bakeTile, chooseVariants, type BuiltTile } from './bake.ts';
 export { groupBuildings, type BuildingGroup } from './groups.ts';
@@ -64,12 +65,26 @@ export class BuildingPaper {
 
   /**
    * Dress a loaded tile's building meshes. Full detail (lod 0): printed, rising, casting shadows; the prints the tile
-   * needs are painted first (yielding between prints). The far ring gets plain card. The arithmetic (the buildings, their
-   * variants, the walls to walk into) is done in a worker where there is one; `light` runs each step that touches the
-   * scene (the loader starts it on a frame of its own).
+   * needs are painted first (yielding between prints). The far ring gets plain card. A preview (`'preview'`, the LOD-1
+   * variant standing in for a full tile that has not arrived) gets plain card walls and printed roofs, standing. The
+   * arithmetic (the buildings, their variants, the walls to walk into) is done in a worker where there is one; `light`
+   * runs each step that touches the scene (the loader starts it on a frame of its own).
    */
-  async dress(meshes: THREE.Mesh[], originX: number, originZ: number, lod: 0 | 1, opts: DressOpts = {}): Promise<BuiltTile | undefined> {
+  async dress(meshes: THREE.Mesh[], originX: number, originZ: number, lod: 0 | 1 | 'preview', opts: DressOpts = {}): Promise<BuiltTile | undefined> {
     const light = opts.light ?? (<T>(fn: () => T) => Promise.resolve(fn()));
+    if (lod === 'preview') {
+      const roofs = meshes.filter((m) => m.userData.layer === 'roofs');
+      const kinds = new Set<number>();
+      for (const m of roofs) for (const s of stylesOf(m)) { const name = FACADE_STYLES[s] ?? 'rcc_unfinished'; kinds.add(roofKindFor(name, name === 'tile_roof')); }
+      await this.atlas.ensure([], kinds);
+      return light(() => {
+        for (const m of meshes) {
+          m.castShadow = true; m.receiveShadow = true;
+          if (m.userData.layer === 'roofs') { m.material = this.roof; m.customDepthMaterial = this.depthRoof; } else m.material = this.plain;
+        }
+        return undefined;
+      });
+    }
     if (lod !== 0) {
       return light(() => { for (const m of meshes) { m.material = this.plain; m.castShadow = true; m.receiveShadow = true; } return undefined; });
     }

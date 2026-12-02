@@ -13,10 +13,14 @@ import { boundTile, tileSphere } from './tileBounds.ts';
 import { propsPlanner } from './propsPlanner.ts';
 import type { DressOut } from '../paper/buildings/index.ts';
 import type { PropPlan } from '../paper/props/plan.ts';
+import { deriveLod1Attributes } from './lod1.ts';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
 export interface LoadedTile {
-  id: TileId; lod: Lod; group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[];
+  id: TileId; lod: Lod;
+  /** Drawn from the tile's LOD-1 variant while the full tile is on its way: standing blocks with printed roofs, no props, nav or physics (`lod` is 1). */
+  preview?: boolean;
+  group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[];
   /** The props dressed and given their variants, worked out in a worker as the tile loaded (absent where there is none: the renderer does it then). */
   propPlan?: PropPlan;
   /** Printed words (shop boards, bus stops, place tags and road names): optional files of a full-detail tile. */
@@ -85,11 +89,17 @@ function streetsOf(nav: Nav | undefined, o: { x: number; z: number }): number[] 
 export class TileLoader {
   private gltf = tileGltfLoader();
   private heights = new Map<TileId, Promise<Float32Array | undefined>>();
+  /** The heights that have arrived (a preview takes the neighbours' that are here and fetches none: its first frame carries only its own). */
+  private heightsIn = new Map<TileId, Float32Array>();
   /** Page stats of the tiles built so far (the capture hook reads them). */
   readonly pageStats = new Map<TileId, PageStats>();
   constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials) {}
 
   private url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.hash}/${file}`; }
+  /** A file of the tile's LOD-1 variant, under the variant's own hash (docs/contracts.md section 10). */
+  private lod1Url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.lod1}/lod1/${file}`; }
+  /** True when the tile has a published LOD-1 variant to draw before (or instead of) its full files. */
+  hasVariant(id: TileId): boolean { return Boolean(this.manifest.tiles[id]?.lod1); }
   private async json<T>(id: TileId, file: string, read: (v: unknown) => T): Promise<T> { const r = await fetch(this.url(id, file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); return read(await r.json()); }
   /** An optional artifact: undefined when the tile was published without it (404) or the file does not parse; the game goes on. */
   private async optional<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T | undefined> {
@@ -99,8 +109,8 @@ export class TileLoader {
       return schema.parse(await r.json());
     } catch (e) { console.warn(`tile ${id} ${file}:`, e); return undefined; }
   }
-  private async glb(id: TileId, file: string): Promise<THREE.Group | undefined> {
-    const r = await fetch(this.url(id, file)); if (r.status === 404) return undefined; if (!r.ok) throw new Error(`${file}: ${r.status}`);
+  private async glb(id: TileId, file: string, variant = false): Promise<THREE.Group | undefined> {
+    const r = await fetch(variant ? this.lod1Url(id, file) : this.url(id, file)); if (r.status === 404) return undefined; if (!r.ok) throw new Error(`${file}: ${r.status}`);
     const buf = await r.arrayBuffer();
     return (await timed(`parse ${file}`, () => this.gltf.parseAsync(buf, ''))).scene;
   }
@@ -108,35 +118,48 @@ export class TileLoader {
   private heightOf(id: TileId): Promise<Float32Array | undefined> {
     let p = this.heights.get(id);
     if (!p) {
-      p = this.manifest.tiles[id] ? fetch(this.url(id, 'height.f32')).then(async (r) => (r.ok ? new Float32Array(await r.arrayBuffer()) : undefined)).catch(() => undefined) : Promise.resolve(undefined);
+      p = this.manifest.tiles[id] ? fetch(this.url(id, 'height.f32')).then(async (r) => { if (!r.ok) return undefined; const h = new Float32Array(await r.arrayBuffer()); this.heightsIn.set(id, h); return h; }).catch(() => undefined) : Promise.resolve(undefined);
       this.heights.set(id, p);
     }
     return p;
   }
 
-  async load(id: TileId, lod: Lod): Promise<LoadedTile | undefined> {
+  /**
+   * Load a tile at a level of detail. `preview` draws the full-detail ring's tile from its LOD-1 variant instead (a first
+   * frame that has not waited for the full files); the far ring (lod 1) uses the variant too whenever the tile has one.
+   */
+  async load(id: TileId, lod: Lod, preview = false): Promise<LoadedTile | undefined> {
     if (!this.manifest.tiles[id]) return undefined;
+    const variant = (preview || lod === 1) && this.hasVariant(id);
+    preview = preview && variant;
+    const full = lod === 0 && !preview;
     const o = tileOrigin(id);
     const group = new THREE.Group(); group.name = id; group.position.set(o.x, 0, o.z);
     const here = parseTileId(id);
     const around: [number, number][] = [];
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if ((dr || dc) && inGrid(here.i + dc, here.j + dr)) around.push([dc, dr]);
+    // The building and road models are asked for with the first files, not after them: a first frame has no round trip to spare.
+    const models = lod <= 1 ? Promise.all([this.glb(id, 'buildings.glb', variant), this.glb(id, 'roads.glb')]) : undefined;
+    models?.catch(() => undefined); // its failure surfaces where it is awaited below
     const [meta, height, terrain, water, ...rest] = await Promise.all([
       this.json(id, 'meta.json', trustedMeta), this.heightOf(id), this.glb(id, 'terrain.glb'), this.glb(id, 'water.glb'),
-      ...around.map(([dc, dr]) => this.heightOf(tileId(here.i + dc, here.j + dr))),
+      ...around.map(([dc, dr]) => { const n = tileId(here.i + dc, here.j + dr); return preview ? Promise.resolve(this.heightsIn.get(n)) : this.heightOf(n); }),
     ]);
     if (!height) throw new Error('height.f32: missing');
     const near = new Map<string, Float32Array | undefined>(around.map(([dc, dr], k) => [`${dc},${dr}`, rest[k]]));
-    const tile: LoadedTile = { id, lod, group, meta, height, page: undefined as unknown as TilePage, waterTris: waterTriangles(water, o.x, o.z) };
+    const tile: LoadedTile = { id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, meta, height, page: undefined as unknown as TilePage, waterTris: waterTriangles(water, o.x, o.z) };
     // every mesh of the tile is culled by this sphere: none scans its vertices for its own when it is first in view
     const sphere = tileSphere(height);
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
     // A full-detail tile's data files arrive alongside its models: the walls the dressing works out stand clear of its nav graph's streets.
-    const files = lod === 0 ? Promise.all([this.json(id, 'props.json', trustedProps), this.json(id, 'nav.json', trustedNav)]) : undefined;
+    const files = full ? Promise.all([this.json(id, 'props.json', trustedProps), this.json(id, 'nav.json', trustedNav)]) : undefined;
     files?.catch(() => undefined);
     const dressed: DressOut = {};
     if (lod <= 1) {
-      [buildings, roads] = await Promise.all([this.glb(id, 'buildings.glb'), this.glb(id, 'roads.glb')]);
+      [buildings, roads] = await models!;
+      // A variant the manifest lists but the bucket does not have (an upload still in flight): the far ring takes the full file, a preview waits for its tile.
+      const fromVariant = variant && buildings !== undefined;
+      if (variant && !buildings && !preview) buildings = await this.glb(id, 'buildings.glb');
       tile.buildings = [];
       buildings?.updateMatrixWorld(true);
       if (buildings) boundTile(buildings, sphere);
@@ -145,15 +168,16 @@ export class TileLoader {
         m.userData.layer = (m.material as THREE.Material).name; // the page reads the roofs for the footprints
         tile.buildings!.push(m);
       });
+      if (fromVariant) deriveLod1Attributes(tile.buildings);
       if (files) [tile.props, tile.nav] = await files;
-      // Full-detail tiles get printed, rising buildings; the far ring plain card (no print, no rise). The arithmetic is done in a worker; each
-      // step that touches the scene starts on a frame of its own.
-      tile.built = await this.surfaces.buildings.dress(tile.buildings, o.x, o.z, lod === 0 ? 0 : 1, {
-        walls: lod === 0 && tile.buildings.length ? { streets: streetsOf(tile.nav, o) } : undefined, out: dressed,
+      // Full-detail tiles get printed, rising buildings; a preview plain walls under printed roofs; the far ring plain card (no print, no rise).
+      // The arithmetic is done in a worker; each step that touches the scene starts on a frame of its own.
+      tile.built = await this.surfaces.buildings.dress(tile.buildings, o.x, o.z, full ? 0 : preview ? 'preview' : 1, {
+        walls: full && tile.buildings.length ? { streets: streetsOf(tile.nav, o) } : undefined, out: dressed,
         light: (fn) => stage(() => timed('dress', async () => fn())),
       });
     }
-    if (lod === 0) {
+    if (full) {
       tile.propPlan = await propsPlanner.plan(tile.props!.props);
       [tile.places, tile.transit, tile.shops, tile.stops, tile.labels] = await Promise.all([
         this.optional(id, 'places.json', Places), this.optional(id, 'transit.json', Transit),
@@ -162,7 +186,7 @@ export class TileLoader {
     }
     // The page prints the ground, roads, river and markings from the model files' geometry; those files are not drawn as meshes.
     tile.page = await stage(() => timed('page', async () => buildPage({
-      id, lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
+      id, lod: preview ? 1 : lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
       flat: (x, z) => inAerodrome(o.x + x, o.z + z), pause: nextFrame,
     })));

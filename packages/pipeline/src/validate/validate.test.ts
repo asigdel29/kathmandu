@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { HEIGHTMAP_N } from '@ktm/geo';
 import { expect, it } from 'vitest';
 import { fixtureInputs } from '../../test/fixture-tile.ts';
@@ -117,4 +117,18 @@ it('rejects a tile whose building count is over the budget and accepts one at th
   const res = await validateTile(dir);
   expect(res.ok).toBe(false);
   expect(res.errors).toEqual([`buildings: ${MAX_BUILDINGS_PER_TILE + 1} footprints > ${MAX_BUILDINGS_PER_TILE}`]);
+});
+
+it('checks the LOD-1 variant: warns when there is none, rejects one made from other inputs, accepts the one the build wrote', async () => {
+  const dir = await builtFixture();
+  expect((await validateTile(dir)).warnings.some((w) => w.includes('LOD-1'))).toBe(false);
+  const j = JSON.parse(readFileSync(`${dir}/lod1/lod1.json`, 'utf8'));
+  writeFileSync(`${dir}/lod1/lod1.json`, JSON.stringify({ ...j, inputsHash: 'c'.repeat(64) }));
+  const stale = await validateTile(dir);
+  expect(stale.ok).toBe(false);
+  expect(stale.errors[0]).toContain('lod1: not made from this build');
+  rmSync(`${dir}/lod1`, { recursive: true });
+  const none = await validateTile(dir);
+  expect(none.ok).toBe(true);
+  expect(none.warnings.some((w) => w.includes('bun run pipeline lod1 x14_y17'))).toBe(true);
 });

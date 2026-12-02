@@ -9,3 +9,8 @@ export const TILE_SIZE_M = 800;
 export const HEIGHTMAP_N = 65;
 /** Bump when any artifact format or generator changes; part of inputsHash. */
 export const PIPELINE_VERSION = 8;
+/**
+ * Version of the LOD-1 tile variant (a light `buildings.glb` of block masses, docs/contracts.md section 10). It is part of
+ * the variant's own hash and nothing else's: a change to the variant moves only its paths, never a full tile's.
+ */
+export const LOD1_VERSION = 1;
