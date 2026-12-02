@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { heightAt, inGrid, parseTileId, tileId, tileIndexAt, tileOrigin, TILE_SIZE_M, type TileId } from '@ktm/geo';
 import { armFold, armRise, type BuildingPaper } from '../paper/index.ts';
 import { tileGesture } from '../paper/buildings/gesture.ts';
-import type { Physics } from '../physics/Physics.ts';
+import type { PhysicsHost } from '../physics/PhysicsHost.ts';
+import type { WalkWorld } from '../physics/walker.ts';
 import type { PropsRenderer } from './PropsRenderer.ts';
 import { desiredTiles } from './rings.ts';
 import type { Lod, LoadedTile, TileLoader } from './TileLoader.ts';
@@ -59,7 +60,7 @@ export class TileStreamer {
   /** Called as a tile of buildings starts to rise or fold (the sound engine's flaps); a gesture is one tile, not one building. */
   onGesture?: (g: { key: string; up: boolean; x: number; z: number; size: number; delay: number }) => void;
 
-  constructor(private scene: THREE.Scene, private physics: Physics, private props: PropsRenderer, private loader: TileLoader, private buildings?: BuildingPaper) {}
+  constructor(private scene: THREE.Scene, private physics: Pick<PhysicsHost, 'addTile' | 'removeTile'>, private walk: WalkWorld, private props: PropsRenderer, private loader: TileLoader, private buildings?: BuildingPaper) {}
 
   /**
    * Reconcile loaded tiles with desiredTiles(tileIndexAt(pos), level). awaitCenter=true resolves when the lod-0 ring is
@@ -187,6 +188,7 @@ export class TileStreamer {
     if (tile.lod === 0) {
       const t0 = performance.now();
       this.physics.addTile(tile); const t1 = performance.now();
+      if (tile.walls) this.walk.set(tile.id, tile.walls);
       this.props.addTile(tile); const t2 = performance.now();
       this.armTile(tile);
       performance.measure('ktm:tile:physics.addTile', { start: t0, end: t1 });
@@ -198,7 +200,7 @@ export class TileStreamer {
   private unload(id: TileId, fold: boolean): void {
     const tile = this.tiles.get(id);
     if (!tile) return;
-    if (tile.lod === 0) { this.physics.removeTile(id); this.props.removeTile(id); }
+    if (tile.lod === 0) { this.physics.removeTile(id); this.walk.remove(id); this.props.removeTile(id); }
     this.tiles.delete(id);
     { const t = parseTileId(id); this.byIndex.delete(indexKey(t.i, t.j)); }
     // buildings fold flat the way they rose (farthest first); the tile leaves once the last one has landed
@@ -251,6 +253,16 @@ export class TileStreamer {
     return heightAt(tile.height, worldX - tile.group.position.x, worldZ - tile.group.position.z);
   }
 
+  /**
+   * The detail a tile is held at under (x, z): 0 full, 1 buildings, 2 terrain; undefined where none is loaded or outside the
+   * grid. A preview counts as the full detail it stands in for: the ring still wants that tile at full detail.
+   */
+  lodAt(worldX: number, worldZ: number): Lod | undefined {
+    const c = tileIndexAt(worldX, worldZ);
+    const tile = inGrid(c.i, c.j) ? this.byIndex.get(indexKey(c.i, c.j)) : undefined;
+    return tile?.preview ? 0 : tile?.lod;
+  }
+
   /** How many loaded tiles touch the circle (x, z, r): a change key for things laid over a place that must be laid again when its ground arrives. */
   countNear(x: number, z: number, r: number): number {
     let n = 0;
@@ -263,6 +275,17 @@ export class TileStreamer {
   }
 
   loaded(): ReadonlyMap<TileId, LoadedTile> { return this.tiles; }
+
+  /** The id and height grid of every loaded tile that touches the circle (x, z, r): what the airfield's worker lays its sheets on. */
+  heightsNear(x: number, z: number, r: number): { id: TileId; height: Float32Array }[] {
+    const out: { id: TileId; height: Float32Array }[] = [];
+    for (const t of this.tiles.values()) {
+      const o = t.group.position;
+      const dx = Math.max(o.x - x, 0, x - (o.x + TILE_SIZE_M)), dz = Math.max(o.z - z, 0, z - (o.z + TILE_SIZE_M));
+      if (dx * dx + dz * dz <= r * r) out.push({ id: t.id, height: t.height });
+    }
+    return out;
+  }
 
   /**
    * Settles when every tile within `r` metres of (x, z) that the ring wants at full detail is in: how far a walker may go

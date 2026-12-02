@@ -6,6 +6,9 @@
  */
 import * as THREE from 'three';
 import { nextFrame } from '../../frame.ts';
+import type { PrintJob } from '../prints/jobs.ts';
+import { releasePrints } from '../prints/replay.ts';
+import { prints } from '../prints/service.ts';
 import { CELL_PX, FACADE_STYLES, paintFacade, paintRoof, ROOF_KINDS, VARIANTS, type FacadeStyle, type RoofKind } from './prints.ts';
 
 export interface PrintStat { kind: 'facade' | 'roof'; key: string; variant: number; ms: number }
@@ -117,10 +120,19 @@ export class PrintAtlas {
     if (!background) this.urgent++;
     try {
       const jobs: Promise<void>[] = [];
-      for (const s of new Set(styles)) jobs.push(this.once(`f${s}`, async () => { for (const _ of this.paintFacades(s)) await step(); }));
-      for (const k of new Set(roofKinds)) jobs.push(this.once(`r${k}`, async () => { for (const _ of this.paintRoofs(k)) await step(); }));
+      for (const s of new Set(styles)) jobs.push(this.once(`f${s}`, () => this.printed({ kind: 'facades', style: s }, () => this.haveFacade.has(s), () => this.paintFacades(s), step)));
+      for (const k of new Set(roofKinds)) jobs.push(this.once(`r${k}`, () => this.printed({ kind: 'roofs', roof: k }, () => this.haveRoof.has(k), () => this.paintRoofs(k), step)));
       await Promise.all(jobs);
     } finally { if (!background) this.urgent--; }
+  }
+
+  /** One print set: drawn in the print worker and stored here in one go, or (no worker) drawn one print per `step`. */
+  private async printed(job: PrintJob, have: () => boolean, paint: () => Generator<PrintStat>, step: () => Promise<void>): Promise<void> {
+    if (have()) return;
+    const records = await prints.prepare(job);
+    if (have()) { if (records) releasePrints(records); return; }
+    if (records) { prints.replay(records, () => { for (const _ of paint()); }); return; }
+    for (const _ of paint()) await step();
   }
 
   /** One painting job per print set, shared by every tile that asks for it while it runs. */

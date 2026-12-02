@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { tileId, tileIndexAt, tileOrigin, type TileId } from '@ktm/geo';
-import type { Physics } from '../physics/Physics.ts';
+import type { PhysicsHost } from '../physics/PhysicsHost.ts';
+import type { WalkWorld } from '../physics/walker.ts';
 import type { PropsRenderer } from './PropsRenderer.ts';
 import type { LoadedTile, Lod, TileLoader } from './TileLoader.ts';
 import { TileStreamer } from './TileStreamer.ts';
@@ -30,8 +31,8 @@ function fakeLoader(variants: (id: TileId) => boolean) {
   return { loader: loader as unknown as TileLoader, log, release, pending };
 }
 
-const stubs = { physics: { addTile() {}, removeTile() {} } as unknown as Physics, props: { addTile() {}, removeTile() {} } as unknown as PropsRenderer };
-const streamerOf = (loader: TileLoader, previews: boolean) => { const s = new TileStreamer(new THREE.Scene(), stubs.physics, stubs.props, loader); s.previews = previews; return s; };
+const stubs = { physics: { addTile() {}, removeTile() {} } as unknown as PhysicsHost, walk: { set() {}, remove() {} } as unknown as WalkWorld, props: { addTile() {}, removeTile() {} } as unknown as PropsRenderer };
+const streamerOf = (loader: TileLoader, previews: boolean) => { const s = new TileStreamer(new THREE.Scene(), stubs.physics, stubs.walk, stubs.props, loader); s.previews = previews; return s; };
 const here = tileId(C.i, C.j);
 const settle = () => new Promise((r) => setTimeout(r, 0));
 

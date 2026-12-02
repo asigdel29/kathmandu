@@ -23,7 +23,8 @@ import { DriveUi } from './activities/Drive.ts';
 import { rushHour } from './activities/rush.ts';
 import { nearestRoadSpot } from './activities/roadSpot.ts';
 import { ACTIVITIES } from './activities/types.ts';
-import { Physics } from './physics/Physics.ts';
+import { PhysicsHost } from './physics/PhysicsHost.ts';
+import { KinematicWalker, WalkWorld } from './physics/walker.ts';
 import { Character, seatKind, seatOffset } from './player/Character.ts';
 import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
@@ -35,7 +36,11 @@ import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, ya
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
-import { prewarmVehicles } from './vehicles/paperVehicle.ts';
+import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
+import { prepareVehicleType, prewarmVehicles } from './vehicles/paperVehicle.ts';
+import { preparePuppet } from './paper/puppet.ts';
+import { FIGURE_KINDS } from './people/PedFigures.ts';
+import { prints } from './paper/prints/service.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
@@ -106,6 +111,10 @@ const MAX_STEPS = 15;
 const AUTODRIVE_MAX_FRAME_S = 1.5;
 const WARM_FRAME_MS = 1000;
 const ENTER_RADIUS_M = 3;
+/** Walking this near a vehicle starts loading the physics it needs, so that getting in costs no wait. */
+const PRELOAD_RADIUS_M = 10;
+/** A parked vehicle this close to the player (or the vehicle he drives) gets a physics body once the world is up. */
+const PARKED_BODY_RADIUS_M = 60;
 const AUTODRIVE_S = 5;
 const CAPSULE_LIFT_M = 1.2;
 const LOST_BELOW_Y = -500;
@@ -159,6 +168,10 @@ async function main(): Promise<void> {
   const camera = new THREE.PerspectiveCamera(EXPLORE_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
   const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
+  // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
+  // way of the start); a test or a capture prints on this thread, as it always did.
+  const printsInWorker = !navigator.webdriver && !document.body.classList.contains('capture');
+  prints.enabled = false;
   const renderer = look.renderer;
   document.body.appendChild(renderer.domElement);
   const gate = new DrawGate();
@@ -168,7 +181,9 @@ async function main(): Promise<void> {
   addEventListener('pointermove', (e: Event) => { if ((e as PointerEvent).buttons !== 0) gate.poke(performance.now(), REDRAW_MS); }, { passive: true });
   document.addEventListener('visibilitychange', () => gate.poke(performance.now(), REDRAW_MS));
 
-  const physics = await Physics.create();
+  // Rigid-body physics (Rapier) is for vehicles and loads on call; the hero on foot needs none of it (physics/walker.ts).
+  const physics = new PhysicsHost();
+  const walk = new WalkWorld();
   performance.mark('ktm:physics');
   const clock = createClock({ timeGiven: config.timeGiven, timeOfDay: config.timeOfDay, resumeTime: resume.timeOfDay, date: config.date, frozen: config.freeze, nowMs: startNow });
   // Weather: the live feed (polled from the game loop, offline falls back to a default sky) or a chosen preset.
@@ -204,8 +219,8 @@ async function main(): Promise<void> {
     remove: (id) => { strings.removeTile(id); signage.removeTile(id); roadNames.removeTile(id); },
   };
   const streetLights = new StreetLights(scene, () => props.lamps());
-  const streamer = new TileStreamer(scene, physics, props, loader, look.buildings);
-  const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics });
+  const streamer = new TileStreamer(scene, physics, walk, props, loader, look.buildings);
+  const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
   // Live aircraft over the valley, the Tribhuvan airfield they use, and the layers switch that turns them on and off.
@@ -213,7 +228,8 @@ async function main(): Promise<void> {
   // The airfield is laid again when ground arrives under it, not whenever any tile anywhere does.
   const airfieldAt = airfieldCentre();
   const air = new AirTraffic(
-    { scene, camera, paper: look.paper, materials: look.materials, heightAt: (x, z) => streamer.heightAt(x, z), loadedTiles: () => streamer.countNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800) },
+    { scene, camera, paper: look.paper, materials: look.materials, heightAt: (x, z) => streamer.heightAt(x, z), loadedTiles: () => streamer.countNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800),
+      terrain: () => streamer.heightsNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800) },
     { enabled: layers.air, fixtureUrl: config.flights ? `${import.meta.env.BASE_URL}${config.flights.replace(/^\//, '')}` : undefined },
   );
   new Layers(document.body, layers, (s) => air.setEnabled(s.air), storage);
@@ -237,7 +253,10 @@ async function main(): Promise<void> {
   // A hero target overrides tile centre and spawn: start just south of its anchor, facing it. The Explore view's centre is where the hero stands.
   const spawn = exploreStart ? { x: exploreStart.x, z: exploreStart.z } : target ? heroSpawn(target) : config.spawn ?? (placeAt ? walkSpawn(placeAt) : undefined) ?? resume.position;
   const start = new THREE.Vector3(spawn?.x ?? centre.x, 200, spawn?.z ?? centre.z);
-  const player = new Character(scene, physics, start, look.paper);
+  await preparePuppet('hero', look.paper); // the hero's cards are printed in the print worker before he is made
+  // The ground under the hero's feet: the terrain and a paper hero's terraces and stairs; nowhere (undefined) until the tile under him is in.
+  const walkGround = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : Math.max(h - BASE_ELEVATION_M, heroes.surfaceAt(x, z) ?? -Infinity); };
+  const player = new Character(scene, new KinematicWalker(walk, walkGround), start, look.paper);
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
   const exploreInput = new ExploreInput(renderer.domElement);
@@ -504,32 +523,60 @@ async function main(): Promise<void> {
 
   // Parked vehicles at the taxi_spawn props of the loaded lod-0 tiles, else one of each type near the spawn.
   const vehicles: Vehicle[] = [];
-  const spawnParked = () => {
+  const spawnParked = async () => {
     const spawnTiles = [...streamer.loaded().values()].flatMap((t) => (t.lod === 0 && t.props ? [{ origin: tileOrigin(t.id), props: t.props.props }] : []));
     const spawns = propSpawns(spawnTiles, start);
-    for (const s of spawns.length > 0 ? spawns : fallbackSpawns(start, lookAt)) {
-      vehicles.push(new Vehicle(scene, physics, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
+    const spawnList = spawns.length > 0 ? spawns : fallbackSpawns(start, lookAt);
+    await Promise.all([...new Set(spawnList.map((s) => s.type))].map((type) => prepareVehicleType(type, look.paper, tunings.vehicles[type]))); // their cards, printed in the print worker
+    for (const s of spawnList) {
+      vehicles.push(new Vehicle(scene, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
     }
   };
   // The first frame stands on the tile's LOD-1 variant, which has no props: the parked vehicles are set out once the full tile
   // is in (the player is in Explore until then, and Walk waits for that tile).
   const startTile = (() => { const c = tileIndexAt(start.x, start.z); return inGrid(c.i, c.j) ? tileId(c.i, c.j) : undefined; })();
   const parkLater = startTile !== undefined && streamer.loaded().get(startTile)?.preview === true;
-  if (!parkLater) spawnParked();
+  if (!parkLater) await spawnParked();
 
   if (config.garage.length > 0) {
     // the roster line-up: one parked vehicle of each named type in a row across the view
     const kinds = config.garage.map((type) => ({ type, width: tunings.vehicles[type].width }));
-    for (const s of lineupSpawns(start, lookAt, kinds)) vehicles.push(new Vehicle(scene, physics, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
+    await Promise.all([...new Set(config.garage)].map((type) => prepareVehicleType(type, look.paper, tunings.vehicles[type])));
+    for (const s of lineupSpawns(start, lookAt, kinds)) vehicles.push(new Vehicle(scene, s.type, tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
   }
 
+  // What stops the hero on foot besides walls: the cars of the traffic and the vehicles parked or left standing.
+  walk.boxes = (x, z, r) => {
+    const out = traffic ? traffic.boxesNear(x, z, r) : [];
+    for (const v of vehicles) {
+      const p = v.group.position, reach = r + v.tuning.length / 2;
+      if (v.occupied || Math.abs(p.x - x) > reach || Math.abs(p.z - z) > reach) continue;
+      out.push({ x: p.x, z: p.z, yaw: v.yaw, halfWidth: v.tuning.width / 2, halfLength: v.tuning.length / 2, top: p.y + v.tuning.height / 2 });
+    }
+    return out;
+  };
+
   let driving: Vehicle | null = null;
+  /** Everything is in place to sit in `v`: it has its body. */
   const enter = (v: Vehicle) => {
     driving = v; v.occupied = true;
     player.setActive(false);
     // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
     player.setDriving(v.seatFrame, seatOffset(v.type), seatKind(v.type));
     follow.setMode('drive');
+  };
+  /** A vehicle gets its physics body: the physics chunk is loaded first if it has not been (a moment the first time, none when the walk up to the vehicle preloaded it). */
+  const embody = async (v: Vehicle): Promise<void> => {
+    if (v.hasBody) return;
+    await physics.ready();
+    v.attach(physics);
+  };
+  let entering = false;
+  /** The interact key beside a vehicle: sit in it as soon as it has a body. */
+  const enterWhenReady = async (v: Vehicle): Promise<void> => {
+    if (entering) return;
+    entering = true;
+    try { await embody(v); if (!driving && !v.occupied && vehicles.includes(v)) enter(v); } finally { entering = false; }
   };
   const exit = (v: Vehicle) => {
     const p = v.exitPoint();
@@ -697,9 +744,11 @@ async function main(): Promise<void> {
 
   let startCar: Vehicle | null = null;
   if (startVehicle) {
-    const v = new Vehicle(scene, physics, startVehicle, tunings.vehicles[startVehicle], new THREE.Vector3(start.x, groundY(start.x, start.z), start.z), yawTowards(start, lookAt), look.paper);
+    await prepareVehicleType(startVehicle, look.paper, tunings.vehicles[startVehicle]);
+    const v = new Vehicle(scene, startVehicle, tunings.vehicles[startVehicle], new THREE.Vector3(start.x, groundY(start.x, start.z), start.z), yawTowards(start, lookAt), look.paper);
     vehicles.push(v);
     startCar = v;
+    await embody(v);
     enter(v);
   }
 
@@ -711,6 +760,8 @@ async function main(): Promise<void> {
     tiles: () => navTiles(),
     host: {
       async startDriving(type, at) {
+        // The rigid-body physics starts loading now, alongside the tiles and the hand-off below.
+        physics.preload();
         // From the free camera the hero is dropped first (the camera moves in behind him); the vehicle then starts from that spot.
         await ensureWalk();
         // From a boat or the air first: back on the ground (a boat with no bank in reach is left where it is).
@@ -722,6 +773,9 @@ async function main(): Promise<void> {
         const spot = nearestRoadSpot(graph, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
         // Already in this vehicle and no new start: carry on from where the car stands.
         if (driving && driving.type === type && !at) return { x: driving.group.position.x, z: driving.group.position.z };
+        await prepareVehicleType(type, look.paper, tunings.vehicles[type]); // its cards, printed in the print worker
+        // The physics world is up (and holds the tiles) before a vehicle is stood in it.
+        await physics.ready();
         if (driving) {
           // The vehicle being left is put away, not parked where the new one starts (they would overlap).
           const old = driving;
@@ -730,8 +784,9 @@ async function main(): Promise<void> {
           vehicles.splice(vehicles.indexOf(old), 1);
           if (old === startCar) startCar = null;
         }
-        const v = new Vehicle(scene, physics, type, tunings.vehicles[type], new THREE.Vector3(spot.x, groundY(spot.x, spot.z), spot.z), spot.yaw, look.paper);
+        const v = new Vehicle(scene, type, tunings.vehicles[type], new THREE.Vector3(spot.x, groundY(spot.x, spot.z), spot.z), spot.yaw, look.paper);
         vehicles.push(v);
+        v.attach(physics);
         v.controls({ throttle: 0, steer: 0, handbrake: false }, STEP);
         physics.step(STEP);
         player.teleport(spot.x, groundY(spot.x, spot.z) + CAPSULE_LIFT_M, spot.z);
@@ -744,6 +799,7 @@ async function main(): Promise<void> {
       releasePointer() { input.releasePointer(); },
       ride(a) { void doAction(a); },
       position: () => focusPoint(),
+      preload: () => { const p = focusPoint(); physics.setFocus(p.x, p.z); physics.preload(); },
     },
   });
   const zero = { throttle: 0, steer: 0, handbrake: false };
@@ -773,7 +829,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { life, follow, director, farField, cameraUi, lookAt, physics, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, skyBackdrop, air, drive, explore: { ui: exploreUi, tour, tracker, stops, capturePhoto, linkNow, get places() { return places; }, get photoOn() { return photoOn; } } };
+  window.__ktm = { prints, life, follow, director, farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, skyBackdrop, air, drive, explore: { ui: exploreUi, tour, tracker, stops, capturePhoto, linkNow, get places() { return places; }, get photoOn() { return photoOn; } } };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
@@ -807,12 +863,17 @@ async function main(): Promise<void> {
   if (navigator.webdriver || document.body.classList.contains('capture')) await audio.prepare();
   performance.mark('ktm:ready');
   window.__ktmReady = true;
+  prints.enabled = printsInWorker;
   releaseTiles();
   streamer.previews = lean;
   if (parkLater) void streamer.whenFull(startTile!).then(spawnParked);
   if (lean) {
     const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
     void look.buildings.prewarm(idle, true).then(() => (config.traffic ? prewarmVehicles(look.paper, tunings.vehicles, undefined, idle) : undefined));
+    // the people and the drivers' cards, printed in the print worker while the street fills
+    for (const k of FIGURE_KINDS) void preparePuppet(k, look.paper);
+    void preparePuppet('rider', look.paper);
+    for (const k of ['kurta', 'jeans', 'sari'] as const) void preparePuppet(k, look.paper, true);
   }
   if (!missionsEarly) void loadMissions().then(installMissions);
 
@@ -868,7 +929,7 @@ async function main(): Promise<void> {
         if (driving) exit(driving);
         else if (sailing) endSail();
         else if (flight) endFlight();
-        else { const v = nearestWithin(player.position, vehicles, ENTER_RADIUS_M); if (v) enter(v); }
+        else { const v = nearestWithin(player.position, vehicles, ENTER_RADIUS_M); if (v) { if (v.hasBody) enter(v); else if (!entering) void enterWhenReady(v); } }
       }
       for (let i = 0; i < steps; i++) {
         if (autodriveLeft > 0) { autodriveLeft -= STEP; input.autodrive = autodriveLeft > 0; }
@@ -883,9 +944,23 @@ async function main(): Promise<void> {
       for (let i = vehicles.length - 1; i >= 0; i--) {
         const v = vehicles[i]!;
         v.syncVisual(dt);
-        // A parked vehicle whose tile streamed out has nothing under it; drop it once it has fallen away.
-        if (!v.occupied && v.group.position.y < LOST_BELOW_Y) { v.dispose(); vehicles.splice(i, 1); }
+        if (v.occupied) continue;
+        // A parked vehicle whose tile streamed out has nothing under it: one with a body falls away and is dropped once it has; one without is dropped as the tile goes.
+        const p = v.group.position;
+        if (v.hasBody ? p.y < LOST_BELOW_Y : (streamer.lodAt(p.x, p.z) ?? 0) !== 0) { v.dispose(); vehicles.splice(i, 1); }
       }
+      // The physics world, once it is up, gives the parked vehicles near the player a body (a driven one can hit them); a few a frame.
+      if (physics.isReady && !exploring) {
+        const rig: Vehicle | null = driving;
+        const bodyFocus = rig ? rig.group.position : player.position;
+        let given = 0;
+        for (const v of vehicles) {
+          if (v.hasBody || given >= 2 || Math.hypot(v.group.position.x - bodyFocus.x, v.group.position.z - bodyFocus.z) > PARKED_BODY_RADIUS_M) continue;
+          v.attach(physics); given++;
+        }
+      }
+      // Walking up to a vehicle starts loading the physics it will need.
+      if (!physics.started && !exploring && !driving && !sailing && !flight && nearestWithin(player.position, vehicles, PRELOAD_RADIUS_M)) { physics.setFocus(player.position.x, player.position.z); physics.preload(); }
       if (traffic || peds) graph.sync(navTiles());
       const at: Vehicle | null = driving;
       const focusPos = travel ?? (exploring ? camFocus : at ? at.group.position : ridePos() ?? player.position);
@@ -1275,6 +1350,7 @@ async function main(): Promise<void> {
   // fly-to, Walk): a held screen keeps drawing exactly while this is true. It compares the pose the tick left, before the draw touches it.
   const cameraWatch = new CameraWatch(camera);
   const cameraMoved = () => cameraWatch.moved();
+  const dyn = new DynamicResolution({ enabled: dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver });
 
   renderer.setAnimationLoop((now: number) => {
     // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
@@ -1298,6 +1374,9 @@ async function main(): Promise<void> {
     }
     if (worldHeld) { tick(0, undefined, frameDt, frameDt); if (cameraMoved()) gate.poke(now, REDRAW_MS); render(); return; }
     const t0 = performance.now();
+    // Dynamic resolution: a frame that runs long draws the next ones with fewer pixels; headroom gives them back.
+    const dynScale = dyn.sample(frameDt * 1000, now);
+    if (dynScale !== undefined) look.setRenderScale(dynScale);
     tick(frameDt);
     const t1 = performance.now();
     render();

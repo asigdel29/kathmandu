@@ -529,7 +529,13 @@ function applyTooth(g, W, H, a) {
 let _onPrint = null;
 export function onPrint(fn) { _onPrint = fn; }
 
-export function printCard(pts, { pxPerUnit = 64, scale = 1, sheet = null, seed = 1, paint = null, maxPx = 2048, bleed = null, tooth = 0.45, effects = 1, holes = null } = {}) {
+// Game addition to the vendored kit: a hook that can answer a print from a record made elsewhere (a worker that ran the same
+// build) instead of drawing it here. Without a hook printCard draws as before. See paper/prints/replay.ts.
+let _printHook = null;
+export function setPrintHook(fn) { _printHook = fn; }
+export function printCard(pts, opts = {}) { return _printHook ? _printHook(pts, opts, printCardNow) : printCardNow(pts, opts); }
+
+function printCardNow(pts, { pxPerUnit = 64, scale = 1, sheet = null, seed = 1, paint = null, maxPx = 2048, bleed = null, tooth = 0.45, effects = 1, holes = null } = {}) {
   const t0 = performance.now();
   // effects: 0 = layers print flat (no lip / shadow / shade / cut edge): for pieces the lens blurs anyway (far, near)
   // holes: outlines cut out of the card (a door you walk through, windows, the gaps between rungs or spokes), in shape

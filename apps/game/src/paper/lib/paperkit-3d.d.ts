@@ -39,6 +39,8 @@ export function fitShadow(lights: PaperLightRig, center: THREE.Vector3): void;
 
 export interface LensOptions {
   focusBand: number; ramp: number; maxBlur: number; nearGain: number; farGain: number; depthWeight: number; taps: number; highlightBoost: number;
+  /** Game addition: the share of the frame's size the blur pass is drawn at (default 1). */
+  dofScale?: number;
   falloff: number; falloffTint: number; edgeLine: number; edgeLineColor: string; edgeLinePx: number;
   ao: number; aoRadius: number; aoBias: number; aoTint: string;
   exposure: number; tint: [number, number, number]; saturation: number; contrast: number; greenDesat: number; shadowTint: string; shadowLift: number;

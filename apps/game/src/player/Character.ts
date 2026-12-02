@@ -1,9 +1,8 @@
-import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { VehicleType } from '@ktm/schema';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { createPuppet, type Puppet, type Seat } from '../paper/puppet.ts';
-import type { Physics } from '../physics/Physics.ts';
+import type { KinematicWalker } from '../physics/walker.ts';
 import type { Input } from '../input/Input.ts';
 import { seatOffset } from '../vehicles/seats.ts';
 
@@ -45,17 +44,11 @@ export class Character {
   get heading(): number { return this._heading; }
   set heading(h: number) { this._heading = h; if (!this.vehicle) this.mesh.rotation.y = h; }
   private velY = 0; private grounded = false;
-  private body: RAPIER.RigidBody; private collider: RAPIER.Collider; private ctl: RAPIER.KinematicCharacterController;
+  private readonly step = { x: 0, y: 0, z: 0 };
 
-  constructor(scene: THREE.Scene, physics: Physics, spawn: THREE.Vector3, paper: PaperTextures) {
-    const w = physics.world;
-    this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y, spawn.z));
-    // The collider stays a capsule; the visible hero is the paper puppet.
-    this.collider = w.createCollider(RAPIER.ColliderDesc.capsule(0.55, 0.35), this.body);
-    this.ctl = w.createCharacterController(0.05);
-    this.ctl.enableAutostep(0.45, 0.2, true);
-    this.ctl.enableSnapToGround(0.4);
-    this.ctl.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
+  /** `walker`: the hero on foot, on the ground and between the walls (physics/walker.ts). The body is a capsule's worth of circle; the visible hero is the paper puppet. */
+  constructor(scene: THREE.Scene, private walker: KinematicWalker, spawn: THREE.Vector3, paper: PaperTextures) {
+    walker.set(spawn.x, spawn.y, spawn.z);
     this.position.copy(spawn);
     this.mesh.position.copy(spawn);
     this.puppet = createPuppet('hero', paper);
@@ -65,10 +58,9 @@ export class Character {
 
   get isGrounded(): boolean { return this.grounded; }
 
-  /** Inactive while driving: no collider (the vehicle cannot hit its own driver). The figure stays visible. */
+  /** Inactive while driving or away: the hero is not in the world, so no one walks him and no vehicle is stopped by him. */
   setActive(active: boolean): void {
     this.active = active;
-    this.collider.setEnabled(active);
     this.speed = 0; this.velY = 0;
   }
 
@@ -92,12 +84,10 @@ export class Character {
     const jump = this.grounded && input.jumpPressed;
     this.velY = jump ? JUMP_SPEED : this.velY - 9.81 * dt;
     const move = { x: Math.sin(this.heading) * this.speed * dt, y: this.velY * dt, z: Math.cos(this.heading) * this.speed * dt };
-    this.ctl.computeColliderMovement(this.collider, move);
-    const m = this.ctl.computedMovement(); const p = this.body.translation();
-    this.body.setNextKinematicTranslation({ x: p.x + m.x, y: p.y + m.y, z: p.z + m.z });
-    this.grounded = this.ctl.computedGrounded();
+    const m = this.walker.move(move.x, move.y, move.z, this.step);
+    this.grounded = this.walker.grounded;
     if (this.grounded && this.velY < 0) this.velY = -0.5;
-    this.position.set(p.x + m.x, p.y + m.y, p.z + m.z);
+    this.position.set(this.walker.x, this.walker.y, this.walker.z);
     // On a printed contour step the feet stand on the step top: the smooth surface stays the physics truth.
     this.footLift += (this.footLiftTarget - this.footLift) * Math.min(1, dt * 12);
     this.mesh.position.copy(this.position); this.mesh.position.y += this.footLift; this.mesh.rotation.y = this.heading;
@@ -111,10 +101,9 @@ export class Character {
   }
 
   teleport(x: number, y: number, z: number): void {
-    this.body.setTranslation({ x, y, z }, true);
-    this.body.setNextKinematicTranslation({ x, y, z });
+    this.walker.set(x, y, z);
     this.velY = 0;
-    this.position.set(x, y, z);
+    this.position.set(this.walker.x, this.walker.y, this.walker.z); // where he stands: out of a building he was set down in
     this.mesh.position.copy(this.position); this.mesh.position.y += this.footLift;
   }
 
