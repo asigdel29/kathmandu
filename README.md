@@ -37,7 +37,7 @@ steps take.
 | JS heap that survives a collection, after the route | 250 MB |
 | switch to Walk, Explore, Drive | 100 ms each, no long task inside |
 | main-thread time per frame, Explore, Walk and streaming | 2 ms at p95 (p50, p99 and max are printed) |
-| input to state, keys, drag and wheel | 2 ms at p95, from the browser's stamp on the event to the end of the handler; `the handler alone` is held to 0.5 ms |
+| input to state, keys, drag and wheel | 2 ms at p95, from the browser's stamp on the event to the end of the handler. `the handler alone` is held to 0.5 ms on every runner; the wait before the handler (behind whatever frame or task the event arrived in) is printed and is not a gate: it swings between identical runs, and the frame-time, worst-frame and long-task limits are what bound it |
 | draw calls per frame, core view (a real GPU only) | 150 |
 
 The main-thread time is the length of the animation callback (the update and the submission of the draws). Input is stamped in

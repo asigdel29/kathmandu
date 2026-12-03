@@ -32,12 +32,16 @@ it('passes a run inside every limit and reports the targets it does not meet', (
   expect(unmet).toContain('main-thread frame p95');
   expect(unmet).toContain('draw calls per frame');
   expect(unmet).not.toContain('input to state p95');
+  expect(unmet).not.toContain('input handler p95');
 });
 
-it('holds the slower of Explore and Walk to the main-thread limit and the slowest input to the input limit', () => {
+it('holds the slower of Explore and Walk to the main-thread limit and the slowest handler to the handler limit; the wait before a handler is printed, never held', () => {
   expect(violations(run({ mainWalkP95: 9 }), budgets).map((c) => c.name)).toEqual(['main-thread frame p95']);
   expect(violations(run({ mainExploreP95: 9 }), budgets).map((c) => c.name)).toEqual(['main-thread frame p95']);
-  expect(violations(run({ inputDragP95: 5 }), budgets).map((c) => c.name)).toEqual(['input to state p95']);
+  // an event that landed behind a long frame waited a long time: the same build measures 2 ms in one run and 17 in the next, so it is no gate
+  expect(violations(run({ inputDragP95: 25, inputKeyP95: 40 }), budgets)).toEqual([]);
+  expect(gaps(run({ inputDragP95: 25 }), budgets).find((c) => c.name === 'input to state p95')).toMatchObject({ ok: false, reportOnly: true });
+  expect(report(run({ inputDragP95: 25 }), budgets)).toContain('reported, not held (past the figure)');
   expect(violations(run({ inputWheelP95: 30, handlerWheelP95: 1.5 }), budgets).map((c) => c.name)).toEqual(['input handler p95']); // the wheel's wait is the browser's: only its handler is held
   expect(violations(run({ drawsPerFrame: 1000 }), budgets).map((c) => c.name)).toEqual(['draw calls per frame']);
   // a software renderer's frame time says nothing about a player's
