@@ -65,6 +65,6 @@ describe('the print service hands jobs to the first worker that is free', () => 
     w.answer(w.sent[0]!.id);
     await vi.runAllTimersAsync();
     await p;
-    expect(prints.byKind.creature).toEqual({ n: 1, ms: 1 });
+    expect(prints.totals.byKind.creature).toMatchObject({ n: 1, ms: 1 });
   });
 });

@@ -412,9 +412,9 @@ async function collectLoad(page: Page, start: Map<string, number>, bodies = true
 /** A repeat visit: the same browser opens the page again (its own cache, and the cache worker where the build has one); with `profiling`, where the thread went. */
 async function repeatVisit(page: Page, cdp: CDPSession, url: string, start: Map<string, number>, profile: Profile, profiling: boolean): Promise<LoadFigures & { bytesToLoaded: number }> {
   // A second visit comes later than the first one's last moments: the cache worker has kept what the first visit fetched before it goes (a page with no worker, or a build without one, goes on after the wait).
-  await page.waitForFunction(() => performance.getEntriesByName('ktm:kept', 'mark').length > 0, null, { timeout: 30_000, polling: 100 }).catch(() => undefined);
+  if (await page.evaluate(() => Boolean(navigator.serviceWorker?.controller)).catch(() => false)) await page.waitForFunction(() => performance.getEntriesByName('ktm:kept', 'mark').length > 0, null, { timeout: 30_000, polling: 100 }).catch(() => undefined);
   // The saved view of this visit is not the next visit's start: the game saves when its page is left, so the page is left first (for one that is not the game), and the storage cleared after.
-  await page.goto(new URL('/sw.js', url).href, { waitUntil: 'domcontentloaded' });
+  await page.goto(new URL('/world/manifest.json', url).href, { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   if (profiling) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
   await page.goto(`${url}${PAGE}`, { waitUntil: 'commit' });
@@ -484,7 +484,8 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       if (false) console.log(await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => !/\.js$|\.css$/.test(r.name) && r.startTime < 9000).map((r) => { const e = r as PerformanceResourceTiming; return `${(e.startTime / 1000).toFixed(2)}-${(e.responseEnd / 1000).toFixed(2)} ${(e.encodedBodySize / 1024).toFixed(0)}K ${e.name.split('/').slice(-2).join('/')}`; }).join('\n')));
       console.log(await page.evaluate(() => `stages (s): ${performance.getEntriesByType('mark').filter((m) => m.name.startsWith('ktm:')).map((m) => `${m.name.slice(4)} ${(m.startTime / 1000).toFixed(2)}`).join(', ')}`));
       console.log(await page.evaluate(() => `workers: ${JSON.stringify((window as unknown as { __ktmDebug?: { workers?: unknown } }).__ktmDebug?.workers)}`));
-      if (flag('print-log')) console.log(await page.evaluate(() => { const l = (window as unknown as { __pl?: [string, number, number][] }).__pl ?? []; const by = new Map<string, number[]>(); for (const [k, t] of l) by.set(k, [...(by.get(k) ?? []), t]); return `print jobs finished (ms): ${[...by].map(([k, ts]) => `${k} ${ts.length}: first ${Math.min(...ts)}, median ${[...ts].sort((a, b) => a - b)[ts.length >> 1]}, last ${Math.max(...ts)}`).join(' | ')}`; }));
+      // the print jobs by kind: how many, the worker time they took, and when (page s) the first and the last came in: what the start waits for
+      console.log(await page.evaluate(() => { const by = (window as unknown as { __ktmDebug?: { workers?: { prints: { byKind?: Record<string, { n: number; ms: number; first: number; last: number }> } } } }).__ktmDebug?.workers?.prints.byKind ?? {}; return `prints by kind: ${Object.entries(by).sort((a, b) => b[1].ms - a[1].ms).map(([k, v]) => `${k} ${v.n} jobs ${(v.ms / 1000).toFixed(1)} s (in ${(v.first / 1000).toFixed(1)}-${(v.last / 1000).toFixed(1)} s)`).join(', ')}`; }));
       if (loadProfile) { printTop(loadProfile as { nodes: CpuNode[]; samples: number[]; timeDeltas: number[] }); await printTimeline(page, loadProfile as CpuProfile); }
       // every long frame (over 50 ms) in the ten seconds after the hand-off, with the scripts that ran in it (and, with `--cpuprofile`, what the thread did)
       {

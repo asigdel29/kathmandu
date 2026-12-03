@@ -102,7 +102,7 @@ interface KtmDebug {
   /** Live aircraft: the feed, the planes in range and the tags on screen. */
   air?: AirDebug;
   /** What the workers have done so far: print jobs (and the failures) and tile dressing jobs. */
-  workers?: { prints: { jobs: number; failed: number; hit: number; miss: number; byKind?: Record<string, { n: number; ms: number }> }; tiles: { jobs: number; failed: number } };
+  workers?: { prints: { jobs: number; failed: number; hit: number; miss: number; byKind?: Record<string, { n: number; ms: number; first: number; last: number }> }; tiles: { jobs: number; failed: number } };
 }
 declare global { interface Window { __ktmReady?: boolean; __ktmLoaded?: boolean; __ktmStart?: { tiles: string[]; at: number }; __ktm?: unknown; __ktmDebug?: KtmDebug } }
 
@@ -608,7 +608,7 @@ async function main(): Promise<void> {
   };
   if (lean && !missionsEarly) input.carry.add('KeyJ'); // J (the mission list) is kept until the missions are there
   if (missionsEarly) installMissions(missionsEarly);
-  debug.workers = { prints: { ...prints.totals, byKind: prints.byKind }, tiles: tileWork.totals };
+  debug.workers = { prints: prints.totals, tiles: tileWork.totals };
   // Sound stays silent until the first key or pointer press (browser autoplay rule); its code loads then too. It is all paper: flaps, steps, a rumble, a felt piano.
   const audioBase = `${import.meta.env.BASE_URL}audio/`;
   const audio = new LazyAudio(async () => {

@@ -17,7 +17,8 @@ const PER_WORKER = 2;
 
 const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 
-export interface PrintTotals { jobs: number; workerMs: number; hit: number; miss: number; failed: number }
+/** What the workers did: jobs, the time they spent, replays answered from a record or drawn on the spot, failures; and, by kind of job (which prints the loading waits for), how many, how long and when (page ms) the first and the last came in. */
+export interface PrintTotals { jobs: number; workerMs: number; hit: number; miss: number; failed: number; byKind: Record<string, { n: number; ms: number; first: number; last: number }> }
 
 class PrintService {
   private pool: Worker[] | undefined;
@@ -28,9 +29,7 @@ class PrintService {
   /** Jobs each worker holds. */
   private held = new Map<Worker, Set<number>>();
   private inflight = new Map<string, Promise<PrintRecord[] | undefined>>();
-  readonly totals: PrintTotals = { jobs: 0, workerMs: 0, hit: 0, miss: 0, failed: 0 };
-  /** What the workers spent, by kind of job (for the loading figures: which prints the start waits for). */
-  readonly byKind: Record<string, { n: number; ms: number }> = {};
+  readonly totals: PrintTotals = { jobs: 0, workerMs: 0, hit: 0, miss: 0, failed: 0, byKind: {} };
   /** Off for tests and captures: every print is then drawn on the spot, exactly as before. */
   enabled = true;
 
@@ -94,7 +93,12 @@ class PrintService {
     const p = new Promise<PrintRecord[] | undefined>((resolve) => {
       this.waiting.set(id, (r) => {
         this.inflight.delete(key);
-        if (r.records) { this.totals.jobs++; (globalThis as unknown as { __pl?: unknown[] }).__pl ??= []; (globalThis as unknown as { __pl: unknown[] }).__pl.push([job.kind, Math.round(performance.now()), Math.round(r.ms)]); this.totals.workerMs += r.ms; const k = (this.byKind[job.kind] ??= { n: 0, ms: 0 }); k.n++; k.ms += r.ms; void this.warm(r.records).then(() => resolve(r.records)); } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
+        if (r.records) {
+          this.totals.jobs++; this.totals.workerMs += r.ms;
+          const now = performance.now(), k = (this.totals.byKind[job.kind] ??= { n: 0, ms: 0, first: now, last: now });
+          k.n++; k.ms += r.ms; k.last = now;
+          void this.warm(r.records).then(() => resolve(r.records));
+        } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
       });
       this.queue.push({ id, job });
       this.dispatch();
