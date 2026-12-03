@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { tileOrigin, type TileId } from '@ktm/geo';
 import type { Prop } from '@ktm/schema';
+import { planProps, type PropPlan } from '../paper/props/plan.ts';
 import { PANE_GLOW, type PaperMaterials } from '../paper/index.ts';
 import { bakeVariant, RISE_STEPS, type Baked } from '../paper/props/bake.ts';
 import { kindOf, variantSeed, type KindSpec } from '../paper/props/kinds.ts';
@@ -8,8 +9,7 @@ import { prints } from '../paper/prints/service.ts';
 import type { PrintRecord } from '../paper/prints/replay.ts';
 import { applyBillboard, applySway, crossTurn, PROP_TIME, riseCurve, riseDelay } from '../paper/props/sway.ts';
 import type { LoadedTile } from './TileLoader.ts';
-import { dressFor } from '../paper/props/dressing.ts';
-import { assignVariants, hash2, placeMatrix, RENDERED } from './propPlacement.ts';
+import { hash2, placeMatrix, RENDERED } from './propPlacement.ts';
 import { LAMP_HEAD_HEIGHT_M, LAMP_HEAD_REACH_M } from './lighting.ts';
 import type { Lamp } from './StreetLights.ts';
 
@@ -32,8 +32,15 @@ class Pool {
   /** Instances in use: a pool with none is not drawn. */
   live = 0;
   next = 0;
+  /** True while the shader program of the pool's material is still being linked in the background: the pool is not drawn yet, so no frame waits on the link. */
+  private holding = false;
   constructor(private scene: THREE.Scene, private geometry: THREE.BufferGeometry, private material: THREE.Material, readonly name: string, private cast: boolean, private counts: boolean, capacity = 64) {
     this.mesh = this.make(capacity);
+  }
+  /** Keep the pool out of the frame until `ready` settles (a program being linked in parallel). */
+  hold(ready: Promise<void>): void {
+    this.holding = true; this.mesh.visible = false;
+    void ready.then(() => { this.holding = false; if (this.live > 0) this.mesh.visible = true; });
   }
   private make(capacity: number): THREE.InstancedMesh {
     const m = new THREE.InstancedMesh(this.geometry, this.material, capacity);
@@ -44,7 +51,7 @@ class Pool {
     return m;
   }
   alloc(): number {
-    this.live++; this.mesh.visible = true;
+    this.live++; this.mesh.visible = !this.holding;
     const i = this.free.pop();
     if (i !== undefined) return i;
     if (this.next >= this.mesh.instanceMatrix.count) {
@@ -55,7 +62,7 @@ class Pool {
       this.mesh = bigger;
     }
     this.mesh.count = Math.max(this.mesh.count, this.next + 1);
-    this.mesh.visible = true;
+    this.mesh.visible = !this.holding;
     return this.next++;
   }
   set(i: number, m: THREE.Matrix4): void { this.mesh.setMatrixAt(i, m); this.mesh.instanceMatrix.needsUpdate = true; }
@@ -75,7 +82,10 @@ interface Inst {
 }
 /** A square of the page (CELL_M wide): its props are instanced only while it is within reach of the focus. */
 interface Cell { x: number; z: number; items: Inst[]; active: boolean }
-interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; props: readonly Prop[] }
+/** Most milliseconds of a frame spent laying out a tile's props. */
+const LAYOUT_SLICE_MS = 3;
+
+interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; plan: PropPlan; /** True while the props are still being laid out a few ms per frame: the slot's cells wait for the rest. */ filling?: boolean }
 
 export interface PropSite { type: string; x: number; y: number; z: number; rotY: number; scale: number }
 
@@ -105,6 +115,8 @@ export class PropsRenderer {
   private shadedFor = new THREE.Vector2(NaN, NaN);
   /** Anything else that hangs from a tile's props (the Tihar strings) follows the tile in and out. */
   hooks?: { add(tile: LoadedTile): void; remove(id: TileId): void };
+  /** Links the shader programs of an object in the background (the renderer's parallel compile), so its first frame waits on nothing. */
+  precompile?: (o: THREE.Object3D) => Promise<void>;
 
   constructor(private scene: THREE.Scene, private mats: PaperMaterials, private lens?: THREE.Camera) {}
 
@@ -123,6 +135,7 @@ export class PropsRenderer {
     if (kind.sway) applySway(baked.material, kind.sway);
     if (kind.billboard !== undefined) applyBillboard(baked.material, kind.billboard);
     const settled = new Pool(this.scene, baked.geometry, baked.material, `props:${key}`, kind.castShadow !== false, true);
+    if (this.precompile) settled.hold(this.precompile(settled.mesh));
     v = { key, kind, baked, settled };
     this.variants.set(key, v);
     return v;
@@ -152,7 +165,11 @@ export class PropsRenderer {
 
   /** The rising parts of a variant: one pool per card that moves while it rises, built when first needed. */
   private partsOf(v: Variant): Pool[] {
-    return (v.parts ??= v.baked.parts.map((p, i) => new Pool(this.scene, p.geometry, v.baked.material, `props:${v.key}:part${i}`, v.kind.castShadow !== false, false, 16)));
+    return (v.parts ??= v.baked.parts.map((p, i) => {
+      const pool = new Pool(this.scene, p.geometry, v.baked.material, `props:${v.key}:part${i}`, v.kind.castShadow !== false, false, 16);
+      if (this.precompile) pool.hold(this.precompile(pool.mesh));
+      return pool;
+    }));
   }
 
   /** Bake every variant a kind can have, within a time budget per call: the first tiles bake what they need, the rest warm up in the background. Returns true when done. */
@@ -179,7 +196,8 @@ export class PropsRenderer {
 
   addTile(tile: LoadedTile): void {
     if (!tile.props || this.slots.has(tile.id)) return;
-    this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props as Prop[]));
+    // with a budget (a player's run) the table of a tile's props is laid out a few ms per frame; without one (tests, captures) all at once
+    this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props, undefined, tile.propPlan, Number.isFinite(this.budgetMs) ? LAYOUT_SLICE_MS : Infinity));
     this.refresh(true, true, this.budgetMs);
     this.hooks?.add(tile);
   }
@@ -190,37 +208,59 @@ export class PropsRenderer {
     this.refresh(true, true);
   }
 
-  private add(id: string, o: { x: number; z: number }, list: readonly Prop[], given?: ArrayLike<number>): TileSlot {
-    const kept = given ? list : list.filter((p) => RENDERED.has(p.type));
-    // the pieces that stand with them (pots, tufts, crates), derived from the tile's own props
-    const all: readonly Prop[] = given ? kept : [...kept, ...(dressFor(kept) as unknown as Prop[])];
-    const variants = given ?? assignVariants(all);
+  /** `plan`: the props dressed and given their variants (made in a worker as the tile loaded); without one it is worked out here. */
+  private add(id: string, o: { x: number; z: number }, list: readonly Prop[], given?: ArrayLike<number>, plan: PropPlan = planProps(list, given), sliceMs = Infinity): TileSlot {
     const insts: Inst[] = [];
     const cells = new Map<string, Cell>();
     const lamps: Lamp[] = [];
     const renderer = this;
-    all.forEach((prop, n) => {
-      if (!kindOf(prop.type)) return;
-      const vi = variants[n]!;
+    const site = { x: 0, y: 0, z: 0, rotY: 0, scale: 1 };
+    let n = 0;
+    // lays out props until the slice is spent (checked every 32 props); true once every prop is in
+    const fill = (): boolean => {
+    const stop = performance.now() + sliceMs;
+    for (; n < plan.count; n++) {
+      if ((n & 31) === 31 && performance.now() > stop) return false;
+      const type = plan.types[plan.type[n]!]!;
+      if (!kindOf(type)) continue;
+      const vi = plan.variant[n]!;
+      const px = plan.x[n]!, py = plan.y[n]!, pz = plan.z[n]!, pRot = plan.rotY[n]!, pScale = plan.scale[n]!;
       // The variant (its paper is baked on first use) is built when the prop's cell first comes within reach, not when the tile arrives: a tile seen from afar costs no baking.
       let baked: Variant | undefined;
-      const v = { get variant(): Variant { return (baked ??= renderer.variant(prop.type, vi)!); } };
+      const v = { get variant(): Variant { return (baked ??= renderer.variant(type, vi)!); } };
       // half of the parked bikes nose the other way: turned about the vertical axis by 180 deg, the card shows its mirrored back
-      const rotY = prop.type === 'parked_bike' && hash2(prop.x, prop.z, 9) > 0.5 ? prop.rotY + Math.PI : prop.rotY;
-      const place = placeMatrix({ ...prop, rotY }, o, new THREE.Matrix4());
-      const inst: Inst = { type: prop.type, vi, get variant() { return v.variant; }, idx: -1, place, cur: place.clone(), yaw: rotY, at: new THREE.Vector3(o.x + prop.x, prop.y, o.z + prop.z), phase: hash2(prop.x, prop.z, 3), blob: -1 };
+      const rotY = type === 'parked_bike' && hash2(px, pz, 9) > 0.5 ? pRot + Math.PI : pRot;
+      site.x = px; site.y = py; site.z = pz; site.rotY = rotY; site.scale = pScale;
+      const place = placeMatrix(site, o, new THREE.Matrix4());
+      const inst: Inst = { type, vi, get variant() { return v.variant; }, idx: -1, place, cur: place.clone(), yaw: rotY, at: new THREE.Vector3(o.x + px, py, o.z + pz), phase: hash2(px, pz, 3), blob: -1 };
       insts.push(inst);
       const cx = Math.floor(inst.at.x / CELL_M), cz = Math.floor(inst.at.z / CELL_M), key = `${cx}:${cz}`;
       let cell = cells.get(key);
       if (!cell) cells.set(key, cell = { x: (cx + 0.5) * CELL_M, z: (cz + 0.5) * CELL_M, items: [], active: false });
       cell.items.push(inst);
-      if (prop.type === 'streetlight') {
-        const reach = LAMP_HEAD_REACH_M * prop.scale;
-        lamps.push({ key: `${id}:${n}`, x: o.x + prop.x + Math.cos(prop.rotY) * reach, y: prop.y + LAMP_HEAD_HEIGHT_M * prop.scale, z: o.z + prop.z - Math.sin(prop.rotY) * reach });
+      if (type === 'streetlight') {
+        const reach = LAMP_HEAD_REACH_M * pScale;
+        lamps.push({ key: `${id}:${n}`, x: o.x + px + Math.cos(pRot) * reach, y: py + LAMP_HEAD_HEIGHT_M * pScale, z: o.z + pz - Math.sin(pRot) * reach });
       }
-    });
+    }
+    return true;
+    };
     this.lampsByTile.set(id, lamps);
-    return { insts, cells, origin: o, props: kept };
+    const slot: TileSlot = { insts, cells, origin: o, plan };
+    if (!fill()) { slot.filling = true; this.laying.push({ id, slot, fill }); }
+    return slot;
+  }
+
+  /** Slots whose props are still being laid out, in arrival order: one gets a slice of each frame. */
+  private laying: { id: string; slot: TileSlot; fill: () => boolean }[] = [];
+  private layMore(): void {
+    while (this.laying.length) {
+      const f = this.laying[0]!;
+      if ((this.slots as Map<string, TileSlot>).get(f.id) !== f.slot && this.extra.get(f.id) !== f.slot) { this.laying.shift(); continue; } // the tile left meanwhile
+      if (f.fill()) { f.slot.filling = false; this.laying.shift(); }
+      this.pending = true; // the cells that are complete now may be within reach
+      return;
+    }
   }
 
   private *allSlots(): Iterable<TileSlot> { yield* this.slots.values(); yield* this.extra.values(); }
@@ -239,6 +279,7 @@ export class PropsRenderer {
     const t0 = performance.now();
     const want: { d: number; cell: Cell }[] = [];
     for (const slot of this.allSlots()) {
+      if (slot.filling) continue;
       for (const cell of slot.cells.values()) {
         const d = Math.hypot(cell.x - this.focus.x, cell.z - this.focus.z) - half;
         if (!cell.active && d < ACTIVE_RADIUS_M) want.push({ d, cell });
@@ -302,6 +343,7 @@ export class PropsRenderer {
     const mat = this.blobMaterial = new THREE.MeshBasicMaterial({ color: this.shade.tint, alphaMap: map, transparent: true, opacity: this.shade.opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const pool = new Pool(this.scene, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, 'props:contact', false, false, 128);
     pool.mesh.receiveShadow = false; pool.mesh.renderOrder = -1;
+    if (this.precompile) pool.hold(this.precompile(pool.mesh));
     return (this.blobs = pool);
   }
 
@@ -358,7 +400,8 @@ export class PropsRenderer {
   /** Every prop of a type in the loaded tiles (shrines for incense, rooftops for pigeons, carts for dogs). */
   *sites(type: string): Iterable<PropSite> {
     for (const s of [...this.slots.values(), ...this.extra.values()]) {
-      for (const p of s.props) if (p.type === type) yield { type: p.type, x: s.origin.x + p.x, y: p.y, z: s.origin.z + p.z, rotY: p.rotY, scale: p.scale };
+      const p = s.plan;
+      for (let i = 0; i < p.kept; i++) if (p.types[p.type[i]!] === type) yield { type, x: s.origin.x + p.x[i]!, y: p.y[i]!, z: s.origin.z + p.z[i]!, rotY: p.rotY[i]!, scale: p.scale[i]! };
     }
   }
 
@@ -424,6 +467,7 @@ export class PropsRenderer {
   update(dt: number, focus: THREE.Vector3): void {
     this.time += dt; PROP_TIME.value = this.time;
     this.focus.copy(focus);
+    this.layMore();
     this.refresh(false, false, this.budgetMs);
     this.turnAll();
     this.shadeAll();

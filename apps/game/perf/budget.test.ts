@@ -3,12 +3,12 @@ import { gaps, longestIn, longTasksAfter, medianValley, report, valleyTable, vio
 
 const budgets: Budgets = {
   target: {
-    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50 },
-    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50 },
+    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3 },
+    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3 },
   },
   limit: {
-    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100 },
-    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100 },
+    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4 },
+    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4 },
   },
 };
 
@@ -17,7 +17,7 @@ const run = (over: Partial<ValleyResult> = {}): ValleyResult => ({
   firstFrameS: 2.3, bytesBeforeFirstFrame: 9326 * 1024, coreJsBeforeFirstFrame: 2047 * 1024, worldBeforeFirstFrame: 7000 * 1024, requestsBeforeFirstFrame: 28,
   exploreFps: 42, walkFps: 40, worstFrameMs: 2500, slowFrames: 90, longTasks: 90, longTaskWorstMs: 2500, longTaskMs: 28000,
   heapMb: 700, heapAfterGcMb: 150, geometries: 900, textures: 1400, maxGeometries: 1200,
-  switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, ...over,
+  switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, tileDrawsLod0: 4, tileDrawsLod1: 4, tileDrawsLod2: 2, drawsPerFrame: 700, ...over,
 });
 
 it('passes a run inside every limit and reports the targets it does not meet', () => {
@@ -71,4 +71,11 @@ it('counts the long tasks that started after the first frame and the worst gap b
   expect(longestIn(tasks, 1000, 2000)).toBe(0);
   const frames = [0, 16, 32, 48, 600, 616, 700].map((t) => ({ t }));
   expect(worstGapAfter(frames, 20)).toEqual({ worstMs: 552, slow: 2 });
+});
+
+it('holds a tile to its draw calls at every detail', () => {
+  expect(violations(run({ tileDrawsLod0: 4, tileDrawsLod1: 4, tileDrawsLod2: 2 }), budgets)).toEqual([]); // the limit of this fixture is 4
+  expect(violations(run({ tileDrawsLod1: 5 }), budgets).map((c) => c.name)).toEqual(['draw calls per tile']);
+  expect(gaps(run({ tileDrawsLod0: 3, tileDrawsLod1: 3, tileDrawsLod2: 1 }), budgets).filter((c) => !c.ok).map((c) => c.name)).not.toContain('draw calls per tile');
+  expect(gaps(run({ tileDrawsLod0: 4 }), budgets).filter((c) => !c.ok).map((c) => c.name)).toContain('draw calls per tile');
 });

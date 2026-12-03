@@ -43,6 +43,8 @@ export interface ValleyResult {
   switchWalkMs: number; switchExploreMs: number; switchDriveMs: number;
   switchLongTaskMs: number;
   bytesTotal: number;
+  /** Draw calls a loaded tile adds to a frame, the most over the tiles of each detail (full, buildings, terrain); and the calls of a whole frame, the median after the first. */
+  tileDrawsLod0: number; tileDrawsLod1: number; tileDrawsLod2: number; drawsPerFrame: number;
 }
 
 export interface Limits {
@@ -56,6 +58,8 @@ export interface Limits {
   switchMs: number;
   /** The longest task allowed inside a mode switch, ms. */
   switchLongTaskMs: number;
+  /** The most draw calls one tile may add to a frame, at any detail. */
+  tileDraws: number;
 }
 
 export interface Budgets { target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
@@ -80,6 +84,7 @@ const checks = (r: ValleyResult, l: Limits): Check[] => {
     c('JS heap retained', r.heapAfterGcMb, l.heapMb, 'MB'),
     c('mode switch', sw, l.switchMs, 'ms'),
     c('mode switch long task', r.switchLongTaskMs, l.switchLongTaskMs, 'ms'),
+    c('draw calls per tile', Math.max(r.tileDrawsLod0, r.tileDrawsLod1, r.tileDrawsLod2), l.tileDraws, 'per LOD'),
   ];
 };
 
@@ -116,6 +121,8 @@ export function valleyRows(r: ValleyResult): [string, string][] {
     ['mode switch to Drive', sw(r.switchDriveMs)],
     ['longest task inside a switch', `${r.switchLongTaskMs.toFixed(0)} ms`],
     ['bytes over the whole route', kb(r.bytesTotal)],
+    ['draw calls per tile (full detail, buildings, terrain)', `${r.tileDrawsLod0}, ${r.tileDrawsLod1}, ${r.tileDrawsLod2}`],
+    ['draw calls per frame (median)', r.drawsPerFrame.toFixed(0)],
   ];
 }
 

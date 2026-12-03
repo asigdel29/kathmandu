@@ -23,6 +23,10 @@ export interface PrintRecord {
   sig: string;
   image: ImageBitmap; glow: ImageBitmap | null;
   box: PrintResult['box']; pxPerUnit: number; mean: string;
+  /** The pictures already drawn onto canvases (`prepaint`): the replay then takes them as they are. */
+  canvas?: AnyCanvas; glowCanvas?: AnyCanvas;
+  /** Answered a print already (a replay kept for the next step of a build done in slices). */
+  taken?: boolean;
 }
 
 /** Hash of everything that decides a print except the paint function itself. */
@@ -46,17 +50,36 @@ const detachOffscreen: Detach = (c) => (c as OffscreenCanvas).transferToImageBit
 export function recordPrints<T>(fn: () => T, detach: Detach = detachOffscreen): { result: T; records: PrintRecord[] } {
   const live: { sig: string; r: PrintResult }[] = [];
   setPrintHook((pts, opts, draw) => { const r = draw(pts, opts); live.push({ sig: printSig(pts, opts), r }); return r; });
+  canvasHook = (key, w, h, draw) => {
+    const c = mainCanvas(w, h); draw(c);
+    live.push({ sig: `canvas:${key}:${w}x${h}`, r: { canvas: c, glow: null, box: NO_BOX, pxPerUnit: 1, mean: '#000' } as PrintResult });
+    return c;
+  };
   let result: T;
-  try { result = fn(); } finally { setPrintHook(null); }
+  try { result = fn(); } finally { setPrintHook(null); canvasHook = null; }
   const records = live.map(({ sig, r }): PrintRecord => ({ sig, image: detach(r.canvas), glow: r.glow ? detach(r.glow) : null, box: r.box, pxPerUnit: r.pxPerUnit, mean: r.mean }));
   return { result, records };
 }
 
 export interface ReplayStats { hit: number; miss: number }
 
+/**
+ * A canvas a builder paints by hand (not through the kit's `printCard`): the ground of a hero's page, say. `key` names
+ * everything that decides what is painted. Recorded like a print in the worker, answered from the record on the main
+ * thread; with neither (a test, a capture) it is painted on the spot.
+ */
+type CanvasHook = (key: string, w: number, h: number, draw: (c: AnyCanvas) => void) => AnyCanvas;
+let canvasHook: CanvasHook | null = null;
+const NO_BOX = { x0: 0, y0: 0, x1: 0, y1: 0, w: 0, h: 0 } as unknown as PrintResult['box'];
+
+export function printedCanvas(key: string, w: number, h: number, draw: (c: AnyCanvas) => void): AnyCanvas {
+  if (canvasHook) return canvasHook(key, w, h, draw);
+  const c = mainCanvas(w, h); draw(c); return c;
+}
+
 /** Drop a record that will not be used (its pictures are released). */
 export function releasePrints(records: readonly PrintRecord[]): void {
-  for (const r of records) { r.image.close(); r.glow?.close(); }
+  for (const r of records) { r.image.close(); r.glow?.close(); for (const c of [r.canvas, r.glowCanvas]) if (c) { c.width = c.height = 1; } r.canvas = r.glowCanvas = undefined; }
 }
 
 const mainCanvas = (w: number, h: number): AnyCanvas => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -70,26 +93,45 @@ function paint(img: ImageBitmap, make: (w: number, h: number) => AnyCanvas): Any
 }
 
 /**
+ * Draw a record's pictures onto canvases now, so that the replay (which runs inside a build, in one go) finds them done.
+ * Copying a picture onto a canvas is the slowest part of a replay; a caller that has many records does it a few at a time.
+ */
+export function prepaint(r: PrintRecord): void {
+  if (r.canvas) return;
+  r.canvas = paint(r.image, mainCanvas);
+  if (r.glow) r.glowCanvas = paint(r.glow, mainCanvas);
+}
+
+/**
  * Run `fn` with the kit's prints answered from `records`, in order. Returns what `fn` returns and how many prints were
  * answered (`hit`) and how many had to be drawn here (`miss`). Used on the main thread. Pictures not used are released.
  */
-export function replayPrints<T>(records: readonly PrintRecord[], fn: () => T, make: (w: number, h: number) => AnyCanvas = mainCanvas): { result: T; stats: ReplayStats } {
+export function replayPrints<T>(records: readonly PrintRecord[], fn: () => T, make: (w: number, h: number) => AnyCanvas = mainCanvas, keep = false): { result: T; stats: ReplayStats } {
   const used = new Array<boolean>(records.length).fill(false);
   const stats: ReplayStats = { hit: 0, miss: 0 };
   let cursor = 0;
   setPrintHook((pts, opts, draw) => {
     const sig = printSig(pts, opts);
     let at = -1;
-    for (let i = cursor; i < records.length; i++) if (!used[i] && records[i]!.sig === sig) { at = i; break; }
+    for (let i = cursor; i < records.length; i++) if (!used[i] && !records[i]!.taken && records[i]!.sig === sig) { at = i; break; }
     if (at < 0) { stats.miss++; return draw(pts, opts); }
-    used[at] = true; cursor = at + 1; stats.hit++;
+    used[at] = true; records[at]!.taken = true; cursor = at + 1; stats.hit++;
     const rec = records[at]!;
-    return { canvas: paint(rec.image, make), box: rec.box, pxPerUnit: rec.pxPerUnit, mean: rec.mean, glow: rec.glow ? paint(rec.glow, make) : null };
+    const ready = rec.canvas && make === mainCanvas;
+    return { canvas: ready ? rec.canvas! : paint(rec.image, make), box: rec.box, pxPerUnit: rec.pxPerUnit, mean: rec.mean, glow: rec.glow ? (ready && rec.glowCanvas ? rec.glowCanvas : paint(rec.glow, make)) : null };
   });
+  canvasHook = (key, w, h, draw) => {
+    const sig = `canvas:${key}:${w}x${h}`;
+    const at = records.findIndex((r, i) => !used[i] && !r.taken && r.sig === sig);
+    if (at < 0) { stats.miss++; const c = make(w, h); draw(c); return c; }
+    used[at] = true; records[at]!.taken = true; stats.hit++;
+    const rec = records[at]!;
+    return rec.canvas && make === mainCanvas ? rec.canvas : paint(rec.image, make);
+  };
   try {
     return { result: fn(), stats };
   } finally {
-    setPrintHook(null);
-    records.forEach((r, i) => { if (!used[i]) { r.image.close(); r.glow?.close(); } });
+    setPrintHook(null); canvasHook = null;
+    if (!keep) records.forEach((r, i) => { if (!used[i] && !r.taken) releasePrints([r]); });
   }
 }

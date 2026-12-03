@@ -13,6 +13,7 @@ function fake() {
   const real = {
     state, record: false,
     start: vi.fn(async () => { state.started = true; }),
+    prime: vi.fn(() => { calls.push('prime'); }),
     toggleMute: vi.fn(() => { state.muted = !state.muted; return state.muted; }),
     update: vi.fn(() => { calls.push('update'); }),
     gesture: vi.fn(() => { calls.push('gesture'); }),
@@ -35,6 +36,18 @@ it('starts playing on the first gesture and not before', async () => {
   await vi.waitFor(() => expect(a.state.started).toBe(true));
   expect(f.load).toHaveBeenCalledTimes(1);
   target.dispatchEvent(new Event('pointerdown'));
+  expect(f.load).toHaveBeenCalledTimes(1);
+  expect(f.real.start).toHaveBeenCalledTimes(1);
+});
+
+it('opens the device ahead of the first gesture without starting to play', async () => {
+  const f = fake();
+  const a = new LazyAudio(f.load);
+  await a.prime();
+  expect(f.real.prime).toHaveBeenCalledTimes(1);
+  expect(f.real.start).not.toHaveBeenCalled();
+  expect(a.state.started).toBe(false);
+  await a.start();
   expect(f.load).toHaveBeenCalledTimes(1);
   expect(f.real.start).toHaveBeenCalledTimes(1);
 });

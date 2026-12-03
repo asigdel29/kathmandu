@@ -37,9 +37,12 @@ import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
 import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
+import { LightWalk, ProgramWarmer, shadowStandIns, type WarmRenderer } from './render/programWarm.ts';
 import { prepareVehicleType, prewarmVehicles } from './vehicles/paperVehicle.ts';
 import { preparePuppet } from './paper/puppet.ts';
 import { FIGURE_KINDS } from './people/PedFigures.ts';
+import { preparePigeon } from './fly/paperFlyers.ts';
+import { tileWork } from './world/tileWork.ts';
 import { prints } from './paper/prints/service.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
@@ -101,6 +104,8 @@ interface KtmDebug {
   activity?: string;
   /** Live aircraft: the feed, the planes in range and the tags on screen. */
   air?: AirDebug;
+  /** What the workers have done so far: print jobs (and the failures) and tile dressing jobs. */
+  workers?: { prints: { jobs: number; failed: number; hit: number; miss: number }; tiles: { jobs: number; failed: number } };
 }
 declare global { interface Window { __ktmReady?: boolean; __ktm?: unknown; __ktmDebug?: KtmDebug } }
 
@@ -170,9 +175,12 @@ async function main(): Promise<void> {
   const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
   // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
   // way of the start); a test or a capture prints on this thread, as it always did.
-  const printsInWorker = !navigator.webdriver && !document.body.classList.contains('capture');
+  const printsInWorker = new URLSearchParams(location.search).has('workers') || (!navigator.webdriver && !document.body.classList.contains('capture')); // `?workers` puts the worker path on under a test too
   prints.enabled = false;
   const renderer = look.renderer;
+  // Checking every new program's logs and link status is a handful of blocking round trips to the GPU process each (about 4 s of the
+  // main thread over the valley route). A development build and `?shaderErrors` keep the check; a player's build does without.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV || new URLSearchParams(location.search).has('shaderErrors');
   document.body.appendChild(renderer.domElement);
   const gate = new DrawGate();
   addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); director.aspect = innerWidth / innerHeight; gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
@@ -220,7 +228,30 @@ async function main(): Promise<void> {
   };
   const streetLights = new StreetLights(scene, () => props.lamps());
   const streamer = new TileStreamer(scene, physics, walk, props, loader, look.buildings);
-  const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk });
+  // New shader programs are linked in parallel by the driver before what needs them is shown: a first draw would otherwise wait for the link on this thread.
+  // The scene is drawn into the post pass's linear target, and a program is keyed on the target it is drawn into: compiled against the canvas
+  // (no target set) it would be a program nothing uses, and the first real draw would link its own on this thread.
+  const warmer = new ProgramWarmer(renderer as unknown as WarmRenderer);
+  warmer.eager = true; // under the loading screen no frame is running to spare: the reads are made at once, until the world is up
+  // each compile call walks the whole scene for its lights (tens of ms with the heroes in): this answers the walk from a short list
+  const lights = new LightWalk(scene);
+  const compileInScene = (o: THREE.Object3D, target: THREE.WebGLRenderTarget = look.post.rtScene, lit = true): Promise<void> => {
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    // what the shadow pass will draw it with (a depth program `compile` does not build) is linked beside it
+    const shadows = shadowStandIns(o);
+    const done = lights.during(() => Promise.all([renderer.compileAsync(o, camera, lit ? scene : (o as unknown as THREE.Scene)), shadows.children.length ? renderer.compileAsync(shadows, camera, scene) : undefined]));
+    renderer.setRenderTarget(was);
+    // linked in the background, then read for the first time a few ms per frame, so the first draw is neither
+    return done.then(() => Promise.all([warmer.warm(o), warmer.warm(shadows)]), () => undefined).then(() => undefined);
+  };
+  const precompile = (o: THREE.Object3D): Promise<void> => compileInScene(o);
+  // The blur of the Walk lens is a 60-tap shader whose link holds a frame for the better part of 100 ms: it is linked before the lens first
+  // draws it (a mode switch), and again whenever the frame's size gives it a new tap count.
+  const linkBlur = (): Promise<void> => { const b = look.blurStandIn(); return compileInScene(b.object, b.target, false); }; // a full-screen pass is drawn alone, with no lights: its program is keyed on that
+  look.blurChanged = () => { void linkBlur(); };
+  streamer.precompile = precompile; props.precompile = precompile; signage.precompile = precompile;
+  const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r) });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
   // Live aircraft over the valley, the Tribhuvan airfield they use, and the layers switch that turns them on and off.
@@ -408,6 +439,7 @@ async function main(): Promise<void> {
   const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null, mode: 'walk', altitude: 0 };
   window.__ktmDebug = debug;
   debug.air = air.debug;
+  debug.workers = { prints: prints.totals, tiles: tileWork.totals };
   // Sound stays silent until the first key or pointer press (browser autoplay rule); its code loads then too. It is all paper: flaps, steps, a rumble, a felt piano.
   const audioBase = `${import.meta.env.BASE_URL}audio/`;
   const audio = new LazyAudio(async () => {
@@ -435,6 +467,7 @@ async function main(): Promise<void> {
   let releaseTiles = (): void => {};
   if (exploreStart && lean) streamer.hold(new Promise<void>((r) => { releaseTiles = r; }));
   if (lean) props.budgetMs = 8;
+  if (lean) void audio.prime(); // the audio device opens now, under the loading screen, not on the first key press in the middle of a walk
   await streamer.update(start, exploreStart && lean ? 'preview' : true, ringLv);
   performance.mark('ktm:first-tile');
   props.restart(start, props.budgetMs); // the first tiles pop up around the start, nearest first; a player's first frame bakes only the nearest few props (the street fills in over the next frames)
@@ -863,16 +896,21 @@ async function main(): Promise<void> {
   if (navigator.webdriver || document.body.classList.contains('capture')) await audio.prepare();
   performance.mark('ktm:ready');
   window.__ktmReady = true;
+  warmer.eager = false;
   prints.enabled = printsInWorker;
   releaseTiles();
   streamer.previews = lean;
   if (parkLater) void streamer.whenFull(startTile!).then(spawnParked);
   if (lean) {
     const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
-    void look.buildings.prewarm(idle, true).then(() => (config.traffic ? prewarmVehicles(look.paper, tunings.vehicles, undefined, idle) : undefined));
+    // The walker is hidden until the first Walk: its shaders are compiled now, in parallel by the driver, so that showing it
+    // does not stop a frame while they link.
+    const warmWalker = async (): Promise<void> => { await idle(); await linkBlur(); await compileInScene(player.mesh); };
+    void look.buildings.prewarm(idle, true).then(() => (config.traffic ? prewarmVehicles(look.paper, tunings.vehicles, undefined, idle) : undefined)).then(warmWalker);
     // the people and the drivers' cards, printed in the print worker while the street fills
     for (const k of FIGURE_KINDS) void preparePuppet(k, look.paper);
     void preparePuppet('rider', look.paper);
+    if (config.pigeons) void preparePigeon(look.paper);
     for (const k of ['kurta', 'jeans', 'sari'] as const) void preparePuppet(k, look.paper, true);
   }
   if (!missionsEarly) void loadMissions().then(installMissions);

@@ -38,6 +38,20 @@ export function coverTextures(tints: ArrayLike<number>, n: number): CoverTexture
   return { size: n, t0, t1 };
 }
 
+/** `coverTextures`, a row at a time, calling `slice` between rows (which may hand the frame back). */
+export async function coverTexturesSliced(tints: ArrayLike<number>, n: number, slice: () => Promise<void>): Promise<CoverTextures> {
+  const t0 = new Uint8Array(n * n * 4), t1 = new Uint8Array(n * n * 4);
+  for (let r = 0; r < n; r++) {
+    if (!(r & 7)) await slice();
+    for (let i = r * n; i < (r + 1) * n; i++) {
+      const w = coverWeights(tints[i * 3]!, tints[i * 3 + 1]!, tints[i * 3 + 2]!);
+      for (let k = 0; k < 4; k++) t0[i * 4 + k] = Math.round(w[k]! * 255);
+      t1[i * 4] = Math.round(w[4]! * 255); t1[i * 4 + 1] = Math.round(w[5]! * 255); t1[i * 4 + 3] = 255;
+    }
+  }
+  return { size: n, t0, t1 };
+}
+
 /** The weights texture sampled bilinearly at tile-local (x, z) metres: what the shader reads (8-bit, 0..255 per cover). */
 export function sampleCover(tex: CoverTextures, tileM: number, x: number, z: number): number[] {
   const n = tex.size, M = n - 1;

@@ -4,7 +4,11 @@
  */
 import type { PrintReply, PrintRequest } from './printWorker.ts';
 import { jobKey, type PrintJob } from './jobs.ts';
-import { replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
+import { nextFrame } from '../../frame.ts';
+import { prepaint, replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
+
+/** Milliseconds a frame spends copying the worker's pictures onto canvases (the next picture waits for the next frame). */
+const PREPAINT_SLICE_MS = 3;
 
 export interface PrintTotals { jobs: number; workerMs: number; hit: number; miss: number; failed: number }
 
@@ -52,7 +56,7 @@ class PrintService {
     const p = new Promise<PrintRecord[] | undefined>((resolve) => {
       this.pending.set(id, (r) => {
         this.inflight.delete(key);
-        if (r.records) { this.totals.jobs++; this.totals.workerMs += r.ms; resolve(r.records); } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
+        if (r.records) { this.totals.jobs++; this.totals.workerMs += r.ms; void this.warm(r.records).then(() => resolve(r.records)); } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
       });
       w.postMessage({ id, job } satisfies PrintRequest);
     });
@@ -60,9 +64,18 @@ class PrintService {
     return p;
   }
 
+  /** The pictures of a record put on canvases a few at a time, a frame apart: the build that replays them then only assembles. */
+  private async warm(records: PrintRecord[]): Promise<void> {
+    let t0 = performance.now();
+    for (const r of records) {
+      prepaint(r);
+      if (performance.now() - t0 > PREPAINT_SLICE_MS) { await nextFrame(); t0 = performance.now(); }
+    }
+  }
+
   /** Run a build with a record answering its prints; counts what was answered. */
-  replay<T>(records: readonly PrintRecord[], build: () => T): { result: T; stats: ReplayStats } {
-    const out = replayPrints(records, build);
+  replay<T>(records: readonly PrintRecord[], build: () => T, keep = false): { result: T; stats: ReplayStats } {
+    const out = replayPrints(records, build, undefined, keep);
     this.totals.hit += out.stats.hit; this.totals.miss += out.stats.miss;
     return out;
   }

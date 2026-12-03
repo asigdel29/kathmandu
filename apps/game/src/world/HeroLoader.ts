@@ -12,7 +12,8 @@ import { WallBuilder, type WallGrid } from '../physics/walls.ts';
 import type { WalkWorld } from '../physics/walker.ts';
 
 export interface HeroTransform { position: { x: number; y: number; z: number }; rotationY: number; scale: number }
-export type HeightFn = (worldX: number, worldZ: number) => number | undefined;
+export { frameHeightAt, type HeightFn } from './heroFrame.ts';
+import { frameHeightAt, type HeightFn, type TileHeights } from './heroFrame.ts';
 
 /** Pure placement: x,z = lonLatToLocal(lon, lat); y = (heightAt(x,z) ?? BASE_ELEVATION_M) - BASE_ELEVATION_M; rotationY = -rotationDeg*PI/180; scale. */
 export function heroTransform(hero: Pick<ManifestHero, 'lat' | 'lon' | 'rotationDeg' | 'scale'>, heightAt: HeightFn): HeroTransform {
@@ -21,17 +22,14 @@ export function heroTransform(hero: Pick<ManifestHero, 'lat' | 'lon' | 'rotation
   return { position: { x, y, z }, rotationY: -hero.rotationDeg * Math.PI / 180, scale: hero.scale };
 }
 
+/** How far from a hero's anchor the terrain it stands on is taken (m): its stairs and terraces reach a few hundred metres at most. */
+const HERO_GROUND_M = 250;
+
 /** Spawn point 60 m south of the anchor: { x, z: z + 60 }. */
 export const HERO_SPAWN_OFFSET_M = 60;
 export function heroSpawn(hero: Pick<ManifestHero, 'lat' | 'lon'>): { x: number; z: number } {
   const { x, z } = lonLatToLocal(hero.lon, hero.lat);
   return { x, z: z + HERO_SPAWN_OFFSET_M };
-}
-
-/** The ground height over the anchor at a point of the hero's frame (x east, z south, before its rotation): what a printed page on the terrain follows. */
-export function frameHeightAt(hero: Pick<ManifestHero, 'lat' | 'lon' | 'rotationDeg'>, heightAt: HeightFn): (x: number, z: number) => number {
-  const a = lonLatToLocal(hero.lon, hero.lat), y0 = heightAt(a.x, a.z) ?? BASE_ELEVATION_M, t = -hero.rotationDeg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
-  return (x, z) => (heightAt(a.x + x * c + z * s, a.z - x * s + z * c) ?? y0) - y0;
 }
 
 export function heroModelUrl(worldBase: string, slug: string, sha256: string): string { return `${worldBase}heroes/${slug}/${sha256}/model.glb`; }
@@ -69,7 +67,7 @@ export class HeroLoader {
    * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
    * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
    */
-  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld } = {}) {}
+  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[] } = {}) {}
   private built = new Map<string, PaperHero>();
 
   /** Starts loading every hero whose manifest `tile` is in `loaded` and whose anchor height is available (heightAt not undefined); removes+disposes heroes whose tile is no longer loaded (they may load again later). Returns a promise that settles when the loads started by this call have finished (never rejects). */
@@ -117,7 +115,10 @@ export class HeroLoader {
     this.inFlight.add(slug);
     try {
       const footprint = hero.footprint as [number, number][] | undefined;
-      const records = await prints.prepare({ kind: 'hero', slug, recipe: hero.paper, footprint });
+      // the worker prints on the same ground the build below will stand on, so its cards are taken from the record
+      const at = lonLatToLocal(hero.lon, hero.lat);
+      const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
+      const records = await prints.prepare({ kind: 'hero', slug, recipe: hero.paper, footprint, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles });
       // the tile went away while the cards were being printed: drop them
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { if (records) releasePrints(records); return; }
       const build = () => buildPaperHero(hero.paper!, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt) });
