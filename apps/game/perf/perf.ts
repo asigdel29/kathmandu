@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
-import { firstSampleOf, longTaskBreakdown, summedBreakdown, type CpuProfile } from './cpuTop.ts';
+import { firstSampleOf, longTaskBreakdown, perFrameCosts, summedBreakdown, type CpuProfile } from './cpuTop.ts';
 import { lonLatToLocal } from '@ktm/geo';
 import { gaps, longestIn, longTasksAfter, medianValley, report, valleyCompare, valleyTable, violations, worstGapAfter, type Budgets, type Profile, type ValleyResult } from './budget.ts';
 import { between, inputFields, mainFields, type Span } from './latencyStats.ts';
@@ -529,6 +529,13 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
         const offsetUs = sync - syncAt * 1000;
         const longs = d.long.filter((l) => l.start >= d.ready!).map((l) => ({ from: l.start, to: l.start + l.duration, label: `${((l.start - d.marks.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms` }));
         const slowWins = d.frames.flatMap((f, i) => (i > 0 && f.t > d.ready! + 500 && f.t - d.frames[i - 1]!.t > 25 ? [{ from: d.frames[i - 1]!.t, to: f.t }] : [])); // every frame over 25 ms, all together: the steady spikes under the long tasks
+        // the 15 largest costs of a frame, by the route's parts: ms per frame (the first column by the function's own lines, the second with everything it called)
+        for (const [name, span] of [['Explore', { from: d.marks.explore0!, to: d.marks.explore1! }], ['Walk', { from: d.marks.walk0!, to: d.marks.walk1! }], ['streaming', { from: d.ready!, to: d.ready! + STREAM_WINDOW_MS }]] as const) {
+          const n = d.frames.filter((f) => f.t > span.from && f.t <= span.to).length;
+          const c = perFrameCosts(cpu as CpuProfile, offsetUs, span, n, 15);
+          const col = (xs: [string, number][]) => xs.map(([k, ms], i) => `${String(i + 1).padStart(2)}. ${ms.toFixed(3).padStart(7)} ms  ${k}`);
+          console.log(`the 15 largest costs of a frame, ${name} (${n} frames, ${c.busyMsPerFrame.toFixed(2)} ms of main-thread work per frame in all)\n  by the function's own lines:\n${col(c.self).map((l) => `    ${l}`).join('\n')}\n  with everything it called:\n${col(c.total).map((l) => `    ${l}`).join('\n')}`);
+        }
         console.log(`what the frames over 25 ms were made of, all together:\n${summedBreakdown(cpu as CpuProfile, offsetUs, slowWins)}`);
         console.log(`what each long task was made of (with everything the function called):\n${longTaskBreakdown(cpu as CpuProfile, offsetUs, longs).join('\n')}`);
       }
