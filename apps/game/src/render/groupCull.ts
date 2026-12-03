@@ -47,6 +47,7 @@ export class GroupCull {
     if (this.items.size === 0) { this.hidden = 0; return; }
     const horizontal = Math.hypot(toLight.x, toLight.z);
     const tanElev = Math.max(0.15, toLight.y / (horizontal || 1e-6));
+    camera.updateMatrixWorld(); // the camera has moved since it was last drawn: its matrices must be the ones about to be drawn
     this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.pv);
     let hidden = 0;

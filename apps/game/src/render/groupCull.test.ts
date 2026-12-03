@@ -56,3 +56,19 @@ it('leaves a group shown once it is removed, and ignores one with nothing in it'
   expect(g.visible).toBe(true);
   expect(cull.has(g)).toBe(false);
 });
+
+it('culls against the camera as it stands now, not as it was last drawn', () => {
+  const cull = new GroupCull();
+  const g = box(0, 0, 0);
+  cull.add(g);
+  const cam = camera();
+  cam.updateMatrixWorld(true); // drawn once, looking at the group
+  cull.update(cam, LIGHT_HIGH);
+  expect(g.visible).toBe(true);
+  cam.position.set(0, 50, 5000); cam.lookAt(0, 0, 9000); // moved away without a draw in between (a teleport, a restart)
+  cull.update(cam, LIGHT_HIGH);
+  expect(g.visible).toBe(false);
+  cam.position.set(0, 50, 100); cam.lookAt(0, 0, 0);
+  cull.update(cam, LIGHT_HIGH);
+  expect(g.visible).toBe(true);
+});
