@@ -968,6 +968,7 @@ async function main(): Promise<void> {
    * `riseDt` is the paper's own clock where it differs from the world's: a held world (frameDt 0) still lets paper finish rising.
    */
   const tick = (frameDt: number, forced?: number, riseDt = frameDt, camDt = frameDt) => {
+    latency.lapStart();
     const dt = Math.min(frameDt, 0.05);
     const cdt = Math.min(camDt, 0.05); // the camera's own step: a held world stands still, the camera does not
     simTime += frameDt;
@@ -1000,6 +1001,7 @@ async function main(): Promise<void> {
         if (flight) stepFlight(STEP, axes);
         physics.step(STEP);
       }
+      latency.lap('walker and physics steps');
       for (let i = vehicles.length - 1; i >= 0; i--) {
         const v = vehicles[i]!;
         v.syncVisual(dt);
@@ -1023,10 +1025,12 @@ async function main(): Promise<void> {
       if (traffic || peds) graph.sync(navTiles());
       const at: Vehicle | null = driving;
       const focusPos = travel ?? (exploring ? camFocus : at ? at.group.position : ridePos() ?? player.position);
+      latency.lap('vehicles');
       if (traffic && nearView) {
         // Kinematic targets set here are reached by the colliders during the next frame's physics steps.
         traffic.update(steps * STEP, focusPos, [focusPos, ...life.obstacles()]);
       }
+      latency.lap('traffic');
       if (peds && nearView) {
         syncPedSpawns();
         // People wait for ambient traffic and for any drivable vehicle that is moving.
@@ -1037,12 +1041,14 @@ async function main(): Promise<void> {
           const p = v.group.position;
           cars.push({ x: p.x, z: p.z, yaw: v.speedMs >= 0 ? v.yaw : v.yaw + Math.PI, length: v.tuning.length, width: v.tuning.width, v: sp });
         }
+        latency.lap('people: spawn points, cars');
         peds.update(steps * STEP, focusPos, cars);
       }
     } else if (peds) {
       // A frozen scene still hands the people their figures once the models have loaded.
       peds.update(0, player.position);
     }
+    latency.lap('people');
     const car: Vehicle | null = driving;
     // The printed contour step under the player's feet (the physics surface stays smooth).
     player.footLiftTarget = car ? 0 : streamer.stepOffsetAt(player.position.x, player.position.z);
@@ -1061,6 +1067,7 @@ async function main(): Promise<void> {
       else follow.update(cdt, focus, input, lookAt, headingNow);
       director.syncWalkLens();
     }
+    latency.lap('camera');
     // V walks from the map camera and returns to it; the hand-off is a move, never a cut.
     if (input.wasPressed('KeyV')) {
       input.consume('KeyV');
@@ -1094,6 +1101,7 @@ async function main(): Promise<void> {
     // Everything that follows the camera (streaming, sound, tags, maps) follows the ground it looks at while the director places it.
     if (director.drives) focus.copy(exploreTarget());
     cameraUi.setHeading(director.drives ? director.view.heading : headingOfYaw(follow.yaw));
+    latency.lap('tour and interface');
     if (input.pausePressed) clock.togglePause();
     clock.advance(frameDt);
     // Light over time: the spec's moods blended by the game clock (or held by ?mood=), the rig turned with the camera.
@@ -1112,20 +1120,28 @@ async function main(): Promise<void> {
     weatherPaper.update(simTime, focus, (x, z) => { const y = groundY(x, z); return Number.isFinite(y) ? y : undefined; });
     updateGlow(); // lit panes (headlights, tail lamps, windows) follow the mood's glow
     applyLight();
+    latency.lap('clock, light, weather');
     look.setLens(director.sharp, director.dist);
     props.shade.tint = look.post.o.shadowTint; props.shade.light.copy(PAGE_LIGHT.value); // the pools under poles and lamps: the world's shadow colour, away from the key
+    latency.lap('lens and lights');
     props.update(frameDt, focus);
+    latency.lap('props');
     signage.update(frameDt, held ? held.at : focus);
+    latency.lap('signs');
     life.update(frameDt, held ? held.at : focus, Math.min(1, look.lamp), focus);
     if (!propsWarm) propsWarm = props.prewarm(3);
+    latency.lap('street life');
     streetLights.update(frameDt, focus, look.lamp);
     syncAcc += frameDt;
     if (syncAcc >= 0.75) { syncAcc = 0; syncWater(); syncPerches(); }
+    latency.lap('street lights, water');
     pigeons?.update(dt, focus, simTime);
     look.buildings.rise.advance(Math.min(riseDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
+    latency.lap('birds, rise clock');
     air.update(frameDt, simTime, held ? held.at : focus); // aircraft, their tags and the airfield, on the same clock
     // Stepping out to a thinner ring level unloads at once. Stepping in loads more tiles, so it waits until the camera has stayed
     // in that band for RING_SETTLE_MS: a zoom that flies through the bands never builds the tiles of the ones it passes.
+    latency.lap('air');
     const wantLv: 0 | 1 | 2 = modeBusy || director.mode === 'walk' || !director.drives ? 0 : ringLevel(director.dist, ringLv);
     const nowMs = performance.now();
     if (wantLv !== ringWant) { ringWant = wantLv; ringWantSince = nowMs; }
@@ -1137,6 +1153,7 @@ async function main(): Promise<void> {
     // Anything that arrived from a model file since the last sweep goes on paper too.
     sweepAcc += frameDt;
     if (sweepAcc >= 0.5) { sweepAcc = 0; look.materials.sweep(scene); }
+    latency.lap('streaming rings');
     const speed = car ? Math.abs(car.speedMs) : 0;
     debug.speed = speed; debug.speedKmh = msToKmh(speed); debug.driving = car ? car.type : null; debug.vehicles = vehicles.length;
     debug.mode = modeOf({ driving: car !== null, sailing: sailing !== null, flying: flight !== null });
@@ -1154,6 +1171,7 @@ async function main(): Promise<void> {
     debug.pedCount = peds?.count ?? 0;
     debug.cameraMode = director.mode;
     if (input.mutePressed && !exploring) audio.toggleMute();
+    latency.lap('debug, hero state');
     audio.syncTemples(streamer.loaded().values());
     const ti = tileIndexAt(focus.x, focus.z);
     const zone = inGrid(ti.i, ti.j) ? manifest.tiles[tileId(ti.i, ti.j)]?.zone : undefined;
@@ -1170,7 +1188,9 @@ async function main(): Promise<void> {
       status: source === 'offline' ? 'Offline: showing a default dusty sky.'
         : `${source === 'live' ? 'Live' : weather.label(wallNow)} · ${Math.round(atState.tempC)}°C · PM2.5 ${Math.round(atState.pm25)} · AQI ${Math.round(atState.aqi)}`,
     });
+    latency.lap('sound');
     hud.update(dt, focus, clock.time, clock.paused, car ? msToKmh(car.speedMs) : sailing ? msToKmh(sailing.sim.speed) : fp ? msToKmh(fp.speed) : undefined, traffic?.count);
+    latency.lap('hud, sky card');
     if (input.mapPressed && mapScreen.toggle(focus.x, focus.z)) input.releasePointer();
     const yaw = car ? car.yaw : rideYaw() ?? player.heading;
     const headingDeg = director.mode === 'explore' ? director.view.heading : headingFromDirection(Math.sin(yaw), Math.cos(yaw));
@@ -1218,6 +1238,7 @@ async function main(): Promise<void> {
     hud.setPaused(clock.pausedByPlayer);
     menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions?.listOpen ?? false, list: missions?.listView() ?? NO_LIST, mission: missions?.hudView(actor.x, actor.z, clock.time) });
     debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers?.count ?? 0 } : null;
+    latency.lap('map, minimap, missions, menus');
     input.endFrame(!config.freeze && steps === 0);
   };
   /** The lens focuses on the player's chest (or the held look-at point), or on the ground the free camera looks at. */

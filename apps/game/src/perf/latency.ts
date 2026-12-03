@@ -24,6 +24,26 @@ export class Ring {
 }
 
 export class Latency {
+  private readonly lapNames: string[] = [];
+  private readonly lapIndex = new Map<string, number>();
+  private lapAcc = new Float64Array(64);
+  private lapAt = 0;
+
+  /** Start timing the parts of an update. */
+  lapStart(): void { this.lapAt = performance.now(); }
+  /** The time since the last lap or the start belongs to the part called `name` (parts are made on first use, in the order they first run). */
+  lap(name: string): void {
+    const now = performance.now();
+    let i = this.lapIndex.get(name);
+    if (i === undefined) {
+      i = this.lapNames.length; this.lapNames.push(name); this.lapIndex.set(name, i);
+      if (i >= this.lapAcc.length) { const bigger = new Float64Array(this.lapAcc.length * 2); bigger.set(this.lapAcc); this.lapAcc = bigger; }
+    }
+    this.lapAcc[i]! += now - this.lapAt; this.lapAt = now;
+  }
+  /** Milliseconds spent in each part since the page began. */
+  sectionTotals(): { names: string[]; ms: number[] } { return { names: [...this.lapNames], ms: Array.from(this.lapAcc.subarray(0, this.lapNames.length)) }; }
+
   /** Main-thread ms of each drawn frame; time = when its callback began. */
   readonly frame = new Ring();
   readonly key = new Ring();

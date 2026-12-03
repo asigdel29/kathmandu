@@ -196,9 +196,15 @@ const RECORDER = `(() => {
 })();`;
 
 interface Loaf { start: number; duration: number; block: number; scripts: { d: number; f: string; u: string; c: number; inv: string; t: string }[] }
-interface Dump { frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
+type Secs = { names: string[]; ms: number[]; frames: number };
+interface Dump { secs?: Record<string, Secs>; frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
 const dump = (page: Page) => page.evaluate(() => (window as unknown as { __perf: Dump }).__perf);
-const mark = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { __perf: { mark(n: string): number } }).__perf.mark(n), name);
+const mark = (page: Page, name: string) => page.evaluate((n) => {
+  const w = window as unknown as { __perf: { mark(n: string): number; secs?: Record<string, { names: string[]; ms: number[]; frames: number }> }; __ktm?: { latency: { sectionTotals(): { names: string[]; ms: number[] }; frame: { count: number } } } };
+  // where the update's time has gone so far, and how many frames have drawn: the difference of two marks is the share of each part over the span
+  if (w.__ktm?.latency) (w.__perf.secs ??= {})[n] = { ...w.__ktm.latency.sectionTotals(), frames: w.__ktm.latency.frame.count };
+  return w.__perf.mark(n);
+}, name);
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 
 async function launch(headless: boolean) {
@@ -572,6 +578,13 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const world = bytesBefore(resources, frame, isWorld);
     const total = bytesBefore(resources, Infinity);
     const trisMedian = (() => { const c = d.frames.filter((f) => f.t > frame + 500).map((f) => f.tris ?? 0).sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)]! : 0; })();
+    if (d.secs?.explore0 && d.secs.explore1 && d.secs.walk0 && d.secs.walk1) {
+      const per = (a: Secs, b: Secs) => b.names.map((n, i) => [n, (b.ms[i]! - (a.ms[a.names.indexOf(n)] ?? 0)) / Math.max(1, b.frames - a.frames)] as const);
+      const ex = new Map(per(d.secs.explore0, d.secs.explore1)), wk = new Map(per(d.secs.walk0, d.secs.walk1));
+      const names = [...new Set([...ex.keys(), ...wk.keys()])];
+      const sum = (m: Map<string, number>) => [...m.values()].reduce((x, y) => x + y, 0);
+      console.log(`${profile} where the update's time goes, ms per frame (Explore, Walk):\n${names.map((n) => `  ${(ex.get(n) ?? 0).toFixed(3).padStart(7)} ${(wk.get(n) ?? 0).toFixed(3).padStart(7)}  ${n}`).join('\n')}\n  ${sum(ex).toFixed(3).padStart(7)} ${sum(wk).toFixed(3).padStart(7)}  the update in all (the rest of the frame is the draw)`);
+    }
     const lat = await page.evaluate(() => (window as unknown as { __ktm: { latency: { snapshot(): Record<'frame' | 'key' | 'drag' | 'wheel' | 'keyRun' | 'dragRun' | 'wheelRun', { t: number[]; v: number[] }> } } }).__ktm.latency.snapshot());
     const spans = { Explore: { from: m.explore0!, to: m.explore1! }, Walk: { from: m.walk0!, to: m.walk1! }, Stream: { from: frame, to: frame + STREAM_WINDOW_MS } };
     const over17 = (s: Span) => between(lat.frame, s).filter((v) => v > 16.7).length;

@@ -1,4 +1,5 @@
 import { hyp } from '../fastMath.ts';
+import { latency } from '../perf/latency.ts';
 import * as THREE from 'three';
 import type { TileId } from '@ktm/geo';
 import palette from '../../../../world/style/palette.json';
@@ -463,6 +464,7 @@ export class Pedestrians {
   update(dt: number, player: XZ, cars: readonly PedCar[] = []): void {
     const n = Math.max(1, Math.ceil(dt / MAX_SUBSTEP_S));
     for (let i = 0; i < n; i++) this.sim.step(dt / n, player, cars);
+    latency.lap('people: simulation');
     // one record per person, kept from frame to frame
     const people = this.peopleBuf;
     for (let i = 0; i < this.sim.peds.length; i++) {
@@ -479,6 +481,7 @@ export class Pedestrians {
       for (const id of this.headings.keys()) if (!live.has(id)) this.headings.delete(id);
     }
     this.figures.update(dt, people, player);
+    latency.lap('people: figures');
     // Capsules are compacted: only people without a figure take an instance slot.
     let k = 0;
     for (const a of people) {
