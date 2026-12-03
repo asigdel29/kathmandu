@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { VehicleTuning, VehicleType } from '@ktm/schema';
 import type { PhysicsHost } from '../physics/PhysicsHost.ts';
+import type { DynamicCull } from '../render/dynamicCull.ts';
 import type { GroundBox } from '../physics/walls.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { hasPuppetTemplate, preparePuppet, type PuppetKind } from '../paper/puppet.ts';
@@ -443,8 +444,13 @@ export interface TrafficViewOptions extends Partial<TrafficOptions> {
   groundY?: (x: number, z: number) => number | undefined;
   /** The paper the vehicles and their drivers are printed on (the look's textures). Without it no vehicles are drawn. */
   paper?: PaperTextures;
+  /** Hides a vehicle that is out of view as a whole (its hundred cards are then not visited). */
+  cull?: DynamicCull;
 }
 
+/** A vehicle reaches this far from its origin (a bus, 12 m long) and stands this tall, m: what it is culled by. */
+export const VEHICLE_REACH_M = 8;
+export const VEHICLE_HEIGHT_M = 4;
 const COLLIDER_RADIUS_M = 60;
 const COLLIDER_HYSTERESIS_M = 5;
 const MAX_SUBSTEP_S = 0.05;
@@ -480,8 +486,11 @@ export class Traffic {
    * `physics`: the on-call rigid-body world. Traffic moves along its edges without it; only once it is up (a vehicle is being
    * driven) do the cars near the player also get kinematic boxes in it, so the player's vehicle can hit them.
    */
+  private cull?: DynamicCull;
+
   constructor(private scene: THREE.Scene, private physics: PhysicsHost, graph: NavGraph, private tunings: Record<VehicleType, VehicleTuning>, opts: TrafficViewOptions = {}) {
-    const { colliderRadius = COLLIDER_RADIUS_M, groundY, paper, ...simOpts } = opts;
+    const { colliderRadius = COLLIDER_RADIUS_M, groundY, paper, cull, ...simOpts } = opts;
+    this.cull = cull;
     this.colliderRadius = colliderRadius;
     this.groundY = groundY;
     this.paper = paper;
@@ -505,6 +514,7 @@ export class Traffic {
     driver.position.copy(seatOffset(a.type));
     rig.seatFrame.add(driver);
     this.scene.add(rig.root);
+    this.cull?.add(rig.root, VEHICLE_REACH_M, VEHICLE_HEIGHT_M);
     const view: CarView = { rig, roll: 0, wheel: { spin: 0, steer: 0 } };
     this.views.set(a.id, view);
     return view;
@@ -513,6 +523,7 @@ export class Traffic {
   private dropView(id: number): void {
     const v = this.views.get(id);
     if (!v) return;
+    this.cull?.remove(v.rig.root);
     this.scene.remove(v.rig.root); // the clones' geometry and materials are shared, nothing to dispose
     this.views.delete(id);
   }

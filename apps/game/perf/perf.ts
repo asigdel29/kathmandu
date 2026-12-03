@@ -449,6 +449,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       await page.evaluate(([v, s]) => (window as unknown as { __ktm: KtmHandle }).__ktm.director.flyTo(v, s), [view, VALLEY.leg] as const);
       await sleep(VALLEY.leg);
     }
+    if (flag('census')) console.log(`${profile} route, Explore at the end of the legs: ${await coreView(page)}`);
     await exploreInputs(page, w, h);
     await mark(page, 'explore1');
 
@@ -459,6 +460,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await page.keyboard.down('w');
     const end = Date.now() + VALLEY.walk * 1000;
     while (Date.now() < end) { await sleep(2.6); await page.keyboard.down('d'); await sleep(0.4); await page.keyboard.up('d'); }
+    if (flag('census')) console.log(`${profile} route, Walk: ${await coreView(page)}`);
     await walkInputs(page);
     await page.keyboard.up('w');
     await mark(page, 'walk1');

@@ -13,6 +13,7 @@ import { FIGURE_POOL_DEFAULT } from './people/PedFigures.ts';
 import { PuppetBatch } from './people/PuppetBatch.ts';
 import { freezeStatic } from './render/frozen.ts';
 import { GroupCull } from './render/groupCull.ts';
+import { DynamicCull } from './render/dynamicCull.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
@@ -61,7 +62,7 @@ import { StreetLights } from './world/StreetLights.ts';
 import { TileLoader, createSurfaceMaterials } from './world/TileLoader.ts';
 import { TileStreamer } from './world/TileStreamer.ts';
 import { NavGraph } from './traffic/NavGraph.ts';
-import { Traffic } from './traffic/Traffic.ts';
+import { Traffic, VEHICLE_HEIGHT_M, VEHICLE_REACH_M } from './traffic/Traffic.ts';
 import { Pedestrians, type PedCar } from './people/Pedestrians.ts';
 import { WaterField } from './sail/waterField.ts';
 import { SAIL_VIEW, SailSession } from './sail/SailSession.ts';
@@ -460,6 +461,7 @@ async function main(): Promise<void> {
   // shadow it throws) is out of view, so the renderer's passes do not visit its thousand meshes one by one.
   scene.matrixAutoUpdate = false;
   const cull = new GroupCull();
+  const dynamicCull = new DynamicCull();
   streamer.onPlace = (g) => { freezeStatic(g); cull.add(g); };
   streamer.onRemove = (g) => cull.remove(g);
   const toLight = new THREE.Vector3();
@@ -549,7 +551,7 @@ async function main(): Promise<void> {
   const navTiles = () => [...streamer.loaded().values()].filter((t) => t.lod === 0);
   graph.sync(navTiles());
   const traffic = config.traffic
-    ? new Traffic(scene, physics, graph, tunings.vehicles, { ...rushHour(() => clock.time), paper: look.paper, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } })
+    ? new Traffic(scene, physics, graph, tunings.vehicles, { ...rushHour(() => clock.time), paper: look.paper, cull: dynamicCull, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } })
     : undefined;
   traffic?.update(0, start);
 
@@ -673,6 +675,7 @@ async function main(): Promise<void> {
     }
   };
   const pigeons = config.pigeons ? new Pigeons(scene, look.paper, perches) : undefined;
+  if (pigeons) pigeons.onRig = (g) => dynamicCull.add(g, 1.5, 1);
 
   let sailing: SailSession | null = null;
   let flight: PigeonSession | GliderSession | null = null;
@@ -1230,6 +1233,8 @@ async function main(): Promise<void> {
     placeHeroes();
     toLight.copy(look.lights.key.position).sub(look.lights.key.target.position);
     cull.update(camera, toLight);
+    for (const v of vehicles) if (!dynamicCull.has(v.group)) dynamicCull.add(v.group, VEHICLE_REACH_M, VEHICLE_HEIGHT_M);
+    dynamicCull.update(cull.frustum, toLight);
     crowdBatch.sync(cull.frustum);
     look.render(simTime, lensFocus);
     roadNames.update(camera, lensFocus, innerWidth, innerHeight);
