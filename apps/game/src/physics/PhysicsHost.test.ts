@@ -9,16 +9,30 @@ const tile = (id: string, x: number): LoadedTile => {
   return { id: id as TileId, group } as unknown as LoadedTile;
 };
 
-/** A stand-in for the physics chunk: records what the world was asked to build and in which order. */
-function fakeKit() {
+/** A stand-in for the physics chunk: records what the world was asked to build and in which order. A tile is `pieces` build steps. */
+function fakeKit(pieces = 1) {
   const log: string[] = [];
-  let created = 0;
+  const gone = new Set<string>();
+  let created = 0, warmed = 0;
   const kit = {
-    Physics: { create: async () => { created++; return { addTile: (t: LoadedTile) => log.push(`+${t.id}`), removeTile: (id: string) => log.push(`-${id}`), addHero: (s: string) => log.push(`+hero:${s}`), removeHero: (s: string) => log.push(`-hero:${s}`), step: () => log.push('step') }; } },
+    Physics: {
+      create: async () => {
+        created++;
+        return {
+          tileSteps: (t: LoadedTile) => { gone.delete(t.id); return Array.from({ length: pieces }, (_, i) => () => { if (!gone.has(t.id)) log.push(pieces === 1 ? `+${t.id}` : `+${t.id}:${i}`); }); },
+          removeTile: (id: string) => { gone.add(id); log.push(`-${id}`); },
+          heroSteps: (s: string) => [() => { log.push(`+hero:${s}`); }],
+          removeHero: (s: string) => log.push(`-hero:${s}`),
+          step: () => log.push('step'),
+          warm: () => { warmed++; },
+        };
+      },
+    },
     KinematicBoxes: class { size = 0; },
   } as unknown as PhysicsKit;
-  return { kit, log, created: () => created };
+  return { kit, log, created: () => created, warmed: () => warmed };
 }
+const later = () => new Promise<void>((r) => setTimeout(r, 20));
 
 describe('PhysicsHost', () => {
   it('loads nothing until it is asked, and remembers the tiles announced meanwhile', async () => {
@@ -59,15 +73,52 @@ describe('PhysicsHost', () => {
     expect(f.log.sort()).toEqual(['+late', '+stays']);
   });
 
-  it('passes tiles and heroes straight to the world once it is up, and steps it', async () => {
+  it('passes tiles and heroes to the world once it is up, a slice later, and steps it', async () => {
     const f = fakeKit();
     const host = new PhysicsHost(async () => f.kit);
     await host.ready();
     host.addTile(tile('x', 0)); host.addHero('temple', new THREE.Group(), []);
+    await later();
     host.step(1 / 60);
     host.removeTile('x' as TileId); host.removeHero('temple');
     expect(f.log).toEqual(['+x', '+hero:temple', 'step', '-x', '-hero:temple']);
     expect(host.steps).toBe(1); // a body made now is known to the world from the next step on
+  });
+
+  it('takes the world\'s first step once the first colliders are in, before it is ready, and only once', async () => {
+    const f = fakeKit();
+    const host = new PhysicsHost(async () => f.kit);
+    host.addTile(tile('a', 0));
+    await host.ready();
+    expect(f.warmed()).toBe(1);
+    host.addTile(tile('b', 800)); await later();
+    expect(f.warmed()).toBe(1);
+  });
+
+  it('builds what arrives after the world is up piece by piece, and drops the pieces of a tile that left', async () => {
+    const f = fakeKit(4);
+    const host = new PhysicsHost(async () => f.kit);
+    await host.ready();
+    const real = performance.now.bind(performance);
+    let fake = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => { fake += 4; return real() + fake; }); // two pieces fill a slice
+    host.addTile(tile('a', 0)); host.addTile(tile('b', 800));
+    expect(f.log).toEqual([]); // nothing builds inside the frame that announced the tile
+    await later();
+    vi.restoreAllMocks();
+    expect(f.log).toEqual(['+a:0', '+a:1', '+a:2', '+a:3', '+b:0', '+b:1', '+b:2', '+b:3']);
+
+    const g = fakeKit(4);
+    const h = new PhysicsHost(async () => g.kit);
+    await h.ready();
+    vi.spyOn(performance, 'now').mockImplementation(() => { fake += 4; return real() + fake; });
+    h.addTile(tile('c', 0));
+    await new Promise<void>((r) => setTimeout(r, 0)); // the first slice
+    h.removeTile('c' as TileId);
+    await later();
+    vi.restoreAllMocks();
+    expect(g.log.filter((l) => l.startsWith('+')).length).toBeLessThan(4);
+    expect(g.log).toContain('-c');
   });
 
   it('gives the main thread back while it builds many tiles', async () => {

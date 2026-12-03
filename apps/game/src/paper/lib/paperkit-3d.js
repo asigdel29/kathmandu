@@ -1250,10 +1250,15 @@ export class PaperPost {
     this.o = { ...LENS_DEFAULTS, ...opts };
     this.focus = new THREE.Vector3();
     renderer.toneMapping = THREE.NoToneMapping;
-    const rtOpts = { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace };
-    this.rtScene = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, samples: 4 });
-    this.rtScene.depthTexture = new THREE.DepthTexture(2, 2);
-    this.rtDof = new THREE.WebGLRenderTarget(2, 2, rtOpts);
+    // Game addition: the post chain's targets come in sets, one per render scale (dynamic resolution). A scale below 1 draws the
+    // scene, the blur and the grade into smaller targets and stretches the graded frame onto the canvas, which keeps its size:
+    // resizing a canvas is a 50 to 100 ms stall on a busy GPU, switching to a set already allocated costs nothing.
+    this.renderScale = 1;
+    this.sets = new Map();
+    const first = this._makeSet();
+    this.sets.set(1, first);
+    this.rtScene = first.scene;
+    this.rtDof = first.dof;
     const shared = {
       tDepth: { value: this.rtScene.depthTexture }, uRes: { value: new THREE.Vector2(2, 2) },
       uNear: { value: camera.near }, uFar: { value: camera.far },
@@ -1278,6 +1283,12 @@ export class PaperPost {
         uVignetteColor: { value: new THREE.Vector3() }, uTime: { value: 0 }, uSharpen: { value: 0 }, uSky: { value: 0 },
       },
     });
+    this.shared = shared;
+    // the graded frame of a smaller set, stretched onto the canvas
+    this.blit = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: 'varying vec2 vUv; uniform sampler2D tColor; void main() { gl_FragColor = texture2D( tColor, vUv ); }',
+      depthTest: false, depthWrite: false, uniforms: { tColor: { value: null } },
+    });
     this.debug = new THREE.ShaderMaterial({
       vertexShader: VERT, depthTest: false, depthWrite: false, uniforms: { ...shared, tColor: { value: this.rtScene.texture } },
       fragmentShader: COMMON + 'void main(){ float c = coc( vUv ) / max( uDof2.x, 1.0 ); float s = mix( vUv.y - uDof.x, ( viewDepth( vUv ) - uDof.y ) / uDof.y * uKD, uDof2.w ); gl_FragColor = vec4( s > 0.0 ? c : 0.0, s < 0.0 ? c : 0.0, 0.0, 1.0 ) + vec4( texture2D( tColor, vUv ).rgb * 0.25, 0.0 ); }',
@@ -1296,9 +1307,17 @@ export class PaperPost {
   }
   /** Release all GPU targets, shaders and quad geometry. */
   dispose() {
-    this.rtScene.depthTexture?.dispose(); this.rtScene.dispose(); this.rtDof.dispose();
-    this.dof.dispose(); this.grade.dispose(); this.debug.dispose(); this.quad.geometry.dispose();
+    for (const s of this.sets.values()) this._disposeSet(s);
+    this.dof.dispose(); this.grade.dispose(); this.debug.dispose(); this.blit.dispose(); this.quad.geometry.dispose();
   }
+  /** One set of the chain's targets (game addition, see the constructor); sized by `_fit`. */
+  _makeSet() {
+    const rtOpts = { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace };
+    const scene = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, samples: 4 });
+    scene.depthTexture = new THREE.DepthTexture(2, 2);
+    return { scene, dof: new THREE.WebGLRenderTarget(2, 2, rtOpts), grade: null };
+  }
+  _disposeSet(s) { s.scene.depthTexture?.dispose(); s.scene.dispose(); s.dof.dispose(); s.grade?.dispose(); }
   /** Re-read this.o (call after changing options at runtime). */
   apply() {
     const o = this.o, u = this.grade.uniforms;
@@ -1316,13 +1335,39 @@ export class PaperPost {
     this.dof.uniforms.uBoost.value = o.highlightBoost;
   }
   setSize(w, h) {
-    const pr = this.renderer.getPixelRatio(), W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr));
-    this.rtScene.setSize(W, H); this.rtDof.setSize(Math.max(2, Math.round(W * this.dofScale)), Math.max(2, Math.round(H * this.dofScale)));
+    this.w = w; this.h = h;
+    // a new frame size makes the sets of the other scales stale: they are allocated again when their scale is next used
+    for (const [k, s] of this.sets) if (k !== this.renderScale) { this._disposeSet(s); this.sets.delete(k); }
+    this._fit(this.sets.get(this.renderScale));
+  }
+  /** Draw at `scale` of the canvas' pixel ratio (1 = full): the targets of that scale's set are used from the next frame, the canvas is not touched. */
+  setRenderScale(scale) {
+    if (scale === this.renderScale) return;
+    this.renderScale = scale;
+    let s = this.sets.get(scale);
+    if (!s) { s = this._makeSet(); this.sets.set(scale, s); }
+    this._fit(s);
+  }
+  /** Size a set for the frame (w, h CSS px) at the render scale in use and make it the one the chain draws with. */
+  _fit(set) {
+    const pr = this.renderer.getPixelRatio() * this.renderScale, W = Math.max(2, Math.round((this.w ?? 2) * pr)), H = Math.max(2, Math.round((this.h ?? 2) * pr));
+    set.scene.setSize(W, H); set.dof.setSize(Math.max(2, Math.round(W * this.dofScale)), Math.max(2, Math.round(H * this.dofScale)));
+    if (this.renderScale < 1) { set.grade ??= new THREE.WebGLRenderTarget(W, H, { depthBuffer: false }); set.grade.setSize(W, H); }
+    this.rtScene = set.scene; this.rtDof = set.dof;
+    const sh = this.shared;
+    sh.tDepth.value = set.scene.depthTexture;
+    this.dof.uniforms.tColor.value = set.scene.texture; this.debug.uniforms.tColor.value = set.scene.texture;
+    this.grade.uniforms.tColor.value = set.dof.texture; this.grade.uniforms.tSharp.value = set.scene.texture;
     this.dof.uniforms.uRes.value.set(W, H);
     this.H = H; this.S = Math.min(W, H);   // the short side: a 9:16 frame blurs like a 16:9 one of the same width
     // a big frame blurs over more pixels: more taps keep the blur smooth (recompiles once per size class)
-    const taps = Math.round(this.o.taps * Math.min(2.5, Math.max(1, this.S / 1080)));
+    const taps = this.tapsFor(this.renderScale);
     if (this.dof.defines.TAPS !== taps) { this.dof.defines.TAPS = taps; this.dof.needsUpdate = true; }
+  }
+  /** The blur's tap count at a render scale (game addition): a new count is a new program, so the game links those of the scales it steps between ahead of use. */
+  tapsFor(scale) {
+    const pr = this.renderer.getPixelRatio() * scale, W = Math.max(2, Math.round((this.w ?? 2) * pr)), H = Math.max(2, Math.round((this.h ?? 2) * pr));
+    return Math.round(this.o.taps * Math.min(2.5, Math.max(1, Math.min(W, H) / 1080)));
   }
   render(time = 0) {
     const { renderer, scene, camera, o } = this;
@@ -1357,8 +1402,15 @@ export class PaperPost {
     renderer.setRenderTarget(this.rtDof);
     renderer.render(this.quad, this.quadCam);
     this.quad.material = this.grade;
-    renderer.setRenderTarget(null);
+    // a smaller set is graded into its own target and stretched onto the canvas; at full scale the grade is drawn onto the canvas itself
+    const small = this.renderScale < 1 ? this.sets.get(this.renderScale).grade : null;
+    renderer.setRenderTarget(small);
     renderer.render(this.quad, this.quadCam);
+    if (small) {
+      this.quad.material = this.blit; this.blit.uniforms.tColor.value = small.texture;
+      renderer.setRenderTarget(null);
+      renderer.render(this.quad, this.quadCam);
+    }
     // an optional overlay drawn over the finished frame, tested against the scene's depth (the peak tags)
     if (this.overlay && this.overlay.active) { const ac2 = renderer.autoClear; renderer.autoClear = false; this.overlay.render(renderer, camera, this.rtScene.depthTexture); renderer.autoClear = ac2; }
   }

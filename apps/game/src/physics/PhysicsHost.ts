@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { TileId } from '@ktm/geo';
 import type { LoadedTile } from '../world/TileLoader.ts';
 import type { KinematicBoxes } from './KinematicBoxes.ts';
+import type { BuildStep } from './chunks.ts';
 import type { Physics } from './Physics.ts';
 
 /** What the lazily loaded physics chunk exports (physics/rapier.ts). */
@@ -13,6 +14,14 @@ interface HeroRecord { root: THREE.Object3D; solids: { ring: [number, number][];
 /** Milliseconds of collider building per slice before the main thread is given back. */
 const SLICE_MS = 6;
 const yieldMain = () => new Promise<void>((r) => setTimeout(r, 0));
+/** Run pieces from the front of `queue` until `ms` have passed: each piece's follow-ups run before the pieces after it. */
+function runFor(queue: BuildStep[], ms: number): void {
+  const from = performance.now();
+  do {
+    const more = queue.shift()!();
+    if (more) queue.unshift(...more);
+  } while (queue.length && performance.now() - from <= ms);
+}
 
 /**
  * The rigid-body physics, on call. Nothing here imports Rapier: the engine (about two megabytes of WebAssembly, written into the
@@ -66,14 +75,14 @@ export class PhysicsHost {
     performance.measure('ktm:physics:engine', { start: t0, end: performance.now() });
     this.engine = engine;
     const t1 = performance.now();
+    const queue: BuildStep[] = [];
+    let warmed = false;
     for (;;) {
-      const jobs = this.pending();
-      if (jobs.length === 0) break;
-      let from = performance.now();
-      for (const job of jobs) {
-        job();
-        if (performance.now() - from > SLICE_MS) { await yieldMain(); from = performance.now(); }
-      }
+      if (queue.length === 0) queue.push(...this.pending());
+      // once the first colliders are in, the world takes its first step on its own: it costs 20 to 30 ms the first time (the engine's code runs cold), not in a frame of a drive
+      if (queue.length === 0 && !warmed) { warmed = true; queue.push(() => { engine.warm(); }); }
+      if (queue.length === 0) break;
+      while (queue.length) { runFor(queue, SLICE_MS); if (queue.length) await yieldMain(); }
     }
     // No await from the last empty check to here: nothing can have been announced in between.
     this.kit = kit; this.physics = engine; this.boxes = new kit.KinematicBoxes(engine); this.live = true;
@@ -81,27 +90,50 @@ export class PhysicsHost {
     return engine;
   }
 
-  /** The colliders still to build, tiles nearest the focus first, then the heroes. */
-  private pending(): (() => void)[] {
+  /** The pieces still to build, tiles nearest the focus first, then the heroes: each is the start of one tile's or hero's colliders and returns the rest of its pieces. */
+  private pending(): BuildStep[] {
     const engine = this.engine!;
     const dist = (t: LoadedTile) => { const c = t.group.position; return Math.hypot(c.x + 400 - this.focus.x, c.z + 400 - this.focus.z); };
-    const jobs: (() => void)[] = [];
+    const jobs: BuildStep[] = [];
     const todo = [...this.tiles.values()].filter((t) => this.builtTiles.get(t.id) !== t).sort((a, b) => dist(a) - dist(b));
     for (const t of todo) jobs.push(() => {
       if (this.tiles.get(t.id) !== t || this.builtTiles.get(t.id) === t) return;
       if (this.builtTiles.has(t.id)) engine.removeTile(t.id);
-      engine.addTile(t); this.builtTiles.set(t.id, t);
+      this.builtTiles.set(t.id, t);
+      return engine.tileSteps(t);
     });
     for (const [slug, h] of this.heroes) {
       if (this.builtHeroes.get(slug) === h) continue;
-      jobs.push(() => { if (this.heroes.get(slug) !== h || this.builtHeroes.get(slug) === h) return; engine.addHero(slug, h.root, h.solids); this.builtHeroes.set(slug, h); });
+      jobs.push(() => {
+        if (this.heroes.get(slug) !== h || this.builtHeroes.get(slug) === h) return;
+        this.builtHeroes.set(slug, h);
+        return engine.heroSteps(slug, h.root, h.solids);
+      });
     }
     return jobs;
   }
 
+  /**
+   * Pieces of colliders for what arrives once the world is up (a tile streaming in, a hero standing up), built a slice at a time between
+   * frames: a tile's building mesh is some 40,000 triangles, and built whole it holds the thread for 60 to 80 ms.
+   */
+  private later: BuildStep[] = [];
+  private draining = false;
+  private enqueue(steps: BuildStep[]): void {
+    this.later.push(...steps);
+    if (this.draining) return;
+    this.draining = true;
+    void this.drain();
+  }
+  private async drain(): Promise<void> {
+    try {
+      while (this.later.length) { await yieldMain(); runFor(this.later, SLICE_MS); }
+    } finally { this.draining = false; }
+  }
+
   addTile(tile: LoadedTile): void {
     this.tiles.set(tile.id, tile);
-    if (this.live) { if (this.builtTiles.has(tile.id)) this.engine!.removeTile(tile.id); this.engine!.addTile(tile); this.builtTiles.set(tile.id, tile); }
+    if (this.live) { if (this.builtTiles.has(tile.id)) this.engine!.removeTile(tile.id); this.builtTiles.set(tile.id, tile); this.enqueue(this.engine!.tileSteps(tile)); }
   }
 
   removeTile(id: TileId): void {
@@ -112,7 +144,7 @@ export class PhysicsHost {
   addHero(slug: string, root: THREE.Object3D, solids: { ring: [number, number][]; height: number }[] = []): void {
     const rec = { root, solids };
     this.heroes.set(slug, rec);
-    if (this.live) { this.engine!.addHero(slug, root, solids); this.builtHeroes.set(slug, rec); }
+    if (this.live) { this.builtHeroes.set(slug, rec); this.enqueue(this.engine!.heroSteps(slug, root, solids)); }
   }
 
   removeHero(slug: string): void {

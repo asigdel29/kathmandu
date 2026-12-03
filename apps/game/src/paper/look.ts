@@ -277,10 +277,10 @@ export class PaperLook {
    * chain sets it on whichever pass is in use, so a resize in the free camera (the plain copy in use) used to leave the blur's count
    * stale and relink the copy for nothing. A new count is a new program, which `blurChanged` hears of so that it is linked ahead of its use.
    */
-  private sizePost(w: number, h: number): void {
+  private sizePost(w?: number, h?: number, scale?: number): void {
     const in_use = this.post.dof, taps = this.dofPass.defines?.TAPS;
     this.post.dof = this.dofPass;
-    this.post.setSize(w, h);
+    if (scale !== undefined) this.post.setRenderScale(scale); else this.post.setSize(w!, h!);
     this.post.dof = in_use;
     if (this.dofPass.defines?.TAPS !== taps) this.blurChanged?.();
   }
@@ -300,13 +300,15 @@ export class PaperLook {
   /** The share of the base pixel ratio the frame is drawn at now (dynamic resolution; 1 = full). */
   get renderScale(): number { return this.scale; }
 
-  /** Draw at `scale` of the base pixel ratio: the canvas and the post chain's targets are resized, nothing else changes. */
+  /**
+   * Draw at `scale` of the base pixel ratio: the post chain's targets switch to the set of that scale (the scene, the blur and the grade are
+   * drawn smaller and the graded frame is stretched onto the canvas). The canvas keeps its size: resizing it stalls the main thread for 50 to
+   * 100 ms on a busy GPU, and the full-size frame the overlays (the peak tags) draw onto stays sharp.
+   */
   setRenderScale(scale: number): void {
     if (scale === this.scale) return;
     this.scale = scale;
-    const size = this.renderer.getSize(new THREE.Vector2());
-    this.renderer.setPixelRatio(this.basePixelRatio * scale);
-    this.sizePost(size.x, size.y);
+    this.sizePost(undefined, undefined, scale);
   }
 
   /** Render one frame through the lens, focused on `focus` (the player's chest). */

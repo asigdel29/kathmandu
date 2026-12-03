@@ -9,11 +9,11 @@
 //   bun run perf -- --route legacy     S1's route (stand, walk, pause, walk) and its table
 //   bun run perf -- --compare dist/perf/before.json dist/perf/after.json     (legacy tables)
 //   bun run perf -- --cpuprofile       print where the main thread spends its time on the valley route (top self-time)
-//   bun run perf -- --shot dist/perf/x14_y17-after.png     a 1920x1080 frame of x14_y17 (restart(); step(3.2)), no route
+//   bun run perf -- --shot dist/perf/x14_y17-after.png     a 1920x1080 frame of x14_y17 (restart(); step(3.2)), no route; --shot-scale 0.5 draws it at a lower render scale
 //   bun run perf -- --frames dir [--settle 25]   the review frames at 1920x1080: Explore over the core and Walk in Asan, as a player sees them
 //   bun run perf -- --lod1-frames dir [--settle 25]   the same Explore view as a player's first frame draws it (the tile's LOD-1 variants), then the ring of variants, then once the full tiles have arrived
 //
-// PERF_KEYS=1 adds the cache keys of the programs built; PERF_QUERY=dynres=0 runs the route with the dynamic resolution off (a resolution step resizes the canvas: 50 to 100 ms on a busy GPU).
+// PERF_KEYS=1 adds the cache keys of the programs built; PERF_QUERY=dynres=0 runs the route with the dynamic resolution off (a step switches the post chain to the targets of another scale; the canvas keeps its size).
 // Options: --tile-encoding identity (serve the tile files plain, as the bucket did before they were uploaded gzipped), --root <repo> (measure another checkout, e.g. a worktree of main), --world <dir> (tiles and manifest, default
 // KTM_WORLD_DIR, else <repo>/dist, else the one-tile fixture), --world-url <base> (tiles and manifest from a published
 // bucket instead), --size 1280x720 (legacy route), --runs N (the median of N), --no-build, --headless, --verbose.
@@ -143,6 +143,8 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
 }
 
 // ---- the recorder, injected before the page loads --------------------------------------------------------------------
+// GL calls slower than this (ms) are listed with --verbose; PERF_GL_MS=0 lists every upload (which canvases go to the GPU, and when)
+const GL_MS = Number(process.env.PERF_GL_MS ?? 6);
 const RECORDER = `(() => {
   // A person's visit, not an automated one: the game builds its sound engine at once for automated runs (capture, tests) and on the first key press for people.
   Object.defineProperty(navigator, 'webdriver', { get: () => false });
@@ -175,7 +177,7 @@ const RECORDER = `(() => {
             at = [...new Set(text.split(nl).filter((l) => l.startsWith('#define SHADER_NAME')).map((l) => l.slice(20)))].join('/') + ' ' + [...new Set(defs)].slice(0, 16).join(',') + ' | ' + text.split(nl).filter((l) => l.startsWith('#define NUM_') || l.startsWith('#define MAX_')).slice(0, 8).join('; ');
           } catch (e) { at = 'unknown'; }
           P.gl.push({ m, t, d, bytes: 0, w: 0, at });
-        } else if (d > 6) { const a = arguments; const src = m === 'bufferData' ? a[1] : a[a.length - 1]; P.gl.push({ m, t, d, bytes: src && src.byteLength ? src.byteLength : 0, w: m.startsWith('tex') && typeof a[3] === 'number' ? a[3] : 0, at: (src && src.width && !src.byteLength ? src.width + 'x' + src.height + ' ' + src.constructor.name + ' ' : '') + (d > 6 && (src && (src.byteLength > 4e6 || src.width)) ? String(new Error().stack).split(String.fromCharCode(10)).slice(2, 6).map((s) => s.trim().split('/').pop()).join(' < ') : '') }); }
+        } else if (d > ${GL_MS}) { const a = arguments; const src = m === 'bufferData' ? a[1] : a[a.length - 1]; P.gl.push({ m, t, d, bytes: src && src.byteLength ? src.byteLength : 0, w: m.startsWith('tex') && typeof a[3] === 'number' ? a[3] : 0, at: (src && src.width && !src.byteLength ? src.width + 'x' + src.height + ' ' + src.constructor.name + ' ' : '') + (d > ${GL_MS} && (src && (src.byteLength > 4e6 || src.width)) ? String(new Error().stack).split(String.fromCharCode(10)).slice(2, 6).map((s) => s.trim().split('/').pop()).join(' < ') : '') }); }
         return r;
       };
     }
@@ -221,7 +223,8 @@ async function shot(url: string, out: string): Promise<void> {
     await page.goto(`${url}${SHOT_PAGE}`);
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 180_000 });
     await sleep(Number(opt('shot-delay') ?? 0)); // seconds the game runs on its own before the fixed-clock frame
-    await page.evaluate(() => { const h = (window as unknown as { __papercraft: { restart(): void; step(s: number): void } }).__papercraft; h.restart(); h.step(3.2); });
+    const scale = Number(opt('shot-scale') ?? 1); // a render scale below 1 (dynamic resolution's lower steps), to see what they draw
+    await page.evaluate((s) => { const w = window as unknown as { __ktm: { look: { setRenderScale(s: number): void } }; __papercraft: { restart(): void; step(s: number): void } }; if (s !== 1) w.__ktm.look.setRenderScale(s); w.__papercraft.restart(); w.__papercraft.step(3.2); }, scale);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
     mkdirSync(dirname(resolve(out)), { recursive: true });
     await page.screenshot({ path: resolve(out) });
@@ -531,7 +534,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       console.log(`long frames (>50 ms) and their scripts:\n${d.loaf.filter((l) => l.start >= frame && l.duration > 50).map((l) => `  ${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms: ${l.scripts.filter((s) => s.d > 4).map((s) => `${s.d.toFixed(0)}ms ${s.t}:${s.inv}${s.f ? ` ${s.f}` : ''} ${s.u}@${s.c}`).join(' | ') || 'no script over 4 ms (render or style)'}`).join('\n')}`);
       console.log(`shader programs built after the route began:\n${(d.builds ?? []).map((b) => `  ${((b.t - m.explore0!) / 1000).toFixed(1)}s ${b.what}`).join("\n")}`);
       if (process.env.PERF_KEYS) console.log(`program keys:\n${(d.builds ?? []).flatMap((b) => (b.keys ?? []).map((k) => `KEY ${((b.t - m.explore0!) / 1000).toFixed(1)}s ${b.matched ? 'mesh' : 'none'} ${k}`)).join("\n")}`);
-      console.log(`GL calls over 6 ms after the first frame:\n${d.gl.filter((g) => g.t >= frame).map((g) => `  ${((g.t - m.explore0!) / 1000).toFixed(1)}s ${g.d.toFixed(0)}ms ${g.m}${g.bytes ? ` ${(g.bytes / 1048576).toFixed(1)} MB` : ''}${g.w ? ` ${g.w}px` : ''}${g.at ? ` @ ${g.at}` : ''}`).join('\n')}`);
+      console.log(`GL calls over ${GL_MS} ms after the first frame:\n${d.gl.filter((g) => g.t >= frame || process.env.PERF_GL_ALL).map((g) => `  ${((g.t - m.explore0!) / 1000).toFixed(1)}s ${g.d.toFixed(0)}ms ${g.m}${g.bytes ? ` ${(g.bytes / 1048576).toFixed(1)} MB` : ''}${g.w ? ` ${g.w}px` : ''}${g.at ? ` @ ${g.at}` : ''}`).join('\n')}`);
       console.log(`visible meshes by group: ${Object.entries(census).sort((a, b) => b[1].meshes - a[1].meshes).slice(0, 14).map(([n, e]) => `${n} ${e.meshes} (${e.shadow} cast, ${e.instanced} instanced, ${e.mats} materials, ${e.maps} maps, ${e.geos} geometries)`).join('; ')}`);
       console.log(`instanced meshes: ${[...new Set(inst)].join("; ")}`);
       console.log(`programs (${programs.length}):\n${programs.map((p) => `  ${p}`).join("\n")}`);

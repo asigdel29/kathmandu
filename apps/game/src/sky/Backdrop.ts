@@ -382,7 +382,9 @@ export class Backdrop {
     const s = this.skyMat.uniforms, t = Math.tan(THREE.MathUtils.degToRad(main.fov) / 2);
     s.uFwd!.value.set(0, 0, -1).applyQuaternion(c.quaternion); s.uRight!.value.set(1, 0, 0).applyQuaternion(c.quaternion); s.uUp!.value.set(0, 1, 0).applyQuaternion(c.quaternion);
     s.uTan!.value.set(t * main.aspect, t);
-    const px = (2 * t) / Math.max(1, r.getDrawingBufferSize(this.size).y);
+    // a pixel's angle is the bound target's (the post chain's scene target, smaller than the canvas at a lower render scale)
+    const rt = r.getRenderTarget();
+    const px = (2 * t) / Math.max(1, rt ? rt.height : r.getDrawingBufferSize(this.size).y);
     s.uPxAng!.value = px;
     r.render(this.scene, c);
     r.clearDepth();

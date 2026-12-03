@@ -67,6 +67,15 @@ export class PaperPost {
   overlay: { active: boolean; render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, depth: THREE.DepthTexture): void } | null;
   apply(): void;
   setSize(w: number, h: number): void;
+  /** Draw at this share (1 = full) of the canvas' pixel ratio, into a smaller set of targets, the canvas keeping its size. */
+  setRenderScale(scale: number): void;
+  readonly renderScale: number;
+  /** The blur's tap count at a render scale (a new count is a new program). */
+  tapsFor(scale: number): number;
+  /** The grade pass (the last full-screen pass: haze, edge line, contact occlusion, tone, grain). */
+  readonly grade: THREE.ShaderMaterial;
+  /** The graded frame of a lower render scale is drawn onto the canvas through this pass. */
+  readonly blit: THREE.ShaderMaterial;
   render(time?: number): void;
   dispose(): void;
 }

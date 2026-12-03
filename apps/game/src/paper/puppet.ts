@@ -26,6 +26,7 @@ import type { Piece } from './figures.ts';
 import { advanceGait, legAngle, newGait, strideLength, type GaitState } from './gait.ts';
 import { releasePrints } from './prints/replay.ts';
 import { prints } from './prints/service.ts';
+import { templateBuilt } from './templateEvents.ts';
 
 export type PuppetKind = 'hero' | 'kurta' | 'jeans' | 'school' | 'sari' | 'rider';
 /** How a seated figure sits: legs forward in a car, astride on a motorbike. */
@@ -216,7 +217,7 @@ function templateOf(kind: PuppetKind, paper: PaperTextures, bust: boolean): Temp
   if (!m) { m = new Map(); templates.set(paper, m); }
   const key = `${kind}:${bust ? 'bust' : 'full'}`;
   let t = m.get(key);
-  if (!t) { t = buildTemplate(kind, paper, bust); m.set(key, t); }
+  if (!t) { t = buildTemplate(kind, paper, bust); m.set(key, t); templateBuilt(t.root); }
   return t;
 }
 

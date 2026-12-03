@@ -36,8 +36,9 @@ import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, ya
 import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
-import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
+import { DYN_LEVELS, DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
 import { LightWalk, ProgramWarmer, shadowStandIns, type WarmRenderer } from './render/programWarm.ts';
+import { onTemplateBuilt } from './paper/templateEvents.ts';
 import { prepareVehicleType, prewarmVehicles } from './vehicles/paperVehicle.ts';
 import { preparePuppet } from './paper/puppet.ts';
 import { FIGURE_KINDS } from './people/PedFigures.ts';
@@ -232,10 +233,16 @@ async function main(): Promise<void> {
   // The scene is drawn into the post pass's linear target, and a program is keyed on the target it is drawn into: compiled against the canvas
   // (no target set) it would be a program nothing uses, and the first real draw would link its own on this thread.
   const warmer = new ProgramWarmer(renderer as unknown as WarmRenderer);
+  // A figure's cards go up to the GPU a few per frame once they are built, not all in the frame that first draws them. (Not the vehicles': there
+  // are dozens of cards to a variant, most of them of variants never seen in a visit.) The warmer is a chunk of its own, loaded once the first
+  // frame is up; the figures built before that are remembered.
+  let textureWarm: import('./render/textureWarm.ts').TextureWarmer | undefined;
+  const figuresBuilt: THREE.Object3D[] = [];
+  onTemplateBuilt((root) => { if (textureWarm) textureWarm.add(root); else figuresBuilt.push(root); });
   warmer.eager = true; // under the loading screen no frame is running to spare: the reads are made at once, until the world is up
   // each compile call walks the whole scene for its lights (tens of ms with the heroes in): this answers the walk from a short list
   const lights = new LightWalk(scene);
-  const compileInScene = (o: THREE.Object3D, target: THREE.WebGLRenderTarget = look.post.rtScene, lit = true): Promise<void> => {
+  const compileInScene = (o: THREE.Object3D, target: THREE.WebGLRenderTarget | null = look.post.rtScene, lit = true): Promise<void> => {
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     // what the shadow pass will draw it with (a depth program `compile` does not build) is linked beside it
@@ -250,6 +257,14 @@ async function main(): Promise<void> {
   // draws it (a mode switch), and again whenever the frame's size gives it a new tap count.
   const linkBlur = (): Promise<void> => { const b = look.blurStandIn(); return compileInScene(b.object, b.target, false); }; // a full-screen pass is drawn alone, with no lights: its program is keyed on that
   look.blurChanged = () => { void linkBlur(); };
+  // Dynamic resolution steps between a few render scales; the blur's tap count and the pass that stretches a smaller frame onto the canvas are
+  // programs of their own, and a step that had to link them in the middle of a frame stopped it for 50 to 100 ms: they are linked before.
+  const dynOn = dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver;
+  const linkScales = async (): Promise<void> => {
+    if (!dynOn) return;
+    const { scaleStandIns } = await import('./render/scaleLink.ts');
+    for (const s of scaleStandIns(look, DYN_LEVELS)) await compileInScene(s.object, s.target, false);
+  };
   streamer.precompile = precompile; props.precompile = precompile; signage.precompile = precompile;
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r) });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
@@ -902,10 +917,11 @@ async function main(): Promise<void> {
   streamer.previews = lean;
   if (parkLater) void streamer.whenFull(startTile!).then(spawnParked);
   if (lean) {
+    void import('./render/textureWarm.ts').then(({ TextureWarmer }) => { const w = new TextureWarmer(renderer); for (const r of figuresBuilt.splice(0)) w.add(r); textureWarm = w; });
     const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
     // The walker is hidden until the first Walk: its shaders are compiled now, in parallel by the driver, so that showing it
     // does not stop a frame while they link.
-    const warmWalker = async (): Promise<void> => { await idle(); await linkBlur(); await compileInScene(player.mesh); };
+    const warmWalker = async (): Promise<void> => { await idle(); await linkBlur(); await linkScales(); await compileInScene(player.mesh); };
     void look.buildings.prewarm(idle, true).then(() => (config.traffic ? prewarmVehicles(look.paper, tunings.vehicles, undefined, idle) : undefined)).then(warmWalker);
     // the people and the drivers' cards, printed in the print worker while the street fills
     for (const k of FIGURE_KINDS) void preparePuppet(k, look.paper);
@@ -1388,7 +1404,7 @@ async function main(): Promise<void> {
   // fly-to, Walk): a held screen keeps drawing exactly while this is true. It compares the pose the tick left, before the draw touches it.
   const cameraWatch = new CameraWatch(camera);
   const cameraMoved = () => cameraWatch.moved();
-  const dyn = new DynamicResolution({ enabled: dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver });
+  const dyn = new DynamicResolution({ enabled: dynOn });
 
   renderer.setAnimationLoop((now: number) => {
     // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
@@ -1420,6 +1436,7 @@ async function main(): Promise<void> {
     render();
     const t2 = performance.now();
     cpuMs.tick.push(t1 - t0); cpuMs.render.push(t2 - t1);
+    textureWarm?.step(); // a few of the new cards' textures go up after the frame has drawn (outside the timings above)
     if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
   });
 }
