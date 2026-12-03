@@ -82,7 +82,10 @@ interface Inst {
 }
 /** A square of the page (CELL_M wide): its props are instanced only while it is within reach of the focus. */
 interface Cell { x: number; z: number; items: Inst[]; active: boolean }
-interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; plan: PropPlan }
+/** Most milliseconds of a frame spent laying out a tile's props. */
+const LAYOUT_SLICE_MS = 3;
+
+interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; plan: PropPlan; /** True while the props are still being laid out a few ms per frame: the slot's cells wait for the rest. */ filling?: boolean }
 
 export interface PropSite { type: string; x: number; y: number; z: number; rotY: number; scale: number }
 
@@ -193,7 +196,8 @@ export class PropsRenderer {
 
   addTile(tile: LoadedTile): void {
     if (!tile.props || this.slots.has(tile.id)) return;
-    this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props, undefined, tile.propPlan));
+    // with a budget (a player's run) the table of a tile's props is laid out a few ms per frame; without one (tests, captures) all at once
+    this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props, undefined, tile.propPlan, Number.isFinite(this.budgetMs) ? LAYOUT_SLICE_MS : Infinity));
     this.refresh(true, true, this.budgetMs);
     this.hooks?.add(tile);
   }
@@ -205,13 +209,18 @@ export class PropsRenderer {
   }
 
   /** `plan`: the props dressed and given their variants (made in a worker as the tile loaded); without one it is worked out here. */
-  private add(id: string, o: { x: number; z: number }, list: readonly Prop[], given?: ArrayLike<number>, plan: PropPlan = planProps(list, given)): TileSlot {
+  private add(id: string, o: { x: number; z: number }, list: readonly Prop[], given?: ArrayLike<number>, plan: PropPlan = planProps(list, given), sliceMs = Infinity): TileSlot {
     const insts: Inst[] = [];
     const cells = new Map<string, Cell>();
     const lamps: Lamp[] = [];
     const renderer = this;
     const site = { x: 0, y: 0, z: 0, rotY: 0, scale: 1 };
-    for (let n = 0; n < plan.count; n++) {
+    let n = 0;
+    // lays out props until the slice is spent (checked every 32 props); true once every prop is in
+    const fill = (): boolean => {
+    const stop = performance.now() + sliceMs;
+    for (; n < plan.count; n++) {
+      if ((n & 31) === 31 && performance.now() > stop) return false;
       const type = plan.types[plan.type[n]!]!;
       if (!kindOf(type)) continue;
       const vi = plan.variant[n]!;
@@ -234,8 +243,24 @@ export class PropsRenderer {
         lamps.push({ key: `${id}:${n}`, x: o.x + px + Math.cos(pRot) * reach, y: py + LAMP_HEAD_HEIGHT_M * pScale, z: o.z + pz - Math.sin(pRot) * reach });
       }
     }
+    return true;
+    };
     this.lampsByTile.set(id, lamps);
-    return { insts, cells, origin: o, plan };
+    const slot: TileSlot = { insts, cells, origin: o, plan };
+    if (!fill()) { slot.filling = true; this.laying.push({ id, slot, fill }); }
+    return slot;
+  }
+
+  /** Slots whose props are still being laid out, in arrival order: one gets a slice of each frame. */
+  private laying: { id: string; slot: TileSlot; fill: () => boolean }[] = [];
+  private layMore(): void {
+    while (this.laying.length) {
+      const f = this.laying[0]!;
+      if ((this.slots as Map<string, TileSlot>).get(f.id) !== f.slot && this.extra.get(f.id) !== f.slot) { this.laying.shift(); continue; } // the tile left meanwhile
+      if (f.fill()) { f.slot.filling = false; this.laying.shift(); }
+      this.pending = true; // the cells that are complete now may be within reach
+      return;
+    }
   }
 
   private *allSlots(): Iterable<TileSlot> { yield* this.slots.values(); yield* this.extra.values(); }
@@ -254,6 +279,7 @@ export class PropsRenderer {
     const t0 = performance.now();
     const want: { d: number; cell: Cell }[] = [];
     for (const slot of this.allSlots()) {
+      if (slot.filling) continue;
       for (const cell of slot.cells.values()) {
         const d = Math.hypot(cell.x - this.focus.x, cell.z - this.focus.z) - half;
         if (!cell.active && d < ACTIVE_RADIUS_M) want.push({ d, cell });
@@ -441,6 +467,7 @@ export class PropsRenderer {
   update(dt: number, focus: THREE.Vector3): void {
     this.time += dt; PROP_TIME.value = this.time;
     this.focus.copy(focus);
+    this.layMore();
     this.refresh(false, false, this.budgetMs);
     this.turnAll();
     this.shadeAll();
