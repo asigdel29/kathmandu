@@ -12,10 +12,11 @@ it('keeps the newest records of a full ring, oldest first', () => {
 
 it('times an input from the event stamp to the end of the handler', () => {
   const l = new Latency();
-  l.input('drag', performance.now() - 3);
+  l.input('drag', performance.now() - 3, performance.now());
   const { v } = l.drag.read();
   expect(v.length).toBe(1);
   expect(v[0]).toBeGreaterThanOrEqual(3);
+  expect(l.dragRun.read().v[0]).toBeLessThan(3); // the handler's own time, not the wait before it
   expect(l.key.count).toBe(0);
 });
 

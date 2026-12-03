@@ -547,7 +547,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const world = bytesBefore(resources, frame, isWorld);
     const total = bytesBefore(resources, Infinity);
     const trisMedian = (() => { const c = d.frames.filter((f) => f.t > frame + 500).map((f) => f.tris ?? 0).sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)]! : 0; })();
-    const lat = await page.evaluate(() => (window as unknown as { __ktm: { latency: { snapshot(): Record<'frame' | 'key' | 'drag' | 'wheel', { t: number[]; v: number[] }> } } }).__ktm.latency.snapshot());
+    const lat = await page.evaluate(() => (window as unknown as { __ktm: { latency: { snapshot(): Record<'frame' | 'key' | 'drag' | 'wheel' | 'keyRun' | 'dragRun' | 'wheelRun', { t: number[]; v: number[] }> } } }).__ktm.latency.snapshot());
     const spans = { Explore: { from: m.explore0!, to: m.explore1! }, Walk: { from: m.walk0!, to: m.walk1! }, Stream: { from: frame, to: frame + STREAM_WINDOW_MS } };
     const over17 = (s: Span) => between(lat.frame, s).filter((v) => v > 16.7).length;
     const callsMedian = (() => { const c = d.frames.filter((f) => f.t > frame + 500).map((f) => f.draws).sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)]! : 0; })();

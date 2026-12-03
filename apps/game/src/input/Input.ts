@@ -25,23 +25,25 @@ export class Input {
 
   constructor(private canvas: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      const t0 = performance.now();
       if (!TRACKED.has(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space' || e.code === 'Backspace' || e.code.startsWith('Arrow') || e.code.startsWith('Page') || e.code === 'Home') e.preventDefault();
       if (!e.repeat && !this.down.has(e.code)) this.pressed.add(e.code);
       this.down.add(e.code);
-      latency.input('key', e.timeStamp);
+      latency.input('key', e.timeStamp, t0);
     });
-    window.addEventListener('keyup', (e) => { this.down.delete(e.code); latency.input('key', e.timeStamp); });
+    window.addEventListener('keyup', (e) => { const t0 = performance.now(); this.down.delete(e.code); latency.input('key', e.timeStamp, t0); });
     window.addEventListener('blur', () => { this.down.clear(); });
     canvas.addEventListener('click', () => { if (this.lockEnabled && !this.locked) void canvas.requestPointerLock(); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.canvas; });
     // passive: ExploreInput's listener on the same canvas is the one that cancels the wheel (so a pinch does not zoom the page)
-    canvas.addEventListener('wheel', (e) => { this.wheelDelta += e.deltaY; latency.input('wheel', e.timeStamp); }, { passive: true });
+    canvas.addEventListener('wheel', (e) => { const t0 = performance.now(); this.wheelDelta += e.deltaY; latency.input('wheel', e.timeStamp, t0); }, { passive: true });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
+      const t0 = performance.now();
       this.lookDelta.x += e.movementX;
       this.lookDelta.y += e.movementY;
-      latency.input('drag', e.timeStamp);
+      latency.input('drag', e.timeStamp, t0);
     }, { passive: true });
   }
 

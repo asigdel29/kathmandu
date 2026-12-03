@@ -114,10 +114,11 @@ export class ExploreInput {
   private onMove(e: PointerEvent, raw: boolean): void {
     const p = this.pointers.get(e.pointerId);
     if (!p || !this.enabled) return;
+    const t0 = performance.now();
     if (this.raw && (raw ? this.mode === 'pinch' : this.mode !== 'pinch')) return;
     p.x = e.clientX; p.y = e.clientY;
     this.move(e);
-    latency.input('drag', e.timeStamp);
+    latency.input('drag', e.timeStamp, t0);
   }
 
   private move(e: PointerEvent): void {
@@ -160,8 +161,9 @@ export class ExploreInput {
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
     if (!this.enabled) return;
+    const t0 = performance.now();
     const px = Math.max(-300, Math.min(300, e.deltaY * (e.deltaMode === 1 ? 16 : 1)));
     this.g.zoom.push({ factor: Math.exp(px * WHEEL_ZOOM_PER_PX), at: this.ndc(e.clientX, e.clientY) });
-    latency.input('wheel', e.timeStamp);
+    latency.input('wheel', e.timeStamp, t0);
   }
 }

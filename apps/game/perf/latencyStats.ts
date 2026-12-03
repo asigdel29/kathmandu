@@ -8,6 +8,8 @@ export type InputKind = 'Key' | 'Drag' | 'Wheel';
 export type MainFields = Record<`main${MainWindow}${Quantile}`, number>;
 /** ms from the browser's stamp on an input event to the end of the handler that wrote its state. */
 export type InputFields = Record<`input${InputKind}${Quantile}`, number>;
+/** ms from the first line of the handler to its end (the handler alone, without the wait before it). */
+export type HandlerFields = Record<`handler${InputKind}${Quantile}`, number>;
 
 export const MAIN_WINDOWS: readonly MainWindow[] = ['Explore', 'Walk', 'Stream'];
 export const INPUT_KINDS: readonly InputKind[] = ['Key', 'Drag', 'Wheel'];
@@ -33,13 +35,14 @@ export function mainFields(frame: Samples, spans: Record<MainWindow, Span>): Mai
   return out as MainFields;
 }
 
-export function inputFields(inputs: Record<'key' | 'drag' | 'wheel', Samples>, after: number): InputFields {
+export function inputFields(inputs: Record<'key' | 'drag' | 'wheel' | 'keyRun' | 'dragRun' | 'wheelRun', Samples>, after: number): InputFields & HandlerFields {
   const out = {} as Record<string, number>;
   for (const k of INPUT_KINDS) {
-    const q = quantiles(between(inputs[k.toLowerCase() as 'key' | 'drag' | 'wheel'], { from: after, to: Infinity }));
-    for (const x of QUANTILES) out[`input${k}${x}`] = q[x];
+    const key = k.toLowerCase() as 'key' | 'drag' | 'wheel';
+    const total = quantiles(between(inputs[key], { from: after, to: Infinity })), run = quantiles(between(inputs[`${key}Run`], { from: after, to: Infinity }));
+    for (const x of QUANTILES) { out[`input${k}${x}`] = total[x]; out[`handler${k}${x}`] = run[x]; }
   }
-  return out as InputFields;
+  return out as InputFields & HandlerFields;
 }
 
 /** The worst of a set of figures. */

@@ -29,15 +29,23 @@ export class Latency {
   readonly key = new Ring();
   readonly drag = new Ring();
   readonly wheel = new Ring();
+  /** The same inputs, timed from the start of the handler to its end: the part of the wait that the handler's own work is. */
+  readonly keyRun = new Ring();
+  readonly dragRun = new Ring();
+  readonly wheelRun = new Ring();
 
-  /** Record an input: `e.timeStamp` to now, in the handler that has just written the state. */
-  input(kind: InputKind, eventStamp: number): void {
+  /**
+   * Record an input that a handler has just written the state for: the browser's stamp on the event to now (queueing
+   * behind other work, then the handler), and `start` (the handler's first line) to now (the handler alone).
+   */
+  input(kind: InputKind, eventStamp: number, start: number): void {
     const now = performance.now();
     this[kind].push(now, now - eventStamp);
+    this[`${kind}Run`].push(now, now - start);
   }
 
-  snapshot(): Record<'frame' | InputKind, { t: number[]; v: number[] }> {
-    return { frame: this.frame.read(), key: this.key.read(), drag: this.drag.read(), wheel: this.wheel.read() };
+  snapshot(): Record<'frame' | InputKind | `${InputKind}Run`, { t: number[]; v: number[] }> {
+    return { frame: this.frame.read(), key: this.key.read(), drag: this.drag.read(), wheel: this.wheel.read(), keyRun: this.keyRun.read(), dragRun: this.dragRun.read(), wheelRun: this.wheelRun.read() };
   }
 }
 

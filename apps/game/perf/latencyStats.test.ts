@@ -22,9 +22,11 @@ it('cuts the frame times into the Explore, Walk and streaming windows', () => {
 
 it('names the input times by kind and drops those before the first frame', () => {
   const none = { t: [], v: [] };
-  const f = inputFields({ key: { t: [5, 50, 60], v: [9, 0.2, 0.4] }, drag: none, wheel: { t: [70], v: [0.1] } }, 10);
+  const f = inputFields({ key: { t: [5, 50, 60], v: [9, 0.2, 0.4] }, drag: none, wheel: { t: [70], v: [30] }, keyRun: { t: [50, 60], v: [0.05, 0.1] }, dragRun: none, wheelRun: { t: [70], v: [0.02] } }, 10);
   expect(f.inputKeyMax).toBe(0.4);
   expect(f.inputKeyP50).toBe(0.2);
   expect(f.inputDragMax).toBe(0);
-  expect(f.inputWheelP95).toBe(0.1);
+  expect(f.inputWheelP95).toBe(30); // the browser's wait
+  expect(f.handlerWheelP95).toBe(0.02); // the handler alone
+  expect(f.handlerKeyMax).toBe(0.1);
 });

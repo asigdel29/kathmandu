@@ -5,12 +5,12 @@
 // the owner's budgets, and `limit`, what the build must hold today (it only moves toward the target). `--check` fails
 // on a `limit` breach and prints how far each figure is from its `target`.
 
-import type { InputFields, MainFields } from './latencyStats.ts';
+import type { HandlerFields, InputFields, MainFields } from './latencyStats.ts';
 
 export type Profile = 'desktop' | 'phone';
 
 /** Every figure of one profile's route. */
-export interface ValleyResult extends MainFields, InputFields {
+export interface ValleyResult extends MainFields, InputFields, HandlerFields {
   label: string;
   profile: Profile;
   gpu: string;
@@ -70,8 +70,10 @@ export interface Limits {
   tileDraws: number;
   /** The p95 of the main-thread time of a frame (the slower of Explore and Walk), ms. */
   mainP95Ms: number;
-  /** The p95 of the time from an input event to the state it writes (the slowest of keys, drag, wheel), ms. */
+  /** The p95 of the time from the browser's stamp on a key or drag event to the end of the handler that writes its state (the slower of the two), ms. */
   inputP95Ms: number;
+  /** The p95 of the handlers' own time (the slowest of keys, drag, wheel), ms. */
+  handlerP95Ms: number;
   /** Draw calls of a whole frame, the median. */
   drawsPerFrame: number;
 }
@@ -79,7 +81,7 @@ export interface Limits {
 export interface Budgets { target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
 
 /** Figures that depend on the machine's speed, not on the build: a software renderer reports them but is not held to them. */
-const HARDWARE_ONLY = new Set(['first frame', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'main-thread frame p95', 'input to state p95']);
+const HARDWARE_ONLY = new Set(['first frame', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'main-thread frame p95', 'input to state p95', 'input handler p95']);
 
 export interface Check { name: string; value: number; limit: number; unit: string; ok: boolean; /** The figure only means something on a real GPU. */ hardwareOnly: boolean }
 
@@ -100,7 +102,8 @@ const checks = (r: ValleyResult, l: Limits): Check[] => {
     c('mode switch long task', r.switchLongTaskMs, l.switchLongTaskMs, 'ms'),
     c('draw calls per tile', Math.max(r.tileDrawsLod0, r.tileDrawsLod1, r.tileDrawsLod2), l.tileDraws, 'per LOD'),
     c('main-thread frame p95', Math.max(r.mainExploreP95, r.mainWalkP95), l.mainP95Ms, 'ms'),
-    c('input to state p95', Math.max(r.inputKeyP95, r.inputDragP95, r.inputWheelP95), l.inputP95Ms, 'ms'),
+    c('input to state p95', Math.max(r.inputKeyP95, r.inputDragP95), l.inputP95Ms, 'ms'),
+    c('input handler p95', Math.max(r.handlerKeyP95, r.handlerDragP95, r.handlerWheelP95), l.handlerP95Ms, 'ms'),
     c('draw calls per frame', r.drawsPerFrame, l.drawsPerFrame, 'calls'),
   ];
 };
@@ -146,6 +149,7 @@ export function valleyRows(r: ValleyResult): [string, string][] {
     ['frames over 16.7 ms on the main thread (Explore, Walk)', `${r.mainOver17Explore}, ${r.mainOver17Walk}`],
     ['longest gap between frames (Explore, Walk)', `${r.gapExploreMax.toFixed(0)} ms, ${r.gapWalkMax.toFixed(0)} ms`],
     ...(['Key', 'Drag', 'Wheel'] as const).map((k): [string, string] => [`input to state, ${k.toLowerCase()} (p50 / p95 / p99 / max)`, ms4(r[`input${k}P50`], r[`input${k}P95`], r[`input${k}P99`], r[`input${k}Max`])]),
+    ...(['Key', 'Drag', 'Wheel'] as const).map((k): [string, string] => [`... of which the handler alone, ${k.toLowerCase()}`, ms4(r[`handler${k}P50`], r[`handler${k}P95`], r[`handler${k}P99`], r[`handler${k}Max`])]),
   ];
 }
 
