@@ -36,6 +36,15 @@ steps take.
 | long tasks over 50 ms after the first frame | none |
 | JS heap that survives a collection, after the route | 250 MB |
 | switch to Walk, Explore, Drive | 100 ms each, no long task inside |
+| main-thread time per frame, Explore, Walk and streaming | 2 ms at p95 (p50, p99 and max are printed) |
+| input to state, keys, drag and wheel | 2 ms at p95, from the browser's stamp on the event to the end of the handler; `the handler alone` is held to 0.5 ms |
+| draw calls per frame, core view | 150 |
+
+The main-thread time is the length of the animation callback (the update and the submission of the draws). Input is stamped in
+the page, so the figures hold for a real device as well as the harness. A wheel notch sent by the harness waits about 40 ms
+before the page sees it, with or without the game (a bare page measures the same), so for the wheel the held figure is the
+handler alone. `--census` lists the meshes and the draw calls by owner, and the report names the parts of the update by
+their cost per frame.
 
 `budgets.json` holds two sets per profile. `target` is the owner's budget above. `limit` is what the build must hold today:
 `bun run perf -- --check` (the `ci / perf` job) exits 1 when a figure is past its `limit`, and prints which targets are
