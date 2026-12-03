@@ -215,7 +215,7 @@ export class TrafficSim {
     if (c && c.version === this.graph.version && Math.hypot(c.at.x - player.x, c.at.z - player.z) < 20) return c;
     const edges: GraphEdge[] = []; const cum: number[] = []; let total = 0;
     const r = this.opts.spawnRadius;
-    for (const e of this.graph.edges()) {
+    for (const e of this.graph.edgesNear(player, r)) {
       if (!isDrivable(e) || e.length < MIN_SPAWN_EDGE_M) continue;
       const a = this.graph.node(e.from)!; const b = this.graph.node(e.to)!;
       if (segmentDistance(player, a, b) > r) continue;
