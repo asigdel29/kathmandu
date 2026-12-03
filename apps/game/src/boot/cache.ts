@@ -22,6 +22,7 @@ export function registerCache(base = '/'): void {
 /** Tell the worker the files this page has fetched, so it keeps them. */
 export function keepFetched(): void {
   if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('message', (e: MessageEvent<{ type?: string }>) => { if (e.data?.type === 'kept') performance.mark('ktm:kept'); });
   const urls = keepable(performance.getEntriesByType('resource') as PerformanceResourceTiming[]);
   void navigator.serviceWorker.ready.then((reg) => { reg.active?.postMessage({ type: 'keep', urls }); }).catch(() => undefined);
 }

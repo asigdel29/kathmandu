@@ -186,7 +186,7 @@ export class PropsRenderer {
         // in the background the worker gets one print at a time, so a street that needs a print now is not queued behind them
         if (prints.available && !this.records.has(`${type}:${i}`)) {
           waiting = true;
-          if (this.urgent === 0 && this.inflight < (this.standing ? 12 : 2)) this.ready(type, i, false);
+          if (this.urgent === 0 && this.inflight < (this.standing ? Infinity : 2)) this.ready(type, i, false);
           continue;
         }
         this.variant(type, i);

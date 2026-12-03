@@ -102,7 +102,7 @@ interface KtmDebug {
   /** Live aircraft: the feed, the planes in range and the tags on screen. */
   air?: AirDebug;
   /** What the workers have done so far: print jobs (and the failures) and tile dressing jobs. */
-  workers?: { prints: { jobs: number; failed: number; hit: number; miss: number }; tiles: { jobs: number; failed: number } };
+  workers?: { prints: { jobs: number; failed: number; hit: number; miss: number; byKind?: Record<string, { n: number; ms: number }> }; tiles: { jobs: number; failed: number } };
 }
 declare global { interface Window { __ktmReady?: boolean; __ktmLoaded?: boolean; __ktmStart?: { tiles: string[]; at: number }; __ktm?: unknown; __ktmDebug?: KtmDebug } }
 
@@ -128,8 +128,10 @@ const WALK_REACH_M = 120;
 const RING_NEAR_M = RING_STEPS_M[0];
 /** The most the first frame waits for the live weather and air to answer, ms. */
 const LIVE_WAIT_MS = 2000;
-/** Behind the loading screen the world is drawn this often, ms (nobody sees it; the thread is the loading's). */
-const LOADING_DRAW_MS = 300;
+/** Behind the loading screen the textures that arrive are uploaded (and the programs of what arrives linked) in slices of this many ms, this often, ms. */
+const WARM_SLICE_MS = 20;
+const WARM_EVERY_MS = 150;
+const WARM_LINK_EVERY_MS = 1500;
 /** How long a held screen draws again after something changed on it (a resize, input, the tab shown). */
 const REDRAW_MS = 400;
 
@@ -200,7 +202,7 @@ async function main(): Promise<void> {
   if (boot) for (const type of ['keydown', 'keyup', 'wheel'] as const) addEventListener(type, (e) => { if (loading) e.stopImmediatePropagation(); }, { capture: true, passive: false });
   /** What the loading screen waits for beyond the tiles (each is in when it settles). */
   const startWaits: Promise<unknown>[] = [];
-  const startWait = <T>(p: Promise<T>): Promise<T> => { startWaits.push(p.catch(() => undefined)); return p; };
+  const startWait = <T>(p: Promise<T>, name = 'wait'): Promise<T> => { startWaits.push(p.catch(() => undefined).then(() => { performance.mark(`ktm:in:${name}`); })); return p; };
   /** Lets the rest of the tile ring start (what the first view does not show waits for the hand-off). */
   let releaseRest = (): void => {};
   /** The tiles of the start set, for the page's measures (`window.__ktmStart`). */
@@ -283,6 +285,7 @@ async function main(): Promise<void> {
   let streetKit: StreetKit | undefined;
   let street: { props: PropsRenderer; strings: TiharStrings; signage: Signage; roadNames: RoadNames; weatherPaper: WeatherPaper } | undefined;
   let life: StreetLife | undefined;
+  let flyers: ReturnType<typeof prints.prepare> | undefined;
   /** Where the street's code is up: the renderer takes the waiting tiles, and the things that hang from them follow the tiles in and out. */
   const buildStreet = (kit: StreetKit, focus?: THREE.Vector3): void => {
     streetKit = kit;
@@ -578,7 +581,7 @@ async function main(): Promise<void> {
     ui.setProgress(new Set(visits.list()), visits.total);
     shownVisits = visits.count;
     tracker = visits; tour = tourNow; places = search; exploreUi = ui; exploreFns = { capturePhoto, linkNow };
-    void startWait(kit.loadPlaces(config.worldBase)).then((r) => {
+    void startWait(kit.loadPlaces(config.worldBase), 'places').then((r) => {
       if (r.ok) { search = new kit.PlaceSearch([...kit.landmarkEntries(stops), ...r.entries]); places = search; ui.setIndexState('ready'); }
       else { console.warn(`places.json: ${r.reason}`); ui.setIndexState('missing'); }
     });
@@ -605,7 +608,7 @@ async function main(): Promise<void> {
   };
   if (lean && !missionsEarly) input.carry.add('KeyJ'); // J (the mission list) is kept until the missions are there
   if (missionsEarly) installMissions(missionsEarly);
-  debug.workers = { prints: prints.totals, tiles: tileWork.totals };
+  debug.workers = { prints: { ...prints.totals, byKind: prints.byKind }, tiles: tileWork.totals };
   // Sound stays silent until the first key or pointer press (browser autoplay rule); its code loads then too. It is all paper: flaps, steps, a rumble, a felt piano.
   const audioBase = `${import.meta.env.BASE_URL}audio/`;
   const audio = new LazyAudio(async () => {
@@ -734,17 +737,19 @@ async function main(): Promise<void> {
   // Pedestrians walk the same graph (road edges and foot-class edges), denser in `*-core` zones, and start at ped_spawn props.
   const terrainY = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; };
   // The street's living things (pigeons, a dog, a cow, kites, moths, incense), all paper.
-  const makeLife = (): void => {
+  const makeLife = (records?: Awaited<ReturnType<typeof prints.prepare>>): void => {
     if (!streetKit || !street || life) return;
-    life = new streetKit.StreetLife(scene, camera, look.materials, street.props, graph, terrainY, look.lights.key);
+    const kit = streetKit;
+    const build = () => new kit.StreetLife(scene, camera, look.materials, street!.props, graph, terrainY, look.lights.key);
+    life = records?.length ? prints.replay(records, build).result : build(); // the pigeons' and kites' cards were drawn in the print worker: the build here only assembles them
     expose({ life });
   };
   makeLife();
   // A player's street comes just after the first frame, the last of the late parts that show: its setup is the heaviest (a long task on a phone), and the controls come before it.
   if (lean) {
-    defer('street', 8, async () => { buildStreet(await loadStreet(), director.drives ? exploreTarget() : focusPoint()); });
-    // the creatures (pigeons, kites, moths) print their paper cards on this thread: the last of the late parts, after the street they walk on
-    defer('life', 10, async () => { await loadStreet(); for (let i = 0; i < 400 && !street; i++) await nextTask(); await nextTask(); makeLife(); });
+    defer('street', 8, async () => { flyers ??= prints.prepare({ kind: 'streetFlyers' }); buildStreet(await loadStreet(), director.drives ? exploreTarget() : focusPoint()); });
+    // the creatures (pigeons, kites, moths) are assembled from cards the print worker drew, the last of the late parts, after the street they walk on
+    defer('life', 10, async () => { await loadStreet(); for (let i = 0; i < 400 && !street; i++) await nextTask(); await nextTask(); makeLife(await (flyers ??= prints.prepare({ kind: 'streetFlyers' }))); });
   }
   let peds: Pedestrians | undefined;
   let pedSpawnVersion = -1;
@@ -1092,10 +1097,10 @@ async function main(): Promise<void> {
   const prepareStreetPaper = (): Promise<void> => (streetPaper ??= startWait((async (): Promise<void> => {
     const K = driveKit!;
     const kit = await loadHeroKit();
-    for (const k of K.FIGURE_KINDS) void startWait(kit.preparePuppet(k, look.paper));
-    await buildingsWarm;
+    for (const k of K.FIGURE_KINDS) void startWait(kit.preparePuppet(k, look.paper), `puppet-${k}`);
+    if (!boot) await buildingsWarm; // behind the loading screen the buildings' prints are already ahead in the workers' queue: the vehicles' ask follows at once
     if (config.traffic) await K.prewarmVehicles(look.paper, K.tunings.vehicles, undefined, pace);
-  })()));
+  })(), 'street-paper'));
   const installDrive = async (): Promise<void> => {
     driveKit ??= await loadDrive();
     makeTraffic(); makePeds();
@@ -1215,17 +1220,17 @@ async function main(): Promise<void> {
   if (parkLater) void streamer.whenFull(startTile!).then(spawnParked);
   let laterAll: Promise<void> = Promise.resolve();
   if (lean) {
-    buildingsWarm = startWait(look.buildings.prewarm(pace, true));
+    buildingsWarm = startWait(look.buildings.prewarm(pace, true), 'buildings');
     if (driveKit) void prepareStreetPaper();
     // The walker is hidden until the first Walk: its shaders are compiled now, in parallel by the driver, so that showing it
     // does not stop a frame while they link.
     const warmWalker = async (): Promise<void> => { await pace(); await linkBlur(); await ensureHero(); await compileInScene(player.mesh); };
-    void startWait(buildingsWarm.then(warmWalker));
-    if (config.pigeons) void startWait(loadRides().then((R) => R.preparePigeon(look.paper)));
+    void startWait(buildingsWarm.then(warmWalker), 'walker');
+    if (config.pigeons) void startWait(loadRides().then((R) => R.preparePigeon(look.paper)), 'pigeon');
     // The parts the first frame did not need arrive now, one per idle moment, the vehicles and the maps first (their keys wait for them).
     laterAll = runLater();
   }
-  if (!missionsEarly) void startWait(loadMissions().then((rt) => { installMissions(rt); performance.mark('ktm:late:missions'); }));
+  if (!missionsEarly) void startWait(loadMissions().then((rt) => { installMissions(rt); performance.mark('ktm:late:missions'); }), 'missions');
   if (!lean) void verifyManifest(manifest);
 
   // Autosave every few seconds and whenever the tab is hidden or shown again.
@@ -1714,7 +1719,6 @@ async function main(): Promise<void> {
   const cameraWatch = new CameraWatch(camera);
   const cameraMoved = () => cameraWatch.moved();
   const dyn = new DynamicResolution({ enabled: dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver });
-  let loadingDrawnAt = 0;
 
   renderer.setAnimationLoop((now: number) => {
     // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
@@ -1743,8 +1747,8 @@ async function main(): Promise<void> {
     if (dynScale !== undefined) look.setRenderScale(dynScale);
     tick(frameDt);
     const t1 = performance.now();
-    // Behind the loading screen nobody sees a frame: the world is drawn a few times a second (what arrives is uploaded as it comes), and the thread is left to the loading.
-    if (!loading || now - loadingDrawnAt >= LOADING_DRAW_MS) { loadingDrawnAt = now; render(); }
+    // Behind the loading screen nobody sees a frame, and a draw is 100 to 400 ms of the thread the loading needs: the loop does not draw (the hand-off's own steps do, where a draw is wanted).
+    if (!loading) render();
     const t2 = performance.now();
     cpuMs.tick.push(t1 - t0); cpuMs.render.push(t2 - t1);
     if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
@@ -1764,6 +1768,36 @@ async function main(): Promise<void> {
     const STEPS = 6;
     const stage = (n: number, name: string): void => { screen.progress.step(n, STEPS); screen.render(); performance.mark(`ktm:load:${name}`); };
     const lensAt = (): THREE.Vector3 => (director.drives ? lensFocus.copy(exploreTarget()) : lensFocus.copy(follow.look).setY(follow.look.y + 0.6));
+    // The GPU's share of the start is done as the pieces arrive (the thread is idle while the print workers draw): textures uploaded in slices and programs linked
+    // every so often, so that the last step, once everything is in, has little left to do.
+    const gpuSeen = new Set<THREE.Texture>();
+    const uploadTextures = (budgetMs: number): void => {
+      const t0 = performance.now();
+      const todo: THREE.Texture[] = [];
+      const take = (v: unknown): void => { if (v instanceof THREE.Texture && !gpuSeen.has(v)) todo.push(v); };
+      scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
+          for (const v of Object.values(mat)) take(v);
+          for (const u of Object.values((mat as THREE.ShaderMaterial).uniforms ?? {})) take((u as { value?: unknown }).value);
+        }
+      });
+      for (const tex of todo) {
+        if (gpuSeen.has(tex)) continue;
+        if (performance.now() - t0 > budgetMs) return;
+        gpuSeen.add(tex); renderer.initTexture(tex);
+      }
+    };
+    let warming = true;
+    const warmLoop = (async (): Promise<void> => {
+      let linked = 0;
+      while (warming) {
+        await new Promise<void>((r) => setTimeout(r, WARM_EVERY_MS));
+        if (!warming) break;
+        uploadTextures(WARM_SLICE_MS);
+        if (performance.now() - linked > WARM_LINK_EVERY_MS) { await compileInScene(scene).catch(() => undefined); linked = performance.now(); }
+      }
+    })();
     // 1 the tiles of the first view, at the detail the ring wants
     await upTo(streamer.whenStartSet(), LIMIT_MS, 'the tiles of the first view');
     stage(1, 'tiles');
@@ -1778,6 +1812,7 @@ async function main(): Promise<void> {
     for (let i = 0; i < 1200 && street && !(propsWarm && street.props.idle); i++) await frames(1);
     stage(4, 'street');
     // 5 shaders linked, read once and textures uploaded, the sky's pass drawn once: nothing builds in the first seconds of play
+    warming = false; await warmLoop;
     await upTo(compileInScene(scene), LIMIT_MS, 'the shaders');
     const sky = skyBackdrop?.backdrop;
     for (let i = 0; i < 2; i++) {
@@ -1786,15 +1821,7 @@ async function main(): Promise<void> {
       if (sky) sky.active = false;
       await frames(1);
     }
-    const seen = new Set<THREE.Texture>();
-    const upload = (v: unknown): void => { if (v instanceof THREE.Texture && !seen.has(v)) { seen.add(v); renderer.initTexture(v); } };
-    scene.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-      for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
-        for (const v of Object.values(mat)) upload(v);
-        for (const u of Object.values((mat as THREE.ShaderMaterial).uniforms ?? {})) upload((u as { value?: unknown }).value);
-      }
-    });
+    uploadTextures(Infinity);
     stage(5, 'shaders');
     // 6 calm: no program built, no tile or object added, the street standing, for four frames in a row
     let key = '', calm = 0;

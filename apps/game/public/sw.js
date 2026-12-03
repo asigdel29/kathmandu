@@ -42,5 +42,7 @@ self.addEventListener('message', (event) => {
         if (res.status === 200) await cache.put(url, res);
       } catch { /* a file that did not come is fetched by the next visit */ }
     }
+    // told to the pages: the cache holds the start set now (a measure of a repeat visit waits for this)
+    for (const client of await self.clients.matchAll()) client.postMessage({ type: 'kept' });
   })());
 });

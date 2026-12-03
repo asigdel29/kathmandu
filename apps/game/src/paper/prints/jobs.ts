@@ -15,6 +15,8 @@ export type PrintJob =
   | { kind: 'roofs'; roof: number }
   /** The street's creatures (the dog standing and lying, the cow), each built with the seed the street gives it. */
   | { kind: 'creature'; name: CreatureName }
+  /** The pigeons' and kites' cards (the street builds them with the seeds `buildStreetFlyers` uses). */
+  | { kind: 'streetFlyers' }
   /** The pigeon's cards (one template, cloned for every bird). */
   | { kind: 'pigeon' }
   /** A puppet kind's template (the cards of a person, full length or the bust of a driver). */
@@ -33,5 +35,6 @@ export function jobKey(j: PrintJob): string {
     case 'puppet': return `puppet:${j.puppet}:${j.bust}`;
     case 'creature': return `creature:${j.name}`;
     case 'pigeon': return 'pigeon';
+    case 'streetFlyers': return 'streetFlyers';
   }
 }

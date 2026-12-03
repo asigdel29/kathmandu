@@ -5,21 +5,32 @@
 import type { PrintReply, PrintRequest } from './printWorker.ts';
 import { jobKey, type PrintJob } from './jobs.ts';
 import { nextFrame } from '../../frame.ts';
-import { poolSize } from '../../boot/width.ts';
+import { behindTheScreen, poolSize } from '../../boot/width.ts';
 import { prepaint, replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
 
 /** Milliseconds a frame spends copying the worker's pictures onto canvases (the next picture waits for the next frame). */
 const PREPAINT_SLICE_MS = 3;
+/** Behind the loading screen no frame is waiting: the copying goes in longer slices, each on a task of its own. */
+const PREPAINT_SLICE_BEHIND_MS = 24;
+/** Jobs a worker holds at once: the one it draws and the next, so that it never waits for the main thread (busy building) to hand it work. */
+const PER_WORKER = 2;
+
+const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 
 export interface PrintTotals { jobs: number; workerMs: number; hit: number; miss: number; failed: number }
 
 class PrintService {
   private pool: Worker[] | undefined;
   private next = 1;
-  private turn = 0;
   private pending = new Map<number, (r: PrintReply) => void>();
+  /** Jobs not yet given to a worker, in the order they were asked for: the next idle worker takes the first (a job never waits behind a long one while another worker is free). */
+  private queue: PrintRequest[] = [];
+  /** Jobs each worker holds. */
+  private held = new Map<Worker, Set<number>>();
   private inflight = new Map<string, Promise<PrintRecord[] | undefined>>();
   readonly totals: PrintTotals = { jobs: 0, workerMs: 0, hit: 0, miss: 0, failed: 0 };
+  /** What the workers spent, by kind of job (for the loading figures: which prints the start waits for). */
+  readonly byKind: Record<string, { n: number; ms: number }> = {};
   /** Off for tests and captures: every print is then drawn on the spot, exactly as before. */
   enabled = true;
 
@@ -27,16 +38,43 @@ class PrintService {
     if (this.pool) return this.pool;
     this.pool = [];
     if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return this.pool;
-    const count = poolSize(2, 8);
+    const count = poolSize(2, 10);
     try {
       for (let i = 0; i < count; i++) {
         const w = new Worker(new URL('./printWorker.ts', import.meta.url), { type: 'module' });
-        w.onmessage = (e: MessageEvent<PrintReply>) => { const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); done?.(e.data); };
-        w.onerror = () => { for (const x of this.pool ?? []) x.terminate(); this.pool = []; const stuck = [...this.pending.values()]; this.pending.clear(); for (const f of stuck) f({ id: -1, ms: 0, error: 'worker failed' }); };
+        this.held.set(w, new Set());
+        w.onmessage = (e: MessageEvent<PrintReply>) => {
+          const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); this.held.get(w)?.delete(e.data.id);
+          this.dispatch();
+          done?.(e.data);
+        };
+        w.onerror = () => {
+          for (const x of this.pool ?? []) x.terminate();
+          this.pool = []; this.held.clear();
+          const stuck = [...this.pending.values()]; this.pending.clear();
+          for (const q of this.queue) { const f = this.waiting.get(q.id); if (f) stuck.push(f); this.waiting.delete(q.id); }
+          this.queue = [];
+          for (const f of stuck) f({ id: -1, ms: 0, error: 'worker failed' });
+        };
         this.pool.push(w);
       }
     } catch { this.pool = []; }
     return this.pool;
+  }
+  /** The callbacks of the queued jobs (they are moved to `pending` when a worker takes them). */
+  private waiting = new Map<number, (r: PrintReply) => void>();
+
+  /** Give queued jobs to the workers that hold fewer than `PER_WORKER`, the least loaded first. */
+  private dispatch(): void {
+    for (const pool = this.pool ?? []; this.queue.length;) {
+      let best: Worker | undefined;
+      for (const w of pool) { const n = this.held.get(w)?.size ?? PER_WORKER; if (n < PER_WORKER && (!best || n < this.held.get(best)!.size)) best = w; }
+      if (!best) return;
+      const req = this.queue.shift()!;
+      const done = this.waiting.get(req.id)!; this.waiting.delete(req.id);
+      this.pending.set(req.id, done); this.held.get(best)!.add(req.id);
+      best.postMessage(req);
+    }
   }
 
   /** Whether prints can be made off the main thread at all here. */
@@ -52,14 +90,14 @@ class PrintService {
     const key = jobKey(job);
     const have = this.inflight.get(key);
     if (have) return have;
-    const w = pool[this.turn++ % pool.length]!;
     const id = this.next++;
     const p = new Promise<PrintRecord[] | undefined>((resolve) => {
-      this.pending.set(id, (r) => {
+      this.waiting.set(id, (r) => {
         this.inflight.delete(key);
-        if (r.records) { this.totals.jobs++; this.totals.workerMs += r.ms; void this.warm(r.records).then(() => resolve(r.records)); } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
+        if (r.records) { this.totals.jobs++; (globalThis as unknown as { __pl?: unknown[] }).__pl ??= []; (globalThis as unknown as { __pl: unknown[] }).__pl.push([job.kind, Math.round(performance.now()), Math.round(r.ms)]); this.totals.workerMs += r.ms; const k = (this.byKind[job.kind] ??= { n: 0, ms: 0 }); k.n++; k.ms += r.ms; void this.warm(r.records).then(() => resolve(r.records)); } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
       });
-      w.postMessage({ id, job } satisfies PrintRequest);
+      this.queue.push({ id, job });
+      this.dispatch();
     });
     this.inflight.set(key, p);
     return p;
@@ -70,7 +108,8 @@ class PrintService {
     let t0 = performance.now();
     for (const r of records) {
       prepaint(r);
-      if (performance.now() - t0 > PREPAINT_SLICE_MS) { await nextFrame(); t0 = performance.now(); }
+      const behind = behindTheScreen.on;
+      if (performance.now() - t0 > (behind ? PREPAINT_SLICE_BEHIND_MS : PREPAINT_SLICE_MS)) { await (behind ? nextTask() : nextFrame()); t0 = performance.now(); }
     }
   }
 

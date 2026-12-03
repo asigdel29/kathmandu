@@ -7,7 +7,7 @@ import { vehicleTemplate } from '../../vehicles/paperVehicle.ts';
 import { buildTerminalPieces } from '../../air/terminals.ts';
 import { frameHeightAt, heightFnOf } from '../../world/heroFrame.ts';
 import { buildPuppetTemplate } from '../puppet.ts';
-import { buildCreature } from '../props/animals.ts';
+import { buildCreature, buildStreetFlyers } from '../props/animals.ts';
 import { pigeonTemplateOf } from '../../fly/paperFlyers.ts';
 import { TIA } from '../../air/tia.ts';
 import type { PrintJob } from './jobs.ts';
@@ -24,5 +24,6 @@ export function runJob(j: PrintJob, paper: PaperTextures): void {
     case 'puppet': buildPuppetTemplate(j.puppet, paper, j.bust); return;
     case 'creature': buildCreature(j.name, paper); return;
     case 'pigeon': pigeonTemplateOf(paper); return;
+    case 'streetFlyers': buildStreetFlyers(paper); return;
   }
 }
