@@ -136,3 +136,31 @@ export function shadowStandIns(root: THREE.Object3D): THREE.Group {
   });
   return out;
 }
+
+/**
+ * `renderer.compile` gathers the target scene's lights by walking every object in it, on each call: with the heroes in (hundreds of
+ * meshes each) that walk is tens of ms, and a tile or a pool asks for one compile apiece. This answers that walk from a list of the
+ * scene's visible lights instead, refreshed now and then, for the length of one compile call.
+ */
+export class LightWalk {
+  private lights: THREE.Object3D[] = [];
+  private at = -Infinity;
+  constructor(private readonly scene: THREE.Object3D, private readonly maxAgeMs = 5000, private readonly now: () => number = () => performance.now()) {}
+
+  /** Forget the list (a light was added, removed or shown): the next call walks the scene again. */
+  invalidate(): void { this.at = -Infinity; }
+
+  /** Runs `f` (a compile call) with the scene's visible-object walk reduced to its lights. */
+  during<T>(f: () => T): T {
+    const t = this.now();
+    if (t - this.at > this.maxAgeMs) {
+      const found: THREE.Object3D[] = [];
+      this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) found.push(o); });
+      this.lights = found; this.at = t;
+    }
+    const lights = this.lights, scene = this.scene as { traverseVisible: (cb: (o: THREE.Object3D) => unknown) => void };
+    const own = Object.prototype.hasOwnProperty.call(scene, 'traverseVisible'), was = scene.traverseVisible;
+    scene.traverseVisible = (cb) => { for (const l of lights) cb(l); };
+    try { return f(); } finally { if (own) scene.traverseVisible = was; else delete (scene as { traverseVisible?: unknown }).traverseVisible; }
+  }
+}

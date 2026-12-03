@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { ProgramWarmer, shadowStandIns, type WarmRenderer } from './programWarm.ts';
+import { LightWalk, ProgramWarmer, shadowStandIns, type WarmRenderer } from './programWarm.ts';
 
 /** A renderer stand-in: each material owns a program whose first `getUniforms()` is the cost being moved off the draw. */
 function rig() {
@@ -114,5 +114,34 @@ describe('shadowStandIns', () => {
     const out = shadowStandIns(g).children as THREE.Mesh[];
     expect(out.length).toBe(2);
     expect(out[0]!.material).toBe(own);
+  });
+});
+
+describe('LightWalk', () => {
+  it('answers the visible-object walk with the lights only, for the length of the call, and restores the walk after', () => {
+    const scene = new THREE.Scene();
+    const sun = new THREE.DirectionalLight(); const lamp = new THREE.PointLight(); const hidden = new THREE.PointLight(); hidden.visible = false;
+    const group = new THREE.Group(); group.add(lamp);
+    scene.add(sun, group, hidden, new THREE.Mesh());
+    const walk = new LightWalk(scene, 1000, () => 0);
+    let seen: THREE.Object3D[] = [];
+    walk.during(() => scene.traverseVisible((o) => seen.push(o)));
+    expect(new Set(seen)).toEqual(new Set([sun, lamp]));
+    seen = [];
+    scene.traverseVisible((o) => seen.push(o));
+    expect(seen.length).toBe(5); // the scene, the sun, the group, the lamp and the mesh: the whole walk is back
+  });
+
+  it('walks the scene again only when the list is old or has been dropped', () => {
+    const scene = new THREE.Scene(); scene.add(new THREE.PointLight());
+    let t = 0;
+    const walk = new LightWalk(scene, 1000, () => t);
+    let walks = 0;
+    const real = scene.traverseVisible.bind(scene);
+    scene.traverseVisible = (cb) => { walks++; real(cb); };
+    walk.during(() => undefined); expect(walks).toBe(1);
+    t = 500; walk.during(() => undefined); expect(walks).toBe(1);
+    t = 1500; walk.during(() => undefined); expect(walks).toBe(2);
+    walk.invalidate(); walk.during(() => undefined); expect(walks).toBe(3);
   });
 });

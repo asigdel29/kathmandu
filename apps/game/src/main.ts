@@ -37,7 +37,7 @@ import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
 import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
-import { ProgramWarmer, shadowStandIns, type WarmRenderer } from './render/programWarm.ts';
+import { LightWalk, ProgramWarmer, shadowStandIns, type WarmRenderer } from './render/programWarm.ts';
 import { prepareVehicleType, prewarmVehicles } from './vehicles/paperVehicle.ts';
 import { preparePuppet } from './paper/puppet.ts';
 import { FIGURE_KINDS } from './people/PedFigures.ts';
@@ -232,12 +232,14 @@ async function main(): Promise<void> {
   // The scene is drawn into the post pass's linear target, and a program is keyed on the target it is drawn into: compiled against the canvas
   // (no target set) it would be a program nothing uses, and the first real draw would link its own on this thread.
   const warmer = new ProgramWarmer(renderer as unknown as WarmRenderer);
+  // each compile call walks the whole scene for its lights (tens of ms with the heroes in): this answers the walk from a short list
+  const lights = new LightWalk(scene);
   const compileInScene = (o: THREE.Object3D, target: THREE.WebGLRenderTarget = look.post.rtScene, lit = true): Promise<void> => {
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     // what the shadow pass will draw it with (a depth program `compile` does not build) is linked beside it
     const shadows = shadowStandIns(o);
-    const done = Promise.all([renderer.compileAsync(o, camera, lit ? scene : (o as unknown as THREE.Scene)), shadows.children.length ? renderer.compileAsync(shadows, camera, scene) : undefined]);
+    const done = lights.during(() => Promise.all([renderer.compileAsync(o, camera, lit ? scene : (o as unknown as THREE.Scene)), shadows.children.length ? renderer.compileAsync(shadows, camera, scene) : undefined]));
     renderer.setRenderTarget(was);
     // linked in the background, then read for the first time a few ms per frame, so the first draw is neither
     return done.then(() => Promise.all([warmer.warm(o), warmer.warm(shadows)]), () => undefined).then(() => undefined);
