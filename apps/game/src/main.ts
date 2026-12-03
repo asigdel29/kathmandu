@@ -37,6 +37,7 @@ import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
 import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
+import { ProgramWarmer, type WarmRenderer } from './render/programWarm.ts';
 import { prepareVehicleType, prewarmVehicles } from './vehicles/paperVehicle.ts';
 import { preparePuppet } from './paper/puppet.ts';
 import { FIGURE_KINDS } from './people/PedFigures.ts';
@@ -177,6 +178,9 @@ async function main(): Promise<void> {
   const printsInWorker = new URLSearchParams(location.search).has('workers') || (!navigator.webdriver && !document.body.classList.contains('capture')); // `?workers` puts the worker path on under a test too
   prints.enabled = false;
   const renderer = look.renderer;
+  // Checking every new program's logs and link status is a handful of blocking round trips to the GPU process each (about 4 s of the
+  // main thread over the valley route). A development build and `?shaderErrors` keep the check; a player's build does without.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV || new URLSearchParams(location.search).has('shaderErrors');
   document.body.appendChild(renderer.domElement);
   const gate = new DrawGate();
   addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); director.aspect = innerWidth / innerHeight; gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
@@ -225,7 +229,18 @@ async function main(): Promise<void> {
   const streetLights = new StreetLights(scene, () => props.lamps());
   const streamer = new TileStreamer(scene, physics, walk, props, loader, look.buildings);
   // New shader programs are linked in parallel by the driver before what needs them is shown: a first draw would otherwise wait for the link on this thread.
-  const precompile = (o: THREE.Object3D): Promise<void> => renderer.compileAsync(o, camera, scene).then(() => undefined, () => undefined);
+  // The scene is drawn into the post pass's linear target, and a program is keyed on the target it is drawn into: compiled against the canvas
+  // (no target set) it would be a program nothing uses, and the first real draw would link its own on this thread.
+  const warmer = new ProgramWarmer(renderer as unknown as WarmRenderer);
+  const compileInScene = (o: THREE.Object3D): Promise<void> => {
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(look.post.rtScene);
+    const done = renderer.compileAsync(o, camera, scene);
+    renderer.setRenderTarget(was);
+    // linked in the background, then read for the first time a few ms per frame, so the first draw is neither
+    return done.then(() => warmer.warm(o), () => undefined);
+  };
+  const precompile = compileInScene;
   streamer.precompile = precompile; props.precompile = precompile; signage.precompile = precompile;
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r) });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
@@ -880,7 +895,7 @@ async function main(): Promise<void> {
     const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
     // The walker is hidden until the first Walk: its shaders are compiled now, in parallel by the driver, so that showing it
     // does not stop a frame while they link.
-    const warmWalker = async (): Promise<void> => { await idle(); await renderer.compileAsync(player.mesh, camera, scene).catch(() => undefined); };
+    const warmWalker = async (): Promise<void> => { await idle(); await compileInScene(player.mesh); };
     void look.buildings.prewarm(idle, true).then(() => (config.traffic ? prewarmVehicles(look.paper, tunings.vehicles, undefined, idle) : undefined)).then(warmWalker);
     // the people and the drivers' cards, printed in the print worker while the street fills
     for (const k of FIGURE_KINDS) void preparePuppet(k, look.paper);
