@@ -29,7 +29,7 @@ const REFRESH_MOVE_M = 5;
 const PROP_HEIGHT_M = 18;
 
 /** A growing instanced mesh: capacity doubles when it is full, so a pool costs what it holds. */
-class Pool {
+export class Pool {
   mesh: THREE.InstancedMesh;
   free: number[] = [];
   /** Instances in use: a pool with none is not drawn. */
@@ -131,6 +131,18 @@ export interface PropSite { type: string; x: number; y: number; z: number; rotY:
 
 const _m = new THREE.Matrix4(), _h = new THREE.Matrix4(), _s = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t1 = new THREE.Matrix4(), _t2 = new THREE.Matrix4();
 const _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _sc = new THREE.Vector3(), _bm = new THREE.Matrix4();
+
+/** Where each prop type stands in a plan (its own props only), found once per plan: asking for the shrines of the street is then the shrines, not every prop of every tile. */
+const TYPE_INDEX = new WeakMap<PropPlan, Map<string, number[]>>();
+export function typeIndex(p: PropPlan): Map<string, number[]> {
+  let m = TYPE_INDEX.get(p);
+  if (!m) {
+    m = new Map();
+    for (let i = 0; i < p.kept; i++) { const t = p.types[p.type[i]!]!; let l = m.get(t); if (!l) m.set(t, l = []); l.push(i); }
+    TYPE_INDEX.set(p, m);
+  }
+  return m;
+}
 
 export class PropsRenderer {
   private variants = new Map<string, Variant>();
@@ -439,9 +451,11 @@ export class PropsRenderer {
 
   /** Every prop of a type in the loaded tiles (shrines for incense, rooftops for pigeons, carts for dogs). */
   *sites(type: string): Iterable<PropSite> {
-    for (const s of [...this.slots.values(), ...this.extra.values()]) {
-      const p = s.plan;
-      for (let i = 0; i < p.kept; i++) if (p.types[p.type[i]!] === type) yield { type, x: s.origin.x + p.x[i]!, y: p.y[i]!, z: s.origin.z + p.z[i]!, rotY: p.rotY[i]!, scale: p.scale[i]! };
+    for (const map of [this.slots, this.extra]) {
+      for (const s of map.values()) {
+        const p = s.plan, at = typeIndex(p).get(type);
+        if (at) for (const i of at) yield { type, x: s.origin.x + p.x[i]!, y: p.y[i]!, z: s.origin.z + p.z[i]!, rotY: p.rotY[i]!, scale: p.scale[i]! };
+      }
     }
   }
 
