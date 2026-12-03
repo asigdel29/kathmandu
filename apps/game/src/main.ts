@@ -35,10 +35,9 @@ import { msToKmh } from './vehicles/driveMath.ts';
 import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
 import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
-import { preparePuppet } from './paper/puppet.ts';
 import { prints } from './paper/prints/service.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
-import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
+import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { heroSpawn } from './world/heroPlace.ts';
 import { HeroGate } from './world/HeroGate.ts';
 import { FarField } from './world/FarField.ts';
@@ -134,6 +133,7 @@ type MapKit = typeof import('./late/mapKit.ts');
 type AirKit = typeof import('./late/airKit.ts');
 type SkyKit = typeof import('./sky/SkySystem.ts');
 type StreetKit = typeof import('./late/streetKit.ts');
+type HeroKit = typeof import('./late/heroKit.ts');
 let driveChunk: Promise<DriveKit> | undefined;
 let ridesChunk: Promise<RidesKit> | undefined;
 let exploreChunk: Promise<ExploreKit> | undefined;
@@ -141,6 +141,7 @@ let mapChunk: Promise<MapKit> | undefined;
 let airChunk: Promise<AirKit> | undefined;
 let skyChunk: Promise<SkyKit> | undefined;
 let streetChunk: Promise<StreetKit> | undefined;
+let heroChunk: Promise<HeroKit> | undefined;
 const loadDrive = (): Promise<DriveKit> => (driveChunk ??= import('./late/driveKit.ts'));
 const loadRides = (): Promise<RidesKit> => (ridesChunk ??= import('./late/ridesKit.ts'));
 const loadExplore = (): Promise<ExploreKit> => (exploreChunk ??= import('./late/exploreKit.ts'));
@@ -148,6 +149,7 @@ const loadMaps = (): Promise<MapKit> => (mapChunk ??= import('./late/mapKit.ts')
 const loadAir = (): Promise<AirKit> => (airChunk ??= import('./late/airKit.ts'));
 const loadSky = (): Promise<SkyKit> => (skyChunk ??= import('./sky/SkySystem.ts'));
 const loadStreet = (): Promise<StreetKit> => (streetChunk ??= import('./late/streetKit.ts'));
+const loadHeroKit = (): Promise<HeroKit> => (heroChunk ??= import('./late/heroKit.ts'));
 /** The gap between one late part and the next: an idle moment, so no two of them parse in one frame. */
 const idleGap = (): Promise<void> => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 120 }); else setTimeout(r, 40); });
 
@@ -317,10 +319,22 @@ async function main(): Promise<void> {
   // A hero target overrides tile centre and spawn: start just south of its anchor, facing it. The Explore view's centre is where the hero stands.
   const spawn = exploreStart ? { x: exploreStart.x, z: exploreStart.z } : target ? heroSpawn(target) : config.spawn ?? (placeAt ? exploreKit!.walkSpawn(placeAt) : undefined) ?? resume.position;
   const start = new THREE.Vector3(spawn?.x ?? centre.x, 200, spawn?.z ?? centre.z);
-  await preparePuppet('hero', look.paper); // the hero's cards are printed in the print worker before he is made
+  // The hero's paper model (his cards are printed in the print worker before he is made). A start in Explore leaves him hidden:
+  // its first frame is drawn without him, and he is made once that frame is out, or when the first step on foot asks.
+  const heroNow = !lean || !exploreStart;
+  const heroKitNow = heroNow ? await loadHeroKit() : undefined;
+  await heroKitNow?.preparePuppet('hero', look.paper);
   // The ground under the hero's feet: the terrain and a paper hero's terraces and stairs; nowhere (undefined) until the tile under him is in.
   const walkGround = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : Math.max(h - BASE_ELEVATION_M, heroes.surfaceAt(x, z) ?? -Infinity); };
-  const player = new Character(scene, new KinematicWalker(walk, walkGround), start, look.paper);
+  const player = new Character(scene, new KinematicWalker(walk, walkGround), start, heroKitNow?.createPuppet('hero', look.paper));
+  let heroP: Promise<void> | undefined;
+  const ensureHero = (): Promise<void> => (heroP ??= (async () => {
+    const kit = await loadHeroKit();
+    if (player.puppet) return;
+    await kit.preparePuppet('hero', look.paper);
+    player.attachPuppet(kit.createPuppet('hero', look.paper));
+  })());
+  if (!heroNow) defer(0.5, ensureHero);
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
   const exploreInput = new ExploreInput(renderer.domElement);
@@ -976,7 +990,8 @@ async function main(): Promise<void> {
   let buildingsWarm: Promise<unknown> = Promise.resolve();
   const prepareStreetPaper = async (): Promise<void> => {
     const K = driveKit!;
-    for (const k of K.FIGURE_KINDS) void preparePuppet(k, look.paper);
+    const kit = await loadHeroKit();
+    for (const k of K.FIGURE_KINDS) void kit.preparePuppet(k, look.paper);
     await buildingsWarm;
     if (config.traffic) await K.prewarmVehicles(look.paper, K.tunings.vehicles, undefined, idle);
   };
@@ -1070,8 +1085,10 @@ async function main(): Promise<void> {
   if (lean) {
     buildingsWarm = look.buildings.prewarm(idle, true);
     if (driveKit) void prepareStreetPaper();
-    void preparePuppet('rider', look.paper);
-    for (const k of ['kurta', 'jeans', 'sari'] as const) void preparePuppet(k, look.paper, true);
+    void loadHeroKit().then((kit) => {
+      void kit.preparePuppet('rider', look.paper);
+      for (const k of ['kurta', 'jeans', 'sari'] as const) void kit.preparePuppet(k, look.paper, true);
+    });
     // The parts the first frame did not need arrive now, one per idle moment, the vehicles and the maps first (their keys wait for them).
     void runLater();
   }
@@ -1307,7 +1324,7 @@ async function main(): Promise<void> {
     camera.getWorldDirection(camDir);
     audio.update({
       t: simTime, position: focus, yaw: Math.atan2(camDir.x, camDir.z), zone, driving: car !== null, speedMs: speed, temples: audio.temples, horn: input.hornPressed, night: nightAmount(clock.time, sunNow()),
-      foot: { phase: player.puppet.phase, walking: player.isGrounded && player.puppet.gait > 0.35, onBuilt: heroes.surfaceAt(player.position.x, player.position.z) !== undefined },
+      foot: { phase: player.puppet?.phase ?? 0, walking: player.isGrounded && (player.puppet?.gait ?? 0) > 0.35, onBuilt: heroes.surfaceAt(player.position.x, player.position.z) !== undefined },
     });
     debug.audio = audio.state; debug.temples = audio.temples.length;
     const source = weather.source(wallNow), atState = weather.state(wallNow);
@@ -1405,6 +1422,7 @@ async function main(): Promise<void> {
       // The tile under the view is in; the tiles within reach of the spot he is set down on (the street he snaps to may be across a tile edge) follow before he is placed.
       if (lean) await streamer.around(v.x, v.z, WALK_REACH_M);
       await heroes.update(streamer.loaded());
+      await ensureHero(); // he is made by now unless the first step on foot comes within a moment of the first frame
       if (director.mode !== 'explore' || director.flying) return;
       const gy0 = groundY(v.x, v.z);
       // he stands on the nearest street or path when the point under the centre is inside a block
@@ -1510,7 +1528,7 @@ async function main(): Promise<void> {
     // standing pieces: the buildings (one card fold each) plus the other meshes and prop instances; the merged tile meshes and the ground are not pieces
     cards: () => countCards(scene, camera, (o) => o.parent?.name === 'terrain' || /^Scene$|terrain|relief/i.test(o.name) || (o as THREE.Mesh).userData.paperBuildings === true) + look.buildings.cardsInFrame(camera),
     // the hero's card pairs that cut into each other; while he is a pigeon, the bird's (wings at the pose now)
-    clips: () => (flight?.kind === 'pigeon' ? flight.rig.clips().map((c) => ({ ...c, at: 'pigeon' })) : puppetClips(player.puppet)),
+    clips: () => (flight?.kind === 'pigeon' ? flight.rig.clips().map((c) => ({ ...c, at: 'pigeon' })) : heroKitNow && player.puppet ? heroKitNow.puppetClips(player.puppet) : []),
     walkPath,
     look(x: number, z: number, dist = walkStart ? DIORAMA_DIST_M : 300, y?: number) {
       if (director.mode === 'explore') {
