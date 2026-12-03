@@ -40,7 +40,8 @@ import { createClock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
 import { heroSpawn } from './world/heroPlace.ts';
 import { HeroGate } from './world/HeroGate.ts';
-import { FarField } from './world/FarField.ts';
+import { FarGate } from './world/FarGate.ts';
+import type { FarField } from './world/FarField.ts';
 import { ringLevel, RING_STEPS_M } from './world/rings.ts';
 import { loadManifest, verifyManifest } from './world/manifest.ts';
 import type { PropsRenderer } from './world/PropsRenderer.ts';
@@ -339,7 +340,8 @@ async function main(): Promise<void> {
   const follow = new FollowCamera(camera, config.view);
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
-  const farField = new FarField(scene, config.worldBase, manifest);
+  const farField = new FarGate(async () => new (await import('./world/FarField.ts')).FarField(scene, config.worldBase, manifest));
+  if (!lean) await farField.load(); // a test or a capture run has the far page where it always was
   // The paper sky, the far range (the valley rim and the Himalaya as a smooth surface cut into stepped card layers) and the named peaks: drawn in their own pass, loaded after the first frame and only when a low or high view needs them.
   let skyBackdrop: SkySystem | undefined;
   const installSky = async (): Promise<void> => {
@@ -1009,6 +1011,7 @@ async function main(): Promise<void> {
   const runLater = async (): Promise<void> => {
     for (const load of [loadStreet, loadExplore, loadMaps, loadDrive, loadRides, loadSky, loadAir]) void load().catch(() => undefined);
     heroes.prefetch();
+    void farField.load().catch(() => undefined);
     for (const part of [...later].sort((a, b) => a.prio - b.prio)) {
       await idleGap();
       try { await part.run(); } catch (e) { console.warn('late part failed:', e); }
@@ -1044,7 +1047,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { prints, life, follow, director, farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper: street?.weatherPaper, strings: street?.strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
+  window.__ktm = { prints, life, follow, director, farField: farField.field ?? farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper: street?.weatherPaper, strings: street?.strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
