@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { setPrintHook } from '../lib/paperkit-2d.js';
+import { setDrawingHook, setPrintHook } from '../lib/paperkit-2d.js';
 import { prepaint, printSig, releasePrints, replayPrints, type PrintRecord } from './replay.ts';
 
 /** A canvas that only counts what is drawn onto it. */
@@ -17,14 +17,14 @@ const PTS: [number, number][] = [[0, 0], [1, 0], [1, 1]];
 const record = (): PrintRecord => ({ sig: printSig(PTS, { pxPerUnit: 8 }), image: picture(), glow: picture(), box: { x0: 0, y0: 0, x1: 1, y1: 1, w: 1, h: 1 } as PrintRecord['box'], pxPerUnit: 8, mean: '#aaa' });
 
 beforeEach(() => { canvases.length = 0; vi.stubGlobal('document', fakeDocument); });
-afterEach(() => { vi.unstubAllGlobals(); setPrintHook(null); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); setPrintHook(null); setDrawingHook(null); });
 
 it('copies a record onto canvases once, ahead of the replay', () => {
   const r = record();
   prepaint(r); prepaint(r);
   expect(canvases).toHaveLength(2); // the picture and its glow, once
   expect(canvases.every((c) => c.draws === 1)).toBe(true);
-  expect(r.image.close).toHaveBeenCalledTimes(1);
+  expect(r.image!.close).toHaveBeenCalledTimes(1);
 });
 
 it('answers a print from the canvases it was given, without drawing again', async () => {
@@ -85,4 +85,35 @@ it('a replay that keeps the rest answers one print per step, each record once', 
   expect(second.stats).toEqual({ hit: 1, miss: 0 });
   expect(second.result.canvas).toBe(b.canvas);
   expect([a, b].every((r) => r.taken)).toBe(true);
+});
+
+it('records a traced shape in the worker and answers it from the record on the main thread, without tracing', async () => {
+  const { fromDrawing } = await import('../lib/paperkit-2d.js');
+  const { recordPrints, drawingSig } = await import('./replay.ts');
+  // a stand-in for the canvas the trace draws on: one filled block
+  const block = { width: 0, height: 0, getContext: () => ({ setTransform: () => {}, getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }) }) };
+  vi.stubGlobal('document', { createElement: () => block });
+  vi.spyOn(console, 'warn').mockImplementation(() => {}); // the block fills its whole box, which the trace says
+  const opts = { w: 1, h: 1, res: 4, name: 'leg' };
+  const draw = vi.fn();
+  // in the worker the trace runs and its outline is recorded
+  const { result, records } = recordPrints(() => fromDrawing(draw, opts), () => picture());
+  expect(draw).toHaveBeenCalledTimes(1);
+  expect(result.length).toBeGreaterThan(2);
+  expect(records).toHaveLength(1);
+  expect(records[0]!.sig).toBe(drawingSig(opts));
+  expect(records[0]!.image).toBeUndefined();
+  expect(records[0]!.outline).toEqual(result);
+  expect(records[0]!.outline).not.toBe(result); // a copy: the build may go on to change what it was given
+
+  // on the main thread the same call is answered from the record, once: no drawing, no tracing
+  const again = vi.fn();
+  const out = replayPrints(records, () => [fromDrawing(again, opts), fromDrawing(again, opts)]);
+  expect(out.result[0]).toEqual(result);
+  expect(again).toHaveBeenCalledTimes(1); // only the second call, which has no record left, traced
+  expect(out.stats).toEqual({ hit: 0, miss: 0 }); // traces are not counted with prints
+  // a shape with other options is never taken from the wrong record
+  const other = vi.fn();
+  replayPrints([{ ...records[0]! }], () => fromDrawing(other, { ...opts, res: 8 }));
+  expect(other).toHaveBeenCalledTimes(1);
 });

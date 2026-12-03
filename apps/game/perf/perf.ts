@@ -13,6 +13,7 @@
 //   bun run perf -- --frames dir [--settle 25]   the review frames at 1920x1080: Explore over the core and Walk in Asan, as a player sees them
 //   bun run perf -- --lod1-frames dir [--settle 25]   the same Explore view as a player's first frame draws it (the tile's LOD-1 variants), then the ring of variants, then once the full tiles have arrived
 //
+// PERF_KEYS=1 adds the cache keys of the programs built; PERF_QUERY=dynres=0 runs the route with the dynamic resolution off (a resolution step resizes the canvas: 50 to 100 ms on a busy GPU).
 // Options: --tile-encoding identity (serve the tile files plain, as the bucket did before they were uploaded gzipped), --root <repo> (measure another checkout, e.g. a worktree of main), --world <dir> (tiles and manifest, default
 // KTM_WORLD_DIR, else <repo>/dist, else the one-tile fixture), --world-url <base> (tiles and manifest from a published
 // bucket instead), --size 1280x720 (legacy route), --runs N (the median of N), --no-build, --headless, --verbose.
@@ -37,7 +38,7 @@ const flag = (name: string) => args.includes(`--${name}`);
 /** The route, in seconds: stand behind the controls card, walk, pause, resume and walk, stand. 60 s in all. */
 export const ROUTE = { card: 5, walk: 20, pause: 10, stand: 5 } as const;
 // The weather, the date and the festival are pinned (and the live feeds are not used for the weather), so a run does not wait on the network or change with the day.
-const PAGE = '/?t=12:00&weather=clear&date=2026-02-01&tihar=0';
+const PAGE = `/?t=12:00&weather=clear&date=2026-02-01&tihar=0${process.env.PERF_QUERY ? `&${process.env.PERF_QUERY}` : ''}`; // PERF_QUERY=dynres=0 adds a query (the route without the dynamic resolution's resizes)
 // The spec's QA frame (docs/runbooks/look.md): the weather, the date and the festival are pinned, so nothing live changes the picture.
 const SHOT_PAGE = '/?tile=x14_y17&x=-6169&z=-463&t=12:00&weather=clear&date=2026-02-01&tihar=0&capture';
 
@@ -180,7 +181,7 @@ const RECORDER = `(() => {
             at = [...new Set(text.split(nl).filter((l) => l.startsWith('#define SHADER_NAME')).map((l) => l.slice(20)))].join('/') + ' ' + [...new Set(defs)].slice(0, 16).join(',') + ' | ' + text.split(nl).filter((l) => l.startsWith('#define NUM_') || l.startsWith('#define MAX_')).slice(0, 8).join('; ');
           } catch (e) { at = 'unknown'; }
           P.gl.push({ m, t, d, bytes: 0, w: 0, at });
-        } else if (d > 6) { const a = arguments; const src = m === 'bufferData' ? a[1] : a[a.length - 1]; P.gl.push({ m, t, d, bytes: src && src.byteLength ? src.byteLength : 0, w: m.startsWith('tex') && typeof a[3] === 'number' ? a[3] : 0, at: src && src.byteLength > 4e6 ? String(new Error().stack).split(String.fromCharCode(10)).slice(2, 6).map((s) => s.trim().split('/').pop()).join(' < ') : '' }); }
+        } else if (d > 6) { const a = arguments; const src = m === 'bufferData' ? a[1] : a[a.length - 1]; P.gl.push({ m, t, d, bytes: src && src.byteLength ? src.byteLength : 0, w: m.startsWith('tex') && typeof a[3] === 'number' ? a[3] : 0, at: (src && src.width && !src.byteLength ? src.width + 'x' + src.height + ' ' + src.constructor.name + ' ' : '') + (d > 6 && (src && (src.byteLength > 4e6 || src.width)) ? String(new Error().stack).split(String.fromCharCode(10)).slice(2, 6).map((s) => s.trim().split('/').pop()).join(' < ') : '') }); }
         return r;
       };
     }

@@ -12,7 +12,7 @@ import { placeAlong, type Along, type ScreenPt, type View } from '../paper/signa
 
 export interface RoadNameTile { id: TileId; height: Float32Array; labels?: { roads: RoadLabel[] } }
 
-interface Road { id: string; cls: RoadLabel['cls']; text: string; textPx: number; world: THREE.Vector3[]; cx: number; cz: number; radius: number }
+interface Road { id: string; cls: RoadLabel['cls']; text: string; /** Measured when the road is first in reach (a tile arrives with all its names, few are in reach). */ textPx?: number; world: THREE.Vector3[]; cx: number; cz: number; radius: number }
 interface Slot { el: HTMLDivElement; x: number; y: number; a: number; shown: boolean; text: string }
 
 /** At most this many names at once; roads whose centre is further than this (m) from the focus plus their own half length are skipped. */
@@ -54,7 +54,7 @@ export class RoadNames {
       const world = r.pts.map(([x, z]) => new THREE.Vector3(o.x + x, heightAt(tile.height, x, z) - BASE_ELEVATION_M + 0.3, o.z + z));
       let cx = 0, cz = 0; for (const p of world) { cx += p.x / world.length; cz += p.z / world.length; }
       let radius = 0; for (const p of world) radius = Math.max(radius, Math.hypot(p.x - cx, p.z - cz));
-      out.push({ id: r.id, cls: r.cls, text, textPx: this.width(text), world, cx, cz, radius });
+      out.push({ id: r.id, cls: r.cls, text, world, cx, cz, radius });
     }
     this.roads.set(tile.id, out);
     this.lastKey = '';
@@ -93,7 +93,7 @@ export class RoadNames {
         if (this.v4.w <= 0.1) return { x: 0, y: 0, ok: false };
         return { x: (this.v4.x / this.v4.w * 0.5 + 0.5) * w, y: (1 - (this.v4.y / this.v4.w * 0.5 + 0.5)) * h, ok: true };
       });
-      const at = placeAlong(pts, r.textPx, view);
+      const at = placeAlong(pts, r.textPx ??= this.width(r.text), view);
       if (at) found.push({ road: r, at });
     }
     found.sort((a, b) => b.at.run - a.at.run);
