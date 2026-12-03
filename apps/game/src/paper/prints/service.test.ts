@@ -68,3 +68,19 @@ describe('the print service hands jobs to the first worker that is free', () => 
     expect(prints.totals.byKind.creature).toMatchObject({ n: 1, ms: 1 });
   });
 });
+
+describe('the order of the queue', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it('puts a long job (a hero, the terminals) ahead of the short ones that wait, and keeps the rest in order', async () => {
+    const prints = await load();
+    const kind = (kind: string, name: string) => ({ kind, name }) as unknown as Parameters<Awaited<ReturnType<typeof load>>['prepare']>[0];
+    for (const n of ['a', 'b', 'c', 'd']) void prints.prepare(kind('creature', n)); // two workers hold two each
+    void prints.prepare(kind('creature', 'e')); void prints.prepare(kind('creature', 'f'));
+    void prints.prepare(kind('hero', 'big'));
+    const [w0] = FakeWorker.all;
+    w0!.answer(w0!.sent[0]!.id);
+    expect(w0!.sent.map((s) => s.job.name)).toEqual(['a', 'c', 'big']); // ahead of e and f, which were asked for first
+  });
+});

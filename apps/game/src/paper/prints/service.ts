@@ -15,10 +15,13 @@ const PREPAINT_SLICE_BEHIND_MS = 24;
 /** Jobs a worker holds at once: the one it draws and the next, so that it never waits for the main thread (busy building) to hand it work. */
 const PER_WORKER = 2;
 
+/** How long a kind of job runs, roughly (a hero or the airfield's terminals take seconds, a prop a tenth of one): the longer a job, the earlier it is given to a worker. */
+const weight = (j: PrintJob): number => (j.kind === 'hero' || j.kind === 'terminals' ? 2 : j.kind === 'vehicle' || j.kind === 'facades' ? 1 : 0);
+
 const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 
 /** What the workers did: jobs, the time they spent, replays answered from a record or drawn on the spot, failures; and, by kind of job (which prints the loading waits for), how many, how long and when (page ms) the first and the last came in. */
-export interface PrintTotals { jobs: number; workerMs: number; hit: number; miss: number; failed: number; byKind: Record<string, { n: number; ms: number; first: number; last: number }> }
+export interface PrintTotals { jobs: number; workerMs: number; megapixels: number; cached: number; stored: number; hit: number; miss: number; failed: number; byKind: Record<string, { n: number; ms: number; first: number; last: number }> }
 
 class PrintService {
   private pool: Worker[] | undefined;
@@ -29,9 +32,11 @@ class PrintService {
   /** Jobs each worker holds. */
   private held = new Map<Worker, Set<number>>();
   private inflight = new Map<string, Promise<PrintRecord[] | undefined>>();
-  readonly totals: PrintTotals = { jobs: 0, workerMs: 0, hit: 0, miss: 0, failed: 0, byKind: {} };
+  readonly totals: PrintTotals = { jobs: 0, workerMs: 0, megapixels: 0, cached: 0, stored: 0, hit: 0, miss: 0, failed: 0, byKind: {} };
   /** Off for tests and captures: every print is then drawn on the spot, exactly as before. */
   enabled = true;
+  /** Whether the workers read and keep what they draw (the page's `?nostore` draws every print fresh). */
+  keep = typeof location === 'undefined' || !new URLSearchParams(location.search).has('nostore');
 
   private workers(): Worker[] {
     if (this.pool) return this.pool;
@@ -43,6 +48,7 @@ class PrintService {
         const w = new Worker(new URL('./printWorker.ts', import.meta.url), { type: 'module' });
         this.held.set(w, new Set());
         w.onmessage = (e: MessageEvent<PrintReply>) => {
+          if (e.data.stored) { this.totals.stored++; return; } // a job kept for the next visit (the job itself was answered already)
           const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); this.held.get(w)?.delete(e.data.id);
           this.dispatch();
           done?.(e.data);
@@ -94,13 +100,16 @@ class PrintService {
       this.waiting.set(id, (r) => {
         this.inflight.delete(key);
         if (r.records) {
-          this.totals.jobs++; this.totals.workerMs += r.ms;
+          this.totals.jobs++; this.totals.workerMs += r.ms; if (r.cached) this.totals.cached++;
+          for (const x of r.records) this.totals.megapixels += ((x.image?.width ?? 0) * (x.image?.height ?? 0) + (x.glow?.width ?? 0) * (x.glow?.height ?? 0)) / 1e6;
           const now = performance.now(), k = (this.totals.byKind[job.kind] ??= { n: 0, ms: 0, first: now, last: now });
           k.n++; k.ms += r.ms; k.last = now;
           void this.warm(r.records).then(() => resolve(r.records));
         } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
       });
-      this.queue.push({ id, job });
+      // the longest jobs go ahead of the short ones that wait (the last job to finish decides when the start is in), the rest in the order they were asked for
+      const at = this.queue.findIndex((q) => weight(q.job) < weight(job));
+      this.queue.splice(at < 0 ? this.queue.length : at, 0, { id, job, keep: this.keep });
       this.dispatch();
     });
     this.inflight.set(key, p);

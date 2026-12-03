@@ -20,13 +20,32 @@ type Pt = readonly [number, number];
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 
 /**
+ * A picture as pixels: what a worker hands over. Reading the pixels back is done in the worker (a thread of its own), and putting them on
+ * a canvas here is a copy; handing over a bitmap instead makes the main thread read it back from wherever the worker drew it, a stall per print.
+ */
+export interface Pixels { width: number; height: number; data: Uint8ClampedArray }
+export type Picture = ImageBitmap | Pixels;
+const NO_PIXELS = new Uint8ClampedArray(0);
+/** Let go of a picture's memory (a bitmap is closed, pixels are dropped). */
+export function closePicture(p: Picture | null | undefined): void {
+  if (!p) return;
+  if ('close' in p) p.close(); else (p as Pixels).data = NO_PIXELS;
+}
+/** What a picture needs to be transferred rather than copied between threads. */
+export function transferablesOf(records: readonly PrintRecord[]): Transferable[] {
+  const out: Transferable[] = [];
+  for (const r of records) for (const p of [r.image, r.glow]) if (p) out.push('close' in p ? p : (p as Pixels).data.buffer);
+  return out;
+}
+
+/**
  * One recorded print: its signature and the picture (and the glow picture, when the card has lit panes). A record with an
  * `outline` instead is a traced shape (`fromDrawing`): a build traces its pieces on a canvas and walks the pixels, tens of ms
  * a piece, so the outline is recorded like a print and has no picture.
  */
 export interface PrintRecord {
   sig: string;
-  image?: ImageBitmap; glow: ImageBitmap | null;
+  image?: Picture; glow: Picture | null;
   outline?: Pt[];
   box: PrintResult['box']; pxPerUnit: number; mean: string;
   /** The pictures already drawn onto canvases (`prepaint`): the replay then takes them as they are. */
@@ -50,9 +69,9 @@ export function drawingSig(o: DrawingOptions): string {
   return `drawing:${o.name ?? ''}:${o.w ?? 2}x${o.h ?? 2}:${o.res ?? 80}:${o.simplify ?? 0.8}`;
 }
 
-/** Move a drawn canvas into a picture (the canvas is emptied). */
-export type Detach = (c: AnyCanvas) => ImageBitmap;
-const detachOffscreen: Detach = (c) => (c as OffscreenCanvas).transferToImageBitmap();
+/** Move a drawn canvas into a picture. */
+export type Detach = (c: AnyCanvas) => Picture;
+const detachOffscreen: Detach = (c) => { const g = (c as OffscreenCanvas).getContext('2d') as OffscreenCanvasRenderingContext2D; return { width: c.width, height: c.height, data: g.getImageData(0, 0, c.width, c.height).data }; };
 
 /**
  * Run `fn` and record every print it makes. Used in the worker. The pictures are taken after `fn` returns, so the build
@@ -93,16 +112,17 @@ export function printedCanvas(key: string, w: number, h: number, draw: (c: AnyCa
 
 /** Drop a record that will not be used (its pictures are released). */
 export function releasePrints(records: readonly PrintRecord[]): void {
-  for (const r of records) { r.image?.close(); r.glow?.close(); for (const c of [r.canvas, r.glowCanvas]) if (c) { c.width = c.height = 1; } r.canvas = r.glowCanvas = undefined; }
+  for (const r of records) { closePicture(r.image); closePicture(r.glow); for (const c of [r.canvas, r.glowCanvas]) if (c) { c.width = c.height = 1; } r.canvas = r.glowCanvas = undefined; }
 }
 
 const mainCanvas = (w: number, h: number): AnyCanvas => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 /** A canvas holding a picture. The same kind of context the kit draws with (CPU raster, read back often). */
-function paint(img: ImageBitmap, make: (w: number, h: number) => AnyCanvas): AnyCanvas {
+function paint(img: Picture, make: (w: number, h: number) => AnyCanvas): AnyCanvas {
   const c = make(img.width, img.height);
-  (c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D).drawImage(img, 0, 0);
-  img.close();
+  const g = c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+  if ('close' in img) g.drawImage(img, 0, 0); else g.putImageData(new ImageData(img.data as Uint8ClampedArray<ArrayBuffer>, img.width, img.height), 0, 0);
+  closePicture(img);
   return c;
 }
 

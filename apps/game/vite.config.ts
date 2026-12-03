@@ -65,10 +65,14 @@ function flightsApi(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => ({
+// What the print workers keep in the browser is named by the build that drew it (a new deploy starts a new set); a development server keeps nothing.
+const BUILD = process.env.KTM_BUILD ?? Date.now().toString(36);
+
+export default defineConfig(({ mode, command }) => ({
   plugins: [localTileHashes(), worldDir(), flightsApi(), heroPlaces(), bootHints()],
   // No SPA fallback: a missing optional asset (water.glb, a hero model) must be a 404, not index.html.
   appType: 'mpa',
+  define: { __KTM_BUILD__: JSON.stringify(command === 'build' ? BUILD : '') },
   server: { port: 5173, strictPort: true, fs: { allow: ['../..'] } },
   // Source maps are about 9.7 MB per deploy and nobody reads them in production: only `vite build --mode development` writes them.
   // The modulepreload polyfill is for browsers without it (and without ES2022): not a player's.

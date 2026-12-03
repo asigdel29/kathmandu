@@ -24,7 +24,7 @@ it('copies a record onto canvases once, ahead of the replay', () => {
   prepaint(r); prepaint(r);
   expect(canvases).toHaveLength(2); // the picture and its glow, once
   expect(canvases.every((c) => c.draws === 1)).toBe(true);
-  expect(r.image!.close).toHaveBeenCalledTimes(1);
+  expect((r.image as ImageBitmap).close).toHaveBeenCalledTimes(1);
 });
 
 it('answers a print from the canvases it was given, without drawing again', async () => {
@@ -116,4 +116,16 @@ it('records a traced shape in the worker and answers it from the record on the m
   const other = vi.fn();
   replayPrints([{ ...records[0]! }], () => fromDrawing(other, { ...opts, res: 8 }));
   expect(other).toHaveBeenCalledTimes(1);
+});
+
+it('puts pixels a worker read back onto a canvas, and lets go of them', () => {
+  const puts: { w: number; h: number }[] = [];
+  vi.stubGlobal('ImageData', class { constructor(public data: Uint8ClampedArray, public width: number, public height: number) {} });
+  vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => ({ putImageData: (d: { width: number; height: number }) => { puts.push({ w: d.width, h: d.height }); } }) }) });
+  const pixels = { width: 8, height: 4, data: new Uint8ClampedArray(8 * 4 * 4) };
+  const r: PrintRecord = { ...record(), image: pixels, glow: null };
+  prepaint(r);
+  expect(puts).toEqual([{ w: 8, h: 4 }]);
+  expect(r.canvas).toBeDefined();
+  expect(pixels.data.length).toBe(0); // the page keeps the canvas, not a second copy of the pixels
 });

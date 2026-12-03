@@ -102,7 +102,7 @@ interface KtmDebug {
   /** Live aircraft: the feed, the planes in range and the tags on screen. */
   air?: AirDebug;
   /** What the workers have done so far: print jobs (and the failures) and tile dressing jobs. */
-  workers?: { prints: { jobs: number; failed: number; hit: number; miss: number; byKind?: Record<string, { n: number; ms: number; first: number; last: number }> }; tiles: { jobs: number; failed: number } };
+  workers?: { prints: { jobs: number; failed: number; hit: number; miss: number; cached?: number; stored?: number; megapixels?: number; byKind?: Record<string, { n: number; ms: number; first: number; last: number }> }; tiles: { jobs: number; failed: number } };
 }
 declare global { interface Window { __ktmReady?: boolean; __ktmLoaded?: boolean; __ktmStart?: { tiles: string[]; at: number }; __ktm?: unknown; __ktmDebug?: KtmDebug } }
 

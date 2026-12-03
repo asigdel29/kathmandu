@@ -1,13 +1,16 @@
-/** The print worker: runs a build with every print recorded and sends the pictures back (see replay.ts). */
+/** The print worker: runs a build with every print recorded and sends the pictures back (see replay.ts). A job it kept on an earlier visit is read back instead (store.ts). */
 import * as THREE from 'three';
 import { stockTextures } from '../stock.ts';
 import { jobKey } from './jobs.ts';
 import { runJob } from './run.ts';
-import { recordPrints, type PrintRecord } from './replay.ts';
+import { recordPrints, transferablesOf, type PrintRecord } from './replay.ts';
+import { copyPictures, loadJob, saveJob, storeKey } from './store.ts';
 import type { PrintJob } from './jobs.ts';
 
-export interface PrintRequest { id: number; job: PrintJob }
-export interface PrintReply { id: number; records?: PrintRecord[]; ms: number; error?: string }
+/** `keep: false` leaves the job out of the store (a page that wants every print drawn fresh). */
+export interface PrintRequest { id: number; job: PrintJob; keep?: boolean }
+/** `cached`: the pictures were read from the store, not drawn. A second reply, `stored`, follows when the job has been kept for the next visit. */
+export interface PrintReply { id: number; records?: PrintRecord[]; ms: number; error?: string; cached?: boolean; stored?: boolean }
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent<PrintRequest>) => void) | null; postMessage(m: PrintReply, transfer: Transferable[]): void; document?: unknown };
 
@@ -16,15 +19,20 @@ scope.document ??= { createElement: (tag: string) => { if (tag !== 'canvas') thr
 
 let paper: ReturnType<typeof stockTextures> | undefined;
 
-scope.onmessage = (e) => {
-  const { id, job } = e.data;
+scope.onmessage = async (e) => {
+  const { id, job, keep = true } = e.data;
   const t0 = performance.now();
   try {
+    const key = keep ? storeKey(job) : undefined;
+    const kept = key ? await loadJob(key) : undefined;
+    if (kept) { scope.postMessage({ id, records: kept, ms: performance.now() - t0, cached: true }, transferablesOf(kept)); return; }
     paper ??= stockTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer);
     const { records } = recordPrints(() => runJob(job, paper!));
-    const transfer: Transferable[] = [];
-    for (const r of records) { if (r.image) transfer.push(r.image); if (r.glow) transfer.push(r.glow); }
-    scope.postMessage({ id, records, ms: performance.now() - t0 }, transfer);
+    const pictures = key ? copyPictures(records) : undefined;
+    const ms = performance.now() - t0;
+    const outline = records.map((r) => ({ ...r, image: undefined, glow: null }));
+    scope.postMessage({ id, records, ms }, transferablesOf(records));
+    if (key && pictures) { const ok = await saveJob(key, outline, pictures); if (ok) scope.postMessage({ id, ms: 0, stored: true }, []); }
   } catch (err) {
     scope.postMessage({ id, ms: performance.now() - t0, error: `${jobKey(job)}: ${err instanceof Error ? err.message : String(err)}` }, []);
   }
