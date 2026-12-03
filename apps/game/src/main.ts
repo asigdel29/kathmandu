@@ -1235,6 +1235,7 @@ async function main(): Promise<void> {
     cull.update(camera, toLight);
     for (const v of vehicles) if (!dynamicCull.has(v.group)) dynamicCull.add(v.group, VEHICLE_REACH_M, VEHICLE_HEIGHT_M);
     dynamicCull.update(cull.frustum, toLight);
+    props.cull(cull.frustum, toLight);
     crowdBatch.sync(cull.frustum);
     look.render(simTime, lensFocus);
     roadNames.update(camera, lensFocus, innerWidth, innerHeight);

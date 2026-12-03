@@ -532,6 +532,11 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
         const offsetUs = sync - syncAt * 1000;
         const longs = d.long.filter((l) => l.start >= d.ready!).map((l) => ({ from: l.start, to: l.start + l.duration, label: `${((l.start - d.marks.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms` }));
         const slowWins = d.frames.flatMap((f, i) => (i > 0 && f.t > d.ready! + 500 && f.t - d.frames[i - 1]!.t > 25 ? [{ from: d.frames[i - 1]!.t, to: f.t }] : [])); // every frame over 25 ms, all together: the steady spikes under the long tasks
+        // the frames that cost the main thread more than 2 ms, Explore and Walk together: what the slow tail of the distribution was made of
+        const lat0 = await page.evaluate(() => (window as unknown as { __ktm: { latency: { snapshot(): { frame: { t: number[]; v: number[] } } } } }).__ktm.latency.snapshot().frame);
+        const inRoute = (t: number) => (t >= d.marks.explore0! && t <= d.marks.explore1!) || (t >= d.marks.walk0! && t <= d.marks.walk1!);
+        const tail = lat0.t.flatMap((t, i) => (inRoute(t) && lat0.v[i]! > 2 ? [{ from: t, to: t + lat0.v[i]! }] : []));
+        console.log(`what the main-thread frames over 2 ms were made of (Explore and Walk), all together:\n${summedBreakdown(cpu as CpuProfile, offsetUs, tail)}`);
         // the 15 largest costs of a frame, by the route's parts: ms per frame (the first column by the function's own lines, the second with everything it called)
         for (const [name, span] of [['Explore', { from: d.marks.explore0!, to: d.marks.explore1! }], ['Walk', { from: d.marks.walk0!, to: d.marks.walk1! }], ['streaming', { from: d.ready!, to: d.ready! + STREAM_WINDOW_MS }]] as const) {
           const n = d.frames.filter((f) => f.t > span.from && f.t <= span.to).length;
@@ -675,7 +680,9 @@ async function drawOwners(page: Page): Promise<string> {
     const n0 = w.__perf.frames.length;
     await new Promise((r) => setTimeout(r, 700));
     const frames = Math.max(1, w.__perf.frames.length - n0);
-    return Object.entries(counts).map(([key, e]) => ({ key, main: e.main / frames, shadow: e.shadow / frames })).sort((x, y) => y.main + y.shadow - (x.main + x.shadow)).slice(0, 16);
+    const all = Object.entries(counts).map(([key, e]) => ({ key, main: e.main / frames, shadow: e.shadow / frames })).sort((x, y) => y.main + y.shadow - (x.main + x.shadow));
+    const rest = all.slice(16).reduce((a, r) => ({ main: a.main + r.main, shadow: a.shadow + r.shadow }), { main: 0, shadow: 0 });
+    return [...all.slice(0, 16), { key: `(${Math.max(0, all.length - 16)} more owners)`, ...rest }];
   });
   return out.map((r) => `    ${(r.main + r.shadow).toFixed(0).padStart(5)} draws per frame (${r.main.toFixed(0)} camera pass, ${r.shadow.toFixed(0)} shadow pass)  ${r.key}`).join('\n');
 }
