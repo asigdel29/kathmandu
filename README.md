@@ -26,12 +26,15 @@ The route is about 60 s: load, put the controls card away, six 5 s Explore legs 
 Patan, Kirtipur, Swayambhu, Asan), the switch to Walk, 20 s walking in Asan, the switch back to Explore, 2 s still, the switch
 to Drive and 4 s driving. The recorder logs every animation frame, every draw call and every long task, and the game
 leaves user-timing marks (`ktm:*`) for its start-up stages and the time each tile's parse, dress, page, physics and props
-steps take.
+steps take, and one mark (`ktm:late:<part>`) when each part that loads after the first frame is in; the table prints them as
+seconds after the first frame, and the last of them is held to `lateS`. The street's creatures (`life`) and the hero's model
+(`hero`) are marked and shown but not held: the creatures are made on the main thread after the parts that show, and the hero's model is made for the first Walk.
 
 | Figure | Budget (owner target) |
 |---|---|
 | first frame of the city | 1.5 s desktop, 3 s phone |
 | bytes before the first frame, gzip | 600 KB, of which core JS 250 KB |
+| the late parts, after the first frame | every one in within 1 s (the street, the landmarks and search, the maps, the missions, the vehicles, Sail and Fly, the sky, the air traffic, the sound) |
 | frame rate, Explore and Walk | 60 fps desktop (worst frame 33 ms), 30 fps phone |
 | long tasks over 50 ms after the first frame | none |
 | JS heap that survives a collection, after the route | 250 MB |

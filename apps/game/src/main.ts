@@ -376,7 +376,13 @@ async function main(): Promise<void> {
     await kit.preparePuppet('hero', look.paper);
     player.attachPuppet(kit.createPuppet('hero', look.paper));
   })());
-  if (!heroNow) defer('hero', 9, ensureHero);
+  if (!heroNow) defer('hero', 1, ensureHero); // his print goes to the print worker first of all: its queue is in the order the jobs are asked for
+  // the people's paper cards (the rider, the walkers on the street): asked for right after his, so the print worker has them before the vehicles' (it takes its jobs in the order they come)
+  if (lean) defer('people', 2, async () => {
+    const kit = await loadHeroKit();
+    void kit.preparePuppet('rider', look.paper);
+    for (const k of ['kurta', 'jeans', 'sari'] as const) void kit.preparePuppet(k, look.paper, true);
+  });
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
   const exploreInput = new ExploreInput(renderer.domElement);
@@ -1080,7 +1086,9 @@ async function main(): Promise<void> {
     };
     // what shows comes first, all of it at once; what is heavy on this thread and nothing the player looks for (the creatures' cards, the hero's model) after it
     const firstDone = Promise.all(parts.filter((p) => p.prio < HEAVY_PRIO).map(run));
-    void firstDone.then(() => Promise.all(parts.filter((p) => p.prio >= HEAVY_PRIO).map(run))).then(async () => {
+    // the heavy ones one at a time, in order: the people, then the creatures (the hero's model is asked for with the first group: the print worker takes its jobs in the order they come)
+    const heavy = async (): Promise<void> => { for (const part of parts.filter((p) => p.prio >= HEAVY_PRIO)) await run(part); };
+    void firstDone.then(heavy).then(async () => {
       void audio.prime().catch(() => undefined); // the sound device opens once every part is in (its code came with them): not on the first key press in the middle of a walk
       await idleGap();
       void verifyManifest(manifest); // the last of the late parts: the schema's code (a tenth of the game's) loads for a check of the file the first frame already read
@@ -1157,10 +1165,6 @@ async function main(): Promise<void> {
       // what else asks the network for something goes with the tiles, after the parts' code: the hero's and the far page's chunks, the people's cards
       heroes.prefetch();
       void farField.load().catch(() => undefined);
-      void loadHeroKit().then((kit) => {
-        void kit.preparePuppet('rider', look.paper);
-        for (const k of ['kurta', 'jeans', 'sari'] as const) void kit.preparePuppet(k, look.paper, true);
-      });
     });
   } else releaseTiles();
   streamer.previews = lean;
