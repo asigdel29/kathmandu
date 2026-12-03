@@ -5,10 +5,12 @@
 // the owner's budgets, and `limit`, what the build must hold today (it only moves toward the target). `--check` fails
 // on a `limit` breach and prints how far each figure is from its `target`.
 
+import type { InputFields, MainFields } from './latencyStats.ts';
+
 export type Profile = 'desktop' | 'phone';
 
 /** Every figure of one profile's route. */
-export interface ValleyResult {
+export interface ValleyResult extends MainFields, InputFields {
   label: string;
   profile: Profile;
   gpu: string;
@@ -45,6 +47,12 @@ export interface ValleyResult {
   bytesTotal: number;
   /** Draw calls a loaded tile adds to a frame, the most over the tiles of each detail (full, buildings, terrain); and the calls of a whole frame, the median after the first. */
   tileDrawsLod0: number; tileDrawsLod1: number; tileDrawsLod2: number; drawsPerFrame: number;
+  /** Triangles of a whole frame, the median after the first. */
+  trisPerFrame: number;
+  /** The longest gap between two animation frames inside the Explore and the Walk route, ms. */
+  gapExploreMax: number; gapWalkMax: number;
+  /** Frames of the Explore and the Walk route whose main-thread time was over 16.7 ms. */
+  mainOver17Explore: number; mainOver17Walk: number;
 }
 
 export interface Limits {
@@ -60,12 +68,18 @@ export interface Limits {
   switchLongTaskMs: number;
   /** The most draw calls one tile may add to a frame, at any detail. */
   tileDraws: number;
+  /** The p95 of the main-thread time of a frame (the slower of Explore and Walk), ms. */
+  mainP95Ms: number;
+  /** The p95 of the time from an input event to the state it writes (the slowest of keys, drag, wheel), ms. */
+  inputP95Ms: number;
+  /** Draw calls of a whole frame, the median. */
+  drawsPerFrame: number;
 }
 
 export interface Budgets { target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
 
 /** Figures that depend on the machine's speed, not on the build: a software renderer reports them but is not held to them. */
-const HARDWARE_ONLY = new Set(['first frame', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task']);
+const HARDWARE_ONLY = new Set(['first frame', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'main-thread frame p95', 'input to state p95']);
 
 export interface Check { name: string; value: number; limit: number; unit: string; ok: boolean; /** The figure only means something on a real GPU. */ hardwareOnly: boolean }
 
@@ -85,6 +99,9 @@ const checks = (r: ValleyResult, l: Limits): Check[] => {
     c('mode switch', sw, l.switchMs, 'ms'),
     c('mode switch long task', r.switchLongTaskMs, l.switchLongTaskMs, 'ms'),
     c('draw calls per tile', Math.max(r.tileDrawsLod0, r.tileDrawsLod1, r.tileDrawsLod2), l.tileDraws, 'per LOD'),
+    c('main-thread frame p95', Math.max(r.mainExploreP95, r.mainWalkP95), l.mainP95Ms, 'ms'),
+    c('input to state p95', Math.max(r.inputKeyP95, r.inputDragP95, r.inputWheelP95), l.inputP95Ms, 'ms'),
+    c('draw calls per frame', r.drawsPerFrame, l.drawsPerFrame, 'calls'),
   ];
 };
 
@@ -99,6 +116,7 @@ export function gaps(r: ValleyResult, budgets: Budgets): Check[] { return checks
 const fixed = (n: number, d = 1) => n.toFixed(d);
 const kb = (n: number) => `${(n / 1024).toFixed(0)} KB`;
 const mb = (n: number) => `${n.toFixed(0)} MB`;
+const ms4 = (...v: number[]) => `${v.map((x) => x.toFixed(2)).join(' / ')} ms`;
 const line = (cells: string[]) => `| ${cells.join(' | ')} |`;
 
 /** [metric, value] rows of one run. */
@@ -123,6 +141,11 @@ export function valleyRows(r: ValleyResult): [string, string][] {
     ['bytes over the whole route', kb(r.bytesTotal)],
     ['draw calls per tile (full detail, buildings, terrain)', `${r.tileDrawsLod0}, ${r.tileDrawsLod1}, ${r.tileDrawsLod2}`],
     ['draw calls per frame (median)', r.drawsPerFrame.toFixed(0)],
+    ['triangles per frame (median)', r.trisPerFrame.toFixed(0)],
+    ...(['Explore', 'Walk', 'Stream'] as const).map((w): [string, string] => [`main-thread ms per frame, ${w === 'Stream' ? 'streaming' : w} (p50 / p95 / p99 / max)`, ms4(r[`main${w}P50`], r[`main${w}P95`], r[`main${w}P99`], r[`main${w}Max`])]),
+    ['frames over 16.7 ms on the main thread (Explore, Walk)', `${r.mainOver17Explore}, ${r.mainOver17Walk}`],
+    ['longest gap between frames (Explore, Walk)', `${r.gapExploreMax.toFixed(0)} ms, ${r.gapWalkMax.toFixed(0)} ms`],
+    ...(['Key', 'Drag', 'Wheel'] as const).map((k): [string, string] => [`input to state, ${k.toLowerCase()} (p50 / p95 / p99 / max)`, ms4(r[`input${k}P50`], r[`input${k}P95`], r[`input${k}P99`], r[`input${k}Max`])]),
   ];
 }
 

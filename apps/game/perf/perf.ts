@@ -23,6 +23,7 @@ import { chromium, type Page } from '@playwright/test';
 import { firstSampleOf, longTaskBreakdown, summedBreakdown, type CpuProfile } from './cpuTop.ts';
 import { lonLatToLocal } from '@ktm/geo';
 import { gaps, longestIn, longTasksAfter, medianValley, report, valleyCompare, valleyTable, violations, worstGapAfter, type Budgets, type Profile, type ValleyResult } from './budget.ts';
+import { between, inputFields, mainFields, type Span } from './latencyStats.ts';
 import { bytesBefore, compare, drawRate, isWorld, longTaskTotals, median, SETTLE_S, table, walkStats, type FrameSample, type LongTask, type Resource, type Result, type Window } from './summary.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -145,15 +146,17 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
 const RECORDER = `(() => {
   // A person's visit, not an automated one: the game builds its sound engine at once for automated runs (capture, tests) and on the first key press for people.
   Object.defineProperty(navigator, 'webdriver', { get: () => false });
-  const P = window.__perf = { frames: [], long: [], loaf: [], ready: null, marks: {}, draws: 0, errors: [] };
+  const P = window.__perf = { frames: [], long: [], loaf: [], ready: null, marks: {}, draws: 0, tris: 0, errors: [] };
   for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
     if (!C) continue;
+    // triangles drawn: the vertex count of each triangle-list call (instances times it), by what each call's arguments are
+    const count = { drawArrays: (a) => a[2], drawElements: (a) => a[1], drawArraysInstanced: (a) => a[2] * a[3], drawElementsInstanced: (a) => a[1] * a[4], drawRangeElements: (a) => a[3] };
     for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
       const o = C.prototype[m];
-      if (o) C.prototype[m] = function () { P.draws++; return o.apply(this, arguments); };
+      if (o) C.prototype[m] = function () { P.draws++; if (arguments[0] === 4) P.tris += count[m](arguments) / 3; else if (arguments[0] === 5 || arguments[0] === 6) P.tris += Math.max(0, count[m](arguments) - 2); return o.apply(this, arguments); };
     }
   }
-  let seen = 0;
+  let seen = 0, seenTris = 0;
   // GL calls that stalled the main thread (a buffer or texture upload, a program link): what they were and how long they took.
   P.gl = [];
   for (const C of [window.WebGL2RenderingContext]) {
@@ -179,7 +182,7 @@ const RECORDER = `(() => {
       };
     }
   }
-  const loop = (t) => { P.frames.push({ t, draws: P.draws - seen }); seen = P.draws; requestAnimationFrame(loop); };
+  const loop = (t) => { P.frames.push({ t, draws: P.draws - seen, tris: P.tris - seenTris }); seen = P.draws; seenTris = P.tris; requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.long.push({ start: e.startTime, duration: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) { P.errors.push(String(e)); }
   // Long animation frames name the scripts that ran in them (with --readable the build keeps its function names).
@@ -314,6 +317,8 @@ const PROFILES: Record<Profile, { w: number; h: number; dpr: number; cpu: number
 };
 /** The valley route, in seconds: Explore over six legs, the switch to Walk, a walk in Asan, the switch back, a short drive. */
 export const VALLEY = { leg: 5, legs: 6, walk: 20, rest: 2, drive: 4 } as const;
+/** The streaming window: the first seconds after the first frame, while the ring of tiles arrives. */
+const STREAM_WINDOW_MS = 8000;
 const SWITCH_SETTLE_MS = 700; // the camera's hand-off between modes runs 600 ms after the mode has changed
 
 /** Explore's legs, as (lon, lat, heading): Boudha, Bhaktapur, Patan, Kirtipur, Swayambhu, then Asan, where the walk begins. */
@@ -332,6 +337,28 @@ async function timedSwitch(page: Page, kind: 'walk' | 'explore' | 'drive'): Prom
     while (!arrived() && performance.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 2));
     return { t0, ms: arrived() ? performance.now() - t0 : -1 };
   }, kind);
+}
+
+/** What a player does with the hand: left-drags across the view and back, a run of wheel notches in and out, and the pan keys; each one is timed in the page, from the browser's stamp on the event to the end of the handler. */
+async function exploreInputs(page: Page, w: number, h: number): Promise<void> {
+  const cx = Math.round(w / 2), cy = Math.round(h / 2);
+  await page.mouse.move(cx, cy);
+  for (let d = 0; d < 4; d++) {
+    await page.mouse.down();
+    for (let i = 1; i <= 24; i++) { await page.mouse.move(cx + (d % 2 ? -1 : 1) * i * 6, cy + i * 2); await sleep(0.008); }
+    for (let i = 23; i >= 0; i--) { await page.mouse.move(cx + (d % 2 ? -1 : 1) * i * 6, cy + i * 2); await sleep(0.008); }
+    await page.mouse.up();
+    await sleep(0.3);
+  }
+  for (let i = 0; i < 24; i++) { await page.mouse.wheel(0, i % 2 ? 120 : -120); await sleep(0.04); }
+  for (let i = 0; i < 12; i++) { const k = i % 2 ? 'a' : 'd'; await page.keyboard.down(k); await sleep(0.06); await page.keyboard.up(k); await sleep(0.04); }
+  await sleep(0.5);
+}
+/** The same in Walk: steering keys and the wheel that zooms the chase camera. */
+async function walkInputs(page: Page): Promise<void> {
+  for (let i = 0; i < 12; i++) { const k = i % 2 ? 'a' : 'd'; await page.keyboard.down(k); await sleep(0.06); await page.keyboard.up(k); await sleep(0.04); }
+  for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, i % 2 ? 100 : -100); await sleep(0.04); }
+  await sleep(0.3);
 }
 
 async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult> {
@@ -421,6 +448,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       await page.evaluate(([v, s]) => (window as unknown as { __ktm: KtmHandle }).__ktm.director.flyTo(v, s), [view, VALLEY.leg] as const);
       await sleep(VALLEY.leg);
     }
+    await exploreInputs(page, w, h);
     await mark(page, 'explore1');
 
     const switches: { t0: number; ms: number }[] = [];
@@ -430,6 +458,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await page.keyboard.down('w');
     const end = Date.now() + VALLEY.walk * 1000;
     while (Date.now() < end) { await sleep(2.6); await page.keyboard.down('d'); await sleep(0.4); await page.keyboard.up('d'); }
+    await walkInputs(page);
     await page.keyboard.up('w');
     await mark(page, 'walk1');
     const toExplore = await timedSwitch(page, 'explore'); switches.push(toExplore);
@@ -517,6 +546,10 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const js = bytesBefore(resources, frame, (r) => !isWorld(r) && new URL(r.name).pathname.endsWith('.js'));
     const world = bytesBefore(resources, frame, isWorld);
     const total = bytesBefore(resources, Infinity);
+    const trisMedian = (() => { const c = d.frames.filter((f) => f.t > frame + 500).map((f) => f.tris ?? 0).sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)]! : 0; })();
+    const lat = await page.evaluate(() => (window as unknown as { __ktm: { latency: { snapshot(): Record<'frame' | 'key' | 'drag' | 'wheel', { t: number[]; v: number[] }> } } }).__ktm.latency.snapshot());
+    const spans = { Explore: { from: m.explore0!, to: m.explore1! }, Walk: { from: m.walk0!, to: m.walk1! }, Stream: { from: frame, to: frame + STREAM_WINDOW_MS } };
+    const over17 = (s: Span) => between(lat.frame, s).filter((v) => v > 16.7).length;
     const callsMedian = (() => { const c = d.frames.filter((f) => f.t > frame + 500).map((f) => f.draws).sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)]! : 0; })();
     const longestInSwitch = Math.max(0, ...switches.map((s) => (s.ms < 0 ? 0 : longestIn(d.long, s.t0, s.t0 + s.ms + SWITCH_SETTLE_MS))));
     if (errors.length || d.errors.length) console.warn('page errors:', [...errors, ...d.errors]);
@@ -546,7 +579,9 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       switchWalkMs: toWalk.ms, switchExploreMs: toExplore.ms, switchDriveMs: toDrive.ms, switchLongTaskMs: longestInSwitch,
       bytesTotal: total.bytes,
       tileDrawsLod0: Math.max(0, ...drawn[0]!.calls), tileDrawsLod1: Math.max(0, ...drawn[1]!.calls), tileDrawsLod2: Math.max(0, ...drawn[2]!.calls),
-      drawsPerFrame: callsMedian,
+      drawsPerFrame: callsMedian, trisPerFrame: trisMedian,
+      gapExploreMax: ex.worstMs, gapWalkMax: wk.worstMs, mainOver17Explore: over17(spans.Explore), mainOver17Walk: over17(spans.Walk),
+      ...mainFields(lat.frame, spans), ...inputFields(lat, frame),
     };
   } finally { await browser.close(); }
 }

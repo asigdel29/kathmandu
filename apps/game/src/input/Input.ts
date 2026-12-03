@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { latency } from '../perf/latency.ts';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
 export const TRACKED = new Set(['KeyG', 'KeyB', 'KeyT', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyQ', 'KeyR', 'KeyV', 'PageUp', 'PageDown', 'Home', 'Backspace', ...DIGITS]);
@@ -28,17 +29,20 @@ export class Input {
       if (e.code === 'Space' || e.code === 'Backspace' || e.code.startsWith('Arrow') || e.code.startsWith('Page') || e.code === 'Home') e.preventDefault();
       if (!e.repeat && !this.down.has(e.code)) this.pressed.add(e.code);
       this.down.add(e.code);
+      latency.input('key', e.timeStamp);
     });
-    window.addEventListener('keyup', (e) => { this.down.delete(e.code); });
+    window.addEventListener('keyup', (e) => { this.down.delete(e.code); latency.input('key', e.timeStamp); });
     window.addEventListener('blur', () => { this.down.clear(); });
     canvas.addEventListener('click', () => { if (this.lockEnabled && !this.locked) void canvas.requestPointerLock(); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.canvas; });
-    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.wheelDelta += e.deltaY; }, { passive: false });
+    // passive: ExploreInput's listener on the same canvas is the one that cancels the wheel (so a pinch does not zoom the page)
+    canvas.addEventListener('wheel', (e) => { this.wheelDelta += e.deltaY; latency.input('wheel', e.timeStamp); }, { passive: true });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
       this.lookDelta.x += e.movementX;
       this.lookDelta.y += e.movementY;
-    });
+      latency.input('drag', e.timeStamp);
+    }, { passive: true });
   }
 
   /** Whether a click on the canvas locks the mouse (Walk turns the camera with it; Explore drags, so it stays free). */

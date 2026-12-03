@@ -3,12 +3,12 @@ import { gaps, longestIn, longTasksAfter, medianValley, report, valleyTable, vio
 
 const budgets: Budgets = {
   target: {
-    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3 },
-    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3 },
+    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, mainP95Ms: 2, inputP95Ms: 2, drawsPerFrame: 150 },
+    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, mainP95Ms: 2, inputP95Ms: 2, drawsPerFrame: 150 },
   },
   limit: {
-    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4 },
-    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4 },
+    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4, mainP95Ms: 8, inputP95Ms: 4, drawsPerFrame: 900 },
+    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4, mainP95Ms: 8, inputP95Ms: 4, drawsPerFrame: 900 },
   },
 };
 
@@ -17,7 +17,9 @@ const run = (over: Partial<ValleyResult> = {}): ValleyResult => ({
   firstFrameS: 2.3, bytesBeforeFirstFrame: 9326 * 1024, coreJsBeforeFirstFrame: 2047 * 1024, worldBeforeFirstFrame: 7000 * 1024, requestsBeforeFirstFrame: 28,
   exploreFps: 42, walkFps: 40, worstFrameMs: 2500, slowFrames: 90, longTasks: 90, longTaskWorstMs: 2500, longTaskMs: 28000,
   heapMb: 700, heapAfterGcMb: 150, geometries: 900, textures: 1400, maxGeometries: 1200,
-  switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, tileDrawsLod0: 4, tileDrawsLod1: 4, tileDrawsLod2: 2, drawsPerFrame: 700, ...over,
+  switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, tileDrawsLod0: 4, tileDrawsLod1: 4, tileDrawsLod2: 2, drawsPerFrame: 700, trisPerFrame: 2e6, gapExploreMax: 40, gapWalkMax: 40, mainOver17Explore: 0, mainOver17Walk: 0,
+  mainExploreP50: 1, mainExploreP95: 3, mainExploreP99: 5, mainExploreMax: 9, mainWalkP50: 1, mainWalkP95: 3, mainWalkP99: 5, mainWalkMax: 9, mainStreamP50: 2, mainStreamP95: 6, mainStreamP99: 9, mainStreamMax: 20,
+  inputKeyP50: 0.1, inputKeyP95: 0.3, inputKeyP99: 0.5, inputKeyMax: 1, inputDragP50: 0.1, inputDragP95: 0.3, inputDragP99: 0.5, inputDragMax: 1, inputWheelP50: 0.1, inputWheelP95: 0.3, inputWheelP99: 0.5, inputWheelMax: 1, ...over,
 });
 
 it('passes a run inside every limit and reports the targets it does not meet', () => {
@@ -26,6 +28,18 @@ it('passes a run inside every limit and reports the targets it does not meet', (
   expect(unmet).toContain('first frame');
   expect(unmet).toContain('core JS before the first frame');
   expect(unmet).not.toContain('JS heap retained');
+  expect(unmet).toContain('main-thread frame p95');
+  expect(unmet).toContain('draw calls per frame');
+  expect(unmet).not.toContain('input to state p95');
+});
+
+it('holds the slower of Explore and Walk to the main-thread limit and the slowest input to the input limit', () => {
+  expect(violations(run({ mainWalkP95: 9 }), budgets).map((c) => c.name)).toEqual(['main-thread frame p95']);
+  expect(violations(run({ mainExploreP95: 9 }), budgets).map((c) => c.name)).toEqual(['main-thread frame p95']);
+  expect(violations(run({ inputWheelP95: 5 }), budgets).map((c) => c.name)).toEqual(['input to state p95']);
+  expect(violations(run({ drawsPerFrame: 1000 }), budgets).map((c) => c.name)).toEqual(['draw calls per frame']);
+  // a software renderer's frame time says nothing about a player's
+  expect(violations(run({ hardware: false, mainWalkP95: 90, inputKeyP95: 40 }), budgets)).toEqual([]);
 });
 
 it('names each figure that is past its limit, and holds the frame rate from below', () => {

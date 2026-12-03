@@ -8,6 +8,7 @@ import type { AudioState } from './audio/Audio.ts';
 import { CameraDirector } from './camera/Director.ts';
 import { snapToStreet } from './camera/streetSnap.ts';
 import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
+import { latency } from './perf/latency.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
@@ -1381,7 +1382,7 @@ async function main(): Promise<void> {
   // The real frame times of the live loop (ms between animation frames), for the frame-time table of a review.
   const frameMs: number[] = [];
   const cpuMs: { tick: number[]; render: number[] } = { tick: [], render: [] };
-  Object.assign(window.__ktm as object, { frameMs, cpuMs, toWalk, toExplore });
+  Object.assign(window.__ktm as object, { frameMs, cpuMs, latency, toWalk, toExplore });
   addEventListener('hashchange', () => { director.applyHash(location.hash); });
 
   // Whether any camera input has moved the camera since the last check (Explore pan, turn, zoom, tilt, a glide's inertia, a
@@ -1390,7 +1391,7 @@ async function main(): Promise<void> {
   const cameraMoved = () => cameraWatch.moved();
   const dyn = new DynamicResolution({ enabled: dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver });
 
-  renderer.setAnimationLoop((now: number) => {
+  const frameLoop = (now: number) => {
     // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
     if (document.hidden) return;
     // Physics runs in fixed steps; the clock follows wall time so slow frames do not slow the day.
@@ -1421,7 +1422,9 @@ async function main(): Promise<void> {
     const t2 = performance.now();
     cpuMs.tick.push(t1 - t0); cpuMs.render.push(t2 - t1);
     if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
-  });
+  };
+  // The main thread's time for each frame that draws: from the start of the animation callback to its end.
+  renderer.setAnimationLoop((now: number) => { const t = performance.now(); frameLoop(now); latency.frame.push(t, performance.now() - t); });
 }
 
 main().catch((e: unknown) => {
