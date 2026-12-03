@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { ProgramWarmer, type WarmRenderer } from './programWarm.ts';
+import { ProgramWarmer, shadowStandIns, type WarmRenderer } from './programWarm.ts';
 
 /** A renderer stand-in: each material owns a program whose first `getUniforms()` is the cost being moved off the draw. */
 function rig() {
@@ -72,5 +72,47 @@ describe('ProgramWarmer', () => {
     await p;
     expect(calls.length).toBe(1);
     vi.useRealTimers();
+  });
+});
+
+describe('shadowStandIns', () => {
+  const caster = (m: THREE.Material, inst = false): THREE.Mesh => {
+    const g = new THREE.BoxGeometry();
+    const mesh = inst ? new THREE.InstancedMesh(g, m, 4) : new THREE.Mesh(g, m);
+    mesh.castShadow = true;
+    return mesh;
+  };
+
+  it('makes one stand-in per shadow caster, instanced where the caster is, and none for what casts no shadow', () => {
+    const g = new THREE.Group();
+    g.add(caster(new THREE.MeshLambertMaterial()), caster(new THREE.MeshLambertMaterial(), true));
+    const quiet = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial()); g.add(quiet);
+    const out = shadowStandIns(g).children as THREE.Mesh[];
+    expect(out.length).toBe(2);
+    expect(out.map((m) => (m as THREE.InstancedMesh).isInstancedMesh === true)).toEqual([false, true]);
+    expect(out.every((m) => m.material instanceof THREE.MeshDepthMaterial)).toBe(true);
+  });
+
+  it('gives the depth material the card\'s map, cut-out and the shadow pass\'s side, as the renderer will at the draw', () => {
+    const tex = new THREE.Texture();
+    const card = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.FrontSide });
+    const plain = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    const g = new THREE.Group(); g.add(caster(card), caster(plain));
+    const [a, b] = shadowStandIns(g).children as THREE.Mesh[];
+    const da = a!.material as THREE.MeshDepthMaterial, db = b!.material as THREE.MeshDepthMaterial;
+    expect(da.map).toBe(tex); expect(da.alphaTest).toBe(0.5); expect(da.side).toBe(THREE.BackSide);
+    expect(db.map).toBeNull(); expect(db.alphaTest).toBe(0); expect(db.side).toBe(THREE.DoubleSide);
+    expect(da).not.toBe(db);
+  });
+
+  it('keeps one depth material per combination, and uses a mesh\'s own depth material as it is, once', () => {
+    const own = new THREE.MeshDepthMaterial();
+    const g = new THREE.Group();
+    const a = caster(new THREE.MeshLambertMaterial()), b = caster(new THREE.MeshLambertMaterial());
+    a.customDepthMaterial = own; b.customDepthMaterial = own;
+    g.add(a, b, caster(new THREE.MeshLambertMaterial()));
+    const out = shadowStandIns(g).children as THREE.Mesh[];
+    expect(out.length).toBe(2);
+    expect(out[0]!.material).toBe(own);
   });
 });

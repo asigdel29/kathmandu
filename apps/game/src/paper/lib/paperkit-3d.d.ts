@@ -56,6 +56,8 @@ export class PaperPost {
   focus: THREE.Vector3;
   /** The target the scene is drawn into (linear colour, 4x multisampled). */
   readonly rtScene: THREE.WebGLRenderTarget;
+  /** The target the depth-of-field pass is drawn into (the grade pass reads it). */
+  readonly rtDof: THREE.WebGLRenderTarget;
   view: number;
   bandScale?: number;
   magnify?: number;

@@ -269,8 +269,30 @@ export class PaperLook {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
-    this.post.setSize(w, h);
+    this.sizePost(w, h);
   }
+
+  /**
+   * Sizes the post chain. The blur's tap count follows the frame's size, and it is the blur's own material that must take it: the post
+   * chain sets it on whichever pass is in use, so a resize in the free camera (the plain copy in use) used to leave the blur's count
+   * stale and relink the copy for nothing. A new count is a new program, which `blurChanged` hears of so that it is linked ahead of its use.
+   */
+  private sizePost(w: number, h: number): void {
+    const in_use = this.post.dof, taps = this.dofPass.defines?.TAPS;
+    this.post.dof = this.dofPass;
+    this.post.setSize(w, h);
+    this.post.dof = in_use;
+    if (this.dofPass.defines?.TAPS !== taps) this.blurChanged?.();
+  }
+  /** Called when the blur pass's program changes (a new tap count): the game links the new one in the background. */
+  blurChanged?: () => void;
+
+  /** The blur pass on a stand-in quad, with the target it is drawn into: what the game compiles to link its program before the lens first uses it. */
+  blurStandIn(): { object: THREE.Object3D; target: THREE.WebGLRenderTarget } {
+    this.blurQuad ??= new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.dofPass);
+    return { object: this.blurQuad, target: this.post.rtDof };
+  }
+  private blurQuad?: THREE.Mesh;
 
   /** The pixel ratio the screen asks for, capped at 1.5 (a larger frame costs more than it shows). */
   private readonly basePixelRatio: number;
@@ -284,7 +306,7 @@ export class PaperLook {
     this.scale = scale;
     const size = this.renderer.getSize(new THREE.Vector2());
     this.renderer.setPixelRatio(this.basePixelRatio * scale);
-    this.post.setSize(size.x, size.y);
+    this.sizePost(size.x, size.y);
   }
 
   /** Render one frame through the lens, focused on `focus` (the player's chest). */

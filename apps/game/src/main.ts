@@ -37,7 +37,7 @@ import { msToKmh, Vehicle } from './vehicles/Vehicle.ts';
 import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
 import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
-import { ProgramWarmer, type WarmRenderer } from './render/programWarm.ts';
+import { ProgramWarmer, shadowStandIns, type WarmRenderer } from './render/programWarm.ts';
 import { prepareVehicleType, prewarmVehicles } from './vehicles/paperVehicle.ts';
 import { preparePuppet } from './paper/puppet.ts';
 import { FIGURE_KINDS } from './people/PedFigures.ts';
@@ -232,15 +232,21 @@ async function main(): Promise<void> {
   // The scene is drawn into the post pass's linear target, and a program is keyed on the target it is drawn into: compiled against the canvas
   // (no target set) it would be a program nothing uses, and the first real draw would link its own on this thread.
   const warmer = new ProgramWarmer(renderer as unknown as WarmRenderer);
-  const compileInScene = (o: THREE.Object3D): Promise<void> => {
+  const compileInScene = (o: THREE.Object3D, target: THREE.WebGLRenderTarget = look.post.rtScene, lit = true): Promise<void> => {
     const was = renderer.getRenderTarget();
-    renderer.setRenderTarget(look.post.rtScene);
-    const done = renderer.compileAsync(o, camera, scene);
+    renderer.setRenderTarget(target);
+    // what the shadow pass will draw it with (a depth program `compile` does not build) is linked beside it
+    const shadows = shadowStandIns(o);
+    const done = Promise.all([renderer.compileAsync(o, camera, lit ? scene : (o as unknown as THREE.Scene)), shadows.children.length ? renderer.compileAsync(shadows, camera, scene) : undefined]);
     renderer.setRenderTarget(was);
     // linked in the background, then read for the first time a few ms per frame, so the first draw is neither
-    return done.then(() => warmer.warm(o), () => undefined);
+    return done.then(() => Promise.all([warmer.warm(o), warmer.warm(shadows)]), () => undefined).then(() => undefined);
   };
-  const precompile = compileInScene;
+  const precompile = (o: THREE.Object3D): Promise<void> => compileInScene(o);
+  // The blur of the Walk lens is a 60-tap shader whose link holds a frame for the better part of 100 ms: it is linked before the lens first
+  // draws it (a mode switch), and again whenever the frame's size gives it a new tap count.
+  const linkBlur = (): Promise<void> => { const b = look.blurStandIn(); return compileInScene(b.object, b.target, false); }; // a full-screen pass is drawn alone, with no lights: its program is keyed on that
+  look.blurChanged = () => { void linkBlur(); };
   streamer.precompile = precompile; props.precompile = precompile; signage.precompile = precompile;
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r) });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
@@ -895,7 +901,7 @@ async function main(): Promise<void> {
     const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
     // The walker is hidden until the first Walk: its shaders are compiled now, in parallel by the driver, so that showing it
     // does not stop a frame while they link.
-    const warmWalker = async (): Promise<void> => { await idle(); await compileInScene(player.mesh); };
+    const warmWalker = async (): Promise<void> => { await idle(); await linkBlur(); await compileInScene(player.mesh); };
     void look.buildings.prewarm(idle, true).then(() => (config.traffic ? prewarmVehicles(look.paper, tunings.vehicles, undefined, idle) : undefined)).then(warmWalker);
     // the people and the drivers' cards, printed in the print worker while the street fills
     for (const k of FIGURE_KINDS) void preparePuppet(k, look.paper);

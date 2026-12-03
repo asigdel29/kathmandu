@@ -1,7 +1,7 @@
 // A program's first draw reads its uniforms and attributes back from the driver, and in a debug-checked renderer its logs, one GL call
 // each. For a tile's worth of programs that is tens of milliseconds inside one frame, long after the program was linked in the
 // background. `ProgramWarmer` does that first read ahead of the draw instead, a few milliseconds of it per frame.
-import type * as THREE from 'three';
+import * as THREE from 'three';
 
 interface WarmProgram { getUniforms(): unknown }
 /** The part of the renderer the warmer reads: the program each material was last given. */
@@ -85,4 +85,54 @@ export class ProgramWarmer {
     const w = this.waiting; this.waiting = [];
     for (const r of w) r();
   }
+}
+
+
+/** The side the shadow pass draws, by the side the card is drawn (the table the renderer's shadow map uses). */
+const SHADOW_SIDE: Record<number, THREE.Side> = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+
+type Source = THREE.Material & { map?: THREE.Texture | null; alphaMap?: THREE.Texture | null; alphaTest: number; alphaToCoverage?: boolean; displacementMap?: THREE.Texture | null; displacementScale?: number };
+
+/**
+ * The shadow pass draws whatever casts a shadow with a depth material, a program `compile` never builds (it builds what the main pass
+ * draws), so the first frame the sun lights a new pool or tile links one on this thread: tens of ms inside one frame. This returns
+ * stand-ins for that pass: for each shadow-casting mesh under `root`, a mesh of the same geometry and instancing wearing the depth material
+ * the shadow map will give it (the mesh's own, or the stock one set to the card's map, cut-out and side), so that compiling them builds
+ * the very programs the shadow pass will ask for. Nothing here is added to the scene.
+ */
+export function shadowStandIns(root: THREE.Object3D): THREE.Group {
+  const out = new THREE.Group();
+  const stock = new THREE.MeshDepthMaterial(); // as the renderer's own: basic depth packing
+  const made = new Map<string, THREE.MeshDepthMaterial>();
+  const customs = new Set<THREE.Material>();
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.castShadow || (mesh as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      const src = m as Source | undefined;
+      if (!src || !src.visible) continue;
+      const side = src.shadowSide ?? SHADOW_SIDE[src.side] ?? src.side;
+      const alphaTest = src.alphaToCoverage === true ? 0.5 : src.alphaTest;
+      let depth: THREE.MeshDepthMaterial;
+      const own = mesh.customDepthMaterial as THREE.MeshDepthMaterial | undefined;
+      if (own) {
+        // a material the mesh brought: used as it is (a clone would lose its shader hooks), once, set as the renderer sets it at the draw
+        if (customs.has(own)) continue;
+        customs.add(own); depth = own;
+      } else {
+        // the renderer's stock material, and a copy for each combination of cut-out, map and side
+        const key = `${side}|${alphaTest}|${src.map ? 1 : 0}|${src.alphaMap ? 1 : 0}|${src.displacementMap && src.displacementScale !== 0 ? 1 : 0}`;
+        let d = made.get(key);
+        if (!d) { d = stock.clone(); made.set(key, d); }
+        depth = d;
+      }
+      depth.side = side; depth.alphaTest = alphaTest; depth.map = src.map ?? null; depth.alphaMap = src.alphaMap ?? null;
+      const inst = mesh as THREE.InstancedMesh;
+      const stand = inst.isInstancedMesh ? new THREE.InstancedMesh(mesh.geometry, depth, 1) : new THREE.Mesh(mesh.geometry, depth);
+      if (inst.isInstancedMesh && inst.instanceColor) (stand as THREE.InstancedMesh).instanceColor = inst.instanceColor;
+      stand.frustumCulled = false;
+      out.add(stand);
+    }
+  });
+  return out;
 }

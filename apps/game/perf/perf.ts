@@ -193,7 +193,7 @@ const RECORDER = `(() => {
 })();`;
 
 interface Loaf { start: number; duration: number; block: number; scripts: { d: number; f: string; u: string; c: number; inv: string; t: string }[] }
-interface Dump { frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; builds?: { t: number; what: string }[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
+interface Dump { frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
 const dump = (page: Page) => page.evaluate(() => (window as unknown as { __perf: Dump }).__perf);
 const mark = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { __perf: { mark(n: string): number } }).__perf.mark(n), name);
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
@@ -374,12 +374,26 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await page.evaluate(() => {
       type Obj = { name: string; type: string; visible: boolean; material?: unknown; isInstancedMesh?: boolean; parent?: Obj | null; children: Obj[] };
       const k = (window as unknown as { __ktm: { scene: Obj; look: { renderer: { info: { programs?: { cacheKey: string }[] }; properties: { get(m: unknown): { currentProgram?: { cacheKey: string } } } } } } }).__ktm;
-      const P = (window as unknown as { __perf: { builds?: { t: number; what: string }[] } }).__perf; P.builds = [];
+      const P = (window as unknown as { __perf: { builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[] } }).__perf; P.builds = [];
       const r = k.look.renderer;
       const seen = new Set((r.info.programs ?? []).map((p) => p.cacheKey));
-      const path = (o: Obj): string => { const a: string[] = []; for (let p: Obj | null | undefined = o; p && a.length < 4; p = p.parent) a.push(p.name || p.type); return a.join(' < '); };
+      const path = (o: Obj): string => { const a: string[] = []; for (let p: Obj | null | undefined = o; p && a.length < 8; p = p.parent) a.push(p.name || p.type); return a.join(' < '); };
+      // the shadow casters that are shown, now and a few frames ago: a depth program built with nothing to show for it is the work of one that is new
+      type Caster = Obj & { castShadow?: boolean; uuid: string; geometry?: { attributes?: { position?: { count: number } } } };
+      const castersNow = (): Map<string, string> => {
+        const out = new Map<string, string>();
+        const walk = (o: Caster): void => {
+          if (!o.visible) return;
+          if (o.castShadow && o.material) out.set(o.uuid, `${o.isInstancedMesh ? 'instanced ' : ''}${path(o)} (${o.geometry?.attributes?.position?.count ?? '?'} vertices)`);
+          for (const c of o.children as Caster[]) walk(c);
+        };
+        walk(k.scene as Caster);
+        return out;
+      };
+      let before = castersNow(), lastSnap = before, frame = 0;
       const tick = (): void => {
         const programs = r.info.programs ?? [];
+        if (++frame % 6 === 0) { before = lastSnap; lastSnap = castersNow(); }
         if (programs.some((p) => !seen.has(p.cacheKey))) {
           const fresh = new Set(programs.map((p) => p.cacheKey).filter((c) => !seen.has(c)));
           const found: string[] = [];
@@ -387,13 +401,14 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
             const m = o.material;
             for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
               const key = r.properties.get(mat).currentProgram?.cacheKey;
-              if (key && fresh.has(key)) { found.push(`${o.type}${o.isInstancedMesh ? ' instanced' : ''} ${path(o)} (${(mat as { type: string }).type} "${(mat as { name: string }).name}", ${o.visible ? 'visible' : 'hidden'})`); fresh.delete(key); }
+              if (key && fresh.has(key)) { found.push(`${o.type}${o.isInstancedMesh ? ' instanced' : ''} ${path(o)} (${(mat as { type: string }).type} "${(mat as { name: string }).name}", ${o.visible ? 'visible' : 'hidden'}, ${(o as unknown as { geometry?: { attributes?: { position?: { count: number } } } }).geometry?.attributes?.position?.count ?? '?'} vertices${(mat as { map?: unknown }).map ? ', mapped' : ''})`); fresh.delete(key); }
             }
             for (const c of o.children) walk(c);
           };
           walk(k.scene);
           for (const p of programs) seen.add(p.cacheKey);
-          P.builds!.push({ t: performance.now(), what: found.join(' | ') || `${fresh.size} program(s), none on a mesh now (a shadow or depth pass)` });
+          const added = [...castersNow()].filter(([id]) => !before.has(id)).map(([, d]) => d);
+          P.builds!.push({ t: performance.now(), keys: [...fresh], matched: found.length > 0, what: found.join(' | ') || `${fresh.size} program(s), none on a mesh now (a shadow or depth pass); [${[...fresh].map((c) => c.split(',').map((x, i) => `${i}=${x.length > 24 ? x.slice(0, 24) : x}`).filter((x) => !x.endsWith('=false') && !x.endsWith('=')).join(' ')).join(' ; ')}] shadow casters shown since: ${added.slice(0, 6).join(', ') || 'none'}${added.length > 6 ? ` and ${added.length - 6} more` : ''}` });
         }
         requestAnimationFrame(tick);
       };
@@ -456,7 +471,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
         t.group.traverse((o) => { if (o.isMesh && o.visible) { calls++; if (o.castShadow) shadow++; out[t.lod]!.names[o.name || '?'] = (out[t.lod]!.names[o.name || '?'] ?? 0) + 1; } });
         const e = out[t.lod]!; e.tiles++; e.calls.push(calls); e.shadow.push(shadow);
       }
-      return { out, heavy: heavy.slice(0, 10), inst, programs: ((k as unknown as { look: { renderer: { info: { programs?: { name: string; cacheKey: string; usedTimes: number }[] } } } }).look.renderer.info.programs ?? []).map((p) => `${p.name} x${p.usedTimes} ${p.cacheKey.replace(/\s+/g, ' ').slice(0, 160)}`), census: Object.fromEntries(Object.entries(census).map(([n, e]) => [n, { meshes: e.meshes, shadow: e.shadow, instanced: e.instanced, mats: e.mats.size, maps: e.maps.size, geos: e.geos.size }])) };
+      return { out, heavy: heavy.slice(0, 10), inst, programs: ((k as unknown as { look: { renderer: { info: { programs?: { name: string; cacheKey: string; usedTimes: number }[] } } } }).look.renderer.info.programs ?? []).map((p) => `${p.name} x${p.usedTimes} ${p.cacheKey.replace(/\s+/g, ' ').slice(0, 2000)}`), census: Object.fromEntries(Object.entries(census).map(([n, e]) => [n, { meshes: e.meshes, shadow: e.shadow, instanced: e.instanced, mats: e.mats.size, maps: e.maps.size, geos: e.geos.size }])) };
     });
 
     const stages = await page.evaluate(() => {
@@ -514,6 +529,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       console.log(`slow frames (>60 ms): ${slow.join(', ') || 'none'}\nlong tasks: ${d.long.filter((l) => l.start >= frame).map((l) => `${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms`).join(', ')}\nswitches: ${switches.map((s) => `${s.ms.toFixed(0)}ms@${((s.t0 - m.explore0!) / 1000).toFixed(1)}s`).join(', ')}`);
       console.log(`long frames (>50 ms) and their scripts:\n${d.loaf.filter((l) => l.start >= frame && l.duration > 50).map((l) => `  ${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms: ${l.scripts.filter((s) => s.d > 4).map((s) => `${s.d.toFixed(0)}ms ${s.t}:${s.inv}${s.f ? ` ${s.f}` : ''} ${s.u}@${s.c}`).join(' | ') || 'no script over 4 ms (render or style)'}`).join('\n')}`);
       console.log(`shader programs built after the route began:\n${(d.builds ?? []).map((b) => `  ${((b.t - m.explore0!) / 1000).toFixed(1)}s ${b.what}`).join("\n")}`);
+      if (process.env.PERF_KEYS) console.log(`program keys:\n${(d.builds ?? []).flatMap((b) => (b.keys ?? []).map((k) => `KEY ${((b.t - m.explore0!) / 1000).toFixed(1)}s ${b.matched ? 'mesh' : 'none'} ${k}`)).join("\n")}`);
       console.log(`GL calls over 6 ms after the first frame:\n${d.gl.filter((g) => g.t >= frame).map((g) => `  ${((g.t - m.explore0!) / 1000).toFixed(1)}s ${g.d.toFixed(0)}ms ${g.m}${g.bytes ? ` ${(g.bytes / 1048576).toFixed(1)} MB` : ''}${g.w ? ` ${g.w}px` : ''}${g.at ? ` @ ${g.at}` : ''}`).join('\n')}`);
       console.log(`visible meshes by group: ${Object.entries(census).sort((a, b) => b[1].meshes - a[1].meshes).slice(0, 14).map(([n, e]) => `${n} ${e.meshes} (${e.shadow} cast, ${e.instanced} instanced, ${e.mats} materials, ${e.maps} maps, ${e.geos} geometries)`).join('; ')}`);
       console.log(`instanced meshes: ${[...new Set(inst)].join("; ")}`);
