@@ -9,6 +9,8 @@ import { CameraDirector } from './camera/Director.ts';
 import { snapToStreet } from './camera/streetSnap.ts';
 import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
 import { latency } from './perf/latency.ts';
+import { freezeStatic } from './render/frozen.ts';
+import { GroupCull } from './render/groupCull.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
@@ -450,6 +452,17 @@ async function main(): Promise<void> {
   audio.armOnGesture();
   debug.audio = audio.state;
   streamer.onGesture = (g) => { audio.gesture(g); };
+  // Tiles and landmarks never move once they stand: their matrices are worked out once, and each is hidden as a whole while it (and the
+  // shadow it throws) is out of view, so the renderer's passes do not visit its thousand meshes one by one.
+  scene.matrixAutoUpdate = false;
+  const cull = new GroupCull();
+  streamer.onPlace = (g) => { freezeStatic(g); cull.add(g); };
+  streamer.onRemove = (g) => cull.remove(g);
+  const toLight = new THREE.Vector3();
+  const placeHeroes = () => {
+    for (const g of heroes.groups().values()) if (!cull.has(g)) { freezeStatic(g); cull.add(g); }
+    for (const g of cull.roots()) if (g.name.startsWith('hero:') && !g.parent) cull.remove(g);
+  };
   // Minimap and full map.
   const waypoint = new Waypoint();
   const minimap = new Minimap(document.body);
@@ -1210,6 +1223,9 @@ async function main(): Promise<void> {
       mode: exploring ? 'explore' : 'walk', tilt: director.drives ? director.view.tilt : follow.pitch, groundY: director.drives ? director.ty : follow.look.y,
       dist: director.drives ? director.dist : 0, camera, viewportW: innerWidth, viewportH: innerHeight, time: simTime,
     }, look.skyState(camera), weather.look(Date.now()));
+    placeHeroes();
+    toLight.copy(look.lights.key.position).sub(look.lights.key.target.position);
+    cull.update(camera, toLight);
     look.render(simTime, lensFocus);
     roadNames.update(camera, lensFocus, innerWidth, innerHeight);
   };

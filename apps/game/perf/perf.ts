@@ -398,7 +398,8 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await mark(page, 'explore0');
     // every shader program that appears from here on, and the meshes that use it (verbose reports them next to the GL stalls):
     // each frame, a new entry in the renderer's program list is matched to the visible meshes whose material runs it
-    await page.evaluate(() => {
+    // (only with --verbose: walking the scene in every frame to name the programs is main-thread work of its own, which the figures must not carry)
+    if (flag('verbose')) await page.evaluate(() => {
       type Obj = { name: string; type: string; visible: boolean; material?: unknown; isInstancedMesh?: boolean; parent?: Obj | null; children: Obj[] };
       const k = (window as unknown as { __ktm: { scene: Obj; look: { renderer: { info: { programs?: { cacheKey: string }[] }; properties: { get(m: unknown): { currentProgram?: { cacheKey: string } } } } } } }).__ktm;
       const P = (window as unknown as { __perf: { builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[] } }).__perf; P.builds = [];
@@ -632,11 +633,58 @@ async function valleyRuns(url: string): Promise<ValleyResult[]> {
 }
 
 // ---- same-view frames --------------------------------------------------------------------------------------------------
+/** What one frame of the view on screen costs: the GL draw calls and triangles it issues (median of the last second's frames), the main-thread time of those frames, and what the scene holds. */
+async function coreView(page: Page): Promise<string> {
+  await sleep(1.2);
+  const r = await page.evaluate(() => {
+    type O = { visible: boolean; isMesh?: boolean; isInstancedMesh?: boolean; castShadow?: boolean; matrixAutoUpdate: boolean; matrixWorldAutoUpdate?: boolean; children: O[]; name: string };
+    const w = window as unknown as { __perf: { frames: { t: number; draws: number; tris?: number }[] }; __ktm: { scene: O; latency: { snapshot(): { frame: { t: number[]; v: number[] } } } } };
+    const now = performance.now(), last = w.__perf.frames.filter((f) => f.t > now - 1000);
+    const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)]! : 0; };
+    const lat = w.__ktm.latency.snapshot().frame, ms = lat.v.filter((_, i) => lat.t[i]! > now - 1000).sort((a, b) => a - b);
+    let nodes = 0, meshes = 0, casters = 0, instanced = 0, auto = 0, hidden = 0;
+    const groups: Record<string, number> = {};
+    const walk = (o: O, path: string, depth: number): void => { nodes++; if (o.matrixAutoUpdate) auto++; if (!o.visible) { hidden++; return; } const here = depth <= 3 ? `${path}/${(o.name || 'node').replace(/x\d+_y\d+/g, 'tile').replace(/-\d+$/, '')}` : path; if (o.isMesh) { meshes++; if (o.castShadow) casters++; if (o.isInstancedMesh) instanced++; groups[here] = (groups[here] ?? 0) + 1; } for (const c of o.children) walk(c, here, depth + 1); };
+    walk(w.__ktm.scene, '', 0);
+    const top = Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, n]) => `${k} ${n}`).join('; ');
+    return { top, draws: med(last.map((f) => f.draws)), tris: med(last.map((f) => f.tris ?? 0)), p50: ms[Math.floor(ms.length * 0.5)] ?? 0, p95: ms[Math.min(ms.length - 1, Math.floor(ms.length * 0.95))] ?? 0, nodes, meshes, casters, instanced, auto, hidden };
+  });
+  return `${r.draws.toFixed(0)} draw calls, ${(r.tris / 1000).toFixed(0)}k triangles, main thread ${r.p50.toFixed(2)} ms (p50) ${r.p95.toFixed(2)} ms (p95); scene: ${r.nodes} nodes (${r.auto} with an automatic matrix, ${r.hidden} hidden), ${r.meshes} meshes shown (${r.casters} cast a shadow, ${r.instanced} instanced)${flag('census') ? `\n  meshes by group: ${r.top}\n  draw calls by owner:\n${await drawOwners(page)}` : ''}`;
+}
+
+/** Draw calls per frame by what owns them (the groups up to three levels above the mesh), split into the camera's pass and the shadow pass: a hook on every mesh counts the calls over about 40 frames. */
+async function drawOwners(page: Page): Promise<string> {
+  const out = await page.evaluate(async () => {
+    type O = { isMesh?: boolean; name: string; type: string; children: O[]; parent: O | null; __hooked?: boolean; onBeforeRender: () => void; onBeforeShadow: () => void };
+    const w = window as unknown as { __ktm: { scene: O }; __perf: { frames: unknown[] }; __owners?: Record<string, { main: number; shadow: number }> };
+    const counts = (w.__owners ??= {});
+    for (const k of Object.keys(counts)) delete counts[k];
+    const keyOf = (o: O) => { const a: string[] = []; for (let p: O | null = o.parent; p && a.length < 5; p = p.parent) a.unshift((p.name || p.type || 'node').replace(/x\d+_y\d+/g, 'tile').replace(/-\d+$/, '')); return `${a.slice(-4).join('/')} > ${(o.name || o.type || 'mesh').replace(/-\d+$/, '')}`; };
+    const hook = (o: O): void => {
+      if (o.isMesh && !o.__hooked) {
+        o.__hooked = true;
+        const key = keyOf(o), main = o.onBeforeRender, shadow = o.onBeforeShadow;
+        o.onBeforeRender = function (this: O, ...a: []) { (counts[key] ??= { main: 0, shadow: 0 }).main++; return (main as (...x: unknown[]) => void).apply(this, a); };
+        o.onBeforeShadow = function (this: O, ...a: []) { (counts[key] ??= { main: 0, shadow: 0 }).shadow++; return (shadow as (...x: unknown[]) => void).apply(this, a); };
+      }
+      for (const c of o.children) hook(c);
+    };
+    hook(w.__ktm.scene);
+    const n0 = w.__perf.frames.length;
+    await new Promise((r) => setTimeout(r, 700));
+    const frames = Math.max(1, w.__perf.frames.length - n0);
+    return Object.entries(counts).map(([key, e]) => ({ key, main: e.main / frames, shadow: e.shadow / frames })).sort((x, y) => y.main + y.shadow - (x.main + x.shadow)).slice(0, 16);
+  });
+  return out.map((r) => `    ${(r.main + r.shadow).toFixed(0).padStart(5)} draws per frame (${r.main.toFixed(0)} camera pass, ${r.shadow.toFixed(0)} shadow pass)  ${r.key}`).join('\n');
+}
+
 /** The two review frames at 1920x1080: Explore over the core (Basantapur) and Walk in Asan, as a player sees them after the world has settled. */
 async function frames(url: string, dir: string): Promise<void> {
   const browser = await launch(flag('headless'));
   try {
-    const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    await context.addInitScript(RECORDER);
+    const page = await context.newPage();
     const at = lonLatToLocal(85.3103, 27.7066); // Asan
     await page.goto(`${url}${PAGE}&freeze=1#-6169,-463,300,45,20`); // the clock frozen at 12:00: the sun does not move while the world settles
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000 });
@@ -644,6 +692,7 @@ async function frames(url: string, dir: string): Promise<void> {
     await sleep(Number(opt('settle') ?? 25)); // the ring, the props and the paper rise have all had time to arrive
     mkdirSync(resolve(dir), { recursive: true });
     await page.screenshot({ path: join(resolve(dir), 'explore-core.png') });
+    console.log(`core view, Explore: ${await coreView(page)}`);
     // Walk where the street is open (Basantapur Durbar Square); a spot in Asan's alleys puts the chase camera inside a wall by a metre or two, run to run
     void at;
     await page.evaluate(([x, z]) => (window as unknown as { __ktm: KtmHandle }).__ktm.director.flyTo({ x, z, dist: 120, tilt: 45, heading: 20 }, 0.5), [-6169, -463] as const);
@@ -653,6 +702,7 @@ async function frames(url: string, dir: string): Promise<void> {
     await sleep(Number(opt('settle') ?? 25) / 2);
     console.log(await page.evaluate(() => { const k = (window as unknown as { __ktm: { player: { position: { x: number; y: number; z: number } }; streamer: { loaded(): Map<string, { lod: number }> }; camera: { position: { x: number; y: number; z: number } } } }).__ktm; const lod0 = [...k.streamer.loaded()].filter(([, t]) => t.lod === 0).map(([id]) => id).join(' '); const f = (p: { x: number; y: number; z: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`; return `hero ${f(k.player.position)} camera ${f(k.camera.position)} lod0 tiles: ${lod0}`; }));
     await page.screenshot({ path: join(resolve(dir), 'walk-core.png') });
+    console.log(`core view, Walk: ${await coreView(page)}`);
     console.log(`frames: ${resolve(dir)}/{explore-core,walk-core}.png`);
   } finally { await browser.close(); }
 }

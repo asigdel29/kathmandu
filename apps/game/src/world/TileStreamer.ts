@@ -59,6 +59,9 @@ export class TileStreamer {
   private level = 0;
   /** Links the shader programs of an object in the background (the renderer's parallel compile), so its first frame waits on nothing. */
   precompile?: (o: THREE.Object3D) => Promise<void>;
+  /** A tile's group has been put in the scene complete, and is about to leave it: where its matrices are frozen and its bounds culled (render/). */
+  onPlace?: (group: THREE.Group) => void;
+  onRemove?: (group: THREE.Group) => void;
   /** Called as a tile of buildings starts to rise or fold (the sound engine's flaps); a gesture is one tile, not one building. */
   onGesture?: (g: { key: string; up: boolean; x: number; z: number; size: number; delay: number }) => void;
 
@@ -188,6 +191,7 @@ export class TileStreamer {
     this.tiles.set(tile.id, tile);
     { const t = parseTileId(tile.id); this.byIndex.set(indexKey(t.i, t.j), tile); }
     this.scene.add(tile.group);
+    this.onPlace?.(tile.group);
     if (tile.lod === 0) {
       const t0 = performance.now();
       this.physics.addTile(tile); const t1 = performance.now();
@@ -214,6 +218,7 @@ export class TileStreamer {
   private finish(tile: LoadedTile): void {
     if (tile.built) this.buildings?.active.delete(tile.built);
     tile.page.dispose();
+    this.onRemove?.(tile.group);
     disposeGroup(tile.group);
   }
 
