@@ -32,9 +32,10 @@ describe('the start\'s code', () => {
 describe('the page', () => {
   const page = '<html><head><meta charset="utf-8"/><link rel="stylesheet" crossorigin href="/assets/index-x.css"></head><body></body></html>';
   const out = bootHtml(page, { preload: ['assets/a.js', 'assets/b.js'], late: ['assets/b.js'], bytes: 4321 });
-  it('asks for the chunks with the first bytes, marks the late ones and says how big the code is', () => {
+  it('asks for the first frame\'s chunks with the first bytes, names the late ones for the game to ask for after it, and says how big the code is', () => {
     expect(out).toContain('<link rel="modulepreload" crossorigin href="/assets/a.js">');
-    expect(out).toContain('<link rel="modulepreload" crossorigin href="/assets/b.js" fetchpriority="low" data-start>');
+    expect(out).not.toContain('<link rel="modulepreload" crossorigin href="/assets/b.js"');
+    expect(out).toContain('<meta name="ktm-start-chunks" content="/assets/b.js">');
     expect(out).toContain('<meta name="ktm-start-js" content="4321">');
   });
   it('loads the stylesheet without blocking the first paint, and keeps it for a browser without scripts', () => {
@@ -49,6 +50,6 @@ describe('a chunk the page already preloads', () => {
     const page = '<html><head><link rel="modulepreload" crossorigin href="/assets/a.js"></head><body></body></html>';
     const out = bootHtml(page, { preload: ['assets/a.js', 'assets/b.js'], late: ['assets/b.js'], bytes: 1 });
     expect(out.match(/href="\/assets\/a\.js"/g)).toHaveLength(1);
-    expect(out).toContain('href="/assets/b.js" fetchpriority="low" data-start');
+    expect(out).toContain('meta name="ktm-start-chunks" content="/assets/b.js"');
   });
 });

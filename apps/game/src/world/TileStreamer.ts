@@ -11,6 +11,10 @@ import type { Lod, LoadedTile, TileLoader } from './TileLoader.ts';
 const MAX_CONCURRENT = 4;
 /** The first view's tiles are fetched wider: their files are most of what the loading screen waits for. */
 const MAX_CONCURRENT_START = 8;
+/** Tiles beyond the first view that are fetched and built at once while the loading screen's start set is in force. */
+const REST_CONCURRENT = 2;
+/** How long after the loading screen goes the rest of the ring is let in gently, ms. */
+const REST_GENTLE_MS = 20_000;
 
 function disposeGroup(group: THREE.Object3D): void {
   group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
@@ -65,6 +69,19 @@ export class TileStreamer {
   /** The rest of the ring (outside the start set) starts only once this settles: the loading screen's bytes and threads are for the first view. */
   private restGate: Promise<void> = Promise.resolve();
   holdRest(until: Promise<void>): void { this.restGate = until; }
+  private restBusy = 0;
+  private restSince = 0;
+  private restWaiting: (() => void)[] = [];
+  /** For the first seconds after the loading screen goes the rest of the ring is let in two tiles at a time; after that it is paced as any ring is. */
+  private async restTurn(): Promise<boolean> {
+    const now = performance.now();
+    this.restSince ||= now;
+    if (now - this.restSince > REST_GENTLE_MS) return false;
+    if (this.restBusy >= REST_CONCURRENT) await new Promise<void>((r) => this.restWaiting.push(r));
+    this.restBusy++;
+    return true;
+  }
+  private restDone(): void { this.restBusy--; this.restWaiting.shift()?.(); }
   private gate: Promise<void> = Promise.resolve();
   /** Tiles other than the one a caller waits for start fetching only once `until` settles (the first frame goes out on the nearest tile's bytes alone). */
   hold(until: Promise<void>): void { this.gate = until; }
@@ -179,7 +196,10 @@ export class TileStreamer {
           if (this.startIds && !this.startIds.has(id)) await this.restGate; // and what the first view does not show, until the loading screen has gone
           if (this.want.get(id) !== lod) continue; // the camera has moved on
           if (preview && this.tiles.has(id)) continue; // its full tile came first
-          await this.fetchTile(id, lod, preview);
+          // what the first view does not show comes two at a time: a Walk or a Drive asked for in the first seconds is not queued behind a hundred tiles' builds
+          const rest = this.startIds !== undefined && !this.startIds.has(id);
+          const turn = rest && (await this.restTurn());
+          try { await this.fetchTile(id, lod, preview); } finally { if (turn) this.restDone(); }
         }
       };
       await Promise.all(Array.from({ length: Math.min(this.startIds ? MAX_CONCURRENT_START : MAX_CONCURRENT, items.length) }, worker));

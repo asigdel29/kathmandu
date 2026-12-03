@@ -43,14 +43,16 @@ export function startJs(chunks: readonly ChunkInfo[]): StartJs {
 }
 
 /**
- * The page's first bytes carry the whole start: a modulepreload for every chunk the start uses (they are fetched in parallel from the first
- * bytes of the page, not one dynamic import after another), the size of that code for the loading screen's bar, and the game's stylesheet
- * loaded without blocking the loading screen's first paint.
+ * The page's first bytes carry the start's code: a modulepreload for every chunk the first frame needs (fetched in parallel from the first
+ * bytes of the page, not one dynamic import after another), the names of the chunks the rest of the start needs (the game asks for them the
+ * moment the first frame is up), the size of all of it for the loading screen's bar, and the game's stylesheet loaded without blocking the
+ * loading screen's first paint.
  */
 export function bootHtml(html: string, js: StartJs): string {
-  // what the page already preloads (the entry's own static imports) is not asked for twice; what is not the first frame's own is marked `data-start`, so a measure can tell the start's code from the first frame's
-  const links = js.preload.filter((f) => !html.includes(`href="/${f}"`)).map((f) => `<link rel="modulepreload" crossorigin href="/${f}"${js.late.includes(f) ? ' fetchpriority="low" data-start' : ''}>`).join('\n  ');
-  const meta = `<meta name="ktm-start-js" content="${js.bytes}">`;
+  // what the page already preloads (the entry's own static imports) is not asked for twice
+  const fresh = js.preload.filter((f) => !html.includes(`href="/${f}"`));
+  const links = fresh.filter((f) => !js.late.includes(f)).map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`).join('\n  ');
+  const meta = `<meta name="ktm-start-js" content="${js.bytes}">\n  <meta name="ktm-start-chunks" content="${fresh.filter((f) => js.late.includes(f)).map((f) => `/${f}`).join(' ')}">`;
   const css = html.replace(/<link rel="stylesheet"( crossorigin)? href="([^"]+)">/g, (_m, cors: string | undefined, href: string) =>
     `<link rel="preload" as="style"${cors ?? ''} href="${href}" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="${href}"></noscript>`);
   return css.replace('</head>', `  ${meta}\n  ${links}\n</head>`);

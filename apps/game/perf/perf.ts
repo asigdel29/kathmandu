@@ -639,6 +639,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     // A repeat visit: the same browser opens the page again (its own cache, and the cache worker where the build has one).
     let repeat = { paintMs: -1, loadedS: -1, bytes: 0 };
     if (!flag('no-repeat')) {
+      await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); // the saved view of this visit is not the next visit's start
       await page.goto(`${url}${PAGE}`, { waitUntil: 'commit' });
       await page.waitForFunction(() => (window as unknown as { __perf?: { ready: number | null } }).__perf?.ready != null, null, { timeout: 300_000, polling: 50 });
       await waitLoaded(page, [...start.keys()], profile === 'phone' ? 60 : 30);
