@@ -492,6 +492,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       const view = { x: at.x, z: at.z, dist: leg === VALLEY.legs - 1 ? 260 : 1400, tilt: leg === VALLEY.legs - 1 ? 40 : 45, heading };
       await page.evaluate(([v, s]) => (window as unknown as { __ktm: KtmHandle }).__ktm.director.flyTo(v, s), [view, VALLEY.leg] as const);
       await sleep(VALLEY.leg);
+      if (flag('census') && leg < VALLEY.legs - 1) console.log(`${profile} route, Explore at the end of leg ${leg + 1} of ${VALLEY.legs}: ${await coreView(page)}`);
     }
     if (flag('census')) console.log(`${profile} route, Explore at the end of the legs: ${await coreView(page)}`);
     await exploreInputs(page, w, h);
