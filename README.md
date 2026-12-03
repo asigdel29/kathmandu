@@ -39,6 +39,11 @@ seconds after the first frame, and the last of them is held to `lateS`. The stre
 | long tasks over 50 ms after the first frame | none |
 | JS heap that survives a collection, after the route | 250 MB |
 | switch to Walk, Explore, Drive | 100 ms each, no long task inside |
+| loading screen painted | 100 ms after the navigation began, both profiles |
+| start complete (screen gone, first view standing) | 2 s desktop, 5 s phone on a first visit; 0.5 s on a repeat visit |
+| the 10 s after the hand-off | no tile of the first view arrives, no script is fetched, no frame over 50 ms |
+
+The loading screen is plain HTML and CSS in `index.html`. It waits for the **start set**: the tiles of the first view at full detail (`src/world/startSet.ts`), every part that loads after the first frame, the heroes, the sky and the range, the street's props standing, every shader linked, every texture uploaded and the sound's pitches made. Then it fades in 300 ms (`ktm:handoff`, `ktm:loaded`), and the rest of the ring streams in. A service worker keeps the hashed files, so a repeat visit reads the start set from the cache. `--no-repeat` leaves the repeat visit out; `--load-only` stops after the loading figures.
 
 `budgets.json` holds two sets per profile. `target` is the owner's budget above. `limit` is what the build must hold today:
 `bun run perf -- --check` (the `ci / perf` job) exits 1 when a figure is past its `limit`, and prints which targets are

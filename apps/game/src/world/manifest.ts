@@ -20,7 +20,9 @@ export function readManifest(raw: unknown): Manifest {
 const fetched = new WeakMap<Manifest, unknown>();
 
 export async function loadManifest(base: string): Promise<Manifest> {
-  const res = await fetch(`${base}manifest.json`, { cache: 'no-cache' });
+  // The page asked for it with its first bytes (index.html), when it is the world this run reads: that answer, not a second request.
+  const early = (globalThis as { __ktmManifest?: { base: string; p: Promise<Response> } }).__ktmManifest;
+  const res = early && early.base === base ? await early.p.catch(() => fetch(`${base}manifest.json`, { cache: 'no-cache' })) : await fetch(`${base}manifest.json`, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`manifest: HTTP ${res.status}`);
   const raw: unknown = await res.json();
   const manifest = readManifest(raw);

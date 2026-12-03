@@ -1,0 +1,46 @@
+// The cache of what never changes under its name: the game's code (`/assets/<name>-<hash>.js`), the tiles (`/tiles/<id>/<64-hex inputs hash>/...`)
+// and the paper heroes (`/heroes/<slug>/<64-hex>/...`). A file like that is the same bytes forever, so it is read from the cache before the network:
+// a repeat visit takes the whole start set from here. The manifest, the page and the API are never cached: they always go to the network.
+const CACHE = 'ktm-immutable-v1';
+const IMMUTABLE = /\/(?:assets\/[^/]+-[\w-]{6,}\.(?:js|css)|tiles\/x\d+_y\d+\/[0-9a-f]{64}\/.+|heroes\/[^/]+\/[0-9a-f]{64}\/.+)$/;
+
+self.addEventListener('install', () => { self.skipWaiting(); });
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) if (key.startsWith('ktm-') && key !== CACHE) await caches.delete(key);
+    await self.clients.claim();
+  })());
+});
+
+async function cacheFirst(event) {
+  const cache = await caches.open(CACHE);
+  const hit = await cache.match(event.request.url, { ignoreVary: true });
+  if (hit) return hit;
+  const res = await fetch(event.request);
+  if (res.status === 200) event.waitUntil(cache.put(event.request.url, res.clone()).catch(() => undefined));
+  return res;
+}
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET' || req.headers.has('range')) return;
+  if (!IMMUTABLE.test(new URL(req.url).pathname)) return;
+  event.respondWith(cacheFirst(event));
+});
+
+// The files the page fetched before this worker took charge of it (the first visit's first moments): asked for again, from the browser's own cache, and kept.
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || data.type !== 'keep' || !Array.isArray(data.urls)) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    for (const url of data.urls) {
+      if (typeof url !== 'string' || !IMMUTABLE.test(new URL(url, self.location.href).pathname)) continue;
+      if (await cache.match(url, { ignoreVary: true })) continue;
+      try {
+        const res = await fetch(url, { cache: 'force-cache', mode: 'cors' });
+        if (res.status === 200) await cache.put(url, res);
+      } catch { /* a file that did not come is fetched by the next visit */ }
+    }
+  })());
+});

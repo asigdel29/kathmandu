@@ -3,12 +3,12 @@ import { gaps, lateArrivals, longestIn, longTasksAfter, medianValley, report, va
 
 const budgets: Budgets = {
   target: {
-    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1 },
-    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1 },
+    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, paintMs: 100, loadedS: 2, repeatS: 0.5, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 50 },
+    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, paintMs: 100, loadedS: 2, repeatS: 0.5, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 50 },
   },
   limit: {
-    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3 },
-    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3 },
+    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, paintMs: 400, loadedS: 10, repeatS: 4, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 500 },
+    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, paintMs: 400, loadedS: 10, repeatS: 4, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 500 },
   },
 };
 
@@ -17,7 +17,9 @@ const run = (over: Partial<ValleyResult> = {}): ValleyResult => ({
   firstFrameS: 2.3, bytesBeforeFirstFrame: 9326 * 1024, coreJsBeforeFirstFrame: 2047 * 1024, worldBeforeFirstFrame: 7000 * 1024, requestsBeforeFirstFrame: 28,
   exploreFps: 42, walkFps: 40, worstFrameMs: 2500, slowFrames: 90, longTasks: 90, longTaskWorstMs: 2500, longTaskMs: 28000,
   heapMb: 700, heapAfterGcMb: 150, geometries: 900, textures: 1400, maxGeometries: 1200,
-  switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, tileDrawsLod0: 4, tileDrawsLod1: 4, tileDrawsLod2: 2, drawsPerFrame: 700, lateAt: { street: 0.3, explore: 0.9, maps: 0.9, drive: 1, rides: 1, sky: 1.1, air: 1.2, missions: 0.4 }, lateWorstS: 1.2, ...over,
+  switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, tileDrawsLod0: 4, tileDrawsLod1: 4, tileDrawsLod2: 2, drawsPerFrame: 700, lateAt: { street: 0.3, explore: 0.9, maps: 0.9, drive: 1, rides: 1, sky: 1.1, air: 1.2, missions: 0.4 }, lateWorstS: 1.2,
+  paintMs: 60, htmlMs: 12, handoffS: 1.8, loadedS: 2.1, bytesToLoaded: 7 * 1048576, startTiles: 11, afterStartTiles: 0, afterOtherTiles: 12, afterModules: 0, afterLateParts: 0, afterWorstFrameMs: 40, afterFramesOver50: 0, afterLongTasks: 0,
+  repeatPaintMs: 40, repeatLoadedS: 0.4, repeatBytes: 20 * 1024, ...over,
 });
 
 it('passes a run inside every limit and reports the targets it does not meet', () => {
@@ -97,4 +99,20 @@ it('holds the late parts to their limit and shows each one in the table', () => 
   expect(valleyTable(run())).toContain('street 0.30, missions 0.40, explore 0.90');
   const m = medianValley([run({ lateAt: { street: 1, sky: 2 } }), run({ lateAt: { street: 3, sky: 4 } }), run({ lateAt: { street: 2 } })]);
   expect(m.lateAt).toEqual({ street: 2 });
+});
+
+it('holds the loading figures: the screen painted, the start complete (first and repeat visit) and a quiet first ten seconds', () => {
+  expect(violations(run(), budgets)).toEqual([]);
+  const names = violations(run({ paintMs: 520, loadedS: 14, repeatLoadedS: 6, afterStartTiles: 2, afterModules: 1, afterWorstFrameMs: 900 }), budgets).map((c) => c.name);
+  expect(names).toEqual(['loading screen painted', 'start complete', 'start complete, repeat visit', 'tiles of the first view after the hand-off', 'scripts fetched after the hand-off', 'worst frame after the hand-off']);
+});
+
+it('does not hold the loading times on a software renderer, but still holds that nothing of the first view arrives late', () => {
+  const names = violations(run({ hardware: false, paintMs: 900, loadedS: 90, afterStartTiles: 1 }), budgets).map((c) => c.name);
+  expect(names).toEqual(['tiles of the first view after the hand-off']);
+});
+
+it('reports the loading figures in the table', () => {
+  expect(valleyTable(run())).toContain('loading screen painted');
+  expect(valleyTable(run())).toContain('start complete, repeat visit');
 });

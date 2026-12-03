@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BASE_ELEVATION_M, inGrid, lonLatToLocal, TILE_SIZE_M, tileId, tileIndexAt, tileOrigin, type TileId } from '@ktm/geo';
+import { BASE_ELEVATION_M, inGrid, lonLatToLocal, parseTileId, TILE_SIZE_M, tileId, tileIndexAt, tileOrigin, type TileId } from '@ktm/geo';
 import type { VehicleType } from '@ktm/schema';
 import heroPlaces from 'virtual:hero-places';
 import { LazyAudio } from './audio/lazy.ts';
@@ -46,13 +46,18 @@ import { heroSpawn } from './world/heroPlace.ts';
 import { HeroGate } from './world/HeroGate.ts';
 import { FarGate } from './world/FarGate.ts';
 import type { FarField } from './world/FarField.ts';
-import { ringLevel, RING_STEPS_M } from './world/rings.ts';
+import { ringLevel, RING_STEPS_M, desiredTiles } from './world/rings.ts';
+import { startSetOf } from './world/startSet.ts';
+import { BootScreen } from './boot/screen.ts';
+import { TILE_KB } from './boot/progress.ts';
+import { keepFetched, registerCache } from './boot/cache.ts';
 import { loadManifest, verifyManifest } from './world/manifest.ts';
 import type { PropsRenderer } from './world/PropsRenderer.ts';
 import { PropsGate } from './world/PropsGate.ts';
 import type { StreetLife } from './paper/life.ts';
 import { StreetLights } from './world/StreetLights.ts';
-import { TileLoader, createSurfaceMaterials } from './world/TileLoader.ts';
+import { TileLoader, createSurfaceMaterials, stagePace } from './world/TileLoader.ts';
+import { behindTheScreen } from './boot/width.ts';
 import { TileStreamer } from './world/TileStreamer.ts';
 import { NavGraph } from './traffic/NavGraph.ts';
 import type { Traffic } from './traffic/Traffic.ts';
@@ -99,7 +104,7 @@ interface KtmDebug {
   /** What the workers have done so far: print jobs (and the failures) and tile dressing jobs. */
   workers?: { prints: { jobs: number; failed: number; hit: number; miss: number }; tiles: { jobs: number; failed: number } };
 }
-declare global { interface Window { __ktmReady?: boolean; __ktm?: unknown; __ktmDebug?: KtmDebug } }
+declare global { interface Window { __ktmReady?: boolean; __ktmLoaded?: boolean; __ktmStart?: { tiles: string[]; at: number }; __ktm?: unknown; __ktmDebug?: KtmDebug } }
 
 const STEP = 1 / 60;
 // The 0.25 s frame clamp is the binding limit: 15 steps, so frame rates down to 4 fps still simulate in real time.
@@ -123,6 +128,8 @@ const WALK_REACH_M = 120;
 const RING_NEAR_M = RING_STEPS_M[0];
 /** The most the first frame waits for the live weather and air to answer, ms. */
 const LIVE_WAIT_MS = 2000;
+/** Behind the loading screen the world is drawn this often, ms (nobody sees it; the thread is the loading's). */
+const LOADING_DRAW_MS = 300;
 /** How long a held screen draws again after something changed on it (a resize, input, the tab shown). */
 const REDRAW_MS = 400;
 
@@ -183,6 +190,21 @@ async function main(): Promise<void> {
   // the maps, the landmarks and search, the sky and the air traffic load once that frame is out. A test or a capture run loads
   // them where they always were built, so its frames do not depend on timing.
   const lean = !navigator.webdriver && !document.body.classList.contains('capture');
+  // A player's visit waits behind the loading screen of index.html (a test or a capture run has none): it goes once the start set is in, built and drawn (`settleAndHandOff`).
+  const boot = lean ? BootScreen.attach() : undefined;
+  if (!boot) document.getElementById('boot')?.remove();
+  if (boot) registerCache(import.meta.env.BASE_URL); // the immutable files (code, tiles, heroes) come from the cache on the next visit
+  if (boot) { behindTheScreen.on = true; stagePace.task = true; } // behind the screen: more print workers, and heavy stages one after another with no frame between them
+  /** True from the first paint to the hand-off: the keys the player presses on the loading screen are not the game's yet (they would move the view the screen is loading). */
+  let loading = boot !== undefined;
+  if (boot) for (const type of ['keydown', 'keyup', 'wheel'] as const) addEventListener(type, (e) => { if (loading) e.stopImmediatePropagation(); }, { capture: true, passive: false });
+  /** What the loading screen waits for beyond the tiles (each is in when it settles). */
+  const startWaits: Promise<unknown>[] = [];
+  const startWait = <T>(p: Promise<T>): Promise<T> => { startWaits.push(p.catch(() => undefined)); return p; };
+  /** Lets the rest of the tile ring start (what the first view does not show waits for the hand-off). */
+  let releaseRest = (): void => {};
+  /** The tiles of the start set, for the page's measures (`window.__ktmStart`). */
+  let startIds: TileId[] = [];
   // The paper test card (the material check) is a QA page, not the game: its code loads only for `?test`.
   if (config.test) { const { runTestCard } = await import('./paper/testScene.ts'); await runTestCard(config); return; }
   if (config.props) { const { runPropsSheet } = await import('./paper/propsSheet.ts'); await runPropsSheet(config); return; }
@@ -265,6 +287,7 @@ async function main(): Promise<void> {
   const buildStreet = (kit: StreetKit, focus?: THREE.Vector3): void => {
     streetKit = kit;
     const props = new kit.PropsRenderer(scene, look.materials, camera);
+    props.standing = loading; // behind the loading screen the props that come into reach stand at once
     // Weather and festival paper: tissue rain, mist sails and the Tihar light strings on the old cores.
     const weatherPaper = new kit.WeatherPaper(scene, look.materials, look.paper, camera);
     const strings = new kit.TiharStrings(scene, look.paper);
@@ -555,7 +578,7 @@ async function main(): Promise<void> {
     ui.setProgress(new Set(visits.list()), visits.total);
     shownVisits = visits.count;
     tracker = visits; tour = tourNow; places = search; exploreUi = ui; exploreFns = { capturePhoto, linkNow };
-    void kit.loadPlaces(config.worldBase).then((r) => {
+    void startWait(kit.loadPlaces(config.worldBase)).then((r) => {
       if (r.ok) { search = new kit.PlaceSearch([...kit.landmarkEntries(stops), ...r.entries]); places = search; ui.setIndexState('ready'); }
       else { console.warn(`places.json: ${r.reason}`); ui.setIndexState('missing'); }
     });
@@ -618,6 +641,20 @@ async function main(): Promise<void> {
   let releaseTiles = (): void => {};
   if (exploreStart && lean) streamer.hold(new Promise<void>((r) => { releaseTiles = r; }));
   if (lean) propsGate.budgetMs = 8;
+  if (boot) {
+    // What the first view shows is what the loading screen waits for (`startSet.ts`): those tiles come first and together, at the detail the ring wants, standing the moment they are in.
+    const ring = desiredTiles(tileIndexAt(start.x, start.z), ringLv);
+    const here = tileIndexAt(start.x, start.z);
+    const set = exploreStart ? startSetOf(ring, exploreStart, innerWidth / innerHeight)
+      : new Set([...ring.keys()].filter((id) => { const t = parseTileId(id); return Math.max(Math.abs(t.i - here.i), Math.abs(t.j - here.j)) <= 2; }));
+    streamer.startSet(set); startIds = [...set];
+    streamer.holdRest(new Promise<void>((r) => { releaseRest = r; }));
+    streamer.previewRing = false; // the first frame stands on the tile under the view's variant, the rest of the ring goes straight to its full files
+    streamer.standing = true; loader.priority = 'high';
+    for (const id of set) boot.progress.expect(`tile:${id}`, TILE_KB[ring.get(id)!] * 1024);
+    boot.progress.expect('range', 230 * 1024); boot.progress.expect('audio', 24 * 1024);
+    streamer.onTileIn = (t) => { boot.progress.finish(`tile:${t.id}`); boot.render(); };
+  }
   // A link that starts in a vehicle, in an activity or in a ride has the vehicles' code before the first frame; a test or a capture run always does.
   if (driveNow) driveKit = await loadDrive();
   await streamer.update(start, exploreStart && lean ? 'preview' : true, ringLv);
@@ -1048,14 +1085,17 @@ async function main(): Promise<void> {
   if (ridesNow) await ensureRides(); else defer('rides', 4, ensureRides);
   /** Where the vehicles' chunk comes in (see `installDrive`) needs the street's paper: the people's and the vehicles' cards, printed in the print worker while the street fills (the vehicles' after the buildings'). */
   const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
+  /** The pace of the work that is not in the way of a frame: an idle moment, or, behind the loading screen (no frame matters there), the next task. */
+  const pace = boot ? nextTask : idle;
   let buildingsWarm: Promise<unknown> = Promise.resolve();
-  const prepareStreetPaper = async (): Promise<void> => {
+  let streetPaper: Promise<void> | undefined;
+  const prepareStreetPaper = (): Promise<void> => (streetPaper ??= startWait((async (): Promise<void> => {
     const K = driveKit!;
     const kit = await loadHeroKit();
-    for (const k of K.FIGURE_KINDS) void kit.preparePuppet(k, look.paper);
+    for (const k of K.FIGURE_KINDS) void startWait(kit.preparePuppet(k, look.paper));
     await buildingsWarm;
-    if (config.traffic) await K.prewarmVehicles(look.paper, K.tunings.vehicles, undefined, idle);
-  };
+    if (config.traffic) await K.prewarmVehicles(look.paper, K.tunings.vehicles, undefined, pace);
+  })()));
   const installDrive = async (): Promise<void> => {
     driveKit ??= await loadDrive();
     makeTraffic(); makePeds();
@@ -1066,7 +1106,7 @@ async function main(): Promise<void> {
   };
   if (!driveKit) defer('drive', 3, installDrive);
   // The audio device opens once the first frame is out (its code is a late part, the last of them: nothing of it shows), not on the first key press in the middle of a walk.
-  if (lean) defer('audio', 7, () => audio.prepare().catch(() => undefined));
+  if (lean) defer('audio', 7, () => (boot ? audio.warm() : audio.prepare()).catch(() => undefined)); // behind the loading screen the score's pitches and the horn are made too
   /** After the first frame: every late part's code is asked for at once (the network works in parallel), and every part is set up on its own,
    * in a task of its own (so no two of them parse in one frame), none behind another's wait: each is marked (`ktm:late:<part>`) when it is in.
    * A part that fails is logged and the rest go on. */
@@ -1077,7 +1117,7 @@ async function main(): Promise<void> {
     [loadUi, loadDrive, loadRides, loadSky, loadAir, () => import('./audio/Audio.ts'), loadStreet].map((load) => load().catch(() => undefined));
   /** How long the tile ring waits for the late parts' code at most, ms. */
   const TILES_WAIT_MS = 800;
-  const runLater = (): void => {
+  const runLater = (): Promise<void> => {
     const parts = [...later].sort((a, b) => a.prio - b.prio);
     later.length = 0;
     const run = async (part: (typeof parts)[number]): Promise<void> => {
@@ -1088,10 +1128,10 @@ async function main(): Promise<void> {
     const firstDone = Promise.all(parts.filter((p) => p.prio < HEAVY_PRIO).map(run));
     // the heavy ones one at a time, in order: the people, then the creatures (the hero's model is asked for with the first group: the print worker takes its jobs in the order they come)
     const heavy = async (): Promise<void> => { for (const part of parts.filter((p) => p.prio >= HEAVY_PRIO)) await run(part); };
-    void firstDone.then(heavy).then(async () => {
+    return firstDone.then(heavy).then(async () => {
       void audio.prime().catch(() => undefined); // the sound device opens once every part is in (its code came with them): not on the first key press in the middle of a walk
-      await idleGap();
-      void verifyManifest(manifest); // the last of the late parts: the schema's code (a tenth of the game's) loads for a check of the file the first frame already read
+      // the last of the late parts: the schema's code (a tenth of the game's) loads for a check of the file the first frame already read; behind the loading screen it is done at once
+      if (boot) await verifyManifest(manifest); else { await idleGap(); void verifyManifest(manifest); }
     });
   };
   const zero = { throttle: 0, steer: 0, handbrake: false };
@@ -1155,7 +1195,7 @@ async function main(): Promise<void> {
   if (navigator.webdriver || document.body.classList.contains('capture')) await audio.prepare();
   performance.mark('ktm:ready');
   window.__ktmReady = true;
-  warmer.eager = false;
+  warmer.eager = loading; // behind the loading screen no frame is running to spare the reads from: they are made at once, until the hand-off
   prints.enabled = printsInWorker;
   // A player's ring of tiles is let go once the late parts' code has arrived (or after a moment): the code first, so every part is in within a second.
   if (lean) {
@@ -1169,18 +1209,19 @@ async function main(): Promise<void> {
   } else releaseTiles();
   streamer.previews = lean;
   if (parkLater) void streamer.whenFull(startTile!).then(spawnParked);
+  let laterAll: Promise<void> = Promise.resolve();
   if (lean) {
-    buildingsWarm = look.buildings.prewarm(idle, true);
+    buildingsWarm = startWait(look.buildings.prewarm(pace, true));
     if (driveKit) void prepareStreetPaper();
     // The walker is hidden until the first Walk: its shaders are compiled now, in parallel by the driver, so that showing it
     // does not stop a frame while they link.
-    const warmWalker = async (): Promise<void> => { await idle(); await linkBlur(); await ensureHero(); await compileInScene(player.mesh); };
-    void buildingsWarm.then(warmWalker);
-    if (config.pigeons) void loadRides().then((R) => R.preparePigeon(look.paper));
+    const warmWalker = async (): Promise<void> => { await pace(); await linkBlur(); await ensureHero(); await compileInScene(player.mesh); };
+    void startWait(buildingsWarm.then(warmWalker));
+    if (config.pigeons) void startWait(loadRides().then((R) => R.preparePigeon(look.paper)));
     // The parts the first frame did not need arrive now, one per idle moment, the vehicles and the maps first (their keys wait for them).
-    void runLater();
+    laterAll = runLater();
   }
-  if (!missionsEarly) void loadMissions().then((rt) => { installMissions(rt); performance.mark('ktm:late:missions'); });
+  if (!missionsEarly) void startWait(loadMissions().then((rt) => { installMissions(rt); performance.mark('ktm:late:missions'); }));
   if (!lean) void verifyManifest(manifest);
 
   // Autosave every few seconds and whenever the tab is hidden or shown again.
@@ -1190,8 +1231,9 @@ async function main(): Promise<void> {
     return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
-  // First load: the controls card rises once and stays until dismissed (Esc, Enter, the button or the first move key); the save remembers it.
-  if (!controlsSeen && !config.test && !document.body.classList.contains('capture')) menus.openControls('first-time');
+  // First load: the controls card rises once and stays until dismissed (Esc, Enter, the button or the first move key); the save remembers it. Behind the loading screen it waits for the hand-off.
+  const openControlsCard = (): void => { if (!controlsSeen && !config.test && !document.body.classList.contains('capture')) menus.openControls('first-time'); };
+  if (!boot) openControlsCard();
 
   let autodriveLeft = config.autodrive ? AUTODRIVE_S : 0;
   input.autodrive = autodriveLeft > 0;
@@ -1369,7 +1411,7 @@ async function main(): Promise<void> {
       street.signage.update(frameDt, held ? held.at : focus);
     }
     life?.update(frameDt, held ? held.at : focus, Math.min(1, look.lamp), focus);
-    if (street && !propsWarm) propsWarm = street.props.prewarm(3);
+    if (street && !propsWarm) propsWarm = street.props.prewarm(loading ? 12 : 3);
     streetLights.update(frameDt, focus, look.lamp);
     syncAcc += frameDt;
     if (syncAcc >= 0.75) { syncAcc = 0; syncWater(); syncPerches(); }
@@ -1668,6 +1710,7 @@ async function main(): Promise<void> {
   const cameraWatch = new CameraWatch(camera);
   const cameraMoved = () => cameraWatch.moved();
   const dyn = new DynamicResolution({ enabled: dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver });
+  let loadingDrawnAt = 0;
 
   renderer.setAnimationLoop((now: number) => {
     // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
@@ -1692,15 +1735,90 @@ async function main(): Promise<void> {
     if (worldHeld) { tick(0, undefined, frameDt, frameDt); if (cameraMoved()) gate.poke(now, REDRAW_MS); render(); return; }
     const t0 = performance.now();
     // Dynamic resolution: a frame that runs long draws the next ones with fewer pixels; headroom gives them back.
-    const dynScale = dyn.sample(frameDt * 1000, now);
+    const dynScale = loading ? undefined : dyn.sample(frameDt * 1000, now); // the frames behind the loading screen are not the game's: they do not move the resolution
     if (dynScale !== undefined) look.setRenderScale(dynScale);
     tick(frameDt);
     const t1 = performance.now();
-    render();
+    // Behind the loading screen nobody sees a frame: the world is drawn a few times a second (what arrives is uploaded as it comes), and the thread is left to the loading.
+    if (!loading || now - loadingDrawnAt >= LOADING_DRAW_MS) { loadingDrawnAt = now; render(); }
     const t2 = performance.now();
     cpuMs.tick.push(t1 - t0); cpuMs.render.push(t2 - t1);
     if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
   });
+
+  // ---- the hand-off: the loading screen goes once the start is in --------------------------------------------------
+  /**
+   * Everything the first view and the first seconds need is in, built, linked and drawn once: the tiles of the first view at full detail, every
+   * part of the game that loads after the first frame (and what those started), the heroes, the range and the sky, the props standing, every
+   * shader program linked and every texture uploaded, the sound's pitches made. Then the screen fades (300 ms) and nothing in the first view
+   * arrives, rises or loads after it. The rest of the tile ring starts only now.
+   */
+  const settleAndHandOff = async (screen: BootScreen): Promise<void> => {
+    const frames = (n: number): Promise<void> => new Promise<void>((r) => { let i = 0; const f = (): void => { if (++i >= n) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    const upTo = <T>(p: Promise<T>, ms: number, what: string): Promise<T | void> => Promise.race([p, new Promise<void>((r) => setTimeout(() => { console.warn(`loading: ${what} not in after ${ms / 1000} s; going on`); r(); }, ms))]);
+    const LIMIT_MS = 60_000;
+    const STEPS = 6;
+    const stage = (n: number, name: string): void => { screen.progress.step(n, STEPS); screen.render(); performance.mark(`ktm:load:${name}`); };
+    const lensAt = (): THREE.Vector3 => (director.drives ? lensFocus.copy(exploreTarget()) : lensFocus.copy(follow.look).setY(follow.look.y + 0.6));
+    // 1 the tiles of the first view, at the detail the ring wants
+    await upTo(streamer.whenStartSet(), LIMIT_MS, 'the tiles of the first view');
+    stage(1, 'tiles');
+    // 2 every part that loads after the first frame, and everything those started (the loop runs until they start nothing new)
+    await upTo(laterAll, LIMIT_MS, 'the late parts');
+    for (let n = -1; n !== startWaits.length;) { n = startWaits.length; await upTo(Promise.all(startWaits), LIMIT_MS, 'the paper'); }
+    stage(2, 'parts');
+    // 3 the paper heroes whose tile is in, the range and the sky
+    await upTo(Promise.all([heroes.update(streamer.loaded()), skyBackdrop?.preload()]), LIMIT_MS, 'the heroes and the sky');
+    stage(3, 'sky');
+    // 4 the street: props laid out, baked and standing, the prints painted
+    for (let i = 0; i < 1200 && street && !(propsWarm && street.props.idle); i++) await frames(1);
+    stage(4, 'street');
+    // 5 shaders linked, read once and textures uploaded, the sky's pass drawn once: nothing builds in the first seconds of play
+    await upTo(compileInScene(scene), LIMIT_MS, 'the shaders');
+    const sky = skyBackdrop?.backdrop;
+    for (let i = 0; i < 2; i++) {
+      if (sky) sky.active = true;
+      look.render(simTime, lensAt());
+      if (sky) sky.active = false;
+      await frames(1);
+    }
+    const seen = new Set<THREE.Texture>();
+    const upload = (v: unknown): void => { if (v instanceof THREE.Texture && !seen.has(v)) { seen.add(v); renderer.initTexture(v); } };
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
+        for (const v of Object.values(mat)) upload(v);
+        for (const u of Object.values((mat as THREE.ShaderMaterial).uniforms ?? {})) upload((u as { value?: unknown }).value);
+      }
+    });
+    stage(5, 'shaders');
+    // 6 calm: no program built, no tile or object added, the street standing, for four frames in a row
+    let key = '', calm = 0;
+    for (let i = 0; i < 600 && calm < 4; i++) {
+      await frames(1);
+      const now = `${renderer.info.programs?.length ?? 0}|${streamer.loaded().size}|${scene.children.length}|${street ? street.props.idle : true}|${look.buildings.rise.time.value > 0}`;
+      calm = now === key ? calm + 1 : 0; key = now;
+    }
+    stage(6, 'calm');
+    // the hand-off: what stood behind the screen stands in front of it
+    loading = false; streamer.standing = false; if (street) street.props.standing = false;
+    loader.priority = 'auto'; warmer.eager = false; dyn.reset(); stagePace.task = false; behindTheScreen.on = false;
+    window.__ktmStart = { tiles: startIds, at: performance.now() };
+    performance.mark('ktm:handoff');
+    openControlsCard();
+    await screen.handOff();
+    performance.mark('ktm:loaded');
+    window.__ktmLoaded = true;
+    keepFetched(); // what this visit fetched before the cache's worker took charge is kept for the next one
+    releaseRest(); // the rest of the ring streams in, as it does for a camera that moves
+  };
+  if (boot) {
+    void settleAndHandOff(boot).catch(async (e: unknown) => {
+      console.warn('loading:', e);
+      loading = false; streamer.standing = false; if (street) street.props.standing = false; loader.priority = 'auto'; warmer.eager = false; stagePace.task = false; behindTheScreen.on = false;
+      openControlsCard(); await boot.handOff(); window.__ktmLoaded = true; releaseRest();
+    });
+  }
 }
 
 main().catch((e: unknown) => {

@@ -49,6 +49,16 @@ export interface ValleyResult {
   lateAt: Record<string, number>;
   /** The last of the expected late parts to arrive, seconds after the first frame; `NEVER_S` when one never did. */
   lateWorstS: number;
+  /** The loading screen: the first contentful paint, ms from the navigation start, and when the page itself had arrived (the floor the network puts under a first paint). */
+  paintMs: number; htmlMs: number;
+  /** The hand-off and the moment the start is complete, s: the loading screen gone with the first view standing; in a build with no screen, the first frame and the last arrival the first view needs. */
+  handoffS: number; loadedS: number;
+  /** Bytes on the wire before it was complete, and the tiles the first view shows. */
+  bytesToLoaded: number; startTiles: number;
+  /** In the ten seconds after the hand-off: tiles of the first view that arrived, tiles beyond it, scripts fetched, late parts that came in, the worst gap between frames, frames over 50 ms, long tasks. */
+  afterStartTiles: number; afterOtherTiles: number; afterModules: number; afterLateParts: number; afterWorstFrameMs: number; afterFramesOver50: number; afterLongTasks: number;
+  /** A repeat visit (the page opened again in the same browser): the paint, the moment the start was complete (s) and the bytes the network still carried. */
+  repeatPaintMs: number; repeatLoadedS: number; repeatBytes: number;
 }
 
 /**
@@ -83,12 +93,21 @@ export interface Limits {
   tileDraws: number;
   /** The longest after the first frame that a late part may take to appear, s. */
   lateS: number;
+  /** The loading screen's first paint, ms from the navigation start. */
+  paintMs: number;
+  /** The start complete (the screen gone, the first view standing), s, on a first visit and on a repeat one. */
+  loadedS: number;
+  repeatS: number;
+  /** After the hand-off, in ten seconds: the most tiles of the first view that may arrive, scripts that may be fetched, and the longest gap between frames, ms. */
+  afterTiles: number;
+  afterModules: number;
+  afterWorstFrameMs: number;
 }
 
 export interface Budgets { target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
 
 /** Figures that depend on the machine's speed, not on the build: a software renderer reports them but is not held to them. */
-const HARDWARE_ONLY = new Set(['first frame', 'late parts', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task']);
+const HARDWARE_ONLY = new Set(['first frame', 'late parts', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'loading screen painted', 'start complete', 'start complete, repeat visit', 'worst frame after the hand-off']);
 
 export interface Check { name: string; value: number; limit: number; unit: string; ok: boolean; /** The figure only means something on a real GPU. */ hardwareOnly: boolean }
 
@@ -107,7 +126,13 @@ const checks = (r: ValleyResult, l: Limits): Check[] => {
     c('JS heap retained', r.heapAfterGcMb, l.heapMb, 'MB'),
     c('mode switch', sw, l.switchMs, 'ms'),
     c('mode switch long task', r.switchLongTaskMs, l.switchLongTaskMs, 'ms'),
-    c('late parts', r.lateWorstS, l.lateS, 's after the first frame'),
+    c('late parts', r.lateWorstS, l.lateS, 's after the loading screen goes (after the first frame, where there is none)'),
+    c('loading screen painted', r.paintMs, l.paintMs, 'ms after the navigation began'),
+    c('start complete', r.loadedS, l.loadedS, 's'),
+    c('start complete, repeat visit', r.repeatLoadedS, l.repeatS, 's'),
+    c('tiles of the first view after the hand-off', r.afterStartTiles, l.afterTiles, 'in 10 s'),
+    c('scripts fetched after the hand-off', r.afterModules, l.afterModules, 'in 10 s'),
+    c('worst frame after the hand-off', r.afterWorstFrameMs, l.afterWorstFrameMs, 'ms'),
     c('draw calls per tile', Math.max(r.tileDrawsLod0, r.tileDrawsLod1, r.tileDrawsLod2), l.tileDraws, 'per LOD'),
   ];
 };
@@ -129,6 +154,10 @@ const line = (cells: string[]) => `| ${cells.join(' | ')} |`;
 export function valleyRows(r: ValleyResult): [string, string][] {
   const sw = (ms: number) => (ms < 0 ? 'n/a' : `${ms.toFixed(0)} ms`);
   return [
+    ['loading screen painted', `${r.paintMs.toFixed(0)} ms after the navigation began (the page itself arrived at ${r.htmlMs.toFixed(0)} ms)`],
+    ['start complete (the screen gone, the first view standing)', `${r.loadedS.toFixed(2)} s, after ${(r.bytesToLoaded / 1048576).toFixed(1)} MB on the wire (hand-off at ${r.handoffS.toFixed(2)} s; ${r.startTiles} tiles in the first view)`],
+    ['start complete, repeat visit', `${r.repeatLoadedS.toFixed(2)} s (painted at ${r.repeatPaintMs.toFixed(0)} ms, ${(r.repeatBytes / 1024).toFixed(0)} KB on the network)`],
+    ['in the 10 s after the hand-off', `${r.afterStartTiles} tiles of the first view arrived (${r.afterOtherTiles} beyond it), ${r.afterModules} scripts fetched, ${r.afterLateParts} late parts, worst frame ${r.afterWorstFrameMs.toFixed(0)} ms, ${r.afterFramesOver50} frames over 50 ms, ${r.afterLongTasks} long tasks`],
     ['time to the first frame of the city', `${r.firstFrameS.toFixed(2)} s`],
     ['bytes before the first frame (gzip)', `${kb(r.bytesBeforeFirstFrame)} in ${r.requestsBeforeFirstFrame} requests`],
     ['... of which core JS', kb(r.coreJsBeforeFirstFrame)],

@@ -21,8 +21,12 @@ import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { firstSampleOf, longTaskBreakdown, summedBreakdown, type CpuProfile } from './cpuTop.ts';
-import { lonLatToLocal } from '@ktm/geo';
+import { lonLatToLocal, tileIndexAt } from '@ktm/geo';
 import { gaps, lateArrivals, longestIn, longTasksAfter, medianValley, report, valleyCompare, valleyTable, violations, worstGapAfter, type Budgets, type Profile, type ValleyResult } from './budget.ts';
+import { loadFigures, type LoadFigures, type TileRecord } from './loading.ts';
+import { HOME_VIEW } from '../src/camera/view.ts';
+import { desiredTiles } from '../src/world/rings.ts';
+import { startSetOf } from '../src/world/startSet.ts';
 import { bytesBefore, compare, drawRate, isWorld, longTaskTotals, median, SETTLE_S, table, walkStats, type FrameSample, type LongTask, type Resource, type Result, type Window } from './summary.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -98,6 +102,8 @@ const COMPRESSED = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.w
 const TILES_GZIPPED = (opt('tile-encoding') ?? 'gzip') !== 'identity';
 const onWire = (path: string, ext: string): boolean => COMPRESSED.has(ext) || (TILES_GZIPPED && path.startsWith('/world/tiles/'));
 const stripHash = (p: string) => p.replace(/^(\/world\/(?:tiles|heroes)\/[^/]+)\/[0-9a-f]{64}\//, '$1/');
+/** What the hosts say about caching: a file named by its hash (the game's code, a tile, a hero) never changes; the page and the manifest are asked again every time. */
+const cacheControl = (path: string): string => (/\/assets\/|\/[0-9a-f]{64}\//.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache');
 
 function serve(dist: string, world: string): { url: string; stop: () => void } {
   const gz = new Map<string, Uint8Array>();
@@ -111,7 +117,7 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
         if (!up.ok) return new Response(null, { status: up.status });
         const ext = extname(path);
         const raw = new Uint8Array(await up.arrayBuffer());
-        const headers: Record<string, string> = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' };
+        const headers: Record<string, string> = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': cacheControl(path) };
         let out = raw;
         // What the bucket sends is what a browser would get: a tile object stored gzipped (Content-Encoding: gzip) goes on gzipped, a plain one stays plain.
         if (COMPRESSED.has(ext) || up.headers.get('content-encoding') === 'gzip') { out = Bun.gzipSync(raw); headers['Content-Encoding'] = 'gzip'; }
@@ -126,7 +132,7 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
       let size: number;
       try { const s = statSync(file); if (!s.isFile()) throw new Error(); size = s.size; } catch { return new Response(null, { status: 404 }); }
       const ext = extname(file);
-      const headers: Record<string, string> = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' };
+      const headers: Record<string, string> = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': cacheControl(path) };
       let body: Uint8Array | undefined;
       if (onWire(path, ext)) {
         body = gz.get(file) ?? Bun.gzipSync(readFileSync(file));
@@ -188,12 +194,24 @@ const RECORDER = `(() => {
   Object.defineProperty(window, '__ktmReady', { configurable: true, get: () => ready, set: (v) => { ready = v; if (v && P.ready === null) P.ready = performance.now(); } });
   P.mark = (name) => { P.marks[name] = performance.now(); return P.marks[name]; };
   P.geoMax = 0;
+  // The tiles the streamer holds and the state each is in (p a preview, 0 full, 1 buildings, 2 terrain), with the moment each state began: what arrived, when.
+  P.tiles = {};
+  setInterval(() => {
+    const k = window.__ktm;
+    if (!k || !k.streamer) return;
+    const now = performance.now();
+    for (const [id, t] of k.streamer.loaded()) {
+      const st = t.preview ? 'p' : String(t.lod);
+      const r = P.tiles[id] || (P.tiles[id] = { st: '', at: [] });
+      if (r.st !== st) { r.st = st; r.at.push([now, st]); }
+    }
+  }, 40);
   setInterval(() => { const i = window.__ktm && window.__ktm.look && window.__ktm.look.renderer && window.__ktm.look.renderer.info; if (i) P.geoMax = Math.max(P.geoMax, i.memory.geometries); }, 500);
   addEventListener('error', (e) => P.errors.push(String(e.message)));
 })();`;
 
 interface Loaf { start: number; duration: number; block: number; scripts: { d: number; f: string; u: string; c: number; inv: string; t: string }[] }
-interface Dump { frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
+interface Dump { frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number; tiles: Record<string, TileRecord> }
 const dump = (page: Page) => page.evaluate(() => (window as unknown as { __perf: Dump }).__perf);
 const mark = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { __perf: { mark(n: string): number } }).__perf.mark(n), name);
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
@@ -334,6 +352,53 @@ async function timedSwitch(page: Page, kind: 'walk' | 'explore' | 'drive'): Prom
   }, kind);
 }
 
+// ---- loading: the screen, the hand-off and the ten seconds after it -------------------------------------------------
+/** The tiles the first view shows and the detail each needs, as the game works them out for a window of this size. */
+function startMap(w: number, h: number): Map<string, number> {
+  const ring = desiredTiles(tileIndexAt(HOME_VIEW.x, HOME_VIEW.z), 0);
+  return new Map([...startSetOf(ring, HOME_VIEW, w / h)].map((id) => [id, ring.get(id)!]));
+}
+
+/**
+ * Wait for the start: a build with a loading screen until it is gone, any build until nothing the first view needs has arrived for three seconds (a tile of
+ * the first view, a late part, a script). A build that never gets there is let go after `maxS`.
+ */
+async function waitLoaded(page: Page, ids: string[], maxS: number): Promise<void> {
+  const t0 = Date.now();
+  await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: maxS * 1000, polling: 50 }).catch(() => undefined);
+  let last = '', since = Date.now();
+  while (Date.now() - t0 < maxS * 1000) {
+    const sig = await page.evaluate((want) => {
+      const P = (window as unknown as { __perf: { tiles: Record<string, { at: unknown[] }> } }).__perf;
+      const tiles = want.reduce((n, id) => n + (P.tiles[id]?.at.length ?? 0), 0);
+      const js = performance.getEntriesByType('resource').filter((e) => e.name.split('?')[0]!.endsWith('.js')).length;
+      return `${tiles}|${performance.getEntriesByType('mark').filter((m) => m.name.startsWith('ktm:late:')).length}|${js}`;
+    }, ids);
+    if (sig !== last) { last = sig; since = Date.now(); } else if (Date.now() - since > 3000) break;
+    await sleep(0.25);
+  }
+}
+
+/** The loading figures of the page as it stands: paint, hand-off, loaded and the window after the hand-off. */
+async function collectLoad(page: Page, start: Map<string, number>, bodies = true): Promise<LoadFigures & { bytesToLoaded: number }> {
+  const d = await page.evaluate(() => {
+    const P = (window as unknown as { __perf: { ready: number | null; frames: { t: number }[]; long: { start: number; duration: number }[]; tiles: Record<string, unknown> } }).__perf;
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const marks = performance.getEntriesByType('mark');
+    const at = (n: string) => marks.filter((m) => m.name === n).map((m) => m.startTime)[0];
+    return {
+      paintMs: performance.getEntriesByType('paint').find((e) => e.name === 'first-contentful-paint')?.startTime ?? -1,
+      htmlMs: nav?.responseEnd ?? 0, ready: P.ready ?? 0, handoff: at('ktm:handoff'), loaded: at('ktm:loaded'),
+      late: marks.filter((m) => m.name.startsWith('ktm:late:')).map((m) => m.startTime),
+      tiles: P.tiles, frames: P.frames.map((f) => f.t), long: P.long,
+      resources: (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).map((e) => ({ name: e.name, startTime: e.startTime, responseEnd: e.responseEnd, size: e.transferSize, body: e.encodedBodySize })),
+    };
+  });
+  const f = loadFigures({ paintMs: d.paintMs, htmlMs: d.htmlMs, readyMs: d.ready, handoffMs: d.handoff, loadedMs: d.loaded, lateMs: d.late, start, tiles: d.tiles as Record<string, TileRecord>, resources: d.resources, frames: d.frames, long: d.long });
+  const bytesToLoaded = d.resources.filter((r) => r.responseEnd <= f.loadedS * 1000).reduce((n, r) => n + (bodies ? r.size || r.body : r.size), 0);
+  return { ...f, bytesToLoaded };
+}
+
 async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult> {
   const ci = flag('ci');
   const p = PROFILES[profile];
@@ -361,9 +426,34 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const hud = (await page.locator('#hud').textContent()) ?? '';
     if (hud.startsWith('error:')) throw new Error(`the game reported ${hud}`);
     const gpu = await gpuName(page);
+    const shots = opt('handoff-frames');
+    if (shots) { mkdirSync(resolve(shots), { recursive: true }); await page.screenshot({ path: join(resolve(shots), '1-loading-screen.png') }); }
     const hardware = !/swiftshader|llvmpipe|software/i.test(gpu);
     // A named busy loop the profile can find: it ties the profiler's clock to the page's, so a long task can be read in the profile.
     const syncAt = profiling ? await page.evaluate(() => { const t0 = performance.now(); (function ktmSync() { while (performance.now() - t0 < 40); })(); return t0; }) : 0;
+
+    // The start: the loading screen (a build that has one) goes and the first view stands. Ten seconds of nothing pressed then show what still arrives.
+    const start = startMap(w, h);
+    await waitLoaded(page, [...start.keys()], profile === 'phone' ? 120 : 60);
+    // `--load-only --cpuprofile`: where the thread went until the screen was gone (the ten quiet seconds after are not the load)
+    const loadProfile = profiling && flag('load-only') ? (await cdp.send('Profiler.stop')).profile : undefined;
+    // the first frame after the hand-off, and the same view ten seconds on (nothing pressed): they must look the same
+    if (shots) { await page.screenshot({ path: join(resolve(shots), '2-first-frame-after-handoff.png') }); await sleep(10); await page.screenshot({ path: join(resolve(shots), '3-ten-seconds-later.png') }); }
+    const handoffAt = await page.evaluate(() => performance.getEntriesByType('mark').filter((m) => m.name === 'ktm:handoff').map((m) => m.startTime)[0] ?? (window as unknown as { __perf: { ready: number | null } }).__perf.ready ?? 0);
+    await page.waitForFunction((t) => performance.now() > t + 10_500, handoffAt, { polling: 100, timeout: 40_000 });
+    const firstVisit = await collectLoad(page, start);
+    console.log(`${profile} loading: painted ${firstVisit.paintMs.toFixed(0)} ms (page in ${firstVisit.htmlMs.toFixed(0)} ms), first frame ${firstVisit.firstFrameS.toFixed(2)} s, hand-off ${firstVisit.handoffS.toFixed(2)} s, loaded ${firstVisit.loadedS.toFixed(2)} s after ${(firstVisit.bytesToLoaded / 1048576).toFixed(1)} MB; in the 10 s after: ${firstVisit.startTilesAdded} tiles of the first view (${firstVisit.otherTilesAdded} beyond it), ${firstVisit.modules} scripts, ${firstVisit.lateParts} late parts, worst frame ${firstVisit.worstFrameMs.toFixed(0)} ms, ${firstVisit.framesOver50} frames over 50 ms, ${firstVisit.longTasks} long tasks`);
+
+    // `--load-only`: the loading figures (and, with `--cpuprofile`, where the thread spent the load) and nothing else
+    if (flag('load-only')) {
+      if (flag('net')) console.log(await page.evaluate(() => { const by = new Map<string, { n: number; ms: number; max: number }>(); const end = (performance.getEntriesByName('ktm:handoff', 'mark')[0]?.startTime ?? 1e9); for (const m of performance.getEntriesByType('measure')) { if (m.startTime > end) continue; const k = m.name.replace(/x\d+_y\d+/g, '*'); const o = by.get(k) ?? { n: 0, ms: 0, max: 0 }; o.n++; o.ms += m.duration; o.max = Math.max(o.max, m.duration); by.set(k, o); } return [...by].sort((a, b) => b[1].ms - a[1].ms).slice(0, 14).map(([k, o]) => `${o.ms.toFixed(0).padStart(6)} ms  ${String(o.n).padStart(4)}x  max ${o.max.toFixed(0).padStart(4)}  ${k}`).join('\n'); }));
+      if (flag('net-list')) console.log(await page.evaluate((js) => performance.getEntriesByType('resource').filter((r) => (js ? /\.js$/.test(r.name) : !/\.js$|\.css$/.test(r.name)) && r.startTime < 9000).map((r) => { const e = r as PerformanceResourceTiming; return `${(e.startTime / 1000).toFixed(2)}-${(e.responseEnd / 1000).toFixed(2)} ${(e.encodedBodySize / 1024).toFixed(0)}K ${e.name.split('/').slice(-2).join('/')}`; }).join('\n'), flag('net-js')));
+      if (false) console.log(await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => !/\.js$|\.css$/.test(r.name) && r.startTime < 9000).map((r) => { const e = r as PerformanceResourceTiming; return `${(e.startTime / 1000).toFixed(2)}-${(e.responseEnd / 1000).toFixed(2)} ${(e.encodedBodySize / 1024).toFixed(0)}K ${e.name.split('/').slice(-2).join('/')}`; }).join('\n')));
+      console.log(await page.evaluate(() => `stages (s): ${performance.getEntriesByType('mark').filter((m) => m.name.startsWith('ktm:')).map((m) => `${m.name.slice(4)} ${(m.startTime / 1000).toFixed(2)}`).join(', ')}`));
+      if (loadProfile) printTop(loadProfile as unknown as { nodes: CpuNode[]; samples: number[]; timeDeltas: number[] });
+      await browser.close();
+      process.exit(0);
+    }
 
     // The controls card stands in front of the first view: put it away, as a player does, then cross the valley.
     await page.keyboard.press('Escape');
@@ -511,12 +601,19 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const late = lateArrivals(lateMarks, d.ready!);
     const m = d.marks;
     const frame = d.ready!;
+    // What a player sees runs from the first frame, or, in a build with a loading screen, from the moment the screen is gone: the frames behind it are the loading's, held by the loading figures.
+    const playFrom = Math.max(frame, handoffAt);
+    // The late parts are held to the moment the player can see: with a loading screen they are all in before it goes (0 s), without one within a second of the first frame.
+    const lateAfterScreen = lateArrivals(lateMarks, playFrom);
     const win: Window[] = [{ from: m.explore0!, to: m.explore1! }, { from: m.walk0!, to: m.walk1! }];
     const ex = walkStats(d.frames, [win[0]!]), wk = walkStats(d.frames, [win[1]!]);
-    const gap = worstGapAfter(d.frames, frame + 500);
-    const lt = longTasksAfter(d.long, frame);
-    const all = bytesBefore(resources, frame);
-    const js = bytesBefore(resources, frame, (r) => !isWorld(r) && new URL(r.name).pathname.endsWith('.js'));
+    const gap = worstGapAfter(d.frames, playFrom + 500);
+    const lt = longTasksAfter(d.long, playFrom);
+    // The code the start fetches beyond the first frame's own (the page marks those preloads `data-start`) is the start's, not the first frame's: it is counted with the start.
+    const startCode = new Set(await page.evaluate(() => [...document.querySelectorAll('link[data-start]')].map((l) => (l as HTMLLinkElement).href)));
+    const firstFrame = (r: Resource) => !startCode.has(r.name);
+    const all = bytesBefore(resources, frame, firstFrame);
+    const js = bytesBefore(resources, frame, (r) => firstFrame(r) && !isWorld(r) && new URL(r.name).pathname.endsWith('.js'));
     const world = bytesBefore(resources, frame, isWorld);
     const total = bytesBefore(resources, Infinity);
     const callsMedian = (() => { const c = d.frames.filter((f) => f.t > frame + 500).map((f) => f.draws).sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)]! : 0; })();
@@ -539,8 +636,22 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       console.log(`heaviest geometries: ${heavy.map((h) => `${h.parent}/${h.name} ${h.verts} verts ${h.mb.toFixed(1)} MB [${h.attrs}]`).join('; ') || 'none over 8 MB'}`);
       console.log(`tile draw calls (meshes shown; shadow pass in brackets): ${[0, 1, 2].map((l) => `lod ${l}: ${drawn[l]!.tiles} tiles, max ${Math.max(0, ...drawn[l]!.calls)} [${Math.max(0, ...drawn[l]!.shadow)}], meshes ${JSON.stringify(drawn[l]!.names)}`).join('; ')}`);
     }
+    // A repeat visit: the same browser opens the page again (its own cache, and the cache worker where the build has one).
+    let repeat = { paintMs: -1, loadedS: -1, bytes: 0 };
+    if (!flag('no-repeat')) {
+      await page.goto(`${url}${PAGE}`, { waitUntil: 'commit' });
+      await page.waitForFunction(() => (window as unknown as { __perf?: { ready: number | null } }).__perf?.ready != null, null, { timeout: 300_000, polling: 50 });
+      await waitLoaded(page, [...start.keys()], profile === 'phone' ? 60 : 30);
+      const again = await collectLoad(page, start, false);
+      repeat = { paintMs: again.paintMs, loadedS: again.loadedS, bytes: again.bytesToLoaded };
+      console.log(`${profile} repeat visit: painted ${again.paintMs.toFixed(0)} ms, loaded ${again.loadedS.toFixed(2)} s after ${(again.bytesToLoaded / 1048576).toFixed(1)} MB over the network`);
+    }
     return {
       label, profile, gpu, viewport: `${w}x${h}`, dpr, hardware, firstFrameS: frame / 1000,
+      paintMs: firstVisit.paintMs, htmlMs: firstVisit.htmlMs, handoffS: firstVisit.handoffS, loadedS: firstVisit.loadedS, bytesToLoaded: firstVisit.bytesToLoaded, startTiles: firstVisit.startTiles,
+      afterStartTiles: firstVisit.startTilesAdded, afterOtherTiles: firstVisit.otherTilesAdded, afterModules: firstVisit.modules, afterLateParts: firstVisit.lateParts,
+      afterWorstFrameMs: firstVisit.worstFrameMs, afterFramesOver50: firstVisit.framesOver50, afterLongTasks: firstVisit.longTasks,
+      repeatPaintMs: repeat.paintMs, repeatLoadedS: repeat.loadedS, repeatBytes: repeat.bytes,
       bytesBeforeFirstFrame: all.bytes, coreJsBeforeFirstFrame: js.bytes, worldBeforeFirstFrame: world.bytes, requestsBeforeFirstFrame: all.requests,
       exploreFps: ex.fps, walkFps: wk.fps, worstFrameMs: gap.worstMs, slowFrames: gap.slow,
       longTasks: lt.count, longTaskWorstMs: lt.worstMs, longTaskMs: lt.totalMs,
@@ -549,7 +660,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       bytesTotal: total.bytes,
       tileDrawsLod0: Math.max(0, ...drawn[0]!.calls), tileDrawsLod1: Math.max(0, ...drawn[1]!.calls), tileDrawsLod2: Math.max(0, ...drawn[2]!.calls),
       drawsPerFrame: callsMedian,
-      lateAt: late.at, lateWorstS: late.worstS,
+      lateAt: late.at, lateWorstS: lateAfterScreen.worstS,
     };
   } finally { await browser.close(); }
 }

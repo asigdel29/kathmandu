@@ -14,6 +14,7 @@ function fake() {
     state, record: false,
     start: vi.fn(async () => { state.started = true; }),
     prime: vi.fn(() => { calls.push('prime'); }),
+    warm: vi.fn(async () => { calls.push('warm'); }),
     toggleMute: vi.fn(() => { state.muted = !state.muted; return state.muted; }),
     update: vi.fn(() => { calls.push('update'); }),
     gesture: vi.fn(() => { calls.push('gesture'); }),
@@ -131,4 +132,14 @@ it('loads the engine to render the stems of a logged run', async () => {
   expect(f.load).toHaveBeenCalledTimes(1);
   expect(f.real.renderStems).toHaveBeenCalledWith(4, 1);
   expect(r.sampleRate).toBe(48000);
+});
+
+it('warms the sound assets behind the loading screen without starting to play', async () => {
+  const f = fake();
+  const a = new LazyAudio(f.load);
+  await a.warm();
+  expect(f.load).toHaveBeenCalledTimes(1);
+  expect(f.real.warm).toHaveBeenCalledTimes(1);
+  expect(f.real.start).not.toHaveBeenCalled();
+  expect(a.state.started).toBe(false);
 });

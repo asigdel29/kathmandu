@@ -5,6 +5,7 @@
 import type { PrintReply, PrintRequest } from './printWorker.ts';
 import { jobKey, type PrintJob } from './jobs.ts';
 import { nextFrame } from '../../frame.ts';
+import { poolSize } from '../../boot/width.ts';
 import { prepaint, replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
 
 /** Milliseconds a frame spends copying the worker's pictures onto canvases (the next picture waits for the next frame). */
@@ -26,7 +27,7 @@ class PrintService {
     if (this.pool) return this.pool;
     this.pool = [];
     if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return this.pool;
-    const count = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1));
+    const count = poolSize(2, 8);
     try {
       for (let i = 0; i < count; i++) {
         const w = new Worker(new URL('./printWorker.ts', import.meta.url), { type: 'module' });
