@@ -9,6 +9,7 @@ import { CameraDirector } from './camera/Director.ts';
 import { snapToStreet } from './camera/streetSnap.ts';
 import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
 import { latency } from './perf/latency.ts';
+import { wantsLowLatency } from './render/lowLatency.ts';
 import { FIGURE_POOL_DEFAULT } from './people/PedFigures.ts';
 import { PuppetBatch } from './people/PuppetBatch.ts';
 import { freezeStatic } from './render/frozen.ts';
@@ -178,7 +179,7 @@ async function main(): Promise<void> {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(EXPLORE_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
-  const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
+  const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale, lowLatency: wantsLowLatency(location.search, navigator.webdriver || document.body.classList.contains('capture')) });
   // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
   // way of the start); a test or a capture prints on this thread, as it always did.
   const printsInWorker = new URLSearchParams(location.search).has('workers') || (!navigator.webdriver && !document.body.classList.contains('capture')); // `?workers` puts the worker path on under a test too
@@ -298,6 +299,7 @@ async function main(): Promise<void> {
   const player = new Character(scene, new KinematicWalker(walk, walkGround), start, look.paper);
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
+  if (config.cameraLag !== undefined) follow.lagS = config.cameraLag;
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
   const farField = new FarField(scene, config.worldBase, manifest);
@@ -1224,7 +1226,7 @@ async function main(): Promise<void> {
     drive.update(frameDt, car ? { dt: steps * STEP, x: car.group.position.x, z: car.group.position.z, speed: Math.abs(car.speedMs), yaw: car.yaw, timeOfDay: clock.time } : null,
       { picker: input.drivePickerPressed, sail: input.sailPickerPressed, fly: input.flyPickerPressed, busy, digit: missions?.listOpen ? undefined : pick, mode: debug.mode as Mode });
     const pins = drive.markers();
-    const pinKey = JSON.stringify(pins);
+    const pinKey = pins.length === 0 && activityMarkerKey === '[]' ? activityMarkerKey : JSON.stringify(pins);
     if (pinKey !== activityMarkerKey) { activityMarkerKey = pinKey; activityMarkers.set(pins); }
     activityMarkers.update(dt, groundY);
     debug.activity = drive.system.view().kind;
@@ -1259,6 +1261,7 @@ async function main(): Promise<void> {
     props.cull(cull.frustum, toLight);
     crowdBatch.sync(cull.frustum);
     look.render(simTime, lensFocus);
+    latency.submits++;
     roadNames.update(camera, lensFocus, innerWidth, innerHeight);
   };
 
@@ -1472,7 +1475,7 @@ async function main(): Promise<void> {
     if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
   };
   // The main thread's time for each frame that draws: from the start of the animation callback to its end.
-  renderer.setAnimationLoop((now: number) => { const t = performance.now(); frameLoop(now); latency.frame.push(t, performance.now() - t); });
+  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); frameLoop(now); latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
 }
 
 main().catch((e: unknown) => {

@@ -53,6 +53,15 @@ export class Latency {
   readonly keyRun = new Ring();
   readonly dragRun = new Ring();
   readonly wheelRun = new Ring();
+  /** Animation callbacks that ran, draw submissions made in them, and the most any one callback made (one submission per callback means nothing queues a second frame). */
+  callbacks = 0;
+  submits = 0;
+  maxSubmits = 0;
+  private submitsBefore = 0;
+  /** An animation callback begins. */
+  callbackStart(): void { this.callbacks++; this.submitsBefore = this.submits; }
+  /** The callback ends: how many frames it submitted. */
+  callbackEnd(): void { const n = this.submits - this.submitsBefore; if (n > this.maxSubmits) this.maxSubmits = n; }
 
   /**
    * Record an input that a handler has just written the state for: the browser's stamp on the event to now (queueing

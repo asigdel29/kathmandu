@@ -15,6 +15,7 @@ import { PANE_GLOW, PaperMaterials } from './materials.ts';
 import { BuildingPaper } from './buildings/index.ts';
 import { PALETTE } from './palette.ts';
 import { stockTextures, UNIT } from './stock.ts';
+import { honoured, withLowLatency } from '../render/lowLatency.ts';
 
 /** The only look mode: the realistic path (node materials, TSL post) is gone. */
 export type LookMode = 'paper';
@@ -59,6 +60,8 @@ interface MoodLens { maxBlur: number; hazeStart: number; hazeEnd: number; hazeAm
 export class PaperLook {
   readonly mode: LookMode = LOOK_MODE;
   readonly renderer: THREE.WebGLRenderer;
+  /** True when the browser presents the canvas without waiting for the compositor (the `desynchronized` hint was honoured). */
+  readonly lowLatency: boolean;
   readonly paper: PaperTextures;
   readonly materials: PaperMaterials;
   /** The printed buildings: prints, materials and the rise clock. */
@@ -90,8 +93,9 @@ export class PaperLook {
   private copyPass: THREE.ShaderMaterial;
   private shadowExtent = SHADOW_EXTENT_M;
 
-  constructor(readonly scene: THREE.Scene, readonly camera: THREE.PerspectiveCamera, readonly opts: { diagKey?: boolean; size?: [number, number]; exposureScale?: number } = {}) {
-    const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  constructor(readonly scene: THREE.Scene, readonly camera: THREE.PerspectiveCamera, readonly opts: { diagKey?: boolean; size?: [number, number]; exposureScale?: number; lowLatency?: boolean } = {}) {
+    const r = new THREE.WebGLRenderer({ canvas: withLowLatency(document.createElement('canvas'), opts.lowLatency === true), antialias: false, powerPreference: 'high-performance' });
+    this.lowLatency = honoured(r.getContext());
     this.basePixelRatio = Math.min(devicePixelRatio, 1.5);
     r.setPixelRatio(this.basePixelRatio);
     const [w, h] = opts.size ?? [innerWidth, innerHeight];

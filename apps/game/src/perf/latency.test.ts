@@ -27,3 +27,14 @@ it('reads a percentile by nearest rank', () => {
   expect(percentile(xs, 100)).toBe(100);
   expect(percentile([], 95)).toBe(0);
 });
+
+it('counts the draw submissions of each animation callback, so a callback that queued a second frame shows', () => {
+  const l = new Latency();
+  l.callbackStart(); l.submits++; l.callbackEnd();
+  l.callbackStart(); l.callbackEnd(); // a held screen draws nothing
+  expect(l.callbacks).toBe(2);
+  expect(l.submits).toBe(1);
+  expect(l.maxSubmits).toBe(1);
+  l.callbackStart(); l.submits += 2; l.callbackEnd();
+  expect(l.maxSubmits).toBe(2);
+});
