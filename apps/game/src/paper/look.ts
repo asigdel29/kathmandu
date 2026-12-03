@@ -94,7 +94,9 @@ export class PaperLook {
   private shadowExtent = SHADOW_EXTENT_M;
 
   constructor(readonly scene: THREE.Scene, readonly camera: THREE.PerspectiveCamera, readonly opts: { diagKey?: boolean; size?: [number, number]; exposureScale?: number; lowLatency?: boolean } = {}) {
-    const r = new THREE.WebGLRenderer({ canvas: withLowLatency(document.createElement('canvas'), opts.lowLatency === true), antialias: false, powerPreference: 'high-performance' });
+    const canvas = document.createElement('canvas');
+    canvas.style.display = 'block'; // what the renderer sets on a canvas of its own
+    const r = new THREE.WebGLRenderer({ canvas: withLowLatency(canvas, opts.lowLatency === true), antialias: false, powerPreference: 'high-performance' });
     this.lowLatency = honoured(r.getContext());
     this.basePixelRatio = Math.min(devicePixelRatio, 1.5);
     r.setPixelRatio(this.basePixelRatio);
