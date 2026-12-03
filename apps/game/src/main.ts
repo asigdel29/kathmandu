@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BASE_ELEVATION_M, inGrid, lonLatToLocal, TILE_SIZE_M, tileId, tileIndexAt, tileOrigin, type TileId } from '@ktm/geo';
 import type { VehicleType } from '@ktm/schema';
-import heroesJson from '../../../world/heroes/heroes.json';
+import heroPlaces from 'virtual:hero-places';
 import { LazyAudio } from './audio/lazy.ts';
 import type { AudioState } from './audio/Audio.ts';
 import { CameraDirector } from './camera/Director.ts';
@@ -28,7 +28,7 @@ import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
 import { CameraUi } from './ui/CameraUi.ts';
-import { buildPlaceIndex, type PlaceHero } from './ui/places.ts';
+import { buildPlaceIndex } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import type { Vehicle } from './vehicles/Vehicle.ts';
 import { msToKmh } from './vehicles/driveMath.ts';
@@ -149,6 +149,8 @@ const loadExplore = (): Promise<ExploreKit> => (exploreChunk ??= import('./late/
 const loadMaps = (): Promise<MapKit> => (mapChunk ??= import('./late/mapKit.ts'));
 const loadAir = (): Promise<AirKit> => (airChunk ??= import('./late/airKit.ts'));
 const loadSky = (): Promise<SkyKit> => (skyChunk ??= import('./sky/SkySystem.ts'));
+/** The whole landmark catalogue (names, notes, facts): with the explore and map chunks, not the first frame, which reads only the places in it (`virtual:hero-places`). */
+const loadHeroesJson = async () => (await import('../../../world/heroes/heroes.json')).default;
 const loadStreet = (): Promise<StreetKit> => (streetChunk ??= import('./late/streetKit.ts'));
 const loadHeroKit = (): Promise<HeroKit> => (heroChunk ??= import('./late/heroKit.ts'));
 /** The gap between one late part and the next: an idle moment, so no two of them parse in one frame. */
@@ -306,7 +308,7 @@ async function main(): Promise<void> {
   // (The landmarks' code comes with the explore chunk, which a link that names a place loads first.)
   let exploreKit: ExploreKit | undefined;
   if (exploreNow) exploreKit = await loadExplore();
-  let stops: Stop[] = exploreKit ? exploreKit.parseLandmarks(heroesJson) : [];
+  let stops: Stop[] = exploreKit ? exploreKit.parseLandmarks(await loadHeroesJson()) : [];
   const placeAt = exploreKit ? exploreKit.resolvePlace(config.place, stops) : undefined;
   let exploreStart: View | undefined;
   if (!walkStart) {
@@ -362,7 +364,7 @@ async function main(): Promise<void> {
   if (uiQuery.has('debug')) document.body.classList.add('debug');
   const slowmo = Number(uiQuery.get('slowmo'));
   if (slowmo > 1) document.documentElement.style.setProperty('--slow', String(Math.min(slowmo, 20)));
-  const placeIndex = buildPlaceIndex(heroesJson as PlaceHero[], zonesJson.circles);
+  const placeIndex = buildPlaceIndex(heroPlaces, zonesJson.circles);
   let controlsSeen = resume.controlsSeen === true;
   let menus!: PaperMenus;
   let sky!: SkyCard;
@@ -437,7 +439,7 @@ async function main(): Promise<void> {
   const installExplore = async (): Promise<void> => {
     const kit = exploreKit ?? await loadExplore();
     exploreKit = kit;
-    if (stops.length === 0) stops = kit.parseLandmarks(heroesJson);
+    if (stops.length === 0) stops = kit.parseLandmarks(await loadHeroesJson());
     const visits = new kit.VisitTracker(stops, resume.visited ?? []);
     const tourNow = new kit.Tour(kit.tourOrder(kit.tourStops(stops)));
     let search = new kit.PlaceSearch(kit.landmarkEntries(stops));
@@ -546,7 +548,7 @@ async function main(): Promise<void> {
   const installMaps = async (): Promise<void> => {
     const kit = await loadMaps();
     minimap = new kit.Minimap(document.body);
-    mapScreen = new kit.MapScreen(document.body, manifest, heroesJson, (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); }, (p) => { drive?.driveHere(p); });
+    mapScreen = new kit.MapScreen(document.body, manifest, await loadHeroesJson(), (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); }, (p) => { drive?.driveHere(p); });
     input.carry.delete('KeyM');
     expose({ minimap, mapScreen });
   };

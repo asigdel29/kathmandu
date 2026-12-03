@@ -1,6 +1,7 @@
 import { createReadStream, statSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { defineConfig, type Connect, type Plugin } from 'vite';
+import { heroPlaces } from './build/heroPlaces.ts';
 
 // Local builds write dist/tiles/<id>/<file> and dist/heroes/<slug>/<file>; published assets live at
 // tiles/<id>/<inputsHash>/<file> and heroes/<slug>/<sha256>/<file>.
@@ -64,7 +65,7 @@ function flightsApi(): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: [localTileHashes(), worldDir(), flightsApi()],
+  plugins: [localTileHashes(), worldDir(), flightsApi(), heroPlaces()],
   // No SPA fallback: a missing optional asset (water.glb, a hero model) must be a 404, not index.html.
   appType: 'mpa',
   server: { port: 5173, strictPort: true, fs: { allow: ['../..'] } },
