@@ -4,7 +4,7 @@ import { armFold, armRise, type BuildingPaper } from '../paper/index.ts';
 import { tileGesture } from '../paper/buildings/gesture.ts';
 import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import type { WalkWorld } from '../physics/walker.ts';
-import type { PropsRenderer } from './PropsRenderer.ts';
+import type { TileProps } from './PropsGate.ts';
 import { desiredTiles } from './rings.ts';
 import type { Lod, LoadedTile, TileLoader } from './TileLoader.ts';
 
@@ -60,7 +60,7 @@ export class TileStreamer {
   /** Called as a tile of buildings starts to rise or fold (the sound engine's flaps); a gesture is one tile, not one building. */
   onGesture?: (g: { key: string; up: boolean; x: number; z: number; size: number; delay: number }) => void;
 
-  constructor(private scene: THREE.Scene, private physics: Pick<PhysicsHost, 'addTile' | 'removeTile'>, private walk: WalkWorld, private props: PropsRenderer, private loader: TileLoader, private buildings?: BuildingPaper) {}
+  constructor(private scene: THREE.Scene, private physics: Pick<PhysicsHost, 'addTile' | 'removeTile'>, private walk: WalkWorld, private props: TileProps, private loader: TileLoader, private buildings?: BuildingPaper) {}
 
   /**
    * Reconcile loaded tiles with desiredTiles(tileIndexAt(pos), level). awaitCenter=true resolves when the lod-0 ring is

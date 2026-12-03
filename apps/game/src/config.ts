@@ -1,5 +1,5 @@
 import type { TileId } from '@ktm/geo';
-import { VehicleType } from '@ktm/schema';
+import { isVehicleType, VEHICLE_TYPES, type VehicleKind as VehicleType } from '@ktm/schema/vehicle-types';
 import type { ActivityId } from './activities/types.ts';
 import { parsePlaceRef, type PlaceRef } from './explore/link.ts';
 import { parseMood, type MoodName } from './paper/moods.ts';
@@ -70,8 +70,8 @@ export interface Config {
 /** The vehicle types a `garage` value names: `1` is all of them; a comma list keeps the valid names. */
 export function garageTypes(value: string | null): VehicleType[] {
   if (!value) return [];
-  if (value === '1') return [...VehicleType.options];
-  return value.split(',').flatMap((v) => { const p = VehicleType.safeParse(v); return p.success ? [p.data] : []; });
+  if (value === '1') return [...VEHICLE_TYPES];
+  return value.split(',').flatMap((v) => (isVehicleType(v) ? [v] : []));
 }
 
 function parseExposureScale(v: string | null): number | undefined {
@@ -83,7 +83,7 @@ export function readConfig(search: string, worldBase: string): Config {
   const q = new URLSearchParams(search);
   const [hh = '16', mm = '30'] = (q.get('t') ?? '16:30').split(':');
   const view = q.get('view');
-  const vehicle = VehicleType.safeParse(q.get('vehicle'));
+  const vehicle = q.get('vehicle');
   const hero = q.get('hero');
   return {
     worldBase,
@@ -92,7 +92,7 @@ export function readConfig(search: string, worldBase: string): Config {
     view: view === 'iso' ? view : 'follow',
     timeOfDay: Number(hh) + Number(mm) / 60,
     freeze: q.get('freeze') === '1',
-    vehicle: vehicle.success ? vehicle.data : undefined,
+    vehicle: isVehicleType(vehicle) ? vehicle : undefined,
     activity: (['free', 'bus', 'taxi', 'momo', 'ride'] as const).find((a) => a === q.get('activity')),
     autodrive: q.get('autodrive') === '1',
     hero: hero && /^[a-z0-9-]+$/.test(hero) ? hero : undefined,

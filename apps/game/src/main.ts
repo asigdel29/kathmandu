@@ -39,12 +39,14 @@ import { preparePuppet } from './paper/puppet.ts';
 import { prints } from './paper/prints/service.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
 import { countCards, PAGE_LIGHT, PAGE_TIME, PaperLook, puppetClips, updateGlow, type PaperHook, type WalkResult } from './paper/index.ts';
-import { HeroLoader, heroSpawn } from './world/HeroLoader.ts';
+import { heroSpawn } from './world/heroPlace.ts';
+import { HeroGate } from './world/HeroGate.ts';
 import { FarField } from './world/FarField.ts';
 import { ringLevel, RING_STEPS_M } from './world/rings.ts';
 import { loadManifest } from './world/manifest.ts';
-import { PropsRenderer } from './world/PropsRenderer.ts';
-import { StreetLife } from './paper/life.ts';
+import type { PropsRenderer } from './world/PropsRenderer.ts';
+import { PropsGate } from './world/PropsGate.ts';
+import type { StreetLife } from './paper/life.ts';
 import { StreetLights } from './world/StreetLights.ts';
 import { TileLoader, createSurfaceMaterials } from './world/TileLoader.ts';
 import { TileStreamer } from './world/TileStreamer.ts';
@@ -60,11 +62,11 @@ import type { Pigeons } from './fly/Pigeons.ts';
 import { modeOf, type Mode } from './modes/modes.ts';
 import type { Action } from './modes/pickers.ts';
 import { SkyCard } from './ui/SkyCard.ts';
-import { WeatherPaper } from './paper/weatherPaper.ts';
-import { TiharStrings } from './paper/tiharStrings.ts';
-import { Signage } from './paper/signage/Signage.ts';
+import type { WeatherPaper } from './paper/weatherPaper.ts';
+import type { TiharStrings } from './paper/tiharStrings.ts';
+import type { Signage } from './paper/signage/Signage.ts';
 import type { SkySystem } from './sky/SkySystem.ts';
-import { RoadNames } from './ui/RoadNames.ts';
+import type { RoadNames } from './ui/RoadNames.ts';
 import { WeatherPoller } from './weather/poller.ts';
 import { WeatherSystem } from './weather/system.ts';
 import { isTihar } from './weather/tihar.ts';
@@ -131,18 +133,21 @@ type ExploreKit = typeof import('./late/exploreKit.ts');
 type MapKit = typeof import('./late/mapKit.ts');
 type AirKit = typeof import('./late/airKit.ts');
 type SkyKit = typeof import('./sky/SkySystem.ts');
+type StreetKit = typeof import('./late/streetKit.ts');
 let driveChunk: Promise<DriveKit> | undefined;
 let ridesChunk: Promise<RidesKit> | undefined;
 let exploreChunk: Promise<ExploreKit> | undefined;
 let mapChunk: Promise<MapKit> | undefined;
 let airChunk: Promise<AirKit> | undefined;
 let skyChunk: Promise<SkyKit> | undefined;
+let streetChunk: Promise<StreetKit> | undefined;
 const loadDrive = (): Promise<DriveKit> => (driveChunk ??= import('./late/driveKit.ts'));
 const loadRides = (): Promise<RidesKit> => (ridesChunk ??= import('./late/ridesKit.ts'));
 const loadExplore = (): Promise<ExploreKit> => (exploreChunk ??= import('./late/exploreKit.ts'));
 const loadMaps = (): Promise<MapKit> => (mapChunk ??= import('./late/mapKit.ts'));
 const loadAir = (): Promise<AirKit> => (airChunk ??= import('./late/airKit.ts'));
 const loadSky = (): Promise<SkyKit> => (skyChunk ??= import('./sky/SkySystem.ts'));
+const loadStreet = (): Promise<StreetKit> => (streetChunk ??= import('./late/streetKit.ts'));
 /** The gap between one late part and the next: an idle moment, so no two of them parse in one frame. */
 const idleGap = (): Promise<void> => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 120 }); else setTimeout(r, 40); });
 
@@ -230,26 +235,44 @@ async function main(): Promise<void> {
   look.setWeather(weather.look(startNow));
   updateGlow();
   const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials, look.buildings));
-  const props = new PropsRenderer(scene, look.materials, camera);
-  // Weather and festival paper: tissue rain, mist sails and the Tihar light strings on the old cores.
-  const weatherPaper = new WeatherPaper(scene, look.materials, look.paper, camera);
-  const strings = new TiharStrings(scene, look.paper);
-  // The printed words: shop boards, bus stops and place tags as paper, road names on the HUD. They follow the tiles in and out.
-  const signage = new Signage(scene, look.paper, camera);
-  const roadNames = new RoadNames(document.body);
-  roadNames.visible = config.signs;
-  props.hooks = {
-    add: (t) => {
-      strings.addTile(t);
-      if (!config.signs) return;
-      signage.addTile({ id: t.id, height: t.height, shops: t.shops, stops: t.stops, labels: t.labels, stepOffset: (x, z) => t.page.stepOffset(x, z) });
-      roadNames.addTile(t);
-    },
-    remove: (id) => { strings.removeTile(id); signage.removeTile(id); roadNames.removeTile(id); },
+  // The street's dressing (props, the street's life, boards and road names, the Tihar strings, the weather's paper) is one chunk:
+  // a player's first frame draws without it, the chunk comes a moment after, and the tiles that arrive meanwhile wait in the gate.
+  const propsGate = new PropsGate();
+  let streetKit: StreetKit | undefined;
+  let street: { props: PropsRenderer; strings: TiharStrings; signage: Signage; roadNames: RoadNames; weatherPaper: WeatherPaper } | undefined;
+  let life: StreetLife | undefined;
+  /** Where the street's code is up: the renderer takes the waiting tiles, and the things that hang from them follow the tiles in and out. */
+  const buildStreet = (kit: StreetKit, focus?: THREE.Vector3): void => {
+    streetKit = kit;
+    const props = new kit.PropsRenderer(scene, look.materials, camera);
+    // Weather and festival paper: tissue rain, mist sails and the Tihar light strings on the old cores.
+    const weatherPaper = new kit.WeatherPaper(scene, look.materials, look.paper, camera);
+    const strings = new kit.TiharStrings(scene, look.paper);
+    // The printed words: shop boards, bus stops and place tags as paper, road names on the HUD. They follow the tiles in and out.
+    const signage = new kit.Signage(scene, look.paper, camera);
+    const roadNames = new kit.RoadNames(document.body);
+    roadNames.visible = config.signs;
+    props.hooks = {
+      add: (t) => {
+        strings.addTile(t);
+        if (!config.signs) return;
+        signage.addTile({ id: t.id, height: t.height, shops: t.shops, stops: t.stops, labels: t.labels, stepOffset: (x, z) => t.page.stepOffset(x, z) });
+        roadNames.addTile(t);
+      },
+      remove: (id) => { strings.removeTile(id); signage.removeTile(id); roadNames.removeTile(id); },
+    };
+    street = { props, strings, signage, roadNames, weatherPaper };
+    propsGate.attach(props, focus);
+    expose({ weatherPaper, strings });
   };
-  const streetLights = new StreetLights(scene, () => props.lamps());
-  const streamer = new TileStreamer(scene, physics, walk, props, loader, look.buildings);
-  const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk });
+  if (!lean) buildStreet(await loadStreet());
+  const streetLights = new StreetLights(scene, () => propsGate.lamps());
+  const streamer = new TileStreamer(scene, physics, walk, propsGate, loader, look.buildings);
+  // The paper heroes (the temples) are built by their own chunk, asked for when a hero tile is in or once the first frame is out.
+  const heroes = new HeroGate(async () => {
+    const { HeroLoader } = await import('./world/HeroLoader.ts');
+    return new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk });
+  }, manifest);
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
   // Live aircraft over the valley, the Tribhuvan airfield they use, and the layers switch that turns them on and off.
@@ -524,12 +547,12 @@ async function main(): Promise<void> {
   // The rest of the ring is held back until the first frame is out: until then the one tile has the network and the thread to itself.
   let releaseTiles = (): void => {};
   if (exploreStart && lean) streamer.hold(new Promise<void>((r) => { releaseTiles = r; }));
-  if (lean) props.budgetMs = 8;
+  if (lean) propsGate.budgetMs = 8;
   // A link that starts in a vehicle, in an activity or in a ride has the vehicles' code before the first frame; a test or a capture run always does.
   if (driveNow) driveKit = await loadDrive();
   await streamer.update(start, exploreStart && lean ? 'preview' : true, ringLv);
   performance.mark('ktm:first-tile');
-  props.restart(start, props.budgetMs); // the first tiles pop up around the start, nearest first; a player's first frame bakes only the nearest few props (the street fills in over the next frames)
+  street?.props.restart(start, propsGate.budgetMs); // the first tiles pop up around the start, nearest first; a player's first frame bakes only the nearest few props (the street fills in over the next frames)
   // A player's first frame does not wait for every print: the tile's own are painted with it, the rest one per idle moment once the world is up.
   if (!lean) await look.buildings.prewarm(); // every print painted under the loading screen: no baking hitch later while the camera moves
   performance.mark('ktm:prewarm');
@@ -604,7 +627,14 @@ async function main(): Promise<void> {
   // Pedestrians walk the same graph (road edges and foot-class edges), denser in `*-core` zones, and start at ped_spawn props.
   const terrainY = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; };
   // The street's living things (pigeons, a dog, a cow, kites, moths, incense), all paper.
-  const life = new StreetLife(scene, camera, look.materials, props, graph, terrainY, look.lights.key);
+  const makeLife = (): void => {
+    if (!streetKit || !street || life) return;
+    life = new streetKit.StreetLife(scene, camera, look.materials, street.props, graph, terrainY, look.lights.key);
+    expose({ life });
+  };
+  makeLife();
+  // A player's street comes just after the first frame (the first of the late parts: it is what the eye misses most).
+  if (lean) defer(0, async () => { buildStreet(await loadStreet(), director.drives ? exploreTarget() : focusPoint()); makeLife(); });
   let peds: Pedestrians | undefined;
   let pedSpawnVersion = -1;
   const syncPedSpawns = () => {
@@ -962,7 +992,8 @@ async function main(): Promise<void> {
   /** After the first frame: every late part's code is asked for at once (the network works in parallel), then each is set up in its
    * own idle moment, so no two of them parse in one frame. A part that fails is logged and the rest go on. */
   const runLater = async (): Promise<void> => {
-    for (const load of [loadExplore, loadMaps, loadDrive, loadRides, loadSky, loadAir]) void load().catch(() => undefined);
+    for (const load of [loadStreet, loadExplore, loadMaps, loadDrive, loadRides, loadSky, loadAir]) void load().catch(() => undefined);
+    heroes.prefetch();
     for (const part of [...later].sort((a, b) => a.prio - b.prio)) {
       await idleGap();
       try { await part.run(); } catch (e) { console.warn('late part failed:', e); }
@@ -996,7 +1027,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { prints, life, follow, director, farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper, strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
+  window.__ktm = { prints, life, follow, director, farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper: street?.weatherPaper, strings: street?.strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
@@ -1133,7 +1164,7 @@ async function main(): Promise<void> {
       const focusPos = travel ?? (exploring ? camFocus : at ? at.group.position : ridePos() ?? player.position);
       if (traffic && nearView) {
         // Kinematic targets set here are reached by the colliders during the next frame's physics steps.
-        traffic.update(steps * STEP, focusPos, [focusPos, ...life.obstacles()]);
+        traffic.update(steps * STEP, focusPos, [focusPos, ...(life?.obstacles() ?? [])]);
       }
       if (peds && nearView) {
         syncPedSpawns();
@@ -1217,18 +1248,20 @@ async function main(): Promise<void> {
     look.setTime(clock.time, config.mood, sunNow());
     WIND.scale.value = wl.windScale;
     WIND.time.value = simTime;
-    strings.setEnabled(config.tihar ?? isTihar(clock.date));
-    strings.update(simTime);
-    weatherPaper.setLook(wl);
-    weatherPaper.update(simTime, focus, (x, z) => { const y = groundY(x, z); return Number.isFinite(y) ? y : undefined; });
+    street?.strings.setEnabled(config.tihar ?? isTihar(clock.date));
+    street?.strings.update(simTime);
+    street?.weatherPaper.setLook(wl);
+    street?.weatherPaper.update(simTime, focus, (x, z) => { const y = groundY(x, z); return Number.isFinite(y) ? y : undefined; });
     updateGlow(); // lit panes (headlights, tail lamps, windows) follow the mood's glow
     applyLight();
     look.setLens(director.sharp, director.dist);
-    props.shade.tint = look.post.o.shadowTint; props.shade.light.copy(PAGE_LIGHT.value); // the pools under poles and lamps: the world's shadow colour, away from the key
-    props.update(frameDt, focus);
-    signage.update(frameDt, held ? held.at : focus);
-    life.update(frameDt, held ? held.at : focus, Math.min(1, look.lamp), focus);
-    if (!propsWarm) propsWarm = props.prewarm(3);
+    if (street) {
+      street.props.shade.tint = look.post.o.shadowTint; street.props.shade.light.copy(PAGE_LIGHT.value); // the pools under poles and lamps: the world's shadow colour, away from the key
+      street.props.update(frameDt, focus);
+      street.signage.update(frameDt, held ? held.at : focus);
+    }
+    life?.update(frameDt, held ? held.at : focus, Math.min(1, look.lamp), focus);
+    if (street && !propsWarm) propsWarm = street.props.prewarm(3);
     streetLights.update(frameDt, focus, look.lamp);
     syncAcc += frameDt;
     if (syncAcc >= 0.75) { syncAcc = 0; syncWater(); syncPerches(); }
@@ -1277,7 +1310,7 @@ async function main(): Promise<void> {
     const source = weather.source(wallNow), atState = weather.state(wallNow);
     hud.setSky({ sun: sunNow(), tempC: source === 'offline' ? undefined : atState.tempC, live: clock.mode === 'live' });
     sky.sync({
-      clockMode: clock.mode, weatherMode: weather.mode, clearAir: weather.clearAir, tihar: strings.isOn,
+      clockMode: clock.mode, weatherMode: weather.mode, clearAir: weather.clearAir, tihar: street ? street.strings.isOn : (config.tihar ?? isTihar(clock.date)),
       status: source === 'offline' ? 'Offline: showing a default dusty sky.'
         : `${source === 'live' ? 'Live' : weather.label(wallNow)} · ${Math.round(atState.tempC)}°C · PM2.5 ${Math.round(atState.pm25)} · AQI ${Math.round(atState.aqi)}`,
     });
@@ -1347,7 +1380,7 @@ async function main(): Promise<void> {
       dist: director.drives ? director.dist : 0, camera, viewportW: innerWidth, viewportH: innerHeight, time: simTime,
     }, look.skyState(camera), weather.look(Date.now()));
     look.render(simTime, lensFocus);
-    roadNames.update(camera, lensFocus, innerWidth, innerHeight);
+    street?.roadNames.update(camera, lensFocus, innerWidth, innerHeight);
   };
 
   // ---- Explore <-> Walk -----------------------------------------------------------------------------------------
@@ -1414,15 +1447,15 @@ async function main(): Promise<void> {
     follow.yaw = startYaw; follow.dist = DIORAMA_DIST_M; follow.pitch = PITCH_DEFAULT_DEG; follow.snap();
     clock.setTime(startTime);
     input.steer = null;
-    props.restart(player.position);
-    signage.settle(player.position); // the capture frames wait for the print, not for the build budget
-    signage.restart(player.position);
-    life.restart(player.position);
+    street?.props.restart(player.position);
+    street?.signage.settle(player.position); // the capture frames wait for the print, not for the build budget
+    street?.signage.restart(player.position);
+    life?.restart(player.position);
     look.materials.sweep(scene);
     // every building lies flat again and the rise starts over from the clock's zero, nearest the start first
     look.buildings.rise.reset();
-    weatherPaper.rearm();
-    strings.rearm();
+    street?.weatherPaper.rearm();
+    street?.strings.rearm();
     air?.restart();
     audio.record = true; // the hook drives the fixed clock: the sound engine logs what it decides, for the offline mix
     audio.restart({ x: startPos.x, z: startPos.z, yaw: startHeading });
@@ -1486,7 +1519,7 @@ async function main(): Promise<void> {
       const h = y ?? (groundY(x, z) + 1.5);
       held = { at: new THREE.Vector3(x, h, z), dist };
       follow.snap();
-      if (config.signs) signage.settle(held.at, dist > 90); // a high frame waits for the tags' print
+      if (config.signs) street?.signage.settle(held.at, dist > 90); // a high frame waits for the tags' print
       tick(1 / 60, 0);
     },
     get heroPos() { return player.position; },
@@ -1512,7 +1545,7 @@ async function main(): Promise<void> {
     /** The perches within `r` m of a point, nearest first (a review frame picks one). */
     perchesNear: (x: number, z: number, r = 60) => perches?.near(x, z, r) ?? [],
     /** The printed words: boards, stops, tags (counts, atlas bytes, draw calls, CPU ms per frame) and the road names on the HUD now. */
-    signage: () => ({ ...signage.stats(), roadNames: roadNames.shown(), roadNameMs: Math.round(roadNames.msAvg * 1000) / 1000, roads: roadNames.roadCount }),
+    signage: () => { const { signage, roadNames } = street!; return { ...signage.stats(), roadNames: roadNames.shown(), roadNameMs: Math.round(roadNames.msAvg * 1000) / 1000, roads: roadNames.roadCount }; },
   };
   window.__papercraft = hook;
   // The real frame times of the live loop (ms between animation frames), for the frame-time table of a review.
