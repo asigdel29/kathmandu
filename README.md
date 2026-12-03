@@ -38,7 +38,7 @@ steps take.
 | switch to Walk, Explore, Drive | 100 ms each, no long task inside |
 | main-thread time per frame, Explore, Walk and streaming | 2 ms at p95 (p50, p99 and max are printed) |
 | input to state, keys, drag and wheel | 2 ms at p95, from the browser's stamp on the event to the end of the handler; `the handler alone` is held to 0.5 ms |
-| draw calls per frame, core view | 150 |
+| draw calls per frame, core view (a real GPU only) | 150 |
 
 The main-thread time is the length of the animation callback (the update and the submission of the draws). Input is stamped in
 the page, so the figures hold for a real device as well as the harness. A wheel notch sent by the harness waits about 40 ms

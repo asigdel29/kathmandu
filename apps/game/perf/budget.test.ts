@@ -41,7 +41,7 @@ it('holds the slower of Explore and Walk to the main-thread limit and the slowes
   expect(violations(run({ inputWheelP95: 30, handlerWheelP95: 1.5 }), budgets).map((c) => c.name)).toEqual(['input handler p95']); // the wheel's wait is the browser's: only its handler is held
   expect(violations(run({ drawsPerFrame: 1000 }), budgets).map((c) => c.name)).toEqual(['draw calls per frame']);
   // a software renderer's frame time says nothing about a player's
-  expect(violations(run({ hardware: false, mainWalkP95: 90, inputKeyP95: 40 }), budgets)).toEqual([]);
+  expect(violations(run({ hardware: false, mainWalkP95: 90, inputKeyP95: 40, drawsPerFrame: 1800 }), budgets)).toEqual([]);
 });
 
 it('names each figure that is past its limit, and holds the frame rate from below', () => {

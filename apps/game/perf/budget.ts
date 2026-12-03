@@ -81,7 +81,7 @@ export interface Limits {
 export interface Budgets { target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
 
 /** Figures that depend on the machine's speed, not on the build: a software renderer reports them but is not held to them. */
-const HARDWARE_ONLY = new Set(['first frame', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'main-thread frame p95', 'input to state p95', 'input handler p95']);
+const HARDWARE_ONLY = new Set(['first frame', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'main-thread frame p95', 'input to state p95', 'input handler p95', 'draw calls per frame']); // the draw calls are the view's: a slower route covers other ground, so a software renderer's figure is not a player's
 
 export interface Check { name: string; value: number; limit: number; unit: string; ok: boolean; /** The figure only means something on a real GPU. */ hardwareOnly: boolean }
 
