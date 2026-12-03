@@ -50,6 +50,20 @@ if (flag('median')) {
   console.log(table({ ...m, label: name }));
   process.exit(0);
 }
+if (flag('vmedian')) {
+  // bun run perf -- --vmedian dist/perf/a-desktop.json dist/perf/b-desktop.json ... --label name: the median of single runs kept as files (before and after runs taken in turn)
+  const files = args.slice(args.indexOf('--vmedian') + 1).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--label');
+  const runs = files.map((f) => JSON.parse(readFileSync(f, 'utf8')) as ValleyResult);
+  if (runs.length === 0) throw new Error('usage: bun run perf -- --vmedian <run.json> ... --label <name>');
+  const m = medianValley(runs);
+  const name = opt('label') ?? 'median';
+  const out = join(resolve(HERE, '../../..'), 'dist/perf');
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, `${name}-${m.profile}.json`), `${JSON.stringify({ ...m, label: name }, null, 2)}\n`);
+  writeFileSync(join(out, `${name}-${m.profile}.md`), `${valleyTable({ ...m, label: name })}\n\n${m.gpu}, ${m.viewport} at DPR ${m.dpr}, ${m.profile} profile, median of ${runs.length} runs\n`);
+  console.log(valleyTable({ ...m, label: name }));
+  process.exit(0);
+}
 if (flag('vcompare')) {
   const i = args.indexOf('--vcompare');
   const [a, b] = [args[i + 1], args[i + 2]];
@@ -620,6 +634,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       const domPer = (a: string, b: string) => { const f = d.frames.filter((x) => x.t > m[a]! && x.t <= m[b]!).length; return ((d.domAt?.[b] ?? 0) - (d.domAt?.[a] ?? 0)) / Math.max(1, f); };
       const sub = await page.evaluate(() => { const l = (window as unknown as { __ktm: { latency: { callbacks: number; submits: number; maxSubmits: number } } }).__ktm.latency; return { callbacks: l.callbacks, submits: l.submits, max: l.maxSubmits }; });
       console.log(`${profile} DOM mutation records per frame: Explore ${domPer('explore0', 'explore1').toFixed(2)}, Walk ${domPer('walk0', 'walk1').toFixed(2)}; draw submissions per animation callback: ${(sub.submits / Math.max(1, sub.callbacks)).toFixed(2)} on average, ${sub.max} at most (${sub.callbacks} callbacks)`);
+      console.log(`${profile} low-latency canvas (desynchronized): ${await page.evaluate(() => { const k = (window as unknown as { __ktm?: { look?: { lowLatency?: boolean } } }).__ktm; return k?.look?.lowLatency === true ? 'honoured by the browser' : 'asked for, not honoured on this platform'; })}`);
       if (flag('dom') || flag('verbose')) console.log(`${profile} what was written most over the whole route (${d.dom ?? 0} records): ${Object.entries(d.domBy ?? {}).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([k, n]) => `${n}x ${k}`).join('; ')}`);
     }
     if (flag('verbose')) {
