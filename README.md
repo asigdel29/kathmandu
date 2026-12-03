@@ -53,6 +53,21 @@ bun run perf -- --world-url https://.../         # tiles and manifest from the p
 bun run perf -- --root ../other-checkout         # measure another checkout with this route
 ```
 
+### What is in the core chunk
+
+A player's first frame (Explore, home view) is drawn from the renderer, the camera, the tile streamer and loader (with the
+tile's LOD-1 variant), the paper look and the minimum HUD. Everything else is a chunk of its own, asked for once that frame is
+out. A link that needs a part (a vehicle, a ride, a named place) loads it first; a test or a capture run loads every part first,
+so its frames do not depend on timing. The parts: `late/driveKit` (vehicles, traffic, people, Drive), `late/ridesKit` (Sail,
+Fly), `late/exploreKit` (landmarks, tour, search, Photo), `late/mapKit` (minimap, map), `late/streetKit` (props, street life,
+boards, road names, Tihar strings, weather paper), `late/airKit`, `late/heroKit` (the hero's paper model), the sky and far
+range, the audio, the missions, the paper heroes (`world/HeroLoader`), the far valley page (`world/FarField`), and the schema
+library (`world/tileSchemas`, `world/manifestCheck`). Keys pressed before their part is up are kept (`Input.carry`), and
+`PropsGate`, `HeroGate` and `FarGate` stand in for the parts the streamer and the camera ask things of in the meantime.
+
+Two rules keep the first frame light: read the manifest with `readManifest` (no schema library), and do not import
+`@ktm/schema` as a value from code the first frame runs (the vehicle names are in `@ktm/schema/vehicle-types`).
+
 ### The earlier route (`--route legacy`)
 
 `bun run perf -- --route legacy` builds the game, serves the build and drives it in a real browser window with the GPU on, along one fixed

@@ -7,7 +7,8 @@
  */
 import * as THREE from 'three';
 import { BASE_ELEVATION_M, TILE_SIZE_M, heightAt, tileOrigin, type TileId } from '@ktm/geo';
-import { BOARD_COLOURS, type BusStop, type PlaceLabel, type ShopBoard } from '@ktm/schema';
+import type { BusStop, PlaceLabel, ShopBoard } from '@ktm/schema';
+import { BOARD_COLOURS } from '@ktm/schema/board-colours';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
 import { riseCurve, riseDelay } from '../props/sway.ts';
 import { TAG_WIDTH_M, discYaw, tagOpacity } from './behaviour.ts';
