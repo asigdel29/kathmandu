@@ -16,7 +16,8 @@
 // Options: --tile-encoding identity (serve the tile files plain, as the bucket did before they were uploaded gzipped), --root <repo> (measure another checkout, e.g. a worktree of main), --world <dir> (tiles and manifest, default
 // KTM_WORLD_DIR, else <repo>/dist, else the one-tile fixture), --world-url <base> (tiles and manifest from a published
 // bucket instead), --size 1280x720 (legacy route), --runs N (the median of N), --no-build, --headless, --verbose.
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
@@ -96,6 +97,9 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
   '.glb': 'model/gltf-binary', '.f32': 'application/octet-stream', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.png': 'image/png', '.map': 'application/json' };
 /** What a CDN compresses on the way out; images and audio go as they are. Tile objects (models, heights, json) are stored gzipped with Content-Encoding: gzip, `upload` does that; `--tile-encoding identity` serves them plain, as the bucket did before. */
 const COMPRESSED = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.wasm', '.map']);
+/** Answers the bucket throttled (retried) and ones it never gave. */
+const upstream = { throttled: 0, lost: 0 };
+const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 const TILES_GZIPPED = (opt('tile-encoding') ?? 'gzip') !== 'identity';
 const onWire = (path: string, ext: string): boolean => COMPRESSED.has(ext) || (TILES_GZIPPED && path.startsWith('/world/tiles/'));
 const stripHash = (p: string) => p.replace(/^(\/world\/(?:tiles|heroes)\/[^/]+)\/[0-9a-f]{64}\//, '$1/');
@@ -104,18 +108,33 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
   const gz = new Map<string, Uint8Array>();
   const server = Bun.serve({
     port: 0,
+    idleTimeout: 120, // a request waits while the bucket is asked again
     async fetch(req) {
       const path = decodeURIComponent(new URL(req.url).pathname);
       if (path.startsWith('/world/') && opt('world-url')) {
         // Tiles and the manifest from a published bucket: forwarded, then compressed the way a local file would be.
-        const up = await fetch(`${opt('world-url')!.replace(/\/+$/, '')}${path.slice('/world'.length)}`, { headers: { 'Accept-Encoding': 'gzip' } });
-        if (!up.ok) return new Response(null, { status: up.status });
+        // What the bucket gave once is kept on disk (an hour), so a run asks it for nothing it has already given: the public bucket
+        // answers 429 when several runs share it, and a run that lost tiles measured an emptier world. A throttled request is asked
+        // again after a pause; what is still lost is counted (the run is then run again).
+        const base = opt('world-url')!.replace(/\/+$/, '');
         const ext = extname(path);
-        const raw = new Uint8Array(await up.arrayBuffer());
+        const keep = join(resolve(HERE, '../../..'), 'dist/perf/world-cache', createHash('sha1').update(base).digest('hex').slice(0, 8), path.replace(/[^\w.-]+/g, '_'));
+        let raw: Uint8Array<ArrayBuffer>, gzipped: boolean;
+        if (existsSync(keep) && Date.now() - statSync(keep).mtimeMs < 3600_000) { raw = new Uint8Array(readFileSync(keep)); gzipped = existsSync(`${keep}.gz`); } else {
+          let up = await fetch(`${base}${path.slice('/world'.length)}`, { headers: { 'Accept-Encoding': 'gzip' } });
+          for (let k = 1; k <= 6 && (up.status === 429 || up.status >= 500); k++) { upstream.throttled++; await sleep(0.5 * k * k); up = await fetch(`${base}${path.slice('/world'.length)}`, { headers: { 'Accept-Encoding': 'gzip' } }); }
+          if (up.status === 429 || up.status >= 500) upstream.lost++;
+          if (!up.ok) return new Response(null, { status: up.status });
+          raw = new Uint8Array(await up.arrayBuffer());
+          gzipped = up.headers.get('content-encoding') === 'gzip';
+          mkdirSync(dirname(keep), { recursive: true });
+          writeFileSync(keep, raw);
+          if (gzipped) writeFileSync(`${keep}.gz`, ''); else if (existsSync(`${keep}.gz`)) unlinkSync(`${keep}.gz`);
+        }
         const headers: Record<string, string> = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' };
-        let out = raw;
+        let out: Uint8Array = raw;
         // What the bucket sends is what a browser would get: a tile object stored gzipped (Content-Encoding: gzip) goes on gzipped, a plain one stays plain.
-        if (COMPRESSED.has(ext) || up.headers.get('content-encoding') === 'gzip') { out = Bun.gzipSync(raw); headers['Content-Encoding'] = 'gzip'; }
+        if (COMPRESSED.has(ext) || gzipped) { out = Bun.gzipSync(raw); headers['Content-Encoding'] = 'gzip'; }
         headers['Content-Length'] = String(out.byteLength);
         return new Response(req.method === 'HEAD' ? null : (out as unknown as BodyInit), { headers });
       }
@@ -189,7 +208,10 @@ const RECORDER = `(() => {
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.loaf.push({ start: e.startTime, duration: e.duration, block: e.blockingDuration, scripts: (e.scripts || []).map((s) => ({ d: s.duration, f: s.sourceFunctionName, u: (s.sourceURL || '').split('/').pop(), c: s.sourceCharPosition, inv: s.invoker, t: s.invokerType })) }); }).observe({ type: 'long-animation-frame', buffered: true }); } catch (e) { P.errors.push(String(e)); }
   let ready;
   Object.defineProperty(window, '__ktmReady', { configurable: true, get: () => ready, set: (v) => { ready = v; if (v && P.ready === null) P.ready = performance.now(); } });
-  P.mark = (name) => { P.marks[name] = performance.now(); return P.marks[name]; };
+  // DOM writes: the page's mutation records, counted (the report gives them per frame, so an interface that writes only on change shows as about 0)
+  P.dom = 0; P.domAt = {}; P.domBy = {};
+  try { new MutationObserver((r) => { P.dom += r.length; for (const x of r) { const t = x.target, k = (t.id ? '#' + t.id : t.nodeName + (t.className && typeof t.className === 'string' ? '.' + t.className.split(' ')[0] : '')) + ' ' + x.type + (x.attributeName ? ':' + x.attributeName : ''); P.domBy[k] = (P.domBy[k] || 0) + 1; } }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); } catch (e) { P.errors.push(String(e)); }
+  P.mark = (name) => { P.marks[name] = performance.now(); P.domAt[name] = P.dom; return P.marks[name]; };
   P.geoMax = 0;
   setInterval(() => { const i = window.__ktm && window.__ktm.look && window.__ktm.look.renderer && window.__ktm.look.renderer.info; if (i) P.geoMax = Math.max(P.geoMax, i.memory.geometries); }, 500);
   addEventListener('error', (e) => P.errors.push(String(e.message)));
@@ -197,7 +219,7 @@ const RECORDER = `(() => {
 
 interface Loaf { start: number; duration: number; block: number; scripts: { d: number; f: string; u: string; c: number; inv: string; t: string }[] }
 type Secs = { names: string[]; ms: number[]; frames: number };
-interface Dump { secs?: Record<string, Secs>; frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
+interface Dump { dom?: number; domAt?: Record<string, number>; domBy?: Record<string, number>; secs?: Record<string, Secs>; frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
 const dump = (page: Page) => page.evaluate(() => (window as unknown as { __perf: Dump }).__perf);
 const mark = (page: Page, name: string) => page.evaluate((n) => {
   const w = window as unknown as { __perf: { mark(n: string): number; secs?: Record<string, { names: string[]; ms: number[]; frames: number }> }; __ktm?: { latency: { sectionTotals(): { names: string[]; ms: number[] }; frame: { count: number } } } };
@@ -205,7 +227,6 @@ const mark = (page: Page, name: string) => page.evaluate((n) => {
   if (typeof w.__ktm?.latency?.sectionTotals === 'function') (w.__perf.secs ??= {})[n] = { ...w.__ktm.latency.sectionTotals(), frames: w.__ktm.latency.frame.count };
   return w.__perf.mark(n);
 }, name);
-const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 
 async function launch(headless: boolean) {
   // CI has no GPU: its software renderer (--ci) is switched on explicitly, and `hardware: false` in the result keeps the time and frame figures out of the check.
@@ -560,6 +581,9 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
           const col = (xs: [string, number][]) => xs.map(([k, ms], i) => `${String(i + 1).padStart(2)}. ${ms.toFixed(3).padStart(7)} ms  ${k}`);
           console.log(`the 15 largest costs of a frame, ${name} (${n} frames, ${c.busyMsPerFrame.toFixed(2)} ms of main-thread work per frame in all)\n  by the function's own lines:\n${col(c.self).map((l) => `    ${l}`).join('\n')}\n  with everything it called:\n${col(c.total).map((l) => `    ${l}`).join('\n')}`);
         }
+        // each main-thread frame over 16.7 ms in Explore or Walk, one by one: when it was, how long, and the functions it was made of
+        const over = lat0.t.flatMap((t, i) => (inRoute(t) && lat0.v[i]! > 16.7 ? [{ from: t, to: t + lat0.v[i]!, label: `${t >= d.marks.walk0! ? 'Walk' : 'Explore'} ${((t - d.marks.explore0!) / 1000).toFixed(1)}s ${lat0.v[i]!.toFixed(1)}ms` }] : []));
+        console.log(`each main-thread frame over 16.7 ms in Explore and Walk (${over.length}), with what it was made of:\n${longTaskBreakdown(cpu as CpuProfile, offsetUs, over, 6).join('\n') || '  none'}`);
         console.log(`what the frames over 25 ms were made of, all together:\n${summedBreakdown(cpu as CpuProfile, offsetUs, slowWins)}`);
         console.log(`what each long task was made of (with everything the function called):\n${longTaskBreakdown(cpu as CpuProfile, offsetUs, longs).join('\n')}`);
       }
@@ -591,6 +615,13 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const callsMedian = (() => { const c = d.frames.filter((f) => f.t > frame + 500).map((f) => f.draws).sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)]! : 0; })();
     const longestInSwitch = Math.max(0, ...switches.map((s) => (s.ms < 0 ? 0 : longestIn(d.long, s.t0, s.t0 + s.ms + SWITCH_SETTLE_MS))));
     if (errors.length || d.errors.length) console.warn('page errors:', [...errors, ...d.errors]);
+    {
+      // the interface writes only on change: DOM mutation records per drawn frame; and one draw submission per animation callback (nothing queues a second frame)
+      const domPer = (a: string, b: string) => { const f = d.frames.filter((x) => x.t > m[a]! && x.t <= m[b]!).length; return ((d.domAt?.[b] ?? 0) - (d.domAt?.[a] ?? 0)) / Math.max(1, f); };
+      const sub = await page.evaluate(() => { const l = (window as unknown as { __ktm: { latency: { callbacks: number; submits: number; maxSubmits: number } } }).__ktm.latency; return { callbacks: l.callbacks, submits: l.submits, max: l.maxSubmits }; });
+      console.log(`${profile} DOM mutation records per frame: Explore ${domPer('explore0', 'explore1').toFixed(2)}, Walk ${domPer('walk0', 'walk1').toFixed(2)}; draw submissions per animation callback: ${(sub.submits / Math.max(1, sub.callbacks)).toFixed(2)} on average, ${sub.max} at most (${sub.callbacks} callbacks)`);
+      if (flag('dom') || flag('verbose')) console.log(`${profile} what was written most over the whole route (${d.dom ?? 0} records): ${Object.entries(d.domBy ?? {}).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([k, n]) => `${n}x ${k}`).join('; ')}`);
+    }
     if (flag('verbose')) {
       const early = resources.filter((r) => r.responseEnd <= frame).sort((x, y) => y.transferSize - x.transferSize);
       console.log(`before the first frame, by request (gzip KB): ${early.map((r) => `${(r.transferSize / 1024).toFixed(1)} ${new URL(r.name).pathname.replace(/[0-9a-f]{64}/, '<hash>')}`).join('; ')}`);
@@ -650,9 +681,12 @@ async function valleyRuns(url: string): Promise<ValleyResult[]> {
     const all: ValleyResult[] = [];
     for (let i = 0; i < runs; i++) {
       let r: ValleyResult | undefined;
-      for (let attempt = 0; attempt < 2 && !r; attempt++) {
-        try { r = await valleyRoute(url, profile); } catch (e) { console.warn(`${profile} run failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}${attempt === 0 ? '; trying again' : ''}`); }
+      for (let attempt = 0; attempt < 3 && !r; attempt++) {
+        const lost0 = upstream.lost;
+        try { r = await valleyRoute(url, profile); } catch (e) { console.warn(`${profile} run failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}${attempt < 2 ? '; trying again' : ''}`); }
+        if (r && upstream.lost > lost0 && attempt < 2) { console.warn(`${profile} run lost ${upstream.lost - lost0} object(s) to the bucket's throttling (it measured an emptier world); running it again`); r = undefined; await sleep(20); }
       }
+      if (upstream.throttled > 0) console.log(`${profile}: the bucket throttled ${upstream.throttled} request(s) so far (asked again), ${upstream.lost} never answered`);
       if (!r) throw new Error(`the ${profile} route did not complete`);
       all.push(r);
       console.log(`${profile} run ${i + 1}/${runs}: first frame ${r.firstFrameS.toFixed(2)} s, explore ${r.exploreFps.toFixed(1)} fps, walk ${r.walkFps.toFixed(1)} fps, worst ${r.worstFrameMs.toFixed(0)} ms, long tasks ${r.longTasks}, heap ${r.heapMb.toFixed(0)} MB, before first frame ${(r.bytesBeforeFirstFrame / 1024).toFixed(0)} KB`);
@@ -686,7 +720,7 @@ async function coreView(page: Page): Promise<string> {
 async function drawOwners(page: Page): Promise<string> {
   const out = await page.evaluate(async () => {
     type O = { isMesh?: boolean; name: string; type: string; children: O[]; parent: O | null; __hooked?: boolean; onBeforeRender: () => void; onBeforeShadow: () => void };
-    const w = window as unknown as { __ktm: { scene: O }; __perf: { frames: unknown[] }; __owners?: Record<string, { main: number; shadow: number }> };
+    const w = window as unknown as { __ktm: { scene: O; latency: { submits: number } }; __perf: { frames: unknown[] }; __owners?: Record<string, { main: number; shadow: number }> };
     const counts = (w.__owners ??= {});
     for (const k of Object.keys(counts)) delete counts[k];
     const keyOf = (o: O) => { const a: string[] = []; for (let p: O | null = o.parent; p && a.length < 5; p = p.parent) a.unshift((p.name || p.type || 'node').replace(/x\d+_y\d+/g, 'tile').replace(/-\d+$/, '')); return `${a.slice(-4).join('/')} > ${(o.name || o.type || 'mesh').replace(/-\d+$/, '')}`; };
@@ -700,12 +734,22 @@ async function drawOwners(page: Page): Promise<string> {
       for (const c of o.children) hook(c);
     };
     hook(w.__ktm.scene);
-    const n0 = w.__perf.frames.length;
+    // how many times the renderer is asked to draw (the scene, then the passes of the lens) per frame the game submitted
+    const rr = (w.__ktm as unknown as { look: { renderer: { render: (...a: unknown[]) => void } } }).look.renderer, orig = rr.render;
+    let renders = 0;
+    rr.render = function (this: unknown, ...a: unknown[]) { renders++; return orig.apply(this, a); };
+    const n0 = w.__ktm.latency.submits; // the frames the game submitted (not the display's)
     await new Promise((r) => setTimeout(r, 700));
-    const frames = Math.max(1, w.__perf.frames.length - n0);
+    rr.render = orig;
+    const frames = Math.max(1, w.__ktm.latency.submits - n0);
     const all = Object.entries(counts).map(([key, e]) => ({ key, main: e.main / frames, shadow: e.shadow / frames })).sort((x, y) => y.main + y.shadow - (x.main + x.shadow));
-    const rest = all.slice(16).reduce((a, r) => ({ main: a.main + r.main, shadow: a.shadow + r.shadow }), { main: 0, shadow: 0 });
-    return [...all.slice(0, 16), { key: `(${Math.max(0, all.length - 16)} more owners)`, ...rest }];
+    const rest = all.slice(40).reduce((a, r) => ({ main: a.main + r.main, shadow: a.shadow + r.shadow }), { main: 0, shadow: 0 });
+    // the same by what kind of thing owns the draws: the figure of a vehicle, the hero, the crowd, props, tiles, the rest
+    const kindOf = (k: string) => (/vehicle-/.test(k) ? 'vehicles' : /puppet-hero|hero /.test(k) ? 'the hero' : /pedestrian|puppet/.test(k) ? 'people' : /props:|prop/.test(k) ? 'props' : /tile|page|terrain|buildings|roads|water/.test(k) ? 'tiles' : /airfield|plane|bird|pigeon/.test(k) ? 'air' : 'the rest');
+    const kinds = new Map<string, { main: number; shadow: number }>();
+    for (const r of all) { const e = kinds.get(kindOf(r.key)) ?? { main: 0, shadow: 0 }; e.main += r.main; e.shadow += r.shadow; kinds.set(kindOf(r.key), e); }
+    const byKind = [...kinds].sort((x, y) => y[1].main + y[1].shadow - (x[1].main + x[1].shadow)).map(([k, e]) => ({ key: `BY KIND: ${k}`, ...e }));
+    return [{ key: `(renderer.render calls per submitted frame, over ${frames} frames; the counts below are per frame)`, main: renders / frames, shadow: 0 }, ...byKind, ...all.slice(0, 40), { key: `(${Math.max(0, all.length - 40)} more owners)`, ...rest }];
   });
   return out.map((r) => `    ${(r.main + r.shadow).toFixed(0).padStart(5)} draws per frame (${r.main.toFixed(0)} camera pass, ${r.shadow.toFixed(0)} shadow pass)  ${r.key}`).join('\n');
 }

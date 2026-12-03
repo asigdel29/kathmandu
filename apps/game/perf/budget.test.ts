@@ -42,6 +42,8 @@ it('holds the slower of Explore and Walk to the main-thread limit and the slowes
   expect(violations(run({ drawsPerFrame: 1000 }), budgets).map((c) => c.name)).toEqual(['draw calls per frame']);
   // a software renderer's frame time says nothing about a player's
   expect(violations(run({ hardware: false, mainWalkP95: 90, inputKeyP95: 40, drawsPerFrame: 1800 }), budgets)).toEqual([]);
+  // but a handler that does real work is a regression on any machine: the check holds it on the CI runner too
+  expect(violations(run({ hardware: false, handlerKeyP95: 2 }), budgets).map((c) => c.name)).toEqual(['input handler p95']);
 });
 
 it('names each figure that is past its limit, and holds the frame rate from below', () => {

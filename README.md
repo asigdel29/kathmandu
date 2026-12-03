@@ -48,17 +48,21 @@ their cost per frame.
 
 `budgets.json` holds two sets per profile. `target` is the owner's budget above. `limit` is what the build must hold today:
 `bun run perf -- --check` (the `ci / perf` job) exits 1 when a figure is past its `limit`, and prints which targets are
-still not met. A limit only moves toward its target, in the pull request that earns it. On a software renderer (the CI
-runner, `--ci`) the time, frame-rate, long-task and mode-switch figures are printed but not held, since they measure the
-runner; the bytes and the heap are.
+still not met; the job's log goes through `tee` with `pipefail` set, so the exit code reaches the job. A limit only moves toward
+its target, in the pull request that earns it. On a software renderer (the CI runner, `--ci`) the time, frame-rate, long-task,
+main-thread, input-wait, draw-call and mode-switch figures are printed but not held, since they measure the runner; the bytes,
+the heap, the draws per tile and the input handler's own time (a few lines of JS, 0.1 ms on the runner) are. The time and
+draw-call limits are held in a local run on a real GPU (`bun run perf -- --check`), and a pull request that touches the frame
+quotes that run.
 
 ```sh
 bun run perf                                     # both profiles, tables and the figures against the budgets
 bun run perf -- --check --ci --headless          # what CI runs (a software renderer, a small window)
 bun run perf -- --profile phone --label x --runs 3   # one profile, the median of three; keeps dist/perf/x-phone.{json,md}
 bun run perf -- --vcompare dist/perf/before-desktop.json dist/perf/after-desktop.json
-bun run perf -- --cpuprofile --profile desktop   # also prints where the main thread spends its time (top self time by function and file)
-bun run perf -- --world-url https://.../         # tiles and manifest from the published bucket instead of dist/
+bun run perf -- --cpuprofile --profile desktop   # also prints where the main thread spends its time (top self time by function and file), the 15 largest costs of a frame by route part, and what each main-thread frame over 16.7 ms was made of
+bun run perf -- --dom                            # which DOM nodes the route wrote to most (the interface writes only on change)
+bun run perf -- --world-url https://.../         # tiles and manifest from the published bucket instead of dist/ (kept on disk for an hour, so a run does not ask the bucket for what it has been given; a throttled request is asked again and a run that lost objects is run again)
 bun run perf -- --root ../other-checkout         # measure another checkout with this route
 ```
 
