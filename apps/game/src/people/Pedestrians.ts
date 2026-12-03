@@ -4,6 +4,7 @@ import palette from '../../../../world/style/palette.json';
 import { FOOT_CLASSES, type GraphEdge, type NavGraph } from '../traffic/NavGraph.ts';
 import { makePath, pointAt, resolveOverlaps, stepWalker, type Path, type Walker, type XZ } from './steer.ts';
 import { FIGURE_POOL_DEFAULT, FigurePool, type FigurePerson } from './PedFigures.ts';
+import type { PuppetBatch } from './PuppetBatch.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 
 /** Edge classes that are walked down the middle; every other class is a road, walked along both edges. */
@@ -399,6 +400,8 @@ export interface PedestriansOptions extends Partial<PedOptions> {
   figures?: number;
   /** The paper the people are printed on (the look's textures). Without it everyone stays a capsule. */
   paper?: PaperTextures;
+  /** Draws the paper figures by instancing (see PuppetBatch). */
+  batch?: PuppetBatch;
 }
 
 /** Capsule placeholder, 0.35 m wide and 1.7 m tall, for people without a figure. */
@@ -425,9 +428,9 @@ export class Pedestrians {
   private up = new THREE.Vector3(0, 1, 0);
 
   constructor(private scene: THREE.Scene, graph: NavGraph, opts: PedestriansOptions = {}) {
-    const { groundY, zoneOf, figures, paper, ...simOpts } = opts;
+    const { groundY, zoneOf, figures, paper, batch, ...simOpts } = opts;
     this.groundY = groundY;
-    this.figures = new FigurePool(scene, figures ?? FIGURE_POOL_DEFAULT, paper);
+    this.figures = new FigurePool(scene, figures ?? FIGURE_POOL_DEFAULT, paper, batch);
     this.sim = new PedSim(graph, simOpts, zoneOf);
     const max = Math.max(1, { ...PED_DEFAULTS, ...simOpts }.max);
     this.geo = new THREE.CapsuleGeometry(BODY_RADIUS_M, BODY_HEIGHT_M - 2 * BODY_RADIUS_M, 4, 8);

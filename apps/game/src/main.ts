@@ -9,6 +9,8 @@ import { CameraDirector } from './camera/Director.ts';
 import { snapToStreet } from './camera/streetSnap.ts';
 import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
 import { latency } from './perf/latency.ts';
+import { FIGURE_POOL_DEFAULT } from './people/PedFigures.ts';
+import { PuppetBatch } from './people/PuppetBatch.ts';
 import { freezeStatic } from './render/frozen.ts';
 import { GroupCull } from './render/groupCull.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
@@ -230,6 +232,7 @@ async function main(): Promise<void> {
     remove: (id) => { strings.removeTile(id); signage.removeTile(id); roadNames.removeTile(id); },
   };
   const streetLights = new StreetLights(scene, () => props.lamps());
+  const crowdBatch = new PuppetBatch(scene, FIGURE_POOL_DEFAULT);
   const streamer = new TileStreamer(scene, physics, walk, props, loader, look.buildings);
   // New shader programs are linked in parallel by the driver before what needs them is shown: a first draw would otherwise wait for the link on this thread.
   // The scene is drawn into the post pass's linear target, and a program is keyed on the target it is drawn into: compiled against the canvas
@@ -253,6 +256,7 @@ async function main(): Promise<void> {
   // draws it (a mode switch), and again whenever the frame's size gives it a new tap count.
   const linkBlur = (): Promise<void> => { const b = look.blurStandIn(); return compileInScene(b.object, b.target, false); }; // a full-screen pass is drawn alone, with no lights: its program is keyed on that
   look.blurChanged = () => { void linkBlur(); };
+  crowdBatch.precompile = precompile;
   streamer.precompile = precompile; props.precompile = precompile; signage.precompile = precompile;
   const heroes = new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r) });
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
@@ -554,7 +558,7 @@ async function main(): Promise<void> {
   // The street's living things (pigeons, a dog, a cow, kites, moths, incense), all paper.
   const life = new StreetLife(scene, camera, look.materials, props, graph, terrainY, look.lights.key);
   const peds = config.peds
-    ? new Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, paper: look.paper })
+    ? new Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, paper: look.paper, batch: crowdBatch })
     : undefined;
   let pedSpawnVersion = -1;
   const syncPedSpawns = () => {
