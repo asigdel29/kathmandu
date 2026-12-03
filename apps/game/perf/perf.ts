@@ -596,7 +596,7 @@ async function frames(url: string, dir: string): Promise<void> {
   try {
     const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
     const at = lonLatToLocal(85.3103, 27.7066); // Asan
-    await page.goto(`${url}${PAGE}#-6169,-463,300,45,20`);
+    await page.goto(`${url}${PAGE}&freeze=1#-6169,-463,300,45,20`); // the clock frozen at 12:00: the sun does not move while the world settles
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000 });
     await page.keyboard.press('Escape'); // the controls card
     await sleep(Number(opt('settle') ?? 25)); // the ring, the props and the paper rise have all had time to arrive
