@@ -81,7 +81,7 @@ it('holds a tile to its draw calls at every detail', () => {
 });
 
 it('reads when each late part arrived after the first frame, and counts one that never did as missing', () => {
-  const marks = [{ name: 'ktm:late:street', startTime: 5300 }, { name: 'ktm:late:explore', startTime: 5900 }, { name: 'ktm:ready', startTime: 5000 }, ...['maps', 'drive', 'rides', 'sky', 'air', 'missions'].map((n) => ({ name: `ktm:late:${n}`, startTime: 6100 }))];
+  const marks = [{ name: 'ktm:late:street', startTime: 5300 }, { name: 'ktm:late:explore', startTime: 5900 }, { name: 'ktm:ready', startTime: 5000 }, ...['maps', 'drive', 'rides', 'sky', 'air', 'missions', 'audio'].map((n) => ({ name: `ktm:late:${n}`, startTime: 6100 }))];
   const all = lateArrivals(marks, 5000);
   expect(all.at.street).toBeCloseTo(0.3, 6);
   expect(all.at.ready).toBeUndefined();
@@ -94,7 +94,7 @@ it('holds the late parts to their limit and shows each one in the table', () => 
   expect(violations(run({ lateWorstS: 3.5 }), budgets).map((c) => c.name)).toEqual(['late parts']);
   expect(violations(run({ lateWorstS: NEVER_S }), budgets).map((c) => c.name)).toEqual(['late parts']);
   expect(violations(run({ hardware: false, lateWorstS: 9 }), budgets)).toEqual([]); // time says nothing under a software renderer
-  expect(valleyTable(run())).toContain('street 0.30, explore 0.90');
+  expect(valleyTable(run())).toContain('street 0.30, missions 0.40, explore 0.90');
   const m = medianValley([run({ lateAt: { street: 1, sky: 2 } }), run({ lateAt: { street: 3, sky: 4 } }), run({ lateAt: { street: 2 } })]);
   expect(m.lateAt).toEqual({ street: 2 });
 });

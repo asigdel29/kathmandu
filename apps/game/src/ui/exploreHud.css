@@ -1,0 +1,11 @@
+/*
+ * The landmark counter beside the place tag and the search and camera buttons with the camera cluster (ui/ExploreHud.ts): part of the
+ * HUD at the first frame, so these rules are in the core stylesheet; the cards they open are in ui/exploreUi.css, with the explore chunk.
+ */
+
+/* ---- HUD: the counter beside the place tag, the search and camera buttons with the camera cluster ---- */
+.hud-tl { display: flex; align-items: flex-start; gap: 12px; }
+.btn.ex-counter { justify-content: flex-start; gap: 8px; height: 44px; padding: 0 14px 0 10px; margin-top: 3px; text-transform: none; }
+.ex-counter .ico svg { width: 24px; height: 24px; display: block; }
+.ex-counter .n { font: italic 700 18px/1 var(--serif); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.hud-cam .ex-tools { display: flex; gap: 10px; align-items: stretch; }

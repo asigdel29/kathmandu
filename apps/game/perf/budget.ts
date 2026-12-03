@@ -45,14 +45,18 @@ export interface ValleyResult {
   bytesTotal: number;
   /** Draw calls a loaded tile adds to a frame, the most over the tiles of each detail (full, buildings, terrain); and the calls of a whole frame, the median after the first. */
   tileDrawsLod0: number; tileDrawsLod1: number; tileDrawsLod2: number; drawsPerFrame: number;
-  /** When each late part was in (the vehicles, the maps, the landmarks and search, the sky, the air, the street, Sail and Fly, the missions), seconds after the first frame; a part that never arrived is absent. */
+  /** When each late part was in (the vehicles, the maps, the landmarks and search, the sky, the air, the street, Sail and Fly, the missions, the audio), seconds after the first frame; a part that never arrived is absent. */
   lateAt: Record<string, number>;
   /** The last of the expected late parts to arrive, seconds after the first frame; `NEVER_S` when one never did. */
   lateWorstS: number;
 }
 
-/** The parts the game loads after the first frame, which a player's visit always has by the end of the route (`ktm:late:<name>` marks). */
-export const LATE_PARTS = ['street', 'explore', 'maps', 'drive', 'rides', 'sky', 'air', 'missions'] as const;
+/**
+ * The parts the game loads after the first frame, which a player's visit always has by the end of the route (`ktm:late:<name>` marks), and which are held to
+ * `lateS`. Two more are marked and shown but not held: `life` (the street's creatures, whose paper cards are printed on the main thread) and `hero` (his
+ * paper model, hidden until the first Walk).
+ */
+export const LATE_PARTS = ['street', 'explore', 'maps', 'drive', 'rides', 'sky', 'air', 'missions', 'audio'] as const;
 /** Stands for "never" in the late-part figure: a part missing from the run. */
 export const NEVER_S = 99;
 

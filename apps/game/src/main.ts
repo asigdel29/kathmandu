@@ -29,6 +29,7 @@ import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
 import { CameraUi } from './ui/CameraUi.ts';
 import { ExploreHud } from './ui/ExploreHud.ts';
+import { ModeBar } from './ui/ModeBar.ts';
 import { buildPlaceIndex } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import type { Vehicle } from './vehicles/Vehicle.ts';
@@ -129,8 +130,7 @@ const NO_LIST: ListView = { rows: [], footer: '' };
 /** The keys of the Drive interface (the vehicle, boat and flight pickers): kept until that interface exists. */
 const DRIVE_KEYS = ['KeyG', 'KeyB', 'KeyT'] as const;
 type MissionsRuntime = typeof import('./missions/runtime.ts');
-let missionsRuntime: Promise<MissionsRuntime> | undefined;
-const loadMissions = (): Promise<MissionsRuntime> => (missionsRuntime ??= import('./missions/runtime.ts'));
+const loadMissions = (): Promise<MissionsRuntime> => loadUi();
 // The parts the first frame does not use: each one chunk, fetched once.
 type DriveKit = typeof import('./late/driveKit.ts');
 type RidesKit = typeof import('./late/ridesKit.ts');
@@ -139,25 +139,27 @@ type MapKit = typeof import('./late/mapKit.ts');
 type AirKit = typeof import('./late/airKit.ts');
 type SkyKit = typeof import('./sky/SkySystem.ts');
 type StreetKit = typeof import('./late/streetKit.ts');
-type HeroKit = typeof import('./late/heroKit.ts');
+type HeroKit = typeof import('./paper/puppet.ts');
+type UiKit = typeof import('./late/uiKit.ts');
 let driveChunk: Promise<DriveKit> | undefined;
 let ridesChunk: Promise<RidesKit> | undefined;
-let exploreChunk: Promise<ExploreKit> | undefined;
-let mapChunk: Promise<MapKit> | undefined;
 let airChunk: Promise<AirKit> | undefined;
 let skyChunk: Promise<SkyKit> | undefined;
 let streetChunk: Promise<StreetKit> | undefined;
 let heroChunk: Promise<HeroKit> | undefined;
 const loadDrive = (): Promise<DriveKit> => (driveChunk ??= import('./late/driveKit.ts'));
 const loadRides = (): Promise<RidesKit> => (ridesChunk ??= import('./late/ridesKit.ts'));
-const loadExplore = (): Promise<ExploreKit> => (exploreChunk ??= import('./late/exploreKit.ts'));
-const loadMaps = (): Promise<MapKit> => (mapChunk ??= import('./late/mapKit.ts'));
+/** The landmarks, search and Photo mode, the maps, the missions and the landmark catalogue: one chunk (`late/uiKit.ts`), three parts of the game. */
+let uiChunk: Promise<UiKit> | undefined;
+const loadUi = (): Promise<UiKit> => (uiChunk ??= import('./late/uiKit.ts'));
+const loadExplore = (): Promise<ExploreKit> => loadUi();
+const loadMaps = (): Promise<MapKit> => loadUi();
 const loadAir = (): Promise<AirKit> => (airChunk ??= import('./late/airKit.ts'));
 const loadSky = (): Promise<SkyKit> => (skyChunk ??= import('./sky/SkySystem.ts'));
 /** The whole landmark catalogue (names, notes, facts): with the explore and map chunks, not the first frame, which reads only the places in it (`virtual:hero-places`). */
-const loadHeroesJson = async () => (await import('../../../world/heroes/heroes.json')).default;
+const loadHeroesJson = async () => (await loadUi()).heroesJson;
 const loadStreet = (): Promise<StreetKit> => (streetChunk ??= import('./late/streetKit.ts'));
-const loadHeroKit = (): Promise<HeroKit> => (heroChunk ??= import('./late/heroKit.ts'));
+const loadHeroKit = (): Promise<HeroKit> => (heroChunk ??= import('./paper/puppet.ts'));
 /** A task of its own: the thread is given back to the page (a frame may be drawn) before what follows runs. */
 const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 /** An idle moment, for what can wait for one. */
@@ -209,6 +211,8 @@ async function main(): Promise<void> {
   /** Parts that load after the first frame, in the order they appear. */
   const later: Array<{ name: string; prio: number; run: () => Promise<unknown> }> = [];
   const defer = (name: string, prio: number, run: () => Promise<unknown>): void => { later.push({ name, prio, run }); };
+  /** From this priority on a late part waits for the ones before it (they show; these are heavy on this thread and nothing the player looks for). */
+  const HEAVY_PRIO = 9;
   /** What the game exposes to the capture hook and the tests (`window.__ktm`), once it exists: a late part adds itself. */
   const expose = (o: object) => { if (window.__ktm) Object.assign(window.__ktm, o); };
   const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null, mode: 'walk', altitude: 0 };
@@ -372,7 +376,7 @@ async function main(): Promise<void> {
     await kit.preparePuppet('hero', look.paper);
     player.attachPuppet(kit.createPuppet('hero', look.paper));
   })());
-  if (!heroNow) defer('hero', 0.5, ensureHero);
+  if (!heroNow) defer('hero', 9, ensureHero);
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
   const exploreInput = new ExploreInput(renderer.domElement);
@@ -412,6 +416,8 @@ async function main(): Promise<void> {
     onToggleSound: () => { audio.toggleMute(); },
     onControlsSeen: () => { controlsSeen = true; rememberControlsSeen(storage, () => snapshot()); },
   });
+  // The mode bar (Walk, Drive, Sail, Fly) is in the first frame's interface: its tabs open what comes after it, and a tab pressed before then is kept.
+  const modeBar = new ModeBar(document.getElementById('paper-ui')!);
   const cameraUi = new CameraUi(document.getElementById('hud')!, {
     onWalk: () => { menus.markPointer(); void toWalk(); },
     onExit: () => { menus.markPointer(); toExplore(); },
@@ -606,7 +612,6 @@ async function main(): Promise<void> {
   let releaseTiles = (): void => {};
   if (exploreStart && lean) streamer.hold(new Promise<void>((r) => { releaseTiles = r; }));
   if (lean) propsGate.budgetMs = 8;
-  if (lean) void audio.prime(); // the audio device opens now, under the loading screen, not on the first key press in the middle of a walk
   // A link that starts in a vehicle, in an activity or in a ride has the vehicles' code before the first frame; a test or a capture run always does.
   if (driveNow) driveKit = await loadDrive();
   await streamer.update(start, exploreStart && lean ? 'preview' : true, ringLv);
@@ -692,8 +697,12 @@ async function main(): Promise<void> {
     expose({ life });
   };
   makeLife();
-  // A player's street comes just after the first frame (the first of the late parts: it is what the eye misses most).
-  if (lean) defer('street', 0, async () => { buildStreet(await loadStreet(), director.drives ? exploreTarget() : focusPoint()); makeLife(); });
+  // A player's street comes just after the first frame, the last of the late parts that show: its setup is the heaviest (a long task on a phone), and the controls come before it.
+  if (lean) {
+    defer('street', 8, async () => { buildStreet(await loadStreet(), director.drives ? exploreTarget() : focusPoint()); });
+    // the creatures (pigeons, kites, moths) print their paper cards on this thread: the last of the late parts, after the street they walk on
+    defer('life', 10, async () => { await loadStreet(); for (let i = 0; i < 400 && !street; i++) await nextTask(); await nextTask(); makeLife(); });
+  }
   let peds: Pedestrians | undefined;
   let pedSpawnVersion = -1;
   const syncPedSpawns = () => {
@@ -977,7 +986,7 @@ async function main(): Promise<void> {
     const K = driveKit!;
     activityMarkers = new K.Markers(scene);
     drive = new K.DriveUi({
-    parent: document.getElementById('paper-ui')!, scene, paper: look.paper, graph, groundY: terrainY, seed: 1,
+    parent: document.getElementById('paper-ui')!, scene, paper: look.paper, graph, groundY: terrainY, seed: 1, modeBar,
     tiles: () => navTiles(),
     host: {
       async startDriving(type, at) {
@@ -1025,6 +1034,7 @@ async function main(): Promise<void> {
     });
     for (const k of DRIVE_KEYS) input.carry.delete(k);
     expose({ drive });
+    modeBar.replay(); // a tab pressed before the vehicles' code was in
   };
   if (lean) for (const k of DRIVE_KEYS) input.carry.add(k);
   if (driveKit) installDriveUi();
@@ -1049,19 +1059,29 @@ async function main(): Promise<void> {
     void prepareStreetPaper();
   };
   if (!driveKit) defer('drive', 3, installDrive);
+  // The audio device opens once the first frame is out (its code is a late part, the last of them: nothing of it shows), not on the first key press in the middle of a walk.
+  if (lean) defer('audio', 7, () => audio.prepare().catch(() => undefined));
   /** After the first frame: every late part's code is asked for at once (the network works in parallel), and every part is set up on its own,
    * in a task of its own (so no two of them parse in one frame), none behind another's wait: each is marked (`ktm:late:<part>`) when it is in.
    * A part that fails is logged and the rest go on. */
+  /** The late parts' code is asked for first, in the order the parts matter (the controls before what does not show), and the tiles the first frame
+   * was holding back wait for it (see `TILES_WAIT_MS`): the connections the browser has are taken in the order the requests are made, and a part's
+   * chunk behind a ring of tile files is a part that arrives seconds late. */
+  const prefetchLate = (): Promise<unknown>[] =>
+    [loadUi, loadDrive, loadRides, loadSky, loadAir, () => import('./audio/Audio.ts'), loadStreet].map((load) => load().catch(() => undefined));
+  /** How long the tile ring waits for the late parts' code at most, ms. */
+  const TILES_WAIT_MS = 800;
   const runLater = (): void => {
-    for (const load of [loadStreet, loadExplore, loadMaps, loadDrive, loadRides, loadSky, loadAir]) void load().catch(() => undefined);
-    heroes.prefetch();
-    void farField.load().catch(() => undefined);
     const parts = [...later].sort((a, b) => a.prio - b.prio);
     later.length = 0;
-    void Promise.all(parts.map(async (part) => {
+    const run = async (part: (typeof parts)[number]): Promise<void> => {
       await nextTask();
       try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); }
-    })).then(async () => {
+    };
+    // what shows comes first, all of it at once; what is heavy on this thread and nothing the player looks for (the creatures' cards, the hero's model) after it
+    const firstDone = Promise.all(parts.filter((p) => p.prio < HEAVY_PRIO).map(run));
+    void firstDone.then(() => Promise.all(parts.filter((p) => p.prio >= HEAVY_PRIO).map(run))).then(async () => {
+      void audio.prime().catch(() => undefined); // the sound device opens once every part is in (its code came with them): not on the first key press in the middle of a walk
       await idleGap();
       void verifyManifest(manifest); // the last of the late parts: the schema's code (a tenth of the game's) loads for a check of the file the first frame already read
     });
@@ -1129,7 +1149,20 @@ async function main(): Promise<void> {
   window.__ktmReady = true;
   warmer.eager = false;
   prints.enabled = printsInWorker;
-  releaseTiles();
+  // A player's ring of tiles is let go once the late parts' code has arrived (or after a moment): the code first, so every part is in within a second.
+  if (lean) {
+    void Promise.race([Promise.all(prefetchLate()), new Promise((r) => setTimeout(r, TILES_WAIT_MS))]).then(() => {
+      performance.mark('ktm:tiles-released');
+      releaseTiles();
+      // what else asks the network for something goes with the tiles, after the parts' code: the hero's and the far page's chunks, the people's cards
+      heroes.prefetch();
+      void farField.load().catch(() => undefined);
+      void loadHeroKit().then((kit) => {
+        void kit.preparePuppet('rider', look.paper);
+        for (const k of ['kurta', 'jeans', 'sari'] as const) void kit.preparePuppet(k, look.paper, true);
+      });
+    });
+  } else releaseTiles();
   streamer.previews = lean;
   if (parkLater) void streamer.whenFull(startTile!).then(spawnParked);
   if (lean) {
@@ -1140,10 +1173,6 @@ async function main(): Promise<void> {
     const warmWalker = async (): Promise<void> => { await idle(); await linkBlur(); await ensureHero(); await compileInScene(player.mesh); };
     void buildingsWarm.then(warmWalker);
     if (config.pigeons) void loadRides().then((R) => R.preparePigeon(look.paper));
-    void loadHeroKit().then((kit) => {
-      void kit.preparePuppet('rider', look.paper);
-      for (const k of ['kurta', 'jeans', 'sari'] as const) void kit.preparePuppet(k, look.paper, true);
-    });
     // The parts the first frame did not need arrive now, one per idle moment, the vehicles and the maps first (their keys wait for them).
     void runLater();
   }

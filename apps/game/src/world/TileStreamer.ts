@@ -93,7 +93,8 @@ export class TileStreamer {
 
   /** Settles when the tile is in at full detail (at once when it is, or is not wanted that way): what a preview's owner waits on before it needs the tile's props, nav or physics. */
   whenFull(id: TileId): Promise<void> {
-    return this.want.get(id) === 0 && this.tiles.get(id)?.lod !== 0 ? this.fetchTile(id, 0) : Promise.resolve();
+    // behind `hold()` like the rest of the ring: the full tile (the heaviest file of the start) does not take the connections from the first frame's late code
+    return this.gate.then(() => (this.want.get(id) === 0 && this.tiles.get(id)?.lod !== 0 ? this.fetchTile(id, 0) : undefined));
   }
 
   /** True while tiles are still being fetched or built. */

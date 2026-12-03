@@ -3,6 +3,10 @@
  * the street, the Drive interface (mode bar, pickers, activities) and the pins. The first frame needs none of it, so the
  * game loads it once that frame is out (a test or a capture run loads it first); `main.ts` holds it as `drive`.
  */
+import driveCss from '../ui/driveUi.css?inline';
+
+// the stylesheet comes inside the chunk's own file: one request, and nothing waits on a second
+document.head.append(Object.assign(document.createElement('style'), { textContent: driveCss }));
 import { VehicleTunings } from '@ktm/schema';
 import vehiclesJson from '../../../../world/vehicles.json';
 
