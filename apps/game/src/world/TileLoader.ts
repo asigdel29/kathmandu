@@ -6,7 +6,7 @@ import { nextFrame } from '../frame.ts';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { waterTriangles } from '../sail/waterTris.ts';
-import { inAerodrome } from '../air/tia.ts';
+import { inAerodrome } from '../air/aerodrome.ts';
 import { addMeshWalls } from '../physics/meshWalls.ts';
 import { WallBuilder, type WallGrid } from '../physics/walls.ts';
 import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';

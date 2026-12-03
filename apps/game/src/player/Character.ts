@@ -4,7 +4,6 @@ import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { createPuppet, type Puppet, type Seat } from '../paper/puppet.ts';
 import type { KinematicWalker } from '../physics/walker.ts';
 import type { Input } from '../input/Input.ts';
-import { seatOffset } from '../vehicles/seats.ts';
 
 /** Exponentially damp angle a toward b along the shorter arc. */
 export function dampAngle(a: number, b: number, lambda: number, dt: number): number {
@@ -18,8 +17,6 @@ export function dampAngle(a: number, b: number, lambda: number, dt: number): num
 const FEET_BELOW_CENTRE_M = 0.9;
 /** Jump speed (m/s): the figure is at the top of its leap (arms up) when the vertical speed falls to zero. */
 const JUMP_SPEED = 5.5;
-
-export { seatOffset };
 
 /** The seat pose a vehicle type takes: astride on a two-wheeler, legs forward in everything else. */
 export function seatKind(type: VehicleType): Seat { return type === 'motorbike' || type === 'scooter' || type === 'delivery' ? 'bike' : 'car'; }
@@ -65,7 +62,7 @@ export class Character {
   }
 
   /** Seats the figure in a vehicle group at `seat`, or with null returns it to the character and resumes locomotion. */
-  setDriving(vehicle: THREE.Object3D | null, seat: THREE.Vector3 = seatOffset('taxi'), kind: Seat = 'car'): void {
+  setDriving(vehicle: THREE.Object3D | null, seat: THREE.Vector3 = new THREE.Vector3(), kind: Seat = 'car'): void {
     this.vehicle = vehicle;
     this.seat.copy(seat);
     this.speed = 0;

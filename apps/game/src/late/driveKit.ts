@@ -15,6 +15,7 @@ export { rushHour } from '../activities/rush.ts';
 export { nearestRoadSpot } from '../activities/roadSpot.ts';
 export { DriveUi } from '../activities/Drive.ts';
 export { Markers } from '../missions/Markers.ts';
+export { seatOffset } from '../vehicles/seats.ts';
 
 /** The tuning of every vehicle type (world/vehicles.json, checked against its schema). */
 export const tunings = VehicleTunings.parse(vehiclesJson);

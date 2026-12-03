@@ -22,7 +22,7 @@ import type { DriveUi } from './activities/Drive.ts';
 import { ACTIVITIES } from './activities/types.ts';
 import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
-import { Character, seatKind, seatOffset } from './player/Character.ts';
+import { Character, seatKind } from './player/Character.ts';
 import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
@@ -43,7 +43,7 @@ import { heroSpawn } from './world/heroPlace.ts';
 import { HeroGate } from './world/HeroGate.ts';
 import { FarField } from './world/FarField.ts';
 import { ringLevel, RING_STEPS_M } from './world/rings.ts';
-import { loadManifest } from './world/manifest.ts';
+import { loadManifest, verifyManifest } from './world/manifest.ts';
 import type { PropsRenderer } from './world/PropsRenderer.ts';
 import { PropsGate } from './world/PropsGate.ts';
 import type { StreetLife } from './paper/life.ts';
@@ -697,7 +697,7 @@ async function main(): Promise<void> {
     driving = v; v.occupied = true;
     player.setActive(false);
     // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
-    player.setDriving(v.seatFrame, seatOffset(v.type), seatKind(v.type));
+    player.setDriving(v.seatFrame, driveKit!.seatOffset(v.type), seatKind(v.type));
     follow.setMode('drive');
   };
   /** A vehicle gets its physics body: the physics chunk is loaded first if it has not been (a moment the first time, none when the walk up to the vehicle preloaded it). */
@@ -999,6 +999,8 @@ async function main(): Promise<void> {
       try { await part.run(); } catch (e) { console.warn('late part failed:', e); }
     }
     later.length = 0;
+    await idleGap();
+    void verifyManifest(manifest); // the last of the late parts: the schema's code (a tenth of the game's) loads for a check of the file the first frame already read
   };
   const zero = { throttle: 0, steer: 0, handbrake: false };
   for (const v of vehicles) v.controls(zero, STEP);
@@ -1074,6 +1076,7 @@ async function main(): Promise<void> {
     void runLater();
   }
   if (!missionsEarly) void loadMissions().then(installMissions);
+  if (!lean) void verifyManifest(manifest);
 
   // Autosave every few seconds and whenever the tab is hidden or shown again.
   const snapshot = (): SaveData => {
