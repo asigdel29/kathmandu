@@ -20,8 +20,9 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
+import { firstSampleOf, longTaskBreakdown, summedBreakdown, type CpuProfile } from './cpuTop.ts';
 import { lonLatToLocal } from '@ktm/geo';
-import { gaps, longestIn, longTasksAfter, medianValley, report, valleyCompare, valleyTable, violations, worstGapAfter, type Budgets, type Profile, type ValleyResult } from './budget.ts';
+import { gaps, lateArrivals, longestIn, longTasksAfter, medianValley, report, valleyCompare, valleyTable, violations, worstGapAfter, type Budgets, type Profile, type ValleyResult } from './budget.ts';
 import { bytesBefore, compare, drawRate, isWorld, longTaskTotals, median, SETTLE_S, table, walkStats, type FrameSample, type LongTask, type Resource, type Result, type Window } from './summary.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -85,7 +86,8 @@ function worldDir(): string {
 function build(): void {
   console.log(`building ${root}/apps/game ...`);
   const env = { ...process.env }; delete env.VITE_WORLD_BASE_URL; // the build then reads /world/, which the server below answers from the world dir
-  const r = Bun.spawnSync(['bun', 'run', 'build:app'], { cwd: root, stdout: 'ignore', stderr: 'inherit', env });
+  // --readable keeps the function names in the build, so a long frame's scripts can be read (not for the numbers that are kept).
+  const r = Bun.spawnSync(flag('readable') ? ['bun', '--cwd', 'apps/game', 'vite', 'build', '--minify', 'false'] : ['bun', 'run', 'build:app'], { cwd: root, stdout: 'ignore', stderr: 'inherit', env });
   if (r.exitCode !== 0) throw new Error('build failed');
 }
 
@@ -143,7 +145,7 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
 const RECORDER = `(() => {
   // A person's visit, not an automated one: the game builds its sound engine at once for automated runs (capture, tests) and on the first key press for people.
   Object.defineProperty(navigator, 'webdriver', { get: () => false });
-  const P = window.__perf = { frames: [], long: [], ready: null, marks: {}, draws: 0, errors: [] };
+  const P = window.__perf = { frames: [], long: [], loaf: [], ready: null, marks: {}, draws: 0, errors: [] };
   for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
     if (!C) continue;
     for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
@@ -152,9 +154,36 @@ const RECORDER = `(() => {
     }
   }
   let seen = 0;
+  // GL calls that stalled the main thread (a buffer or texture upload, a program link): what they were and how long they took.
+  P.gl = [];
+  for (const C of [window.WebGL2RenderingContext]) {
+    if (!C) continue;
+    for (const m of ['bufferData', 'texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D', 'generateMipmap', 'linkProgram', 'getProgramInfoLog', 'getShaderInfoLog', 'compileShader']) {
+      const o = C.prototype[m];
+      if (!o) continue;
+      C.prototype[m] = function () {
+        const t = performance.now(); const r = o.apply(this, arguments); const d = performance.now() - t;
+        if (d > 6 && m === 'getProgramInfoLog') {
+          // which program it was: the defines three put in its shaders (lights, shadows, skinning, maps, ...)
+          let at = '';
+          try {
+            const nl = String.fromCharCode(10);
+            const sh = this.getAttachedShaders(arguments[0]) || [];
+            const text = sh.map((x) => this.getShaderSource(x) || '').join(nl);
+            const defs = text.split(nl).filter((l) => /^#define (NUM_|USE_|SHADOWMAP|ALPHATEST|DOUBLE_SIDED|FLAT_SHADED|VERTEX_COLORS|PHYSICALLY|TONE|OPAQUE|DITHER|INSTANC|MAX_|BONE)/.test(l)).map((l) => l.slice(8).split(' ').slice(0, 2).join('='));
+            at = [...new Set(text.split(nl).filter((l) => l.startsWith('#define SHADER_NAME')).map((l) => l.slice(20)))].join('/') + ' ' + [...new Set(defs)].slice(0, 16).join(',') + ' | ' + text.split(nl).filter((l) => l.startsWith('#define NUM_') || l.startsWith('#define MAX_')).slice(0, 8).join('; ');
+          } catch (e) { at = 'unknown'; }
+          P.gl.push({ m, t, d, bytes: 0, w: 0, at });
+        } else if (d > 6) { const a = arguments; const src = m === 'bufferData' ? a[1] : a[a.length - 1]; P.gl.push({ m, t, d, bytes: src && src.byteLength ? src.byteLength : 0, w: m.startsWith('tex') && typeof a[3] === 'number' ? a[3] : 0, at: src && src.byteLength > 4e6 ? String(new Error().stack).split(String.fromCharCode(10)).slice(2, 6).map((s) => s.trim().split('/').pop()).join(' < ') : '' }); }
+        return r;
+      };
+    }
+  }
   const loop = (t) => { P.frames.push({ t, draws: P.draws - seen }); seen = P.draws; requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.long.push({ start: e.startTime, duration: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) { P.errors.push(String(e)); }
+  // Long animation frames name the scripts that ran in them (with --readable the build keeps its function names).
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.loaf.push({ start: e.startTime, duration: e.duration, block: e.blockingDuration, scripts: (e.scripts || []).map((s) => ({ d: s.duration, f: s.sourceFunctionName, u: (s.sourceURL || '').split('/').pop(), c: s.sourceCharPosition, inv: s.invoker, t: s.invokerType })) }); }).observe({ type: 'long-animation-frame', buffered: true }); } catch (e) { P.errors.push(String(e)); }
   let ready;
   Object.defineProperty(window, '__ktmReady', { configurable: true, get: () => ready, set: (v) => { ready = v; if (v && P.ready === null) P.ready = performance.now(); } });
   P.mark = (name) => { P.marks[name] = performance.now(); return P.marks[name]; };
@@ -163,7 +192,8 @@ const RECORDER = `(() => {
   addEventListener('error', (e) => P.errors.push(String(e.message)));
 })();`;
 
-interface Dump { frames: FrameSample[]; long: LongTask[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
+interface Loaf { start: number; duration: number; block: number; scripts: { d: number; f: string; u: string; c: number; inv: string; t: string }[] }
+interface Dump { frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
 const dump = (page: Page) => page.evaluate(() => (window as unknown as { __perf: Dump }).__perf);
 const mark = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { __perf: { mark(n: string): number } }).__perf.mark(n), name);
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
@@ -332,11 +362,58 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     if (hud.startsWith('error:')) throw new Error(`the game reported ${hud}`);
     const gpu = await gpuName(page);
     const hardware = !/swiftshader|llvmpipe|software/i.test(gpu);
+    // A named busy loop the profile can find: it ties the profiler's clock to the page's, so a long task can be read in the profile.
+    const syncAt = profiling ? await page.evaluate(() => { const t0 = performance.now(); (function ktmSync() { while (performance.now() - t0 < 40); })(); return t0; }) : 0;
 
     // The controls card stands in front of the first view: put it away, as a player does, then cross the valley.
     await page.keyboard.press('Escape');
     await sleep(1);
     await mark(page, 'explore0');
+    // every shader program that appears from here on, and the meshes that use it (verbose reports them next to the GL stalls):
+    // each frame, a new entry in the renderer's program list is matched to the visible meshes whose material runs it
+    await page.evaluate(() => {
+      type Obj = { name: string; type: string; visible: boolean; material?: unknown; isInstancedMesh?: boolean; parent?: Obj | null; children: Obj[] };
+      const k = (window as unknown as { __ktm: { scene: Obj; look: { renderer: { info: { programs?: { cacheKey: string }[] }; properties: { get(m: unknown): { currentProgram?: { cacheKey: string } } } } } } }).__ktm;
+      const P = (window as unknown as { __perf: { builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[] } }).__perf; P.builds = [];
+      const r = k.look.renderer;
+      const seen = new Set((r.info.programs ?? []).map((p) => p.cacheKey));
+      const path = (o: Obj): string => { const a: string[] = []; for (let p: Obj | null | undefined = o; p && a.length < 8; p = p.parent) a.push(p.name || p.type); return a.join(' < '); };
+      // the shadow casters that are shown, now and a few frames ago: a depth program built with nothing to show for it is the work of one that is new
+      type Caster = Obj & { castShadow?: boolean; uuid: string; geometry?: { attributes?: { position?: { count: number } } } };
+      const castersNow = (): Map<string, string> => {
+        const out = new Map<string, string>();
+        const walk = (o: Caster): void => {
+          if (!o.visible) return;
+          if (o.castShadow && o.material) out.set(o.uuid, `${o.isInstancedMesh ? 'instanced ' : ''}${path(o)} (${o.geometry?.attributes?.position?.count ?? '?'} vertices)`);
+          for (const c of o.children as Caster[]) walk(c);
+        };
+        walk(k.scene as Caster);
+        return out;
+      };
+      let before = castersNow(), lastSnap = before, frame = 0;
+      const tick = (): void => {
+        const programs = r.info.programs ?? [];
+        if (++frame % 6 === 0) { before = lastSnap; lastSnap = castersNow(); }
+        if (programs.some((p) => !seen.has(p.cacheKey))) {
+          const fresh = new Set(programs.map((p) => p.cacheKey).filter((c) => !seen.has(c)));
+          const found: string[] = [];
+          const walk = (o: Obj): void => {
+            const m = o.material;
+            for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
+              const key = r.properties.get(mat).currentProgram?.cacheKey;
+              if (key && fresh.has(key)) { found.push(`${o.type}${o.isInstancedMesh ? ' instanced' : ''} ${path(o)} (${(mat as { type: string }).type} "${(mat as { name: string }).name}", ${o.visible ? 'visible' : 'hidden'}, ${(o as unknown as { geometry?: { attributes?: { position?: { count: number } } } }).geometry?.attributes?.position?.count ?? '?'} vertices${(mat as { map?: unknown }).map ? ', mapped' : ''})`); fresh.delete(key); }
+            }
+            for (const c of o.children) walk(c);
+          };
+          walk(k.scene);
+          for (const p of programs) seen.add(p.cacheKey);
+          const added = [...castersNow()].filter(([id]) => !before.has(id)).map(([, d]) => d);
+          P.builds!.push({ t: performance.now(), keys: [...fresh], matched: found.length > 0, what: found.join(' | ') || `${fresh.size} program(s), none on a mesh now (a shadow or depth pass); [${[...fresh].map((c) => c.split(',').map((x, i) => `${i}=${x.length > 24 ? x.slice(0, 24) : x}`).filter((x) => !x.endsWith('=false') && !x.endsWith('=')).join(' ')).join(' ; ')}] shadow casters shown since: ${added.slice(0, 6).join(', ') || 'none'}${added.length > 6 ? ` and ${added.length - 6} more` : ''}` });
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
     for (let leg = 0; leg < VALLEY.legs; leg++) {
       const [lon, lat, heading] = LEGS[leg]!;
       const at = lonLatToLocal(lon, lat);
@@ -360,6 +437,42 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const toDrive = await timedSwitch(page, 'drive'); switches.push(toDrive);
     await page.keyboard.down('w'); await sleep(VALLEY.drive); await page.keyboard.up('w');
     await mark(page, 'end');
+    // Draw calls: what each loaded tile adds to a frame, by detail (meshes shown; a mesh that casts a shadow is drawn again in the shadow pass), and the calls per frame.
+    const { out: drawn, heavy, census, programs, inst } = await page.evaluate(() => {
+      const k = (window as unknown as { __ktm: { scene: { traverse(f: (o: unknown) => void): void }; streamer: { loaded(): Map<string, { lod: number; group: { traverse(f: (o: { isMesh?: boolean; visible: boolean; castShadow: boolean; name: string }) => void): void } }> } } }).__ktm;
+      // the heaviest geometries in the scene (verbose only): what a first draw has to upload
+      const heavy: { name: string; parent: string; verts: number; mb: number; attrs: string }[] = [];
+      k.scene.traverse((o) => {
+        const m = o as { isMesh?: boolean; name: string; parent?: { name: string; parent?: { name: string } }; material?: { type: string; name: string }; userData: Record<string, unknown>; geometry?: { attributes: Record<string, { array: { byteLength: number }; count: number; itemSize: number }>; index: { array: { byteLength: number } } | null } };
+        if (!m.isMesh || !m.geometry) return;
+        let bytes = m.geometry.index?.array.byteLength ?? 0, verts = 0;
+        for (const a of Object.values(m.geometry.attributes)) { bytes += a.array.byteLength; verts = Math.max(verts, a.count); }
+        if (bytes > 8e6) heavy.push({ name: `${m.name}|${m.material?.type}|${m.material?.name}|${Object.keys(m.userData).join('+')}`, parent: `${m.parent?.parent?.name ?? ''}/${m.parent?.name ?? ''}`, verts, mb: bytes / 1048576, attrs: Object.entries(m.geometry.attributes).map(([n, a]) => `${n}${a.itemSize}`).join(',') });
+      });
+      heavy.sort((a, b) => b.mb - a.mb);
+      // what is drawn at the end of the route, by the group it hangs from (all visible meshes: the count the frustum does not yet thin out)
+      const inst: string[] = [];
+      const census: Record<string, { meshes: number; shadow: number; instanced: number; mats: Set<unknown>; maps: Set<unknown>; geos: Set<unknown> }> = {};
+      const walk = (o: { material?: { map?: unknown }; geometry?: unknown; visible: boolean; name: string; type: string; isMesh?: boolean; isPoints?: boolean; isLine?: boolean; isInstancedMesh?: boolean; castShadow?: boolean; children: unknown[] }, path: string, depth: number): void => {
+        if (o.isInstancedMesh) inst.push(`${o.name || '?'}|${(o.material as unknown as { type: string })?.type}|map ${Boolean(o.material?.map)}|shadow ${Boolean(o.castShadow)}|visible ${o.visible}`);
+        if (!o.visible) return;
+        const here = depth <= 2 ? `${path}/${o.name || o.type}` : path;
+        if (o.isMesh || o.isPoints || o.isLine) {
+          const e = (census[here.replace(/x\d+_y\d+/g, 'tile')] ??= { meshes: 0, shadow: 0, instanced: 0, mats: new Set(), maps: new Set(), geos: new Set() });
+          e.mats.add(o.material); e.maps.add(o.material?.map); e.geos.add(o.geometry);
+          e.meshes++; if (o.castShadow) e.shadow++; if (o.isInstancedMesh) e.instanced++;
+        }
+        for (const c of o.children) walk(c as never, here, depth + 1);
+      };
+      walk(k.scene as never, '', 0);
+      const out: Record<number, { tiles: number; calls: number[]; shadow: number[]; names: Record<string, number> }> = { 0: { tiles: 0, calls: [], shadow: [], names: {} }, 1: { tiles: 0, calls: [], shadow: [], names: {} }, 2: { tiles: 0, calls: [], shadow: [], names: {} } };
+      for (const t of k.streamer.loaded().values()) {
+        let calls = 0, shadow = 0;
+        t.group.traverse((o) => { if (o.isMesh && o.visible) { calls++; if (o.castShadow) shadow++; out[t.lod]!.names[o.name || '?'] = (out[t.lod]!.names[o.name || '?'] ?? 0) + 1; } });
+        const e = out[t.lod]!; e.tiles++; e.calls.push(calls); e.shadow.push(shadow);
+      }
+      return { out, heavy: heavy.slice(0, 10), inst, programs: ((k as unknown as { look: { renderer: { info: { programs?: { name: string; cacheKey: string; usedTimes: number }[] } } } }).look.renderer.info.programs ?? []).map((p) => `${p.name} x${p.usedTimes} ${p.cacheKey.replace(/\s+/g, ' ').slice(0, 2000)}`), census: Object.fromEntries(Object.entries(census).map(([n, e]) => [n, { meshes: e.meshes, shadow: e.shadow, instanced: e.instanced, mats: e.mats.size, maps: e.maps.size, geos: e.geos.size }])) };
+    });
 
     const stages = await page.evaluate(() => {
       const marks = performance.getEntriesByType('mark').filter((m) => m.name.startsWith('ktm:')).map((m) => `${m.name.slice(4)} ${(m.startTime / 1000).toFixed(2)}`).join(', ');
@@ -382,10 +495,20 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       mkdirSync(outDir, { recursive: true });
       writeFileSync(join(outDir, `${label}-${profile}-cpu.json`), JSON.stringify(cpu));
       printTop(cpu as unknown as { nodes: CpuNode[]; samples: number[]; timeDeltas: number[] });
+      const sync = firstSampleOf(cpu as CpuProfile, 'ktmSync');
+      if (sync !== undefined) {
+        const offsetUs = sync - syncAt * 1000;
+        const longs = d.long.filter((l) => l.start >= d.ready!).map((l) => ({ from: l.start, to: l.start + l.duration, label: `${((l.start - d.marks.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms` }));
+        const slowWins = d.frames.flatMap((f, i) => (i > 0 && f.t > d.ready! + 500 && f.t - d.frames[i - 1]!.t > 25 ? [{ from: d.frames[i - 1]!.t, to: f.t }] : [])); // every frame over 25 ms, all together: the steady spikes under the long tasks
+        console.log(`what the frames over 25 ms were made of, all together:\n${summedBreakdown(cpu as CpuProfile, offsetUs, slowWins)}`);
+        console.log(`what each long task was made of (with everything the function called):\n${longTaskBreakdown(cpu as CpuProfile, offsetUs, longs).join('\n')}`);
+      }
     }
     await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage');
     const heapAfterGcMb = await heapOf();
 
+    const lateMarks = await page.evaluate(() => performance.getEntriesByType('mark').filter((e) => e.name.startsWith('ktm:late:')).map((e) => ({ name: e.name, startTime: e.startTime })));
+    const late = lateArrivals(lateMarks, d.ready!);
     const m = d.marks;
     const frame = d.ready!;
     const win: Window[] = [{ from: m.explore0!, to: m.explore1! }, { from: m.walk0!, to: m.walk1! }];
@@ -396,6 +519,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const js = bytesBefore(resources, frame, (r) => !isWorld(r) && new URL(r.name).pathname.endsWith('.js'));
     const world = bytesBefore(resources, frame, isWorld);
     const total = bytesBefore(resources, Infinity);
+    const callsMedian = (() => { const c = d.frames.filter((f) => f.t > frame + 500).map((f) => f.draws).sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)]! : 0; })();
     const longestInSwitch = Math.max(0, ...switches.map((s) => (s.ms < 0 ? 0 : longestIn(d.long, s.t0, s.t0 + s.ms + SWITCH_SETTLE_MS))));
     if (errors.length || d.errors.length) console.warn('page errors:', [...errors, ...d.errors]);
     if (flag('verbose')) {
@@ -405,6 +529,15 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     if (flag('verbose')) {
       const slow = d.frames.flatMap((f, i) => (i > 0 && f.t > frame + 500 && f.t - d.frames[i - 1]!.t > 60 ? [`${((f.t - m.explore0!) / 1000).toFixed(1)}s ${(f.t - d.frames[i - 1]!.t).toFixed(0)}ms`] : []));
       console.log(`slow frames (>60 ms): ${slow.join(', ') || 'none'}\nlong tasks: ${d.long.filter((l) => l.start >= frame).map((l) => `${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms`).join(', ')}\nswitches: ${switches.map((s) => `${s.ms.toFixed(0)}ms@${((s.t0 - m.explore0!) / 1000).toFixed(1)}s`).join(', ')}`);
+      console.log(`long frames (>50 ms) and their scripts:\n${d.loaf.filter((l) => l.start >= frame && l.duration > 50).map((l) => `  ${((l.start - m.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms: ${l.scripts.filter((s) => s.d > 4).map((s) => `${s.d.toFixed(0)}ms ${s.t}:${s.inv}${s.f ? ` ${s.f}` : ''} ${s.u}@${s.c}`).join(' | ') || 'no script over 4 ms (render or style)'}`).join('\n')}`);
+      console.log(`shader programs built after the route began:\n${(d.builds ?? []).map((b) => `  ${((b.t - m.explore0!) / 1000).toFixed(1)}s ${b.what}`).join("\n")}`);
+      if (process.env.PERF_KEYS) console.log(`program keys:\n${(d.builds ?? []).flatMap((b) => (b.keys ?? []).map((k) => `KEY ${((b.t - m.explore0!) / 1000).toFixed(1)}s ${b.matched ? 'mesh' : 'none'} ${k}`)).join("\n")}`);
+      console.log(`GL calls over 6 ms after the first frame:\n${d.gl.filter((g) => g.t >= frame).map((g) => `  ${((g.t - m.explore0!) / 1000).toFixed(1)}s ${g.d.toFixed(0)}ms ${g.m}${g.bytes ? ` ${(g.bytes / 1048576).toFixed(1)} MB` : ''}${g.w ? ` ${g.w}px` : ''}${g.at ? ` @ ${g.at}` : ''}`).join('\n')}`);
+      console.log(`visible meshes by group: ${Object.entries(census).sort((a, b) => b[1].meshes - a[1].meshes).slice(0, 14).map(([n, e]) => `${n} ${e.meshes} (${e.shadow} cast, ${e.instanced} instanced, ${e.mats} materials, ${e.maps} maps, ${e.geos} geometries)`).join('; ')}`);
+      console.log(`instanced meshes: ${[...new Set(inst)].join("; ")}`);
+      console.log(`programs (${programs.length}):\n${programs.map((p) => `  ${p}`).join("\n")}`);
+      console.log(`heaviest geometries: ${heavy.map((h) => `${h.parent}/${h.name} ${h.verts} verts ${h.mb.toFixed(1)} MB [${h.attrs}]`).join('; ') || 'none over 8 MB'}`);
+      console.log(`tile draw calls (meshes shown; shadow pass in brackets): ${[0, 1, 2].map((l) => `lod ${l}: ${drawn[l]!.tiles} tiles, max ${Math.max(0, ...drawn[l]!.calls)} [${Math.max(0, ...drawn[l]!.shadow)}], meshes ${JSON.stringify(drawn[l]!.names)}`).join('; ')}`);
     }
     return {
       label, profile, gpu, viewport: `${w}x${h}`, dpr, hardware, firstFrameS: frame / 1000,
@@ -414,6 +547,9 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       heapMb, heapAfterGcMb, geometries: gl.geometries, textures: gl.textures, maxGeometries: d.geoMax,
       switchWalkMs: toWalk.ms, switchExploreMs: toExplore.ms, switchDriveMs: toDrive.ms, switchLongTaskMs: longestInSwitch,
       bytesTotal: total.bytes,
+      tileDrawsLod0: Math.max(0, ...drawn[0]!.calls), tileDrawsLod1: Math.max(0, ...drawn[1]!.calls), tileDrawsLod2: Math.max(0, ...drawn[2]!.calls),
+      drawsPerFrame: callsMedian,
+      lateAt: late.at, lateWorstS: late.worstS,
     };
   } finally { await browser.close(); }
 }
@@ -463,7 +599,7 @@ async function frames(url: string, dir: string): Promise<void> {
   try {
     const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
     const at = lonLatToLocal(85.3103, 27.7066); // Asan
-    await page.goto(`${url}${PAGE}#-6169,-463,300,45,20`);
+    await page.goto(`${url}${PAGE}&freeze=1#-6169,-463,300,45,20`); // the clock frozen at 12:00: the sun does not move while the world settles
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000 });
     await page.keyboard.press('Escape'); // the controls card
     await sleep(Number(opt('settle') ?? 25)); // the ring, the props and the paper rise have all had time to arrive

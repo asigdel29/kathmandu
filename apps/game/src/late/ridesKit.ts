@@ -9,6 +9,7 @@ export { FLIGHT_VIEW, GliderSession, PigeonSession } from '../fly/FlightSession.
 export { PerchField } from '../fly/flight.ts';
 export { perchesFromRoofs, perchesFromTemple } from '../fly/perches.ts';
 export { Pigeons } from '../fly/Pigeons.ts';
+export { preparePigeon } from '../fly/paperFlyers.ts';
 export { makeSky } from '../fly/sky.ts';
 export { seededThermals } from '../fly/thermals.ts';
 export { downhillYaw, GLIDE_LAUNCHES, launchXZ, SAIL_LAUNCHES, waterStart } from '../modes/launches.ts';

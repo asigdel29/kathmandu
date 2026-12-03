@@ -132,3 +132,12 @@ export function buildKite(ctx: BuildCtx): THREE.Group {
   return g;
 }
 
+
+/** How the street builds each of its creatures: the seed and variant of its prints (the print worker builds them the same way). */
+export function buildCreature(name: 'dog' | 'dogLying' | 'cow', paper: BuildCtx['paper']): THREE.Object3D {
+  switch (name) {
+    case 'dog': return buildDog({ paper, seed: 201, variant: 1 });
+    case 'dogLying': return buildDogLying({ paper, seed: 202, variant: 1 });
+    case 'cow': return buildCow({ paper, seed: 211, variant: 0 });
+  }
+}

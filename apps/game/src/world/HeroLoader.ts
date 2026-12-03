@@ -10,8 +10,13 @@ import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import { addObjectWalls } from '../physics/meshWalls.ts';
 import { WallBuilder, type WallGrid } from '../physics/walls.ts';
 import type { WalkWorld } from '../physics/walker.ts';
-import { applyHeroTransform, frameHeightAt, heroModelUrl, heroTransform, type HeightFn } from './heroPlace.ts';
-export { applyHeroTransform, frameHeightAt, HERO_SPAWN_OFFSET_M, heroModelUrl, heroSpawn, heroTransform, type HeightFn, type HeroTransform } from './heroPlace.ts';
+import { applyHeroTransform, heroModelUrl, heroTransform } from './heroPlace.ts';
+import { frameHeightAt, type HeightFn, type TileHeights } from './heroFrame.ts';
+export { applyHeroTransform, HERO_SPAWN_OFFSET_M, heroModelUrl, heroSpawn, heroTransform, type HeroTransform } from './heroPlace.ts';
+export { frameHeightAt, type HeightFn } from './heroFrame.ts';
+
+/** How far from a hero's anchor the terrain it stands on is taken (m): its stairs and terraces reach a few hundred metres at most. */
+const HERO_GROUND_M = 250;
 
 function disposeGroup(group: THREE.Object3D): void {
   group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
@@ -40,7 +45,7 @@ export class HeroLoader {
    * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
    * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
    */
-  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld } = {}) {}
+  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[] } = {}) {}
   private built = new Map<string, PaperHero>();
 
   /** Starts loading every hero whose manifest `tile` is in `loaded` and whose anchor height is available (heightAt not undefined); removes+disposes heroes whose tile is no longer loaded (they may load again later). Returns a promise that settles when the loads started by this call have finished (never rejects). */
@@ -89,7 +94,10 @@ export class HeroLoader {
     try {
       const footprint = hero.footprint as [number, number][] | undefined;
       const recipe = PaperRecipe.parse(hero.paper); // the manifest is read without the schema's defaults: a recipe takes them here
-      const records = await prints.prepare({ kind: 'hero', slug, recipe, footprint });
+      // the worker prints on the same ground the build below will stand on, so its cards are taken from the record
+      const at = lonLatToLocal(hero.lon, hero.lat);
+      const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
+      const records = await prints.prepare({ kind: 'hero', slug, recipe, footprint, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles });
       // the tile went away while the cards were being printed: drop them
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { if (records) releasePrints(records); return; }
       const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt) });

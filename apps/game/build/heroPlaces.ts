@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 
 /** What the place names need of a landmark: where it stands and what it is called. The catalogue's long texts stay with the explore chunk. */
-export interface HeroPlace { slug: string; name: string; nameNe?: string; lat: number; lon: number }
+export interface HeroPlace { slug: string; name: string; nameNe?: string; lat: number; lon: number; /** Present (false) only for a landmark the tour and the HUD's counter leave out. */ tour?: false }
 
-export function heroPlacesOf(catalogue: readonly (HeroPlace & Record<string, unknown>)[]): HeroPlace[] {
-  return catalogue.map(({ slug, name, nameNe, lat, lon }) => ({ slug, name, ...(nameNe === undefined ? {} : { nameNe }), lat, lon }));
+export function heroPlacesOf(catalogue: readonly (Omit<HeroPlace, 'tour'> & { tour?: boolean } & Record<string, unknown>)[]): HeroPlace[] {
+  return catalogue.map(({ slug, name, nameNe, lat, lon, tour }) => ({ slug, name, ...(nameNe === undefined ? {} : { nameNe }), lat, lon, ...(tour === false ? { tour: false as const } : {}) }));
 }
 
 const ID = 'virtual:hero-places';

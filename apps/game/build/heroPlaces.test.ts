@@ -6,11 +6,16 @@ import { buildPlaceIndex } from '../src/ui/places.ts';
 import { heroPlaces, heroPlacesOf } from './heroPlaces.ts';
 
 describe('heroPlacesOf', () => {
-  it('keeps the five fields the place names read, and nothing of the catalogue\'s long texts', () => {
+  it('keeps the fields the place names read, and nothing of the catalogue\'s long texts', () => {
     const places = heroPlacesOf(heroesJson as never);
     expect(places).toHaveLength(heroesJson.length);
-    for (const p of places) expect(Object.keys(p).every((k) => ['slug', 'name', 'nameNe', 'lat', 'lon'].includes(k))).toBe(true);
+    for (const p of places) expect(Object.keys(p).every((k) => ['slug', 'name', 'nameNe', 'lat', 'lon', 'tour'].includes(k))).toBe(true);
     expect(JSON.stringify(places).length).toBeLessThan(JSON.stringify(heroesJson).length / 2);
+  });
+
+  it('says which landmarks the tour counts, as the whole catalogue does', () => {
+    const places = heroPlacesOf(heroesJson as never);
+    expect(places.filter((p) => p.tour !== false).map((p) => p.slug)).toEqual((heroesJson as { slug: string; tour?: boolean }[]).filter((l) => l.tour !== false).map((l) => l.slug));
   });
 
   it('names every place as the whole catalogue does', () => {

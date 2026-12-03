@@ -44,7 +44,8 @@ export interface TileSigns { shops?: { boards: ShopBoard[] }; stops?: { stops: B
 export interface SignageTile extends TileSigns { id: TileId; height: Float32Array; stepOffset(x: number, z: number): number }
 
 interface Riser { mesh: THREE.InstancedMesh; i: number; t: number; foot: THREE.Matrix4; lift: THREE.Matrix4; settled: THREE.Matrix4; at: THREE.Vector3 }
-interface Pool { mesh: THREE.InstancedMesh; mat: SignMaterial; count: number }
+/** `ready`: its shader program is linked (parallel compile); a pool is drawn once it is, so no frame waits on the link. */
+interface Pool { mesh: THREE.InstancedMesh; mat: SignMaterial; count: number; ready?: boolean }
 interface StopInst { x: number; z: number; rotY: number; foot: THREE.Matrix4; i: number; mesh: THREE.InstancedMesh; rising: boolean }
 interface TileState {
   id: TileId; origin: { x: number; z: number }; data: SignageTile;
@@ -84,6 +85,8 @@ export class Signage {
   private frameMaxAt = 0;
 
   constructor(private scene: THREE.Scene, private paper: PaperTextures, private camera: THREE.Camera) {}
+  /** Links the shader programs of an object in the background, so a pool is not drawn before its program is ready. */
+  precompile?: (o: THREE.Object3D) => Promise<void>;
 
   /** A full-detail tile arrived: its printed words wait until the hero is near (boards) or the lens is high (tags). */
   addTile(tile: SignageTile): void {
@@ -206,20 +209,22 @@ export class Signage {
         t.stops.push({ x: o.x + s.x, z: o.z + s.z, rotY: s.rotY, foot, i, mesh, rising: false });
       });
       mesh.userData.sign = { foots, lifts, ats, phase };
-      this.finishMesh(mesh, mat, true, stops.length, undefined);
-      t.stopPool = { mesh, mat, count: stops.length };
+      t.stopPool = this.finishMesh(mesh, mat, true, stops.length, undefined);
     }
     t.built = true; t.atlas = atlas;
     this.arm(t, true);
     this.turnedFor.set(NaN, NaN);
   }
 
-  private finishMesh(mesh: THREE.InstancedMesh, mat: SignMaterial, cast: boolean, count: number, into?: Pool[]): void {
+  private finishMesh(mesh: THREE.InstancedMesh, mat: SignMaterial, cast: boolean, count: number, into?: Pool[]): Pool {
     mesh.count = count; mesh.castShadow = cast; mesh.receiveShadow = true; mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.scene.add(mesh);
-    mesh.visible = true;
-    into?.push({ mesh, mat, count });
+    const pool: Pool = { mesh, mat, count, ready: !this.precompile };
+    mesh.visible = false;
+    if (this.precompile) void this.precompile(mesh).then(() => { pool.ready = true; });
+    into?.push(pool);
+    return pool;
   }
 
   private buildTags(t: TileState, atlas: TextAtlas): void {
@@ -233,9 +238,8 @@ export class Signage {
       rect.setXYZW(i, r[0], r[1], r[2], r[3]); dim.setXY(i, b.w * TAG_SCALE, b.h * TAG_SCALE);
     });
     mesh.userData.places = places;
-    this.finishMesh(mesh, mat, false, places.length, undefined);
+    t.tagPool = this.finishMesh(mesh, mat, false, places.length, undefined);
     mesh.visible = false; mesh.renderOrder = 2;
-    t.tagPool = { mesh, mat, count: places.length };
     t.tagAtlas = atlas;
     this.placeTags(t, this.tagYawNow());
   }
@@ -272,7 +276,7 @@ export class Signage {
       const was = t.near;
       t.near = d <= NEAR_M || (was && d <= NEAR_M + NEAR_HYSTERESIS_M);
       if (t.near) { t.lastNear = this.frame; if (!t.built && !t.builder && this.items(t).length) { t.builder = new AtlasBuilder(this.items(t)); } }
-      for (const p of [...t.pools, t.stopPool]) if (p) p.mesh.visible = t.near && t.built;
+      for (const p of [...t.pools, t.stopPool]) if (p) p.mesh.visible = t.near && t.built && p.ready !== false;
       // the tags of a tile are built once the lens is high enough to show any (the tiles around the focus, nearest first)
       if (!t.tagPool && !t.tagBuilder && dist > 90 && d <= TAG_BUILD_M && (t.data.labels?.places.length ?? 0) > 0) t.tagBuilder = new AtlasBuilder(this.tagItems(t));
     }
@@ -320,7 +324,7 @@ export class Signage {
       let o = 0; for (const p of places) o = Math.max(o, tagOpacity(dist, p.rank));
       pool.mat.signUniforms.uFade.value = o;
       pool.mat.transparent = o < 0.999;
-      pool.mesh.visible = o > 0.01;
+      pool.mesh.visible = o > 0.01 && pool.ready !== false;
       if (pool.mesh.visible && Math.abs(Math.atan2(Math.sin(yaw - t.tagYaw), Math.cos(yaw - t.tagYaw))) > 0.01) this.placeTags(t, yaw);
     }
 
