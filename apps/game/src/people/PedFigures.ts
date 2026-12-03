@@ -9,6 +9,8 @@ export const FIGURE_KINDS: readonly PuppetKind[] = ['kurta', 'jeans', 'school', 
 export const FIGURE_VARIANTS = FIGURE_KINDS.length;
 /** Figures in the pool when the caller does not say otherwise. */
 export const FIGURE_POOL_DEFAULT = 40;
+/** Seconds between two looks at who is near enough to be given a figure. */
+export const PICK_EVERY_S = 0.2;
 /** A person keeps their figure until they are this much farther than the boundary distance, m. */
 export const FIGURE_HYSTERESIS_M = 5;
 /** Below this speed (m/s) a walking person is shown standing. */
@@ -120,6 +122,8 @@ export class FigurePool {
   private free: PedFigure[][] = Array.from({ length: FIGURE_VARIANTS }, () => []);
   private assigned = new Map<number, PedFigure>();
   private disposed = false;
+  private sincePick = Infinity;
+  private pickedFor = -1;
 
   /** `batch`: the figures are drawn by instancing (one instanced mesh per card of a kind) instead of as meshes in the scene. */
   constructor(private scene: THREE.Object3D, readonly size: number, private paper?: PaperTextures, private batch?: PuppetBatch) {}
@@ -132,9 +136,14 @@ export class FigurePool {
   /** Assign and release figures for the current people, then pose every figure. */
   update(dt: number, people: readonly FigurePerson[], player: XZ): void {
     if (!this.paper || this.disposed) return;
-    const want = pickFigures(people, player, this.size, new Set(this.assigned.keys()));
-    for (const id of [...this.assigned.keys()]) if (!want.has(id)) this.release(id);
-    for (const a of people) if (want.has(a.id) && !this.assigned.has(a.id)) this.acquire(a);
+    // who has a figure is looked at a few times a second, not every frame (it ranks the whole crowd by distance); the figures keep their people between
+    this.sincePick += dt;
+    if (this.sincePick >= PICK_EVERY_S || people.length !== this.pickedFor) {
+      this.sincePick = 0; this.pickedFor = people.length;
+      const want = pickFigures(people, player, this.size, new Set(this.assigned.keys()));
+      for (const id of [...this.assigned.keys()]) if (!want.has(id)) this.release(id);
+      for (const a of people) if (want.has(a.id) && !this.assigned.has(a.id)) this.acquire(a);
+    }
     for (const a of people) this.assigned.get(a.id)?.update(dt, a);
   }
 

@@ -1,3 +1,4 @@
+import { hyp } from '../fastMath.ts';
 import * as THREE from 'three';
 import type { VehicleTuning, VehicleType } from '@ktm/schema';
 import type { PhysicsHost } from '../physics/PhysicsHost.ts';
@@ -203,7 +204,7 @@ export class TrafficSim {
     const far = this.opts.despawnRadius;
     for (let i = this.cars.length - 1; i >= 0; i--) {
       const a = this.cars[i]!;
-      if (a.edge.removed || Math.hypot(a.x - player.x, a.z - player.z) > far) { this.cars.splice(i, 1); this.onDespawn?.(a); continue; }
+      if (a.edge.removed || hyp(a.x - player.x, a.z - player.z) > far) { this.cars.splice(i, 1); this.onDespawn?.(a); continue; }
       // A planned edge streamed out: cut the route there and plan again on what is loaded now.
       const cut = a.route.findIndex((x) => x.edge.removed);
       if (cut >= 0) { a.route.length = cut; this.planRoute(a); }
@@ -213,7 +214,7 @@ export class TrafficSim {
   /** Drivable edges (not foot-class, lanes > 0) with any part within the spawn radius, weighted by length and speed so main roads carry more traffic. */
   private spawnCandidates(player: XZ): NonNullable<TrafficSim['candidates']> {
     const c = this.candidates;
-    if (c && c.version === this.graph.version && Math.hypot(c.at.x - player.x, c.at.z - player.z) < 20) return c;
+    if (c && c.version === this.graph.version && hyp(c.at.x - player.x, c.at.z - player.z) < 20) return c;
     const edges: GraphEdge[] = []; const cum: number[] = []; let total = 0;
     const r = this.opts.spawnRadius;
     for (const e of this.graph.edges()) {
@@ -245,9 +246,9 @@ export class TrafficSim {
       if (edge.length < len + 2) continue;
       const s = len / 2 + 1 + o.random() * (edge.length - len - 2);
       const p = this.lanePoint(edge, forward, s);
-      const d = Math.hypot(p.x - player.x, p.z - player.z);
+      const d = hyp(p.x - player.x, p.z - player.z);
       if (d > o.spawnRadius || d < minD) continue;
-      if (this.cars.some((a) => (a.edge === edge && a.forward === forward && Math.abs(a.s - s) < SPAWN_SPACING_M) || Math.hypot(a.x - p.x, a.z - p.z) < SPAWN_CLEARANCE_M)) continue;
+      if (this.cars.some((a) => (a.edge === edge && a.forward === forward && Math.abs(a.s - s) < SPAWN_SPACING_M) || hyp(a.x - p.x, a.z - p.z) < SPAWN_CLEARANCE_M)) continue;
       const a = this.addCar(type, edge, forward, s, 0);
       a.v = this.vMax(a) * a.eagerness * (0.5 + 0.5 * o.random());
     }
@@ -295,7 +296,7 @@ export class TrafficSim {
   private direction(x: Exit): XZ {
     const a = this.graph.node(x.forward ? x.edge.from : x.edge.to); const b = this.graph.node(x.forward ? x.edge.to : x.edge.from);
     if (!a || !b) return { x: 0, z: 0 };
-    const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const l = hyp(b.x - a.x, b.z - a.z) || 1;
     return { x: (b.x - a.x) / l, z: (b.z - a.z) / l };
   }
 
@@ -434,7 +435,7 @@ function segmentDistance(p: XZ, a: XZ, b: XZ): number {
   const dx = b.x - a.x; const dz = b.z - a.z;
   const l2 = dx * dx + dz * dz;
   const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)) : 0;
-  return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z);
+  return hyp(a.x + dx * t - p.x, a.z + dz * t - p.z);
 }
 
 export interface TrafficViewOptions extends Partial<TrafficOptions> {
@@ -598,7 +599,7 @@ export class Traffic {
   private syncCollider(a: TrafficCar, cy: number, yaw: number, player: XZ): void {
     const boxes = this.physics.boxes;
     if (!boxes) return; // the world is not loaded: nothing is driven, nothing to hit
-    const d = Math.hypot(a.x - player.x, a.z - player.z);
+    const d = hyp(a.x - player.x, a.z - player.z);
     const has = boxes.has(a.id);
     if (!has && d > this.colliderRadius) return;
     if (has && d > this.colliderRadius + COLLIDER_HYSTERESIS_M) { boxes.drop(a.id); return; }

@@ -396,6 +396,8 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await page.keyboard.press('Escape');
     await sleep(1);
     await mark(page, 'explore0');
+    // --alloc: the sampling heap profiler, from here to the end of the route: what allocates (the garbage the collector then has to take)
+    if (flag('alloc')) { await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.startSampling', { samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true } as never); }
     // every shader program that appears from here on, and the meshes that use it (verbose reports them next to the GL stalls):
     // each frame, a new entry in the renderer's program list is matched to the visible meshes whose material runs it
     // (only with --verbose: walking the scene in every frame to name the programs is main-thread work of its own, which the figures must not carry)
@@ -469,6 +471,14 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const toDrive = await timedSwitch(page, 'drive'); switches.push(toDrive);
     await page.keyboard.down('w'); await sleep(VALLEY.drive); await page.keyboard.up('w');
     await mark(page, 'end');
+    if (flag('alloc')) {
+      const { profile: heap } = await cdp.send('HeapProfiler.stopSampling');
+      type HeapNode = { callFrame: { functionName: string; url: string; lineNumber: number }; selfSize: number; children: HeapNode[] };
+      const by = new Map<string, number>(); let all = 0;
+      const walk = (n: HeapNode): void => { const k = `${n.callFrame.functionName || '(anonymous)'} ${n.callFrame.url.split('/').pop() ?? ''}:${n.callFrame.lineNumber}`; by.set(k, (by.get(k) ?? 0) + n.selfSize); all += n.selfSize; n.children.forEach(walk); };
+      walk(heap.head as unknown as HeapNode);
+      console.log(`allocation over the route, ${(all / 1048576).toFixed(0)} MB sampled; the largest by the function that allocated:\n${[...by].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, n]) => `  ${(n / 1048576).toFixed(2).padStart(7)} MB  ${k}`).join('\n')}`);
+    }
     // Draw calls: what each loaded tile adds to a frame, by detail (meshes shown; a mesh that casts a shadow is drawn again in the shadow pass), and the calls per frame.
     const { out: drawn, heavy, census, programs, inst } = await page.evaluate(() => {
       const k = (window as unknown as { __ktm: { scene: { traverse(f: (o: unknown) => void): void }; streamer: { loaded(): Map<string, { lod: number; group: { traverse(f: (o: { isMesh?: boolean; visible: boolean; castShadow: boolean; name: string }) => void): void } }> } } }).__ktm;
