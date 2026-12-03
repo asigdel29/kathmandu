@@ -188,6 +188,13 @@ async function main(): Promise<void> {
   const driveNow = !lean || Boolean(startVehicle || config.activity || config.garage.length > 0 || config.ride);
   const ridesNow = !lean || Boolean(config.ride);
   const exploreNow = !lean || Boolean(config.place);
+  // Weather: the live feed (polled from the game loop, offline falls back to a default sky) or a chosen preset.
+  const weather = new WeatherSystem({
+    poller: new WeatherPoller((url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))),
+    mode: config.weather, clearAir: config.clearAir,
+  });
+  // The live feed is asked for now, while the manifest and the paper are on their way, so the wait for it before the first frame is the time it takes, not that plus theirs.
+  if (weather.mode === 'live') weather.poll(startNow);
   const manifest = await loadManifest(config.worldBase);
   performance.mark('ktm:manifest');
   /** Parts that load after the first frame, in the order they appear. */
@@ -223,15 +230,9 @@ async function main(): Promise<void> {
   const walk = new WalkWorld();
   performance.mark('ktm:physics');
   const clock = createClock({ timeGiven: config.timeGiven, timeOfDay: config.timeOfDay, resumeTime: resume.timeOfDay, date: config.date, frozen: config.freeze, nowMs: startNow });
-  // Weather: the live feed (polled from the game loop, offline falls back to a default sky) or a chosen preset.
-  const weather = new WeatherSystem({
-    poller: new WeatherPoller((url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))),
-    mode: config.weather, clearAir: config.clearAir,
-  });
   const sunNow = () => clock.sunTimes();
   // The live sky is asked for before the first frame (a short wait at most), so the world opens in today's weather rather than changing under the player.
   if (weather.mode === 'live') {
-    weather.poll(startNow);
     for (let waited = 0; waited < LIVE_WAIT_MS && !weather.poller.settled; waited += 50) await new Promise((r) => setTimeout(r, 50));
   }
   look.setTime(clock.time, config.mood, sunNow());
