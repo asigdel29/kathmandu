@@ -13,7 +13,8 @@ interface Entry { center: THREE.Vector3; radius: number; height: number; wasVisi
  */
 export class GroupCull {
   private readonly items = new Map<THREE.Object3D, Entry>();
-  private readonly frustum = new THREE.Frustum();
+  /** The camera's frustum as of the last update: what else that is culled by view (the crowd) tests against. */
+  readonly frustum = new THREE.Frustum();
   private readonly pv = new THREE.Matrix4();
   private readonly sphere = new THREE.Sphere();
   private readonly box = new THREE.Box3();

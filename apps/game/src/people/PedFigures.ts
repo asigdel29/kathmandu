@@ -136,7 +136,6 @@ export class FigurePool {
     for (const id of [...this.assigned.keys()]) if (!want.has(id)) this.release(id);
     for (const a of people) if (want.has(a.id) && !this.assigned.has(a.id)) this.acquire(a);
     for (const a of people) this.assigned.get(a.id)?.update(dt, a);
-    this.batch?.sync();
   }
 
   dispose(): void {

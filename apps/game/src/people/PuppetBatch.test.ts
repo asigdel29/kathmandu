@@ -24,6 +24,7 @@ describe('PuppetBatch', () => {
     pool.update(1 / 60, people, { x: 0, z: 0 });
     await settle();
     pool.update(1 / 60, people, { x: 0, z: 0 });
+    batch.sync();
     const meshes = instanced(scene);
     expect(meshes.length).toBeGreaterThan(8);
     expect(new Set(meshes.map((m) => m.count))).toEqual(new Set([3]));
@@ -41,6 +42,7 @@ describe('PuppetBatch', () => {
     pool.update(1 / 60, people, { x: 0, z: 0 });
     await settle();
     pool.update(1 / 60, people, { x: 0, z: 0 });
+    batch.sync();
     const a = instanced(scene)[0]!, m = new THREE.Matrix4();
     a.getMatrixAt(0, m);
     const e = m.elements;
@@ -59,11 +61,13 @@ describe('PuppetBatch', () => {
     const pool = new FigurePool(scene, 4, paper, batch);
     const people = [walking(0, 1)];
     pool.update(1 / 60, people, { x: 0, z: 0 });
+    batch.sync();
     const figure = scene.children.find((c) => c.name.startsWith('puppet-'));
     expect(figure).toBeDefined();
     expect(instanced(scene).every((m) => !m.visible)).toBe(true);
+    expect(figure!.parent).toBe(scene);
     link(); await settle();
-    pool.update(1 / 60, people, { x: 0, z: 0 });
+    batch.sync();
     expect(figure!.parent).toBeNull();
     expect(instanced(scene).every((m) => m.visible && m.count === 1)).toBe(true);
     pool.dispose(); batch.dispose();
@@ -75,10 +79,33 @@ describe('PuppetBatch', () => {
     const pool = new FigurePool(scene, 1, paper, batch);
     pool.update(1 / 60, [walking(0, 1)], { x: 0, z: 0 });
     await settle();
-    pool.update(1 / 60, [walking(0, 1)], { x: 0, z: 0 });
+    batch.sync();
     expect(instanced(scene)[0]!.count).toBe(1);
     pool.update(1 / 60, [walking(0, 500), walking(1, 1)], { x: 0, z: 0 }); // person 1 is nearer: person 0 loses the one figure
     expect(pool.has(0)).toBe(false);
+    await settle(); // the other kind's instanced programs are linked
+    batch.sync();
+    expect(batch.drawn).toBe(1);
+    pool.dispose(); batch.dispose();
+  });
+
+  it('draws only the figures in view, and nothing of a kind none of whose figures is', async () => {
+    const scene = new THREE.Scene();
+    const batch = new PuppetBatch(scene, 4);
+    const pool = new FigurePool(scene, 4, paper, batch);
+    const people = [walking(0, 0, 20), walking(1, 0, 25), walking(5, 0, 900)]; // two kinds: ids 0 and 1 stand in view, id 5 (the same kind as 1) far behind it
+    pool.update(1 / 60, people, { x: 0, z: 0 });
+    await settle();
+    pool.update(1 / 60, people, { x: 0, z: 0 });
+    const cam = new THREE.PerspectiveCamera(50, 1.6, 1, 200); cam.position.set(0, 10, 0); cam.lookAt(0, 0, 25); cam.updateMatrixWorld(true);
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    batch.sync(frustum);
+    expect(batch.drawn).toBe(2);
+    cam.lookAt(0, 0, -100); cam.updateMatrixWorld(true);
+    frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    batch.sync(frustum);
+    expect(batch.drawn).toBe(0);
+    expect(instanced(scene).every((m) => !m.visible)).toBe(true);
     pool.dispose(); batch.dispose();
   });
 });

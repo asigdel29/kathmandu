@@ -10,6 +10,10 @@ interface Variant {
   ready: boolean;
 }
 
+/** A figure is about this tall (m); its shadow reaches this far (m) from its feet at the lowest key light that casts one worth keeping. */
+const HEIGHT_M = 2;
+const SHADOW_REACH_M = 10;
+
 const _cards = (root: THREE.Object3D): THREE.Mesh[] => {
   const out: THREE.Mesh[] = [];
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) out.push(o as THREE.Mesh); });
@@ -28,6 +32,7 @@ export class PuppetBatch {
   precompile?: (o: THREE.Object3D) => Promise<void>;
   /** Drawn instances in the last sync. */
   drawn = 0;
+  private readonly ball = new THREE.Sphere();
 
   constructor(private readonly scene: THREE.Object3D, private readonly capacity: number) {}
 
@@ -70,18 +75,28 @@ export class PuppetBatch {
     return g;
   }
 
-  /** Once per frame, after the figures are posed: the figures of a variant that is ready are written into its instances, the rest stand in the scene card by card. */
-  sync(): void {
+  /**
+   * Once per frame, after the figures are posed: the figures of a variant that is ready are written into its instances, the rest stand in the
+   * scene card by card. With a `frustum` only the figures in view are written (a figure out of view, whose shadow cannot fall into view either,
+   * costs nothing), and a kind with none in view is not drawn at all.
+   */
+  sync(frustum?: THREE.Frustum): void {
     let drawn = 0;
     for (const v of this.variants.values()) {
       if (!v.ready) { for (const f of v.figures) if (f.parent !== this.scene) this.scene.add(f); for (const m of v.meshes) m.visible = false; continue; }
-      const n = Math.min(v.figures.length, this.capacity);
-      for (let j = 0; j < n; j++) {
-        const f = v.figures[j]!;
+      let n = 0;
+      for (let k = 0; k < v.figures.length && n < this.capacity; k++) {
+        const f = v.figures[k]!;
         if (f.parent) f.removeFromParent();
+        if (frustum) {
+          // a figure is a person's height and reach round the point on the ground it stands on, and its shadow falls a few metres from it
+          this.ball.center.copy(f.position).y += HEIGHT_M / 2; this.ball.radius = HEIGHT_M / 2 + SHADOW_REACH_M;
+          if (!frustum.intersectsSphere(this.ball)) continue;
+        }
         f.updateMatrixWorld(true);
         const cards = _cardsOf(f, v.cards.length);
-        for (let i = 0; i < cards.length; i++) (v.meshes[i]!.instanceMatrix.array as Float32Array).set(cards[i]!.matrixWorld.elements, j * 16);
+        for (let i = 0; i < cards.length; i++) (v.meshes[i]!.instanceMatrix.array as Float32Array).set(cards[i]!.matrixWorld.elements, n * 16);
+        n++;
       }
       for (const m of v.meshes) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
       drawn += n;

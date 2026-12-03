@@ -1230,6 +1230,7 @@ async function main(): Promise<void> {
     placeHeroes();
     toLight.copy(look.lights.key.position).sub(look.lights.key.target.position);
     cull.update(camera, toLight);
+    crowdBatch.sync(cull.frustum);
     look.render(simTime, lensFocus);
     roadNames.update(camera, lensFocus, innerWidth, innerHeight);
   };
