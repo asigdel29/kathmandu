@@ -126,3 +126,26 @@ describe('previews', () => {
     await s.whenFull(here); // already in
   });
 });
+
+describe('overlapping reconciliations', () => {
+  it('fetch a tile once: one that landed while it waited in a later queue is not fetched again', async () => {
+    const f = fakeLoader(() => false);
+    const s = streamerOf(f.loader, false);
+    const o = tileOrigin(tileId(C.i, C.j));
+    // the view crosses into a neighbouring tile while the first ring is still arriving, again and again
+    const ps: Promise<void>[] = [];
+    for (let step = 0; step < 4; step++) {
+      ps.push(s.update(new THREE.Vector3(o.x + 400 + step * 800, 0, o.z + 400), false, 0));
+      await settle();
+      // one tile lands each time, as the later ring queues are being worked through
+      const name = [...f.pending.keys()][0];
+      if (name) await f.release(name);
+    }
+    for (let i = 0; i < 200 && f.pending.size > 0; i++) { for (const name of [...f.pending.keys()]) await f.release(name); }
+    await Promise.all(ps);
+    const counts = new Map<string, number>();
+    for (const l of f.log) counts.set(l, (counts.get(l) ?? 0) + 1);
+    const twice = [...counts].filter(([, n]) => n > 1).map(([l]) => l);
+    expect(twice).toEqual([]);
+  });
+});

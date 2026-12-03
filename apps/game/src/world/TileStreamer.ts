@@ -146,6 +146,8 @@ export class TileStreamer {
           await this.gate; // held back until the first frame is up (hold())
           if (this.want.get(id) !== lod) continue; // the camera has moved on
           if (preview && this.tiles.has(id)) continue; // its full tile came first
+          const there = this.tiles.get(id);
+          if (there && there.lod === lod && !(there.preview && !preview)) continue; // an earlier reconciliation's load landed it while this one's queue waited
           await this.fetchTile(id, lod, preview);
         }
       };
