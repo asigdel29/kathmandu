@@ -46,6 +46,15 @@ before the page sees it, with or without the game (a bare page measures the same
 handler alone. `--census` lists the meshes and the draw calls by owner, and the report names the parts of the update by
 their cost per frame.
 
+How the game keeps the input path short: the handlers write state and nothing else (no layout read; the canvas box is read
+when it changes), the listeners that do not cancel an event are passive, a drag takes the pointer from `pointerrawupdate` where
+the browser has it, and the camera applies a drag, a key, a wheel notch or a turn in the frame it arrives in (the director and
+the chase camera read the state in the same animation callback that draws, and nothing smooths the player's own input;
+`src/camera/sameFrame.test.ts` holds that). What trails is the Walk camera's follow of the hero (a critically damped spring of
+0.4 s, the paper spec's look): `?camlag=0` follows him rigidly. The canvas asks for `desynchronized: true` (the browser's
+low-latency presentation, where the platform has one; `?desync=0` turns it off, and a capture or a test run does not use it),
+and a frame is one draw submission per animation callback, so nothing queues a second frame (`bun run perf` prints the count).
+
 `budgets.json` holds two sets per profile. `target` is the owner's budget above. `limit` is what the build must hold today:
 `bun run perf -- --check` (the `ci / perf` job) exits 1 when a figure is past its `limit`, and prints which targets are
 still not met; the job's log goes through `tee` with `pipefail` set, so the exit code reaches the job. A limit only moves toward
