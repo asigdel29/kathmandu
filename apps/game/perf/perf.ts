@@ -202,7 +202,7 @@ const dump = (page: Page) => page.evaluate(() => (window as unknown as { __perf:
 const mark = (page: Page, name: string) => page.evaluate((n) => {
   const w = window as unknown as { __perf: { mark(n: string): number; secs?: Record<string, { names: string[]; ms: number[]; frames: number }> }; __ktm?: { latency: { sectionTotals(): { names: string[]; ms: number[] }; frame: { count: number } } } };
   // where the update's time has gone so far, and how many frames have drawn: the difference of two marks is the share of each part over the span
-  if (w.__ktm?.latency) (w.__perf.secs ??= {})[n] = { ...w.__ktm.latency.sectionTotals(), frames: w.__ktm.latency.frame.count };
+  if (typeof w.__ktm?.latency?.sectionTotals === 'function') (w.__perf.secs ??= {})[n] = { ...w.__ktm.latency.sectionTotals(), frames: w.__ktm.latency.frame.count };
   return w.__perf.mark(n);
 }, name);
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));

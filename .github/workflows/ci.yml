@@ -126,6 +126,8 @@ jobs:
       - name: measure the valley route on both profiles and check the budgets
         if: steps.scope.outputs.run == 'true'
         run: |
+          # the check's exit code is the step's: without pipefail `tee` hides it and a figure past its limit would not fail the job
+          set -o pipefail
           WORLD="${WORLD_BASE_URL:-https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/}"
           bun run perf -- --check --ci --headless --label ci --world-url "$WORLD" | tee dist-perf.log
       - name: report

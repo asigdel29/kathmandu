@@ -4,7 +4,7 @@
     "phone": { "firstFrameS": 3, "bytesBeforeFirstFrameKb": 600, "coreJsKb": 250, "fps": 30, "worstFrameMs": 100, "longTasks": 0, "heapMb": 250, "switchMs": 100, "switchLongTaskMs": 50, "tileDraws": 3, "mainP95Ms": 2, "inputP95Ms": 2, "handlerP95Ms": 0.5, "drawsPerFrame": 150 }
   },
   "limit": {
-    "desktop": { "firstFrameS": 1.5, "bytesBeforeFirstFrameKb": 700, "coreJsKb": 480, "fps": 50, "worstFrameMs": 300, "longTasks": 20, "heapMb": 300, "switchMs": 2000, "switchLongTaskMs": 150, "tileDraws": 3, "mainP95Ms": 1000, "inputP95Ms": 1000, "handlerP95Ms": 1000, "drawsPerFrame": 100000 },
-    "phone": { "firstFrameS": 4.5, "bytesBeforeFirstFrameKb": 700, "coreJsKb": 480, "fps": 45, "worstFrameMs": 1000, "longTasks": 60, "heapMb": 300, "switchMs": 20000, "switchLongTaskMs": 500, "tileDraws": 3, "mainP95Ms": 1000, "inputP95Ms": 1000, "handlerP95Ms": 1000, "drawsPerFrame": 100000 }
+    "desktop": { "firstFrameS": 1.5, "bytesBeforeFirstFrameKb": 700, "coreJsKb": 480, "fps": 50, "worstFrameMs": 300, "longTasks": 20, "heapMb": 300, "switchMs": 2000, "switchLongTaskMs": 150, "tileDraws": 3, "mainP95Ms": 20, "inputP95Ms": 30, "handlerP95Ms": 1, "drawsPerFrame": 700 },
+    "phone": { "firstFrameS": 4.5, "bytesBeforeFirstFrameKb": 700, "coreJsKb": 480, "fps": 45, "worstFrameMs": 1000, "longTasks": 60, "heapMb": 300, "switchMs": 20000, "switchLongTaskMs": 500, "tileDraws": 3, "mainP95Ms": 40, "inputP95Ms": 40, "handlerP95Ms": 1, "drawsPerFrame": 200 }
   }
 }
