@@ -239,7 +239,7 @@ async function main(): Promise<void> {
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     // what the shadow pass will draw it with (a depth program `compile` does not build) is linked beside it
-    const shadows = shadowStandIns(o);
+    const shadows = warmer.eager ? new THREE.Group() : shadowStandIns(o); // not before the world is up: the warm-up frames take those, and the first frame waits on nothing more
     const done = lights.during(() => Promise.all([renderer.compileAsync(o, camera, lit ? scene : (o as unknown as THREE.Scene)), shadows.children.length ? renderer.compileAsync(shadows, camera, scene) : undefined]));
     renderer.setRenderTarget(was);
     // linked in the background, then read for the first time a few ms per frame, so the first draw is neither
