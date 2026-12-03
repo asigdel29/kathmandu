@@ -232,6 +232,7 @@ async function main(): Promise<void> {
   // The scene is drawn into the post pass's linear target, and a program is keyed on the target it is drawn into: compiled against the canvas
   // (no target set) it would be a program nothing uses, and the first real draw would link its own on this thread.
   const warmer = new ProgramWarmer(renderer as unknown as WarmRenderer);
+  warmer.eager = true; // under the loading screen no frame is running to spare: the reads are made at once, until the world is up
   // each compile call walks the whole scene for its lights (tens of ms with the heroes in): this answers the walk from a short list
   const lights = new LightWalk(scene);
   const compileInScene = (o: THREE.Object3D, target: THREE.WebGLRenderTarget = look.post.rtScene, lit = true): Promise<void> => {
@@ -895,6 +896,7 @@ async function main(): Promise<void> {
   if (navigator.webdriver || document.body.classList.contains('capture')) await audio.prepare();
   performance.mark('ktm:ready');
   window.__ktmReady = true;
+  warmer.eager = false;
   prints.enabled = printsInWorker;
   releaseTiles();
   streamer.previews = lean;

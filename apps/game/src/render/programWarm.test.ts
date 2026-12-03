@@ -62,6 +62,17 @@ describe('ProgramWarmer', () => {
     expect(calls.length).toBe(2);
   });
 
+  it('reads everything at once, with no frame, while it is eager (the loading screen)', async () => {
+    const { renderer, mesh, calls } = rig();
+    const g = new THREE.Group(); for (let i = 0; i < 6; i++) g.add(mesh());
+    const frames: (() => void)[] = [];
+    const w = new ProgramWarmer(renderer, { budgetMs: 1, now: () => calls.length * 3, nextFrame: (f) => { frames.push(f); } });
+    w.eager = true;
+    await w.warm(g);
+    expect(calls.length).toBe(6);
+    expect(frames.length).toBe(0);
+  });
+
   it('resolves when the work is done even if no frame ever comes (a background tab)', async () => {
     vi.useFakeTimers();
     const { renderer, mesh, calls } = rig();

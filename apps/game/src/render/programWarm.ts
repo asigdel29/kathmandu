@@ -26,6 +26,8 @@ export class ProgramWarmer {
   private readonly now: () => number;
   private readonly nextFrame: (f: () => void) => void;
   private readonly fallbackMs: number;
+  /** While nothing is animating (the loading screen) there is no frame to spare the reads from: they are all made at once. */
+  eager = false;
 
   constructor(private readonly renderer: WarmRenderer, o: WarmOptions = {}) {
     this.budget = o.budgetMs ?? 3;
@@ -47,6 +49,7 @@ export class ProgramWarmer {
       const p = this.renderer.properties.get(m).currentProgram;
       if (p && !this.seen.has(p)) { this.seen.add(p); this.queue.push(p); }
     }
+    if (this.eager) { this.drain(); this.release(); return Promise.resolve(); }
     return new Promise<void>((resolve) => {
       if (this.queue.length === 0 && !this.scheduled) { resolve(); return; }
       this.waiting.push(resolve);
