@@ -65,6 +65,8 @@ export interface Config {
   flights?: string;
   /** `?exposure=2`: multiply the grade's exposure. A test flag: the look gate (tools/look) uses it to prove a blown-out frame fails. */
   exposureScale?: number;
+  /** `?camlag=0`: the Walk camera follows the hero rigidly instead of trailing him (seconds, 0 to 1; unset keeps the paper-spec trail). It never delays the player's own turn, tilt or zoom. */
+  cameraLag?: number;
 }
 
 /** The vehicle types a `garage` value names: `1` is all of them; a comma list keeps the valid names. */
@@ -72,6 +74,11 @@ export function garageTypes(value: string | null): VehicleType[] {
   if (!value) return [];
   if (value === '1') return [...VehicleType.options];
   return value.split(',').flatMap((v) => { const p = VehicleType.safeParse(v); return p.success ? [p.data] : []; });
+}
+
+function parseCameraLag(v: string | null): number | undefined {
+  const n = v === null || v === '' ? NaN : Number(v);
+  return Number.isFinite(n) && n >= 0 && n <= 1 ? n : undefined;
 }
 
 function parseExposureScale(v: string | null): number | undefined {
@@ -118,5 +125,6 @@ export function readConfig(search: string, worldBase: string): Config {
     tihar: q.get('tihar') === '1' ? true : q.get('tihar') === '0' ? false : undefined,
     flights: q.get('flights') && /^[\w./-]+$/.test(q.get('flights')!) ? q.get('flights')! : undefined,
     exposureScale: parseExposureScale(q.get('exposure')),
+    cameraLag: parseCameraLag(q.get('camlag')),
   };
 }

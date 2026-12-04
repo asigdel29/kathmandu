@@ -4,6 +4,8 @@
  * The class only gathers what happened since the last frame (`drain()`); the camera director turns it into motion.
  */
 
+import { latency } from '../perf/latency.ts';
+
 export interface Ndc { x: number; y: number }
 export interface ZoomEvent { factor: number; at: Ndc }
 
@@ -43,19 +45,34 @@ export class ExploreInput {
   /** While false the gestures are ignored (a menu is open, or Walk has the mouse). */
   enabled = true;
 
+  /** The canvas box, read when it changes and never inside a handler (a layout read there waits for the page's layout). */
+  private box = { left: 0, top: 0, width: 1, height: 1 };
+  /** The browser reports the pointer as it moves (before the frame's own pointermove): a drag lands that much sooner. */
+  private readonly raw = typeof window !== 'undefined' && 'onpointerrawupdate' in window;
+
   constructor(private canvas: HTMLElement) {
     canvas.style.touchAction = 'none';
+    this.measureBox();
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.measureBox()).observe(canvas);
+    if (typeof addEventListener !== 'undefined') addEventListener('resize', () => this.measureBox());
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
-    canvas.addEventListener('pointermove', (e) => this.onMove(e));
+    canvas.addEventListener('pointermove', (e) => this.onMove(e, false));
+    if (this.raw) canvas.addEventListener('pointerrawupdate', (e) => this.onMove(e as PointerEvent, true));
     canvas.addEventListener('pointerup', (e) => this.onUp(e, true));
     canvas.addEventListener('pointercancel', (e) => this.onUp(e, false));
+    // not passive: a pinch on a trackpad arrives as a ctrl+wheel, which would zoom the page as well; the handler only writes state
     canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
     canvas.addEventListener('dblclick', (e) => { if (this.enabled) this.g.dbl = this.ndc(e.clientX, e.clientY); });
   }
 
-  ndc(clientX: number, clientY: number): Ndc {
+  private measureBox(): void {
     const r = this.canvas.getBoundingClientRect();
+    this.box.left = r.left; this.box.top = r.top; this.box.width = r.width || 1; this.box.height = r.height || 1;
+  }
+
+  ndc(clientX: number, clientY: number): Ndc {
+    const r = this.box;
     return { x: ((clientX - r.left) / r.width) * 2 - 1, y: -(((clientY - r.top) / r.height) * 2 - 1) };
   }
 
@@ -93,10 +110,18 @@ export class ExploreInput {
     return { dist: Math.hypot(b.x - a.x, b.y - a.y) || 1, angle: Math.atan2(b.y - a.y, b.x - a.x), midY: (a.y + b.y) / 2 };
   }
 
-  private onMove(e: PointerEvent): void {
+  /** `raw`: from pointerrawupdate. A pan or a turn needs only where the pointer is now, so it takes it from either event (the first to arrive); a pinch sums its steps, so it takes pointermove only. */
+  private onMove(e: PointerEvent, raw: boolean): void {
     const p = this.pointers.get(e.pointerId);
     if (!p || !this.enabled) return;
+    const t0 = performance.now();
+    if (this.raw && (raw ? this.mode === 'pinch' : this.mode !== 'pinch')) return;
     p.x = e.clientX; p.y = e.clientY;
+    this.move(e);
+    latency.input('drag', e.timeStamp, t0);
+  }
+
+  private move(e: PointerEvent): void {
     if (this.mode === 'pan') {
       if (Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > TAP_MOVE_PX) this.down.moved = true;
       this.g.dragAt = this.ndc(e.clientX, e.clientY);
@@ -136,7 +161,9 @@ export class ExploreInput {
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
     if (!this.enabled) return;
+    const t0 = performance.now();
     const px = Math.max(-300, Math.min(300, e.deltaY * (e.deltaMode === 1 ? 16 : 1)));
     this.g.zoom.push({ factor: Math.exp(px * WHEEL_ZOOM_PER_PX), at: this.ndc(e.clientX, e.clientY) });
+    latency.input('wheel', e.timeStamp, t0);
   }
 }

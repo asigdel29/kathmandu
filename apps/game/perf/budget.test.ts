@@ -3,12 +3,12 @@ import { gaps, longestIn, longTasksAfter, medianValley, report, valleyTable, vio
 
 const budgets: Budgets = {
   target: {
-    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3 },
-    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3 },
+    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
+    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
   },
   limit: {
-    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4 },
-    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4 },
+    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
+    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
   },
 };
 
@@ -17,7 +17,10 @@ const run = (over: Partial<ValleyResult> = {}): ValleyResult => ({
   firstFrameS: 2.3, bytesBeforeFirstFrame: 9326 * 1024, coreJsBeforeFirstFrame: 2047 * 1024, worldBeforeFirstFrame: 7000 * 1024, requestsBeforeFirstFrame: 28,
   exploreFps: 42, walkFps: 40, worstFrameMs: 2500, slowFrames: 90, longTasks: 90, longTaskWorstMs: 2500, longTaskMs: 28000,
   heapMb: 700, heapAfterGcMb: 150, geometries: 900, textures: 1400, maxGeometries: 1200,
-  switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, tileDrawsLod0: 4, tileDrawsLod1: 4, tileDrawsLod2: 2, drawsPerFrame: 700, ...over,
+  switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, tileDrawsLod0: 4, tileDrawsLod1: 4, tileDrawsLod2: 2, drawsPerFrame: 700, trisPerFrame: 2e6, gapExploreMax: 40, gapWalkMax: 40, mainOver17Explore: 0, mainOver17Walk: 0,
+  mainExploreP50: 1, mainExploreP95: 3, mainExploreP99: 5, mainExploreMax: 9, mainWalkP50: 1, mainWalkP95: 3, mainWalkP99: 5, mainWalkMax: 9, mainStreamP50: 2, mainStreamP95: 6, mainStreamP99: 9, mainStreamMax: 20,
+  inputKeyP50: 0.1, inputKeyP95: 0.3, inputKeyP99: 0.5, inputKeyMax: 1, inputDragP50: 0.1, inputDragP95: 0.3, inputDragP99: 0.5, inputDragMax: 1, inputWheelP50: 0.1, inputWheelP95: 0.3, inputWheelP99: 0.5, inputWheelMax: 1,
+  handlerKeyP50: 0.01, handlerKeyP95: 0.05, handlerKeyP99: 0.1, handlerKeyMax: 0.2, handlerDragP50: 0.01, handlerDragP95: 0.05, handlerDragP99: 0.1, handlerDragMax: 0.2, handlerWheelP50: 0.01, handlerWheelP95: 0.05, handlerWheelP99: 0.1, handlerWheelMax: 0.2, ...over,
 });
 
 it('passes a run inside every limit and reports the targets it does not meet', () => {
@@ -26,6 +29,25 @@ it('passes a run inside every limit and reports the targets it does not meet', (
   expect(unmet).toContain('first frame');
   expect(unmet).toContain('core JS before the first frame');
   expect(unmet).not.toContain('JS heap retained');
+  expect(unmet).toContain('main-thread frame p95');
+  expect(unmet).toContain('draw calls per frame');
+  expect(unmet).not.toContain('input to state p95');
+  expect(unmet).not.toContain('input handler p95');
+});
+
+it('holds the slower of Explore and Walk to the main-thread limit and the slowest handler to the handler limit; the wait before a handler is printed, never held', () => {
+  expect(violations(run({ mainWalkP95: 9 }), budgets).map((c) => c.name)).toEqual(['main-thread frame p95']);
+  expect(violations(run({ mainExploreP95: 9 }), budgets).map((c) => c.name)).toEqual(['main-thread frame p95']);
+  // an event that landed behind a long frame waited a long time: the same build measures 2 ms in one run and 17 in the next, so it is no gate
+  expect(violations(run({ inputDragP95: 25, inputKeyP95: 40 }), budgets)).toEqual([]);
+  expect(gaps(run({ inputDragP95: 25 }), budgets).find((c) => c.name === 'input to state p95')).toMatchObject({ ok: false, reportOnly: true });
+  expect(report(run({ inputDragP95: 25 }), budgets)).toContain('reported, not held (past the figure)');
+  expect(violations(run({ inputWheelP95: 30, handlerWheelP95: 1.5 }), budgets).map((c) => c.name)).toEqual(['input handler p95']); // the wheel's wait is the browser's: only its handler is held
+  expect(violations(run({ drawsPerFrame: 1000 }), budgets).map((c) => c.name)).toEqual(['draw calls per frame']);
+  // a software renderer's frame time says nothing about a player's
+  expect(violations(run({ hardware: false, mainWalkP95: 90, inputKeyP95: 40, drawsPerFrame: 1800 }), budgets)).toEqual([]);
+  // but a handler that does real work is a regression on any machine: the check holds it on the CI runner too
+  expect(violations(run({ hardware: false, handlerKeyP95: 2 }), budgets).map((c) => c.name)).toEqual(['input handler p95']);
 });
 
 it('names each figure that is past its limit, and holds the frame rate from below', () => {

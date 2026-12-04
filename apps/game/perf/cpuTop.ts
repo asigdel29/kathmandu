@@ -80,6 +80,34 @@ export function summedBreakdown(p: CpuProfile, offsetUs: number, windows: { from
   return `${windows.length} frames, ${(busy / 1000).toFixed(0)} ms of work\nby self time:\n${fmt(self)}\nwith callees:\n${fmt(total)}`;
 }
 
+/**
+ * The largest costs of one frame over a span of the route: for each function, the main-thread time per frame of the span, by its own
+ * lines (`self`) and with everything it called (`total`), idle time left out. `frames` is the number of frames the span drew.
+ */
+export function perFrameCosts(p: CpuProfile, offsetUs: number, span: { from: number; to: number }, frames: number, rows = 15): { self: [string, number][]; total: [string, number][]; busyMsPerFrame: number } {
+  const { byId, parent, at } = index(p);
+  const a = span.from * 1000 + offsetUs, b = span.to * 1000 + offsetUs;
+  const total = new Map<string, number>(), self = new Map<string, number>();
+  let busy = 0;
+  for (let i = 0; i < p.samples.length; i++) {
+    if (at[i]! < a || at[i]! >= b) continue;
+    const dt = p.timeDeltas[i + 1] ?? p.timeDeltas[i]!;
+    const leaf = byId.get(p.samples[i]!);
+    if (!leaf || leaf.callFrame.functionName === '(idle)') continue;
+    busy += dt;
+    self.set(keyOf(leaf), (self.get(keyOf(leaf)) ?? 0) + dt);
+    const seen = new Set<string>();
+    for (let id: number | undefined = p.samples[i]; id !== undefined; id = parent.get(id)) {
+      const k = keyOf(byId.get(id)!);
+      if (seen.has(k) || k.startsWith('(root)')) continue;
+      seen.add(k);
+      total.set(k, (total.get(k) ?? 0) + dt);
+    }
+  }
+  const per = (m: Map<string, number>): [string, number][] => [...m].sort((x, y) => y[1] - x[1]).slice(0, rows).map(([k, us]) => [k.replace(/ index-[^:]*/, ''), us / 1000 / Math.max(1, frames)]);
+  return { self: per(self), total: per(total), busyMsPerFrame: busy / 1000 / Math.max(1, frames) };
+}
+
 if (import.meta.main) {
   const [file, mode = 'total', rows = '60'] = process.argv.slice(2);
   if (!file) throw new Error('usage: bun apps/game/perf/cpuTop.ts <cpuprofile.json> [self|total] [rows]');

@@ -1,3 +1,4 @@
+import { hyp } from '../fastMath.ts';
 /**
  * Pedestrian steering: follow a polyline, keep apart from other walkers, sidestep to the left when someone comes the
  * other way, and brake to a halt on request. Pure math in the world XZ plane (metres, X east, Z = -north).
@@ -50,7 +51,7 @@ export function makePath(input: readonly XZ[]): Path {
     if (!last || last.x !== p.x || last.z !== p.z) pts.push({ x: p.x, z: p.z });
   }
   const cum = pts.map(() => 0);
-  for (let i = 1; i < pts.length; i++) cum[i] = cum[i - 1]! + Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.z - pts[i - 1]!.z);
+  for (let i = 1; i < pts.length; i++) cum[i] = cum[i - 1]! + hyp(pts[i]!.x - pts[i - 1]!.x, pts[i]!.z - pts[i - 1]!.z);
   return { pts, cum, length: cum[cum.length - 1] ?? 0 };
 }
 
@@ -78,7 +79,7 @@ export function pointAt(path: Path, s: number): { x: number; z: number; tx: numb
 export function project(path: Path, p: XZ, hint?: number): { s: number; dist: number } {
   const { pts, cum } = path;
   if (pts.length === 0) return { s: 0, dist: Infinity };
-  if (pts.length === 1) return { s: 0, dist: Math.hypot(p.x - pts[0]!.x, p.z - pts[0]!.z) };
+  if (pts.length === 1) return { s: 0, dist: hyp(p.x - pts[0]!.x, p.z - pts[0]!.z) };
   let first = 0; let last = pts.length - 2;
   if (hint !== undefined) {
     first = segmentAt(path, Math.min(path.length, Math.max(0, hint - HINT_WINDOW_M)));
@@ -90,7 +91,7 @@ export function project(path: Path, p: XZ, hint?: number): { s: number; dist: nu
     const dx = b.x - a.x; const dz = b.z - a.z;
     const l2 = dx * dx + dz * dz;
     const t = l2 > 0 ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)) : 0;
-    const d = Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z);
+    const d = hyp(a.x + dx * t - p.x, a.z + dz * t - p.z);
     if (d < best.dist) best = { s: cum[i]! + t * (cum[i + 1]! - cum[i]!), dist: d };
   }
   return best;
@@ -100,9 +101,10 @@ export function project(path: Path, p: XZ, hint?: number): { s: number; dist: nu
  * One steering step for walker a on path (walking towards increasing s). neighbours are other walkers or obstacles
  * (such as the player) to keep away from; stop brakes to a halt. Updates a.x, a.z, a.vx, a.vz and a.s in place.
  */
-export function stepWalker(a: Walker, path: Path, neighbours: readonly XZ[], dt: number, stop = false, p: Partial<SteerParams> = {}): void {
+const NO_PARAMS: Partial<SteerParams> = {};
+export function stepWalker(a: Walker, path: Path, neighbours: readonly XZ[], dt: number, stop = false, p: Partial<SteerParams> = NO_PARAMS): void {
   if (dt <= 0) return;
-  const o = p === STEER_DEFAULTS ? STEER_DEFAULTS : { ...STEER_DEFAULTS, ...p };
+  const o = p === STEER_DEFAULTS || p === NO_PARAMS ? STEER_DEFAULTS : { ...STEER_DEFAULTS, ...p };
   const proj = project(path, a, a.s);
   a.s = Math.max(a.s, proj.s);
 
@@ -112,7 +114,7 @@ export function stepWalker(a: Walker, path: Path, neighbours: readonly XZ[], dt:
     const speed = a.speed * Math.min(1, Math.max(0, remaining / ARRIVE_M));
     const target = pointAt(path, a.s + o.lookahead);
     let hx = target.x - a.x; let hz = target.z - a.z;
-    const hl = Math.hypot(hx, hz);
+    const hl = hyp(hx, hz);
     if (hl > 1e-6) { hx /= hl; hz /= hl; } else { const t = pointAt(path, a.s); hx = t.tx; hz = t.tz; }
     dvx = hx * speed; dvz = hz * speed;
     // Back towards the path once drifted off it.
@@ -125,7 +127,7 @@ export function stepWalker(a: Walker, path: Path, neighbours: readonly XZ[], dt:
     const lx = hz; const lz = -hx;
     for (const n of neighbours) {
       const rx = a.x - n.x; const rz = a.z - n.z;
-      const d = Math.hypot(rx, rz);
+      const d = hyp(rx, rz);
       if (d < o.separation && d > 1e-9) {
         const w = (a.speed * 1.5 * (o.separation - d)) / o.separation / d;
         dvx += rx * w; dvz += rz * w;
@@ -141,21 +143,21 @@ export function stepWalker(a: Walker, path: Path, neighbours: readonly XZ[], dt:
 
   // Acceleration-limited velocity change, then the speed cap.
   let ax = (dvx - a.vx) / dt; let az = (dvz - a.vz) / dt;
-  const al = Math.hypot(ax, az);
+  const al = hyp(ax, az);
   if (al > o.maxAccel) { ax *= o.maxAccel / al; az *= o.maxAccel / al; }
   a.vx += ax * dt; a.vz += az * dt;
-  const v = Math.hypot(a.vx, a.vz);
+  const v = hyp(a.vx, a.vz);
   if (v > o.maxSpeed) { a.vx *= o.maxSpeed / v; a.vz *= o.maxSpeed / v; }
-  if (stop && Math.hypot(a.vx, a.vz) < o.maxAccel * dt * 0.5) { a.vx = 0; a.vz = 0; }
+  if (stop && hyp(a.vx, a.vz) < o.maxAccel * dt * 0.5) { a.vx = 0; a.vz = 0; }
 
   let nx = a.x + a.vx * dt; let nz = a.z + a.vz * dt;
   // Never end the step inside the minimum gap of a neighbour.
   for (const n of neighbours) {
     const rx = nx - n.x; const rz = nz - n.z;
-    const d = Math.hypot(rx, rz);
+    const d = hyp(rx, rz);
     if (d >= o.minGap) continue;
     let ux: number; let uz: number;
-    if (d > 1e-9) { ux = rx / d; uz = rz / d; } else { const pl = Math.hypot(a.x - n.x, a.z - n.z); ux = pl > 1e-9 ? (a.x - n.x) / pl : 1; uz = pl > 1e-9 ? (a.z - n.z) / pl : 0; }
+    if (d > 1e-9) { ux = rx / d; uz = rz / d; } else { const pl = hyp(a.x - n.x, a.z - n.z); ux = pl > 1e-9 ? (a.x - n.x) / pl : 1; uz = pl > 1e-9 ? (a.z - n.z) / pl : 0; }
     nx = n.x + ux * o.minGap; nz = n.z + uz * o.minGap;
   }
   a.x = nx; a.z = nz;
@@ -176,7 +178,7 @@ export function resolveOverlaps(ws: (XZ & { fixed?: boolean })[], minGap = STEER
 export function separatePair(a: XZ & { fixed?: boolean }, b: XZ & { fixed?: boolean }, minGap = STEER_DEFAULTS.minGap): void {
   if (a.fixed && b.fixed) return;
   const dx = b.x - a.x; const dz = b.z - a.z;
-  const d = Math.hypot(dx, dz);
+  const d = hyp(dx, dz);
   if (d >= minGap) return;
   const push = minGap - d;
   // Coincident items split along x.
