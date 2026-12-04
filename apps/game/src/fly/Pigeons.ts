@@ -21,6 +21,9 @@ export class Pigeons {
   /** Birds that burst away in the last update. */
   scatteredNow = 0;
 
+  /** Called with each bird's group as it is made (the game culls them by view). */
+  onRig?: (group: THREE.Object3D) => void;
+
   constructor(private scene: THREE.Scene, private paper: PaperTextures, private perches: PerchField) {}
 
   get count(): number { return this.rigs.length; }
@@ -36,7 +39,7 @@ export class Pigeons {
     // every other perch only: a bird on each would be a plague, not a few
     const sparse = picked.filter((_, i) => i % 2 === 0);
     this.flock = new Flock(sparse, (this.seed += 1), MAX_BIRDS);
-    for (let i = 0; i < this.flock.birds.length; i++) { const r = createPigeon(this.paper); this.scene.add(r.group); this.rigs.push(r); }
+    for (let i = 0; i < this.flock.birds.length; i++) { const r = createPigeon(this.paper); this.scene.add(r.group); this.onRig?.(r.group); this.rigs.push(r); }
     this.builtAt = { x, z };
     this.sinceBuild = 0;
   }

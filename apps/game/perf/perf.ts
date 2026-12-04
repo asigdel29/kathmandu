@@ -17,13 +17,15 @@
 // Options: --tile-encoding identity (serve the tile files plain, as the bucket did before they were uploaded gzipped), --root <repo> (measure another checkout, e.g. a worktree of main), --world <dir> (tiles and manifest, default
 // KTM_WORLD_DIR, else <repo>/dist, else the one-tile fixture), --world-url <base> (tiles and manifest from a published
 // bucket instead), --size 1280x720 (legacy route), --runs N (the median of N), --no-build, --headless, --verbose.
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
-import { firstSampleOf, longTaskBreakdown, summedBreakdown, type CpuProfile } from './cpuTop.ts';
+import { firstSampleOf, longTaskBreakdown, perFrameCosts, summedBreakdown, type CpuProfile } from './cpuTop.ts';
 import { lonLatToLocal } from '@ktm/geo';
 import { gaps, lateArrivals, longestIn, longTasksAfter, medianValley, report, valleyCompare, valleyTable, violations, worstGapAfter, type Budgets, type Profile, type ValleyResult } from './budget.ts';
+import { between, inputFields, mainFields, type Span } from './latencyStats.ts';
 import { bytesBefore, compare, drawRate, isWorld, longTaskTotals, median, SETTLE_S, table, walkStats, type FrameSample, type LongTask, type Resource, type Result, type Window } from './summary.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -47,6 +49,20 @@ if (flag('median')) {
   mkdirSync(join(resolve(HERE, '../../..'), 'dist/perf'), { recursive: true });
   writeFileSync(join(resolve(HERE, '../../..'), 'dist/perf', `${name}.json`), `${JSON.stringify({ ...m, label: name }, null, 2)}\n`);
   console.log(table({ ...m, label: name }));
+  process.exit(0);
+}
+if (flag('vmedian')) {
+  // bun run perf -- --vmedian dist/perf/a-desktop.json dist/perf/b-desktop.json ... --label name: the median of single runs kept as files (before and after runs taken in turn)
+  const files = args.slice(args.indexOf('--vmedian') + 1).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--label');
+  const runs = files.map((f) => JSON.parse(readFileSync(f, 'utf8')) as ValleyResult);
+  if (runs.length === 0) throw new Error('usage: bun run perf -- --vmedian <run.json> ... --label <name>');
+  const m = medianValley(runs);
+  const name = opt('label') ?? 'median';
+  const out = join(resolve(HERE, '../../..'), 'dist/perf');
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, `${name}-${m.profile}.json`), `${JSON.stringify({ ...m, label: name }, null, 2)}\n`);
+  writeFileSync(join(out, `${name}-${m.profile}.md`), `${valleyTable({ ...m, label: name })}\n\n${m.gpu}, ${m.viewport} at DPR ${m.dpr}, ${m.profile} profile, median of ${runs.length} runs\n`);
+  console.log(valleyTable({ ...m, label: name }));
   process.exit(0);
 }
 if (flag('vcompare')) {
@@ -96,6 +112,9 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
   '.glb': 'model/gltf-binary', '.f32': 'application/octet-stream', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.png': 'image/png', '.map': 'application/json' };
 /** What a CDN compresses on the way out; images and audio go as they are. Tile objects (models, heights, json) are stored gzipped with Content-Encoding: gzip, `upload` does that; `--tile-encoding identity` serves them plain, as the bucket did before. */
 const COMPRESSED = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.wasm', '.map']);
+/** Answers the bucket throttled (retried) and ones it never gave. */
+const upstream = { throttled: 0, lost: 0 };
+const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 const TILES_GZIPPED = (opt('tile-encoding') ?? 'gzip') !== 'identity';
 const onWire = (path: string, ext: string): boolean => COMPRESSED.has(ext) || (TILES_GZIPPED && path.startsWith('/world/tiles/'));
 const stripHash = (p: string) => p.replace(/^(\/world\/(?:tiles|heroes)\/[^/]+)\/[0-9a-f]{64}\//, '$1/');
@@ -104,18 +123,33 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
   const gz = new Map<string, Uint8Array>();
   const server = Bun.serve({
     port: 0,
+    idleTimeout: 120, // a request waits while the bucket is asked again
     async fetch(req) {
       const path = decodeURIComponent(new URL(req.url).pathname);
       if (path.startsWith('/world/') && opt('world-url')) {
         // Tiles and the manifest from a published bucket: forwarded, then compressed the way a local file would be.
-        const up = await fetch(`${opt('world-url')!.replace(/\/+$/, '')}${path.slice('/world'.length)}`, { headers: { 'Accept-Encoding': 'gzip' } });
-        if (!up.ok) return new Response(null, { status: up.status });
+        // What the bucket gave once is kept on disk (an hour), so a run asks it for nothing it has already given: the public bucket
+        // answers 429 when several runs share it, and a run that lost tiles measured an emptier world. A throttled request is asked
+        // again after a pause; what is still lost is counted (the run is then run again).
+        const base = opt('world-url')!.replace(/\/+$/, '');
         const ext = extname(path);
-        const raw = new Uint8Array(await up.arrayBuffer());
+        const keep = join(resolve(HERE, '../../..'), 'dist/perf/world-cache', createHash('sha1').update(base).digest('hex').slice(0, 8), path.replace(/[^\w.-]+/g, '_'));
+        let raw: Uint8Array<ArrayBuffer>, gzipped: boolean;
+        if (existsSync(keep) && Date.now() - statSync(keep).mtimeMs < 3600_000) { raw = new Uint8Array(readFileSync(keep)); gzipped = existsSync(`${keep}.gz`); } else {
+          let up = await fetch(`${base}${path.slice('/world'.length)}`, { headers: { 'Accept-Encoding': 'gzip' } });
+          for (let k = 1; k <= 6 && (up.status === 429 || up.status >= 500); k++) { upstream.throttled++; await sleep(0.5 * k * k); up = await fetch(`${base}${path.slice('/world'.length)}`, { headers: { 'Accept-Encoding': 'gzip' } }); }
+          if (up.status === 429 || up.status >= 500) upstream.lost++;
+          if (!up.ok) return new Response(null, { status: up.status });
+          raw = new Uint8Array(await up.arrayBuffer());
+          gzipped = up.headers.get('content-encoding') === 'gzip';
+          mkdirSync(dirname(keep), { recursive: true });
+          writeFileSync(keep, raw);
+          if (gzipped) writeFileSync(`${keep}.gz`, ''); else if (existsSync(`${keep}.gz`)) unlinkSync(`${keep}.gz`);
+        }
         const headers: Record<string, string> = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' };
-        let out = raw;
+        let out: Uint8Array = raw;
         // What the bucket sends is what a browser would get: a tile object stored gzipped (Content-Encoding: gzip) goes on gzipped, a plain one stays plain.
-        if (COMPRESSED.has(ext) || up.headers.get('content-encoding') === 'gzip') { out = Bun.gzipSync(raw); headers['Content-Encoding'] = 'gzip'; }
+        if (COMPRESSED.has(ext) || gzipped) { out = Bun.gzipSync(raw); headers['Content-Encoding'] = 'gzip'; }
         headers['Content-Length'] = String(out.byteLength);
         return new Response(req.method === 'HEAD' ? null : (out as unknown as BodyInit), { headers });
       }
@@ -146,15 +180,17 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
 const RECORDER = `(() => {
   // A person's visit, not an automated one: the game builds its sound engine at once for automated runs (capture, tests) and on the first key press for people.
   Object.defineProperty(navigator, 'webdriver', { get: () => false });
-  const P = window.__perf = { frames: [], long: [], loaf: [], ready: null, marks: {}, draws: 0, errors: [] };
+  const P = window.__perf = { frames: [], long: [], loaf: [], ready: null, marks: {}, draws: 0, tris: 0, errors: [] };
   for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
     if (!C) continue;
+    // triangles drawn: the vertex count of each triangle-list call (instances times it), by what each call's arguments are
+    const count = { drawArrays: (a) => a[2], drawElements: (a) => a[1], drawArraysInstanced: (a) => a[2] * a[3], drawElementsInstanced: (a) => a[1] * a[4], drawRangeElements: (a) => a[3] };
     for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
       const o = C.prototype[m];
-      if (o) C.prototype[m] = function () { P.draws++; return o.apply(this, arguments); };
+      if (o) C.prototype[m] = function () { P.draws++; if (arguments[0] === 4) P.tris += count[m](arguments) / 3; else if (arguments[0] === 5 || arguments[0] === 6) P.tris += Math.max(0, count[m](arguments) - 2); return o.apply(this, arguments); };
     }
   }
-  let seen = 0;
+  let seen = 0, seenTris = 0;
   // GL calls that stalled the main thread (a buffer or texture upload, a program link): what they were and how long they took.
   P.gl = [];
   for (const C of [window.WebGL2RenderingContext]) {
@@ -180,24 +216,32 @@ const RECORDER = `(() => {
       };
     }
   }
-  const loop = (t) => { P.frames.push({ t, draws: P.draws - seen }); seen = P.draws; requestAnimationFrame(loop); };
+  const loop = (t) => { P.frames.push({ t, draws: P.draws - seen, tris: P.tris - seenTris }); seen = P.draws; seenTris = P.tris; requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.long.push({ start: e.startTime, duration: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) { P.errors.push(String(e)); }
   // Long animation frames name the scripts that ran in them (with --readable the build keeps its function names).
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.loaf.push({ start: e.startTime, duration: e.duration, block: e.blockingDuration, scripts: (e.scripts || []).map((s) => ({ d: s.duration, f: s.sourceFunctionName, u: (s.sourceURL || '').split('/').pop(), c: s.sourceCharPosition, inv: s.invoker, t: s.invokerType })) }); }).observe({ type: 'long-animation-frame', buffered: true }); } catch (e) { P.errors.push(String(e)); }
   let ready;
   Object.defineProperty(window, '__ktmReady', { configurable: true, get: () => ready, set: (v) => { ready = v; if (v && P.ready === null) P.ready = performance.now(); } });
-  P.mark = (name) => { P.marks[name] = performance.now(); return P.marks[name]; };
+  // DOM writes: the page's mutation records, counted (the report gives them per frame, so an interface that writes only on change shows as about 0)
+  P.dom = 0; P.domAt = {}; P.domBy = {};
+  try { new MutationObserver((r) => { P.dom += r.length; for (const x of r) { const t = x.target, k = (t.id ? '#' + t.id : t.nodeName + (t.className && typeof t.className === 'string' ? '.' + t.className.split(' ')[0] : '')) + ' ' + x.type + (x.attributeName ? ':' + x.attributeName : ''); P.domBy[k] = (P.domBy[k] || 0) + 1; } }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); } catch (e) { P.errors.push(String(e)); }
+  P.mark = (name) => { P.marks[name] = performance.now(); P.domAt[name] = P.dom; return P.marks[name]; };
   P.geoMax = 0;
   setInterval(() => { const i = window.__ktm && window.__ktm.look && window.__ktm.look.renderer && window.__ktm.look.renderer.info; if (i) P.geoMax = Math.max(P.geoMax, i.memory.geometries); }, 500);
   addEventListener('error', (e) => P.errors.push(String(e.message)));
 })();`;
 
 interface Loaf { start: number; duration: number; block: number; scripts: { d: number; f: string; u: string; c: number; inv: string; t: string }[] }
-interface Dump { frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
+type Secs = { names: string[]; ms: number[]; frames: number };
+interface Dump { dom?: number; domAt?: Record<string, number>; domBy?: Record<string, number>; secs?: Record<string, Secs>; frames: FrameSample[]; long: LongTask[]; loaf: Loaf[]; builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[]; gl: { m: string; t: number; d: number; bytes: number; w: number; at: string }[]; ready: number | null; marks: Record<string, number>; errors: string[]; geoMax: number }
 const dump = (page: Page) => page.evaluate(() => (window as unknown as { __perf: Dump }).__perf);
-const mark = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { __perf: { mark(n: string): number } }).__perf.mark(n), name);
-const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
+const mark = (page: Page, name: string) => page.evaluate((n) => {
+  const w = window as unknown as { __perf: { mark(n: string): number; secs?: Record<string, { names: string[]; ms: number[]; frames: number }> }; __ktm?: { latency: { sectionTotals(): { names: string[]; ms: number[] }; frame: { count: number } } } };
+  // where the update's time has gone so far, and how many frames have drawn: the difference of two marks is the share of each part over the span
+  if (typeof w.__ktm?.latency?.sectionTotals === 'function') (w.__perf.secs ??= {})[n] = { ...w.__ktm.latency.sectionTotals(), frames: w.__ktm.latency.frame.count };
+  return w.__perf.mark(n);
+}, name);
 
 async function launch(headless: boolean) {
   // CI has no GPU: its software renderer (--ci) is switched on explicitly, and `hardware: false` in the result keeps the time and frame figures out of the check.
@@ -315,6 +359,8 @@ const PROFILES: Record<Profile, { w: number; h: number; dpr: number; cpu: number
 };
 /** The valley route, in seconds: Explore over six legs, the switch to Walk, a walk in Asan, the switch back, a short drive. */
 export const VALLEY = { leg: 5, legs: 6, walk: 20, rest: 2, drive: 4 } as const;
+/** The streaming window: the first seconds after the first frame, while the ring of tiles arrives. */
+const STREAM_WINDOW_MS = 8000;
 const SWITCH_SETTLE_MS = 700; // the camera's hand-off between modes runs 600 ms after the mode has changed
 
 /** Explore's legs, as (lon, lat, heading): Boudha, Bhaktapur, Patan, Kirtipur, Swayambhu, then Asan, where the walk begins. */
@@ -333,6 +379,28 @@ async function timedSwitch(page: Page, kind: 'walk' | 'explore' | 'drive'): Prom
     while (!arrived() && performance.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 2));
     return { t0, ms: arrived() ? performance.now() - t0 : -1 };
   }, kind);
+}
+
+/** What a player does with the hand: left-drags across the view and back, a run of wheel notches in and out, and the pan keys; each one is timed in the page, from the browser's stamp on the event to the end of the handler. */
+async function exploreInputs(page: Page, w: number, h: number): Promise<void> {
+  const cx = Math.round(w / 2), cy = Math.round(h / 2);
+  await page.mouse.move(cx, cy);
+  for (let d = 0; d < 4; d++) {
+    await page.mouse.down();
+    for (let i = 1; i <= 24; i++) { await page.mouse.move(cx + (d % 2 ? -1 : 1) * i * 6, cy + i * 2); await sleep(0.008); }
+    for (let i = 23; i >= 0; i--) { await page.mouse.move(cx + (d % 2 ? -1 : 1) * i * 6, cy + i * 2); await sleep(0.008); }
+    await page.mouse.up();
+    await sleep(0.3);
+  }
+  for (let i = 0; i < 24; i++) { await page.mouse.wheel(0, i % 2 ? 120 : -120); await sleep(0.04); }
+  for (let i = 0; i < 12; i++) { const k = i % 2 ? 'a' : 'd'; await page.keyboard.down(k); await sleep(0.06); await page.keyboard.up(k); await sleep(0.04); }
+  await sleep(0.5);
+}
+/** The same in Walk: steering keys and the wheel that zooms the chase camera. */
+async function walkInputs(page: Page): Promise<void> {
+  for (let i = 0; i < 12; i++) { const k = i % 2 ? 'a' : 'd'; await page.keyboard.down(k); await sleep(0.06); await page.keyboard.up(k); await sleep(0.04); }
+  for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, i % 2 ? 100 : -100); await sleep(0.04); }
+  await sleep(0.3);
 }
 
 async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult> {
@@ -370,9 +438,12 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await page.keyboard.press('Escape');
     await sleep(1);
     await mark(page, 'explore0');
+    // --alloc: the sampling heap profiler, from here to the end of the route: what allocates (the garbage the collector then has to take)
+    if (flag('alloc')) { await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.startSampling', { samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true } as never); }
     // every shader program that appears from here on, and the meshes that use it (verbose reports them next to the GL stalls):
     // each frame, a new entry in the renderer's program list is matched to the visible meshes whose material runs it
-    await page.evaluate(() => {
+    // (only with --verbose: walking the scene in every frame to name the programs is main-thread work of its own, which the figures must not carry)
+    if (flag('verbose')) await page.evaluate(() => {
       type Obj = { name: string; type: string; visible: boolean; material?: unknown; isInstancedMesh?: boolean; parent?: Obj | null; children: Obj[] };
       const k = (window as unknown as { __ktm: { scene: Obj; look: { renderer: { info: { programs?: { cacheKey: string }[] }; properties: { get(m: unknown): { currentProgram?: { cacheKey: string } } } } } } }).__ktm;
       const P = (window as unknown as { __perf: { builds?: { t: number; what: string; keys?: string[]; matched?: boolean }[] } }).__perf; P.builds = [];
@@ -421,7 +492,16 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       const view = { x: at.x, z: at.z, dist: leg === VALLEY.legs - 1 ? 260 : 1400, tilt: leg === VALLEY.legs - 1 ? 40 : 45, heading };
       await page.evaluate(([v, s]) => (window as unknown as { __ktm: KtmHandle }).__ktm.director.flyTo(v, s), [view, VALLEY.leg] as const);
       await sleep(VALLEY.leg);
+      if (flag('census') && leg < VALLEY.legs - 1) console.log(`${profile} route, Explore at the end of leg ${leg + 1} of ${VALLEY.legs}: ${await coreView(page)}`);
     }
+    if (flag('census')) {
+      // --settle <s>: wait for the streaming to finish before the last census, so two builds are compared with the same tiles resident
+      if (opt('settle')) await sleep(Number(opt('settle')));
+      console.log(`${profile} route, Explore at the end of the legs: ${await coreView(page)}`);
+      const shotDir = opt('shot-dir');
+      if (shotDir) await page.screenshot({ path: join(shotDir, `${opt('label') ?? 'run'}-explore-end.png`) });
+    }
+    await exploreInputs(page, w, h);
     await mark(page, 'explore1');
 
     const switches: { t0: number; ms: number }[] = [];
@@ -431,6 +511,8 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await page.keyboard.down('w');
     const end = Date.now() + VALLEY.walk * 1000;
     while (Date.now() < end) { await sleep(2.6); await page.keyboard.down('d'); await sleep(0.4); await page.keyboard.up('d'); }
+    if (flag('census')) console.log(`${profile} route, Walk: ${await coreView(page)}`);
+    await walkInputs(page);
     await page.keyboard.up('w');
     await mark(page, 'walk1');
     const toExplore = await timedSwitch(page, 'explore'); switches.push(toExplore);
@@ -438,6 +520,14 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const toDrive = await timedSwitch(page, 'drive'); switches.push(toDrive);
     await page.keyboard.down('w'); await sleep(VALLEY.drive); await page.keyboard.up('w');
     await mark(page, 'end');
+    if (flag('alloc')) {
+      const { profile: heap } = await cdp.send('HeapProfiler.stopSampling');
+      type HeapNode = { callFrame: { functionName: string; url: string; lineNumber: number }; selfSize: number; children: HeapNode[] };
+      const by = new Map<string, number>(); let all = 0;
+      const walk = (n: HeapNode): void => { const k = `${n.callFrame.functionName || '(anonymous)'} ${n.callFrame.url.split('/').pop() ?? ''}:${n.callFrame.lineNumber}`; by.set(k, (by.get(k) ?? 0) + n.selfSize); all += n.selfSize; n.children.forEach(walk); };
+      walk(heap.head as unknown as HeapNode);
+      console.log(`allocation over the route, ${(all / 1048576).toFixed(0)} MB sampled; the largest by the function that allocated:\n${[...by].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, n]) => `  ${(n / 1048576).toFixed(2).padStart(7)} MB  ${k}`).join('\n')}`);
+    }
     // Draw calls: what each loaded tile adds to a frame, by detail (meshes shown; a mesh that casts a shadow is drawn again in the shadow pass), and the calls per frame.
     const { out: drawn, heavy, census, programs, inst } = await page.evaluate(() => {
       const k = (window as unknown as { __ktm: { scene: { traverse(f: (o: unknown) => void): void }; streamer: { loaded(): Map<string, { lod: number; group: { traverse(f: (o: { isMesh?: boolean; visible: boolean; castShadow: boolean; name: string }) => void): void } }> } } }).__ktm;
@@ -501,6 +591,21 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
         const offsetUs = sync - syncAt * 1000;
         const longs = d.long.filter((l) => l.start >= d.ready!).map((l) => ({ from: l.start, to: l.start + l.duration, label: `${((l.start - d.marks.explore0!) / 1000).toFixed(1)}s ${l.duration.toFixed(0)}ms` }));
         const slowWins = d.frames.flatMap((f, i) => (i > 0 && f.t > d.ready! + 500 && f.t - d.frames[i - 1]!.t > 25 ? [{ from: d.frames[i - 1]!.t, to: f.t }] : [])); // every frame over 25 ms, all together: the steady spikes under the long tasks
+        // the frames that cost the main thread more than 2 ms, Explore and Walk together: what the slow tail of the distribution was made of
+        const lat0 = await page.evaluate(() => (window as unknown as { __ktm: { latency: { snapshot(): { frame: { t: number[]; v: number[] } } } } }).__ktm.latency.snapshot().frame);
+        const inRoute = (t: number) => (t >= d.marks.explore0! && t <= d.marks.explore1!) || (t >= d.marks.walk0! && t <= d.marks.walk1!);
+        const tail = lat0.t.flatMap((t, i) => (inRoute(t) && lat0.v[i]! > 2 ? [{ from: t, to: t + lat0.v[i]! }] : []));
+        console.log(`what the main-thread frames over 2 ms were made of (Explore and Walk), all together:\n${summedBreakdown(cpu as CpuProfile, offsetUs, tail)}`);
+        // the 15 largest costs of a frame, by the route's parts: ms per frame (the first column by the function's own lines, the second with everything it called)
+        for (const [name, span] of [['Explore', { from: d.marks.explore0!, to: d.marks.explore1! }], ['Walk', { from: d.marks.walk0!, to: d.marks.walk1! }], ['streaming', { from: d.ready!, to: d.ready! + STREAM_WINDOW_MS }]] as const) {
+          const n = d.frames.filter((f) => f.t > span.from && f.t <= span.to).length;
+          const c = perFrameCosts(cpu as CpuProfile, offsetUs, span, n, 15);
+          const col = (xs: [string, number][]) => xs.map(([k, ms], i) => `${String(i + 1).padStart(2)}. ${ms.toFixed(3).padStart(7)} ms  ${k}`);
+          console.log(`the 15 largest costs of a frame, ${name} (${n} frames, ${c.busyMsPerFrame.toFixed(2)} ms of main-thread work per frame in all)\n  by the function's own lines:\n${col(c.self).map((l) => `    ${l}`).join('\n')}\n  with everything it called:\n${col(c.total).map((l) => `    ${l}`).join('\n')}`);
+        }
+        // each main-thread frame over 16.7 ms in Explore or Walk, one by one: when it was, how long, and the functions it was made of
+        const over = lat0.t.flatMap((t, i) => (inRoute(t) && lat0.v[i]! > 16.7 ? [{ from: t, to: t + lat0.v[i]!, label: `${t >= d.marks.walk0! ? 'Walk' : 'Explore'} ${((t - d.marks.explore0!) / 1000).toFixed(1)}s ${lat0.v[i]!.toFixed(1)}ms` }] : []));
+        console.log(`each main-thread frame over 16.7 ms in Explore and Walk (${over.length}), with what it was made of:\n${longTaskBreakdown(cpu as CpuProfile, offsetUs, over, 6).join('\n') || '  none'}`);
         console.log(`what the frames over 25 ms were made of, all together:\n${summedBreakdown(cpu as CpuProfile, offsetUs, slowWins)}`);
         console.log(`what each long task was made of (with everything the function called):\n${longTaskBreakdown(cpu as CpuProfile, offsetUs, longs).join('\n')}`);
       }
@@ -520,9 +625,28 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     const js = bytesBefore(resources, frame, (r) => !isWorld(r) && new URL(r.name).pathname.endsWith('.js'));
     const world = bytesBefore(resources, frame, isWorld);
     const total = bytesBefore(resources, Infinity);
+    const trisMedian = (() => { const c = d.frames.filter((f) => f.t > frame + 500).map((f) => f.tris ?? 0).sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)]! : 0; })();
+    if (d.secs?.explore0 && d.secs.explore1 && d.secs.walk0 && d.secs.walk1) {
+      const per = (a: Secs, b: Secs) => b.names.map((n, i) => [n, (b.ms[i]! - (a.ms[a.names.indexOf(n)] ?? 0)) / Math.max(1, b.frames - a.frames)] as const);
+      const ex = new Map(per(d.secs.explore0, d.secs.explore1)), wk = new Map(per(d.secs.walk0, d.secs.walk1));
+      const names = [...new Set([...ex.keys(), ...wk.keys()])];
+      const sum = (m: Map<string, number>) => [...m.values()].reduce((x, y) => x + y, 0);
+      console.log(`${profile} where the update's time goes, ms per frame (Explore, Walk):\n${names.map((n) => `  ${(ex.get(n) ?? 0).toFixed(3).padStart(7)} ${(wk.get(n) ?? 0).toFixed(3).padStart(7)}  ${n}`).join('\n')}\n  ${sum(ex).toFixed(3).padStart(7)} ${sum(wk).toFixed(3).padStart(7)}  the update in all (the rest of the frame is the draw)`);
+    }
+    const lat = await page.evaluate(() => (window as unknown as { __ktm: { latency: { snapshot(): Record<'frame' | 'key' | 'drag' | 'wheel' | 'keyRun' | 'dragRun' | 'wheelRun', { t: number[]; v: number[] }> } } }).__ktm.latency.snapshot());
+    const spans = { Explore: { from: m.explore0!, to: m.explore1! }, Walk: { from: m.walk0!, to: m.walk1! }, Stream: { from: frame, to: frame + STREAM_WINDOW_MS } };
+    const over17 = (s: Span) => between(lat.frame, s).filter((v) => v > 16.7).length;
     const callsMedian = (() => { const c = d.frames.filter((f) => f.t > frame + 500).map((f) => f.draws).sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)]! : 0; })();
     const longestInSwitch = Math.max(0, ...switches.map((s) => (s.ms < 0 ? 0 : longestIn(d.long, s.t0, s.t0 + s.ms + SWITCH_SETTLE_MS))));
     if (errors.length || d.errors.length) console.warn('page errors:', [...errors, ...d.errors]);
+    {
+      // the interface writes only on change: DOM mutation records per drawn frame; and one draw submission per animation callback (nothing queues a second frame)
+      const domPer = (a: string, b: string) => { const f = d.frames.filter((x) => x.t > m[a]! && x.t <= m[b]!).length; return ((d.domAt?.[b] ?? 0) - (d.domAt?.[a] ?? 0)) / Math.max(1, f); };
+      const sub = await page.evaluate(() => { const l = (window as unknown as { __ktm: { latency: { callbacks: number; submits: number; maxSubmits: number } } }).__ktm.latency; return { callbacks: l.callbacks, submits: l.submits, max: l.maxSubmits }; });
+      console.log(`${profile} DOM mutation records per frame: Explore ${domPer('explore0', 'explore1').toFixed(2)}, Walk ${domPer('walk0', 'walk1').toFixed(2)}; draw submissions per animation callback: ${(sub.submits / Math.max(1, sub.callbacks)).toFixed(2)} on average, ${sub.max} at most (${sub.callbacks} callbacks)`);
+      console.log(`${profile} low-latency canvas (desynchronized): ${await page.evaluate(() => { const k = (window as unknown as { __ktm?: { look?: { lowLatency?: boolean } } }).__ktm; return k?.look?.lowLatency === true ? 'honoured by the browser' : 'asked for, not honoured on this platform'; })}`);
+      if (flag('dom') || flag('verbose')) console.log(`${profile} what was written most over the whole route (${d.dom ?? 0} records): ${Object.entries(d.domBy ?? {}).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([k, n]) => `${n}x ${k}`).join('; ')}`);
+    }
     if (flag('verbose')) {
       const early = resources.filter((r) => r.responseEnd <= frame).sort((x, y) => y.transferSize - x.transferSize);
       console.log(`before the first frame, by request (gzip KB): ${early.map((r) => `${(r.transferSize / 1024).toFixed(1)} ${new URL(r.name).pathname.replace(/[0-9a-f]{64}/, '<hash>')}`).join('; ')}`);
@@ -549,8 +673,10 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       switchWalkMs: toWalk.ms, switchExploreMs: toExplore.ms, switchDriveMs: toDrive.ms, switchLongTaskMs: longestInSwitch,
       bytesTotal: total.bytes,
       tileDrawsLod0: Math.max(0, ...drawn[0]!.calls), tileDrawsLod1: Math.max(0, ...drawn[1]!.calls), tileDrawsLod2: Math.max(0, ...drawn[2]!.calls),
-      drawsPerFrame: callsMedian,
+      drawsPerFrame: callsMedian, trisPerFrame: trisMedian,
       lateAt: late.at, lateWorstS: late.worstS,
+      gapExploreMax: ex.worstMs, gapWalkMax: wk.worstMs, mainOver17Explore: over17(spans.Explore), mainOver17Walk: over17(spans.Walk),
+      ...mainFields(lat.frame, spans), ...inputFields(lat, frame),
     };
   } finally { await browser.close(); }
 }
@@ -581,9 +707,12 @@ async function valleyRuns(url: string): Promise<ValleyResult[]> {
     const all: ValleyResult[] = [];
     for (let i = 0; i < runs; i++) {
       let r: ValleyResult | undefined;
-      for (let attempt = 0; attempt < 2 && !r; attempt++) {
-        try { r = await valleyRoute(url, profile); } catch (e) { console.warn(`${profile} run failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}${attempt === 0 ? '; trying again' : ''}`); }
+      for (let attempt = 0; attempt < 3 && !r; attempt++) {
+        const lost0 = upstream.lost;
+        try { r = await valleyRoute(url, profile); } catch (e) { console.warn(`${profile} run failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}${attempt < 2 ? '; trying again' : ''}`); }
+        if (r && upstream.lost > lost0 && attempt < 2) { console.warn(`${profile} run lost ${upstream.lost - lost0} object(s) to the bucket's throttling (it measured an emptier world); running it again`); r = undefined; await sleep(20); }
       }
+      if (upstream.throttled > 0) console.log(`${profile}: the bucket throttled ${upstream.throttled} request(s) so far (asked again), ${upstream.lost} never answered`);
       if (!r) throw new Error(`the ${profile} route did not complete`);
       all.push(r);
       console.log(`${profile} run ${i + 1}/${runs}: first frame ${r.firstFrameS.toFixed(2)} s, explore ${r.exploreFps.toFixed(1)} fps, walk ${r.walkFps.toFixed(1)} fps, worst ${r.worstFrameMs.toFixed(0)} ms, long tasks ${r.longTasks}, heap ${r.heapMb.toFixed(0)} MB, before first frame ${(r.bytesBeforeFirstFrame / 1024).toFixed(0)} KB`);
@@ -594,11 +723,73 @@ async function valleyRuns(url: string): Promise<ValleyResult[]> {
 }
 
 // ---- same-view frames --------------------------------------------------------------------------------------------------
+/** What one frame of the view on screen costs: the GL draw calls and triangles it issues (median of the last second's frames), the main-thread time of those frames, and what the scene holds. */
+async function coreView(page: Page): Promise<string> {
+  await sleep(1.2);
+  const r = await page.evaluate(() => {
+    type O = { visible: boolean; isMesh?: boolean; isInstancedMesh?: boolean; castShadow?: boolean; matrixAutoUpdate: boolean; matrixWorldAutoUpdate?: boolean; children: O[]; name: string };
+    const w = window as unknown as { __perf: { frames: { t: number; draws: number; tris?: number }[] }; __ktm: { scene: O; latency: { snapshot(): { frame: { t: number[]; v: number[] } } } } };
+    const now = performance.now(), last = w.__perf.frames.filter((f) => f.t > now - 1000);
+    const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)]! : 0; };
+    const lat = w.__ktm.latency.snapshot().frame, ms = lat.v.filter((_, i) => lat.t[i]! > now - 1000).sort((a, b) => a - b);
+    let nodes = 0, meshes = 0, casters = 0, instanced = 0, auto = 0, hidden = 0;
+    const groups: Record<string, number> = {};
+    const walk = (o: O, path: string, depth: number): void => { nodes++; if (o.matrixAutoUpdate) auto++; if (!o.visible) { hidden++; return; } const here = depth <= 3 ? `${path}/${(o.name || 'node').replace(/x\d+_y\d+/g, 'tile').replace(/-\d+$/, '')}` : path; if (o.isMesh) { meshes++; if (o.castShadow) casters++; if (o.isInstancedMesh) instanced++; groups[here] = (groups[here] ?? 0) + 1; } for (const c of o.children) walk(c, here, depth + 1); };
+    walk(w.__ktm.scene, '', 0);
+    const top = Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, n]) => `${k} ${n}`).join('; ');
+    const dr = last.map((f) => f.draws).sort((a, b) => a - b);
+    const kk = w.__ktm as unknown as { camera: { position: { x: number; y: number; z: number } }; vehicles?: unknown[] };
+    const cam = `camera at ${kk.camera.position.x.toFixed(0)}, ${kk.camera.position.y.toFixed(0)}, ${kk.camera.position.z.toFixed(0)}; ${kk.vehicles?.length ?? '?'} vehicles in the world`;
+    return { cam, top, drawSpread: `${dr[0] ?? 0} / ${dr[Math.floor(dr.length / 2)] ?? 0} / ${dr[dr.length - 1] ?? 0} over ${dr.length} frames`, draws: med(last.map((f) => f.draws)), tris: med(last.map((f) => f.tris ?? 0)), p50: ms[Math.floor(ms.length * 0.5)] ?? 0, p95: ms[Math.min(ms.length - 1, Math.floor(ms.length * 0.95))] ?? 0, nodes, meshes, casters, instanced, auto, hidden };
+  });
+  return `${r.draws.toFixed(0)} draw calls (per frame, min / median / max: ${r.drawSpread}; ${r.cam}), ${(r.tris / 1000).toFixed(0)}k triangles, main thread ${r.p50.toFixed(2)} ms (p50) ${r.p95.toFixed(2)} ms (p95); scene: ${r.nodes} nodes (${r.auto} with an automatic matrix, ${r.hidden} hidden), ${r.meshes} meshes shown (${r.casters} cast a shadow, ${r.instanced} instanced)${flag('census') ? `\n  meshes by group: ${r.top}\n  draw calls by owner:\n${await drawOwners(page)}` : ''}`;
+}
+
+/** Draw calls per frame by what owns them (the groups up to three levels above the mesh), split into the camera's pass and the shadow pass: a hook on every mesh counts the calls over about 40 frames. */
+async function drawOwners(page: Page): Promise<string> {
+  const out = await page.evaluate(async () => {
+    type O = { isMesh?: boolean; name: string; type: string; children: O[]; parent: O | null; __hooked?: boolean; onBeforeRender: () => void; onBeforeShadow: () => void };
+    const w = window as unknown as { __ktm: { scene: O; latency: { submits: number } }; __perf: { frames: unknown[] }; __owners?: Record<string, { main: number; shadow: number }> };
+    const counts = (w.__owners ??= {});
+    for (const k of Object.keys(counts)) delete counts[k];
+    const keyOf = (o: O) => { const a: string[] = []; for (let p: O | null = o.parent; p && a.length < 5; p = p.parent) a.unshift((p.name || p.type || 'node').replace(/x\d+_y\d+/g, 'tile').replace(/-\d+$/, '')); return `${a.slice(-4).join('/')} > ${(o.name || o.type || 'mesh').replace(/-\d+$/, '')}`; };
+    const hook = (o: O): void => {
+      if (o.isMesh && !o.__hooked) {
+        o.__hooked = true;
+        const key = keyOf(o), main = o.onBeforeRender, shadow = o.onBeforeShadow;
+        o.onBeforeRender = function (this: O, ...a: []) { (counts[key] ??= { main: 0, shadow: 0 }).main++; return (main as (...x: unknown[]) => void).apply(this, a); };
+        o.onBeforeShadow = function (this: O, ...a: []) { (counts[key] ??= { main: 0, shadow: 0 }).shadow++; return (shadow as (...x: unknown[]) => void).apply(this, a); };
+      }
+      for (const c of o.children) hook(c);
+    };
+    hook(w.__ktm.scene);
+    // how many times the renderer is asked to draw (the scene, then the passes of the lens) per frame the game submitted
+    const rr = (w.__ktm as unknown as { look: { renderer: { render: (...a: unknown[]) => void } } }).look.renderer, orig = rr.render;
+    let renders = 0;
+    rr.render = function (this: unknown, ...a: unknown[]) { renders++; return orig.apply(this, a); };
+    const n0 = w.__ktm.latency.submits; // the frames the game submitted (not the display's)
+    await new Promise((r) => setTimeout(r, 700));
+    rr.render = orig;
+    const frames = Math.max(1, w.__ktm.latency.submits - n0);
+    const all = Object.entries(counts).map(([key, e]) => ({ key, main: e.main / frames, shadow: e.shadow / frames })).sort((x, y) => y.main + y.shadow - (x.main + x.shadow));
+    const rest = all.slice(40).reduce((a, r) => ({ main: a.main + r.main, shadow: a.shadow + r.shadow }), { main: 0, shadow: 0 });
+    // the same by what kind of thing owns the draws: the figure of a vehicle, the hero, the crowd, props, tiles, the rest
+    const kindOf = (k: string) => (/vehicle-/.test(k) ? 'vehicles' : /puppet-hero|hero /.test(k) ? 'the hero' : /pedestrian|puppet/.test(k) ? 'people' : /props:|prop/.test(k) ? 'props' : /tile|page|terrain|buildings|roads|water/.test(k) ? 'tiles' : /airfield|plane|bird|pigeon/.test(k) ? 'air' : 'the rest');
+    const kinds = new Map<string, { main: number; shadow: number }>();
+    for (const r of all) { const e = kinds.get(kindOf(r.key)) ?? { main: 0, shadow: 0 }; e.main += r.main; e.shadow += r.shadow; kinds.set(kindOf(r.key), e); }
+    const byKind = [...kinds].sort((x, y) => y[1].main + y[1].shadow - (x[1].main + x[1].shadow)).map(([k, e]) => ({ key: `BY KIND: ${k}`, ...e }));
+    return [{ key: `(renderer.render calls per submitted frame, over ${frames} frames; the counts below are per frame)`, main: renders / frames, shadow: 0 }, ...byKind, ...all.slice(0, 40), { key: `(${Math.max(0, all.length - 40)} more owners)`, ...rest }];
+  });
+  return out.map((r) => `    ${(r.main + r.shadow).toFixed(0).padStart(5)} draws per frame (${r.main.toFixed(0)} camera pass, ${r.shadow.toFixed(0)} shadow pass)  ${r.key}`).join('\n');
+}
+
 /** The two review frames at 1920x1080: Explore over the core (Basantapur) and Walk in Asan, as a player sees them after the world has settled. */
 async function frames(url: string, dir: string): Promise<void> {
   const browser = await launch(flag('headless'));
   try {
-    const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    await context.addInitScript(RECORDER);
+    const page = await context.newPage();
     const at = lonLatToLocal(85.3103, 27.7066); // Asan
     await page.goto(`${url}${PAGE}&freeze=1#-6169,-463,300,45,20`); // the clock frozen at 12:00: the sun does not move while the world settles
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000 });
@@ -606,6 +797,7 @@ async function frames(url: string, dir: string): Promise<void> {
     await sleep(Number(opt('settle') ?? 25)); // the ring, the props and the paper rise have all had time to arrive
     mkdirSync(resolve(dir), { recursive: true });
     await page.screenshot({ path: join(resolve(dir), 'explore-core.png') });
+    console.log(`core view, Explore: ${await coreView(page)}`);
     // Walk where the street is open (Basantapur Durbar Square); a spot in Asan's alleys puts the chase camera inside a wall by a metre or two, run to run
     void at;
     await page.evaluate(([x, z]) => (window as unknown as { __ktm: KtmHandle }).__ktm.director.flyTo({ x, z, dist: 120, tilt: 45, heading: 20 }, 0.5), [-6169, -463] as const);
@@ -615,6 +807,7 @@ async function frames(url: string, dir: string): Promise<void> {
     await sleep(Number(opt('settle') ?? 25) / 2);
     console.log(await page.evaluate(() => { const k = (window as unknown as { __ktm: { player: { position: { x: number; y: number; z: number } }; streamer: { loaded(): Map<string, { lod: number }> }; camera: { position: { x: number; y: number; z: number } } } }).__ktm; const lod0 = [...k.streamer.loaded()].filter(([, t]) => t.lod === 0).map(([id]) => id).join(' '); const f = (p: { x: number; y: number; z: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`; return `hero ${f(k.player.position)} camera ${f(k.camera.position)} lod0 tiles: ${lod0}`; }));
     await page.screenshot({ path: join(resolve(dir), 'walk-core.png') });
+    console.log(`core view, Walk: ${await coreView(page)}`);
     console.log(`frames: ${resolve(dir)}/{explore-core,walk-core}.png`);
   } finally { await browser.close(); }
 }
