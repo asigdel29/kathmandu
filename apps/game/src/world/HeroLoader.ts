@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BASE_ELEVATION_M, lonLatToLocal } from '@ktm/geo';
-import type { Manifest, ManifestHero } from '@ktm/schema';
+import { lonLatToLocal } from '@ktm/geo';
+import { PaperRecipe, type Manifest, type ManifestHero } from '@ktm/schema';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { buildPaperHero, type PaperHero } from '../paper/landmarks/index.ts';
 import { prints } from '../paper/prints/service.ts';
@@ -10,35 +10,13 @@ import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import { addObjectWalls } from '../physics/meshWalls.ts';
 import { WallBuilder, type WallGrid } from '../physics/walls.ts';
 import type { WalkWorld } from '../physics/walker.ts';
-
-export interface HeroTransform { position: { x: number; y: number; z: number }; rotationY: number; scale: number }
-export { frameHeightAt, type HeightFn } from './heroFrame.ts';
+import { applyHeroTransform, heroModelUrl, heroTransform } from './heroPlace.ts';
 import { frameHeightAt, type HeightFn, type TileHeights } from './heroFrame.ts';
-
-/** Pure placement: x,z = lonLatToLocal(lon, lat); y = (heightAt(x,z) ?? BASE_ELEVATION_M) - BASE_ELEVATION_M; rotationY = -rotationDeg*PI/180; scale. */
-export function heroTransform(hero: Pick<ManifestHero, 'lat' | 'lon' | 'rotationDeg' | 'scale'>, heightAt: HeightFn): HeroTransform {
-  const { x, z } = lonLatToLocal(hero.lon, hero.lat);
-  const y = (heightAt(x, z) ?? BASE_ELEVATION_M) - BASE_ELEVATION_M;
-  return { position: { x, y, z }, rotationY: -hero.rotationDeg * Math.PI / 180, scale: hero.scale };
-}
+export { applyHeroTransform, HERO_SPAWN_OFFSET_M, heroModelUrl, heroSpawn, heroTransform, type HeroTransform } from './heroPlace.ts';
+export { frameHeightAt, type HeightFn } from './heroFrame.ts';
 
 /** How far from a hero's anchor the terrain it stands on is taken (m): its stairs and terraces reach a few hundred metres at most. */
 const HERO_GROUND_M = 250;
-
-/** Spawn point 60 m south of the anchor: { x, z: z + 60 }. */
-export const HERO_SPAWN_OFFSET_M = 60;
-export function heroSpawn(hero: Pick<ManifestHero, 'lat' | 'lon'>): { x: number; z: number } {
-  const { x, z } = lonLatToLocal(hero.lon, hero.lat);
-  return { x, z: z + HERO_SPAWN_OFFSET_M };
-}
-
-export function heroModelUrl(worldBase: string, slug: string, sha256: string): string { return `${worldBase}heroes/${slug}/${sha256}/model.glb`; }
-
-export function applyHeroTransform(obj: { position: { set(x: number, y: number, z: number): unknown }; rotation: { y: number }; scale: { setScalar(s: number): unknown } }, t: HeroTransform): void {
-  obj.position.set(t.position.x, t.position.y, t.position.z);
-  obj.rotation.y = t.rotationY;
-  obj.scale.setScalar(t.scale);
-}
 
 function disposeGroup(group: THREE.Object3D): void {
   group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
@@ -115,13 +93,14 @@ export class HeroLoader {
     this.inFlight.add(slug);
     try {
       const footprint = hero.footprint as [number, number][] | undefined;
+      const recipe = PaperRecipe.parse(hero.paper); // the manifest is read without the schema's defaults: a recipe takes them here
       // the worker prints on the same ground the build below will stand on, so its cards are taken from the record
       const at = lonLatToLocal(hero.lon, hero.lat);
       const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
-      const records = await prints.prepare({ kind: 'hero', slug, recipe: hero.paper, footprint, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles });
+      const records = await prints.prepare({ kind: 'hero', slug, recipe, footprint, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles });
       // the tile went away while the cards were being printed: drop them
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { if (records) releasePrints(records); return; }
-      const build = () => buildPaperHero(hero.paper!, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt) });
+      const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt) });
       const built = records ? prints.replay(records, build).result : build();
       const group = new THREE.Group(); group.name = `hero:${slug}`; group.add(built.group);
       applyHeroTransform(group, heroTransform(hero, this.heightAt));

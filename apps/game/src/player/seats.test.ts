@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { VehicleType } from '@ktm/schema';
-import { seatOffset } from './Character.ts';
+import { seatOffset } from '../vehicles/seats.ts';
 
 describe('seatOffset', () => {
   it('has a seat for every vehicle type, as a copy', () => {

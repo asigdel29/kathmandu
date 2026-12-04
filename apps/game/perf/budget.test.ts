@@ -1,14 +1,14 @@
 import { expect, it } from 'vitest';
-import { gaps, longestIn, longTasksAfter, medianValley, report, valleyTable, violations, worstGapAfter, type Budgets, type ValleyResult } from './budget.ts';
+import { gaps, lateArrivals, longestIn, longTasksAfter, medianValley, report, valleyTable, violations, worstGapAfter, type Budgets, NEVER_S, type ValleyResult } from './budget.ts';
 
 const budgets: Budgets = {
   target: {
-    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
-    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
+    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
+    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
   },
   limit: {
-    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
-    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
+    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
+    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
   },
 };
 
@@ -17,7 +17,7 @@ const run = (over: Partial<ValleyResult> = {}): ValleyResult => ({
   firstFrameS: 2.3, bytesBeforeFirstFrame: 9326 * 1024, coreJsBeforeFirstFrame: 2047 * 1024, worldBeforeFirstFrame: 7000 * 1024, requestsBeforeFirstFrame: 28,
   exploreFps: 42, walkFps: 40, worstFrameMs: 2500, slowFrames: 90, longTasks: 90, longTaskWorstMs: 2500, longTaskMs: 28000,
   heapMb: 700, heapAfterGcMb: 150, geometries: 900, textures: 1400, maxGeometries: 1200,
-  switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, tileDrawsLod0: 4, tileDrawsLod1: 4, tileDrawsLod2: 2, drawsPerFrame: 700, trisPerFrame: 2e6, gapExploreMax: 40, gapWalkMax: 40, mainOver17Explore: 0, mainOver17Walk: 0,
+  switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, tileDrawsLod0: 4, tileDrawsLod1: 4, tileDrawsLod2: 2, drawsPerFrame: 700, lateAt: { street: 0.3, explore: 0.9, maps: 0.9, drive: 1, rides: 1, sky: 1.1, air: 1.2, missions: 0.4 }, lateWorstS: 1.2, trisPerFrame: 2e6, gapExploreMax: 40, gapWalkMax: 40, mainOver17Explore: 0, mainOver17Walk: 0,
   mainExploreP50: 1, mainExploreP95: 3, mainExploreP99: 5, mainExploreMax: 9, mainWalkP50: 1, mainWalkP95: 3, mainWalkP99: 5, mainWalkMax: 9, mainStreamP50: 2, mainStreamP95: 6, mainStreamP99: 9, mainStreamMax: 20,
   inputKeyP50: 0.1, inputKeyP95: 0.3, inputKeyP99: 0.5, inputKeyMax: 1, inputDragP50: 0.1, inputDragP95: 0.3, inputDragP99: 0.5, inputDragMax: 1, inputWheelP50: 0.1, inputWheelP95: 0.3, inputWheelP99: 0.5, inputWheelMax: 1,
   handlerKeyP50: 0.01, handlerKeyP95: 0.05, handlerKeyP99: 0.1, handlerKeyMax: 0.2, handlerDragP50: 0.01, handlerDragP95: 0.05, handlerDragP99: 0.1, handlerDragMax: 0.2, handlerWheelP50: 0.01, handlerWheelP95: 0.05, handlerWheelP99: 0.1, handlerWheelMax: 0.2, ...over,
@@ -100,4 +100,23 @@ it('holds a tile to its draw calls at every detail', () => {
   expect(violations(run({ tileDrawsLod1: 5 }), budgets).map((c) => c.name)).toEqual(['draw calls per tile']);
   expect(gaps(run({ tileDrawsLod0: 3, tileDrawsLod1: 3, tileDrawsLod2: 1 }), budgets).filter((c) => !c.ok).map((c) => c.name)).not.toContain('draw calls per tile');
   expect(gaps(run({ tileDrawsLod0: 4 }), budgets).filter((c) => !c.ok).map((c) => c.name)).toContain('draw calls per tile');
+});
+
+it('reads when each late part arrived after the first frame, and counts one that never did as missing', () => {
+  const marks = [{ name: 'ktm:late:street', startTime: 5300 }, { name: 'ktm:late:explore', startTime: 5900 }, { name: 'ktm:ready', startTime: 5000 }, ...['maps', 'drive', 'rides', 'sky', 'air', 'missions', 'audio'].map((n) => ({ name: `ktm:late:${n}`, startTime: 6100 }))];
+  const all = lateArrivals(marks, 5000);
+  expect(all.at.street).toBeCloseTo(0.3, 6);
+  expect(all.at.ready).toBeUndefined();
+  expect(all.worstS).toBeCloseTo(1.1, 6);
+  const missing = lateArrivals(marks.filter((m) => m.name !== 'ktm:late:air'), 5000);
+  expect(missing.worstS).toBe(NEVER_S);
+});
+
+it('holds the late parts to their limit and shows each one in the table', () => {
+  expect(violations(run({ lateWorstS: 3.5 }), budgets).map((c) => c.name)).toEqual(['late parts']);
+  expect(violations(run({ lateWorstS: NEVER_S }), budgets).map((c) => c.name)).toEqual(['late parts']);
+  expect(violations(run({ hardware: false, lateWorstS: 9 }), budgets)).toEqual([]); // time says nothing under a software renderer
+  expect(valleyTable(run())).toContain('street 0.30, missions 0.40, explore 0.90');
+  const m = medianValley([run({ lateAt: { street: 1, sky: 2 } }), run({ lateAt: { street: 3, sky: 4 } }), run({ lateAt: { street: 2 } })]);
+  expect(m.lateAt).toEqual({ street: 2 });
 });

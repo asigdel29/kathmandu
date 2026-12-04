@@ -61,6 +61,25 @@ describe('previews', () => {
     expect(f.log).toHaveLength(5);
   });
 
+  it('holds the start tile\'s full detail behind the same release', async () => {
+    const f = fakeLoader(() => true);
+    const s = streamerOf(f.loader, true);
+    let release = () => {};
+    s.hold(new Promise<void>((r) => { release = r; }));
+    const p = s.update(centre(), 'preview', 0);
+    await f.release(`${here}:preview`); await p;
+    let landed = false;
+    void s.whenFull(here).then(() => { landed = true; });
+    await settle(); await settle();
+    expect(f.log.filter((l) => l === `${here}:0`)).toEqual([]); // not asked for yet
+    release();
+    await settle(); await settle();
+    expect(f.log.filter((l) => l === `${here}:0`)).toHaveLength(1);
+    await f.release(`${here}:0`);
+    expect(landed).toBe(true);
+    expect(s.loaded().get(here)).toMatchObject({ lod: 0 });
+  });
+
   it('then the full tiles, nearest first, each replacing its variant', async () => {
     const f = fakeLoader(() => true);
     const s = streamerOf(f.loader, true);

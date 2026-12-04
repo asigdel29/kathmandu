@@ -5,11 +5,11 @@
     "mainP95Ms": "Held in a local run on a real GPU (bun run perf -- --check). The wait before an event's handler is bounded by this, by the worst-frame limit and by the long-task limit."
   },
   "target": {
-    "desktop": { "firstFrameS": 1.5, "bytesBeforeFirstFrameKb": 600, "coreJsKb": 250, "fps": 59, "worstFrameMs": 33, "longTasks": 0, "heapMb": 250, "switchMs": 100, "switchLongTaskMs": 50, "tileDraws": 3, "mainP95Ms": 2, "inputP95Ms": 2, "handlerP95Ms": 0.5, "drawsPerFrame": 150 },
-    "phone": { "firstFrameS": 3, "bytesBeforeFirstFrameKb": 600, "coreJsKb": 250, "fps": 30, "worstFrameMs": 100, "longTasks": 0, "heapMb": 250, "switchMs": 100, "switchLongTaskMs": 50, "tileDraws": 3, "mainP95Ms": 2, "inputP95Ms": 2, "handlerP95Ms": 0.5, "drawsPerFrame": 150 }
+    "desktop": { "firstFrameS": 1.5, "bytesBeforeFirstFrameKb": 600, "coreJsKb": 250, "fps": 59, "worstFrameMs": 33, "longTasks": 0, "heapMb": 250, "switchMs": 100, "switchLongTaskMs": 50, "tileDraws": 3, "lateS": 1, "mainP95Ms": 2, "inputP95Ms": 2, "handlerP95Ms": 0.5, "drawsPerFrame": 150 },
+    "phone": { "firstFrameS": 3, "bytesBeforeFirstFrameKb": 600, "coreJsKb": 250, "fps": 30, "worstFrameMs": 100, "longTasks": 0, "heapMb": 250, "switchMs": 100, "switchLongTaskMs": 50, "tileDraws": 3, "lateS": 1, "mainP95Ms": 2, "inputP95Ms": 2, "handlerP95Ms": 0.5, "drawsPerFrame": 150 }
   },
   "limit": {
-    "desktop": { "firstFrameS": 1.5, "bytesBeforeFirstFrameKb": 810, "coreJsKb": 490, "fps": 50, "worstFrameMs": 200, "longTasks": 12, "heapMb": 300, "switchMs": 2000, "switchLongTaskMs": 150, "tileDraws": 3, "mainP95Ms": 16, "inputP95Ms": 12, "handlerP95Ms": 1, "drawsPerFrame": 580 },
-    "phone": { "firstFrameS": 4.5, "bytesBeforeFirstFrameKb": 810, "coreJsKb": 490, "fps": 45, "worstFrameMs": 1000, "longTasks": 60, "heapMb": 300, "switchMs": 20000, "switchLongTaskMs": 500, "tileDraws": 3, "mainP95Ms": 24, "inputP95Ms": 28, "handlerP95Ms": 3, "drawsPerFrame": 480 }
+    "desktop": { "firstFrameS": 0.8, "bytesBeforeFirstFrameKb": 610, "coreJsKb": 300, "fps": 50, "worstFrameMs": 200, "longTasks": 12, "heapMb": 300, "switchMs": 2000, "switchLongTaskMs": 150, "tileDraws": 3, "lateS": 1, "mainP95Ms": 16, "inputP95Ms": 12, "handlerP95Ms": 1, "drawsPerFrame": 580 },
+    "phone": { "firstFrameS": 3, "bytesBeforeFirstFrameKb": 610, "coreJsKb": 300, "fps": 45, "worstFrameMs": 1000, "longTasks": 60, "heapMb": 300, "switchMs": 20000, "switchLongTaskMs": 500, "tileDraws": 3, "lateS": 1.25, "mainP95Ms": 24, "inputP95Ms": 28, "handlerP95Ms": 3, "drawsPerFrame": 480 }
   }
 }

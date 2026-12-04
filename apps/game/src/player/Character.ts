@@ -1,10 +1,8 @@
 import * as THREE from 'three';
 import type { VehicleType } from '@ktm/schema';
-import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
-import { createPuppet, type Puppet, type Seat } from '../paper/puppet.ts';
+import type { Puppet, Seat } from '../paper/puppet.ts';
 import type { KinematicWalker } from '../physics/walker.ts';
 import type { Input } from '../input/Input.ts';
-import { seatOffset } from '../vehicles/seats.ts';
 
 /** Exponentially damp angle a toward b along the shorter arc. */
 export function dampAngle(a: number, b: number, lambda: number, dt: number): number {
@@ -19,8 +17,6 @@ const FEET_BELOW_CENTRE_M = 0.9;
 /** Jump speed (m/s): the figure is at the top of its leap (arms up) when the vertical speed falls to zero. */
 const JUMP_SPEED = 5.5;
 
-export { seatOffset };
-
 /** The seat pose a vehicle type takes: astride on a two-wheeler, legs forward in everything else. */
 export function seatKind(type: VehicleType): Seat { return type === 'motorbike' || type === 'scooter' || type === 'delivery' ? 'bike' : 'car'; }
 
@@ -28,10 +24,11 @@ export class Character {
   readonly position = new THREE.Vector3();
   /** Root at the body centre. The paper figure hangs below it, or sits in the vehicle group while driving. */
   readonly mesh = new THREE.Group();
-  /** The hero as a paper model: cards on hinges, limbs swinging with the distance walked. */
-  readonly puppet: Puppet;
+  /** The hero as a paper model: cards on hinges, limbs swinging with the distance walked. A start in Explore draws its first frame before he is made (`attachPuppet`). */
+  puppet: Puppet | undefined;
   private vehicle: THREE.Object3D | null = null;
   private readonly seat = new THREE.Vector3();
+  private kind: Seat = 'car';
   private active = true;
   private _heading = 0;
   private air = 0;
@@ -47,12 +44,19 @@ export class Character {
   private readonly step = { x: 0, y: 0, z: 0 };
 
   /** `walker`: the hero on foot, on the ground and between the walls (physics/walker.ts). The body is a capsule's worth of circle; the visible hero is the paper puppet. */
-  constructor(scene: THREE.Scene, private walker: KinematicWalker, spawn: THREE.Vector3, paper: PaperTextures) {
+  constructor(scene: THREE.Scene, private walker: KinematicWalker, spawn: THREE.Vector3, puppet?: Puppet) {
     walker.set(spawn.x, spawn.y, spawn.z);
     this.position.copy(spawn);
     this.mesh.position.copy(spawn);
-    this.puppet = createPuppet('hero', paper);
+    this.puppet = puppet;
     scene.add(this.mesh);
+    this.placeModel();
+  }
+
+  /** The paper model is ready (its code and prints came after the first frame): put it where the hero stands, in the state he is in. */
+  attachPuppet(puppet: Puppet): void {
+    this.puppet = puppet;
+    puppet.setSeat(this.vehicle ? this.kind : null);
     this.placeModel();
   }
 
@@ -65,13 +69,14 @@ export class Character {
   }
 
   /** Seats the figure in a vehicle group at `seat`, or with null returns it to the character and resumes locomotion. */
-  setDriving(vehicle: THREE.Object3D | null, seat: THREE.Vector3 = seatOffset('taxi'), kind: Seat = 'car'): void {
+  setDriving(vehicle: THREE.Object3D | null, seat: THREE.Vector3 = new THREE.Vector3(), kind: Seat = 'car'): void {
     this.vehicle = vehicle;
     this.seat.copy(seat);
+    this.kind = kind;
     this.speed = 0;
     this.air = 0;
-    this.puppet.setAir(0);
-    this.puppet.setSeat(vehicle ? kind : null);
+    this.puppet?.setAir(0);
+    this.puppet?.setSeat(vehicle ? kind : null);
     this.placeModel();
   }
 
@@ -93,11 +98,11 @@ export class Character {
     this.mesh.position.copy(this.position); this.mesh.position.y += this.footLift; this.mesh.rotation.y = this.heading;
     // The limbs follow the ground really covered (after collision): a hero pressed against a wall marches no steps, and
     // the millimetres the collision solver shuffles while he stands are not a walk.
-    this.puppet.step(this.speed > 0.05 ? Math.hypot(m.x, m.z) : 0, dt, this.speed);
+    this.puppet?.step(this.speed > 0.05 ? Math.hypot(m.x, m.z) : 0, dt, this.speed);
     // In the air the arms rise to the top of the leap and fall again with the vertical speed.
     const airTarget = this.grounded ? 0 : Math.max(0, 1 - Math.abs(this.velY) / (JUMP_SPEED * 1.15));
     this.air += (airTarget - this.air) * Math.min(1, dt * 14);
-    this.puppet.setAir(this.air < 0.01 ? 0 : this.air);
+    this.puppet?.setAir(this.air < 0.01 ? 0 : this.air);
   }
 
   teleport(x: number, y: number, z: number): void {
@@ -109,7 +114,8 @@ export class Character {
 
   /** On foot the figure hangs below the body centre; in a vehicle it sits at the seat offset inside the vehicle group. */
   private placeModel(): void {
-    const g = this.puppet.group;
+    const g = this.puppet?.group;
+    if (!g) return;
     if (this.vehicle) {
       this.vehicle.add(g);
       g.position.copy(this.seat);

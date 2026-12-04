@@ -49,6 +49,11 @@ export class Input {
 
   /** Whether a click on the canvas locks the mouse (Walk turns the camera with it; Explore drags, so it stays free). */
   lockEnabled = true;
+  /**
+   * Keys that stay pressed from frame to frame until whatever reads them exists (a part of the game that is still loading):
+   * a press made before then is kept, not lost. The game adds a key here while its reader is missing and removes it when the reader is up.
+   */
+  readonly carry = new Set<string>();
   /** A key is held. */
   isDown(code: string): boolean { return this.down.has(code); }
   /** A key went down since the last frame ended. */
@@ -115,7 +120,9 @@ export class Input {
     this.lookDelta.x = 0;
     this.lookDelta.y = 0;
     this.wheelDelta = 0;
+    const kept = this.carry.size === 0 ? [] : [...this.carry].filter((k) => this.pressed.has(k));
     if (!keepPresses) this.pressed.clear();
     else for (const k of PER_FRAME) this.pressed.delete(k); // pause, map, horn, mute and the mission keys are read every frame, not by a physics step
+    for (const k of kept) this.pressed.add(k);
   }
 }

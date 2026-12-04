@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { firstSampleOf, longTaskBreakdown, perFrameCosts, summedBreakdown, type CpuProfile } from './cpuTop.ts';
 import { lonLatToLocal } from '@ktm/geo';
-import { gaps, longestIn, longTasksAfter, medianValley, report, valleyCompare, valleyTable, violations, worstGapAfter, type Budgets, type Profile, type ValleyResult } from './budget.ts';
+import { gaps, lateArrivals, longestIn, longTasksAfter, medianValley, report, valleyCompare, valleyTable, violations, worstGapAfter, type Budgets, type Profile, type ValleyResult } from './budget.ts';
 import { between, inputFields, mainFields, type Span } from './latencyStats.ts';
 import { bytesBefore, compare, drawRate, isWorld, longTaskTotals, median, SETTLE_S, table, walkStats, type FrameSample, type LongTask, type Resource, type Result, type Window } from './summary.ts';
 
@@ -613,6 +613,8 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage');
     const heapAfterGcMb = await heapOf();
 
+    const lateMarks = await page.evaluate(() => performance.getEntriesByType('mark').filter((e) => e.name.startsWith('ktm:late:')).map((e) => ({ name: e.name, startTime: e.startTime })));
+    const late = lateArrivals(lateMarks, d.ready!);
     const m = d.marks;
     const frame = d.ready!;
     const win: Window[] = [{ from: m.explore0!, to: m.explore1! }, { from: m.walk0!, to: m.walk1! }];
@@ -672,6 +674,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       bytesTotal: total.bytes,
       tileDrawsLod0: Math.max(0, ...drawn[0]!.calls), tileDrawsLod1: Math.max(0, ...drawn[1]!.calls), tileDrawsLod2: Math.max(0, ...drawn[2]!.calls),
       drawsPerFrame: callsMedian, trisPerFrame: trisMedian,
+      lateAt: late.at, lateWorstS: late.worstS,
       gapExploreMax: ex.worstMs, gapWalkMax: wk.worstMs, mainOver17Explore: over17(spans.Explore), mainOver17Walk: over17(spans.Walk),
       ...mainFields(lat.frame, spans), ...inputFields(lat, frame),
     };

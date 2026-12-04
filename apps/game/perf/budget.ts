@@ -53,6 +53,27 @@ export interface ValleyResult extends MainFields, InputFields, HandlerFields {
   gapExploreMax: number; gapWalkMax: number;
   /** Frames of the Explore and the Walk route whose main-thread time was over 16.7 ms. */
   mainOver17Explore: number; mainOver17Walk: number;
+  /** When each late part was in (the vehicles, the maps, the landmarks and search, the sky, the air, the street, Sail and Fly, the missions, the audio), seconds after the first frame; a part that never arrived is absent. */
+  lateAt: Record<string, number>;
+  /** The last of the expected late parts to arrive, seconds after the first frame; `NEVER_S` when one never did. */
+  lateWorstS: number;
+}
+
+/**
+ * The parts the game loads after the first frame, which a player's visit always has by the end of the route (`ktm:late:<name>` marks), and which are held to
+ * `lateS`. Two more are marked and shown but not held: `life` (the street's creatures, whose paper cards are printed on the main thread) and `hero` (his
+ * paper model, hidden until the first Walk).
+ */
+export const LATE_PARTS = ['street', 'explore', 'maps', 'drive', 'rides', 'sky', 'air', 'missions', 'audio'] as const;
+/** Stands for "never" in the late-part figure: a part missing from the run. */
+export const NEVER_S = 99;
+
+/** The late parts' arrival after the first frame, from the page's `ktm:late:<name>` marks (milliseconds on the page's clock). */
+export function lateArrivals(marks: readonly { name: string; startTime: number }[], readyMs: number): { at: Record<string, number>; worstS: number } {
+  const at: Record<string, number> = {};
+  for (const m of marks) if (m.name.startsWith('ktm:late:')) at[m.name.slice(9)] = Math.max(0, (m.startTime - readyMs) / 1000);
+  const worstS = Math.max(0, ...LATE_PARTS.map((n) => at[n] ?? NEVER_S));
+  return { at, worstS };
 }
 
 export interface Limits {
@@ -68,6 +89,8 @@ export interface Limits {
   switchLongTaskMs: number;
   /** The most draw calls one tile may add to a frame, at any detail. */
   tileDraws: number;
+  /** The longest after the first frame that a late part may take to appear, s. */
+  lateS: number;
   /** The p95 of the main-thread time of a frame (the slower of Explore and Walk), ms. */
   mainP95Ms: number;
   /** The p95 of the time from the browser's stamp on a key or drag event to the end of the handler that writes its state (the slower of the two), ms. */
@@ -81,7 +104,7 @@ export interface Limits {
 export interface Budgets { /** What each figure means and how it is held (prose, read by people). */ rules?: Record<string, string>; target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
 
 /** Figures that depend on the machine's speed, not on the build: a software renderer reports them but is not held to them. */
-const HARDWARE_ONLY = new Set(['first frame', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'main-thread frame p95', 'input to state p95', 'draw calls per frame']); // the draw calls are the view's: a slower route covers other ground, so a software renderer's figure is not a player's. The handler's own time is held everywhere: it is a few lines of JS that run the same on any machine (0.1 ms on the CI runner).
+const HARDWARE_ONLY = new Set(['first frame', 'late parts', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'main-thread frame p95', 'input to state p95', 'draw calls per frame']); // the draw calls are the view's: a slower route covers other ground, so a software renderer's figure is not a player's. The handler's own time is held everywhere: it is a few lines of JS that run the same on any machine (0.1 ms on the CI runner).
 
 /**
  * Figures that are printed against their limit and target but never fail a check. The input's time to state is its handler plus the
@@ -108,6 +131,7 @@ const checks = (r: ValleyResult, l: Limits): Check[] => {
     c('JS heap retained', r.heapAfterGcMb, l.heapMb, 'MB'),
     c('mode switch', sw, l.switchMs, 'ms'),
     c('mode switch long task', r.switchLongTaskMs, l.switchLongTaskMs, 'ms'),
+    c('late parts', r.lateWorstS, l.lateS, 's after the first frame'),
     c('draw calls per tile', Math.max(r.tileDrawsLod0, r.tileDrawsLod1, r.tileDrawsLod2), l.tileDraws, 'per LOD'),
     c('main-thread frame p95', Math.max(r.mainExploreP95, r.mainWalkP95), l.mainP95Ms, 'ms'),
     c('input to state p95', Math.max(r.inputKeyP95, r.inputDragP95), l.inputP95Ms, 'ms'),
@@ -152,6 +176,7 @@ export function valleyRows(r: ValleyResult): [string, string][] {
     ['bytes over the whole route', kb(r.bytesTotal)],
     ['draw calls per tile (full detail, buildings, terrain)', `${r.tileDrawsLod0}, ${r.tileDrawsLod1}, ${r.tileDrawsLod2}`],
     ['draw calls per frame (median)', r.drawsPerFrame.toFixed(0)],
+    ['late parts, seconds after the first frame', Object.entries(r.lateAt).sort((a, b) => a[1] - b[1]).map(([n, t]) => `${n} ${t.toFixed(2)}`).join(', ') + (r.lateWorstS >= NEVER_S ? `; missing: ${LATE_PARTS.filter((n) => r.lateAt[n] === undefined).join(', ')}` : '')],
     ['triangles per frame (median)', r.trisPerFrame.toFixed(0)],
     ...(['Explore', 'Walk', 'Stream'] as const).map((w): [string, string] => [`main-thread ms per frame, ${w === 'Stream' ? 'streaming' : w} (p50 / p95 / p99 / max)`, ms4(r[`main${w}P50`], r[`main${w}P95`], r[`main${w}P99`], r[`main${w}Max`])]),
     ['frames over 16.7 ms on the main thread (Explore, Walk)', `${r.mainOver17Explore}, ${r.mainOver17Walk}`],
@@ -189,9 +214,12 @@ const middle = (xs: number[]): number => { const s = [...xs].sort((a, b) => a - 
 export function medianValley(runs: readonly ValleyResult[]): ValleyResult {
   if (runs.length === 0) throw new Error('no runs');
   const first = runs[0]!;
-  const out: Record<string, string | number | boolean> = { ...first };
+  const out: Record<string, unknown> = { ...first };
   for (const [k, v] of Object.entries(first)) if (typeof v === 'number') out[k] = middle(runs.map((r) => (r as unknown as Record<string, number>)[k]!));
-  return out as unknown as ValleyResult;
+  // each late part's median over the runs that had it; a part missing from any run stays missing
+  const lateAt: Record<string, number> = {};
+  for (const n of Object.keys(first.lateAt ?? {})) if (runs.every((r) => r.lateAt?.[n] !== undefined)) lateAt[n] = middle(runs.map((r) => r.lateAt[n]!));
+  return { ...(out as unknown as ValleyResult), lateAt };
 }
 
 /** Long tasks that started after the first frame, and the longest of them inside each window. */

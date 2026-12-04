@@ -2,10 +2,18 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EASE_OUT } from './motion.ts';
 
-const css = readFileSync(new URL('./driveUi.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+// the Drive interface's rules (with the vehicles' chunk) and the mode bar's (in the core stylesheet) are one contract
+const css = ['./driveUi.css', './modeBar.css'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+const style = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+const driveKit = readFileSync(new URL('../late/driveKit.ts', import.meta.url), 'utf8');
 const decls = (prop: string): string[] => [...css.matchAll(new RegExp(`(?:^|[;{\\s])${prop}\\s*:\\s*([^;}]+)`, 'g'))].map((m) => m[1]!.trim());
 
 describe('the Drive interface stylesheet holds the interface motion contract', () => {
+  it('has the mode bar in the core stylesheet and the rest with the vehicles\' chunk', () => {
+    expect(style).toContain("@import './ui/modeBar.css';");
+    expect(style).not.toContain('driveUi.css');
+    expect(driveKit).toContain("from '../ui/driveUi.css?inline'");
+  });
   it('animates nothing but transform and opacity, by transition, never by keyframes', () => {
     expect(css).not.toContain('@keyframes');
     expect(css).not.toMatch(/\banimation\s*:/);

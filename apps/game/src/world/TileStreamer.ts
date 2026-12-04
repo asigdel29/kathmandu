@@ -4,7 +4,7 @@ import { armFold, armRise, type BuildingPaper } from '../paper/index.ts';
 import { tileGesture } from '../paper/buildings/gesture.ts';
 import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import type { WalkWorld } from '../physics/walker.ts';
-import type { PropsRenderer } from './PropsRenderer.ts';
+import type { TileProps } from './PropsGate.ts';
 import { desiredTiles } from './rings.ts';
 import type { Lod, LoadedTile, TileLoader } from './TileLoader.ts';
 
@@ -65,7 +65,7 @@ export class TileStreamer {
   /** Called as a tile of buildings starts to rise or fold (the sound engine's flaps); a gesture is one tile, not one building. */
   onGesture?: (g: { key: string; up: boolean; x: number; z: number; size: number; delay: number }) => void;
 
-  constructor(private scene: THREE.Scene, private physics: Pick<PhysicsHost, 'addTile' | 'removeTile'>, private walk: WalkWorld, private props: PropsRenderer, private loader: TileLoader, private buildings?: BuildingPaper) {}
+  constructor(private scene: THREE.Scene, private physics: Pick<PhysicsHost, 'addTile' | 'removeTile'>, private walk: WalkWorld, private props: TileProps, private loader: TileLoader, private buildings?: BuildingPaper) {}
 
   /**
    * Reconcile loaded tiles with desiredTiles(tileIndexAt(pos), level). awaitCenter=true resolves when the lod-0 ring is
@@ -96,7 +96,8 @@ export class TileStreamer {
 
   /** Settles when the tile is in at full detail (at once when it is, or is not wanted that way): what a preview's owner waits on before it needs the tile's props, nav or physics. */
   whenFull(id: TileId): Promise<void> {
-    return this.want.get(id) === 0 && this.tiles.get(id)?.lod !== 0 ? this.fetchTile(id, 0) : Promise.resolve();
+    // behind `hold()` like the rest of the ring: the full tile (the heaviest file of the start) does not take the connections from the first frame's late code
+    return this.gate.then(() => (this.want.get(id) === 0 && this.tiles.get(id)?.lod !== 0 ? this.fetchTile(id, 0) : undefined));
   }
 
   /** True while tiles are still being fetched or built. */

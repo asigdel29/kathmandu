@@ -26,12 +26,15 @@ The route is about 60 s: load, put the controls card away, six 5 s Explore legs 
 Patan, Kirtipur, Swayambhu, Asan), the switch to Walk, 20 s walking in Asan, the switch back to Explore, 2 s still, the switch
 to Drive and 4 s driving. The recorder logs every animation frame, every draw call and every long task, and the game
 leaves user-timing marks (`ktm:*`) for its start-up stages and the time each tile's parse, dress, page, physics and props
-steps take.
+steps take, and one mark (`ktm:late:<part>`) when each part that loads after the first frame is in; the table prints them as
+seconds after the first frame, and the last of them is held to `lateS`. The street's creatures (`life`) and the hero's model
+(`hero`) are marked and shown but not held: the creatures are made on the main thread after the parts that show, and the hero's model is made for the first Walk.
 
 | Figure | Budget (owner target) |
 |---|---|
 | first frame of the city | 1.5 s desktop, 3 s phone |
 | bytes before the first frame, gzip | 600 KB, of which core JS 250 KB |
+| the late parts, after the first frame | every one in within 1 s (the street, the landmarks and search, the maps, the missions, the vehicles, Sail and Fly, the sky, the air traffic, the sound) |
 | frame rate, Explore and Walk | 60 fps desktop (worst frame 33 ms), 30 fps phone |
 | long tasks over 50 ms after the first frame | none |
 | JS heap that survives a collection, after the route | 250 MB |
@@ -74,6 +77,21 @@ bun run perf -- --dom                            # which DOM nodes the route wro
 bun run perf -- --world-url https://.../         # tiles and manifest from the published bucket instead of dist/ (kept on disk for an hour, so a run does not ask the bucket for what it has been given; a throttled request is asked again and a run that lost objects is run again)
 bun run perf -- --root ../other-checkout         # measure another checkout with this route
 ```
+
+### What is in the core chunk
+
+A player's first frame (Explore, home view) is drawn from the renderer, the camera, the tile streamer and loader (with the
+tile's LOD-1 variant), the paper look and the minimum HUD. Everything else is a chunk of its own, asked for once that frame is
+out. A link that needs a part (a vehicle, a ride, a named place) loads it first; a test or a capture run loads every part first,
+so its frames do not depend on timing. The parts: `late/driveKit` (vehicles, traffic, people, Drive), `late/ridesKit` (Sail,
+Fly), `late/exploreKit` (landmarks, tour, search, Photo), `late/mapKit` (minimap, map), `late/streetKit` (props, street life,
+boards, road names, Tihar strings, weather paper), `late/airKit`, `late/heroKit` (the hero's paper model), the sky and far
+range, the audio, the missions, the paper heroes (`world/HeroLoader`), the far valley page (`world/FarField`), and the schema
+library (`world/tileSchemas`, `world/manifestCheck`). Keys pressed before their part is up are kept (`Input.carry`), and
+`PropsGate`, `HeroGate` and `FarGate` stand in for the parts the streamer and the camera ask things of in the meantime.
+
+Two rules keep the first frame light: read the manifest with `readManifest` (no schema library), and do not import
+`@ktm/schema` as a value from code the first frame runs (the vehicle names are in `@ktm/schema/vehicle-types`).
 
 ### The earlier route (`--route legacy`)
 
