@@ -23,7 +23,7 @@ scope.onmessage = (e) => {
     paper ??= stockTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer);
     const { records } = recordPrints(() => runJob(job, paper!));
     const transfer: Transferable[] = [];
-    for (const r of records) { transfer.push(r.image); if (r.glow) transfer.push(r.glow); }
+    for (const r of records) { if (r.image) transfer.push(r.image); if (r.glow) transfer.push(r.glow); }
     scope.postMessage({ id, records, ms: performance.now() - t0 }, transfer);
   } catch (err) {
     scope.postMessage({ id, ms: performance.now() - t0, error: `${jobKey(job)}: ${err instanceof Error ? err.message : String(err)}` }, []);

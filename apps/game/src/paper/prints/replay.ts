@@ -13,15 +13,21 @@
  * but never shows a wrong card.
  */
 import type { PrintOptions, PrintResult } from '../lib/paperkit-2d.js';
-import { setPrintHook } from '../lib/paperkit-2d.js';
+import type { DrawingOptions } from '../lib/paperkit-2d.js';
+import { setDrawingHook, setPrintHook } from '../lib/paperkit-2d.js';
 
 type Pt = readonly [number, number];
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 
-/** One recorded print: its signature and the picture (and the glow picture, when the card has lit panes). */
+/**
+ * One recorded print: its signature and the picture (and the glow picture, when the card has lit panes). A record with an
+ * `outline` instead is a traced shape (`fromDrawing`): a build traces its pieces on a canvas and walks the pixels, tens of ms
+ * a piece, so the outline is recorded like a print and has no picture.
+ */
 export interface PrintRecord {
   sig: string;
-  image: ImageBitmap; glow: ImageBitmap | null;
+  image?: ImageBitmap; glow: ImageBitmap | null;
+  outline?: Pt[];
   box: PrintResult['box']; pxPerUnit: number; mean: string;
   /** The pictures already drawn onto canvases (`prepaint`): the replay then takes them as they are. */
   canvas?: AnyCanvas; glowCanvas?: AnyCanvas;
@@ -39,6 +45,11 @@ export function printSig(pts: readonly Pt[], o: PrintOptions): string {
   return `${pts.length}:${h.toString(16)}`;
 }
 
+/** Signature of a traced shape: its options (the drawing itself is a closure, the same on both threads). */
+export function drawingSig(o: DrawingOptions): string {
+  return `drawing:${o.name ?? ''}:${o.w ?? 2}x${o.h ?? 2}:${o.res ?? 80}:${o.simplify ?? 0.8}`;
+}
+
 /** Move a drawn canvas into a picture (the canvas is emptied). */
 export type Detach = (c: AnyCanvas) => ImageBitmap;
 const detachOffscreen: Detach = (c) => (c as OffscreenCanvas).transferToImageBitmap();
@@ -48,16 +59,19 @@ const detachOffscreen: Detach = (c) => (c as OffscreenCanvas).transferToImageBit
  * can go on using its canvases (as textures, as the faces of layered cards) until it is done.
  */
 export function recordPrints<T>(fn: () => T, detach: Detach = detachOffscreen): { result: T; records: PrintRecord[] } {
-  const live: { sig: string; r: PrintResult }[] = [];
+  const live: { sig: string; r?: PrintResult; outline?: Pt[] }[] = [];
   setPrintHook((pts, opts, draw) => { const r = draw(pts, opts); live.push({ sig: printSig(pts, opts), r }); return r; });
+  setDrawingHook((draw, opts, trace) => { const outline = trace(draw, opts); live.push({ sig: drawingSig(opts), outline: outline.map((p) => [p[0], p[1]] as const) }); return outline; });
   canvasHook = (key, w, h, draw) => {
     const c = mainCanvas(w, h); draw(c);
     live.push({ sig: `canvas:${key}:${w}x${h}`, r: { canvas: c, glow: null, box: NO_BOX, pxPerUnit: 1, mean: '#000' } as PrintResult });
     return c;
   };
   let result: T;
-  try { result = fn(); } finally { setPrintHook(null); canvasHook = null; }
-  const records = live.map(({ sig, r }): PrintRecord => ({ sig, image: detach(r.canvas), glow: r.glow ? detach(r.glow) : null, box: r.box, pxPerUnit: r.pxPerUnit, mean: r.mean }));
+  try { result = fn(); } finally { setPrintHook(null); setDrawingHook(null); canvasHook = null; }
+  const records = live.map(({ sig, r, outline }): PrintRecord => r
+    ? { sig, image: detach(r.canvas), glow: r.glow ? detach(r.glow) : null, box: r.box, pxPerUnit: r.pxPerUnit, mean: r.mean }
+    : { sig, outline, glow: null, box: NO_BOX, pxPerUnit: 1, mean: '#000' });
   return { result, records };
 }
 
@@ -79,7 +93,7 @@ export function printedCanvas(key: string, w: number, h: number, draw: (c: AnyCa
 
 /** Drop a record that will not be used (its pictures are released). */
 export function releasePrints(records: readonly PrintRecord[]): void {
-  for (const r of records) { r.image.close(); r.glow?.close(); for (const c of [r.canvas, r.glowCanvas]) if (c) { c.width = c.height = 1; } r.canvas = r.glowCanvas = undefined; }
+  for (const r of records) { r.image?.close(); r.glow?.close(); for (const c of [r.canvas, r.glowCanvas]) if (c) { c.width = c.height = 1; } r.canvas = r.glowCanvas = undefined; }
 }
 
 const mainCanvas = (w: number, h: number): AnyCanvas => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -97,7 +111,7 @@ function paint(img: ImageBitmap, make: (w: number, h: number) => AnyCanvas): Any
  * Copying a picture onto a canvas is the slowest part of a replay; a caller that has many records does it a few at a time.
  */
 export function prepaint(r: PrintRecord): void {
-  if (r.canvas) return;
+  if (r.canvas || !r.image) return;
   r.canvas = paint(r.image, mainCanvas);
   if (r.glow) r.glowCanvas = paint(r.glow, mainCanvas);
 }
@@ -118,7 +132,15 @@ export function replayPrints<T>(records: readonly PrintRecord[], fn: () => T, ma
     used[at] = true; records[at]!.taken = true; cursor = at + 1; stats.hit++;
     const rec = records[at]!;
     const ready = rec.canvas && make === mainCanvas;
-    return { canvas: ready ? rec.canvas! : paint(rec.image, make), box: rec.box, pxPerUnit: rec.pxPerUnit, mean: rec.mean, glow: rec.glow ? (ready && rec.glowCanvas ? rec.glowCanvas : paint(rec.glow, make)) : null };
+    return { canvas: ready ? rec.canvas! : paint(rec.image!, make), box: rec.box, pxPerUnit: rec.pxPerUnit, mean: rec.mean, glow: rec.glow ? (ready && rec.glowCanvas ? rec.glowCanvas : paint(rec.glow, make)) : null };
+  });
+  setDrawingHook((draw, opts, trace) => {
+    const sig = drawingSig(opts);
+    let at = -1;
+    for (let i = cursor; i < records.length; i++) if (!used[i] && !records[i]!.taken && records[i]!.outline && records[i]!.sig === sig) { at = i; break; }
+    if (at < 0) return trace(draw, opts);
+    used[at] = true; records[at]!.taken = true; cursor = at + 1;
+    return records[at]!.outline!.map((p) => [p[0], p[1]] as [number, number]);
   });
   canvasHook = (key, w, h, draw) => {
     const sig = `canvas:${key}:${w}x${h}`;
@@ -126,12 +148,12 @@ export function replayPrints<T>(records: readonly PrintRecord[], fn: () => T, ma
     if (at < 0) { stats.miss++; const c = make(w, h); draw(c); return c; }
     used[at] = true; records[at]!.taken = true; stats.hit++;
     const rec = records[at]!;
-    return rec.canvas && make === mainCanvas ? rec.canvas : paint(rec.image, make);
+    return rec.canvas && make === mainCanvas ? rec.canvas : paint(rec.image!, make);
   };
   try {
     return { result: fn(), stats };
   } finally {
-    setPrintHook(null); canvasHook = null;
+    setPrintHook(null); setDrawingHook(null); canvasHook = null;
     if (!keep) records.forEach((r, i) => { if (!used[i] && !r.taken) releasePrints([r]); });
   }
 }
