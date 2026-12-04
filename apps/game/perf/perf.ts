@@ -494,7 +494,13 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       await sleep(VALLEY.leg);
       if (flag('census') && leg < VALLEY.legs - 1) console.log(`${profile} route, Explore at the end of leg ${leg + 1} of ${VALLEY.legs}: ${await coreView(page)}`);
     }
-    if (flag('census')) console.log(`${profile} route, Explore at the end of the legs: ${await coreView(page)}`);
+    if (flag('census')) {
+      // --settle <s>: wait for the streaming to finish before the last census, so two builds are compared with the same tiles resident
+      if (opt('settle')) await sleep(Number(opt('settle')));
+      console.log(`${profile} route, Explore at the end of the legs: ${await coreView(page)}`);
+      const shotDir = opt('shot-dir');
+      if (shotDir) await page.screenshot({ path: join(shotDir, `${opt('label') ?? 'run'}-explore-end.png`) });
+    }
     await exploreInputs(page, w, h);
     await mark(page, 'explore1');
 
@@ -728,9 +734,12 @@ async function coreView(page: Page): Promise<string> {
     const walk = (o: O, path: string, depth: number): void => { nodes++; if (o.matrixAutoUpdate) auto++; if (!o.visible) { hidden++; return; } const here = depth <= 3 ? `${path}/${(o.name || 'node').replace(/x\d+_y\d+/g, 'tile').replace(/-\d+$/, '')}` : path; if (o.isMesh) { meshes++; if (o.castShadow) casters++; if (o.isInstancedMesh) instanced++; groups[here] = (groups[here] ?? 0) + 1; } for (const c of o.children) walk(c, here, depth + 1); };
     walk(w.__ktm.scene, '', 0);
     const top = Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, n]) => `${k} ${n}`).join('; ');
-    return { top, draws: med(last.map((f) => f.draws)), tris: med(last.map((f) => f.tris ?? 0)), p50: ms[Math.floor(ms.length * 0.5)] ?? 0, p95: ms[Math.min(ms.length - 1, Math.floor(ms.length * 0.95))] ?? 0, nodes, meshes, casters, instanced, auto, hidden };
+    const dr = last.map((f) => f.draws).sort((a, b) => a - b);
+    const kk = w.__ktm as unknown as { camera: { position: { x: number; y: number; z: number } }; vehicles?: unknown[] };
+    const cam = `camera at ${kk.camera.position.x.toFixed(0)}, ${kk.camera.position.y.toFixed(0)}, ${kk.camera.position.z.toFixed(0)}; ${kk.vehicles?.length ?? '?'} vehicles in the world`;
+    return { cam, top, drawSpread: `${dr[0] ?? 0} / ${dr[Math.floor(dr.length / 2)] ?? 0} / ${dr[dr.length - 1] ?? 0} over ${dr.length} frames`, draws: med(last.map((f) => f.draws)), tris: med(last.map((f) => f.tris ?? 0)), p50: ms[Math.floor(ms.length * 0.5)] ?? 0, p95: ms[Math.min(ms.length - 1, Math.floor(ms.length * 0.95))] ?? 0, nodes, meshes, casters, instanced, auto, hidden };
   });
-  return `${r.draws.toFixed(0)} draw calls, ${(r.tris / 1000).toFixed(0)}k triangles, main thread ${r.p50.toFixed(2)} ms (p50) ${r.p95.toFixed(2)} ms (p95); scene: ${r.nodes} nodes (${r.auto} with an automatic matrix, ${r.hidden} hidden), ${r.meshes} meshes shown (${r.casters} cast a shadow, ${r.instanced} instanced)${flag('census') ? `\n  meshes by group: ${r.top}\n  draw calls by owner:\n${await drawOwners(page)}` : ''}`;
+  return `${r.draws.toFixed(0)} draw calls (per frame, min / median / max: ${r.drawSpread}; ${r.cam}), ${(r.tris / 1000).toFixed(0)}k triangles, main thread ${r.p50.toFixed(2)} ms (p50) ${r.p95.toFixed(2)} ms (p95); scene: ${r.nodes} nodes (${r.auto} with an automatic matrix, ${r.hidden} hidden), ${r.meshes} meshes shown (${r.casters} cast a shadow, ${r.instanced} instanced)${flag('census') ? `\n  meshes by group: ${r.top}\n  draw calls by owner:\n${await drawOwners(page)}` : ''}`;
 }
 
 /** Draw calls per frame by what owns them (the groups up to three levels above the mesh), split into the camera's pass and the shadow pass: a hook on every mesh counts the calls over about 40 frames. */
