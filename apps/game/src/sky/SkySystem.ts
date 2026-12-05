@@ -96,9 +96,7 @@ export class SkySystem {
     const altitude = v.mode === 'explore' ? Math.max(0, cam.position.y - v.groundY) : 0;
     const dist = v.mode === 'explore' ? v.dist : 0;
     if (this.state === 'idle' && this.frames > FIRST_FRAMES && needsBackdrop(v.tilt, altitude)) void this.load();
-    if (this.state === 'building' && this.builder) {
-      if (this.builder.step(BUILD_SLICE_MS)) { this.backdrop.setRange(this.builder.result()); this.builder = undefined; this.state = 'ready'; }
-    }
+    if (this.state === 'building' && this.builder) this.stepBuild(BUILD_SLICE_MS);
     const active = reachesBeyondPages({ mode: v.mode, tilt: v.tilt, fov: cam.fov, height, dist });
     this.backdrop.active = active;
     if (active) {
@@ -112,7 +110,27 @@ export class SkySystem {
     this.tags.update(cam, v.viewportW, v.viewportH, active && tagsVisible(v.mode, v.tilt));
   }
 
-  private async load(): Promise<void> {
+  /** A slice of the range's cut card: true once it is built and the backdrop has it. */
+  private stepBuild(ms: number): boolean {
+    if (!this.builder) return this.state === 'ready';
+    if (this.builder.step(ms)) { this.backdrop.setRange(this.builder.result()); this.builder = undefined; this.state = 'ready'; return true; }
+    return false;
+  }
+
+  /**
+   * Fetch the range and the peaks and build the cut card now, whatever the view needs (the loading screen waits for it: a player who tilts up
+   * in the first seconds finds the rim and the Himalaya there). `slice` is the time one task of the build may take, ms.
+   */
+  async preload(slice = 6): Promise<void> {
+    if (this.state === 'off' || this.state === 'failed') return;
+    await this.load();
+    while (this.state === 'building' && !this.stepBuild(slice)) await new Promise<void>((r) => setTimeout(r, 0));
+  }
+
+  private loadP?: Promise<void>;
+  private load(): Promise<void> { return (this.loadP ??= this.fetchRange()); }
+
+  private async fetchRange(): Promise<void> {
     this.state = 'loading';
     try {
       const [heights, peaks] = await Promise.all([this.fetchHeights(), this.fetchPeaks()]);

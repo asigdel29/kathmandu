@@ -16,6 +16,18 @@ if extra:
 
     BrowserType.launch = patched
 
+# A software renderer (CI) takes longer than Playwright's 30 s default to screenshot a full-size night frame on a shared runner.
+shot_ms = os.environ.get('LOOK_SCREENSHOT_TIMEOUT_MS')
+if shot_ms:
+    from playwright.sync_api import Page
+    screenshot = Page.screenshot
+
+    def patched_screenshot(self, *a, **kw):
+        kw.setdefault('timeout', float(shot_ms))
+        return screenshot(self, *a, **kw)
+
+    Page.screenshot = patched_screenshot
+
 kit = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kit', 'capture.py')
 sys.argv = [kit] + sys.argv[1:]
 runpy.run_path(kit, run_name='__main__')

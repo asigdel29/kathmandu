@@ -1,0 +1,86 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** A worker that keeps what it is sent, so a test answers it when it likes. */
+class FakeWorker {
+  static all: FakeWorker[] = [];
+  sent: { id: number; job: { kind: string; name?: string } }[] = [];
+  onmessage: ((e: { data: unknown }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor() { FakeWorker.all.push(this); }
+  postMessage(m: { id: number; job: { kind: string; name?: string } }): void { this.sent.push(m); }
+  terminate(): void { /* nothing */ }
+  answer(id: number): void { this.onmessage?.({ data: { id, records: [], ms: 1 } }); }
+}
+
+const load = async () => {
+  vi.resetModules();
+  FakeWorker.all = [];
+  vi.stubGlobal('Worker', FakeWorker);
+  vi.stubGlobal('OffscreenCanvas', class {});
+  vi.stubGlobal('createImageBitmap', () => undefined);
+  vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
+  return (await import('./service.ts')).prints;
+};
+const job = (name: string) => ({ kind: 'creature', name }) as unknown as Parameters<Awaited<ReturnType<typeof load>>['prepare']>[0];
+
+describe('the print service hands jobs to the first worker that is free', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it('gives each worker two jobs and keeps the rest in the order they were asked for', async () => {
+    const prints = await load();
+    for (const n of ['a', 'b', 'c', 'd', 'e', 'f']) void prints.prepare(job(n));
+    const [w0, w1] = FakeWorker.all;
+    expect(FakeWorker.all.length).toBe(2);
+    expect(w0!.sent.map((s) => s.job.name)).toEqual(['a', 'c']);
+    expect(w1!.sent.map((s) => s.job.name)).toEqual(['b', 'd']);
+    w1!.answer(w1!.sent[0]!.id);
+    expect(w1!.sent.map((s) => s.job.name)).toEqual(['b', 'd', 'e']); // the worker that finished takes the next in line
+    w0!.answer(w0!.sent[0]!.id);
+    expect(w0!.sent.map((s) => s.job.name)).toEqual(['a', 'c', 'f']);
+  });
+
+  it('does not queue a job behind a long one while another worker is free', async () => {
+    const prints = await load();
+    for (const n of ['long', 'x', 'y', 'z']) void prints.prepare(job(n));
+    const [w0, w1] = FakeWorker.all;
+    // w0 holds 'long' and 'y'; w1 holds 'x' and 'z'; both answered quickly on w1
+    w1!.answer(w1!.sent[0]!.id); w1!.answer(w1!.sent[1]!.id);
+    void prints.prepare(job('late'));
+    expect(w1!.sent.map((s) => s.job.name)).toContain('late');
+    expect(w0!.sent.map((s) => s.job.name)).not.toContain('late');
+  });
+
+  it('asks a build that is still in flight once', async () => {
+    const prints = await load();
+    const a = prints.prepare(job('same')), b = prints.prepare(job('same'));
+    expect(a).toBe(b);
+    expect(FakeWorker.all.flatMap((w) => w.sent).length).toBe(1);
+  });
+
+  it('counts the time the workers spent by kind of job', async () => {
+    const prints = await load();
+    const p = prints.prepare(job('dog'));
+    const w = FakeWorker.all[0]!;
+    w.answer(w.sent[0]!.id);
+    await vi.runAllTimersAsync();
+    await p;
+    expect(prints.totals.byKind.creature).toMatchObject({ n: 1, ms: 1 });
+  });
+});
+
+describe('the order of the queue', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it('puts a long job (a hero, the terminals) ahead of the short ones that wait, and keeps the rest in order', async () => {
+    const prints = await load();
+    const kind = (kind: string, name: string) => ({ kind, name }) as unknown as Parameters<Awaited<ReturnType<typeof load>>['prepare']>[0];
+    for (const n of ['a', 'b', 'c', 'd']) void prints.prepare(kind('creature', n)); // two workers hold two each
+    void prints.prepare(kind('creature', 'e')); void prints.prepare(kind('creature', 'f'));
+    void prints.prepare(kind('hero', 'big'));
+    const [w0] = FakeWorker.all;
+    w0!.answer(w0!.sent[0]!.id);
+    expect(w0!.sent.map((s) => s.job.name)).toEqual(['a', 'c', 'big']); // ahead of e and f, which were asked for first
+  });
+});
