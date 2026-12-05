@@ -1,0 +1,24 @@
+{
+ "zone": "suburb",
+ "buildings": {
+  "a525766388": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Krishna Mandir" },
+  "a1976007560": { "style": "institutional", "levels": 2, "roof": "flat", "name": "Gothatar Health Post" },
+  "a453957616": { "style": "institutional", "levels": 3, "roof": "flat" },
+  "a707247620": { "style": "rcc_plaster_white", "levels": 3, "roof": "flat", "name": "Dotel Dairy Farm" },
+  "a2303369202": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+  "a2303369204": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+  "a2303369206": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+  "a2303369208": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+  "a2310790454": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+  "a1827491336": { "style": "tin_shed", "levels": 1 },
+  "a2310780658": { "style": "tin_shed", "levels": 1 },
+  "a2310790470": { "style": "tin_shed", "levels": 1 },
+  "a2822914986": { "style": "tin_shed", "levels": 1 },
+  "a2303369242": { "remove": true },
+  "a2303324816": { "remove": true },
+  "a2310780686": { "remove": true },
+  "a2310790480": { "remove": true }
+ },
+ "roads": {},
+ "notes": "Suburb zone kept; storeys are left to the per-building guess (two to four). Four footprints that straddle the centreline of a tertiary road are removed. The five greenhouses and the four smallest footprints are single-storey sheds."
+}

@@ -81,7 +81,11 @@ export class Hud {
   }
 
   /** A second line on the speed tag (the height above the ground while flying); empty text hides it. Instant. */
-  setExtra(text: string): void { if (this.extra.textContent !== text) this.extra.textContent = text; this.extra.hidden = text === ''; }
+  setExtra(text: string): void {
+    if (this.extra.textContent !== text) this.extra.textContent = text;
+    const hide = text === '';
+    if (this.extra.hidden !== hide) this.extra.hidden = hide; // an attribute written with its own value is still a DOM write
+  }
 
   /** The name tag. Changes in place, instantly. */
   setPlace(p: Place): void {
@@ -148,12 +152,13 @@ export class Hud {
     const info = `${tile}  ${pos.x.toFixed(1)},${pos.z.toFixed(1)}  ${lon.toFixed(5)},${lat.toFixed(5)}  ${Math.round(this.fps)} fps  t=${formatClock(timeOfDay)}${paused ? ' (paused)' : ''}${trafficCount === undefined ? '' : `  ${formatTraffic(trafficCount)}`}`;
     this.debugEl.textContent = speedKmh === undefined ? info : `${formatSpeed(speedKmh)}  ${info}`;
 
-    this.time.textContent = formatClock(timeOfDay);
+    const clockText = formatClock(timeOfDay);
+    if (this.time.textContent !== clockText) this.time.textContent = clockText;
     const phase = skyPhase(timeOfDay, this.sun);
     if (phase !== this.phase) { this.phase = phase; this.sky.innerHTML = skyIcon(phase); }
     const tone = toneFor(timeOfDay, this.sun);
     if (tone !== this.tone) { this.tone = tone; document.documentElement.dataset.tone = tone; }
-    if (speedKmh === undefined) this.speed.hidden = true;
-    else { this.speed.hidden = false; const n = String(Math.round(Math.abs(speedKmh))); if (this.speedNum.textContent !== n) this.speedNum.textContent = n; }
+    if (speedKmh === undefined) { if (!this.speed.hidden) this.speed.hidden = true; }
+    else { if (this.speed.hidden) this.speed.hidden = false; const n = String(Math.round(Math.abs(speedKmh))); if (this.speedNum.textContent !== n) this.speedNum.textContent = n; }
   }
 }

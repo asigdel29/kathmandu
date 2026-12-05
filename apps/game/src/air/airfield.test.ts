@@ -51,6 +51,21 @@ describe('the printed page geometry', () => {
     }
     expect(area).toBeCloseTo(2400, 3);
   });
+  it('a long thin polygon costs what its area costs, not what its length does', () => {
+    // the shape of an aerodrome's triangulation: slivers kilometres long and a few metres across
+    const ring: Pt[] = [[0, 0], [3000, 0], [3000, 8], [0, 40]];
+    const g = polygonGeometry(ring, flat, 0.2, 12);
+    const idx = g.getIndex()!, pos = g.getAttribute('position');
+    let area = 0;
+    for (let t = 0; t < idx.count; t += 3) {
+      const [a, b, c] = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
+      area += (((pos.getZ(b) - pos.getZ(a)) * (pos.getX(c) - pos.getX(a))) - ((pos.getX(b) - pos.getX(a)) * (pos.getZ(c) - pos.getZ(a)))) / 2;
+    }
+    expect(area).toBeCloseTo(3000 * 24, 0); // (8 + 40) / 2 across, 3000 along
+    expect(pos.count).toBeLessThan(20000);
+    // corners are shared: far fewer vertices than three to a triangle
+    expect(pos.count).toBeLessThan(idx.count / 2);
+  });
   it('sheets are lit as flat sheets: every normal points straight up', () => {
     const n = ribbonGeometry([[0, 0], [100, 0]], 10, sloped, 0, 10).getAttribute('normal');
     for (let i = 0; i < n.count; i++) { expect(n.getX(i)).toBe(0); expect(n.getY(i)).toBe(1); expect(n.getZ(i)).toBe(0); }

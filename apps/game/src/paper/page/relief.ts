@@ -3,6 +3,7 @@
  * about a tenth of a second of arithmetic per tile, which on the main thread stalled a frame each time a tile
  * streamed in. Where there is no worker the same arithmetic runs here.
  */
+import { poolSize } from '../../boot/width.ts';
 import { reliefFromData, reliefOf, type Relief, type ReliefData, type ReliefJob } from './contour.ts';
 
 export interface ReliefRequest { id: number; job: ReliefJob }
@@ -17,11 +18,13 @@ function getWorkers(): Worker[] {
   workers = [];
   if (typeof Worker === 'undefined') return workers;
   try {
-    const w = new Worker(new URL('./reliefWorker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e: MessageEvent<ReliefReply>) => { const done = pending.get(e.data.id); pending.delete(e.data.id); done?.(e.data); };
-    // a worker that fails to start hands all its work back to the main thread
-    w.onerror = () => { w.terminate(); workers = []; const stuck = [...pending.values()]; pending.clear(); for (const f of stuck) f({ id: -1, error: 'worker failed' }); };
-    workers.push(w);
+    for (let i = 0, n = poolSize(1, 3); i < n; i++) {
+      const w = new Worker(new URL('./reliefWorker.ts', import.meta.url), { type: 'module' });
+      w.onmessage = (e: MessageEvent<ReliefReply>) => { const done = pending.get(e.data.id); pending.delete(e.data.id); done?.(e.data); };
+      // a worker that fails to start hands all its work back to the main thread
+      w.onerror = () => { for (const x of workers ?? []) x.terminate(); workers = []; const stuck = [...pending.values()]; pending.clear(); for (const f of stuck) f({ id: -1, error: 'worker failed' }); };
+      workers.push(w);
+    }
   } catch { workers = []; }
   return workers;
 }

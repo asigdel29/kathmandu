@@ -1,0 +1,434 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a411740270": {
+      "levels": 2
+    },
+    "a411740280": {
+      "levels": 2
+    },
+    "a412154748": {
+      "remove": true
+    },
+    "a412154776": {
+      "levels": 2
+    },
+    "a413706660": {
+      "levels": 2
+    },
+    "a413709038": {
+      "levels": 3,
+      "style": "temple_brick",
+      "roof": "flat",
+      "name": "Shar Minub Monastery"
+    },
+    "a414561316": {
+      "levels": 2
+    },
+    "a414561340": {
+      "levels": 2
+    },
+    "a414562246": {
+      "levels": 2
+    },
+    "a414562264": {
+      "levels": 2
+    },
+    "a414562278": {
+      "levels": 2
+    },
+    "a414562290": {
+      "levels": 2
+    },
+    "a414562294": {
+      "levels": 2
+    },
+    "a414562304": {
+      "levels": 2
+    },
+    "a414563294": {
+      "levels": 2
+    },
+    "a414563296": {
+      "levels": 1
+    },
+    "a414563300": {
+      "levels": 2
+    },
+    "a414565814": {
+      "levels": 2
+    },
+    "a414565816": {
+      "levels": 2
+    },
+    "a414565828": {
+      "levels": 2
+    },
+    "a414565830": {
+      "levels": 2
+    },
+    "a414565836": {
+      "levels": 2
+    },
+    "a414565838": {
+      "levels": 2
+    },
+    "a414565870": {
+      "levels": 2
+    },
+    "a414565882": {
+      "levels": 2
+    },
+    "a414565896": {
+      "levels": 2
+    },
+    "a414565902": {
+      "levels": 2
+    },
+    "a414568928": {
+      "levels": 2
+    },
+    "a414570220": {
+      "levels": 2
+    },
+    "a414571408": {
+      "levels": 2
+    },
+    "a414573860": {
+      "levels": 1
+    },
+    "a414573890": {
+      "remove": true
+    },
+    "a414578816": {
+      "levels": 2
+    },
+    "a414679938": {
+      "levels": 2
+    },
+    "a414679966": {
+      "levels": 2
+    },
+    "a414680050": {
+      "levels": 3,
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Trust Care Montessori Elementary"
+    },
+    "a414867878": {
+      "levels": 2
+    },
+    "a414867890": {
+      "levels": 2
+    },
+    "a414867906": {
+      "levels": 2
+    },
+    "a414867914": {
+      "levels": 2
+    },
+    "a416016522": {
+      "levels": 2
+    },
+    "a416016524": {
+      "levels": 2
+    },
+    "a488313458": {
+      "levels": 4,
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Shar Minub Ling"
+    },
+    "a680995676": {
+      "levels": 2
+    },
+    "a680995678": {
+      "levels": 2
+    },
+    "a680995680": {
+      "levels": 2
+    },
+    "a680995684": {
+      "levels": 2
+    },
+    "a680995686": {
+      "levels": 2
+    },
+    "a680995700": {
+      "levels": 2
+    },
+    "a680998092": {
+      "levels": 2
+    },
+    "a680998120": {
+      "levels": 2
+    },
+    "a684670952": {
+      "levels": 2
+    },
+    "a686172964": {
+      "levels": 2
+    },
+    "a686192952": {
+      "levels": 2
+    },
+    "a686192958": {
+      "levels": 2
+    },
+    "a686192964": {
+      "levels": 2
+    },
+    "a686192972": {
+      "levels": 2
+    },
+    "a686192986": {
+      "levels": 2
+    },
+    "a686193010": {
+      "levels": 2
+    },
+    "a686198526": {
+      "levels": 2
+    },
+    "a686203964": {
+      "levels": 1
+    },
+    "a686203968": {
+      "levels": 2
+    },
+    "a686205758": {
+      "remove": true
+    },
+    "a686205768": {
+      "remove": true
+    },
+    "a686205772": {
+      "remove": true
+    },
+    "a686205774": {
+      "levels": 2
+    },
+    "a686205776": {
+      "levels": 2
+    },
+    "a686207248": {
+      "levels": 2
+    },
+    "a686207250": {
+      "levels": 2
+    },
+    "a686512562": {
+      "levels": 2
+    },
+    "a686512614": {
+      "levels": 1
+    },
+    "a686512630": {
+      "levels": 2
+    },
+    "a686512644": {
+      "levels": 1
+    },
+    "a686512682": {
+      "levels": 2
+    },
+    "a686512686": {
+      "levels": 2
+    },
+    "a686512698": {
+      "remove": true
+    },
+    "a686524410": {
+      "levels": 1
+    },
+    "a686524476": {
+      "levels": 2
+    },
+    "a686580620": {
+      "levels": 2
+    },
+    "a686580632": {
+      "levels": 1
+    },
+    "a686580688": {
+      "levels": 2
+    },
+    "a1005981112": {
+      "levels": 1
+    },
+    "a1005981882": {
+      "levels": 1
+    },
+    "a1280441658": {
+      "levels": 2
+    },
+    "a1280506940": {
+      "levels": 2
+    },
+    "a1280506948": {
+      "levels": 2
+    },
+    "a1281678854": {
+      "levels": 2
+    },
+    "a1281678864": {
+      "levels": 2
+    },
+    "a1281678878": {
+      "levels": 2
+    },
+    "a1281678882": {
+      "levels": 2
+    },
+    "a1282357248": {
+      "levels": 2
+    },
+    "a1282357250": {
+      "levels": 2
+    },
+    "a1282366922": {
+      "levels": 2
+    },
+    "a1282900598": {
+      "levels": 2
+    },
+    "a1282900600": {
+      "levels": 1
+    },
+    "a1282900602": {
+      "levels": 2
+    },
+    "a1282914124": {
+      "levels": 2
+    },
+    "a1282914138": {
+      "remove": true
+    },
+    "a1282954878": {
+      "levels": 2
+    },
+    "a1282971482": {
+      "levels": 2
+    },
+    "a1282971484": {
+      "levels": 2
+    },
+    "a1282971490": {
+      "levels": 2
+    },
+    "a1282971496": {
+      "levels": 2
+    },
+    "a1282971506": {
+      "levels": 2
+    },
+    "a1286051154": {
+      "levels": 2
+    },
+    "a1286051160": {
+      "levels": 2
+    },
+    "a1286051172": {
+      "levels": 2
+    },
+    "a1286051178": {
+      "levels": 2
+    },
+    "a1286051224": {
+      "levels": 2
+    },
+    "a1286058320": {
+      "levels": 2
+    },
+    "a1286058324": {
+      "levels": 2
+    },
+    "a1286058342": {
+      "remove": true
+    },
+    "a1286058344": {
+      "remove": true
+    },
+    "a1286058348": {
+      "remove": true
+    },
+    "a1286058350": {
+      "levels": 2
+    },
+    "a1286058356": {
+      "levels": 2
+    },
+    "a1286058358": {
+      "remove": true
+    },
+    "a1286058360": {
+      "levels": 2
+    },
+    "a1286058362": {
+      "levels": 2
+    },
+    "a1286058400": {
+      "levels": 1
+    },
+    "a1286058404": {
+      "levels": 2
+    },
+    "a1286058410": {
+      "levels": 2
+    },
+    "a1286058412": {
+      "levels": 2
+    },
+    "a1286058418": {
+      "levels": 2
+    },
+    "a1286095594": {
+      "levels": 2
+    },
+    "a1286095632": {
+      "levels": 2
+    },
+    "a1286107784": {
+      "levels": 2
+    },
+    "a1286107794": {
+      "levels": 2
+    },
+    "a1286107796": {
+      "levels": 2
+    },
+    "a1287238570": {
+      "levels": 2
+    },
+    "a1289511452": {
+      "levels": 2
+    },
+    "a1289511558": {
+      "levels": 2
+    },
+    "a1289511604": {
+      "levels": 2
+    },
+    "a1297399884": {
+      "levels": 1
+    },
+    "a1297399892": {
+      "levels": 2
+    },
+    "a1297399894": {
+      "levels": 2
+    },
+    "a1297962056": {
+      "levels": 1
+    },
+    "a1297985152": {
+      "levels": 2
+    },
+    "a1297985154": {
+      "remove": true
+    }
+  },
+  "roads": {},
+  "notes": "Hillside housing on the western edge of Kathmandu around Buddha Chowk, below the forested slope of Raniban. 12 small footprints that sit across road surfaces are removed; footprints under 22 m2 and under 40 m2 with no storey count are set to one and two storeys; the Shar Minub monastery buildings and the Montessori school are styled."
+}

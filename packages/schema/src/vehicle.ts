@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { VEHICLE_TYPES } from './vehicleTypes.ts';
 
-export const VehicleType = z.enum(['tempo', 'taxi', 'motorbike', 'micro', 'bus', 'truck', 'scooter', 'rickshaw', 'bolero', 'police', 'localbus', 'ebus', 'delivery', 'tractor']);
+export const VehicleType = z.enum(VEHICLE_TYPES);
 export type VehicleType = z.infer<typeof VehicleType>;
 
 /** Per-type driving and suspension tuning. Units: metres, kg, N, km/h, degrees. */

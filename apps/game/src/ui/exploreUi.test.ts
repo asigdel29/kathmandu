@@ -2,14 +2,18 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EASE_OUT } from './motion.ts';
 
-const raw = readFileSync(new URL('./exploreUi.css', import.meta.url), 'utf8');
+// the cards' rules (with the explore chunk) and the HUD buttons' (in the core stylesheet) are one contract
+const raw = ['./exploreUi.css', './exploreHud.css'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
+const exploreKit = readFileSync(new URL('../late/exploreKit.ts', import.meta.url), 'utf8');
 const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
 const paper = readFileSync(new URL('./paperUi.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const style = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
 
 describe('the tour, search and Photo stylesheet holds the interface motion contract', () => {
-  it('is imported by the app stylesheet', () => {
-    expect(style).toContain("@import './ui/exploreUi.css';");
+  it('has the HUD buttons in the app stylesheet and the cards with the explore chunk', () => {
+    expect(style).toContain("@import './ui/exploreHud.css';");
+    expect(style).not.toContain('exploreUi.css');
+    expect(exploreKit).toContain("from '../ui/exploreUi.css?inline'");
   });
 
   it('animates nothing of its own: no keyframes, no animation, no transition (every card moves by the shared .card rules)', () => {

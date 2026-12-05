@@ -131,7 +131,17 @@ export class PrintAtlas {
     if (have()) return;
     const records = await prints.prepare(job);
     if (have()) { if (records) releasePrints(records); return; }
-    if (records) { prints.replay(records, () => { for (const _ of paint()); }); return; }
+    if (records) {
+      // the pictures are on canvases already: each variant is copied into the atlas on a step of its own (a replay that kept the rest)
+      const gen = paint();
+      for (;;) {
+        const { done } = prints.replay(records, () => gen.next(), true).result;
+        if (done) break;
+        await step();
+      }
+      releasePrints(records.filter((r) => !r.taken));
+      return;
+    }
     for (const _ of paint()) await step();
   }
 

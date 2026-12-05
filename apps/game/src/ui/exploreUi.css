@@ -6,13 +6,6 @@
  * session); this file adds no transition of its own. Search results, the caption's name and the stamps change in place.
  */
 
-/* ---- HUD: the counter beside the place tag, the search and camera buttons with the camera cluster ---- */
-.hud-tl { display: flex; align-items: flex-start; gap: 12px; }
-.btn.ex-counter { justify-content: flex-start; gap: 8px; height: 44px; padding: 0 14px 0 10px; margin-top: 3px; text-transform: none; }
-.ex-counter .ico svg { width: 24px; height: 24px; display: block; }
-.ex-counter .n { font: italic 700 18px/1 var(--serif); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.hud-cam .ex-tools { display: flex; gap: 10px; align-items: stretch; }
-
 /* ---- the search card (a modal, centred a little above the middle) ---- */
 .center.ex-top { place-items: start center; padding-top: 13vh; box-sizing: border-box; }
 .stack.ex-search { width: min(460px, 92vw); }
