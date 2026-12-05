@@ -1,0 +1,32 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 3,
+ "buildings": {
+  "a1299642058": {
+   "remove": true
+  },
+  "a685094438": {
+   "remove": true
+  },
+  "a1298150120": {
+   "style": "institutional",
+   "levels": 2
+  },
+  "a423705638": {
+   "style": "institutional",
+   "levels": 4
+  },
+  "a446852184": {
+   "style": "institutional",
+   "levels": 1
+  },
+  "a417660930": {
+   "style": "commercial_glass",
+   "levels": 4
+  },
+  "a417660876": {
+   "style": "tin_shed",
+   "levels": 1
+  }
+ }
+}

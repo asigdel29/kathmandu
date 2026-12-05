@@ -940,7 +940,13 @@ export function scallopTiles(P, region, { color, rows = 5 } = {}) {
  * res = trace pixels per unit; simplify = tolerance in trace pixels. Example:
  *   const fox = shape.fromDrawing((g) => { ell(g, 0, 0.5, 0.6, 0.35); circle(g, 0.55, 0.95, 0.22); ... }, { w: 1.6, h: 1.4 });
  */
-export function fromDrawing(draw, { w = 2, h = 2, res = 80, simplify = 0.8, name = '' } = {}) {
+// Game addition: like the print hook, a hook that answers a trace from a record made in a worker (the trace draws the shape
+// and walks its outline pixel by pixel: tens of ms for one shape). See paper/prints/replay.ts.
+let _drawingHook = null;
+export function setDrawingHook(fn) { _drawingHook = fn; }
+export function fromDrawing(draw, opts = {}) { return _drawingHook ? _drawingHook(draw, opts, fromDrawingNow) : fromDrawingNow(draw, opts); }
+
+function fromDrawingNow(draw, { w = 2, h = 2, res = 80, simplify = 0.8, name = '' } = {}) {
   const pad = 2, W = Math.ceil(w * res) + pad * 2, H = Math.ceil(h * res) + pad * 2;
   const c = makeCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true });
   g.setTransform(res, 0, 0, -res, pad + (w / 2) * res, H - pad);

@@ -55,3 +55,15 @@ describe('page land cover', () => {
     }
   });
 });
+
+it('works the cover textures out a few rows at a time, to the same bytes', async () => {
+  const { coverTexturesSliced, coverTextures } = await import('./cover.ts');
+  const n = 33, tints = new Float32Array(n * n * 3);
+  for (let i = 0; i < tints.length; i++) tints[i] = ((i * 2654435761) >>> 0) / 4294967296;
+  let slices = 0;
+  const got = await coverTexturesSliced(tints, n, async () => { slices++; });
+  const want = coverTextures(tints, n);
+  expect([...got.t0]).toEqual([...want.t0]);
+  expect([...got.t1]).toEqual([...want.t1]);
+  expect(slices).toBeGreaterThan(3); // handed the frame back along the way
+});

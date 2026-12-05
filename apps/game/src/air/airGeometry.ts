@@ -85,14 +85,28 @@ export function polygonMesh(ring: Pt[], h: HeightFn, lift: number, step = 20): M
   const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
   const faces = THREE.ShapeUtils.triangulateShape(contour, []);
   const m = newMesh();
-  const sub = (a: Pt, b: Pt, c: Pt) => {
-    const lab = Math.hypot(b[0] - a[0], b[1] - a[1]), lbc = Math.hypot(c[0] - b[0], c[1] - b[1]), lca = Math.hypot(a[0] - c[0], a[1] - c[1]);
-    if (Math.max(lab, lbc, lca) <= step) { const i = vert(m, a[0], a[1], h, lift), j = vert(m, b[0], b[1], h, lift), k = vert(m, c[0], c[1], h, lift); tri(m, i, j, k); return; }
-    const mid = (p: Pt, q: Pt): Pt => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-    const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
-    sub(a, ab, ca); sub(ab, b, bc); sub(ca, bc, c); sub(ab, bc, ca);
+  // Corners are shared between the triangles that meet at them. A long thin triangle (a polygon's triangulation is full of
+  // them) is cut across its longest edge, so what it costs follows its area; cutting all three edges into four, as the sheets
+  // once were, turned a 3 km sliver into tens of thousands of triangles and the airfield into millions.
+  const ids = new Map<string, number>();
+  const at = (p: Pt): number => {
+    const key = `${p[0]},${p[1]}`;
+    let i = ids.get(key);
+    if (i === undefined) { i = vert(m, p[0], p[1], h, lift); ids.set(key, i); }
+    return i;
   };
-  for (const [i, j, k] of faces) sub(ring[i!]!, ring[j!]!, ring[k!]!);
+  const todo: [Pt, Pt, Pt][] = [];
+  for (let f = faces.length - 1; f >= 0; f--) { const [i, j, k] = faces[f]!; todo.push([ring[i!]!, ring[j!]!, ring[k!]!]); }
+  while (todo.length) {
+    const [a, b, c] = todo.pop()!;
+    const lab = Math.hypot(b[0] - a[0], b[1] - a[1]), lbc = Math.hypot(c[0] - b[0], c[1] - b[1]), lca = Math.hypot(a[0] - c[0], a[1] - c[1]);
+    const longest = Math.max(lab, lbc, lca);
+    if (longest <= step || longest < 1e-6) { tri(m, at(a), at(b), at(c)); continue; }
+    // p-q is the longest edge, r the corner opposite it
+    const [p, q, r] = longest === lab ? [a, b, c] : longest === lbc ? [b, c, a] : [c, a, b];
+    const mid: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    todo.push([mid, q, r], [p, mid, r]);
+  }
   return m;
 }
 

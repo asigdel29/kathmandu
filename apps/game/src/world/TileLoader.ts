@@ -1,23 +1,31 @@
 import * as THREE from 'three';
 import { tileGltfLoader } from './tileGltf.ts';
 import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } from '@ktm/geo';
-import { LabelsFile, Places, ShopsFile, StopsFile, Transit, type Manifest, type Nav, type PropsFile, type TileMeta } from '@ktm/schema';
+import type { LabelsFile, Manifest, Nav, Places, PropsFile, ShopsFile, StopsFile, TileMeta, Transit } from '@ktm/schema';
 import { nextFrame } from '../frame.ts';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { waterTriangles } from '../sail/waterTris.ts';
-import { inAerodrome } from '../air/tia.ts';
-import { addMeshWalls } from '../physics/meshWalls.ts';
-import { WallBuilder, type WallGrid } from '../physics/walls.ts';
+import { inAerodrome } from '../air/aerodrome.ts';
+import { WallGrid } from '../physics/walls.ts';
 import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';
+import { boundTile, tileSphere } from './tileBounds.ts';
+import { propsPlanner } from './propsPlanner.ts';
+import type { DressOut } from '../paper/buildings/index.ts';
+import type { PropPlan } from '../paper/props/plan.ts';
 import { deriveLod1Attributes } from './lod1.ts';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
+type TileSchemas = typeof import('./tileSchemas.ts');
+let schemasP: Promise<TileSchemas> | undefined;
+const schemasOnce = (): Promise<TileSchemas> => (schemasP ??= import('./tileSchemas.ts'));
 export interface LoadedTile {
   id: TileId; lod: Lod;
   /** Drawn from the tile's LOD-1 variant while the full tile is on its way: standing blocks with printed roofs, no props, nav or physics (`lod` is 1). */
   preview?: boolean;
   group: THREE.Group; meta: TileMeta; height: Float32Array; props?: PropsFile; nav?: Nav; buildings?: THREE.Mesh[];
+  /** The props dressed and given their variants, worked out in a worker as the tile loaded (absent where there is none: the renderer does it then). */
+  propPlan?: PropPlan;
   /** Printed words (shop boards, bus stops, place tags and road names): optional files of a full-detail tile. */
   shops?: ShopsFile; stops?: StopsFile; labels?: LabelsFile;
   /** Optional activity data of a full-detail tile (docs/contracts.md section 14); absent on tiles published without it. */
@@ -60,7 +68,12 @@ function tintsOf(terrain: THREE.Group | undefined): Float32Array {
  * (no frames) goes on after 100 ms.
  */
 let gate: Promise<void> = Promise.resolve();
+/** Behind the loading screen no frame is in the way: a heavy stage starts on the next task, not on the next frame. */
+export const stagePace = { task: false };
+const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 export function stage<T>(fn: () => Promise<T>): Promise<T> {
+  // behind the loading screen no frame is waiting: the stages of several tiles overlap (their workers draw side by side), each still starting on a task of its own
+  if (stagePace.task) return nextTask().then(fn);
   const run = gate.then(nextFrame).then(fn);
   gate = run.then(() => undefined, () => undefined);
   return run;
@@ -72,6 +85,15 @@ export async function timed<T>(name: string, fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } finally { performance.measure(`ktm:tile:${name}`, { start: t0, end: performance.now() }); }
 }
 
+/** The streets of a nav graph as 4 floats each (ax, az, bx, bz, world metres): the lanes a wall must not stand in. */
+function streetsOf(nav: Nav | undefined, o: { x: number; z: number }): number[] {
+  const streets: number[] = [];
+  if (!nav) return streets;
+  const nodes = new Map(nav.nodes.map((n) => [n.id, n]));
+  for (const e of nav.edges) { const a = nodes.get(e.from), c = nodes.get(e.to); if (a && c) streets.push(o.x + a.x, o.z + a.z, o.x + c.x, o.z + c.z); }
+  return streets;
+}
+
 export class TileLoader {
   private gltf = tileGltfLoader();
   private heights = new Map<TileId, Promise<Float32Array | undefined>>();
@@ -81,22 +103,27 @@ export class TileLoader {
   readonly pageStats = new Map<TileId, PageStats>();
   constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials) {}
 
+  /** The priority the files are asked for with: 'high' while the loading screen waits for them, so they come before anything else the page fetches. */
+  priority: RequestPriority = 'auto';
+  private get init(): RequestInit { return this.priority === 'auto' ? {} : { priority: this.priority }; }
+
   private url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.hash}/${file}`; }
   /** A file of the tile's LOD-1 variant, under the variant's own hash (docs/contracts.md section 10). */
   private lod1Url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.lod1}/lod1/${file}`; }
   /** True when the tile has a published LOD-1 variant to draw before (or instead of) its full files. */
   hasVariant(id: TileId): boolean { return Boolean(this.manifest.tiles[id]?.lod1); }
-  private async json<T>(id: TileId, file: string, read: (v: unknown) => T): Promise<T> { const r = await fetch(this.url(id, file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); return read(await r.json()); }
+  private async json<T>(id: TileId, file: string, read: (v: unknown) => T): Promise<T> { const r = await fetch(this.url(id, file), this.init); if (!r.ok) throw new Error(`${file}: ${r.status}`); return read(await r.json()); }
   /** An optional artifact: undefined when the tile was published without it (404) or the file does not parse; the game goes on. */
-  private async optional<T>(id: TileId, file: string, schema: { parse(v: unknown): T }): Promise<T | undefined> {
+  private async optional<T>(id: TileId, file: string, schema: (s: TileSchemas) => { parse(v: unknown): T }): Promise<T | undefined> {
     try {
-      const r = await fetch(this.url(id, file));
+      const r = await fetch(this.url(id, file), this.init);
       if (!r.ok) return undefined;
-      return schema.parse(await r.json());
+      const json: unknown = await r.json();
+      return schema(await schemasOnce()).parse(json); // the schemas' code loads with the first full tile that has such a file
     } catch (e) { console.warn(`tile ${id} ${file}:`, e); return undefined; }
   }
   private async glb(id: TileId, file: string, variant = false): Promise<THREE.Group | undefined> {
-    const r = await fetch(variant ? this.lod1Url(id, file) : this.url(id, file)); if (r.status === 404) return undefined; if (!r.ok) throw new Error(`${file}: ${r.status}`);
+    const r = await fetch(variant ? this.lod1Url(id, file) : this.url(id, file), this.init); if (r.status === 404) return undefined; if (!r.ok) throw new Error(`${file}: ${r.status}`);
     const buf = await r.arrayBuffer();
     return (await timed(`parse ${file}`, () => this.gltf.parseAsync(buf, ''))).scene;
   }
@@ -104,7 +131,7 @@ export class TileLoader {
   private heightOf(id: TileId): Promise<Float32Array | undefined> {
     let p = this.heights.get(id);
     if (!p) {
-      p = this.manifest.tiles[id] ? fetch(this.url(id, 'height.f32')).then(async (r) => { if (!r.ok) return undefined; const h = new Float32Array(await r.arrayBuffer()); this.heightsIn.set(id, h); return h; }).catch(() => undefined) : Promise.resolve(undefined);
+      p = this.manifest.tiles[id] ? fetch(this.url(id, 'height.f32'), this.init).then(async (r) => { if (!r.ok) return undefined; const h = new Float32Array(await r.arrayBuffer()); this.heightsIn.set(id, h); return h; }).catch(() => undefined) : Promise.resolve(undefined);
       this.heights.set(id, p);
     }
     return p;
@@ -134,7 +161,13 @@ export class TileLoader {
     if (!height) throw new Error('height.f32: missing');
     const near = new Map<string, Float32Array | undefined>(around.map(([dc, dr], k) => [`${dc},${dr}`, rest[k]]));
     const tile: LoadedTile = { id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, meta, height, page: undefined as unknown as TilePage, waterTris: waterTriangles(water, o.x, o.z) };
+    // every mesh of the tile is culled by this sphere: none scans its vertices for its own when it is first in view
+    const sphere = tileSphere(height);
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
+    // A full-detail tile's data files arrive alongside its models: the walls the dressing works out stand clear of its nav graph's streets.
+    const files = full ? Promise.all([this.json(id, 'props.json', trustedProps), this.json(id, 'nav.json', trustedNav)]) : undefined;
+    files?.catch(() => undefined);
+    const dressed: DressOut = {};
     if (lod <= 1) {
       [buildings, roads] = await models!;
       // A variant the manifest lists but the bucket does not have (an upload still in flight): the far ring takes the full file, a preview waits for its tile.
@@ -142,46 +175,42 @@ export class TileLoader {
       if (variant && !buildings && !preview) buildings = await this.glb(id, 'buildings.glb');
       tile.buildings = [];
       buildings?.updateMatrixWorld(true);
+      if (buildings) boundTile(buildings, sphere);
       buildings?.traverse((m) => {
         if (!(m instanceof THREE.Mesh)) return;
         m.userData.layer = (m.material as THREE.Material).name; // the page reads the roofs for the footprints
         tile.buildings!.push(m);
       });
       if (fromVariant) deriveLod1Attributes(tile.buildings);
+      if (files) [tile.props, tile.nav] = await files;
       // Full-detail tiles get printed, rising buildings; a preview plain walls under printed roofs; the far ring plain card (no print, no rise).
-      tile.built = await stage(() => timed('dress', () => this.surfaces.buildings.dress(tile.buildings!, o.x, o.z, full ? 0 : preview ? 'preview' : 1)));
+      // The arithmetic is done in a worker; each step that touches the scene starts on a frame of its own.
+      tile.built = await this.surfaces.buildings.dress(tile.buildings, o.x, o.z, full ? 0 : preview ? 'preview' : 1, {
+        walls: full && tile.buildings.length ? { streets: streetsOf(tile.nav, o) } : undefined, out: dressed,
+        light: (fn) => stage(() => timed('dress', async () => fn())),
+      });
     }
     if (full) {
-      [tile.props, tile.nav] = await Promise.all([this.json(id, 'props.json', trustedProps), this.json(id, 'nav.json', trustedNav)]);
+      tile.propPlan = await propsPlanner.plan(tile.props!.props);
       [tile.places, tile.transit, tile.shops, tile.stops, tile.labels] = await Promise.all([
-        this.optional(id, 'places.json', Places), this.optional(id, 'transit.json', Transit),
-        this.optional(id, 'shops.json', ShopsFile), this.optional(id, 'stops.json', StopsFile), this.optional(id, 'labels.json', LabelsFile),
+        this.optional(id, 'places.json', (s) => s.Places), this.optional(id, 'transit.json', (s) => s.Transit),
+        this.optional(id, 'shops.json', (s) => s.ShopsFile), this.optional(id, 'stops.json', (s) => s.StopsFile), this.optional(id, 'labels.json', (s) => s.LabelsFile),
       ]);
     }
     // The page prints the ground, roads, river and markings from the model files' geometry; those files are not drawn as meshes.
     tile.page = await stage(() => timed('page', async () => buildPage({
       id, lod: preview ? 1 : lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
-      flat: (x, z) => inAerodrome(o.x + x, o.z + z),
+      flat: (x, z) => inAerodrome(o.x + x, o.z + z), pause: () => (stagePace.task ? nextTask() : nextFrame()),
     })));
     this.pageStats.set(id, tile.page.stats);
+    boundTile(tile.page.group, sphere);
     group.add(tile.page.group);
     if (buildings) group.add(buildings);
     // The walk's walls come from the same meshes the rigid-body world once took, read once here instead of building colliders.
-    if (full && tile.buildings?.length) {
-      const t0 = performance.now();
-      group.updateMatrixWorld(true);
-      const b = new WallBuilder();
-      for (const m of tile.buildings) addMeshWalls(b, m);
-      tile.walls = b.grid();
-      // the lanes of the nav graph run through some outlines (the two are mapped apart): no wall stands in a lane
-      if (tile.nav) {
-        const nodes = new Map(tile.nav.nodes.map((n) => [n.id, n]));
-        const streets: number[] = [];
-        for (const e of tile.nav.edges) { const a = nodes.get(e.from), c = nodes.get(e.to); if (a && c) streets.push(o.x + a.x, o.z + a.z, o.x + c.x, o.z + c.z); }
-        tile.walls = tile.walls.without(streets);
-      }
-      performance.measure('ktm:tile:walls', { start: t0, end: performance.now() });
+    if (dressed.outline) {
+      const outline = new WallGrid(dressed.outline.segs, undefined, dressed.outline.parts);
+      tile.walls = dressed.kept ? new WallGrid(dressed.kept.segs, outline, dressed.kept.parts) : outline;
     }
     return tile;
   }
