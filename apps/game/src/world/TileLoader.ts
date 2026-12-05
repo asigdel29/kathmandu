@@ -68,7 +68,12 @@ function tintsOf(terrain: THREE.Group | undefined): Float32Array {
  * (no frames) goes on after 100 ms.
  */
 let gate: Promise<void> = Promise.resolve();
+/** Behind the loading screen no frame is in the way: a heavy stage starts on the next task, not on the next frame. */
+export const stagePace = { task: false };
+const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 export function stage<T>(fn: () => Promise<T>): Promise<T> {
+  // behind the loading screen no frame is waiting: the stages of several tiles overlap (their workers draw side by side), each still starting on a task of its own
+  if (stagePace.task) return nextTask().then(fn);
   const run = gate.then(nextFrame).then(fn);
   gate = run.then(() => undefined, () => undefined);
   return run;
@@ -98,23 +103,27 @@ export class TileLoader {
   readonly pageStats = new Map<TileId, PageStats>();
   constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials) {}
 
+  /** The priority the files are asked for with: 'high' while the loading screen waits for them, so they come before anything else the page fetches. */
+  priority: RequestPriority = 'auto';
+  private get init(): RequestInit { return this.priority === 'auto' ? {} : { priority: this.priority }; }
+
   private url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.hash}/${file}`; }
   /** A file of the tile's LOD-1 variant, under the variant's own hash (docs/contracts.md section 10). */
   private lod1Url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.lod1}/lod1/${file}`; }
   /** True when the tile has a published LOD-1 variant to draw before (or instead of) its full files. */
   hasVariant(id: TileId): boolean { return Boolean(this.manifest.tiles[id]?.lod1); }
-  private async json<T>(id: TileId, file: string, read: (v: unknown) => T): Promise<T> { const r = await fetch(this.url(id, file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); return read(await r.json()); }
+  private async json<T>(id: TileId, file: string, read: (v: unknown) => T): Promise<T> { const r = await fetch(this.url(id, file), this.init); if (!r.ok) throw new Error(`${file}: ${r.status}`); return read(await r.json()); }
   /** An optional artifact: undefined when the tile was published without it (404) or the file does not parse; the game goes on. */
   private async optional<T>(id: TileId, file: string, schema: (s: TileSchemas) => { parse(v: unknown): T }): Promise<T | undefined> {
     try {
-      const r = await fetch(this.url(id, file));
+      const r = await fetch(this.url(id, file), this.init);
       if (!r.ok) return undefined;
       const json: unknown = await r.json();
       return schema(await schemasOnce()).parse(json); // the schemas' code loads with the first full tile that has such a file
     } catch (e) { console.warn(`tile ${id} ${file}:`, e); return undefined; }
   }
   private async glb(id: TileId, file: string, variant = false): Promise<THREE.Group | undefined> {
-    const r = await fetch(variant ? this.lod1Url(id, file) : this.url(id, file)); if (r.status === 404) return undefined; if (!r.ok) throw new Error(`${file}: ${r.status}`);
+    const r = await fetch(variant ? this.lod1Url(id, file) : this.url(id, file), this.init); if (r.status === 404) return undefined; if (!r.ok) throw new Error(`${file}: ${r.status}`);
     const buf = await r.arrayBuffer();
     return (await timed(`parse ${file}`, () => this.gltf.parseAsync(buf, ''))).scene;
   }
@@ -122,7 +131,7 @@ export class TileLoader {
   private heightOf(id: TileId): Promise<Float32Array | undefined> {
     let p = this.heights.get(id);
     if (!p) {
-      p = this.manifest.tiles[id] ? fetch(this.url(id, 'height.f32')).then(async (r) => { if (!r.ok) return undefined; const h = new Float32Array(await r.arrayBuffer()); this.heightsIn.set(id, h); return h; }).catch(() => undefined) : Promise.resolve(undefined);
+      p = this.manifest.tiles[id] ? fetch(this.url(id, 'height.f32'), this.init).then(async (r) => { if (!r.ok) return undefined; const h = new Float32Array(await r.arrayBuffer()); this.heightsIn.set(id, h); return h; }).catch(() => undefined) : Promise.resolve(undefined);
       this.heights.set(id, p);
     }
     return p;
@@ -192,7 +201,7 @@ export class TileLoader {
     tile.page = await stage(() => timed('page', async () => buildPage({
       id, lod: preview ? 1 : lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
-      flat: (x, z) => inAerodrome(o.x + x, o.z + z), pause: nextFrame,
+      flat: (x, z) => inAerodrome(o.x + x, o.z + z), pause: () => (stagePace.task ? nextTask() : nextFrame()),
     })));
     this.pageStats.set(id, tile.page.stats);
     boundTile(tile.page.group, sphere);

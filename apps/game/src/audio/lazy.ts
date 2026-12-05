@@ -4,7 +4,7 @@ import type { AudioFrame, AudioState, GameAudio, PaperGesture } from './Audio.ts
 /** Bell sources of the loaded tiles (the `TempleSources` of temples.ts). */
 export interface Temples { all: THREE.Vector3[]; sync(tiles: Iterable<{ id: string; buildings?: THREE.Mesh[] | undefined }>): void }
 /** The part of the game's sound the page drives. */
-export type AudioEngine = Pick<GameAudio, 'state' | 'record' | 'start' | 'prime' | 'toggleMute' | 'gesture' | 'update' | 'restart' | 'renderStems'>;
+export type AudioEngine = Pick<GameAudio, 'state' | 'record' | 'start' | 'prime' | 'warm' | 'toggleMute' | 'gesture' | 'update' | 'restart' | 'renderStems'>;
 /** What the module that holds the sound code offers; it is fetched on the first gesture. */
 export interface AudioModule { create(): AudioEngine; temples(): Temples }
 export type AudioLoader = () => Promise<AudioModule>;
@@ -58,6 +58,11 @@ export class LazyAudio {
   /** Load the sound code and open the audio device, silently, ahead of the first gesture (see `GameAudio.prime`). */
   prime(): Promise<void> {
     return this.prepare().then(() => this.real!.prime());
+  }
+
+  /** Load the sound code, open the device and make the start's sound assets (the score's pitches, the horn), all silent: what the loading screen waits for. */
+  warm(): Promise<void> {
+    return this.prepare().then(() => this.real!.warm());
   }
 
   /** Load the sound code if it is not there yet, then start playing: the first gesture. */

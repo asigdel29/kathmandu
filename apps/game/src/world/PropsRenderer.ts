@@ -124,6 +124,8 @@ interface Inst {
 interface Cell { x: number; z: number; items: Inst[]; active: boolean }
 /** Most milliseconds of a frame spent laying out a tile's props. */
 const LAYOUT_SLICE_MS = 3;
+/** Behind the loading screen a frame lays props out for this long, ms (the thread has nothing else to do). */
+const LOADING_LAYOUT_MS = 10;
 
 interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; plan: PropPlan; /** True while the props are still being laid out a few ms per frame: the slot's cells wait for the rest. */ filling?: boolean }
 
@@ -236,7 +238,7 @@ export class PropsRenderer {
         // in the background the worker gets one print at a time, so a street that needs a print now is not queued behind them
         if (prints.available && !this.records.has(`${type}:${i}`)) {
           waiting = true;
-          if (this.urgent === 0 && this.inflight < 2) this.ready(type, i, false);
+          if (this.urgent === 0 && this.inflight < (this.standing ? Infinity : 2)) this.ready(type, i, false);
           continue;
         }
         this.variant(type, i);
@@ -306,13 +308,15 @@ export class PropsRenderer {
   /** Slots whose props are still being laid out, in arrival order: one gets a slice of each frame. */
   private laying: { id: string; slot: TileSlot; fill: () => boolean }[] = [];
   private layMore(): void {
-    while (this.laying.length) {
-      const f = this.laying[0]!;
+    // behind the loading screen a frame has nothing else to do: it lays out for most of its time, not a slice of it
+    const until = this.standing ? performance.now() + LOADING_LAYOUT_MS : 0;
+    do {
+      const f = this.laying[0];
+      if (!f) return;
       if ((this.slots as Map<string, TileSlot>).get(f.id) !== f.slot && this.extra.get(f.id) !== f.slot) { this.laying.shift(); continue; } // the tile left meanwhile
       if (f.fill()) { f.slot.filling = false; this.laying.shift(); }
       this.pending = true; // the cells that are complete now may be within reach
-      return;
-    }
+    } while (this.laying.length && performance.now() < until);
   }
 
   private *allSlots(): Iterable<TileSlot> { yield* this.slots.values(); yield* this.extra.values(); }
@@ -343,7 +347,7 @@ export class PropsRenderer {
     if (Number.isFinite(budgetMs)) want.sort((a, b) => a.d - b.d);
     const asRise = rise || this.pendingRise;
     for (const { cell } of want) {
-      if (performance.now() - t0 > budgetMs) { this.pending = true; this.pendingRise = asRise; continue; }
+      if (performance.now() - t0 > (this.standing ? Math.max(budgetMs, LOADING_LAYOUT_MS) : budgetMs)) { this.pending = true; this.pendingRise = asRise; continue; }
       // a cell whose paper is still being printed in the worker waits for it (the street around the focus first, as with a budget)
       if (!this.cellReady(cell)) { this.pending = true; this.pendingRise = asRise; continue; }
       this.activate(cell, asRise);
@@ -368,7 +372,7 @@ export class PropsRenderer {
       if (inst.variant.kind.crossTurn !== undefined) { this.turners.add(inst); this.turnCross(inst); }
       pool.set(inst.idx, inst.cur);
       if (inst.variant.kind.contact) { const b = this.blobPool(); inst.blob = b.alloc(); this.shaded.add(inst); this.placeBlob(inst, 1); }
-      if (rise) this.begin(inst);
+      if (rise && !this.standing) this.begin(inst);
     }
   }
 
@@ -548,6 +552,10 @@ export class PropsRenderer {
 
   /** How many props are rising right now (tests, the HUD). */
   get rising(): number { return this.risers.size; }
+  /** While true (the loading screen is up) the props that come into reach stand at once instead of rising. */
+  standing = false;
+  /** True when nothing is left to lay out, bake or raise: every prop in reach of the focus stands. */
+  get idle(): boolean { return !this.pending && this.risers.size === 0 && this.laying.length === 0; }
   /** Variants baked so far. */
   get baked(): number { return this.variants.size; }
 }

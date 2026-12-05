@@ -15,7 +15,7 @@ import type { PropsRenderer, PropSite } from '../world/PropsRenderer.ts';
 import { isDrivable, type NavGraph, type GraphEdge } from '../traffic/NavGraph.ts';
 import { laneCentre } from '../traffic/lane.ts';
 import { hash2 } from './props/meta.ts';
-import { buildCreature, buildKite, buildPigeonBody, buildPigeonWing } from './props/animals.ts';
+import { buildCreature, buildKite, buildPigeonBody, buildPigeonWing, STREET_KITES, STREET_PIGEONS } from './props/animals.ts';
 import { prints } from './prints/service.ts';
 import type { CreatureName } from './prints/jobs.ts';
 import type { PrintRecord } from './prints/replay.ts';
@@ -26,11 +26,11 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.min
 
 const rngFor = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
-const PIGEONS = 12;
+const PIGEONS = STREET_PIGEONS;
 const PIGEON_ALERT_M = 13;
 const PIGEON_SCALE = 2.0;
 const PIGEON_FLIGHT_S = 6.5;
-const KITES = 4;
+const KITES = STREET_KITES;
 const KITE_CELL_M = 64;
 const KITE_HEIGHT_M = 15;
 const PERCH_TYPES = ['rooftop_clutter', 'water_tank', 'parapet_pots', 'rebar', 'shrine'] as const;

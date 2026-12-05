@@ -141,3 +141,14 @@ export function buildCreature(name: 'dog' | 'dogLying' | 'cow', paper: BuildCtx[
     case 'cow': return buildCow({ paper, seed: 211, variant: 0 });
   }
 }
+
+/** The street's pigeons and kites: how many there are (life.ts builds them with these seeds, one print each). */
+export const STREET_PIGEONS = 12;
+export const STREET_KITES = 4;
+
+/** The pigeons' and kites' cards as the street builds them (the print worker runs this to draw them; life.ts then only assembles). */
+export function buildStreetFlyers(paper: BuildCtx['paper']): void {
+  const base = { paper, seed: 1, variant: 0 };
+  for (let i = 0; i < STREET_PIGEONS; i++) { const c = { ...base, seed: 90 + i, variant: i }; buildPigeonBody(c); buildPigeonWing(c); }
+  for (let i = 0; i < STREET_KITES; i++) buildKite({ ...base, seed: 140 + i, variant: i });
+}

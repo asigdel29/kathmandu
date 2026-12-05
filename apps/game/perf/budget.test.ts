@@ -3,12 +3,12 @@ import { gaps, lateArrivals, longestIn, longTasksAfter, medianValley, report, va
 
 const budgets: Budgets = {
   target: {
-    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
-    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
+    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, paintMs: 100, loadedS: 2, repeatS: 0.5, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 50, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
+    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, paintMs: 100, loadedS: 2, repeatS: 0.5, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 50, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
   },
   limit: {
-    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
-    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
+    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, paintMs: 400, loadedS: 10, repeatS: 4, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 500, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
+    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, paintMs: 400, loadedS: 10, repeatS: 4, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 500, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
   },
 };
 
@@ -20,7 +20,9 @@ const run = (over: Partial<ValleyResult> = {}): ValleyResult => ({
   switchWalkMs: 40, switchExploreMs: 1, switchDriveMs: 600, switchLongTaskMs: 40, bytesTotal: 60 * 1048576, tileDrawsLod0: 4, tileDrawsLod1: 4, tileDrawsLod2: 2, drawsPerFrame: 700, lateAt: { street: 0.3, explore: 0.9, maps: 0.9, drive: 1, rides: 1, sky: 1.1, air: 1.2, missions: 0.4 }, lateWorstS: 1.2, trisPerFrame: 2e6, gapExploreMax: 40, gapWalkMax: 40, mainOver17Explore: 0, mainOver17Walk: 0,
   mainExploreP50: 1, mainExploreP95: 3, mainExploreP99: 5, mainExploreMax: 9, mainWalkP50: 1, mainWalkP95: 3, mainWalkP99: 5, mainWalkMax: 9, mainStreamP50: 2, mainStreamP95: 6, mainStreamP99: 9, mainStreamMax: 20,
   inputKeyP50: 0.1, inputKeyP95: 0.3, inputKeyP99: 0.5, inputKeyMax: 1, inputDragP50: 0.1, inputDragP95: 0.3, inputDragP99: 0.5, inputDragMax: 1, inputWheelP50: 0.1, inputWheelP95: 0.3, inputWheelP99: 0.5, inputWheelMax: 1,
-  handlerKeyP50: 0.01, handlerKeyP95: 0.05, handlerKeyP99: 0.1, handlerKeyMax: 0.2, handlerDragP50: 0.01, handlerDragP95: 0.05, handlerDragP99: 0.1, handlerDragMax: 0.2, handlerWheelP50: 0.01, handlerWheelP95: 0.05, handlerWheelP99: 0.1, handlerWheelMax: 0.2, ...over,
+  handlerKeyP50: 0.01, handlerKeyP95: 0.05, handlerKeyP99: 0.1, handlerKeyMax: 0.2, handlerDragP50: 0.01, handlerDragP95: 0.05, handlerDragP99: 0.1, handlerDragMax: 0.2, handlerWheelP50: 0.01, handlerWheelP95: 0.05, handlerWheelP99: 0.1, handlerWheelMax: 0.2,
+  paintMs: 60, htmlMs: 12, handoffS: 1.8, loadedS: 2.1, bytesToLoaded: 7 * 1048576, startTiles: 11, afterStartTiles: 0, afterOtherTiles: 12, afterModules: 0, afterLateParts: 0, afterWorstFrameMs: 40, afterFramesOver50: 0, afterLongTasks: 0,
+  repeatPaintMs: 40, repeatLoadedS: 0.4, repeatBytes: 20 * 1024, ...over,
 });
 
 it('passes a run inside every limit and reports the targets it does not meet', () => {
@@ -119,4 +121,21 @@ it('holds the late parts to their limit and shows each one in the table', () => 
   expect(valleyTable(run())).toContain('street 0.30, missions 0.40, explore 0.90');
   const m = medianValley([run({ lateAt: { street: 1, sky: 2 } }), run({ lateAt: { street: 3, sky: 4 } }), run({ lateAt: { street: 2 } })]);
   expect(m.lateAt).toEqual({ street: 2 });
+});
+
+it('holds the loading figures: the screen painted, the start complete (first and repeat visit) and a quiet first ten seconds', () => {
+  expect(violations(run(), budgets)).toEqual([]);
+  const names = violations(run({ paintMs: 520, loadedS: 14, repeatLoadedS: 6, afterStartTiles: 2, afterModules: 1, afterWorstFrameMs: 900 }), budgets).map((c) => c.name);
+  expect(names).toEqual(['loading screen painted', 'start complete', 'start complete, repeat visit', 'tiles of the first view after the hand-off', 'scripts fetched after the hand-off', 'worst frame after the hand-off']);
+});
+
+it('does not hold the loading figures on a software renderer: the screen does not hand off inside the run, so what arrives "after the hand-off" is the first frame\'s own load', () => {
+  const names = violations(run({ hardware: false, paintMs: 900, loadedS: 90, afterStartTiles: 2, afterModules: 26 }), budgets).map((c) => c.name);
+  expect(names).toEqual([]);
+  expect(violations(run({ hardware: true, afterStartTiles: 1, afterModules: 1 }), budgets).map((c) => c.name)).toEqual(['tiles of the first view after the hand-off', 'scripts fetched after the hand-off']);
+});
+
+it('reports the loading figures in the table', () => {
+  expect(valleyTable(run())).toContain('loading screen painted');
+  expect(valleyTable(run())).toContain('start complete, repeat visit');
 });
