@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { latency } from '../perf/latency.ts';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
 export const TRACKED = new Set(['KeyG', 'KeyB', 'KeyT', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyQ', 'KeyR', 'KeyV', 'PageUp', 'PageDown', 'Home', 'Backspace', ...DIGITS]);
@@ -24,25 +25,35 @@ export class Input {
 
   constructor(private canvas: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      const t0 = performance.now();
       if (!TRACKED.has(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space' || e.code === 'Backspace' || e.code.startsWith('Arrow') || e.code.startsWith('Page') || e.code === 'Home') e.preventDefault();
       if (!e.repeat && !this.down.has(e.code)) this.pressed.add(e.code);
       this.down.add(e.code);
+      latency.input('key', e.timeStamp, t0);
     });
-    window.addEventListener('keyup', (e) => { this.down.delete(e.code); });
+    window.addEventListener('keyup', (e) => { const t0 = performance.now(); this.down.delete(e.code); latency.input('key', e.timeStamp, t0); });
     window.addEventListener('blur', () => { this.down.clear(); });
     canvas.addEventListener('click', () => { if (this.lockEnabled && !this.locked) void canvas.requestPointerLock(); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.canvas; });
-    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.wheelDelta += e.deltaY; }, { passive: false });
+    // passive: ExploreInput's listener on the same canvas is the one that cancels the wheel (so a pinch does not zoom the page)
+    canvas.addEventListener('wheel', (e) => { const t0 = performance.now(); this.wheelDelta += e.deltaY; latency.input('wheel', e.timeStamp, t0); }, { passive: true });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
+      const t0 = performance.now();
       this.lookDelta.x += e.movementX;
       this.lookDelta.y += e.movementY;
-    });
+      latency.input('drag', e.timeStamp, t0);
+    }, { passive: true });
   }
 
   /** Whether a click on the canvas locks the mouse (Walk turns the camera with it; Explore drags, so it stays free). */
   lockEnabled = true;
+  /**
+   * Keys that stay pressed from frame to frame until whatever reads them exists (a part of the game that is still loading):
+   * a press made before then is kept, not lost. The game adds a key here while its reader is missing and removes it when the reader is up.
+   */
+  readonly carry = new Set<string>();
   /** A key is held. */
   isDown(code: string): boolean { return this.down.has(code); }
   /** A key went down since the last frame ended. */
@@ -109,7 +120,9 @@ export class Input {
     this.lookDelta.x = 0;
     this.lookDelta.y = 0;
     this.wheelDelta = 0;
+    const kept = this.carry.size === 0 ? [] : [...this.carry].filter((k) => this.pressed.has(k));
     if (!keepPresses) this.pressed.clear();
     else for (const k of PER_FRAME) this.pressed.delete(k); // pause, map, horn, mute and the mission keys are read every frame, not by a physics step
+    for (const k of kept) this.pressed.add(k);
   }
 }

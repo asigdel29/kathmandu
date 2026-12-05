@@ -24,13 +24,24 @@ function crosses(ax: number, az: number, bx: number, bz: number, cx: number, cz:
   return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
 }
 
+/** A grid's index as plain arrays: what a worker builds and hands over, so the main thread does not index the walls again. */
+export interface GridParts { minX: number; minZ: number; maxX: number; maxZ: number; cols: number; rows: number; start: Uint32Array; items: Uint32Array }
+
 export class WallGrid {
   readonly minX: number; readonly minZ: number; readonly maxX: number; readonly maxZ: number;
   private readonly cols: number; private readonly rows: number;
   private readonly start: Uint32Array; private readonly items: Uint32Array;
 
-  /** `segs`: `STRIDE` floats per segment. `outline`: the walls this grid was cut from, which still tell the inside of a building from the outside. */
-  constructor(readonly segs: Float32Array, private readonly outline?: WallGrid) {
+  /**
+   * `segs`: `STRIDE` floats per segment. `outline`: the walls this grid was cut from, which still tell the inside of a building from the outside.
+   * `parts`: the index of these very segments, built elsewhere (`parts()` of a grid made in a worker): it is taken as it is.
+   */
+  constructor(readonly segs: Float32Array, private readonly outline?: WallGrid, parts?: GridParts) {
+    if (parts) {
+      this.minX = parts.minX; this.minZ = parts.minZ; this.maxX = parts.maxX; this.maxZ = parts.maxZ;
+      this.cols = parts.cols; this.rows = parts.rows; this.start = parts.start; this.items = parts.items;
+      return;
+    }
     const n = segs.length / STRIDE;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let i = 0; i < n; i++) {
@@ -60,6 +71,9 @@ export class WallGrid {
   }
 
   get count(): number { return this.segs.length / STRIDE; }
+
+  /** The index of this grid, to hand to a `WallGrid` built over the same segments elsewhere. */
+  parts(): GridParts { return { minX: this.minX, minZ: this.minZ, maxX: this.maxX, maxZ: this.maxZ, cols: this.cols, rows: this.rows, start: this.start, items: this.items }; }
 
   /**
    * The same walls without those a street runs through: `streets` is 4 floats per street (ax, az, bx, bz, world metres) and a wall
