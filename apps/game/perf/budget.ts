@@ -123,7 +123,7 @@ export interface Limits {
 export interface Budgets { /** What each figure means and how it is held (prose, read by people). */ rules?: Record<string, string>; target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
 
 /** Figures that depend on the machine's speed, not on the build: a software renderer reports them but is not held to them. */
-const HARDWARE_ONLY = new Set(['first frame', 'late parts', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'loading screen painted', 'start complete', 'start complete, repeat visit', 'worst frame after the hand-off', 'main-thread frame p95', 'input to state p95', 'draw calls per frame']); // the draw calls are the view's: a slower route covers other ground, so a software renderer's figure is not a player's. The handler's own time is held everywhere: it is a few lines of JS that run the same on any machine (0.1 ms on the CI runner).
+const HARDWARE_ONLY = new Set(['first frame', 'late parts', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'loading screen painted', 'start complete', 'start complete, repeat visit', 'worst frame after the hand-off', 'tiles of the first view after the hand-off', 'scripts fetched after the hand-off', 'main-thread frame p95', 'input to state p95', 'draw calls per frame']); // the draw calls are the view's: a slower route covers other ground, so a software renderer's figure is not a player's. The handler's own time is held everywhere: it is a few lines of JS that run the same on any machine (0.1 ms on the CI runner).
 
 /**
  * Figures that are printed against their limit and target but never fail a check. The input's time to state is its handler plus the

@@ -129,9 +129,10 @@ it('holds the loading figures: the screen painted, the start complete (first and
   expect(names).toEqual(['loading screen painted', 'start complete', 'start complete, repeat visit', 'tiles of the first view after the hand-off', 'scripts fetched after the hand-off', 'worst frame after the hand-off']);
 });
 
-it('does not hold the loading times on a software renderer, but still holds that nothing of the first view arrives late', () => {
-  const names = violations(run({ hardware: false, paintMs: 900, loadedS: 90, afterStartTiles: 1 }), budgets).map((c) => c.name);
-  expect(names).toEqual(['tiles of the first view after the hand-off']);
+it('does not hold the loading figures on a software renderer: the screen does not hand off inside the run, so what arrives "after the hand-off" is the first frame\'s own load', () => {
+  const names = violations(run({ hardware: false, paintMs: 900, loadedS: 90, afterStartTiles: 2, afterModules: 26 }), budgets).map((c) => c.name);
+  expect(names).toEqual([]);
+  expect(violations(run({ hardware: true, afterStartTiles: 1, afterModules: 1 }), budgets).map((c) => c.name)).toEqual(['tiles of the first view after the hand-off', 'scripts fetched after the hand-off']);
 });
 
 it('reports the loading figures in the table', () => {
