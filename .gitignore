@@ -12,3 +12,6 @@ apps/game/frames/
 apps/game/.wrangler/
 /frames/
 test-results/
+
+# rebuild state of tools/ops/rebuild-world.sh
+.rebuild/
