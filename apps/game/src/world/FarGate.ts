@@ -1,0 +1,27 @@
+import type * as THREE from 'three';
+import type { FarField } from './FarField.ts';
+import { FAR_FROM_M } from './farRange.ts';
+
+/**
+ * Stands in for the far valley page. Its code is a chunk of its own: the page is not drawn (nor a byte fetched for it) while the
+ * camera is nearer than `FAR_FROM_M`, so a start at the valley's home view needs none of it. The chunk is asked for once the camera
+ * first looks from farther (or once the first frame is out, with `prefetch`), and the page takes over from there.
+ */
+export class FarGate {
+  private real?: FarField;
+  private pending?: Promise<FarField>;
+  constructor(private make: () => Promise<FarField>) {}
+
+  /** The page itself, once its code is in. */
+  get field(): FarField | undefined { return this.real; }
+
+  /** Ask for the page's code now (and make the page, which draws nothing until the camera is far). */
+  load(): Promise<FarField> { return (this.pending ??= this.make().then((f) => (this.real = f))); }
+
+  update(target: THREE.Vector3, viewDist: number, loaded: ReadonlyMap<string, unknown>): void {
+    if (this.real) this.real.update(target, viewDist, loaded);
+    else if (viewDist >= FAR_FROM_M) void this.load().catch(() => undefined);
+  }
+
+  heightAt(x: number, z: number): number | undefined { return this.real?.heightAt(x, z); }
+}

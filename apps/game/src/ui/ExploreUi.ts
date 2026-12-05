@@ -1,7 +1,8 @@
 import type { Stop } from '../explore/landmarks.ts';
 import type { Entry } from '../explore/search.ts';
 import { Card, h, pressable } from './Cards.ts';
-import { cameraIcon, flagIcon, nextIcon, pauseIcon, prevIcon, searchIcon, stampIcon, stopIcon } from './icons.ts';
+import { nextIcon, pauseIcon, prevIcon, stampIcon, stopIcon } from './icons.ts';
+import { ExploreHud } from './ExploreHud.ts';
 import type { Trigger } from './motion.ts';
 
 /** What the paper cards ask of the game. */
@@ -43,11 +44,9 @@ export const EXPLORE_KEYS = { search: 'Slash', landmarks: 'KeyL', photo: 'KeyC',
  */
 export class ExploreUi {
   private risen = false;
-  // counter and buttons
-  private readonly counter = h('button', { class: 'btn ex-counter', type: 'button', 'aria-label': 'Landmarks (L)', title: 'Landmarks (L)' },
-    h('span', { class: 'ico', html: flagIcon() }), h('span', { class: 'n', text: '0/0' }));
-  private readonly searchBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Search places (/)', title: 'Search places (/)', html: searchIcon() });
-  private readonly photoBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Photo mode (C)', title: 'Photo mode (C)', html: cameraIcon() });
+  // counter and buttons: made in the core with the rest of the HUD (`ExploreHud`), taken over here
+  private readonly buttons: ExploreHud;
+  private get counter(): HTMLButtonElement { return this.buttons.counter; }
   // search
   readonly search: Card;
   private readonly input = h('input', { class: 'ex-input', type: 'text', placeholder: 'A place, ठाउँ', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Search places', role: 'combobox', 'aria-expanded': 'false' });
@@ -70,14 +69,13 @@ export class ExploreUi {
   private readonly photoNote = h('p', { class: 'ex-note', 'aria-live': 'polite' });
   private photoOn = false;
 
-  constructor(root: HTMLElement, hud: HTMLElement, private stops: readonly Stop[], private handlers: ExploreUiHandlers) {
+  /** `buttons`: the HUD's counter and search and camera buttons when the core made them already; without, they are made here. */
+  constructor(root: HTMLElement, hud: HTMLElement, private stops: readonly Stop[], private handlers: ExploreUiHandlers, buttons?: ExploreHud) {
     // ---- HUD pieces: the counter beside the place tag, search and photo under the camera buttons
-    hud.querySelector('.hud-tl')?.append(this.counter);
-    const tools = h('div', { class: 'cam-row ex-tools' }, this.searchBtn, this.photoBtn);
-    hud.querySelector('.hud-cam')?.append(tools);
-    pressable(this.counter, () => { this.handlers.releasePointer(); this.toggleLandmarks('pointer'); });
-    pressable(this.searchBtn, () => { this.handlers.releasePointer(); this.openSearch('pointer'); });
-    pressable(this.photoBtn, () => this.handlers.photo(true));
+    this.buttons = buttons ?? new ExploreHud(hud, 0, stops.filter((s) => s.tour).length);
+    this.buttons.bind('landmarks', () => { this.handlers.releasePointer(); this.toggleLandmarks('pointer'); });
+    this.buttons.bind('search', () => { this.handlers.releasePointer(); this.openSearch('pointer'); });
+    this.buttons.bind('photo', () => this.handlers.photo(true));
 
     // ---- search
     const searchHinge = h('div', { class: 'stack ex-search' }, sheet('back2'), sheet('back1'),

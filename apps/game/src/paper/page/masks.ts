@@ -9,6 +9,8 @@
  * The drawing runs in a worker on an OffscreenCanvas, so streaming a tile in never stalls a frame; where there is no
  * worker the same drawing runs on the main thread.
  */
+import { poolSize } from '../../boot/width.ts';
+
 export const TILE_M = 800;
 
 /** Triangles as flat [x0, z0, x1, z1, x2, z2, ...] in tile-local metres. */
@@ -79,7 +81,7 @@ function getWorkers(): Worker[] {
   if (workers) return workers;
   workers = [];
   if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return workers;
-  const count = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1));
+  const count = poolSize(2, 4);
   try {
     for (let i = 0; i < count; i++) {
       const w = new Worker(new URL('./maskWorker.ts', import.meta.url), { type: 'module' });

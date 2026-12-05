@@ -66,6 +66,9 @@ const data = {
   towers: byKind('tower', 'MultiPolygon').map((f) => ring(f)),
   helipads: byKind('helipad', 'MultiPolygon').map((f) => ring(f)),
 };
-writeFileSync(out, JSON.stringify(data));
+// the fence is a file of its own: the valley page asks it for every tile, the rest of the airport only when aircraft are shown
+const { aerodrome, ...rest } = data;
+writeFileSync(out, JSON.stringify(rest));
+writeFileSync(new URL('../../apps/game/src/air/aerodrome.json', import.meta.url).pathname, JSON.stringify(aerodrome));
 console.log(`wrote ${out}`);
 console.log(`aerodrome ${data.aerodrome.length} pts, runway ${data.runway.line.length} pts (+${data.runway.thresholds.length} thresholds), ${data.taxiways.length} taxiways, ${data.aprons.length} aprons, ${data.terminals.length} terminals, ${data.parking.length} parking, ${data.gates.length} gates, ${data.helipads.length} helipads`);
