@@ -1,0 +1,230 @@
+{
+  "zone": "kirtipur-core",
+  "defaultLevels": 3,
+  "buildings": {
+    "a1258080328": {
+      "levels": 1
+    },
+    "a1298185190": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a1298185194": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a1834889452": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a2149538036": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a2156999768": {
+      "remove": true
+    },
+    "a390546816": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a420413026": {
+      "style": "rcc_plaster_pastel",
+      "levels": 2
+    },
+    "a421145654": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a421401136": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a421401140": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a421401898": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a444308448": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a444308452": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a444322766": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a444322768": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a444322770": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a444322776": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a444322778": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a444342490": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a444342496": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a444345278": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a444347834": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a444347836": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a444347838": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a445716346": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a445716348": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a445717282": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a445717844": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a453667556": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a635509496": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a635509638": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a635529064": {
+      "style": "rcc_plaster_white",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a645291490": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a647289068": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a647974490": {
+      "style": "newari_brick",
+      "levels": 3,
+      "roof": "pitched"
+    },
+    "a647974494": {
+      "style": "newari_brick",
+      "levels": 3,
+      "roof": "pitched"
+    },
+    "a647985474": {
+      "style": "rcc_plaster_pastel",
+      "levels": 2
+    },
+    "a648976106": {
+      "style": "temple_brick",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a648976334": {
+      "style": "temple_brick",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a648976550": {
+      "style": "temple_brick",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a648988670": {
+      "style": "temple_brick",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a648992318": {
+      "style": "temple_brick",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a648992452": {
+      "style": "temple_brick",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a648997518": {
+      "style": "temple_brick",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a662707302": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    }
+  }
+}
