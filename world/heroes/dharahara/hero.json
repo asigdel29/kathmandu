@@ -1,0 +1,77 @@
+{
+  "slug": "dharahara",
+  "name": "Dharahara (Bhimsen Tower)",
+  "nameNe": "धरहरा",
+  "tier": "A",
+  "lat": 27.7006,
+  "lon": 85.312,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x15_y16",
+  "footprint": [
+    [
+      85.3118175,
+      27.7004646
+    ],
+    [
+      85.3117465,
+      27.7005278
+    ],
+    [
+      85.3117263,
+      27.7006
+    ],
+    [
+      85.3117364,
+      27.7006722
+    ],
+    [
+      85.3117972,
+      27.7007263
+    ],
+    [
+      85.3119594,
+      27.7007354
+    ],
+    [
+      85.3121419,
+      27.7007263
+    ],
+    [
+      85.3122636,
+      27.7006902
+    ],
+    [
+      85.3123042,
+      27.700618
+    ],
+    [
+      85.3123042,
+      27.7005098
+    ],
+    [
+      85.3122737,
+      27.7004466
+    ],
+    [
+      85.3121419,
+      27.7004376
+    ],
+    [
+      85.3119594,
+      27.7004376
+    ],
+    [
+      85.3118175,
+      27.7004646
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Dharahara",
+    "https://www.bbc.com/news/world-asia-56873438",
+    "https://commons.wikimedia.org/wiki/File:Dharara_at_Sunset.jpg",
+    "https://commons.wikimedia.org/wiki/File:DHARAHARA_TOWER.jpg",
+    "https://commons.wikimedia.org/wiki/File:Kathmandu_Bhimsen_Tower.jpg",
+    "https://commons.wikimedia.org/wiki/File:Dharahara11.jpg"
+  ]
+}
