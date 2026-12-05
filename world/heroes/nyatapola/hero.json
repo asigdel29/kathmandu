@@ -1,0 +1,41 @@
+{
+  "slug": "nyatapola",
+  "name": "Nyatapola",
+  "nameNe": "न्यातपोल",
+  "tier": "A",
+  "lat": 27.671325,
+  "lon": 85.4293377,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x29_y12",
+  "footprint": [
+    [
+      85.4293082,
+      27.6715702
+    ],
+    [
+      85.4295381,
+      27.6714962
+    ],
+    [
+      85.4294368,
+      27.6712492
+    ],
+    [
+      85.4292069,
+      27.6713233
+    ],
+    [
+      85.4293082,
+      27.6715702
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Nyatapola",
+    "https://isprs-annals.copernicus.org/articles/IV-2-W2/243/2017/",
+    "https://onlinelibrary.wiley.com/doi/10.1193/121516eqs235m",
+    "https://bhaktapur.com/discover/nyatapola-temple",
+    "https://uncovernepal.com/insights/nyatapola-temple",
+    "https://nepalpin.com/bhaktapur/taumadhi-square"
+  ]
+}
