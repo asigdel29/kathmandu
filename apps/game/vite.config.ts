@@ -1,6 +1,8 @@
 import { createReadStream, statSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { defineConfig, type Connect, type Plugin } from 'vite';
+import { heroPlaces } from './build/heroPlaces.ts';
+import { bootHints } from './build/bootHints.ts';
 
 // Local builds write dist/tiles/<id>/<file> and dist/heroes/<slug>/<file>; published assets live at
 // tiles/<id>/<inputsHash>/<file> and heroes/<slug>/<sha256>/<file>.
@@ -63,13 +65,18 @@ function flightsApi(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => ({
-  plugins: [localTileHashes(), worldDir(), flightsApi()],
+// What the print workers keep in the browser is named by the build that drew it (a new deploy starts a new set); a development server keeps nothing.
+const BUILD = process.env.KTM_BUILD ?? Date.now().toString(36);
+
+export default defineConfig(({ mode, command }) => ({
+  plugins: [localTileHashes(), worldDir(), flightsApi(), heroPlaces(), bootHints()],
   // No SPA fallback: a missing optional asset (water.glb, a hero model) must be a 404, not index.html.
   appType: 'mpa',
+  define: { __KTM_BUILD__: JSON.stringify(command === 'build' ? BUILD : '') },
   server: { port: 5173, strictPort: true, fs: { allow: ['../..'] } },
   // Source maps are about 9.7 MB per deploy and nobody reads them in production: only `vite build --mode development` writes them.
-  build: { target: 'es2022', sourcemap: mode === 'development' },
+  // The modulepreload polyfill is for browsers without it (and without ES2022): not a player's.
+  build: { target: 'es2022', sourcemap: mode === 'development', modulePreload: { polyfill: false } },
   // Pre-bundled at start-up, so a first load (or a capture run) never hits an "optimized dependencies changed" reload.
   optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], include: ['three', 'three/addons/loaders/GLTFLoader.js', 'three/addons/libs/meshopt_decoder.module.js', 'three/addons/utils/BufferGeometryUtils.js'] },
 }));

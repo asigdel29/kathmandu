@@ -11,6 +11,7 @@ import { BASE_ELEVATION_M } from '@ktm/geo';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import type { PaperMaterials } from '../paper/materials.ts';
 import { Airfield, AERODROME_ELEVATION_M, sheetLift } from './airfield.ts';
+import type { TerrainTile } from './airfieldMesh.ts';
 import { airlinePrefix } from './classify.ts';
 import { guardGrid, type HeightAt } from './ground.ts';
 import { LiveFlights, type LiveAircraft, type RouteInfo } from './LiveFlights.ts';
@@ -35,6 +36,8 @@ export interface AirHost {
   heightAt(x: number, z: number): number | undefined;
   /** A number that changes when terrain tiles are added or removed. */
   loadedTiles(): number;
+  /** The terrain tiles near the airfield (their id and height grid): with it the airfield's sheets are made in a worker. */
+  terrain?(): TerrainTile[];
 }
 
 export interface AirOptions {
@@ -141,7 +144,7 @@ export class AirTraffic {
   update(dt: number, simTime: number, focus: THREE.Vector3): void {
     this.simTime = simTime; this.lastFocus.copy(focus);
     const now = this.nowMs;
-    this.airfield.sync(focus, this.host.loadedTiles(), this.heightAt);
+    this.airfield.sync(focus, this.host.loadedTiles(), this.heightAt, this.host.terrain && (() => this.host.terrain!()));
     this.airfield.update(dt);
     this.debug.airfield = this.airfield.built; this.debug.terminals = this.airfield.pieces;
     this.debug.enabled = this.enabled;

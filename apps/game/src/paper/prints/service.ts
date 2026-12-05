@@ -1,0 +1,137 @@
+/**
+ * The main thread's side of the print worker: ask for the prints of a build, get the record back (undefined where
+ * there is no worker or it failed, in which case the caller builds and prints on the spot as before).
+ */
+import type { PrintReply, PrintRequest } from './printWorker.ts';
+import { jobKey, type PrintJob } from './jobs.ts';
+import { nextFrame } from '../../frame.ts';
+import { behindTheScreen, poolSize } from '../../boot/width.ts';
+import { prepaint, replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
+
+/** Milliseconds a frame spends copying the worker's pictures onto canvases (the next picture waits for the next frame). */
+const PREPAINT_SLICE_MS = 3;
+/** Behind the loading screen no frame is waiting: the copying goes in longer slices, each on a task of its own. */
+const PREPAINT_SLICE_BEHIND_MS = 24;
+/** Jobs a worker holds at once: the one it draws and the next, so that it never waits for the main thread (busy building) to hand it work. */
+const PER_WORKER = 2;
+
+/** How long a kind of job runs, roughly (a hero or the airfield's terminals take seconds, a prop a tenth of one): the longer a job, the earlier it is given to a worker. */
+const weight = (j: PrintJob): number => (j.kind === 'hero' || j.kind === 'terminals' ? 2 : j.kind === 'vehicle' || j.kind === 'facades' ? 1 : 0);
+
+const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+
+/** What the workers did: jobs, the time they spent, replays answered from a record or drawn on the spot, failures; and, by kind of job (which prints the loading waits for), how many, how long and when (page ms) the first and the last came in. */
+export interface PrintTotals { jobs: number; workerMs: number; megapixels: number; cached: number; stored: number; hit: number; miss: number; failed: number; byKind: Record<string, { n: number; ms: number; first: number; last: number }> }
+
+class PrintService {
+  private pool: Worker[] | undefined;
+  private next = 1;
+  private pending = new Map<number, (r: PrintReply) => void>();
+  /** Jobs not yet given to a worker, in the order they were asked for: the next idle worker takes the first (a job never waits behind a long one while another worker is free). */
+  private queue: PrintRequest[] = [];
+  /** Jobs each worker holds. */
+  private held = new Map<Worker, Set<number>>();
+  private inflight = new Map<string, Promise<PrintRecord[] | undefined>>();
+  readonly totals: PrintTotals = { jobs: 0, workerMs: 0, megapixels: 0, cached: 0, stored: 0, hit: 0, miss: 0, failed: 0, byKind: {} };
+  /** Off for tests and captures: every print is then drawn on the spot, exactly as before. */
+  enabled = true;
+  /** Whether the workers read and keep what they draw (the page's `?nostore` draws every print fresh). */
+  keep = typeof location === 'undefined' || !new URLSearchParams(location.search).has('nostore');
+
+  private workers(): Worker[] {
+    if (this.pool) return this.pool;
+    this.pool = [];
+    if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return this.pool;
+    const count = poolSize(2, 10);
+    try {
+      for (let i = 0; i < count; i++) {
+        const w = new Worker(new URL('./printWorker.ts', import.meta.url), { type: 'module' });
+        this.held.set(w, new Set());
+        w.onmessage = (e: MessageEvent<PrintReply>) => {
+          if (e.data.stored) { this.totals.stored++; return; } // a job kept for the next visit (the job itself was answered already)
+          const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); this.held.get(w)?.delete(e.data.id);
+          this.dispatch();
+          done?.(e.data);
+        };
+        w.onerror = () => {
+          for (const x of this.pool ?? []) x.terminate();
+          this.pool = []; this.held.clear();
+          const stuck = [...this.pending.values()]; this.pending.clear();
+          for (const q of this.queue) { const f = this.waiting.get(q.id); if (f) stuck.push(f); this.waiting.delete(q.id); }
+          this.queue = [];
+          for (const f of stuck) f({ id: -1, ms: 0, error: 'worker failed' });
+        };
+        this.pool.push(w);
+      }
+    } catch { this.pool = []; }
+    return this.pool;
+  }
+  /** The callbacks of the queued jobs (they are moved to `pending` when a worker takes them). */
+  private waiting = new Map<number, (r: PrintReply) => void>();
+
+  /** Give queued jobs to the workers that hold fewer than `PER_WORKER`, the least loaded first. */
+  private dispatch(): void {
+    for (const pool = this.pool ?? []; this.queue.length;) {
+      let best: Worker | undefined;
+      for (const w of pool) { const n = this.held.get(w)?.size ?? PER_WORKER; if (n < PER_WORKER && (!best || n < this.held.get(best)!.size)) best = w; }
+      if (!best) return;
+      const req = this.queue.shift()!;
+      const done = this.waiting.get(req.id)!; this.waiting.delete(req.id);
+      this.pending.set(req.id, done); this.held.get(best)!.add(req.id);
+      best.postMessage(req);
+    }
+  }
+
+  /** Whether prints can be made off the main thread at all here. */
+  get available(): boolean { return this.enabled && this.workers().length > 0; }
+
+  /**
+   * The record of a build's prints, drawn in a worker. One caller consumes it (the pictures are released once replayed);
+   * asking again for a build that is still in flight returns the same record, so ask once per build.
+   */
+  prepare(job: PrintJob): Promise<PrintRecord[] | undefined> {
+    const pool = this.available ? this.pool! : [];
+    if (!pool.length) return Promise.resolve(undefined);
+    const key = jobKey(job);
+    const have = this.inflight.get(key);
+    if (have) return have;
+    const id = this.next++;
+    const p = new Promise<PrintRecord[] | undefined>((resolve) => {
+      this.waiting.set(id, (r) => {
+        this.inflight.delete(key);
+        if (r.records) {
+          this.totals.jobs++; this.totals.workerMs += r.ms; if (r.cached) this.totals.cached++;
+          for (const x of r.records) this.totals.megapixels += ((x.image?.width ?? 0) * (x.image?.height ?? 0) + (x.glow?.width ?? 0) * (x.glow?.height ?? 0)) / 1e6;
+          const now = performance.now(), k = (this.totals.byKind[job.kind] ??= { n: 0, ms: 0, first: now, last: now });
+          k.n++; k.ms += r.ms; k.last = now;
+          void this.warm(r.records).then(() => resolve(r.records));
+        } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
+      });
+      // the longest jobs go ahead of the short ones that wait (the last job to finish decides when the start is in), the rest in the order they were asked for
+      const at = this.queue.findIndex((q) => weight(q.job) < weight(job));
+      this.queue.splice(at < 0 ? this.queue.length : at, 0, { id, job, keep: this.keep });
+      this.dispatch();
+    });
+    this.inflight.set(key, p);
+    return p;
+  }
+
+  /** The pictures of a record put on canvases a few at a time, a frame apart: the build that replays them then only assembles. */
+  private async warm(records: PrintRecord[]): Promise<void> {
+    let t0 = performance.now();
+    for (const r of records) {
+      prepaint(r);
+      const behind = behindTheScreen.on;
+      if (performance.now() - t0 > (behind ? PREPAINT_SLICE_BEHIND_MS : PREPAINT_SLICE_MS)) { await (behind ? nextTask() : nextFrame()); t0 = performance.now(); }
+    }
+  }
+
+  /** Run a build with a record answering its prints; counts what was answered. */
+  replay<T>(records: readonly PrintRecord[], build: () => T, keep = false): { result: T; stats: ReplayStats } {
+    const out = replayPrints(records, build, undefined, keep);
+    this.totals.hit += out.stats.hit; this.totals.miss += out.stats.miss;
+    return out;
+  }
+}
+
+export const prints = new PrintService();

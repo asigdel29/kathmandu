@@ -15,7 +15,10 @@ import type { PropsRenderer, PropSite } from '../world/PropsRenderer.ts';
 import { isDrivable, type NavGraph, type GraphEdge } from '../traffic/NavGraph.ts';
 import { laneCentre } from '../traffic/lane.ts';
 import { hash2 } from './props/meta.ts';
-import { buildCow, buildDog, buildDogLying, buildKite, buildPigeonBody, buildPigeonWing } from './props/animals.ts';
+import { buildCreature, buildKite, buildPigeonBody, buildPigeonWing, STREET_KITES, STREET_PIGEONS } from './props/animals.ts';
+import { prints } from './prints/service.ts';
+import type { CreatureName } from './prints/jobs.ts';
+import type { PrintRecord } from './prints/replay.ts';
 import { INK } from './props/ink.ts';
 
 const H = 1.7;
@@ -23,11 +26,11 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.min
 
 const rngFor = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
-const PIGEONS = 12;
+const PIGEONS = STREET_PIGEONS;
 const PIGEON_ALERT_M = 13;
 const PIGEON_SCALE = 2.0;
 const PIGEON_FLIGHT_S = 6.5;
-const KITES = 4;
+const KITES = STREET_KITES;
 const KITE_CELL_M = 64;
 const KITE_HEIGHT_M = 15;
 const PERCH_TYPES = ['rooftop_clutter', 'water_tank', 'parapet_pots', 'rebar', 'shrine'] as const;
@@ -65,6 +68,8 @@ export class StreetLife {
   private dogDog = { stand: null as THREE.Object3D | null, lie: null as THREE.Object3D | null };
   private acc = { pigeons: 99, creatures: 99, smoke: 99 };
   private ctx: { paper: PaperMaterials['paper']; seed: number; variant: number };
+  /** The creatures' prints, drawn in the print worker: asked for the first time one is needed, taken once they are in. */
+  private printed = new Map<CreatureName, PrintRecord[] | null>();
 
   constructor(
     private scene: THREE.Scene, private camera: THREE.Camera, mats: PaperMaterials,
@@ -237,6 +242,20 @@ export class StreetLife {
     this.moths.reset(rngFor(this.moths.seed));
   }
 
+  /** A creature built from the prints the worker made for it; undefined while they are still being drawn (the caller tries again), and on the spot where there is no worker. */
+  private creatureOf(name: CreatureName): THREE.Object3D | undefined {
+    if (!prints.available) return buildCreature(name, this.ctx.paper);
+    const have = this.printed.get(name);
+    if (have === undefined) {
+      this.printed.set(name, null);
+      void prints.prepare({ kind: 'creature', name }).then((r) => { this.printed.set(name, r ?? []); this.acc.creatures = 99; });
+      return undefined;
+    }
+    if (have === null) return undefined;
+    this.printed.delete(name); // a record is replayed once; the creature is kept
+    return have.length ? prints.replay(have, () => buildCreature(name, this.ctx.paper)).result : buildCreature(name, this.ctx.paper);
+  }
+
   private placeCreatures(focus: THREE.Vector3): void {
     // the dog lives by a cart, a shrine or a shopfront; it stays where it is until the street has moved on
     const far = (c?: { anchor: THREE.Group }) => !c || Math.hypot(c.anchor.position.x - focus.x, c.anchor.position.z - focus.z) > 130;
@@ -245,8 +264,10 @@ export class StreetLife {
       const s = this.sitesNear(['shrine', 'vendor_cart'], focus, 1, 6, 45)[0] ?? this.sitesNear(['awning', 'rubbish_pile'], focus, 1, 8, 45)[0];
       if (s) {
         if (!this.dog) {
-          const stand = buildDog({ ...this.ctx, seed: 201, variant: 1 }), lie = buildDogLying({ ...this.ctx, seed: 202, variant: 1 });
-          this.dogDog.stand = stand; this.dogDog.lie = lie; lie.visible = false;
+          const stand = this.dogDog.stand ?? this.creatureOf('dog'), lie = this.dogDog.lie ?? this.creatureOf('dogLying');
+          this.dogDog.stand = stand ?? null; this.dogDog.lie = lie ?? null;
+          if (!stand || !lie) { this.acc.creatures = 1.4; return; } // still being drawn: the next update looks again
+          lie.visible = false;
           this.dog = this.creature([stand, lie], { behaviour: 'pet', roam: 2.4, speed: 0.8, step: 0.3, hop: 0.015, rock: 0.04 }, DOG_SCALE);
         }
         this.dog.anchor.position.set(s.x + Math.cos(s.rotY) * 1.8, this.groundY(s.x, s.z) ?? s.y, s.z - Math.sin(s.rotY) * 1.8);
@@ -257,7 +278,11 @@ export class StreetLife {
     if (!this.cow || edgeGone || far(this.cow)) {
       const c = this.pickCow(focus);
       if (c) {
-        if (!this.cow) this.cow = this.creature([buildCow({ ...this.ctx, seed: 211, variant: 0 })], { behaviour: 'graze', roam: 0.35, speed: 0.4, step: 0.5, hop: 0.01, rock: 0.02, notice: 3 }, COW_SCALE);
+        if (!this.cow) {
+          const body = this.creatureOf('cow');
+          if (!body) { this.acc.creatures = 1.4; return; }
+          this.cow = this.creature([body], { behaviour: 'graze', roam: 0.35, speed: 0.4, step: 0.5, hop: 0.01, rock: 0.02, notice: 3 }, COW_SCALE);
+        }
         this.cow.edge = c.edge;
         this.cow.anchor.position.set(c.x, this.groundY(c.x, c.z) ?? 0, c.z);
         this.cow.anchor.visible = true;

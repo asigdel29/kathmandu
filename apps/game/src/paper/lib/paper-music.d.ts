@@ -6,6 +6,7 @@ export interface Score {
 }
 export function midiToHz(midi: number): number;
 export function makeHallIR(ctx: BaseAudioContext, o?: { duration?: number; seed?: number; preDelay?: number; lpHz?: number }): AudioBuffer;
+export function synthFeltPiano(midi: number, seed?: number, sampleRate?: number, o?: { duration?: number | null; warmth?: number }): Float32Array;
 export function feltBuffer(ctx: BaseAudioContext, cache: Map<unknown, unknown>, midi: number, o?: { seed?: number; duration?: number | null; warmth?: number }): AudioBuffer;
 export function scheduleFeltNote(ctx: BaseAudioContext, dest: AudioNode, cache: Map<unknown, unknown>, midi: number, vel?: number, when?: number, o?: { seed?: number; pan?: number; duration?: number | null; warmth?: number }): AudioBufferSourceNode;
 export function scheduleWarmBell(ctx: BaseAudioContext, dest: AudioNode, midi: number, when?: number, o?: { vel?: number; pan?: number; dur?: number }): void;
