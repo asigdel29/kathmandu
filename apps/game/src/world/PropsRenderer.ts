@@ -25,8 +25,11 @@ const ACTIVE_HYSTERESIS_M = 14;
 /** The focus must move this far (m) before the cells are looked at again. */
 const REFRESH_MOVE_M = 5;
 
+/** The tallest prop (a pole, a tree) is about this high, m: what its shadow is reckoned from. */
+const PROP_HEIGHT_M = 18;
+
 /** A growing instanced mesh: capacity doubles when it is full, so a pool costs what it holds. */
-class Pool {
+export class Pool {
   mesh: THREE.InstancedMesh;
   free: number[] = [];
   /** Instances in use: a pool with none is not drawn. */
@@ -40,7 +43,44 @@ class Pool {
   /** Keep the pool out of the frame until `ready` settles (a program being linked in parallel). */
   hold(ready: Promise<void>): void {
     this.holding = true; this.mesh.visible = false;
-    void ready.then(() => { this.holding = false; if (this.live > 0) this.mesh.visible = true; });
+    void ready.then(() => { this.holding = false; this.show(); });
+  }
+  /** Out of view: the pool draws nothing (see `cull`). */
+  private culled = false;
+  /** The box round the live instances, and the longest reach of one from its origin; widened as instances are set, rebuilt when some are released. */
+  private readonly lo = new THREE.Vector3(Infinity, Infinity, Infinity);
+  private readonly hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+  private stretch = 0;
+  private dirty = false;
+  private readonly box = new THREE.Box3();
+  private show(): void { this.mesh.visible = this.live > 0 && !this.holding && !this.culled; }
+  private grow(e: ArrayLike<number>, o = 0): void {
+    const x = e[o + 12]!, y = e[o + 13]!, z = e[o + 14]!;
+    if (x < this.lo.x) this.lo.x = x; if (y < this.lo.y) this.lo.y = y; if (z < this.lo.z) this.lo.z = z;
+    if (x > this.hi.x) this.hi.x = x; if (y > this.hi.y) this.hi.y = y; if (z > this.hi.z) this.hi.z = z;
+    // the largest a column of the matrix stretches a unit (its absolute sum is never under its length)
+    const s = Math.max(Math.abs(e[o]!) + Math.abs(e[o + 1]!) + Math.abs(e[o + 2]!), Math.abs(e[o + 4]!) + Math.abs(e[o + 5]!) + Math.abs(e[o + 6]!), Math.abs(e[o + 8]!) + Math.abs(e[o + 9]!) + Math.abs(e[o + 10]!));
+    if (s > this.stretch) this.stretch = s;
+  }
+  /**
+   * Hide the pool while none of its instances (nor the shadow they throw) is in view: it is drawn in the camera's pass and the shadow
+   * pass, a call each, however far from the lens its instances stand. `shadow`: how far a shadow reaches from where it is cast, m.
+   */
+  cull(frustum: THREE.Frustum, shadow: number): void {
+    if (this.live <= 0) return;
+    if (this.dirty) {
+      this.dirty = false;
+      this.lo.set(Infinity, Infinity, Infinity); this.hi.set(-Infinity, -Infinity, -Infinity); this.stretch = 0;
+      const a = this.mesh.instanceMatrix.array as Float32Array;
+      for (let i = 0; i < this.mesh.count; i++) if (a[i * 16]! !== 0 || a[i * 16 + 5]! !== 0) this.grow(a, i * 16);
+    }
+    if (this.lo.x > this.hi.x) return;
+    this.box.min.copy(this.lo); this.box.max.copy(this.hi);
+    // the geometry's own reach from its origin (its bounding sphere, off-centre or not), stretched by the largest instance
+    const g = this.geometry.boundingSphere ?? (this.geometry.computeBoundingSphere(), this.geometry.boundingSphere!);
+    this.box.expandByScalar((g.radius + g.center.length()) * this.stretch + shadow);
+    const out = !frustum.intersectsBox(this.box);
+    if (out !== this.culled) { this.culled = out; this.show(); }
   }
   private make(capacity: number): THREE.InstancedMesh {
     const m = new THREE.InstancedMesh(this.geometry, this.material, capacity);
@@ -51,22 +91,22 @@ class Pool {
     return m;
   }
   alloc(): number {
-    this.live++; this.mesh.visible = !this.holding;
+    this.live++; this.show();
     const i = this.free.pop();
     if (i !== undefined) return i;
     if (this.next >= this.mesh.instanceMatrix.count) {
       const old = this.mesh, bigger = this.make(old.instanceMatrix.count * 2);
       (bigger.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
-      bigger.count = old.count; bigger.visible = old.visible;
+      bigger.count = old.count; bigger.visible = old.visible; this.dirty = true;
       this.scene.remove(old); old.dispose();
       this.mesh = bigger;
     }
     this.mesh.count = Math.max(this.mesh.count, this.next + 1);
-    this.mesh.visible = !this.holding;
+    this.show();
     return this.next++;
   }
-  set(i: number, m: THREE.Matrix4): void { this.mesh.setMatrixAt(i, m); this.mesh.instanceMatrix.needsUpdate = true; }
-  release(i: number): void { this.mesh.setMatrixAt(i, HIDDEN); this.mesh.instanceMatrix.needsUpdate = true; this.free.push(i); if (--this.live <= 0) this.mesh.visible = false; }
+  set(i: number, m: THREE.Matrix4): void { this.mesh.setMatrixAt(i, m); this.mesh.instanceMatrix.needsUpdate = true; this.grow(m.elements); }
+  release(i: number): void { this.mesh.setMatrixAt(i, HIDDEN); this.mesh.instanceMatrix.needsUpdate = true; this.free.push(i); this.live--; this.dirty = true; this.show(); }
 }
 
 interface Variant { key: string; kind: KindSpec; baked: Baked; settled: Pool; parts?: Pool[] }
@@ -93,6 +133,18 @@ export interface PropSite { type: string; x: number; y: number; z: number; rotY:
 
 const _m = new THREE.Matrix4(), _h = new THREE.Matrix4(), _s = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t1 = new THREE.Matrix4(), _t2 = new THREE.Matrix4();
 const _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _sc = new THREE.Vector3(), _bm = new THREE.Matrix4();
+
+/** Where each prop type stands in a plan (its own props only), found once per plan: asking for the shrines of the street is then the shrines, not every prop of every tile. */
+const TYPE_INDEX = new WeakMap<PropPlan, Map<string, number[]>>();
+export function typeIndex(p: PropPlan): Map<string, number[]> {
+  let m = TYPE_INDEX.get(p);
+  if (!m) {
+    m = new Map();
+    for (let i = 0; i < p.kept; i++) { const t = p.types[p.type[i]!]!; let l = m.get(t); if (!l) m.set(t, l = []); l.push(i); }
+    TYPE_INDEX.set(p, m);
+  }
+  return m;
+}
 
 export class PropsRenderer {
   private variants = new Map<string, Variant>();
@@ -403,9 +455,11 @@ export class PropsRenderer {
 
   /** Every prop of a type in the loaded tiles (shrines for incense, rooftops for pigeons, carts for dogs). */
   *sites(type: string): Iterable<PropSite> {
-    for (const s of [...this.slots.values(), ...this.extra.values()]) {
-      const p = s.plan;
-      for (let i = 0; i < p.kept; i++) if (p.types[p.type[i]!] === type) yield { type, x: s.origin.x + p.x[i]!, y: p.y[i]!, z: s.origin.z + p.z[i]!, rotY: p.rotY[i]!, scale: p.scale[i]! };
+    for (const map of [this.slots, this.extra]) {
+      for (const s of map.values()) {
+        const p = s.plan, at = typeIndex(p).get(type);
+        if (at) for (const i of at) yield { type, x: s.origin.x + p.x[i]!, y: p.y[i]!, z: s.origin.z + p.z[i]!, rotY: p.rotY[i]!, scale: p.scale[i]! };
+      }
     }
   }
 
@@ -485,6 +539,15 @@ export class PropsRenderer {
       if (r.t >= SETTLE_S) { this.finish(inst); continue; }
       this.pose(inst, riseCurve(r.t));
     }
+  }
+
+  /** Once per frame: pools with nothing in view are not drawn. `toLight`: from the scene toward the key light. */
+  cull(frustum: THREE.Frustum, toLight: THREE.Vector3): void {
+    const tan = Math.max(0.15, toLight.y / (Math.hypot(toLight.x, toLight.z) || 1e-6));
+    // a prop is a few metres tall (a tree, a pole): its shadow reaches that over the tangent of the key's elevation
+    const shadow = Math.min(60, PROP_HEIGHT_M / tan);
+    for (const v of this.variants.values()) { v.settled.cull(frustum, shadow); if (v.parts) for (const p of v.parts) p.cull(frustum, shadow); }
+    this.blobs?.cull(frustum, shadow);
   }
 
   /** How many props are rising right now (tests, the HUD). */

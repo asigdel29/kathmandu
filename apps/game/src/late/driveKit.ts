@@ -12,9 +12,10 @@ import vehiclesJson from '../../../../world/vehicles.json';
 
 export { Vehicle } from '../vehicles/Vehicle.ts';
 export { prepareVehicleType, prewarmVehicles } from '../vehicles/paperVehicle.ts';
-export { Traffic } from '../traffic/Traffic.ts';
+export { Traffic, VEHICLE_HEIGHT_M, VEHICLE_REACH_M } from '../traffic/Traffic.ts';
 export { Pedestrians } from '../people/Pedestrians.ts';
-export { FIGURE_KINDS } from '../people/PedFigures.ts';
+export { PuppetBatch } from '../people/PuppetBatch.ts';
+export { FIGURE_KINDS, FIGURE_POOL_DEFAULT } from '../people/PedFigures.ts';
 export { rushHour } from '../activities/rush.ts';
 export { nearestRoadSpot } from '../activities/roadSpot.ts';
 export { DriveUi } from '../activities/Drive.ts';

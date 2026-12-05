@@ -1,9 +1,12 @@
+import { hyp } from '../fastMath.ts';
+import { latency } from '../perf/latency.ts';
 import * as THREE from 'three';
 import type { TileId } from '@ktm/geo';
 import palette from '../../../../world/style/palette.json';
 import { FOOT_CLASSES, type GraphEdge, type NavGraph } from '../traffic/NavGraph.ts';
 import { makePath, pointAt, resolveOverlaps, stepWalker, type Path, type Walker, type XZ } from './steer.ts';
 import { FIGURE_POOL_DEFAULT, FigurePool, type FigurePerson } from './PedFigures.ts';
+import type { PuppetBatch } from './PuppetBatch.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 
 /** Edge classes that are walked down the middle; every other class is a road, walked along both edges. */
@@ -135,7 +138,7 @@ function segmentDistance(p: XZ, a: XZ, b: XZ): number {
   const dx = b.x - a.x; const dz = b.z - a.z;
   const l2 = dx * dx + dz * dz;
   const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)) : 0;
-  return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z);
+  return hyp(a.x + dx * t - p.x, a.z + dz * t - p.z);
 }
 
 /**
@@ -146,6 +149,11 @@ function segmentDistance(p: XZ, a: XZ, b: XZ): number {
  */
 export class PedSim {
   readonly peds: Ped[] = [];
+  private readonly snapBuf: XZ[] = [];
+  private readonly nearBuf: PedCar[] = [];
+  private readonly nbBuf: XZ[] = [];
+  private readonly overlapBuf: (XZ & { fixed?: boolean })[] = [];
+  private readonly playerBody = { x: 0, z: 0, fixed: true };
   private opts: PedOptions;
   private nextId = 1;
   private filled = false;
@@ -179,11 +187,14 @@ export class PedSim {
     if (this._target > 0 && this.peds.length >= this._target) this.filled = true;
     if (dt <= 0 || this.peds.length === 0) return;
 
-    const snap = this.peds.map((p) => ({ x: p.x, z: p.z }));
-    const near: PedCar[] = [];
+    // the positions at the start of the step, in objects that are kept from step to step (nothing is allocated here once the crowd has its size)
+    const snap = this.snapBuf;
+    for (let i = 0; i < this.peds.length; i++) { const q = snap[i] ?? (snap[i] = { x: 0, z: 0 }); q.x = this.peds[i]!.x; q.z = this.peds[i]!.z; }
+    snap.length = this.peds.length;
+    const near = this.nearBuf; near.length = 0;
     for (let i = 0; i < this.peds.length; i++) {
       const p = this.peds[i]!;
-      const nb: XZ[] = [];
+      const nb = this.nbBuf; nb.length = 0;
       for (let j = 0; j < snap.length; j++) {
         if (j === i) continue;
         const q = snap[j]!;
@@ -196,7 +207,10 @@ export class PedSim {
       p.stopped = d > 0 && d <= STOP_TRIGGER_M;
       stepWalker(p, p.path, nb, dt, p.stopped);
     }
-    resolveOverlaps([...this.peds, { x: player.x, z: player.z, fixed: true }]);
+    const all = this.overlapBuf; all.length = 0;
+    for (const p of this.peds) all.push(p);
+    this.playerBody.x = player.x; this.playerBody.z = player.z; all.push(this.playerBody);
+    resolveOverlaps(all);
     for (const p of this.peds) { this.extend(p); this.locate(p); }
   }
 
@@ -209,7 +223,7 @@ export class PedSim {
     const far = this.opts.despawnRadius;
     for (let i = this.peds.length - 1; i >= 0; i--) {
       const p = this.peds[i]!;
-      if (Math.hypot(p.x - player.x, p.z - player.z) > far || p.legs.some((l) => l.edge?.removed)) this.peds.splice(i, 1);
+      if (hyp(p.x - player.x, p.z - player.z) > far || p.legs.some((l) => l.edge?.removed)) this.peds.splice(i, 1);
     }
   }
 
@@ -218,7 +232,7 @@ export class PedSim {
   /** Walkways with any part within the spawn radius, weighted by length and zone density. */
   private spawnCandidates(player: XZ): NonNullable<PedSim['candidates']> {
     const c = this.candidates;
-    if (c && c.version === this.graph.version && Math.hypot(c.at.x - player.x, c.at.z - player.z) < 20) return c;
+    if (c && c.version === this.graph.version && hyp(c.at.x - player.x, c.at.z - player.z) < 20) return c;
     const ways: Walkway[] = []; const cum: number[] = []; let total = 0;
     const r = this.opts.spawnRadius;
     for (const e of this.graph.edgesNear(player, r)) {
@@ -238,15 +252,15 @@ export class PedSim {
     const c = this.spawnCandidates(player);
     if (this.peds.length >= this._target || c.ways.length === 0) return;
     const minD = Math.max(o.playerClearance, this.filled ? o.minSpawnDistance : 0);
-    const props = this.spawnPoints.filter((q) => { const d = Math.hypot(q.x - player.x, q.z - player.z); return d <= o.spawnRadius && d >= minD; });
+    const props = this.spawnPoints.filter((q) => { const d = hyp(q.x - player.x, q.z - player.z); return d <= o.spawnRadius && d >= minD; });
     // Until the target has been reached once, fill in one go so the street is populated from the first frame.
     const attempts = this.filled ? o.spawnAttempts : Math.max(o.spawnAttempts, 2 * (this._target - this.peds.length));
     for (let k = 0; k < attempts && this.peds.length < this._target; k++) {
       const p = props.length > 0 && o.random() < o.propShare ? this.spawnAtPoint(props[Math.floor(o.random() * props.length)]!, c.ways) : this.spawnOnWalkway(c);
       if (!p) continue;
-      const d = Math.hypot(p.x - player.x, p.z - player.z);
+      const d = hyp(p.x - player.x, p.z - player.z);
       if (d > o.spawnRadius || d < minD) continue;
-      if (this.peds.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < SPAWN_SPACING_M)) continue;
+      if (this.peds.some((q) => hyp(q.x - p.x, q.z - p.z) < SPAWN_SPACING_M)) continue;
       this.extend(p);
       this.locate(p);
       this.peds.push(p);
@@ -281,7 +295,7 @@ export class PedSim {
       if (!a || !b) continue;
       const dx = b.x - a.x; const dz = b.z - a.z; const l2 = dx * dx + dz * dz;
       const t = l2 > 0 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.z - a.z) * dz) / l2)) : 0;
-      const d = Math.hypot(a.x + dx * t - q.x, a.z + dz * t - q.z);
+      const d = hyp(a.x + dx * t - q.x, a.z + dz * t - q.z);
       if (!best || d < best.d) best = { w, a, b, t, d };
     }
     if (!best) return undefined;
@@ -305,7 +319,7 @@ export class PedSim {
   private wayPoint(e: GraphEdge, side: number, nodeId: string): XZ | undefined {
     const a = this.graph.node(e.from); const b = this.graph.node(e.to); const n = this.graph.node(nodeId);
     if (!a || !b || !n) return undefined;
-    const dx = b.x - a.x; const dz = b.z - a.z; const l = Math.hypot(dx, dz) || 1;
+    const dx = b.x - a.x; const dz = b.z - a.z; const l = hyp(dx, dz) || 1;
     let trim = 0;
     const at = this.graph.edgesAt(nodeId);
     if (at.length >= 3) {
@@ -334,7 +348,7 @@ export class PedSim {
       const a = this.wayPoint(next.edge, next.side, next.forward ? next.edge.from : next.edge.to);
       const b = this.wayPoint(next.edge, next.side, next.forward ? next.edge.to : next.edge.from);
       if (!a || !b) break;
-      const link = Math.hypot(a.x - end.x, a.z - end.z);
+      const link = hyp(a.x - end.x, a.z - end.z);
       if (link > 0.05) { pts.push(a); legs.push({ ...next, crossing: link > CROSSING_LINK_M }); ahead += link; }
       pts.push(b); legs.push(next); ahead += next.edge.length;
       p.tail = next;
@@ -356,11 +370,11 @@ export class PedSim {
       return { edge: e, side: -w.side, forward: !w.forward, crossing: false };
     }
     const n0 = this.graph.node(w.forward ? e.from : e.to)!; const n1 = this.graph.node(node)!;
-    const inX = n1.x - n0.x; const inZ = n1.z - n0.z; const inL = Math.hypot(inX, inZ) || 1;
+    const inX = n1.x - n0.x; const inZ = n1.z - n0.z; const inL = hyp(inX, inZ) || 1;
     let total = 0;
     const weights = onward.map((x) => {
       const other = this.graph.node(x.from === node ? x.to : x.from)!;
-      const ox = other.x - n1.x; const oz = other.z - n1.z; const ol = Math.hypot(ox, oz) || 1;
+      const ox = other.x - n1.x; const oz = other.z - n1.z; const ol = hyp(ox, oz) || 1;
       const straight = Math.max(0, (inX * ox + inZ * oz) / (inL * ol));
       total += 0.3 + straight * straight;
       return total;
@@ -371,7 +385,7 @@ export class PedSim {
     if (FOOT_CLASSES.has(edge.cls)) return { edge, side: 0, forward, crossing: false };
     // Stay on the near side, except that some people cross over at junctions.
     const end = this.wayPoint(e, w.side, node)!;
-    const dist = (side: number) => { const q = this.wayPoint(edge, side, node)!; return Math.hypot(q.x - end.x, q.z - end.z); };
+    const dist = (side: number) => { const q = this.wayPoint(edge, side, node)!; return hyp(q.x - end.x, q.z - end.z); };
     const nearSide = dist(1) <= dist(-1) ? 1 : -1;
     const side = all.length >= 3 && this.opts.random() < this.opts.crossShare ? -nearSide : nearSide;
     return { edge, side, forward, crossing: false };
@@ -399,6 +413,8 @@ export interface PedestriansOptions extends Partial<PedOptions> {
   figures?: number;
   /** The paper the people are printed on (the look's textures). Without it everyone stays a capsule. */
   paper?: PaperTextures;
+  /** Draws the paper figures by instancing (see PuppetBatch). */
+  batch?: PuppetBatch;
 }
 
 /** Capsule placeholder, 0.35 m wide and 1.7 m tall, for people without a figure. */
@@ -421,13 +437,15 @@ export class Pedestrians {
   private headings = new Map<number, number>();
   private groundY?: (x: number, z: number) => number | undefined;
   private figures: FigurePool;
+  private readonly peopleBuf: FigurePerson[] = [];
+  private readonly liveIds = new Set<number>();
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1);
   private up = new THREE.Vector3(0, 1, 0);
 
   constructor(private scene: THREE.Scene, graph: NavGraph, opts: PedestriansOptions = {}) {
-    const { groundY, zoneOf, figures, paper, ...simOpts } = opts;
+    const { groundY, zoneOf, figures, paper, batch, ...simOpts } = opts;
     this.groundY = groundY;
-    this.figures = new FigurePool(scene, figures ?? FIGURE_POOL_DEFAULT, paper);
+    this.figures = new FigurePool(scene, figures ?? FIGURE_POOL_DEFAULT, paper, batch);
     this.sim = new PedSim(graph, simOpts, zoneOf);
     const max = Math.max(1, { ...PED_DEFAULTS, ...simOpts }.max);
     this.geo = new THREE.CapsuleGeometry(BODY_RADIUS_M, BODY_HEIGHT_M - 2 * BODY_RADIUS_M, 4, 8);
@@ -446,14 +464,24 @@ export class Pedestrians {
   update(dt: number, player: XZ, cars: readonly PedCar[] = []): void {
     const n = Math.max(1, Math.ceil(dt / MAX_SUBSTEP_S));
     for (let i = 0; i < n; i++) this.sim.step(dt / n, player, cars);
-    const people: FigurePerson[] = this.sim.peds.map((a) => {
+    latency.lap('people: simulation');
+    // one record per person, kept from frame to frame
+    const people = this.peopleBuf;
+    for (let i = 0; i < this.sim.peds.length; i++) {
+      const a = this.sim.peds[i]!;
       const ground = this.groundY?.(a.x, a.z);
       const y = ground !== undefined && Number.isFinite(ground) ? ground : a.y;
-      return { id: a.id, x: a.x, y, z: a.z, yaw: this.turn(a, dt), vx: a.vx, vz: a.vz, speed: a.speed, stopped: a.stopped };
-    });
-    const live = new Set(people.map((a) => a.id));
-    for (const id of this.headings.keys()) if (!live.has(id)) this.headings.delete(id);
+      const r = people[i] ?? (people[i] = { id: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, speed: 0, stopped: false });
+      r.id = a.id; r.x = a.x; r.y = y; r.z = a.z; r.yaw = this.turn(a, dt); r.vx = a.vx; r.vz = a.vz; r.speed = a.speed; r.stopped = a.stopped;
+    }
+    people.length = this.sim.peds.length;
+    if (this.headings.size > people.length) {
+      const live = this.liveIds; live.clear();
+      for (const a of people) live.add(a.id);
+      for (const id of this.headings.keys()) if (!live.has(id)) this.headings.delete(id);
+    }
     this.figures.update(dt, people, player);
+    latency.lap('people: figures');
     // Capsules are compacted: only people without a figure take an instance slot.
     let k = 0;
     for (const a of people) {
@@ -472,7 +500,7 @@ export class Pedestrians {
   /** Heading of a person, turned towards their velocity at most TURN_RATE rad/s. */
   private turn(a: Ped, dt: number): number {
     let yaw = this.headings.get(a.id) ?? Math.atan2(a.vx, a.vz);
-    if (Math.hypot(a.vx, a.vz) > 0.2) {
+    if (hyp(a.vx, a.vz) > 0.2) {
       const want = Math.atan2(a.vx, a.vz);
       const d = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
       yaw += Math.sign(d) * Math.min(Math.abs(d), TURN_RATE * Math.max(dt, 1 / 60));

@@ -42,22 +42,44 @@ seconds after the first frame, and the last of them is held to `lateS`. The stre
 | loading screen painted | 100 ms after the navigation began, both profiles |
 | start complete (screen gone, first view standing) | 2 s desktop, 5 s phone on a first visit; 0.5 s on a repeat visit |
 | the 10 s after the hand-off | no tile of the first view arrives, no script is fetched, no frame over 50 ms |
+| main-thread time per frame, Explore, Walk and streaming | 2 ms at p95 (p50, p99 and max are printed) |
+| input to state, keys, drag and wheel | 2 ms at p95, from the browser's stamp on the event to the end of the handler. `the handler alone` is held to 0.5 ms on every runner; the wait before the handler (behind whatever frame or task the event arrived in) is printed and is not a gate: it swings between identical runs, and the frame-time, worst-frame and long-task limits are what bound it |
+| draw calls per frame, core view (a real GPU only) | 150 |
 
 The loading screen is plain HTML and CSS in `index.html`. It waits for the **start set**: the tiles of the first view at full detail (`src/world/startSet.ts`), every part that loads after the first frame, the heroes, the sky and the range, the street's props standing, every shader linked, every texture uploaded and the sound's pitches made. Then it fades in 300 ms (`ktm:handoff`, `ktm:loaded`), and the rest of the ring streams in. A service worker keeps the hashed files, and the print workers keep what they drew (WebP in IndexedDB, under the build id, about 55 MB for the start set; `?nostore` draws every print fresh), so a repeat visit reads the start set from the cache and decodes the prints instead of painting them; the pictures reach the page as pixels read back in the worker, not as bitmaps the main thread has to copy. `--no-repeat` leaves the repeat visit out; `--load-only` stops after the loading figures (and the repeat visit); with `--cpuprofile` it prints where the main thread went in each 400 ms of the load, and what ran in each long frame in the 10 s after the hand-off (`--repeat-profile` does the same for the repeat visit of a full route); `--world-cache <dir>` keeps what the bucket sent, so runs after the first do not ask it again (it rate-limits a run that repeats itself) and the internet is out of the figures; `--dist <dir>` serves a build that was kept, to measure two builds in turn. The repeat visit starts from the home view: the game saves where it was left on leaving the page, so the harness leaves through another page and clears the save first (a second visit measured from the end of a route is a different start).
 
+The main-thread time is the length of the animation callback (the update and the submission of the draws). Input is stamped in
+the page, so the figures hold for a real device as well as the harness. A wheel notch sent by the harness waits about 40 ms
+before the page sees it, with or without the game (a bare page measures the same), so for the wheel the held figure is the
+handler alone. `--census` lists the meshes and the draw calls by owner, and the report names the parts of the update by
+their cost per frame.
+
+How the game keeps the input path short: the handlers write state and nothing else (no layout read; the canvas box is read
+when it changes), the listeners that do not cancel an event are passive, a drag takes the pointer from `pointerrawupdate` where
+the browser has it, and the camera applies a drag, a key, a wheel notch or a turn in the frame it arrives in (the director and
+the chase camera read the state in the same animation callback that draws, and nothing smooths the player's own input;
+`src/camera/sameFrame.test.ts` holds that). What trails is the Walk camera's follow of the hero (a critically damped spring of
+0.4 s, the paper spec's look): `?camlag=0` follows him rigidly. The canvas asks for `desynchronized: true` (the browser's
+low-latency presentation, where the platform has one; `?desync=0` turns it off, and a capture or a test run does not use it),
+and a frame is one draw submission per animation callback, so nothing queues a second frame (`bun run perf` prints the count).
+
 `budgets.json` holds two sets per profile. `target` is the owner's budget above. `limit` is what the build must hold today:
 `bun run perf -- --check` (the `ci / perf` job) exits 1 when a figure is past its `limit`, and prints which targets are
-still not met. A limit only moves toward its target, in the pull request that earns it. On a software renderer (the CI
-runner, `--ci`) the time, frame-rate, long-task and mode-switch figures are printed but not held, since they measure the
-runner; the bytes and the heap are.
+still not met; the job's log goes through `tee` with `pipefail` set, so the exit code reaches the job. A limit only moves toward
+its target, in the pull request that earns it. On a software renderer (the CI runner, `--ci`) the time, frame-rate, long-task,
+main-thread, input-wait, draw-call and mode-switch figures are printed but not held, since they measure the runner; the bytes,
+the heap, the draws per tile and the input handler's own time (a few lines of JS, 0.1 ms on the runner) are. The time and
+draw-call limits are held in a local run on a real GPU (`bun run perf -- --check`), and a pull request that touches the frame
+quotes that run.
 
 ```sh
 bun run perf                                     # both profiles, tables and the figures against the budgets
 bun run perf -- --check --ci --headless          # what CI runs (a software renderer, a small window)
 bun run perf -- --profile phone --label x --runs 3   # one profile, the median of three; keeps dist/perf/x-phone.{json,md}
 bun run perf -- --vcompare dist/perf/before-desktop.json dist/perf/after-desktop.json
-bun run perf -- --cpuprofile --profile desktop   # also prints where the main thread spends its time (top self time by function and file)
-bun run perf -- --world-url https://.../         # tiles and manifest from the published bucket instead of dist/
+bun run perf -- --cpuprofile --profile desktop   # also prints where the main thread spends its time (top self time by function and file), the 15 largest costs of a frame by route part, and what each main-thread frame over 16.7 ms was made of
+bun run perf -- --dom                            # which DOM nodes the route wrote to most (the interface writes only on change)
+bun run perf -- --world-url https://.../         # tiles and manifest from the published bucket instead of dist/ (kept on disk for an hour, so a run does not ask the bucket for what it has been given; a throttled request is asked again and a run that lost objects is run again)
 bun run perf -- --root ../other-checkout         # measure another checkout with this route
 ```
 

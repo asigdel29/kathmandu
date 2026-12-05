@@ -5,10 +5,12 @@
 // the owner's budgets, and `limit`, what the build must hold today (it only moves toward the target). `--check` fails
 // on a `limit` breach and prints how far each figure is from its `target`.
 
+import type { HandlerFields, InputFields, MainFields } from './latencyStats.ts';
+
 export type Profile = 'desktop' | 'phone';
 
 /** Every figure of one profile's route. */
-export interface ValleyResult {
+export interface ValleyResult extends MainFields, InputFields, HandlerFields {
   label: string;
   profile: Profile;
   gpu: string;
@@ -45,6 +47,12 @@ export interface ValleyResult {
   bytesTotal: number;
   /** Draw calls a loaded tile adds to a frame, the most over the tiles of each detail (full, buildings, terrain); and the calls of a whole frame, the median after the first. */
   tileDrawsLod0: number; tileDrawsLod1: number; tileDrawsLod2: number; drawsPerFrame: number;
+  /** Triangles of a whole frame, the median after the first. */
+  trisPerFrame: number;
+  /** The longest gap between two animation frames inside the Explore and the Walk route, ms. */
+  gapExploreMax: number; gapWalkMax: number;
+  /** Frames of the Explore and the Walk route whose main-thread time was over 16.7 ms. */
+  mainOver17Explore: number; mainOver17Walk: number;
   /** When each late part was in (the vehicles, the maps, the landmarks and search, the sky, the air, the street, Sail and Fly, the missions, the audio), seconds after the first frame; a part that never arrived is absent. */
   lateAt: Record<string, number>;
   /** The last of the expected late parts to arrive, seconds after the first frame; `NEVER_S` when one never did. */
@@ -102,20 +110,36 @@ export interface Limits {
   afterTiles: number;
   afterModules: number;
   afterWorstFrameMs: number;
+  /** The p95 of the main-thread time of a frame (the slower of Explore and Walk), ms. */
+  mainP95Ms: number;
+  /** The p95 of the time from the browser's stamp on a key or drag event to the end of the handler that writes its state (the slower of the two), ms. */
+  inputP95Ms: number;
+  /** The p95 of the handlers' own time (the slowest of keys, drag, wheel), ms. */
+  handlerP95Ms: number;
+  /** Draw calls of a whole frame, the median. */
+  drawsPerFrame: number;
 }
 
-export interface Budgets { target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
+export interface Budgets { /** What each figure means and how it is held (prose, read by people). */ rules?: Record<string, string>; target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
 
 /** Figures that depend on the machine's speed, not on the build: a software renderer reports them but is not held to them. */
-const HARDWARE_ONLY = new Set(['first frame', 'late parts', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'loading screen painted', 'start complete', 'start complete, repeat visit', 'worst frame after the hand-off']);
+const HARDWARE_ONLY = new Set(['first frame', 'late parts', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'loading screen painted', 'start complete', 'start complete, repeat visit', 'worst frame after the hand-off', 'main-thread frame p95', 'input to state p95', 'draw calls per frame']); // the draw calls are the view's: a slower route covers other ground, so a software renderer's figure is not a player's. The handler's own time is held everywhere: it is a few lines of JS that run the same on any machine (0.1 ms on the CI runner).
 
-export interface Check { name: string; value: number; limit: number; unit: string; ok: boolean; /** The figure only means something on a real GPU. */ hardwareOnly: boolean }
+/**
+ * Figures that are printed against their limit and target but never fail a check. The input's time to state is its handler plus the
+ * wait behind whatever the main thread was doing when the event arrived: the handler is a few lines of JS and is held (everywhere,
+ * 0.1 ms measured); the wait is the length of the task the event arrived behind, so it swings with the frame it lands in (2 to 17 ms between
+ * identical runs) and is bounded by the frame-time, long-task and worst-frame limits, which are held.
+ */
+const REPORT_ONLY = new Set(['input to state p95']);
+
+export interface Check { name: string; value: number; limit: number; unit: string; ok: boolean; /** The figure only means something on a real GPU. */ hardwareOnly: boolean; /** Printed, never held (see REPORT_ONLY). */ reportOnly: boolean }
 
 const checks = (r: ValleyResult, l: Limits): Check[] => {
   const fps = Math.min(r.exploreFps, r.walkFps);
   // a switch that never arrived (-1) counts as the 20 s the route waits for it
   const sw = Math.max(...[r.switchWalkMs, r.switchExploreMs, r.switchDriveMs].map((v) => (v < 0 ? 20000 : v)));
-  const c = (name: string, value: number, limit: number, unit: string, atLeast = false): Check => ({ name, value, limit, unit, ok: atLeast ? value >= limit : value <= limit, hardwareOnly: HARDWARE_ONLY.has(name) });
+  const c = (name: string, value: number, limit: number, unit: string, atLeast = false): Check => ({ name, value, limit, unit, ok: atLeast ? value >= limit : value <= limit, hardwareOnly: HARDWARE_ONLY.has(name), reportOnly: REPORT_ONLY.has(name) });
   return [
     c('first frame', r.firstFrameS, l.firstFrameS, 's'),
     c('bytes before the first frame', r.bytesBeforeFirstFrame / 1024, l.bytesBeforeFirstFrameKb, 'KB gzip'),
@@ -134,12 +158,16 @@ const checks = (r: ValleyResult, l: Limits): Check[] => {
     c('scripts fetched after the hand-off', r.afterModules, l.afterModules, 'in 10 s'),
     c('worst frame after the hand-off', r.afterWorstFrameMs, l.afterWorstFrameMs, 'ms'),
     c('draw calls per tile', Math.max(r.tileDrawsLod0, r.tileDrawsLod1, r.tileDrawsLod2), l.tileDraws, 'per LOD'),
+    c('main-thread frame p95', Math.max(r.mainExploreP95, r.mainWalkP95), l.mainP95Ms, 'ms'),
+    c('input to state p95', Math.max(r.inputKeyP95, r.inputDragP95), l.inputP95Ms, 'ms'),
+    c('input handler p95', Math.max(r.handlerKeyP95, r.handlerDragP95, r.handlerWheelP95), l.handlerP95Ms, 'ms'),
+    c('draw calls per frame', r.drawsPerFrame, l.drawsPerFrame, 'calls'),
   ];
 };
 
 /** Held to the `limit` set: the breaches. A software renderer is not held to the figures that depend on the machine. */
 export function violations(r: ValleyResult, budgets: Budgets): Check[] {
-  return checks(r, budgets.limit[r.profile]).filter((c) => !c.ok && (r.hardware || !c.hardwareOnly));
+  return checks(r, budgets.limit[r.profile]).filter((c) => !c.ok && !c.reportOnly && (r.hardware || !c.hardwareOnly));
 }
 
 /** The same figures against the owner's `target` set, for the report. */
@@ -148,6 +176,7 @@ export function gaps(r: ValleyResult, budgets: Budgets): Check[] { return checks
 const fixed = (n: number, d = 1) => n.toFixed(d);
 const kb = (n: number) => `${(n / 1024).toFixed(0)} KB`;
 const mb = (n: number) => `${n.toFixed(0)} MB`;
+const ms4 = (...v: number[]) => `${v.map((x) => x.toFixed(2)).join(' / ')} ms`;
 const line = (cells: string[]) => `| ${cells.join(' | ')} |`;
 
 /** [metric, value] rows of one run. */
@@ -177,6 +206,12 @@ export function valleyRows(r: ValleyResult): [string, string][] {
     ['draw calls per tile (full detail, buildings, terrain)', `${r.tileDrawsLod0}, ${r.tileDrawsLod1}, ${r.tileDrawsLod2}`],
     ['draw calls per frame (median)', r.drawsPerFrame.toFixed(0)],
     ['late parts, seconds after the first frame', Object.entries(r.lateAt).sort((a, b) => a[1] - b[1]).map(([n, t]) => `${n} ${t.toFixed(2)}`).join(', ') + (r.lateWorstS >= NEVER_S ? `; missing: ${LATE_PARTS.filter((n) => r.lateAt[n] === undefined).join(', ')}` : '')],
+    ['triangles per frame (median)', r.trisPerFrame.toFixed(0)],
+    ...(['Explore', 'Walk', 'Stream'] as const).map((w): [string, string] => [`main-thread ms per frame, ${w === 'Stream' ? 'streaming' : w} (p50 / p95 / p99 / max)`, ms4(r[`main${w}P50`], r[`main${w}P95`], r[`main${w}P99`], r[`main${w}Max`])]),
+    ['frames over 16.7 ms on the main thread (Explore, Walk)', `${r.mainOver17Explore}, ${r.mainOver17Walk}`],
+    ['longest gap between frames (Explore, Walk)', `${r.gapExploreMax.toFixed(0)} ms, ${r.gapWalkMax.toFixed(0)} ms`],
+    ...(['Key', 'Drag', 'Wheel'] as const).map((k): [string, string] => [`input to state, ${k.toLowerCase()} (p50 / p95 / p99 / max)`, ms4(r[`input${k}P50`], r[`input${k}P95`], r[`input${k}P99`], r[`input${k}Max`])]),
+    ...(['Key', 'Drag', 'Wheel'] as const).map((k): [string, string] => [`... of which the handler alone, ${k.toLowerCase()}`, ms4(r[`handler${k}P50`], r[`handler${k}P95`], r[`handler${k}P99`], r[`handler${k}Max`])]),
   ];
 }
 
@@ -195,7 +230,7 @@ export function report(r: ValleyResult, budgets: Budgets): string {
   const tgt = checks(r, budgets.target[r.profile]);
   const rows = lim.map((c, i) => {
     const t = tgt[i]!;
-    const held = c.ok ? 'ok' : c.hardwareOnly && !r.hardware ? 'not held (software renderer)' : 'OVER';
+    const held = c.reportOnly ? (c.ok ? 'reported, not held' : 'reported, not held (past the figure)') : c.ok ? 'ok' : c.hardwareOnly && !r.hardware ? 'not held (software renderer)' : 'OVER';
     const dir = c.name === 'fps' ? '>=' : '<=';
     return line([c.name, `${fixed(c.value, 1)} ${c.unit}`, `${dir} ${fixed(c.limit, 1)}`, held, `${dir} ${fixed(t.limit, 1)}: ${t.ok ? 'met' : 'not met'}`]);
   });

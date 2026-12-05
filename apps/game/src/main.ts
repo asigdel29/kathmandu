@@ -7,6 +7,12 @@ import type { AudioState } from './audio/Audio.ts';
 import { CameraDirector } from './camera/Director.ts';
 import { snapToStreet } from './camera/streetSnap.ts';
 import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
+import { latency } from './perf/latency.ts';
+import { wantsLowLatency } from './render/lowLatency.ts';
+import type { PuppetBatch } from './people/PuppetBatch.ts';
+import { freezeStatic } from './render/frozen.ts';
+import { GroupCull } from './render/groupCull.ts';
+import { DynamicCull } from './render/dynamicCull.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
@@ -248,7 +254,7 @@ async function main(): Promise<void> {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(EXPLORE_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
-  const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale });
+  const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale, lowLatency: wantsLowLatency(location.search, navigator.webdriver || document.body.classList.contains('capture')) });
   // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
   // way of the start); a test or a capture prints on this thread, as it always did.
   const printsInWorker = new URLSearchParams(location.search).has('workers') || (!navigator.webdriver && !document.body.classList.contains('capture')); // `?workers` puts the worker path on under a test too
@@ -314,6 +320,8 @@ async function main(): Promise<void> {
   };
   const streetLights = new StreetLights(scene, () => propsGate.lamps());
   const streamer = new TileStreamer(scene, physics, walk, propsGate, loader, look.buildings);
+  /** The crowd's instanced figures: made with the people (the vehicles' chunk), drawn with the scene's culling. */
+  let crowdBatch: PuppetBatch | undefined;
   // New shader programs are linked in parallel by the driver before what needs them is shown: a first draw would otherwise wait for the link on this thread.
   // The scene is drawn into the post pass's linear target, and a program is keyed on the target it is drawn into: compiled against the canvas
   // (no target set) it would be a program nothing uses, and the first real draw would link its own on this thread.
@@ -411,6 +419,7 @@ async function main(): Promise<void> {
   });
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
+  if (config.cameraLag !== undefined) follow.lagS = config.cameraLag;
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
   const farField = new FarGate(async () => new (await import('./world/FarField.ts')).FarField(scene, config.worldBase, manifest));
@@ -618,6 +627,18 @@ async function main(): Promise<void> {
   audio.armOnGesture();
   debug.audio = audio.state;
   streamer.onGesture = (g) => { audio.gesture(g); };
+  // Tiles and landmarks never move once they stand: their matrices are worked out once, and each is hidden as a whole while it (and the
+  // shadow it throws) is out of view, so the renderer's passes do not visit its thousand meshes one by one.
+  scene.matrixAutoUpdate = false;
+  const cull = new GroupCull();
+  const dynamicCull = new DynamicCull();
+  streamer.onPlace = (g) => { freezeStatic(g); cull.add(g); };
+  streamer.onRemove = (g) => cull.remove(g);
+  const toLight = new THREE.Vector3();
+  const placeHeroes = () => {
+    for (const g of heroes.groups().values()) if (!cull.has(g)) { freezeStatic(g); cull.add(g); }
+    for (const g of cull.roots()) if (g.name.startsWith('hero:') && !g.parent) cull.remove(g);
+  };
   // Minimap and full map: their code loads after the first frame; M is kept until the map is there.
   const waypoint = new Waypoint();
   let minimap: Minimap | undefined;
@@ -728,7 +749,7 @@ async function main(): Promise<void> {
   const makeTraffic = () => {
     if (!config.traffic) return;
     const K = driveKit!;
-    traffic = new K.Traffic(scene, physics, graph, K.tunings.vehicles, { ...K.rushHour(() => clock.time), paper: look.paper, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } });
+    traffic = new K.Traffic(scene, physics, graph, K.tunings.vehicles, { ...K.rushHour(() => clock.time), paper: look.paper, cull: dynamicCull, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } });
     traffic.update(0, start);
     expose({ traffic });
   };
@@ -763,7 +784,10 @@ async function main(): Promise<void> {
   };
   const makePeds = () => {
     if (!config.peds) return;
-    peds = new driveKit!.Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, paper: look.paper });
+    const K = driveKit!;
+    crowdBatch = new K.PuppetBatch(scene, K.FIGURE_POOL_DEFAULT);
+    crowdBatch.precompile = precompile;
+    peds = new K.Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, paper: look.paper, batch: crowdBatch });
     syncPedSpawns();
     peds.update(0, start);
     expose({ peds });
@@ -855,6 +879,7 @@ async function main(): Promise<void> {
     water = field;
     perches = new R.PerchField();
     pigeons = config.pigeons ? new R.Pigeons(scene, look.paper, perches) : undefined;
+    if (pigeons) pigeons.onRig = (g) => dynamicCull.add(g, 1.5, 1);
     skyNow = R.makeSky(groundY, 12);
     ridesKit = R;
     return R;
@@ -1266,6 +1291,7 @@ async function main(): Promise<void> {
    * `riseDt` is the paper's own clock where it differs from the world's: a held world (frameDt 0) still lets paper finish rising.
    */
   const tick = (frameDt: number, forced?: number, riseDt = frameDt, camDt = frameDt) => {
+    latency.lapStart();
     const dt = Math.min(frameDt, 0.05);
     const cdt = Math.min(camDt, 0.05); // the camera's own step: a held world stands still, the camera does not
     simTime += frameDt;
@@ -1298,6 +1324,7 @@ async function main(): Promise<void> {
         if (flight) stepFlight(STEP, axes);
         physics.step(STEP);
       }
+      latency.lap('walker and physics steps');
       for (let i = vehicles.length - 1; i >= 0; i--) {
         const v = vehicles[i]!;
         v.syncVisual(dt);
@@ -1321,10 +1348,12 @@ async function main(): Promise<void> {
       if (traffic || peds) graph.sync(navTiles());
       const at: Vehicle | null = driving;
       const focusPos = travel ?? (exploring ? camFocus : at ? at.group.position : ridePos() ?? player.position);
+      latency.lap('vehicles');
       if (traffic && nearView) {
         // Kinematic targets set here are reached by the colliders during the next frame's physics steps.
         traffic.update(steps * STEP, focusPos, [focusPos, ...(life?.obstacles() ?? [])]);
       }
+      latency.lap('traffic');
       if (peds && nearView) {
         syncPedSpawns();
         // People wait for ambient traffic and for any drivable vehicle that is moving.
@@ -1335,12 +1364,14 @@ async function main(): Promise<void> {
           const p = v.group.position;
           cars.push({ x: p.x, z: p.z, yaw: v.speedMs >= 0 ? v.yaw : v.yaw + Math.PI, length: v.tuning.length, width: v.tuning.width, v: sp });
         }
+        latency.lap('people: spawn points, cars');
         peds.update(steps * STEP, focusPos, cars);
       }
     } else if (peds) {
       // A frozen scene still hands the people their figures once the models have loaded.
       peds.update(0, player.position);
     }
+    latency.lap('people');
     const car: Vehicle | null = driving;
     // The printed contour step under the player's feet (the physics surface stays smooth).
     player.footLiftTarget = car ? 0 : streamer.stepOffsetAt(player.position.x, player.position.z);
@@ -1359,6 +1390,7 @@ async function main(): Promise<void> {
       else follow.update(cdt, focus, input, lookAt, headingNow);
       director.syncWalkLens();
     }
+    latency.lap('camera');
     // V walks from the map camera and returns to it; the hand-off is a move, never a cut.
     if (input.wasPressed('KeyV')) {
       input.consume('KeyV');
@@ -1395,6 +1427,7 @@ async function main(): Promise<void> {
     // Everything that follows the camera (streaming, sound, tags, maps) follows the ground it looks at while the director places it.
     if (director.drives) focus.copy(exploreTarget());
     cameraUi.setHeading(director.drives ? director.view.heading : headingOfYaw(follow.yaw));
+    latency.lap('tour and interface');
     if (input.pausePressed) clock.togglePause();
     clock.advance(frameDt);
     // Light over time: the spec's moods blended by the game clock (or held by ?mood=), the rig turned with the camera.
@@ -1413,22 +1446,30 @@ async function main(): Promise<void> {
     street?.weatherPaper.update(simTime, focus, (x, z) => { const y = groundY(x, z); return Number.isFinite(y) ? y : undefined; });
     updateGlow(); // lit panes (headlights, tail lamps, windows) follow the mood's glow
     applyLight();
+    latency.lap('clock, light, weather');
     look.setLens(director.sharp, director.dist);
     if (street) {
       street.props.shade.tint = look.post.o.shadowTint; street.props.shade.light.copy(PAGE_LIGHT.value); // the pools under poles and lamps: the world's shadow colour, away from the key
+      latency.lap('lens and lights');
       street.props.update(frameDt, focus);
+      latency.lap('props');
       street.signage.update(frameDt, held ? held.at : focus);
+      latency.lap('signs');
     }
     life?.update(frameDt, held ? held.at : focus, Math.min(1, look.lamp), focus);
     if (street && !propsWarm) propsWarm = street.props.prewarm(loading ? 12 : 3);
+    latency.lap('street life');
     streetLights.update(frameDt, focus, look.lamp);
     syncAcc += frameDt;
     if (syncAcc >= 0.75) { syncAcc = 0; syncWater(); syncPerches(); }
+    latency.lap('street lights, water');
     pigeons?.update(dt, focus, simTime);
     look.buildings.rise.advance(Math.min(riseDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
+    latency.lap('birds, rise clock');
     air?.update(frameDt, simTime, held ? held.at : focus); // aircraft, their tags and the airfield, on the same clock
     // Stepping out to a thinner ring level unloads at once. Stepping in loads more tiles, so it waits until the camera has stayed
     // in that band for RING_SETTLE_MS: a zoom that flies through the bands never builds the tiles of the ones it passes.
+    latency.lap('air');
     const wantLv: 0 | 1 | 2 = modeBusy || director.mode === 'walk' || !director.drives ? 0 : ringLevel(director.dist, ringLv);
     const nowMs = performance.now();
     if (wantLv !== ringWant) { ringWant = wantLv; ringWantSince = nowMs; }
@@ -1440,6 +1481,7 @@ async function main(): Promise<void> {
     // Anything that arrived from a model file since the last sweep goes on paper too.
     sweepAcc += frameDt;
     if (sweepAcc >= 0.5) { sweepAcc = 0; look.materials.sweep(scene); }
+    latency.lap('streaming rings');
     const speed = car ? Math.abs(car.speedMs) : 0;
     debug.speed = speed; debug.speedKmh = msToKmh(speed); debug.driving = car ? car.type : null; debug.vehicles = vehicles.length;
     debug.mode = modeOf({ driving: car !== null, sailing: sailing !== null, flying: flight !== null });
@@ -1457,6 +1499,7 @@ async function main(): Promise<void> {
     debug.pedCount = peds?.count ?? 0;
     debug.cameraMode = director.mode;
     if (input.mutePressed && !exploring) audio.toggleMute();
+    latency.lap('debug, hero state');
     audio.syncTemples(streamer.loaded().values());
     const ti = tileIndexAt(focus.x, focus.z);
     const zone = inGrid(ti.i, ti.j) ? manifest.tiles[tileId(ti.i, ti.j)]?.zone : undefined;
@@ -1473,7 +1516,9 @@ async function main(): Promise<void> {
       status: source === 'offline' ? 'Offline: showing a default dusty sky.'
         : `${source === 'live' ? 'Live' : weather.label(wallNow)} · ${Math.round(atState.tempC)}°C · PM2.5 ${Math.round(atState.pm25)} · AQI ${Math.round(atState.aqi)}`,
     });
+    latency.lap('sound');
     hud.update(dt, focus, clock.time, clock.paused, car ? msToKmh(car.speedMs) : sailing ? msToKmh(sailing.sim.speed) : fp ? msToKmh(fp.speed) : undefined, traffic?.count);
+    latency.lap('hud, sky card');
     if (input.mapPressed && mapScreen?.toggle(focus.x, focus.z)) input.releasePointer();
     const yaw = car ? car.yaw : rideYaw() ?? player.heading;
     const headingDeg = director.mode === 'explore' ? director.view.heading : headingFromDirection(Math.sin(yaw), Math.cos(yaw));
@@ -1511,7 +1556,7 @@ async function main(): Promise<void> {
     drive.update(frameDt, car ? { dt: steps * STEP, x: car.group.position.x, z: car.group.position.z, speed: Math.abs(car.speedMs), yaw: car.yaw, timeOfDay: clock.time } : null,
       { picker: input.drivePickerPressed, sail: input.sailPickerPressed, fly: input.flyPickerPressed, busy, digit: missions?.listOpen ? undefined : pick, mode: debug.mode as Mode });
     const pins = drive.markers();
-    const pinKey = JSON.stringify(pins);
+    const pinKey = pins.length === 0 && activityMarkerKey === '[]' ? activityMarkerKey : JSON.stringify(pins);
     if (pinKey !== activityMarkerKey) { activityMarkerKey = pinKey; activityMarkers.set(pins); }
     activityMarkers.update(dt, groundY);
     debug.activity = drive.system.view().kind;
@@ -1526,6 +1571,7 @@ async function main(): Promise<void> {
     hud.setPaused(clock.pausedByPlayer);
     menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions?.listOpen ?? false, list: missions?.listView() ?? NO_LIST, mission: missions?.hudView(actor.x, actor.z, clock.time) });
     debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers?.count ?? 0 } : null;
+    latency.lap('map, minimap, missions, menus');
     input.endFrame(!config.freeze && steps === 0);
   };
   /** The lens focuses on the player's chest (or the held look-at point), or on the ground the free camera looks at. */
@@ -1538,7 +1584,15 @@ async function main(): Promise<void> {
       mode: exploring ? 'explore' : 'walk', tilt: director.drives ? director.view.tilt : follow.pitch, groundY: director.drives ? director.ty : follow.look.y,
       dist: director.drives ? director.dist : 0, camera, viewportW: innerWidth, viewportH: innerHeight, time: simTime,
     }, look.skyState(camera), weather.look(Date.now()));
+    placeHeroes();
+    toLight.copy(look.lights.key.position).sub(look.lights.key.target.position);
+    cull.update(camera, toLight);
+    if (driveKit) for (const v of vehicles) if (!dynamicCull.has(v.group)) dynamicCull.add(v.group, driveKit.VEHICLE_REACH_M, driveKit.VEHICLE_HEIGHT_M);
+    dynamicCull.update(cull.frustum, toLight);
+    street?.props.cull(cull.frustum, toLight);
+    crowdBatch?.sync(cull.frustum);
     look.render(simTime, lensFocus);
+    latency.submits++;
     street?.roadNames.update(camera, lensFocus, innerWidth, innerHeight);
   };
 
@@ -1711,7 +1765,7 @@ async function main(): Promise<void> {
   // The real frame times of the live loop (ms between animation frames), for the frame-time table of a review.
   const frameMs: number[] = [];
   const cpuMs: { tick: number[]; render: number[] } = { tick: [], render: [] };
-  Object.assign(window.__ktm as object, { frameMs, cpuMs, toWalk, toExplore });
+  Object.assign(window.__ktm as object, { frameMs, cpuMs, latency, toWalk, toExplore });
   addEventListener('hashchange', () => { director.applyHash(location.hash); });
 
   // Whether any camera input has moved the camera since the last check (Explore pan, turn, zoom, tilt, a glide's inertia, a
@@ -1720,7 +1774,7 @@ async function main(): Promise<void> {
   const cameraMoved = () => cameraWatch.moved();
   const dyn = new DynamicResolution({ enabled: dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver });
 
-  renderer.setAnimationLoop((now: number) => {
+  const frameLoop = (now: number) => {
     // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
     if (document.hidden) return;
     // Physics runs in fixed steps; the clock follows wall time so slow frames do not slow the day.
@@ -1752,7 +1806,9 @@ async function main(): Promise<void> {
     const t2 = performance.now();
     cpuMs.tick.push(t1 - t0); cpuMs.render.push(t2 - t1);
     if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
-  });
+  };
+  // The main thread's time for each frame that draws: from the start of the animation callback to its end.
+  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); frameLoop(now); latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
 
   // ---- the hand-off: the loading screen goes once the start is in --------------------------------------------------
   /**
