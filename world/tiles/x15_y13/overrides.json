@@ -1,0 +1,124 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a269453734": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "Labim Mall"
+    },
+    "a408513524": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "Bhat-Bhateni Super Market"
+    },
+    "a1017291106": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "Sanchaya Kosh Building"
+    },
+    "a386158630": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "UN Main Building"
+    },
+    "a386165420": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "UNDP Building"
+    },
+    "a5569079": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "National Human Rights Commission"
+    },
+    "a31308959": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Administrative Block of IOE and Pulchok Campus, Harihar Bhawan"
+    },
+    "a389756342": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Department of Architecture and Urban Planning"
+    },
+    "a388502294": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Hydro Lab"
+    },
+    "a368790164": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Dept of Water Induced Disaster Prevention (DWIDP)"
+    },
+    "a660078536": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Dept of Water Induced Disaster Prevention (DWIDP)"
+    },
+    "a327379116": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Lalitpur Metropolitan Office (A)"
+    },
+    "a1934320066": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Lalitpur Metropolitan Office (B)"
+    },
+    "a1300879640": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "National Aviation Academy"
+    },
+    "a588220664": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "St Mary's School"
+    },
+    "a443649742": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a738143976": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white",
+      "name": "Alliance Francaise Katmandou"
+    },
+    "a611502604": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Purna Chandi Mandir"
+    },
+    "a659257526": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Shri Satya Sai Kendra"
+    },
+    "a2184195230": {
+      "remove": true
+    }
+  },
+  "roads": {},
+  "notes": "Pulchowk and Jhamsikhel: dense four-storey RCC blocks on a grid of lanes either side of the one-way Pulchowk primary road; the IOE campus and UN compound in the north, Labim Mall and the Lalitpur Metropolitan offices at the centre, and the Chha Baha stone taps and a small stupa in the east. Malls, offices, government buildings, schools and the two small temples are restyled; one footprint drawn across a service lane is removed."
+}
