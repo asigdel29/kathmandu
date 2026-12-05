@@ -9,9 +9,8 @@ import { BASE_ELEVATION_M, GRID, HEIGHTMAP_N, parseTileId, tileId, tileIndexAt, 
 import type { Manifest } from '@ktm/schema';
 import { paperMaterial } from '../paper/lib/paperkit-3d.js';
 import { PALETTE } from '../paper/palette.ts';
-
-/** Below this camera distance the far page is not drawn and nothing is fetched. */
-export const FAR_FROM_M = 1500;
+import { FAR_FROM_M } from './farRange.ts';
+export { FAR_FROM_M };
 /** Tiles fetched at once. */
 const MAX_CONCURRENT = 6;
 export const COARSE_STEP = 4;

@@ -38,7 +38,7 @@ interface NodeEntry { node: GraphNode; tiles: Set<TileId>; edges: Set<GraphEdge>
  */
 export class NavGraph {
   private entries = new Map<string, NodeEntry>();
-  private tiles = new Map<TileId, { nav: Nav; edges: GraphEdge[]; nodes: string[] }>();
+  private tiles = new Map<TileId, { nav: Nav; edges: GraphEdge[]; nodes: string[]; /** Box round every end of the tile's edges. */ box: { x0: number; z0: number; x1: number; z1: number } }>();
   private nextEdgeId = 1;
   private edgeTotal = 0;
   private _version = 0;
@@ -60,6 +60,7 @@ export class NavGraph {
       if (!e.tiles.has(id)) { e.tiles.add(id); nodes.push(n.id); }
     }
     const edges: GraphEdge[] = [];
+    const box = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
     for (const r of nav.edges) {
       const a = this.entries.get(r.from); const b = this.entries.get(r.to);
       if (!a || !b) continue; // dangling reference; the validator should have caught it
@@ -69,9 +70,10 @@ export class NavGraph {
       };
       a.edges.add(edge); b.edges.add(edge);
       edges.push(edge);
+      for (const n of [a.node, b.node]) { box.x0 = Math.min(box.x0, n.x); box.z0 = Math.min(box.z0, n.z); box.x1 = Math.max(box.x1, n.x); box.z1 = Math.max(box.z1, n.z); }
     }
     this.edgeTotal += edges.length;
-    this.tiles.set(id, { nav, edges, nodes });
+    this.tiles.set(id, { nav, edges, nodes, box });
     this._version++;
   }
 
@@ -106,6 +108,18 @@ export class NavGraph {
   node(id: string): GraphNode | undefined { return this.entries.get(id)?.node; }
   *nodes(): IterableIterator<GraphNode> { for (const e of this.entries.values()) yield e.node; }
   *edges(): IterableIterator<GraphEdge> { for (const t of this.tiles.values()) yield* t.edges; }
+  /**
+   * The edges that may have a part within `r` metres of `p`, in the order `edges()` gives them: a tile whose edges all lie
+   * further off (by the box round their ends) is passed over whole, so a search for the streets around the player does not
+   * walk the roads of every loaded tile.
+   */
+  *edgesNear(p: { x: number; z: number }, r: number): IterableIterator<GraphEdge> {
+    for (const t of this.tiles.values()) {
+      const b = t.box;
+      if (p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
+      yield* t.edges;
+    }
+  }
   edgesAt(nodeId: string): GraphEdge[] { const e = this.entries.get(nodeId); return e ? [...e.edges] : []; }
   degree(nodeId: string): number { return this.entries.get(nodeId)?.edges.size ?? 0; }
   /** Number of edges at the node that vehicles may drive on (foot-class edges excluded). */

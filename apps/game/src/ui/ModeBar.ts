@@ -32,8 +32,16 @@ export class ModeBar {
   private timing = new TooltipTiming();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private mode: Mode = 'walk';
+  private opts: ModeBarOptions | undefined;
+  private waiting: Mode | undefined;
 
-  constructor(parent: HTMLElement, private opts: ModeBarOptions) {
+  /**
+   * `opts`: what the tabs do. The bar is part of the first frame's interface, so the game makes it at once, in its core; what the
+   * tabs open (the pickers, the vehicles) comes after that frame, and `bind` gives the tabs their actions then. A tab pressed
+   * before that is kept and `replay`ed.
+   */
+  constructor(parent: HTMLElement, opts?: ModeBarOptions) {
+    this.opts = opts;
     this.root = h('div', { class: 'tag modebar', id: 'modebar', role: 'toolbar', 'aria-label': 'Mode' });
     for (const m of MODES) {
       const b = h('button', { class: 'btn mode-btn', type: 'button', 'data-mode': m.id, 'aria-pressed': 'false' },
@@ -52,6 +60,19 @@ export class ModeBar {
     this.setMode('walk');
   }
 
+  /** The tabs' actions, once what they open exists. */
+  bind(opts: ModeBarOptions): void { this.opts = opts; }
+
+  /** The tab pressed before the actions were bound happens now. */
+  replay(): void {
+    const m = this.waiting;
+    this.waiting = undefined;
+    if (m) this.press(m, true);
+  }
+
+  /** The tab pressed so far with nothing to act on it, if any. */
+  get pending(): Mode | undefined { return this.waiting; }
+
   get driveButton(): HTMLElement { return this.buttons.get('drive')!; }
   button(m: Mode): HTMLElement { return this.buttons.get(m)!; }
   get current(): Mode { return this.mode; }
@@ -65,10 +86,12 @@ export class ModeBar {
 
   private press(m: Mode, enabled: boolean): void {
     if (!enabled) return;
-    if (m === 'walk') this.opts.onWalk();
-    else if (m === 'drive') this.opts.onDrive();
-    else if (m === 'sail') this.opts.onSail();
-    else this.opts.onFly();
+    const o = this.opts;
+    if (!o) { this.waiting = m; return; }
+    if (m === 'walk') o.onWalk();
+    else if (m === 'drive') o.onDrive();
+    else if (m === 'sail') o.onSail();
+    else o.onFly();
   }
 
   private showTip(id: Mode, b: HTMLElement): void {

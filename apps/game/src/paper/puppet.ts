@@ -24,6 +24,8 @@ import { cardClips, makeCard, type PaperTextures } from './lib/paperkit-3d.js';
 import * as F from './figures.ts';
 import type { Piece } from './figures.ts';
 import { advanceGait, legAngle, newGait, strideLength, type GaitState } from './gait.ts';
+import { releasePrints } from './prints/replay.ts';
+import { prints } from './prints/service.ts';
 
 export type PuppetKind = 'hero' | 'kurta' | 'jeans' | 'school' | 'sari' | 'rider';
 /** How a seated figure sits: legs forward in a car, astride on a motorbike. */
@@ -216,6 +218,22 @@ function templateOf(kind: PuppetKind, paper: PaperTextures, bust: boolean): Temp
   let t = m.get(key);
   if (!t) { t = buildTemplate(kind, paper, bust); m.set(key, t); }
   return t;
+}
+
+/** Build a kind's template (its printed cards) without making a puppet: what the print worker runs. */
+export function buildPuppetTemplate(kind: PuppetKind, paper: PaperTextures, bust: boolean): void { templateOf(kind, paper, bust); }
+
+/** Whether a kind's template is built (making a puppet of it then costs a clone, no printing). */
+export function hasPuppetTemplate(kind: PuppetKind, paper: PaperTextures, bust = false): boolean {
+  return templates.get(paper)?.has(`${kind}:${bust ? 'bust' : 'full'}`) ?? false;
+}
+
+/** Build a kind's template, its cards printed by the print worker where there is one. */
+export async function preparePuppet(kind: PuppetKind, paper: PaperTextures, bust = false): Promise<void> {
+  if (hasPuppetTemplate(kind, paper, bust)) return;
+  const records = await prints.prepare({ kind: 'puppet', puppet: kind, bust });
+  if (hasPuppetTemplate(kind, paper, bust)) { if (records) releasePrints(records); return; }
+  if (records) prints.replay(records, () => templateOf(kind, paper, bust)); else templateOf(kind, paper, bust);
 }
 
 /** A cheap deterministic number in [0, 1) from a seed. */

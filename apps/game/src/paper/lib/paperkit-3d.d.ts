@@ -39,6 +39,8 @@ export function fitShadow(lights: PaperLightRig, center: THREE.Vector3): void;
 
 export interface LensOptions {
   focusBand: number; ramp: number; maxBlur: number; nearGain: number; farGain: number; depthWeight: number; taps: number; highlightBoost: number;
+  /** Game addition: the share of the frame's size the blur pass is drawn at (default 1). */
+  dofScale?: number;
   falloff: number; falloffTint: number; edgeLine: number; edgeLineColor: string; edgeLinePx: number;
   ao: number; aoRadius: number; aoBias: number; aoTint: string;
   exposure: number; tint: [number, number, number]; saturation: number; contrast: number; greenDesat: number; shadowTint: string; shadowLift: number;
@@ -52,6 +54,10 @@ export class PaperPost {
   /** The depth-of-field pass: swapping it for a plain copy turns the blur off. */
   dof: THREE.ShaderMaterial;
   focus: THREE.Vector3;
+  /** The target the scene is drawn into (linear colour, 4x multisampled). */
+  readonly rtScene: THREE.WebGLRenderTarget;
+  /** The target the depth-of-field pass is drawn into (the grade pass reads it). */
+  readonly rtDof: THREE.WebGLRenderTarget;
   view: number;
   bandScale?: number;
   magnify?: number;
