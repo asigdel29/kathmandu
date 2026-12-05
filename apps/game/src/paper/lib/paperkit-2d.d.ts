@@ -35,5 +35,8 @@ export interface PrintOptions {
 }
 export interface PrintResult { canvas: HTMLCanvasElement | OffscreenCanvas; box: { x0: number; y0: number; x1: number; y1: number; w: number; h: number }; pxPerUnit: number; mean: string; glow: HTMLCanvasElement | OffscreenCanvas | null }
 export function printCard(pts: Pt[], opts?: PrintOptions): PrintResult;
+export type DrawingOptions = { w?: number; h?: number; res?: number; simplify?: number; name?: string };
+/** Game addition: answer a `fromDrawing` trace from a record instead of tracing (`trace` is the kit's own). null removes the hook. */
+export function setDrawingHook(fn: ((draw: (g: CanvasRenderingContext2D) => void, opts: DrawingOptions, trace: (draw: (g: CanvasRenderingContext2D) => void, opts: DrawingOptions) => Pt[]) => Pt[]) | null): void;
 /** Game addition: answer prints from a record instead of drawing (`draw` is the kit's own printing). null removes the hook. */
 export function setPrintHook(fn: ((pts: Pt[], opts: PrintOptions, draw: (pts: Pt[], opts: PrintOptions) => PrintResult) => PrintResult) | null): void;

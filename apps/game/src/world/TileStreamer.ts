@@ -1,14 +1,20 @@
 import * as THREE from 'three';
 import { heightAt, inGrid, parseTileId, tileId, tileIndexAt, tileOrigin, TILE_SIZE_M, type TileId } from '@ktm/geo';
-import { armFold, armRise, type BuildingPaper } from '../paper/index.ts';
+import { armFold, armRise, armStanding, type BuildingPaper } from '../paper/index.ts';
 import { tileGesture } from '../paper/buildings/gesture.ts';
 import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import type { WalkWorld } from '../physics/walker.ts';
-import type { PropsRenderer } from './PropsRenderer.ts';
+import type { TileProps } from './PropsGate.ts';
 import { desiredTiles } from './rings.ts';
 import type { Lod, LoadedTile, TileLoader } from './TileLoader.ts';
 
 const MAX_CONCURRENT = 4;
+/** The first view's tiles are fetched wider: their files are most of what the loading screen waits for. */
+const MAX_CONCURRENT_START = 8;
+/** Tiles beyond the first view that are fetched and built at once while the loading screen's start set is in force. */
+const REST_CONCURRENT = 2;
+/** How long after the loading screen goes the rest of the ring is let in gently, ms. */
+const REST_GENTLE_MS = 20_000;
 
 function disposeGroup(group: THREE.Object3D): void {
   group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
@@ -51,16 +57,46 @@ export class TileStreamer {
    * full tiles stream in after it (nearest first) and replace their previews, rising. A test or capture run leaves this off.
    */
   previews = false;
+  /** With `previews` on: false draws only the tile under the view from its variant (the first frame's), not the ring's tiles; their full files come straight away. */
+  previewRing = true;
+  /**
+   * While true (the loading screen is up) a tile stands at once when it arrives: its buildings do not rise and the sound engine hears no flap,
+   * so what the first view shows is already up when the screen goes.
+   */
+  standing = false;
+  /** The tiles the first view shows (`startSet.ts`): they are fetched together, and before the rest of the ring. */
+  private startIds?: ReadonlySet<TileId>;
+  /** The rest of the ring (outside the start set) starts only once this settles: the loading screen's bytes and threads are for the first view. */
+  private restGate: Promise<void> = Promise.resolve();
+  holdRest(until: Promise<void>): void { this.restGate = until; }
+  private restBusy = 0;
+  private restSince = 0;
+  private restWaiting: (() => void)[] = [];
+  /** For the first seconds after the loading screen goes the rest of the ring is let in two tiles at a time; after that it is paced as any ring is. */
+  private async restTurn(): Promise<boolean> {
+    const now = performance.now();
+    this.restSince ||= now;
+    if (now - this.restSince > REST_GENTLE_MS) return false;
+    if (this.restBusy >= REST_CONCURRENT) await new Promise<void>((r) => this.restWaiting.push(r));
+    this.restBusy++;
+    return true;
+  }
+  private restDone(): void { this.restBusy--; this.restWaiting.shift()?.(); }
   private gate: Promise<void> = Promise.resolve();
   /** Tiles other than the one a caller waits for start fetching only once `until` settles (the first frame goes out on the nearest tile's bytes alone). */
   hold(until: Promise<void>): void { this.gate = until; }
   private allP: Promise<void> = Promise.resolve();
   private focus = new THREE.Vector3();
   private level = 0;
+  /** Links the shader programs of an object in the background (the renderer's parallel compile), so its first frame waits on nothing. */
+  precompile?: (o: THREE.Object3D) => Promise<void>;
+  /** A tile's group has been put in the scene complete, and is about to leave it: where its matrices are frozen and its bounds culled (render/). */
+  onPlace?: (group: THREE.Group) => void;
+  onRemove?: (group: THREE.Group) => void;
   /** Called as a tile of buildings starts to rise or fold (the sound engine's flaps); a gesture is one tile, not one building. */
   onGesture?: (g: { key: string; up: boolean; x: number; z: number; size: number; delay: number }) => void;
 
-  constructor(private scene: THREE.Scene, private physics: Pick<PhysicsHost, 'addTile' | 'removeTile'>, private walk: WalkWorld, private props: PropsRenderer, private loader: TileLoader, private buildings?: BuildingPaper) {}
+  constructor(private scene: THREE.Scene, private physics: Pick<PhysicsHost, 'addTile' | 'removeTile'>, private walk: WalkWorld, private props: TileProps, private loader: TileLoader, private buildings?: BuildingPaper) {}
 
   /**
    * Reconcile loaded tiles with desiredTiles(tileIndexAt(pos), level). awaitCenter=true resolves when the lod-0 ring is
@@ -91,7 +127,26 @@ export class TileStreamer {
 
   /** Settles when the tile is in at full detail (at once when it is, or is not wanted that way): what a preview's owner waits on before it needs the tile's props, nav or physics. */
   whenFull(id: TileId): Promise<void> {
-    return this.want.get(id) === 0 && this.tiles.get(id)?.lod !== 0 ? this.fetchTile(id, 0) : Promise.resolve();
+    // behind `hold()` like the rest of the ring: the full tile (the heaviest file of the start) does not take the connections from the first frame's late code
+    return this.gate.then(() => (this.want.get(id) === 0 && this.tiles.get(id)?.lod !== 0 ? this.fetchTile(id, 0) : undefined));
+  }
+
+  /** Name the tiles the first view shows: from now on they come first and in parallel (`whenStartSet`). */
+  startSet(ids: ReadonlySet<TileId>): void { this.startIds = ids; }
+
+  /**
+   * Settles when every tile of the start set is in at the detail the ring wants (a preview does not count: its full tile is the one that
+   * stands). The tiles start at once, all of them together, once the first frame has let the ring go (`hold`).
+   */
+  async whenStartSet(): Promise<void> {
+    await this.gate;
+    const ids = this.startIds ? [...this.startIds] : [];
+    await Promise.all(ids.map((id) => {
+      const lod = this.want.get(id);
+      const here = this.tiles.get(id);
+      if (lod === undefined || (here && !here.preview && here.lod === lod)) return undefined;
+      return this.fetchTile(id, lod);
+    }));
   }
 
   /** True while tiles are still being fetched or built. */
@@ -105,6 +160,7 @@ export class TileStreamer {
         try {
           const tile = await this.loader.load(id, lod, preview);
           if (!tile) return;
+          await this.precompile?.(tile.group); // its shader programs are linked in the background before it is shown
           const here = this.tiles.get(id);
           // a preview lands only while nothing is there; the full tile that follows takes a preview's place at once
           if (this.want.get(id) === lod && (!here || (here.preview && !tile.preview))) { if (here) this.unload(id, false); this.add(tile); } else this.finish(tile);
@@ -129,7 +185,9 @@ export class TileStreamer {
     for (const [id, tile] of this.tiles) if (tile.preview ? want.get(id) !== 0 : want.get(id) !== tile.lod) this.unload(id, !want.has(id));
 
     const dist = (id: TileId) => { const t = parseTileId(id); return Math.max(Math.abs(t.i - c.i), Math.abs(t.j - c.j)); };
-    const queue = [...want].filter(([id, lod]) => { const t = this.tiles.get(id); return !t || (t.preview && lod === 0); }).sort((a, b) => dist(a[0]) - dist(b[0]));
+    // what the first view shows comes before the rest of the ring, each nearest first
+    const rank = (id: TileId) => (this.startIds?.has(id) ? 0 : 1000) + dist(id);
+    const queue = [...want].filter(([id, lod]) => { const t = this.tiles.get(id); return !t || (t.preview && lod === 0); }).sort((a, b) => rank(a[0]) - rank(b[0]));
 
     type Item = [TileId, Lod, boolean];
     const run = async (items: Item[]) => {
@@ -138,17 +196,23 @@ export class TileStreamer {
         while (next < items.length) {
           const [id, lod, preview] = items[next++]!;
           await this.gate; // held back until the first frame is up (hold())
+          if (this.startIds && !this.startIds.has(id)) await this.restGate; // and what the first view does not show, until the loading screen has gone
           if (this.want.get(id) !== lod) continue; // the camera has moved on
           if (preview && this.tiles.has(id)) continue; // its full tile came first
-          await this.fetchTile(id, lod, preview);
+          const there = this.tiles.get(id);
+          if (there && there.lod === lod && !(there.preview && !preview)) continue; // an earlier reconciliation's load landed it while this one's queue waited
+          // what the first view does not show comes two at a time: a Walk or a Drive asked for in the first seconds is not queued behind a hundred tiles' builds
+          const rest = this.startIds !== undefined && !this.startIds.has(id);
+          const turn = rest && (await this.restTurn());
+          try { await this.fetchTile(id, lod, preview); } finally { if (turn) this.restDone(); }
         }
       };
-      await Promise.all(Array.from({ length: Math.min(MAX_CONCURRENT, items.length) }, worker));
+      await Promise.all(Array.from({ length: Math.min(this.startIds ? MAX_CONCURRENT_START : MAX_CONCURRENT, items.length) }, worker));
     };
-    const canPreview = (id: TileId) => this.previews && this.loader.hasVariant(id) && !this.tiles.has(id);
+    const here = inGrid(c.i, c.j) ? tileId(c.i, c.j) : undefined;
+    const canPreview = (id: TileId) => this.previews && this.loader.hasVariant(id) && !this.tiles.has(id) && (this.previewRing || id === here);
     // The tile under the view alone: when the caller waits for it (a first frame, a hand-off to Walk) it goes first and
     // the rest of the ring starts once it has landed.
-    const here = inGrid(c.i, c.j) ? tileId(c.i, c.j) : undefined;
     const wantsHere = here !== undefined && queue.some(([id, lod]) => id === here && lod === 0);
     const leadIsPreview = mode === 'preview' && wantsHere && canPreview(here!);
     const lead = mode !== 'all' && wantsHere ? this.fetchTile(here!, 0, leadIsPreview) : undefined;
@@ -167,6 +231,7 @@ export class TileStreamer {
     const o = tileOrigin(tile.id);
     const d = Math.hypot(o.x + TILE_SIZE_M / 2 - this.focus.x, o.z + TILE_SIZE_M / 2 - this.focus.z);
     const base = tileRiseBase(d);
+    if (this.standing) { armStanding(tile.built); this.buildings.active.add(tile.built); return; }
     armRise(tile.built, this.focus.x, this.focus.z, this.now(), base);
     this.buildings.active.add(tile.built);
     this.announce(tile, true, base);
@@ -179,12 +244,17 @@ export class TileStreamer {
     if (g) this.onGesture({ key: `${tile.id}|${up ? 'up' : 'down'}`, up, delay, ...g });
   }
 
+  /** Called when a tile stands at the detail the ring wants (not for a preview, which a full tile replaces): the loading screen counts it in. */
+  onTileIn?: (tile: LoadedTile) => void;
+
   private add(tile: LoadedTile): void {
     // a tile that is still folding away under the same id leaves the scene before its replacement stands up
     this.folding = this.folding.filter((f) => { if (f.tile.id !== tile.id) return true; this.finish(f.tile); return false; });
     this.tiles.set(tile.id, tile);
+    if (!tile.preview) this.onTileIn?.(tile);
     { const t = parseTileId(tile.id); this.byIndex.set(indexKey(t.i, t.j), tile); }
     this.scene.add(tile.group);
+    this.onPlace?.(tile.group);
     if (tile.lod === 0) {
       const t0 = performance.now();
       this.physics.addTile(tile); const t1 = performance.now();
@@ -211,6 +281,7 @@ export class TileStreamer {
   private finish(tile: LoadedTile): void {
     if (tile.built) this.buildings?.active.delete(tile.built);
     tile.page.dispose();
+    this.onRemove?.(tile.group);
     disposeGroup(tile.group);
   }
 
