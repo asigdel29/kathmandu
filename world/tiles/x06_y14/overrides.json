@@ -1,0 +1,402 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a685461378": {
+      "remove": true
+    },
+    "a2561210966": {
+      "remove": true
+    },
+    "a448951366": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a448951378": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a448951388": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a448951396": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a443189872": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a681487874": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Nepal Electricity Authority Bill Payment"
+    },
+    "a681686984": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Yatayat Office"
+    },
+    "a681687122": {
+      "style": "temple_brick",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Ganesh Temple"
+    },
+    "a412970926": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a412970928": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a412970930": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a412970936": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a412970938": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a412970940": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a412970946": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a412970958": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a681487854": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a681686924": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a681686942": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a681686992": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a681687014": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a681687024": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686336146": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686336390": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686336432": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686336466": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686342972": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686342980": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686342988": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686403206": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686403210": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686403216": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686403228": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a686403230": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a688787640": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a688787642": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a689504594": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104453958": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104453998": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454022": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454026": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454056": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454080": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454084": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454086": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454094": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454096": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454108": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454110": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454114": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454122": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104454128": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104458778": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104458782": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104458790": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104458798": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104458830": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104462166": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104462182": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104752058": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104752060": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104752066": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2104752080": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2561163578": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2561163598": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2561211024": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2561211040": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2561211062": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2561211166": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2561211202": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2561211274": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2561211300": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2564220622": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2564220624": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2564220658": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2564221026": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a2564221032": {
+      "style": "tin_shed",
+      "levels": 1,
+      "roof": "flat"
+    }
+  },
+  "roads": {},
+  "notes": "Hill suburb on Tribhuvan Rajpath. Two footprints removed (one over two service roads, one 1.5 m2 sliver); school blocks and offices styled institutional; the temple footprint pitched; untagged footprints under 30 m2 set to one-storey sheds."
+}

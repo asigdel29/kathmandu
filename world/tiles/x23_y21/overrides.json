@@ -1,0 +1,264 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 3,
+ "buildings": {
+  "a1041483320": {
+   "levels": 2
+  },
+  "a1123615306": {
+   "levels": 2
+  },
+  "a1123615350": {
+   "levels": 2
+  },
+  "a1123615394": {
+   "levels": 2
+  },
+  "a1123615456": {
+   "levels": 2
+  },
+  "a1123615544": {
+   "levels": 2
+  },
+  "a1292697228": {
+   "levels": 2
+  },
+  "a1294223414": {
+   "levels": 2
+  },
+  "a1294223430": {
+   "levels": 2
+  },
+  "a1294245920": {
+   "levels": 2
+  },
+  "a1294335700": {
+   "levels": 2
+  },
+  "a1294335712": {
+   "levels": 2
+  },
+  "a1294335752": {
+   "levels": 2
+  },
+  "a1294335758": {
+   "levels": 2
+  },
+  "a1294337148": {
+   "levels": 2
+  },
+  "a1294351864": {
+   "levels": 2
+  },
+  "a1294351882": {
+   "levels": 2
+  },
+  "a1294351910": {
+   "levels": 2
+  },
+  "a1294351916": {
+   "levels": 1
+  },
+  "a1294351970": {
+   "levels": 2
+  },
+  "a1294352002": {
+   "levels": 2
+  },
+  "a1294388728": {
+   "levels": 2
+  },
+  "a1294388766": {
+   "levels": 2
+  },
+  "a1294388776": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a1294400442": {
+   "levels": 2
+  },
+  "a1294447102": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a1294447104": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a1294447162": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 4
+  },
+  "a1294447166": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 4
+  },
+  "a1294447194": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a1294447200": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a1294477602": {
+   "levels": 2
+  },
+  "a1294477604": {
+   "levels": 2
+  },
+  "a1294477616": {
+   "levels": 2
+  },
+  "a1294477618": {
+   "levels": 2
+  },
+  "a1294525396": {
+   "levels": 2
+  },
+  "a1295172582": {
+   "levels": 2
+  },
+  "a1295172604": {
+   "levels": 2
+  },
+  "a1295173852": {
+   "levels": 2
+  },
+  "a1295173864": {
+   "levels": 2
+  },
+  "a1295176978": {
+   "remove": true
+  },
+  "a1295240302": {
+   "remove": true
+  },
+  "a1295240308": {
+   "remove": true
+  },
+  "a1295240340": {
+   "remove": true
+  },
+  "a1295240384": {
+   "levels": 2
+  },
+  "a1296029140": {
+   "levels": 2
+  },
+  "a1296029146": {
+   "levels": 2
+  },
+  "a1323387198": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 4
+  },
+  "a2235094670": {
+   "style": "temple_brick",
+   "levels": 1,
+   "roof": "pitched"
+  },
+  "a2235097594": {
+   "levels": 2
+  },
+  "a2235097810": {
+   "remove": true
+  },
+  "a225324534": {
+   "remove": true
+  },
+  "a2784570890": {
+   "levels": 2
+  },
+  "a2784570894": {
+   "levels": 2
+  },
+  "a2784570902": {
+   "levels": 2
+  },
+  "a2817175602": {
+   "levels": 2,
+   "name": "Aqua World Pvt Ltd"
+  },
+  "a442739284": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442739286": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442744674": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442744676": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442744680": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a442745010": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a462099378": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a462099382": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a462099384": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a681134846": {
+   "style": "institutional",
+   "roof": "flat",
+   "levels": 2
+  },
+  "a681134850": {
+   "levels": 2
+  },
+  "a681134866": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a681134868": {
+   "style": "institutional",
+   "roof": "flat"
+  },
+  "a681134874": {
+   "levels": 2
+  },
+  "a683083348": {
+   "levels": 2
+  },
+  "a683118072": {
+   "levels": 2
+  },
+  "a683118076": {
+   "levels": 2
+  },
+  "a683118080": {
+   "levels": 1
+  },
+  "a683425234": {
+   "levels": 2
+  },
+  "a683781520": {
+   "levels": 2
+  },
+  "a683897142": {
+   "levels": 2
+  }
+ }
+}
