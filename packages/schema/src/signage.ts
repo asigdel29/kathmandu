@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BOARD_COLOURS } from './boardColours.ts';
 
 /**
  * Printed words in the paper world: shop boards, bus stops, place tags and road names. Every name is the public map
@@ -6,7 +7,7 @@ import { z } from 'zod';
  */
 
 /** How many board colours exist (the renderer instances one pool per colour). */
-export const BOARD_COLOURS = 5;
+export { BOARD_COLOURS };
 /** The kinds of shop a board can announce (the colour pick leans on it). */
 export const SHOP_KINDS = ['food', 'pharmacy', 'bank', 'craft', 'general'] as const;
 export type ShopKind = (typeof SHOP_KINDS)[number];

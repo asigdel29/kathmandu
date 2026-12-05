@@ -1,0 +1,367 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 3,
+ "buildings": {
+  "a1034405376": {
+   "remove": true
+  },
+  "a1298147078": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a1298147092": {
+   "remove": true
+  },
+  "a1298147100": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Department of Mangement"
+  },
+  "a1298147106": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a1298760448": {
+   "style": "rcc_plaster_white",
+   "levels": 3,
+   "roof": "flat",
+   "name": "Rudranju Pratisthan"
+  },
+  "a1299367960": {
+   "levels": 3,
+   "roof": "flat"
+  },
+  "a1385130228": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Department of Management"
+  },
+  "a1385130230": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a1908433032": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "National Innovation Centre, Tribhuwan University"
+  },
+  "a1908433034": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Department of Population"
+  },
+  "a1908611326": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Central Department of Linguistics"
+  },
+  "a1908611328": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "TU International Students Hostel"
+  },
+  "a1908645398": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat",
+   "name": "Three Star Garage and Car Wash"
+  },
+  "a1908645400": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat",
+   "name": "Bageshwori Brick"
+  },
+  "a2112735822": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a2117713092": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a2117713096": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a2129608722": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a2129608724": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a2130068654": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a2739226858": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a2739262568": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a2739262576": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a2739764500": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a359182528": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Central Department of Botany"
+  },
+  "a359182566": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Central Department of Zoology"
+  },
+  "a391721346": {
+   "style": "rcc_plaster_white",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Dhakal Plastic Store"
+  },
+  "a400264260": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a400264262": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a400264264": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Free student union Building"
+  },
+  "a400264266": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Curriculum Resource Center"
+  },
+  "a400264268": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Departmernt of Special Studies"
+  },
+  "a400264272": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "M.Phil Central Department of Economics"
+  },
+  "a400264274": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a400264278": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a400264280": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a400264284": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Tribhuvan university service commission"
+  },
+  "a400264286": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a400264296": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Central Department of Economics"
+  },
+  "a400264298": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a400264300": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Admisnistrative Block"
+  },
+  "a400264306": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "TU Tennis Hall"
+  },
+  "a420359920": {
+   "style": "institutional",
+   "levels": 1,
+   "roof": "flat",
+   "name": "Central Department of Physics"
+  },
+  "a420360214": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "M. Phil department"
+  },
+  "a420360218": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a420360220": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Center of Nepal And Asian Studies"
+  },
+  "a420360224": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a420360836": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Center for Nepal and Asian Studies"
+  },
+  "a420360840": {
+   "remove": true
+  },
+  "a420365564": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Center for Nepal and Asian Studies (CNAS)"
+  },
+  "a420365566": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "RECAST"
+  },
+  "a445177642": {
+   "style": "temple_brick",
+   "levels": 1,
+   "roof": "pitched",
+   "name": "Kuseshwor Mahadev Temple"
+  },
+  "a445177644": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "School of management"
+  },
+  "a445716338": {
+   "style": "institutional",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a445716340": {
+   "style": "institutional",
+   "levels": 5,
+   "roof": "flat"
+  },
+  "a458525752": {
+   "style": "institutional",
+   "levels": 3,
+   "roof": "flat"
+  },
+  "a458525754": {
+   "style": "institutional",
+   "levels": 3,
+   "roof": "flat"
+  },
+  "a458525756": {
+   "style": "institutional",
+   "levels": 3,
+   "roof": "flat"
+  },
+  "a458525758": {
+   "style": "institutional",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a458525760": {
+   "style": "institutional",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a458525762": {
+   "style": "institutional",
+   "levels": 1,
+   "roof": "flat"
+  },
+  "a4796885": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "Central Department of Computer Science and Information Technology"
+  },
+  "a488737570": {
+   "levels": 2,
+   "roof": "flat"
+  },
+  "a5636509": {
+   "style": "institutional",
+   "levels": 2,
+   "roof": "flat",
+   "name": "TU Central Library"
+  },
+  "a657546648": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat",
+   "name": "Emergency Warehouse"
+  },
+  "a687048320": {
+   "style": "tin_shed",
+   "levels": 1,
+   "roof": "flat",
+   "name": "Tyangla Bike Serving Center"
+  }
+ },
+ "roads": {},
+ "notes": "Tribhuvan University campus and Maitri Nagar housing; campus blocks institutional, yards and sheds one storey."
+}

@@ -1,0 +1,27 @@
+/*
+ * The mode bar (Walk, Drive, Sail, Fly): part of the interface at the first frame (ui/ModeBar.ts), so these rules are in the core
+ * stylesheet; the pickers and the rest of the Drive interface are in ui/driveUi.css, with the vehicles' chunk.
+ * Interface motion (docs/paper-spec.md): the only transitions are the tooltip's, transform and opacity, ease-out.
+ */
+
+/* ---- mode bar (left, under the place tag) ---- */
+#modebar { position: fixed; left: 18px; top: 92px; z-index: 4; display: flex; gap: 4px; padding: 5px; pointer-events: auto; transform: rotate(-.3deg); }
+.mode-btn { flex-direction: column; justify-content: center; gap: 2px; min-width: 70px; padding: 7px 10px 6px; letter-spacing: .1em; }
+.mode-en { font: 700 12px/1 var(--serif); text-transform: uppercase; }
+.mode-ne { font: 600 11px/1.1 var(--deva); letter-spacing: 0; text-transform: none; opacity: .75; }
+.mode-btn[data-selected='true'] { background: var(--paper), var(--marigold); box-shadow: var(--cutline), 1px 1px 1px rgb(var(--shadow) / .5); }
+.mode-btn[data-selected='true'] .mode-ne { opacity: 1; }
+.mode-btn[data-disabled='true'] { opacity: .5; cursor: not-allowed; }
+.mode-btn[data-disabled='true']:active { transform: none; }
+.mode-tip {
+  position: absolute; top: calc(100% + 10px); transform: translateX(-50%) scale(.97); transform-origin: 50% 0; padding: 6px 10px; white-space: nowrap;
+  font: 600 11px/1 var(--serif); letter-spacing: .06em; background: var(--paper), var(--face); border-radius: 3px 4px 3px 5px; box-shadow: var(--lift-small);
+  opacity: 0; pointer-events: none; transition: opacity calc(160ms * var(--slow)) var(--ease-out), transform calc(160ms * var(--slow)) var(--ease-out);
+}
+.mode-tip[data-open='true'] { opacity: 1; transform: translateX(-50%); }
+.mode-tip[data-instant='true'] { transition-duration: 0s; }
+
+/* reduced motion: the tooltip only fades */
+@media (prefers-reduced-motion: reduce) {
+  .mode-tip { transform: translateX(-50%); }
+}

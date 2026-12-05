@@ -1,0 +1,22 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a447000884": { "style": "institutional", "levels": 1, "roof": "flat" },
+    "a447000898": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a447000890": { "style": "institutional", "levels": 4, "roof": "flat" },
+    "a447000888": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a2747340184": { "style": "rcc_plaster_white", "levels": 2, "roof": "flat" },
+    "a2088253710": { "style": "rcc_plaster_white", "levels": 2, "roof": "flat" },
+    "a2088253722": { "style": "rcc_plaster_white", "levels": 2, "roof": "flat" },
+    "a1043542856": { "style": "commercial_glass", "levels": 3, "roof": "flat" },
+    "a689454886": { "remove": true },
+    "a686497452": { "style": "rcc_unfinished", "levels": 2, "roof": "flat" },
+    "a2823685086": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+    "a2823685088": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+    "a2823685090": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+    "a2823685092": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+    "a2823685094": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+    "a2823685096": { "style": "tin_shed", "levels": 1, "roof": "flat" }
+  },
+  "notes": "Jorpati hillside suburb: school block in the west styled institutional, greenhouses in the south as tin sheds, the three largest footprints without a mapped height capped at two storeys, one footprint drawn across a service lane removed."
+}

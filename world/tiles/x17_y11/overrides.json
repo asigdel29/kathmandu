@@ -1,0 +1,153 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a445744174": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a445746618": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a445746620": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a445756494": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a448384760": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a448384766": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a448384770": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a448628344": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a448628348": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a448628352": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a449768276": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a449768278": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a449768280": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a449768282": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a449769886": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "Marybert School"
+    },
+    "a455787640": {
+      "style": "institutional"
+    },
+    "a455787642": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a455787644": {
+      "style": "institutional"
+    },
+    "a455787646": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a455787648": {
+      "style": "institutional"
+    },
+    "a455787654": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a455787656": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a605392306": {
+      "style": "institutional",
+      "roof": "flat",
+      "name": "KIST hospital"
+    },
+    "a686446568": {
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a689461952": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 4,
+      "name": "BNB Nursing College"
+    },
+    "a659524244": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 5,
+      "name": "KIST Medical College"
+    },
+    "a490025004": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Nepal Olympic Committee"
+    },
+    "a449769888": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Nepal Manmin Church"
+    },
+    "a689462022": {
+      "style": "commercial_glass",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Tamrag GreenSolutions"
+    },
+    "a368793358": {
+      "style": "temple_brick",
+      "roof": "flat",
+      "levels": 1,
+      "name": "Ashok Stupa"
+    },
+    "a477658164": {
+      "style": "temple_brick",
+      "roof": "pitched",
+      "levels": 1,
+      "name": "Ganesh"
+    },
+    "a737530142": {
+      "style": "temple_brick",
+      "roof": "pitched",
+      "levels": 1
+    },
+    "a1034508992": {
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "levels": 3
+    }
+  }
+}
