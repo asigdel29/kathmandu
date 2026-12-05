@@ -4,7 +4,7 @@
  * height, the building's base, the way it faces XXa seed, and its rise and fold start times.
  */
 import * as THREE from 'three';
-import { groupBuildings, type BuildingGroup, type Grouping } from './groups.ts';
+import { groupBuildings, type BuildingGroup, type Grouping, type Part } from './groups.ts';
 import { CURVE_END_S, foldDelays, maxOf, riseDelays, RISE_TAIL_S } from './rise.ts';
 import { VARIANTS } from './prints.ts';
 
@@ -69,45 +69,64 @@ function classify(meshes: THREE.Mesh[]): { walls?: THREE.Mesh; roofs?: THREE.Mes
   return { walls, roofs };
 }
 
-/** Group the buildings of a loaded `buildings.glb` (already updateMatrixWorld'ed relative to `root`). */
-export function bakeTile(meshes: THREE.Mesh[], originX: number, originZ: number): BuiltTile | undefined {
-  const { walls, roofs } = classify(meshes);
-  if (!walls && !roofs) return undefined;
-  const grouping = groupBuildings(walls && { geometry: walls.geometry, matrix: walls.matrixWorld }, roofs && { geometry: roofs.geometry, matrix: roofs.matrixWorld });
+/** What the dressing of a tile's buildings works out from their geometry alone: the buildings, a print variant for each, and the static vertex attributes. */
+export interface StaticBake {
+  grouping: Grouping; variants: Uint8Array; seeds: Float32Array;
+  /** `_bld` and `_bhg` of each mesh, four floats a vertex. */
+  walls?: StaticAttrs; roofs?: StaticAttrs;
+}
+export interface StaticAttrs { bld: Float32Array; bhg: Float32Array }
+
+/** The pure part of `bakeTile`: no mesh is touched, so it can run in a worker (dressJob.ts) or here with the same answer. */
+export function bakeStatic(walls: Part | undefined, roofs: Part | undefined): StaticBake {
+  const grouping = groupBuildings(walls, roofs);
   const { variants, seeds } = chooseVariants(grouping.groups);
-  const n = grouping.groups.length;
+  const out: StaticBake = { grouping, variants, seeds };
+  const { groups, wallIds, roofIds } = grouping;
+  for (const [key, part, ids] of [['walls', walls, wallIds], ['roofs', roofs, roofIds]] as const) {
+    if (!part) continue;
+    const count = part.geometry.getAttribute('position').count;
+    const bld = new Float32Array(count * 4), bhg = new Float32Array(count * 4);
+    // variant, eave height and the two start times (never), then base and seed: the print and the hinge geometry do not change with the focus or the time
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i]!, g = groups[id]!;
+      bld[i * 4] = variants[id]!; bld[i * 4 + 1] = g.height; bld[i * 4 + 2] = NEVER; bld[i * 4 + 3] = NEVER;
+      bhg[i * 4] = g.baseY; bhg[i * 4 + 3] = seeds[id]!;
+    }
+    out[key] = { bld, bhg };
+  }
+  return out;
+}
+
+/** The two meshes of a tile's buildings, walls and roofs (roof triangles face up). */
+export function classifyBuildings(meshes: THREE.Mesh[]): { walls?: THREE.Mesh; roofs?: THREE.Mesh } { return classify(meshes); }
+
+/** Put a tile's meshes in the state `bakeStatic` found for them: the attributes in, the bounds padded, the tile described. */
+export function installStatic(walls: THREE.Mesh | undefined, roofs: THREE.Mesh | undefined, originX: number, originZ: number, bake: StaticBake): BuiltTile {
+  const n = bake.grouping.groups.length;
   const built: BuiltTile = {
-    walls, roofs, grouping, originX, originZ, variants, seeds,
+    walls, roofs, grouping: bake.grouping, originX, originZ, variants: bake.variants, seeds: bake.seeds,
     riseDelay: new Float32Array(n), foldDelay: new Float32Array(n), endsAt: 0, folding: false,
   };
-  for (const m of [walls, roofs]) {
-    if (!m) continue;
-    const count = m.geometry.getAttribute('position').count;
-    m.geometry.setAttribute('_bld', new THREE.BufferAttribute(new Float32Array(count * 4), 4));
-    m.geometry.setAttribute('_bhg', new THREE.BufferAttribute(new Float32Array(count * 4), 4));
-    // folded buildings lie outside the flat bounding sphere: pad it so a lying wall is never culled
-    m.geometry.computeBoundingSphere();
+  for (const [m, attrs] of [[walls, bake.walls], [roofs, bake.roofs]] as const) {
+    if (!m || !attrs) continue;
+    m.geometry.setAttribute('_bld', new THREE.BufferAttribute(attrs.bld, 4));
+    m.geometry.setAttribute('_bhg', new THREE.BufferAttribute(attrs.bhg, 4));
+    // folded buildings lie outside the flat bounding sphere: pad it so a lying wall is never culled (the tile's own sphere is set by the loader; one that is not is measured)
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
     const s = m.matrixWorld.getMaxScaleOnAxis() || 1;
     if (m.geometry.boundingSphere) m.geometry.boundingSphere.radius += 60 / s;
     m.userData.paperBuildings = true;
   }
-  writeStatic(built);
   return built;
 }
 
-/** Variant, eave height, base and seed: the print and the hinge geometry do not change with the focus or the time. */
-function writeStatic(b: BuiltTile): void {
-  const { groups, wallIds, roofIds } = b.grouping;
-  for (const [m, ids] of [[b.walls, wallIds], [b.roofs, roofIds]] as const) {
-    if (!m) continue;
-    const bld = m.geometry.getAttribute('_bld') as THREE.BufferAttribute, bhg = m.geometry.getAttribute('_bhg') as THREE.BufferAttribute;
-    for (let i = 0; i < ids.length; i++) {
-      const id = ids[i]!, g = groups[id]!;
-      bld.array[i * 4] = b.variants[id]!; bld.array[i * 4 + 1] = g.height; bld.array[i * 4 + 2] = NEVER; bld.array[i * 4 + 3] = NEVER;
-      bhg.array[i * 4] = g.baseY; bhg.array[i * 4 + 3] = b.seeds[id]!;
-    }
-    bld.needsUpdate = true; bhg.needsUpdate = true;
-  }
+/** Group the buildings of a loaded `buildings.glb` (already updateMatrixWorld'ed relative to `root`). */
+export function bakeTile(meshes: THREE.Mesh[], originX: number, originZ: number): BuiltTile | undefined {
+  const { walls, roofs } = classify(meshes);
+  if (!walls && !roofs) return undefined;
+  const bake = bakeStatic(walls && { geometry: walls.geometry, matrix: walls.matrixWorld }, roofs && { geometry: roofs.geometry, matrix: roofs.matrixWorld });
+  return installStatic(walls, roofs, originX, originZ, bake);
 }
 
 function writeTimes(b: BuiltTile, riseStart: Float32Array | number[], foldStart: Float32Array | number[]): void {

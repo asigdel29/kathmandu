@@ -11,7 +11,7 @@
  * Entries that fail to parse, carry another version or hold malformed fields are ignored and cleared.
  * `controlsSeen` (optional) records that the first-load controls card was dismissed; a value that is not `true` counts as unseen.
  */
-import { VehicleType } from '@ktm/schema';
+import { isVehicleType, type VehicleKind as VehicleType } from '@ktm/schema/vehicle-types';
 
 export const SAVE_KEY = 'ktm.save.v1';
 export const SAVE_INTERVAL_MS = 5000;
@@ -48,9 +48,8 @@ export function parseSave(raw: string | null): SaveData | null {
   for (const k of NUMBER_FIELDS) if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) return null;
   let vehicle: VehicleType | null = null;
   if (o.vehicle !== null) {
-    const parsed = VehicleType.safeParse(o.vehicle);
-    if (!parsed.success) return null;
-    vehicle = parsed.data;
+    if (!isVehicleType(o.vehicle)) return null;
+    vehicle = o.vehicle;
   }
   const n = o as Record<(typeof NUMBER_FIELDS)[number], number>;
   const visited = Array.isArray(o.visited) && o.visited.every((s) => typeof s === 'string') ? (o.visited as string[]) : undefined;
