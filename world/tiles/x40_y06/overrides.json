@@ -1,0 +1,16 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a422217348": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Gyan Jyoti English Secondary School"},
+    "a541084470": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Ram Bhakta Memorial School"},
+    "a619887754": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Bal Niketan Higher Secondary School"},
+    "a541081456": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Office Municipality Banepa"},
+    "a684432732": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Banepa Municipality Office"},
+    "a541081460": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "banepa community police building"},
+    "a2195951702": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a684326752": {"style": "temple_brick", "levels": 2, "roof": "pitched", "name": "गणेश मन्दिर"},
+    "a2193991256": {"style": "temple_brick", "levels": 1},
+    "a684326446": {"style": "tin_shed", "levels": 1, "roof": "flat", "name": "Ananda Nirman Godown"}
+  }
+}
