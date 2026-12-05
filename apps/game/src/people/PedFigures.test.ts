@@ -142,7 +142,7 @@ describe('FigurePool', () => {
     const person = (id: number, x: number) => ({ id, ...moving, x, z: 0 });
     pool.update(1 / 30, [person(1, 1), person(2, 2), person(3, 30)], { x: 0, z: 0 });
     expect([pool.has(1), pool.has(2), pool.has(3)]).toEqual([true, true, false]);
-    pool.update(1 / 30, [person(1, 90), person(2, 2), person(3, 3)], { x: 0, z: 0 });
+    pool.update(0.25, [person(1, 90), person(2, 2), person(3, 3)], { x: 0, z: 0 }); // figures are handed on a few times a second
     expect([pool.has(1), pool.has(2), pool.has(3)]).toEqual([false, true, true]);
     expect(scene.children.filter((c) => c.visible).length).toBe(2);
     pool.dispose();

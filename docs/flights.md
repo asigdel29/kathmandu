@@ -45,5 +45,5 @@ with `L` or the Layers tag.
 
 ## Data
 
-`tools/tia/extract.ts` rebuilds `src/air/tia.json` from `data/raw/valley.geojsonl`
+`tools/tia/extract.ts` rebuilds `src/air/tia.json` and the fence, `src/air/aerodrome.json`, from `data/raw/valley.geojsonl`
 (`bun tools/tia/extract.ts`). `tools/tia/make-fixture.ts` writes the capture fixture.

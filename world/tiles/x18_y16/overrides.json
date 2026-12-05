@@ -1,0 +1,18 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a1828253676": { "remove": true },
+    "a453948870": { "levels": 7, "roof": "flat", "style": "institutional", "name": "Venus International Hospital" },
+    "a448176562": { "levels": 1, "roof": "flat", "style": "institutional", "name": "Frontline Hospital" },
+    "a384963352": { "levels": 2, "roof": "flat", "style": "institutional", "name": "Blooming Bud Higher Secondary School" },
+    "a411234748": { "levels": 4, "roof": "flat", "style": "institutional", "name": "Apex College" },
+    "a422817026": { "levels": 4, "roof": "pitched", "style": "institutional", "name": "Apex College" },
+    "a881760188": { "levels": 2, "roof": "flat", "style": "institutional", "name": "Apex College" },
+    "a423806776": { "levels": 7, "roof": "flat", "style": "commercial_glass", "name": "Sindu Dental clinic" },
+    "a423702594": { "levels": 4, "roof": "flat", "style": "commercial_glass", "name": "Elite Pathology Clinic & dental House" },
+    "a423798074": { "style": "commercial_glass", "name": "SBI bank" }
+  },
+  "roads": {},
+  "notes": "Dense RCC housing, hostels and colleges between Baneshwor and Sinamangal. The default storey count is raised to four. One 25 m2 footprint whose centre lies on a road centreline is removed. Hospitals, colleges and clinics are styled from their mapped levels."
+}
