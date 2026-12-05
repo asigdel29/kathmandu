@@ -3,6 +3,9 @@
  * game's local metres, and the helpers the airfield and the taxiing aircraft share.
  */
 import raw from './tia.json';
+import { AERODROME, inAerodrome, pointInRing } from './aerodrome.ts';
+
+export { inAerodrome, pointInRing };
 
 type Pt = [number, number];
 export interface TiaData {
@@ -19,7 +22,8 @@ export interface TiaData {
   towers: Pt[][];
   helipads: Pt[][];
 }
-export const TIA = raw as unknown as TiaData;
+/** The airport as data: the fence (`aerodrome.json`) and everything else (`tia.json`, which tools/tia/extract.ts writes). */
+export const TIA = { ...raw, aerodrome: AERODROME } as unknown as TiaData;
 
 /** The runway's two ends (the first and last points of its centre line). */
 export function runwayEnds(d: TiaData = TIA): { a: Pt; b: Pt; headingDeg: number; length: number } {
@@ -88,15 +92,6 @@ function segClosest(p: Pt, a: Pt, b: Pt): { d: number; t: number; q: Pt } {
   return { d: Math.hypot(p[0] - q[0], p[1] - q[1]), t, q };
 }
 
-export function pointInRing(p: Pt, ring: Pt[]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i]!, b = ring[j]!;
-    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
-  }
-  return inside;
-}
-
 /** Within this distance of a taxiway or runway centre line an aircraft on the ground is pulled onto it (metres). */
 export const SNAP_RANGE_M = 30;
 
@@ -125,16 +120,4 @@ export function snapToAirfield(x: number, z: number, headingDeg: number, d: TiaD
   let hd = best.dir;
   if (diff(hd, headingDeg) > 90) hd = (hd + 180) % 360;
   return { x: best.q[0], z: best.q[1], headingDeg: diff(hd, headingDeg) <= 60 ? hd : headingDeg };
-}
-
-const FENCE_BOX = (() => {
-  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  for (const p of TIA.aerodrome) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-  return { x0, z0, x1, z1 };
-})();
-
-/** Inside the aerodrome fence (world metres). The valley page prints no contour hills there: an airfield is flat ground. */
-export function inAerodrome(x: number, z: number): boolean {
-  if (x < FENCE_BOX.x0 || x > FENCE_BOX.x1 || z < FENCE_BOX.z0 || z > FENCE_BOX.z1) return false;
-  return pointInRing([x, z], TIA.aerodrome);
 }

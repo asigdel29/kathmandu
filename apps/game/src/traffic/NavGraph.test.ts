@@ -107,4 +107,27 @@ describe('NavGraph', () => {
     expect(g.edgeCount).toBe(2);
     expect(g.version).toBeGreaterThan(v1);
   });
+
+  it('edgesNear passes over the tiles that are out of reach and keeps the order of edges()', () => {
+    const g = new NavGraph();
+    g.addTile(A, navA()); g.addTile(B, navB());
+    const oa = tileOrigin(A);
+    const at = { x: oa.x + 650, z: oa.z + 400 };
+    // 100 m round a point in A: only A's edges are looked at (B's nearest end, at 800, is 150 m off)
+    expect([...g.edgesNear(at, 100)].map((e) => e.tile)).toEqual([A, A]);
+    // wide enough to reach B: every edge, in the same order as edges()
+    expect([...g.edgesNear(at, 400)]).toEqual([...g.edges()]);
+    // nothing within reach of a far point
+    expect([...g.edgesNear({ x: oa.x - 5000, z: oa.z }, 100)]).toEqual([]);
+    // every edge with a part within r is among the ones it gives
+    const r = 120;
+    const within = (e: { from: string; to: string }) => {
+      const a = g.node(e.from)!, b = g.node(e.to)!;
+      const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz;
+      const t = l2 ? Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.z - a.z) * dz) / l2)) : 0;
+      return Math.hypot(a.x + dx * t - at.x, a.z + dz * t - at.z) <= r;
+    };
+    const near = new Set(g.edgesNear(at, r));
+    for (const e of g.edges()) if (within(e)) expect(near.has(e)).toBe(true);
+  });
 });
