@@ -1,0 +1,27 @@
+{
+  "slug": "kasthamandap",
+  "name": "Kasthamandap",
+  "nameNe": "कास्थमण्डप",
+  "tier": "A",
+  "lat": 27.7039338,
+  "lon": 85.3057787,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x14_y17",
+  "footprint": [
+    [85.3057046, 27.7040335],
+    [85.3058907, 27.7039998],
+    [85.3058528, 27.7038341],
+    [85.3056667, 27.7038678],
+    [85.3057046, 27.7040335]
+  ],
+  "references": [
+    "https://commons.wikimedia.org/wiki/File:Kasthamandap_Kathmandu_Durbar_Square_-_IMG_9364.jpg",
+    "https://commons.wikimedia.org/wiki/File:Kasthamandap_01.jpg",
+    "https://commons.wikimedia.org/wiki/File:Kasthamandap_temple,_Kathmandu,_Nepal_(23824740594).jpg",
+    "https://commons.wikimedia.org/wiki/File:Kasthamandap_Kathmandu_(2023).jpg",
+    "https://en.wikipedia.org/wiki/Kasthamandap",
+    "https://docslib.org/doc/8196098/structural-features-of-the-kasthamandap-and-its-post-earthquake-reconstruction",
+    "https://asianart.com/articles/kasthamandap/index.html"
+  ]
+}
