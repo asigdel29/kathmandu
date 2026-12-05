@@ -1,0 +1,26 @@
+{
+ "zone": "suburb",
+ "defaultLevels": 2,
+ "buildings": {
+  "a430237310": { "style": "institutional", "levels": 1, "roof": "flat" },
+  "a430237372": { "style": "institutional", "levels": 1, "roof": "pitched" },
+  "a430237538": { "style": "institutional", "levels": 2, "roof": "flat" },
+  "a430237354": { "style": "institutional", "levels": 1, "roof": "pitched" },
+  "a416276860": { "style": "institutional", "levels": 1, "roof": "flat" },
+  "a416276878": { "style": "institutional", "levels": 3, "roof": "flat" },
+  "a2822879056": { "style": "institutional", "levels": 3, "roof": "flat" },
+  "a2822879058": { "style": "institutional", "levels": 3, "roof": "flat" },
+  "a2822879060": { "style": "institutional", "levels": 3, "roof": "flat" },
+  "a2822879062": { "style": "institutional", "levels": 3, "roof": "flat" },
+  "a2822879064": { "style": "institutional", "levels": 3, "roof": "flat" },
+  "a2822879066": { "style": "institutional", "levels": 3, "roof": "flat" },
+  "a2822879040": { "style": "institutional", "levels": 2, "roof": "flat" },
+  "a2822879042": { "style": "institutional", "levels": 2, "roof": "flat" },
+  "a2822879044": { "style": "institutional", "levels": 3, "roof": "flat" },
+  "a430237480": { "remove": true },
+  "a1295340888": { "remove": true },
+  "a430626268": { "remove": true },
+  "a1295917412": { "remove": true }
+ },
+ "roads": {}
+}
