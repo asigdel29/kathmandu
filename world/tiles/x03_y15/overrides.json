@@ -1,0 +1,13 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a1035743308": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+    "a1035743310": { "style": "tin_shed", "levels": 1, "roof": "flat" },
+    "a2173521598": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a2377738932": { "remove": true },
+    "a2684099890": { "style": "temple_brick", "levels": 1, "roof": "pitched" },
+    "a453015586": { "style": "institutional", "levels": 2, "roof": "flat" }
+  },
+  "notes": "Thankot. Footprint a2377738932 sits across a residential lane and is removed. Two 10 m2 footprints beside the Rajpath are kiosks (one-storey sheds). The campus and the health post are styled institutional; the 9.7 m2 Ganesh Temple gets a pitched tile roof."
+}

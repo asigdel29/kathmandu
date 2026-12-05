@@ -1117,6 +1117,15 @@ void main() {
 
 const GRADE_FRAG = COMMON + /* glsl */`
 uniform sampler2D tSharp;
+// Game addition: with DOF_HALF the blur pass was drawn at half the frame's size. Where the pixel is in focus the blur pass
+// would only have copied the scene, so the full-size scene stands in for it there and edges stay as sharp as before.
+#ifdef DOF_HALF
+float dofShare( float c ) { return smoothstep( 0.5, 1.2, c ); }
+vec3 dofAt( vec2 uv, float t ) { return t >= 1.0 ? texture2D( tColor, uv ).rgb : mix( texture2D( tSharp, uv ).rgb, texture2D( tColor, uv ).rgb, t ); }
+#else
+float dofShare( float c ) { return 1.0; }
+vec3 dofAt( vec2 uv, float t ) { return texture2D( tColor, uv ).rgb; }
+#endif
 uniform mat4 uInvProj; uniform mat4 uCamWorld; uniform vec3 uFocusW; uniform vec3 uRight; uniform float uFallR;
 uniform vec4 uGrade;   // exposure, contrast, saturation, shadow lift
 uniform vec3 uTint; uniform vec3 uShadowTint; uniform float uGreen;
@@ -1161,11 +1170,12 @@ void main() {
   float c = coc( vUv );
   // the DOF pass output, with a tiny lateral chromatic aberration toward the frame edges
   vec2 ca = d * dot( d, d ) * 4.0 * uLens.w * texel;
-  vec3 col = vec3( texture2D( tColor, vUv + ca ).r, texture2D( tColor, vUv ).g, texture2D( tColor, vUv - ca ).b );
+  float dofT = dofShare( c );
+  vec3 col = vec3( dofAt( vUv + ca, dofT ).r, dofAt( vUv, dofT ).g, dofAt( vUv - ca, dofT ).b );
   // inside the blur: average away the gather's residual sampling noise (the references' blur is creamy)
   if ( c > 2.0 ) {
     float rr = min( c * 0.18, 3.0 ); vec3 sm = col;
-    for ( int k = 0; k < 6; k ++ ) { float a = float( k ) * 1.0471976 + 0.5; sm += texture2D( tColor, vUv + vec2( cos( a ), sin( a ) ) * rr * texel ).rgb; }
+    for ( int k = 0; k < 6; k ++ ) { float a = float( k ) * 1.0471976 + 0.5; sm += dofAt( vUv + vec2( cos( a ), sin( a ) ) * rr * texel, dofT ); }
     col = mix( col, sm / 7.0, smoothstep( 2.0, 5.0, c ) );
   }
   // in focus: a light unsharp mask (the bite of a macro lens)
@@ -1253,7 +1263,9 @@ export class PaperPost {
       defines: { TAPS: this.o.taps }, vertexShader: VERT, fragmentShader: DOF_FRAG, depthTest: false, depthWrite: false,
       uniforms: { ...shared, tColor: { value: this.rtScene.texture }, uBoost: { value: this.o.highlightBoost } },
     });
+    this.dofScale = this.o.dofScale ?? 1; // game addition: the blur pass is drawn at this share of the frame's size (see GRADE_FRAG)
     this.grade = new THREE.ShaderMaterial({
+      defines: this.dofScale < 1 ? { DOF_HALF: 1 } : {},
       vertexShader: VERT, fragmentShader: GRADE_FRAG, depthTest: false, depthWrite: false,
       uniforms: {
         ...shared, tColor: { value: this.rtDof.texture }, tSharp: { value: this.rtScene.texture },
@@ -1305,7 +1317,7 @@ export class PaperPost {
   }
   setSize(w, h) {
     const pr = this.renderer.getPixelRatio(), W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr));
-    this.rtScene.setSize(W, H); this.rtDof.setSize(W, H);
+    this.rtScene.setSize(W, H); this.rtDof.setSize(Math.max(2, Math.round(W * this.dofScale)), Math.max(2, Math.round(H * this.dofScale)));
     this.dof.uniforms.uRes.value.set(W, H);
     this.H = H; this.S = Math.min(W, H);   // the short side: a 9:16 frame blurs like a 16:9 one of the same width
     // a big frame blurs over more pixels: more taps keep the blur smooth (recompiles once per size class)

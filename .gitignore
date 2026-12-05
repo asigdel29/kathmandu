@@ -11,3 +11,4 @@ __pycache__/
 apps/game/frames/
 apps/game/.wrangler/
 /frames/
+test-results/

@@ -112,6 +112,52 @@ export interface Relief {
 
 const cmpKey = (a: Vert, b: Vert) => (a.x !== b.x ? a.x - b.x : a.z - b.z);
 
+/** The visual height lookup of a relief (see `Relief.visualY`); closes over the fields only, never the build arrays. */
+function makeVisualY(h: Float32Array, n: number, psi: Float32Array, kLo: number, kHi: number, step: number, cellM: number): (x: number, z: number) => number | undefined {
+  const M = n - 1;
+  return (x, z) => {
+    const fx = Math.min(Math.max(x / cellM, 0), M), fz = Math.min(Math.max(z / cellM, 0), M);
+    const c = Math.min(Math.floor(fx), M - 1), r = Math.min(Math.floor(fz), M - 1), tx = fx - c, tz = fz - r;
+    const A = r * n + c, B = A + 1, D = A + n, E = D + 1;
+    const lerp3 = (f: ArrayLike<number>) => (tx + tz <= 1 ? f[A]! + (f[B]! - f[A]!) * tx + (f[D]! - f[A]!) * tz : f[E]! + (f[D]! - f[E]!) * (1 - tx) + (f[B]! - f[E]!) * (1 - tz));
+    if (lerp3(psi) < 0) return undefined;
+    const hh = lerp3(h);
+    const k = Math.min(kHi, Math.max(kLo, Math.round(hh / step)));
+    return step * k;
+  };
+}
+
+/** A relief without its lookup function: plain typed arrays and numbers, so it can cross from a worker. */
+export type ReliefData = Omit<Relief, 'visualY'>;
+
+/** Give a relief built elsewhere (a worker) its lookup, on the tile's own heights `h`. */
+export function reliefFromData(h: Float32Array, n: number, cellM: number, d: ReliefData): Relief {
+  return { ...d, visualY: d.hasHill ? makeVisualY(h, n, d.psi, d.kLo, d.kHi, d.step, cellM) : () => undefined };
+}
+
+/** Everything the page's relief needs from a tile, as arrays: the work of `reliefOf`. */
+export interface ReliefJob {
+  /** The tile's heights, m above the page's base, n x n. */
+  h: Float32Array;
+  /** The tile's heights as the pipeline has them, and the 8 neighbours' (index (dr + 1) * 3 + (dc + 1)), or undefined where unknown. */
+  height: Float32Array;
+  neighbours: (Float32Array | undefined)[];
+  /** 1 where the ground is flat by decree (no hill is printed), n x n; absent when nowhere. */
+  flat?: Uint8Array;
+  n: number;
+  cellM: number;
+}
+
+/** The relief of a tile: prominence of the padded heights, the flat decree, then the cut card layers. Pure; runs in a worker. */
+export function reliefOf(job: ReliefJob): ReliefData {
+  const { n } = job;
+  const psi = prominence(padHeights(job.height, n, (dc, dr) => job.neighbours[(dr + 1) * 3 + (dc + 1)]), n);
+  if (job.flat) for (let i = 0; i < n * n; i++) if (job.flat[i]) psi[i] = 0;
+  const { visualY: _unused, ...data } = buildRelief(job.h, n, psi, job.cellM);
+  void _unused;
+  return data;
+}
+
 /** Keep the part of a convex polygon where f(v) >= 0; new vertices are interpolated from a canonical end so adjacent triangles agree bit for bit. */
 function clip(poly: Vert[], f: (v: Vert) => number): Vert[] {
   const out: Vert[] = [];
@@ -216,18 +262,7 @@ export function buildRelief(h: Float32Array, n: number, psiField: Float32Array, 
     tri(a, b, d); tri(b, e, d);
   }
 
-  const M = n - 1;
-  const visualY = (x: number, z: number): number | undefined => {
-    const fx = Math.min(Math.max(x / cellM, 0), M), fz = Math.min(Math.max(z / cellM, 0), M);
-    const c = Math.min(Math.floor(fx), M - 1), r = Math.min(Math.floor(fz), M - 1), tx = fx - c, tz = fz - r;
-    const A = r * n + c, B = A + 1, D = A + n, E = D + 1;
-    const lerp3 = (f: ArrayLike<number>) => (tx + tz <= 1 ? f[A]! + (f[B]! - f[A]!) * tx + (f[D]! - f[A]!) * tz : f[E]! + (f[D]! - f[E]!) * (1 - tx) + (f[B]! - f[E]!) * (1 - tz));
-    if (lerp3(psi) < 0) return undefined;
-    const hh = lerp3(h);
-    const k = Math.min(kHi, Math.max(kLo, Math.round(hh / step)));
-    return step * k;
-  };
-
+  const visualY = makeVisualY(h, n, psi, kLo, kHi, step, cellM);
   const mesh: ReliefMesh = { positions: Float32Array.from(pos), normals: Float32Array.from(nor), level: Float32Array.from(lev), kind: Float32Array.from(kind), wallV: Float32Array.from(wv), indices: Uint32Array.from(idx) };
   // `visualY` (above) is kept by the caller and shares this function's closure context with `top` and `wall`, so the
   // build arrays (millions of boxed numbers on a hill tile) would stay reachable for the life of the tile. Empty them.

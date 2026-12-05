@@ -15,9 +15,10 @@ import * as latlon from './commands/latlon.ts';
 import * as signage from './commands/signage.ts';
 import * as transit from './commands/transit.ts';
 import * as places from './commands/places.ts';
+import * as lod1 from './commands/lod1.ts';
 
 const commands: Record<string, { run(args: string[]): Promise<void> }> = {
-  ingest, partition, terrain, range, build, validate, shot, manifest, upload, 'fetch-inputs': fetchInputs,
+  ingest, partition, terrain, range, build, lod1, validate, shot, manifest, upload, 'fetch-inputs': fetchInputs,
   'scope-check': scopeCheck, 'pr-comment': prComment, 'hero-tile': heroTile, latlon, signage, transit, places,
 };
 
