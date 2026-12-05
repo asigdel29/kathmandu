@@ -1,0 +1,16 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a448384754": { "levels": 1, "roof": "flat", "style": "institutional" },
+    "a448384764": { "levels": 1, "roof": "flat", "style": "institutional" },
+    "a450832950": { "levels": 1, "roof": "pitched", "style": "institutional" },
+    "a450832952": { "levels": 3, "roof": "flat", "style": "institutional" },
+    "a450832954": { "levels": 3, "roof": "flat", "style": "institutional" },
+    "a687113820": { "levels": 4, "roof": "flat", "style": "commercial_glass" },
+    "a1819665790": { "levels": 1, "roof": "flat", "style": "tin_shed" },
+    "a1819665792": { "levels": 1, "roof": "flat", "style": "tin_shed" },
+    "a1819665828": { "levels": 1, "roof": "flat", "style": "tin_shed" },
+    "a2039820420": { "levels": 1, "roof": "flat", "style": "tin_shed" }
+  }
+}
