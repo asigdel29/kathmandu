@@ -1,0 +1,12 @@
+{
+ "zone": "suburb",
+ "buildings": {
+  "a790053796": { "style": "institutional", "levels": 4, "roof": "flat", "name": "Kapan Hospital" },
+  "a790053798": { "style": "institutional", "levels": 3, "roof": "flat" },
+  "a790473232": { "style": "commercial_glass", "levels": 3, "roof": "flat", "name": "Prabhu Bank Limited" },
+  "a809753444": { "style": "institutional", "levels": 3, "roof": "flat", "name": "Nepal Tele Communication" },
+  "a412171696": { "style": "institutional", "levels": 3, "roof": "flat", "name": "Happy Kids Montessori Home" },
+  "a1035653426": { "remove": true }
+ },
+ "notes": "Hillside suburb on the Kapan ridge: hospital, schools and bank styled; one 7 m2 sliver footprint removed."
+}
