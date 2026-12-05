@@ -1,0 +1,107 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a2467019962": {
+      "name": "Block J",
+      "levels": 17,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2467019964": {
+      "name": "Block I",
+      "levels": 17,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2467019966": {
+      "name": "Block H",
+      "levels": 17,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2749006594": {
+      "levels": 17,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a2749006596": {
+      "levels": 17,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a437294602": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a437294614": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a437305946": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a437478064": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439446666": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a442983504": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a445678854": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a455885798": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a437316222": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white",
+      "name": "Shrijanshil Polyclinic"
+    },
+    "a1587856672": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Ganesh Temple"
+    },
+    "a1587856674": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Ganesh"
+    },
+    "a2732401042": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "Aarabh Trade and Supplies Pvt. Ltd."
+    },
+    "a3124901180": {
+      "remove": true
+    },
+    "a413242054": {
+      "remove": true
+    },
+    "a413242070": {
+      "remove": true
+    }
+  }
+}
