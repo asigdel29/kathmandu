@@ -79,6 +79,11 @@ export class FollowCamera {
   private vel = new THREE.Vector3();
   private goal = new THREE.Vector3();
   private first = true;
+  /**
+   * How far the look-at point trails the followed point, in seconds: a visual softening of the follow, and the only smoothing in the
+   * camera. The player's own input (turn, tilt, zoom) is applied whole in the frame it arrives and is never delayed by it; 0 follows rigidly.
+   */
+  lagS = SPRING_LAG_S;
   /** Ground height (world Y) under a point, where known: the camera is held above it. */
   groundAt?: (x: number, z: number) => number | undefined;
 
@@ -126,7 +131,7 @@ export class FollowCamera {
     if (this.first || dt <= 0) {
       if (this.first) { this.look.copy(this.goal); this.vel.set(0, 0, 0); }
       this.first = false;
-    } else springStep(this.look, this.vel, this.goal, dt);
+    } else if (this.lagS <= 0) { this.look.copy(this.goal); this.vel.set(0, 0, 0); } else springStep(this.look, this.vel, this.goal, dt, this.lagS);
     dioramaPosition(this.look, this.yaw, this.pitch, this.dist, cam.position);
     const g = this.groundAt?.(cam.position.x, cam.position.z);
     if (g !== undefined && Number.isFinite(g) && cam.position.y < g + MIN_CAMERA_ABOVE_GROUND_M) cam.position.y = g + MIN_CAMERA_ABOVE_GROUND_M;

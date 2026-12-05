@@ -1,7 +1,7 @@
 /**
  * Builds a hero from its paper recipe (world/heroes/<slug>/paper.json): the kit, its parameters, the seed of its prints and its accents,
- * on the ground its footprint describes. Lengths in the recipe are surveyed metres; `scale` is the landmark's toy scale (the stupas are
- * built nearer and chunkier so their tops stay in the diorama frame); the site, the stair and the ensemble's placements stay surveyed.
+ * on the ground its footprint describes. Lengths in the recipe are surveyed metres; `scale` is a toy-scale factor (1 = true size; every hero ships at 1, so a stupa rises over the houses round it as the real one does; a smaller
+ * value shrinks the landmark and its ground about the anchor); the stair and the ensemble placements stay surveyed.
  */
 import * as THREE from 'three';
 import type { EnsemblePart, PaperRecipe } from '@ktm/schema';

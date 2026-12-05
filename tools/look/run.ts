@@ -80,7 +80,7 @@ for (const g of groupByPage(frames)) {
   const r = uv([PLAYWRIGHT, NUMPY, PILLOW], [
     'python', join(HERE, 'capture_wrap.py'), DIST, ...g.frames.map(shotArg),
     '--page', withQuery(g.page, brk ? BREAKS[brk]! : ''), '--size', SIZE, '--out', OUT,
-  ], { LOOK_CHROME_ARGS: chromeArgs });
+  ], { LOOK_CHROME_ARGS: chromeArgs, LOOK_SCREENSHOT_TIMEOUT_MS: chromeArgs ? '180000' : '' });
   if (r.status !== 0) for (const f of g.frames) captureFailed.set(f.name, `capture exited ${r.status}`);
 }
 

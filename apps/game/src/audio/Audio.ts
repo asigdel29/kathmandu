@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { TileMeta } from '@ktm/schema';
 import { FeltPianoPlayer, feltBuffer, scheduleFeltNote, scheduleWarmBell } from '../paper/lib/paper-music.js';
+import { prepareFelt } from './felt.ts';
 import { FLAP_PRESETS, hashSeed, PaperSound } from '../paper/lib/paper-sound.js';
 import { degreeToMidi, ScoreSequencer } from './bhupali.ts';
 import { Rumble, playWings } from './graphs.ts';
@@ -101,6 +102,16 @@ export class GameAudio {
     return this.starting;
   }
 
+  /**
+   * Open the audio device and build the mixing chains now, while the page loads: opening a device blocks the thread for
+   * a tenth of a second, which is better spent under the loading screen than in the middle of a walk. Nothing is
+   * audible: the context stays suspended until the first press, and `start` then only has the music to start.
+   */
+  prime(): void {
+    if (this.sfx.ctx) return;
+    this.music.unlock(this.sfx.unlock());
+  }
+
   toggleMute(): boolean {
     const m = !this._state.muted;
     this._state.muted = m;
@@ -118,17 +129,35 @@ export class GameAudio {
     if (!this._state.muted) master.setTargetAtTime(this.music.score.gain, ctx.currentTime, 1.6);
     this.rumble = new Rumble(ctx, this.sfx.chain.bus);
     await ctx.resume();
-    // the score's pitches, one synthesis per task, so the first phrase does not stall the page
-    for (const midi of SCORE_PITCHES) { feltBuffer(ctx, this.music.cache, midi, { seed: SCORE_SEED }); await new Promise((r) => setTimeout(r, 0)); }
-    try {
-      const res = await fetch(`${this.base}horn.mp3`);
-      this.horn = await ctx.decodeAudioData(await res.arrayBuffer());
-      this._state.loaded = 1;
-    } catch (e) { console.warn(`audio horn.mp3: ${e instanceof Error ? e.message : String(e)}`); }
+    await this.loadAssets(ctx);
     this.musicT0 = ctx.currentTime + 0.3;
     this.pumpTimer = setInterval(() => { this.pump(); }, 400);
     this._state.started = true;
     this.pump();
+  }
+
+  private assets?: Promise<void>;
+  /**
+   * What the start needs that is not a sound yet: the score's pitches (synthesised in a worker) and the horn's file, decoded. Done once, whichever
+   * comes first, `warm` (under the loading screen) or the first press, so the first press has the music to start and nothing to make.
+   */
+  private loadAssets(ctx: AudioContext): Promise<void> {
+    return (this.assets ??= (async () => {
+      // the score's pitches: synthesised in a worker; a pitch it could not give is made here, one per task, so the first phrase does not stall the page
+      const rest = await prepareFelt(ctx, this.music.cache, SCORE_PITCHES, SCORE_SEED);
+      for (const midi of rest) { feltBuffer(ctx, this.music.cache, midi, { seed: SCORE_SEED }); await new Promise((r) => setTimeout(r, 0)); }
+      try {
+        const res = await fetch(`${this.base}horn.mp3`);
+        this.horn = await ctx.decodeAudioData(await res.arrayBuffer());
+        this._state.loaded = 1;
+      } catch (e) { console.warn(`audio horn.mp3: ${e instanceof Error ? e.message : String(e)}`); }
+    })());
+  }
+
+  /** Make the start's sound assets now, silently (the device is opened first; nothing plays until the first press). */
+  async warm(): Promise<void> {
+    this.prime();
+    await this.loadAssets(this.sfx.ctx!);
   }
 
   /** Schedule the next ~2 s of the score on the audio clock. */

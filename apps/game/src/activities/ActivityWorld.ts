@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
-import { createPuppet, type Puppet } from '../paper/puppet.ts';
+import { createPuppet, hasPuppetTemplate, preparePuppet, type Puppet } from '../paper/puppet.ts';
+import { prints } from '../paper/prints/service.ts';
 import { FIGURE_KINDS, FIGURE_VARIANTS, phaseOf } from '../people/PedFigures.ts';
 import type { ActivityActor } from './types.ts';
 
@@ -50,6 +51,7 @@ export class ActivityWorld {
       seen.add(a.id);
       let f = this.figures.get(a.id);
       if (!f) f = this.add(a);
+      if (!f) continue; // its kind is still being printed in the worker
       f.folding = 0;
       this.pose(f, a, dt);
     }
@@ -63,8 +65,9 @@ export class ActivityWorld {
     }
   }
 
-  private add(a: ActivityActor): Figure {
+  private add(a: ActivityActor): Figure | undefined {
     const v = ((a.variant % FIGURE_VARIANTS) + FIGURE_VARIANTS) % FIGURE_VARIANTS;
+    if (prints.available && !this.pool[v]!.length && !hasPuppetTemplate(FIGURE_KINDS[v]!, this.paper!)) { void preparePuppet(FIGURE_KINDS[v]!, this.paper!); return undefined; }
     const puppet = this.pool[v]!.pop() ?? createPuppet(FIGURE_KINDS[v]!, this.paper!, { seed: Math.floor(phaseOf(v, 3) * 1000) + this.figures.size });
     puppet.phase = phaseOf(Math.abs(Math.floor(a.x)) + Math.floor(a.z), 0) * Math.PI * 2;
     puppet.group.visible = true;

@@ -13,14 +13,15 @@ import { adjustHaze, type WeatherLook } from '../weather/mapping.ts';
 import { PAGE_LIGHT } from './page/pageMaterial.ts';
 import { PANE_GLOW, PaperMaterials } from './materials.ts';
 import { BuildingPaper } from './buildings/index.ts';
-import { PALETTE, STOCK } from './palette.ts';
+import { PALETTE } from './palette.ts';
+import { stockTextures, UNIT } from './stock.ts';
+import { honoured, withLowLatency } from '../render/lowLatency.ts';
 
 /** The only look mode: the realistic path (node materials, TSL post) is gone. */
 export type LookMode = 'paper';
 export const LOOK_MODE: LookMode = 'paper';
 
-/** Kit values are authored for a 3.6-unit hero; the game's hero is 1.7 m. */
-export const UNIT = 1.7 / 3.6;
+export { UNIT };
 /** Half-size of the key's shadow box (m) and its distance from the look-at point: covers the diorama frame. */
 export const SHADOW_EXTENT_M = 42;
 export const SHADOW_DISTANCE_M = 150;
@@ -59,6 +60,8 @@ interface MoodLens { maxBlur: number; hazeStart: number; hazeEnd: number; hazeAm
 export class PaperLook {
   readonly mode: LookMode = LOOK_MODE;
   readonly renderer: THREE.WebGLRenderer;
+  /** True when the browser presents the canvas without waiting for the compositor (the `desynchronized` hint was honoured). */
+  readonly lowLatency: boolean;
   readonly paper: PaperTextures;
   readonly materials: PaperMaterials;
   /** The printed buildings: prints, materials and the rise clock. */
@@ -90,9 +93,13 @@ export class PaperLook {
   private copyPass: THREE.ShaderMaterial;
   private shadowExtent = SHADOW_EXTENT_M;
 
-  constructor(readonly scene: THREE.Scene, readonly camera: THREE.PerspectiveCamera, readonly opts: { diagKey?: boolean; size?: [number, number]; exposureScale?: number } = {}) {
-    const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  constructor(readonly scene: THREE.Scene, readonly camera: THREE.PerspectiveCamera, readonly opts: { diagKey?: boolean; size?: [number, number]; exposureScale?: number; lowLatency?: boolean } = {}) {
+    const canvas = document.createElement('canvas');
+    canvas.style.display = 'block'; // what the renderer sets on a canvas of its own
+    const r = new THREE.WebGLRenderer({ canvas: withLowLatency(canvas, opts.lowLatency === true), antialias: false, powerPreference: 'high-performance' });
+    this.lowLatency = honoured(r.getContext());
+    this.basePixelRatio = Math.min(devicePixelRatio, 1.5);
+    r.setPixelRatio(this.basePixelRatio);
     const [w, h] = opts.size ?? [innerWidth, innerHeight];
     r.setSize(w, h);
     r.shadowMap.enabled = true;
@@ -100,7 +107,7 @@ export class PaperLook {
     this.renderer = r;
     scene.background = new THREE.Color(PALETTE.hazeDay);
     scene.fog = null;
-    this.paper = paperTextures(r, { color: STOCK, unitsPerTile: 6 * UNIT });
+    this.paper = stockTextures(r);
     this.materials = new PaperMaterials(this.paper);
     this.buildings = new BuildingPaper(this.paper, r);
     const d = MOODS.day;
@@ -113,7 +120,7 @@ export class PaperLook {
     PAPER_LIGHT.leak.value.set(d.leak);
     enableSoftShadows(this.lights.key, { softness: 0.26, maxPenumbra: 1.4 * UNIT, sheet: 0.3 * UNIT });
     scaleSoftShadowByRadius();
-    this.post = new PaperPost(r, scene, camera, LENS_DAY);
+    this.post = new PaperPost(r, scene, camera, { ...LENS_DAY, dofScale: 0.5 }); // the Walk lens's blur is drawn at half size (see the grade pass)
     this.post0 = { ...this.post.o, tint: [...this.post.o.tint] as [number, number, number] };
     this.dirCam.set(...keyDirection(d.az, d.elev));
     this.elev = d.elev;
@@ -268,7 +275,44 @@ export class PaperLook {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.sizePost(w, h);
+  }
+
+  /**
+   * Sizes the post chain. The blur's tap count follows the frame's size, and it is the blur's own material that must take it: the post
+   * chain sets it on whichever pass is in use, so a resize in the free camera (the plain copy in use) used to leave the blur's count
+   * stale and relink the copy for nothing. A new count is a new program, which `blurChanged` hears of so that it is linked ahead of its use.
+   */
+  private sizePost(w: number, h: number): void {
+    const in_use = this.post.dof, taps = this.dofPass.defines?.TAPS;
+    this.post.dof = this.dofPass;
     this.post.setSize(w, h);
+    this.post.dof = in_use;
+    if (this.dofPass.defines?.TAPS !== taps) this.blurChanged?.();
+  }
+  /** Called when the blur pass's program changes (a new tap count): the game links the new one in the background. */
+  blurChanged?: () => void;
+
+  /** The blur pass on a stand-in quad, with the target it is drawn into: what the game compiles to link its program before the lens first uses it. */
+  blurStandIn(): { object: THREE.Object3D; target: THREE.WebGLRenderTarget } {
+    this.blurQuad ??= new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.dofPass);
+    return { object: this.blurQuad, target: this.post.rtDof };
+  }
+  private blurQuad?: THREE.Mesh;
+
+  /** The pixel ratio the screen asks for, capped at 1.5 (a larger frame costs more than it shows). */
+  private readonly basePixelRatio: number;
+  private scale = 1;
+  /** The share of the base pixel ratio the frame is drawn at now (dynamic resolution; 1 = full). */
+  get renderScale(): number { return this.scale; }
+
+  /** Draw at `scale` of the base pixel ratio: the canvas and the post chain's targets are resized, nothing else changes. */
+  setRenderScale(scale: number): void {
+    if (scale === this.scale) return;
+    this.scale = scale;
+    const size = this.renderer.getSize(new THREE.Vector2());
+    this.renderer.setPixelRatio(this.basePixelRatio * scale);
+    this.sizePost(size.x, size.y);
   }
 
   /** Render one frame through the lens, focused on `focus` (the player's chest). */

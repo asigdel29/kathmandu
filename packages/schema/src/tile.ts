@@ -47,13 +47,31 @@ export const TileMeta = z.object({
 });
 export type TileMeta = z.infer<typeof TileMeta>;
 
+/** `lod1/lod1.json` beside a built tile: what the LOD-1 variant was made from (`inputsHash` is the full tile's, `hash` the variant's own path key). */
+export const Lod1Meta = z.object({
+  version: z.number().int().positive(),
+  hash: Sha256,
+  inputsHash: Sha256,
+  buildings: z.number().int().nonnegative(),
+  /** Buildings of the full tile left out as too small to read at this level of detail. */
+  dropped: z.number().int().nonnegative(),
+  triangles: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  builtAt: z.iso.datetime(),
+});
+export type Lod1Meta = z.infer<typeof Lod1Meta>;
+
 export const Manifest = z.object({
   version: z.literal(1),
   generatedAt: z.iso.datetime(),
   tileSize: z.literal(800),
   baseUrl: z.url(),
   grid: z.object({ cols: z.number().int(), rows: z.number().int(), xMin: z.number(), zMax: z.number() }),
-  tiles: z.record(TileIdSchema, z.object({ hash: Sha256, kind: TileKind, zone: ZoneId, buildings: z.number().int() })),
+  tiles: z.record(TileIdSchema, z.object({
+    hash: Sha256, kind: TileKind, zone: ZoneId, buildings: z.number().int(),
+    /** Hash of the tile's LOD-1 variant (`tiles/<id>/<lod1>/lod1/buildings.glb`, docs/contracts.md section 10); absent until the variant is published. */
+    lod1: Sha256.optional(),
+  })),
   heroes: z.record(z.string(), z.object({
     tile: TileIdSchema,
     /** The published model of a legacy hero (url and sha256 go together; a paper hero has neither). */

@@ -27,6 +27,8 @@ export interface DriveHost {
   ride(action: Action): void;
   /** Where the player is (the distances the Sail and Fly rows print). */
   position(): XZ;
+  /** The Drive picker has opened: a vehicle is likely next, so anything it needs can start loading. */
+  preload?(): void;
 }
 
 export interface DriveUiOptions {
@@ -38,6 +40,8 @@ export interface DriveUiOptions {
   groundY: (x: number, z: number) => number | undefined;
   host: DriveHost;
   seed?: number;
+  /** The mode bar when the game made it already (it is in the first frame's interface): this takes it over. */
+  modeBar?: ModeBar;
 }
 
 /** What the game hands the Drive interface each frame besides the driven vehicle's state. */
@@ -77,13 +81,15 @@ export class DriveUi {
     this.world = new ActivityWorld(o.scene, o.paper, o.groundY);
     this.toaster = new Toaster(o.parent);
     this.hud = new ActivityHud(o.parent, { onChoose: (n) => this.system.choose(n) });
-    this.modeBar = new ModeBar(o.parent, {
+    const tabs = {
       onWalk: () => { this.closePickers('pointer'); this.walk(); },
       onDrive: () => { this.pickers.closeAll('pointer'); this.picker.open('pointer'); },
       onSail: () => { this.picker.close('pointer'); this.pickers.toggle('sail', 'pointer'); },
       onFly: () => { this.picker.close('pointer'); this.pickers.toggle('fly', 'pointer'); },
-    });
-    this.picker = new DrivePicker(o.parent, () => this.modeBar.driveButton, { onStart: (c) => { void this.startActivity(c); }, onOpenChange: (open) => { if (open) o.host.releasePointer(); } });
+    };
+    this.modeBar = o.modeBar ?? new ModeBar(o.parent);
+    this.modeBar.bind(tabs);
+    this.picker = new DrivePicker(o.parent, () => this.modeBar.driveButton, { onStart: (c) => { void this.startActivity(c); }, onOpenChange: (open) => { if (open) { o.host.releasePointer(); o.host.preload?.(); } } });
     this.pickers = new ModePickers(o.parent, {
       trigger: (m) => this.modeBar.button(m),
       position: () => o.host.position(),
