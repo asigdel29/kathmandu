@@ -1,7 +1,7 @@
 # x09_y17 - भाल्टार (Bhaltar)
 
 - Bhaltar is a hillside neighbourhood west of Sitapaila, on the west rim of the valley floor. It is in Nagarjun Municipality.
-- The ground rises from about 1,300 m in the north to about 1,360 m in the south.
+- The ground lies between about 1,300 m and 1,360 m. The lowest ground is in the middle of the tile.
 - A band of forest crosses the tile from west to east. Houses stand on both sides of it, on terraced ground.
 - About 690 unnamed houses stand on narrow lanes. Farmland and scrub remain in the south-west corner.
 - One tertiary road enters from the east edge and ends near the Krishna temple. The lanes branch from it.
