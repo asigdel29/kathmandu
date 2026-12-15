@@ -7,7 +7,7 @@
 - The Meteorological Forecasting Division (मौसम पूर्वानुमान महाशाखा) has its office at (405, 659).
 - Sensory detail: aircraft engines sound from the aprons, and the forest slope above the river stays quiet.
 
-Data notes: the zone stays airport and the default is two storeys. The Bishwasworup Temple is a brick temple with a pitched roof. The forecasting office is institutional. One shed and one roof shelter are tin. No footprints were removed.
+Data notes: the zone changes from `airport` to `suburb`, because 147 of the 197 footprints lie outside the airfield. The default stays two storeys. The 50 buildings inside the airfield keep the airport look: institutional, two storeys where no storeys are mapped. The Bishwasworup Temple is a brick temple with a pitched roof. The forecasting office is institutional. One shed and one roof shelter are tin. No footprints were removed.
 
 ## POIs
 
