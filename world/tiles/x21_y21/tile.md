@@ -14,7 +14,7 @@ Data notes: the zone stays `suburb` with the default storeys. School blocks are 
 - a421448564 - Kopan Nunnery (Khachoe Ghakyil Ling) - Buddhist nunnery, the largest building in the north, at (519, 223)
 - n4364697191 - ख्वालुङ ताशी चोलिङ मठ (Khawalung Tashi Choeling Monastery) - monastery in building a421447908, at (755, 542)
 - a865113864 - DEVI THAN/BALKUMARI - Hindu temple site beside the secondary road, at (391, 406)
-- n4071276004 - दुर्गा मन्दिर (Durga Mandir) - Hindu temple with no footprint on the west edge; shrine prop at (33, 538)
+- n4071276004 - दुर्गा मन्दिर (Durga Mandir) - Hindu temple with no footprint on the west edge; shrine prop at (35, 536)
 - n4985329432 - लाइट हाउस चर्च (Light House Church) - church at (463, 630); no prop
 - a623062780 - Incense Shop - shop beside the tertiary road, at (413, 173)
 - a1819709520 - Siddhartha Botique Hotel - hotel main building, at (647, 683); the name is as written in the data

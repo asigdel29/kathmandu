@@ -1,5 +1,5 @@
 { "props": [
-  {"type":"shrine","x":32.6,"y":34.54,"z":538.46,"rotY":0,"scale":1},
+  {"type":"shrine","x":35.35,"y":34.83,"z":535.71,"rotY":0,"scale":1},
   {"type":"prayer_flags","x":738.2,"y":58.62,"z":538.77,"rotY":0,"scale":1},
   {"type":"prayer_flags","x":500.21,"y":39.07,"z":223.31,"rotY":0,"scale":1},
   {"type":"taxi_spawn","x":446.42,"y":36.0,"z":384.18,"rotY":1.79,"scale":1},
