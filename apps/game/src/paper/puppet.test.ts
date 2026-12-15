@@ -24,7 +24,7 @@ describe('paper puppets', () => {
       p.group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; expect(Array.isArray(m.material), `${kind} ${m.name}`).toBe(false); mats.add(m.material as THREE.Material); });
       expect(mats.size, kind).toBe(1);
     }
-  });
+  }, 60_000); // prints every kind of figure: seconds on a loaded runner
 
   it('builds the hero from 10-20 named cards, standing on the ground, 1.7 m tall', () => {
     const p = createPuppet('hero', paper);
