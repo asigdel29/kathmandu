@@ -4,11 +4,10 @@
 - The ground lies between about 1,405 m and 1,615 m. The west side is the highest.
 - Seto Gumba (White Monastery) stands on the hill in the south-east corner. Its other name is Druk Amitabha Mountain.
 - The monastery is a nunnery of the Drukpa lineage of Tibetan Buddhism. A view spot beside it looks over the valley.
-- One tertiary road runs from the monastery corner to the west edge. About 120 houses stand in small groups beside it.
-- The Ichangu Creek Trail, a footpath, crosses the north of the tile.
+- One tertiary road runs from the monastery corner to the west edge. About 120 houses stand in small groups beside it. The Ichangu Creek Trail, a footpath, crosses the north of the tile.
 - Sensory detail: prayer flags that snap in the wind on the ridge, and the long view down to the city.
 
-Data notes: the zone stays `hills` with the default storeys. The four school blocks are `institutional`, one storey, with their mapped roof shapes. The five footprints within 60 m of the monastery node are white plaster with flat roofs, to agree with the name White Monastery. The data does not say which footprint is the main hall. No footprint is removed: none is under 6 m² or across a road. The signs and awnings stand on the tertiary road, where the taxis also start. Walkers start on the trail, the footways and the lanes.
+Data notes: the zone stays `hills` with the default storeys. The four school blocks are `institutional`, one storey, with their mapped roof shapes. The five footprints within 60 m of the monastery node are white plaster with flat roofs, to agree with the name White Monastery. The largest footprint of the tile, a683754188 (2,098 m², 120 m north-west of the node), stands at the published position of the monastery (27.7257 N, 85.2612 E). It is white with a flat roof too. The data gives it no name. No footprint is removed: none is under 6 m² or across a road. The signs and awnings stand on the tertiary road, where the taxis also start. Walkers start on the trail, the footways and the lanes.
 
 ## POIs
 
