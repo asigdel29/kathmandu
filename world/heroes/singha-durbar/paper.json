@@ -1,0 +1,423 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1903,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": [
+    "#E8902B",
+    "#3F7DB3"
+  ],
+  "site": {
+    "kind": "terrace",
+    "height": 3.4,
+    "below": 9,
+    "riverHalfWidth": 9
+  },
+  "params": {
+    "parts": [
+      {
+        "kit": "shikhara",
+        "at": [
+          -12.32,
+          -10.1
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "width": 6.16,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 3,
+            "height": 5.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -6.16,
+          -10.1
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 3,
+        "params": {
+          "width": 6.16,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 3,
+            "height": 5.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          0,
+          -10.1
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 6,
+        "params": {
+          "width": 6.16,
+          "height": 3,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 3,
+            "height": 5.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          6.16,
+          -10.1
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 9,
+        "params": {
+          "width": 6.16,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 3,
+            "height": 5.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          12.32,
+          -10.1
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 12,
+        "params": {
+          "width": 6.16,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 3,
+            "height": 5.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -18.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 20,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          18.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 21,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -24.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 25,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          24.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 26,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -30.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 30,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          30.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 31,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -36.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 35,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          36.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 36,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -42.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 40,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          42.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 41,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -48.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 45,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          48.4,
+          -15.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 46,
+        "params": {
+          "width": 6,
+          "height": 2,
+          "layers": 24,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 2,
+            "height": 6.5
+          }
+        }
+      },
+      {
+        "kit": "plinth",
+        "at": [
+          0,
+          0
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 61,
+        "params": {
+          "steps": 20,
+          "width": 10,
+          "run": 0.25,
+          "rise": 0.17,
+          "headingDeg": 0,
+          "parapet": 0.4,
+          "fit": "none"
+        }
+      },
+      {
+        "kit": "lion",
+        "at": [
+          -6.2,
+          0.8
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 69,
+        "params": {
+          "height": 2
+        }
+      },
+      {
+        "kit": "lion",
+        "at": [
+          6.2,
+          0.8
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 71,
+        "params": {
+          "height": 2
+        }
+      }
+    ]
+  }
+}
