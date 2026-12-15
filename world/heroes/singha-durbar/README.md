@@ -5,6 +5,7 @@ Tier B landmark on tile `x16_y16`. The recipe `paper.json` builds the west front
 ## From the references
 
 - **What stands**: only the west (front) wing is the old palace. A fire in 1973 destroyed the other wings, and they were rebuilt on the old foundation (Wikipedia, ICOMOS Nepal inventory).
+- **Fire of 2025**: protesters set the building on fire on 9 September 2025 (Wikipedia). The recipe shows the front as it stood before that fire.
 - **Date and designers**: Kumar Narsingh Rana and Kishor Narsingh Rana for Chandra Shumsher. The sources give 1903 (ICOMOS Nepal) and 1908 (Wikipedia) for the date.
 - **Style**: neoclassical, with double-height Corinthian columns and an arched corridor (ICOMOS Nepal). "Well proportioned archways, between which rise double Corinthian colonnades", and a "dramatic central projection" (Spaces Nepal).
 - **Porch**: "great pillars ... rise two floors above the ample porch" (Desmond Doig, Nepali Times). The recipe builds the centre with three arcaded storeys and the wings with two.
