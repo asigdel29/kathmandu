@@ -1,11 +1,11 @@
 # x15_y23 - जाल्पा चोक (Jalpa Chowk)
 
 - Jalpa Chowk is a road junction in the Gongabu area of Tokha Municipality, Ward 8, north of the Kathmandu ring road.
-- The tile is a dense suburb of concrete houses at about 1,310 to 1,360 m. The ground rises to the west.
+- The tile is a dense suburb of concrete houses at about 1,310 to 1,360 m. The ground is lowest in the middle of the tile and rises to the west and to the east.
 - One north-south road carries the shops. Momo shops, pharmacies, dental clinics and savings co-operatives line it near the junction.
 - Srijansheel Marga and Sayapatrinagar are the named side streets. Most other lanes have no name in the data.
 - Six school blocks and the Gongabu Sub-Health Post are the largest public buildings.
-- The Manamaiju Indrayani Mai temple stands at the west edge, on the road to Manamaiju.
+- The Manamaiju Indrayani Mai temple stands at the west edge of the tile.
 
 Data notes: the zone stays `suburb` with the default storeys. School blocks and the health post are `institutional` with their mapped storeys. The water factory is a tin shed. Three Hindu places of worship have no footprint and are drawn as shrines. Signs and awnings stand on the shop road. Taxis start on the two widest roads, and walkers start on the residential lanes.
 
