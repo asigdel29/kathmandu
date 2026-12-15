@@ -3,7 +3,7 @@
 - Sainbu is a suburb in the south of Lalitpur Metropolitan City, joined with Bhaisepati as Sainbu Bhaisepati. Its map point lies at the east edge of the tile.
 - A tertiary road runs from the north edge to Magargaun chowk, then east as Mahila Ghar Marg.
 - A Shiva temple stands at Magargaun chowk. A second Shiva temple stands near the north edge.
-- Mount Makalu Secondary School is the largest building, a two-storey block east of the chowk.
+- Mount Makalu Secondary School is a two-storey block south-east of the chowk.
 - The east half is a dense net of lanes. The west half is terraced farmland and woods that fall towards the Bagmati side.
 - The ground lies between about 1,295 m and 1,375 m and is highest in the south-east.
 
