@@ -104,6 +104,9 @@ test('the credits open from the pause menu, list the attributions, and keep the 
   // P does not resume a game the player cannot see; Esc (a key) closes the card at once and the pause menu is back.
   await page.keyboard.press('p');
   await expect(pauseCard(page)).toHaveAttribute('data-open', 'true');
+  // the pointer leaves the place of the button, so no hover of a button moves when the pause menu is back; the tilt ends first
+  await page.mouse.move(2, 2);
+  await expect.poll(() => running(page)).toBe(0);
   await page.keyboard.press('Escape');
   await expect(creditsCard(page)).toHaveAttribute('data-open', 'false');
   await expect(creditsCard(page)).toHaveAttribute('data-motion', 'instant');
