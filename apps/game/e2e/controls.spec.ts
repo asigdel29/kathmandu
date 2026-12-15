@@ -142,10 +142,11 @@ test('gamepad: leave the taxi, walk with the left stick, enter, drive with the t
     b.pressed = v! > 0.5;
   }, [index, value]);
   const axis = (index: number, value: number) => page.evaluate(([i, v]) => { (window as unknown as KtmWindow).__pad!.axes[i!] = v!; }, [index, value]);
-  /** Press and let go of a button, held long enough for a frame to read it. */
+  /** Press and let go of a button, held until the game has read it: two frames of the page, however long a frame is on this runner. */
   const tap = async (index: number): Promise<void> => {
     await button(index, 1);
-    await page.waitForTimeout(250);
+    await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
+    await page.waitForTimeout(100);
     await button(index, 0);
   };
 
