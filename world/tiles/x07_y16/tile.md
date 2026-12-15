@@ -1,7 +1,7 @@
 # x07_y16 - कंकाली (Kankali)
 
 - The tile has no place name inside it. It is named for Kankali, the nearest place. Tile x07_y17 to the north has the same nearest place.
-- It lies on the hill slopes west of Kathmandu, in the Ramkot area of Nagarjun Municipality.
+- It lies on the hill slopes west of Kathmandu, in Chandragiri Municipality.
 - The ground falls from about 1,540 m at the north edge to about 1,355 m in the south.
 - A tertiary road crosses the south-west corner. Most houses stand near it and along the hill roads.
 - Terraced fields cover the steep middle of the tile.
