@@ -1,12 +1,12 @@
 # x23_y17 - तेजविनायक चोक (Tejbinayak Chowk)
 
-- Tejbinayak Chowk is a junction in the Gothatar and Mulpani area, east of the airport, in Kageshwari Manohara Municipality.
+- Tejbinayak Chowk is a junction in the Gothatar and Mulpani area, east of the airport, in Kageshwori Manohara Municipality.
 - A Ganesh temple stands at the junction. The temple Shree Ganesh Shree Tejbinayak is in the north-east.
-- Four more local junction names are on the map: Aadarsh Tole, Pepalboat Chowk, Khurshani Chowk and Gaurinath Chowk.
-- The tile is a dense suburb of concrete houses on residential lanes. Adarsha Marg is the longest named lane.
-- Four schools, a basic health centre and two medical halls serve the area. Greenhouses stand on the open plots.
+- Three more local place names are on the map inside the tile: Aadarsh Tole, Pepalboat Chowk and Khurshani Chowk. Gaurinath Chowk is just east of the tile.
+- The tile is a dense suburb of concrete houses on residential lanes. Adarsha Marg is one of the named lanes.
+- Six schools, a basic health centre and two medical halls (small pharmacies) are on the map. Greenhouses stand on the open plots.
 
-Data notes: the zone stays `suburb` with the default storeys. Fourteen school blocks and the health centre are `institutional` with their mapped storeys and roof shapes. The two medical halls are white plaster. The Shiv Mandir and the Tejbinayak temple are brick temples with pitched roofs. Eleven greenhouses are one-storey tin sheds. The Ganesh temple at the junction has no footprint and is drawn as a shrine. Signs and awnings stand on Adarsha Marg. The partition name (Mulpani) is not on the map inside the tile.
+Data notes: the zone stays `suburb` with the default storeys. Fourteen school blocks and the health centre are `institutional` with their mapped storeys and roof shapes. The two medical halls are plain white plaster houses, not hospital blocks. The Shiv Mandir and the Tejbinayak temple are brick temples with pitched roofs. Eleven greenhouses are one-storey tin sheds. The Ganesh temple at the junction has no footprint and is drawn as a shrine. Signs and awnings stand on Adarsha Marg. The partition name (Mulpani) is not on the map inside the tile.
 
 ## POIs
 
