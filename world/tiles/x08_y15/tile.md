@@ -4,8 +4,7 @@
 - The ground lies between about 1,340 m and 1,420 m. The east side is higher than the west side.
 - Tertiary roads cross the tile from east to west. One shop gives its street as "Way to Nagdhunga", the pass on the west rim.
 - About 750 buildings stand here, most of them along the roads in the east. Open terraces cover much of the west.
-- Balkumari Itta Udhyog, a brick kiln, lies on the north-west edge. An Armed Police Force company has a large building on the west edge.
-- Ganeshman Park on Tushal Danda and the Naikap Chaur pitch are the open places in the centre.
+- Balkumari Itta Udhyog, a brick kiln, lies on the north-west edge. An Armed Police Force company has a large building on the west edge. Ganeshman Park on Tushal Danda and the Naikap Chaur pitch are the open places in the centre.
 - Sensory detail: brick dust on the road near the kiln, and a football game on Naikap Chaur.
 
 Data notes: the zone stays `suburb` with the default storeys. The school blocks, the two health post buildings and the Armed Police Force building are `institutional`, with mapped storeys where the data has them. Balkumari Temple is `temple_brick` with a pitched roof. No footprint is removed: none is under 6 m² or across a road. The pipeline dresses the tertiary roads, so the added signs and awnings stand on the unclassified road in the east. Taxis start on the tertiary roads. Walkers start on the lanes.
