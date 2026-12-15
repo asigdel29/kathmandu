@@ -3,7 +3,7 @@
 - The tile is named for the nearest place. The map point of Tokha Saraswati lies about 240 m east of the tile.
 - Tokha Saraswati was a village unit in the north of the valley. It is now part of Tokha Municipality.
 - Grande Road crosses the south-east of the tile. Small shops and khaja ghar eating houses stand along it.
-- A second road runs west to Megahcity Chowk at the north-west corner. A row of shops stands where it leaves the tile.
+- A second road runs to the west edge, where a row of shops stands. The map names Megahcity Chowk at the north-west corner.
 - Harmony Housing Colony fills the south-east corner with rows of like houses.
 - The ground is open and terraced, between about 1,320 m and 1,375 m, with a shallow valley through the middle.
 
