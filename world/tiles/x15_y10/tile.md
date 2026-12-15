@@ -1,7 +1,7 @@
 # x15_y10 - तिखिडेवल (Tikhidewal)
 
-- Tikhidewal is a neighbourhood of Lalitpur Metropolitan City, Ward 14, south of the Patan ring road.
-- The Uma Maheshwor Temple and the Shova Hiti stone water spout are the two old landmarks. Both give their names to streets.
+- Tikhidewal is a neighbourhood of Lalitpur Metropolitan City, Ward 14, south of the Kathmandu ring road.
+- The Uma Maheshwor Temple and the Shova Hiti stone water spout are the two named landmarks. Both give their names to streets.
 - The tile is a dense suburb of concrete houses. Almost every lane has a name: Tikhedebal Marg, Shovahiti Road, Jupiter Tole Marg.
 - Shovahiti, Nakhudol and Bishal Chowk are the other place names inside the tile.
 - Schools and one college are the largest buildings. Two churches stand among the houses.
