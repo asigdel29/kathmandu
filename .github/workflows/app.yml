@@ -3,7 +3,8 @@ on:
   push:
     branches: [main]
     # What the app is built from: its own code, the packages it imports, the world files it bundles, and the dependencies.
-    paths: ['apps/**', 'packages/geo/**', 'packages/schema/**', 'world/missions/**', 'world/vehicles.json', 'world/heroes/heroes.json', 'package.json', 'bun.lock']
+    # tools/ops/publish-plan.sh reads this list (one line, in brackets) to know when the manifest must wait for the deploy.
+    paths: ['apps/**', 'packages/geo/**', 'packages/schema/**', 'world/missions/**', 'world/style/**', 'world/heroes/**', 'world/vehicles.json', 'package.json', 'bun.lock']
   workflow_dispatch:
 concurrency:
   group: app

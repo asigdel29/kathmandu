@@ -84,7 +84,9 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
   squash-merges).
 - Publish the world after tile or pipeline merges: `tools/ops/rebuild-world.sh 3` until #212 moves it to CI.
   In CI, `publish.yml` runs `tools/ops/publish-tiles.sh` (the same three passes) when the `CLOUDFLARE_API_TOKEN` secret is set.
-  A pipeline change rebuilds all tiles; when that cannot finish in the job limit, use `rebuild-world.sh`.
+  It publishes the tiles that changed since the last publish run that passed (`tools/ops/publish-plan.sh`).
+  It does not rebuild the world from a push. A new `PIPELINE_VERSION` fails that one run with a message:
+  run `rebuild-world.sh` then. `publish.yml` started by hand with `all=true` also rebuilds all tiles, in more than one run.
   Then deploy the app: `rm -f apps/game/public/world`,
   `VITE_WORLD_BASE_URL=$WORLD_BASE_URL bun run build:app`,
   `wrangler pages deploy apps/game/dist --project-name kathmandu --branch main`. A tile-format change needs the
