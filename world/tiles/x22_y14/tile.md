@@ -1,7 +1,6 @@
 # x22_y14 - सानोथिमि (Sano Thimi)
 
-- Sano Thimi is in Madhyapur Thimi Municipality, Bhaktapur district, south-east of the airport. People call it the education hub of Nepal.
-- The Council for Technical Education and Vocational Training (CTEVT) has its head office here, in the south of the tile.
+- Sano Thimi is in Madhyapur Thimi Municipality, Bhaktapur district, south-east of the airport. People call it the education hub of Nepal. The Council for Technical Education and Vocational Training (CTEVT) has its head office here, in the south of the tile.
 - Janak Education Materials Centre, the government company that prints school textbooks, fills a large yard in the east.
 - The Nepal National Library and the HSEB building stand in the north. UCEP and an SOS school have compounds in the south and west.
 - Two primary roads meet south of the centre. The Sano Thimi-Bode road (सानोठिमी-बोडे सडक) goes north-east from the junction.
