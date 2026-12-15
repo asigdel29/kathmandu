@@ -4,7 +4,7 @@
 - Tarakeshwar Municipality was formed in 2014 from seven village development committees. Goldhunga, one of them, has its place name just west of the tile.
 - The Basnetar-Balaju road crosses the tile from north to south. The Lambagar road leaves the junction to the east.
 - The tile is a dense suburb of concrete houses on ground that rises to the north-west.
-- Schools are the largest buildings. Nine named schools are on the map inside the tile, most of them near the main road.
+- Schools are the largest buildings. Nine named schools are on the map inside the tile.
 
 Data notes: the zone stays `suburb` with the default storeys. Sixteen school blocks are `institutional` with their mapped storeys and roof shapes. The Mahadev Mandir has no footprint and is drawn as a shrine. Signs and awnings stand on the Basnetar-Balaju road. Taxis start on the tertiary roads, and walkers start on the paths and lanes.
 
