@@ -1,0 +1,190 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a412191608": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a439849262": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849264": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849266": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849270": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a439849272": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849274": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a439849276": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849278": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a439849282": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849284": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849290": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849294": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849298": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849300": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849302": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a439849306": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a448385264": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a448385272": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a453960010": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a680997836": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a680997838": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a680997840": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a680997842": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a680997844": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a680997848": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a412191900": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "rcc_plaster_pastel",
+      "name": "Narayan Niwas"
+    },
+    "a488424610": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "rcc_plaster_pastel",
+      "name": "Bhoj Raj Niwas"
+    },
+    "a1638849046": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "rcc_plaster_pastel",
+      "name": "Utsav's House"
+    },
+    "a1638855386": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Nayabasti Youth Club"
+    },
+    "a1638862430": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "Himchuli Medical Hall"
+    },
+    "a1638901174": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "rcc_plaster_pastel",
+      "name": "Bhote ko Hotel"
+    },
+    "a1638901180": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "rcc_plaster_white",
+      "name": "Nayabasti Club commercial buildings"
+    },
+    "a1122489898": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "बिरभद्र कुण्डा"
+    },
+    "a2310363438": {
+      "remove": true
+    },
+    "a2310363442": {
+      "remove": true
+    }
+  }
+}
