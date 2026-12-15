@@ -3,7 +3,7 @@
 - The tile has no place name inside it. It is named for Chyasundol Marg, the tertiary road that crosses its west side.
 - The nearest place label in the data is सृजनशील टोल (Srijanshil Tole), outside the tile.
 - The west half holds houses on a small grid of lanes. Khatri Colony Road is the named lane there.
-- Forest patches and open slopes cover the middle and the east. The ground climbs about 50 m from the west edge to the north-east.
+- Forest patches and open slopes cover the middle and the east. The ground climbs about 50 m from the north-west corner to the east edge.
 - A group of ten industrial sheds stands near the north-west corner.
 - A Shiva temple stands alone on the high ground in the north-east.
 
