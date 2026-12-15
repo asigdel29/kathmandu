@@ -10,8 +10,8 @@
   ],
   "site": {
     "kind": "terrace",
-    "height": 1,
-    "below": 4,
+    "height": 2,
+    "below": 5,
     "riverHalfWidth": 9
   },
   "params": {
@@ -201,7 +201,7 @@
         "scale": 2,
         "seedOffset": 99,
         "params": {
-          "radius": 2.65,
+          "radius": 3.0,
           "domeHeight": 0.45,
           "harmika": 0.3,
           "spireSteps": 3,
@@ -231,7 +231,7 @@
           "harmika": 0.35,
           "spireSteps": 3,
           "spireHeight": 1.5,
-          "drumHeight": 3.3,
+          "drumHeight": 3.85,
           "lotus": false,
           "flags": 0,
           "plinth": {
@@ -269,20 +269,20 @@
       {
         "kit": "plinth",
         "at": [
-          16.7,
-          18
+          40.8,
+          -5
         ],
         "yawDeg": 0,
         "scale": 1,
         "seedOffset": 99,
         "params": {
-          "steps": 6,
+          "steps": 12,
           "width": 3.6,
           "run": 0.9,
-          "rise": 0.17,
-          "headingDeg": 0,
+          "rise": 0.1667,
+          "headingDeg": 270,
           "parapet": 0.4,
-          "fit": "ground"
+          "fit": "none"
         }
       }
     ]
