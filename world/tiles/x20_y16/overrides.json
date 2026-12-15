@@ -1,5 +1,5 @@
 {
-  "zone": "airport",
+  "zone": "suburb",
   "defaultLevels": 3,
   "buildings": {
     "a326695026": {"style": "tin_shed", "levels": 1, "roof": "pitched"},
@@ -37,6 +37,25 @@
     "a654448096": {"style": "institutional", "levels": 3, "roof": "flat"},
     "a654425682": {"style": "institutional", "levels": 2, "roof": "pitched"},
     "a370816948": {"style": "institutional", "levels": 2, "roof": "flat"},
-    "a1297279748": {"style": "institutional", "roof": "flat"}
+    "a1297279748": {"style": "institutional", "roof": "flat"},
+    "a404760832": {"style": "institutional", "levels": 2},
+    "a413928404": {"style": "institutional", "levels": 2},
+    "a414516604": {"style": "institutional", "levels": 2},
+    "a414516608": {"style": "institutional", "levels": 2},
+    "a414516616": {"style": "institutional", "levels": 2},
+    "a414516618": {"style": "institutional", "levels": 2},
+    "a423503076": {"style": "institutional", "levels": 2},
+    "a436711478": {"style": "institutional", "levels": 2},
+    "a436711508": {"style": "institutional", "levels": 2},
+    "a655088786": {"style": "institutional", "levels": 2},
+    "a1821391262": {"style": "institutional", "levels": 2},
+    "a1826716378": {"style": "institutional", "levels": 2},
+    "a1826716388": {"style": "institutional", "levels": 2},
+    "a2065149194": {"style": "institutional", "levels": 2},
+    "a2065149196": {"style": "institutional", "levels": 2},
+    "a2793096796": {"style": "institutional"},
+    "a3110708332": {"style": "institutional", "levels": 2},
+    "a3110708334": {"style": "institutional", "levels": 2},
+    "a3110708336": {"style": "institutional", "levels": 2}
   }
 }

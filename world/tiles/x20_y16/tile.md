@@ -7,7 +7,7 @@
 - The Kathmandu Medical College Teaching Hospital (Sinamangal) fills the south-west corner.
 - Sensory detail: taxis and buses crowd the terminal car parks, and jet noise rolls over the hotel roofs.
 
-Data notes: the zone stays airport and the default is three storeys for the Sinamangal side. The three terminal buildings, the Civil Aviation Authority of Nepal blocks, the hospital, the school, the college and the clinic are institutional. Hotels are pastel plaster. Offices are glass. Hangars and roof shelters are tin. No footprints were removed.
+Data notes: the zone changes from `airport` to `suburb`, because 601 of the 624 footprints stand outside the mapped airfield, on the Sinamangal side. The default is three storeys. The 23 buildings inside the airfield keep the airport look: the three terminal buildings and 19 service blocks of two storeys are institutional, and the hangar is tin. The Civil Aviation Authority of Nepal blocks, the hospital, the school, the college and the clinic are institutional. Hotels are pastel plaster. Offices are glass. Hangars and roof shelters are tin. No footprints were removed.
 
 ## POIs
 
