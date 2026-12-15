@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2107655752": {"remove": true},
+    "a2126265322": {"style": "rcc_plaster_white", "name": "Tarkari bajar"},
+    "a444305696": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a444305698": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a453667558": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Chobar Sub Health Post"}
+  }
+}
