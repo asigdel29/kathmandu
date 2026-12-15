@@ -19,4 +19,4 @@ Data notes: the zone stays `hills` with the default storeys. No footprint has a 
 
 - Taxi fare on the hill road from the east end (575, 614) to HillTop Kitchen (171, 642).
 - Forest walk: climb the footway and the track from the road (575, 614) to the upper slope.
-- Supply run on foot from the cafe (468, 725) to the houses at the south-east corner (641, 800).
+- Supply run on foot from the cafe (468, 725) to the houses at the south-east corner (641, 795).
