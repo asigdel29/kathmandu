@@ -7,7 +7,7 @@
 - A school campus of nine blocks stands north of the towers.
 - West of the towers, houses stand along narrow lanes on ground that climbs to the north-west.
 
-Data notes: the zone stays `suburb`. Sun Tower is 18 storeys. Published records give 13 floors for two of the other towers, so the six other tower footprints use 13 storeys. School blocks are `institutional` with their mapped storeys. The Gangabu Baptist Church is `institutional`. No footprint is removed.
+Data notes: the zone stays `suburb`. Sun Tower is 18 storeys. Published records give 13 floors for two of the other towers (Mars and Jupiter). The data does not say which footprints they are, so the six other tower footprints use 13 storeys as an estimate. School blocks are `institutional` with their mapped storeys. The Gangabu Baptist Church is `institutional`. No footprint is removed.
 
 ## POIs
 
