@@ -1,0 +1,10 @@
+{
+  "zone": "airport",
+  "defaultLevels": 2,
+  "buildings": {
+    "a225328746": {"style":"temple_brick","roof":"pitched","levels":2,"name":"Bishwasworup Temple"},
+    "a413775114": {"style":"institutional","roof":"flat"},
+    "a414516620": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a1826716396": {"style":"tin_shed","levels":1,"roof":"flat"}
+  }
+}
