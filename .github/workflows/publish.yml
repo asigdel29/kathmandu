@@ -41,21 +41,20 @@ jobs:
         run: |
           BEFORE='${{ github.event.before }}'
           if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then BEFORE=$(git rev-parse HEAD~1); fi
+          # A pipeline change rebuilds the world; a world change rebuilds the tiles it names.
           if [ '${{ inputs.all }}' = 'true' ] || [ -n "$(git diff --name-only $BEFORE ${{ github.sha }} -- packages/)" ]; then
-            TILES=$(curl -fsS "${WORLD_BASE_URL}data/v1/partition-summary.json" | jq -r '.tiles | to_entries[] | select(.value.kind == "content") | .key' | sort | tr '\n' ' ')
+            MODE=all; TILES=
           else
-            TILES=$(git diff --name-only $BEFORE ${{ github.sha }} -- world/tiles/ | awk -F/ '{print $3}' | sort -u | tr '\n' ' ')
+            MODE=changed; TILES=$(git diff --name-only $BEFORE ${{ github.sha }} -- world/tiles/ | awk -F/ '{print $3}' | sort -u | tr '\n' ' ')
           fi
+          # The app reads the tiles: when this push also changes the app, the app is deployed before the manifest is published.
+          APP=$(git diff --name-only $BEFORE ${{ github.sha }} -- apps/ packages/geo/ packages/schema/ | head -1)
+          echo "mode=$MODE" >> $GITHUB_OUTPUT
+          echo "app=${APP:+true}" >> $GITHUB_OUTPUT
           HEROES=$(git diff --name-only --diff-filter=AM $BEFORE ${{ github.sha }} -- 'world/heroes/*/hero.json' | awk -F/ '{print $3}' | sort -u | tr '\n' ' ')
           echo "tiles=$TILES" >> $GITHUB_OUTPUT
           echo "heroes=$HEROES" >> $GITHUB_OUTPUT
-          echo "tiles: $(echo $TILES | wc -w); heroes: $HEROES"
-      - name: build, validate and upload tiles
-        if: steps.cf.outputs.present == 'true' && steps.plan.outputs.tiles != ''
-        run: |
-          for t in ${{ steps.plan.outputs.tiles }}; do
-            bun run pipeline fetch-inputs $t && bun run pipeline build $t && bun run pipeline validate $t && bun run pipeline upload $t
-          done
+          echo "mode: $MODE; tiles: $(echo $TILES | wc -w); heroes: $HEROES"
       - name: hero models are published
         if: steps.cf.outputs.present == 'true' && steps.plan.outputs.heroes != ''
         run: |
@@ -66,8 +65,30 @@ jobs:
             [ "$code" = "200" ] || { echo "::error::$s: ${WORLD_BASE_URL}heroes/$s/$sha/model.glb returned $code"; exit 1; }
             echo "$s: model $sha published"
           done
+      - name: the app that reads the tiles is deployed
+        # A tile-format change needs the app that reads it live before the manifest is published (the app workflow runs on the same push).
+        if: steps.cf.outputs.present == 'true' && steps.plan.outputs.app == 'true' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 90); do
+            state=$(gh run list --repo ${{ github.repository }} --workflow app --commit ${{ github.sha }} --json status,conclusion --jq '.[0] | "\(.status)/\(.conclusion)"')
+            case "$state" in
+              completed/success) echo "app deployed"; exit 0 ;;
+              completed/*) echo "::error::the app deploy of this push ended as $state: the manifest is not published"; exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "::error::the app deploy of this push did not finish in 30 minutes: the manifest is not published"; exit 1
+      - name: build, validate and upload tiles, then publish the manifest
+        # Three passes (build with neighbours, validate, upload) and the manifest: tools/ops/publish-tiles.sh.
+        # A full rebuild is hours of work: when it cannot finish inside the job's limit, run tools/ops/rebuild-world.sh on a machine instead.
+        if: steps.cf.outputs.present == 'true' && (steps.plan.outputs.mode == 'all' || steps.plan.outputs.tiles != '')
+        timeout-minutes: 340
+        run: tools/ops/publish-tiles.sh ${{ steps.plan.outputs.mode }} ${{ steps.plan.outputs.tiles }}
       - name: manifest
-        if: steps.cf.outputs.present == 'true'
+        # A push that changes no tile (a landmark's recipe, a mission) still changes what the manifest carries.
+        if: steps.cf.outputs.present == 'true' && steps.plan.outputs.mode == 'changed' && steps.plan.outputs.tiles == ''
         run: |
           bun run pipeline manifest --merge "${WORLD_BASE_URL}manifest.json"
           bun run pipeline upload --manifest
