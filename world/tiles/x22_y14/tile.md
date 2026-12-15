@@ -1,12 +1,12 @@
 # x22_y14 - सानोथिमि (Sano Thimi)
 
-- Sano Thimi is in Madhyapur Thimi Municipality, Bhaktapur district, east of the airport. People call it the education hub of Nepal.
+- Sano Thimi is in Madhyapur Thimi Municipality, Bhaktapur district, south-east of the airport. People call it the education hub of Nepal.
 - The Council for Technical Education and Vocational Training (CTEVT) has its head office here, in the south of the tile.
 - Janak Education Materials Centre, the government company that prints school textbooks, fills a large yard in the east.
 - The Nepal National Library and the HSEB building stand in the north. UCEP and an SOS school have compounds in the south and west.
-- Two primary roads meet near the centre. The Sano Thimi-Bode road (सानोठिमी-बोडे सडक) goes north-east from the junction.
+- Two primary roads meet south of the centre. The Sano Thimi-Bode road (सानोठिमी-बोडे सडक) goes north-east from the junction.
 - About 525 buildings stand here. The school halls are long, one storey high, with pitched roofs.
-- Sensory detail: students in uniform at the gates at ten in the morning, and the hum of the printing presses.
+- Sensory detail: students in uniform at the gates, and the hum of the printing presses.
 
 Data notes: the zone stays `suburb` with the default storeys. Twelve school blocks, the library, the post office and the HSEB building are `institutional`, with mapped storeys and roof shapes. The 21 other footprints inside the CTEVT and UCEP areas are also `institutional`. The Rastriya Banijya Bank building is `commercial_glass`. No footprint is removed: none is under 6 m² or across a road. The signs and awnings stand on the Sano Thimi-Bode road, where the taxis also start. Walkers start on the lanes and footways.
 
