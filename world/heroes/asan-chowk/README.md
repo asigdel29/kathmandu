@@ -15,10 +15,12 @@ Tier B landmark on tile `x15_y17`. `paper.json` builds the two temples of the ma
 | Annapurna temple roofs | 3, all gilded | Nepali Times; Nepal Tourism Board |
 | Annapurna temple axis | Faces west | Nepali Times |
 | Annapurna temple guardians | Gilded lions at the door | Nepali Times |
-| Ganesh temple roofs | 2, brass | The Longest Way Home guide |
+| Ganesh temple storeys | 2, with a brass roof | The Longest Way Home guide |
 | Ganesh temple place | North side of the square | Kathmandu Valley Tours guide; OpenStreetMap |
 | Streets that meet in the square | 6 | Nepal Tourism Board |
 | Position of the Annapurna temple | 27.7073663, 85.3122240 | OpenStreetMap node 3569849497 |
+
+The guide gives two storeys for the Ganesh temple, not a roof count. The kit gives one roof to each storey, so the recipe builds two roofs.
 
 The sources do not give the size of the temples. The recipe uses estimates from the reference photos and from the open ground on the map:
 
