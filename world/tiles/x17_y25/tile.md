@@ -14,7 +14,7 @@ Data notes: the zone stays `suburb`. Ten school blocks and the health post are `
 - a683288720 - Indrayani - Hindu temple in its own small building
 - a2695571272 - Bhutkhel - park, with a dirt pitch of the same name
 - a600933112 - Indrayeni Community Forest - forest south of the Bhutkhel ground
-- n10009815103 - आयानस अस्पताल (Aayanas Hospital) - hospital point beside the main road, no footprint of its own
+- n10009815103 - आयानस अस्पताल (Ayaansh Yog Nature Cure Hospital; the map data spells the name आयानस) - hospital point beside the main road, no footprint of its own
 - a453873916 - health post - one storey with a pitched roof, no name in the data
 - a442389350 - school block - four storeys, no name in the data
 
