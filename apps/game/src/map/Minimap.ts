@@ -145,7 +145,8 @@ export class Minimap {
   private drawEdges(v: MapView, s: MinimapState): void {
     const ctx = this.ctx;
     for (const b of this.batches.values()) b.length = 0;
-    for (const e of s.graph.edges()) {
+    // only the tiles within reach of the print: the loaded world is tens of tiles, the print shows the streets around the player
+    for (const e of s.graph.edgesNear(s, CULL_M)) {
       if (e.removed) continue;
       const a = s.graph.node(e.from); const b = s.graph.node(e.to);
       if (!a || !b) continue;
