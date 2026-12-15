@@ -13,7 +13,7 @@ Data notes: default storeys are set to three (the suburb default) so the merge g
 
 - n1833834708 — गणेश मन्दिर (Ganesh Mandir) — Hindu temple at (747, 162); the building beside it (a684326752) is styled as a brick temple
 - n5107724122 — राधे राधे (Radhe Radhe) — place of worship with no mapped building; shrine prop at (441, 151)
-- a2193991256 — small Buddhist dome at (489, 106); prayer flags on either side
+- a2193991256 — small Buddhist dome at (489, 106); prayer flags to its north and west
 - n1833834841 — काभ्रे चर्च (Kavre Church) — Christian church at (625, 332)
 - n10230034889 — कोइनोनिया बनेपा चर्च (Koinonia Banepa Church) — Christian church at (544, 276)
 - n4243017315 — Chandika house — mapped viewpoint at (622, 254)
