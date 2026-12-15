@@ -1,7 +1,6 @@
 # x11_y13 - नयाँ बजार (Naya Bazar, Kirtipur)
 
-- The tile holds the central campus of Tribhuvan University (त्रिभुवन विश्वविद्यालय) on the north-east side of Kirtipur.
-- Tribhuvan University dates from 1959. It is the first national institution of higher education in Nepal.
+- The tile holds the central campus of Tribhuvan University (त्रिभुवन विश्वविद्यालय) on the north-east side of Kirtipur. The university dates from 1959 and is the first national institution of higher education in Nepal.
 - Central department blocks fill the north of the campus: English, Nepali, Management, Fine Arts, Sociology and Anthropology, and Buddhist Studies.
 - The B.P. Koirala Memorial Planetarium stands south of Kirtipur Road. The Kirtipur eye hospital and two hostels stand north of it.
 - TU road and Kirtipur Road meet near the middle of the tile. The Kirtipur ring road climbs the hill on the west side.
