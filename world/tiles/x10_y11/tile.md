@@ -6,7 +6,7 @@
 - The Koye Dana pond is at the north-east edge. A drinking-water tank, Naumule Khane Pani Tanki, stands above the road.
 - The Narayan Mandir and the Bar Peepal Chautari, a resting place under fig trees, are in the south-east.
 
-Data notes: the zone stays `suburb` with the default storeys. Two mapped commercial blocks are `commercial_glass`. The Narayan Mandir has no footprint and is drawn as a shrine. Signs and awnings stand on the Charghare road. Taxis start on the Charghare road, and walkers start on the paths and lanes. Farm tracks are not part of the road network of the tile.
+Data notes: the zone stays `suburb` with the default storeys. Two mapped commercial blocks are white plaster: glass fronts do not fit a hill village. The Narayan Mandir has no footprint and is drawn as a shrine. Signs and awnings stand on the Charghare road. Taxis start on the Charghare road, and walkers start on the paths and lanes. Farm tracks are not part of the road network of the tile.
 
 ## POIs
 
@@ -15,7 +15,7 @@ Data notes: the zone stays `suburb` with the default storeys. Two mapped commerc
 - n9642771138 - Naumule Khane Pani Tanki - drinking-water tank above the Charghare road
 - w152301643 - Koye Dana - pond at the north-east edge
 - n9642762731 - Bar Peepal Chautari - resting place under fig trees at the south-east corner
-- n9642752239 - Krishi Bikas Shakha - agriculture office beside the chautari
+- n9642752239 - Krishi Bikas Shakha - office beside the chautari, mapped as a government office
 
 ## Mission hooks
 

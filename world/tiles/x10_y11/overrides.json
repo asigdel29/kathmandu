@@ -1,7 +1,7 @@
 {
   "zone": "suburb",
   "buildings": {
-    "a684469558": {"style": "commercial_glass"},
-    "a684472144": {"style": "commercial_glass"}
+    "a684469558": {"style": "rcc_plaster_white"},
+    "a684472144": {"style": "rcc_plaster_white"}
   }
 }
