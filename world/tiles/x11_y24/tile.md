@@ -1,6 +1,6 @@
 # x11_y24 - Goldhunga north-west (गोलढुङ्गा)
 
-- The tile is named for the nearest place. Goldhunga lies about 1.8 km to the south-east, in Tarakeshwar Municipality.
+- The tile lies in Ward 5 of Tarakeshwar Municipality, the ward of the former Goldhunga village. The map point of Goldhunga lies about 1.3 km to the east-south-east, and the map names no nearer place.
 - This is hill country at the north-west rim of the valley. The ground lies between about 1,330 m and 1,440 m and is highest in the south-west.
 - One unnamed road winds across the north of the tile. Farm tracks and footpaths reach the rest.
 - Houses stand in small groups on the spurs between terraced fields.
