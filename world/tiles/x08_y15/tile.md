@@ -22,6 +22,6 @@ Data notes: the zone stays `suburb` with the default storeys. The school blocks,
 
 ## Mission hooks
 
-- Delivery: carry a load of bricks from the kiln gate (42, 297) to the school at (742, 496).
+- Delivery: carry a load of bricks from the west end of the tertiary road (42, 297) to the school at (742, 496).
 - Taxi fare: pick up a passenger at Ganeshman Park (549, 356) and go to Balkumari Temple (146, 703).
 - Photo: take the Naikap Chaur pitch (468, 208) with the terraces behind it.
