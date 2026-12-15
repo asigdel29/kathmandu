@@ -26,4 +26,4 @@ Data notes: the zone stays `suburb`. School blocks are `institutional` with thei
 
 - Taxi fare from the Ring Road (x 590, z 44) to the Nakhu bus stop (x 219, z 559).
 - Photo: the Sunrise Appartment tower (x 352, z 390), then the Bishnu Devi shrine (x 218, z 140).
-- Delivery on foot from the godown gate side (x 109, z 92) to Glorious Academy (x 265, z 604).
+- Delivery on foot from a godown warehouse (x 109, z 92) to Glorious Academy (x 265, z 604).
