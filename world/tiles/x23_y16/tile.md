@@ -23,5 +23,5 @@ Data notes: the zone stays `suburb`. Four school blocks and the Medd star health
 ## Mission hooks
 
 - Taxi fare from the Force park bus stop (x 235, z 172) to the Medd star health care building (x 135, z 702).
-- Temple round on foot: Siddhibinayak temple (x 245, z 551), then Harharmahadev temple (x 314, z 690).
+- Temple round on foot: Siddhibinayak temple (x 246, z 551), then Harharmahadev temple (x 319, z 692).
 - School run from Manohara English School (x 111, z 640) to Hope Educational Academy (x 371, z 581).
