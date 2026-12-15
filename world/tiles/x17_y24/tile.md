@@ -2,7 +2,7 @@
 
 - Tokha Saraswati is a part of Tokha Municipality, north of the Ring Road. It was a village development committee before the municipality was formed.
 - The Tokha road touches the west edge. Chyasundol Marg runs along the east edge.
-- Between the two roads, houses stand on narrow residential lanes. Two planned colonies show as tight rows.
+- Between the two roads, houses stand on narrow residential lanes. Khatri Colony Road is one named lane there.
 - A school campus of nine blocks stands at the north edge.
 - The Saraswati temple at Chasundol has the same name as the neighbourhood.
 
