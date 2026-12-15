@@ -3,7 +3,7 @@
 - This tile is in Tokha Municipality, north of the Ring Road. The data has no place name inside it.
 - The name Dhapasi comes from the published address of the Grande Towers complex, which stands in the south-east quarter.
 - Grande Towers is a group of apartment towers built from 2008 to 2011. Sun Tower has 18 floors.
-- The Tokha road (Tokha Sadak, then Chhahare-Tokha Sadak) runs north along the east edge and carries the buses.
+- The Tokha road (Tokha Sadak, then Chhahare-Tokha Sadak) runs north along the east edge. It is the widest road in the tile.
 - A school campus of nine blocks stands north of the towers.
 - West of the towers, houses stand along narrow lanes on ground that climbs to the north-west.
 
