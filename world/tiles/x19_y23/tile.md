@@ -2,7 +2,7 @@
 
 - Golfutar is a residential neighbourhood in the north of the valley, in Budhanilkantha Municipality.
 - Golfutar Sadak, a 14 m secondary road, runs from the south-west corner to the north edge.
-- Two national hospitals touch the tile. The neurological institute named for Upendra Devkota has its compound on the west side.
+- Two large hospitals touch the tile. The neurological institute named for Upendra Devkota has its compound on the west side.
 - A corner of the Shahid Gangalal National Heart Centre compound is in the south-west corner.
 - The Golfutar Football Ground and the Pakistan-Nepal Friendship Park are the open public places.
 - Terraced fields and forest cover the east side. Houses fill the west and south.
