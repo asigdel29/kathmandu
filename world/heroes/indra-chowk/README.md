@@ -11,7 +11,7 @@ Tier B landmark on tile `x14_y17`. `paper.json` builds the temple house on the w
 
 ## How the three tiers stand for the real front
 
-The real house has one large tile roof. The kit gives one roof to each storey. The recipe uses the three roofs in this way:
+The reference photo shows one large tile roof and a small canopy above the shops. The kit gives one roof to each storey. The recipe uses the three roofs in this way:
 
 1. The lowest roof is the tile canopy above the shops.
 2. The middle roof is the ledge of the balcony on the first floor, where the shrine is.
@@ -29,6 +29,8 @@ The real house has one large tile roof. The kit gives one roof to each storey. T
 | Door | Right-hand side of the front, between two brass lions | Lonely Planet |
 | Balcony lions | 4, in metal, above the street | Lonely Planet; Nepali Times |
 | Plan | 16.8 m by 5.9 m, long axis 23 degrees east of north | OpenStreetMap outline |
+
+The sources do not agree on the storeys. The Nepal Tourism Board and the conservation study give three. Nepali Times gives two. The recipe uses three.
 
 The sources do not give the height. The recipe builds 10.7 m with the finial: three storeys of 2.3 m, each with its roof. This value is an estimate from the reference photo.
 
