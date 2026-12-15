@@ -4,7 +4,7 @@
 - The name comes from the Baniyataar Micro Station, the microbus stand in the south-east corner.
 - The Dhaneshwar Mahadev temple is a Shiva temple on a small hill beside the stand. The hill gives a wide view of the valley.
 - Houses stand in groups along narrow residential lanes. Open fields fill the middle of the tile.
-- The ground climbs about 50 m from the east side to the west side.
+- The ground is lowest in the middle of the tile. It climbs about 50 m to the west ridge.
 - No main road crosses the tile. The widest roads are 5 m.
 
 Data notes: the zone stays `suburb`. The one mapped school block is `institutional` with four storeys. No footprint is removed. The lanes carry no shop data, so the signs mark the residential street with the most house fronts.
