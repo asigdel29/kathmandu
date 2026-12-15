@@ -11,12 +11,12 @@ Data notes: the zone stays `suburb` with the default storeys. The school buildin
 
 ## POIs
 
-- n4488410949 - सिद्धि गणेश मन्दिर (Siddhi Ganesh Mandir) - Hindu temple on Toudol Marga with no footprint; shrine prop at (387, 760)
+- n4488410949 - सिद्धि गणेश मन्दिर (Siddhi Ganesh Mandir) - Hindu temple on Toudol Marga with no footprint; shrine prop at (389, 762)
 - a2372916014 - Kathmandu Valley School - school with two pitches beside it, at (339, 797)
 - a55411890 - रानीबन (Raniban) - the forest that covers the slope above the houses
 
 ## Mission hooks
 
-- Delivery on foot: carry an offering from Sahiban Galli (665, 777) to the Siddhi Ganesh shrine (387, 760).
+- Delivery on foot: carry an offering from Sahiban Galli (665, 777) to the Siddhi Ganesh shrine (389, 762).
 - Photo: climb the steps from the highway side (762, 184) to the forest path junction (340, 228).
 - Taxi fare: pick up a walker on the Pasang Lhamu Highway (721, 115) and go to Kathmandu Valley School (339, 797).
