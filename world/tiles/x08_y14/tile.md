@@ -4,7 +4,7 @@
 - The Tribhuvan Rajpath crosses the north of the tile from east to west as a divided road. It is the first highway of Nepal, completed in 1956.
 - The highway goes west to the valley rim and then south to Birgunj on the border with India.
 - About 760 buildings stand here. Boshigaun, a long residential street, goes south-west from the highway.
-- Industry lines the highway: the Sipradi Trading yard, the Asian Paints building and the Frooti Factory. A brick kiln, Chandra Binayak Itta Udhyog, lies in the south.
+- The Sipradi Trading yard and the Frooti Factory stand near the highway. The Asian Paints building and a brick kiln, Chandra Binayak Itta Udhyog, lie in the south.
 - Bishnu Devi Park and a Saraswati temple stand in the south-east.
 - Sensory detail: the noise of trucks and buses on the highway, and the smell of the brick kiln in the dry season.
 
@@ -23,5 +23,5 @@ Data notes: the zone stays `suburb` with the default storeys. The school blocks 
 ## Mission hooks
 
 - Taxi fare: pick up a patient on the Tribhuvan Rajpath (219, 200) and go to Om Samaj Hospital (418, 210).
-- Delivery: carry paint tins from the Asian Paints building (398, 608) along Boshigaun to the highway (379, 214).
-- Photo: take the Sharashwati shrine (607, 708) with Bishnu Devi Park behind it.
+- Delivery: carry paint tins from the Asian Paints building (398, 608) north to the highway (379, 214).
+- Photo: take the Sharashwati shrine (607, 708) with Bishnu Devi Park beside it.
