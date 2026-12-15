@@ -4,7 +4,7 @@
 - The name is inside the tile: Bojepokhari Chowk, Bojepokhari Marg and the Bojepokhari water tank.
 - The Imadol - Tikathali road crosses the tile and carries the few shops. Most other lanes have no name.
 - The tile is a suburb of concrete houses at about 1,300 to 1,325 m, with farmland between the house groups.
-- Three schools are the largest buildings. Mahendra Adarsha Higher Secondary School has five blocks.
+- Three schools have the tallest mapped buildings, at up to six storeys. Mahendra Adarsha Higher Secondary School has five blocks.
 
 Data notes: the zone stays `suburb` with the default storeys. Ten school blocks are `institutional` with their mapped storeys and roof shapes. The Anandit Church is a point with no footprint and gets no prop. Signs and awnings stand on the Imadol - Tikathali road. Taxis start on the widest roads, and walkers start on the paths and lanes.
 
