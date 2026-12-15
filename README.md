@@ -92,7 +92,7 @@ so its frames do not depend on timing. The parts: `late/driveKit` (vehicles, tra
 Fly), `late/exploreKit` (landmarks, tour, search, Photo), `late/mapKit` (minimap, map), `late/streetKit` (props, street life,
 boards, road names, Tihar strings, weather paper), `late/airKit`, `late/heroKit` (the hero's paper model), the sky and far
 range, the audio, the missions, the paper heroes (`world/HeroLoader`), the far valley page (`world/FarField`), and the schema
-library (`world/tileSchemas`, `world/manifestCheck`). Keys pressed before their part is up are kept (`Input.carry`), and
+library (`world/tileSchemas`, `world/manifestCheck`). The gamepad and the touch controls (`late/controlsKit`, in the interface's chunk; `docs/controls.md`) load late too. Keys pressed before their part is up are kept (`Input.carry`), and
 `PropsGate`, `HeroGate` and `FarGate` stand in for the parts the streamer and the camera ask things of in the meantime.
 
 Two rules keep the first frame light: read the manifest with `readManifest` (no schema library), and do not import

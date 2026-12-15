@@ -88,7 +88,7 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
   `wrangler pages deploy apps/game/dist --project-name kathmandu --branch main`. A tile-format change needs the
   app that reads it deployed before the manifest is published.
 - Design history and the remaining phase-2 specs: `docs/plan.md` (`docs/contracts.md` wins where they differ).
-- Feature notes: `docs/vehicles.md`, `docs/flights.md`, `docs/sail-fly.md`, `docs/credits.md`.
+- Feature notes: `docs/vehicles.md`, `docs/flights.md`, `docs/sail-fly.md`, `docs/controls.md`, `docs/credits.md`.
 
 ## 6. Running many tasks in parallel
 

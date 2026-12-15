@@ -73,11 +73,12 @@ describe('one reading of a pad', () => {
     expect(f).toEqual({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, throttle: 0, keys: [] });
   });
   it('on foot or at the wheel: the left stick moves and steers, the right stick looks, the triggers drive', () => {
-    const f = readPad(pad({ axes: [1, -1, 0.59, -0.59], values: { 7: 1, 6: 0.25 } }), false);
+    const f = readPad(pad({ axes: [1, -1, 0.59, 0], values: { 7: 1, 6: 0.25 } }), false);
     expect(f.moveX).toBeGreaterThan(0.7);
     expect(f.moveY).toBeGreaterThan(0.7); // the stick pushed away from the player is forward
     expect(f.lookX).toBeCloseTo(0.5, 6);
-    expect(f.lookY).toBeCloseTo(-0.5, 6);
+    expect(f.lookY).toBe(0);
+    expect(readPad(pad({ axes: [0, 0, 0, -0.59] }), false).lookY).toBeCloseTo(-0.5, 6); // the dead zone is round, so each axis is checked alone
     expect(f.throttle).toBeCloseTo(1 - axisDeadZone(0.25, TRIGGER_DEAD_ZONE), 6);
   });
   it('the left trigger alone brakes, then reverses', () => {
