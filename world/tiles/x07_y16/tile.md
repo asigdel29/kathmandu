@@ -13,7 +13,7 @@ Data notes: the zone stays `suburb`. `overrides.json` has no building entries: t
 
 - a2423061106 - Champokhari Park - small park in the north-east quarter
 - w440451246 - tertiary road - 662 m across the south-west corner, no name in the data
-- Cherdung Street - the only named lane in the tile
+- w1211528622 - Cherdung Street - the only named lane in the tile
 
 ## Mission hooks
 
