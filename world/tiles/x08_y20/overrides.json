@@ -10,6 +10,6 @@
     "a683754220": {"style": "rcc_plaster_white", "roof": "flat"},
     "a683754252": {"style": "rcc_plaster_white", "roof": "flat"},
     "a683754340": {"style": "rcc_plaster_white", "roof": "flat"},
-    "a683754188": {"style": "rcc_plaster_white", "roof": "flat"}
+    "a683754188": {"style": "rcc_plaster_white", "levels": 3, "roof": "flat"}
   }
 }
