@@ -13,7 +13,7 @@ Data notes: the zone stays `suburb` with the default storeys. School and college
 
 - n3496148173 - धरमपुर (Dharampur) - the hamlet that names the tile, at (296, 613)
 - n4523205706 - हात्तीगौडा चोक (Hattigauda Chowk) - main junction on the Golphutar main road
-- a1491248902 - Budhanilkhantha Municipality office - the largest footprint in the tile
+- a1491248902 - Budhanilkhantha Municipality office - one of the largest footprints in the tile
 - a412134788 - Nepal Telecom - telecom office west of the municipality office
 - a488714944 - Hattigauda Commercial Complex - three-storey commercial block at the junction
 - n5185963879 - भद्रकाली मन्दिर (Bhadrakali Mandir) - Hindu temple in the north-west, drawn as a shrine
