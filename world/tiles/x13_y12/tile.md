@@ -1,6 +1,6 @@
 # x13_y12 - बस्नेतगाउँ (Basnetgaun)
 
-- Basnetgaun is a residential part of Lalitpur on the Bagdol side, inside the Ring Road's south-west bend, at about 1,290 m.
+- Basnetgaun is a residential part of Lalitpur on the Bagdol side, between the Ring Road and the Bagmati River, at about 1,290 m.
 - The Kathmandu Ring Road cuts the north-east corner as a divided carriageway with a service road on each side.
 - The Bagmati River (बागमती नदी) fills the south-west corner. The Indian Modern High School stands on its bank.
 - Mal Pokhari, a mapped common of open grass, covers much of the west half. A few large sheds stand on it.
