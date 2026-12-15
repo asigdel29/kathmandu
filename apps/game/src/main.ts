@@ -752,7 +752,7 @@ async function main(): Promise<void> {
   const makeTraffic = () => {
     if (!config.traffic) return;
     const K = driveKit!;
-    traffic = new K.Traffic(scene, physics, graph, K.tunings.vehicles, { ...K.rushHour(() => clock.time), paper: look.paper, cull: dynamicCull, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } });
+    traffic = new K.Traffic(scene, physics, graph, K.tunings.vehicles, { ...K.rushHour(() => clock.time), max: quality.maxTraffic, paper: look.paper, cull: dynamicCull, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } });
     traffic.update(0, start);
     expose({ traffic });
   };
@@ -790,7 +790,7 @@ async function main(): Promise<void> {
     const K = driveKit!;
     crowdBatch = new K.PuppetBatch(scene, K.FIGURE_POOL_DEFAULT);
     crowdBatch.precompile = precompile;
-    peds = new K.Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, paper: look.paper, batch: crowdBatch });
+    peds = new K.Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, max: quality.maxPeople, paper: look.paper, batch: crowdBatch });
     syncPedSpawns();
     peds.update(0, start);
     expose({ peds });

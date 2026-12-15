@@ -20,7 +20,7 @@ describe('pickQuality', () => {
 
 describe('QUALITY', () => {
   it('keeps the full look as the paper spec has it', () => {
-    expect(QUALITY.full).toEqual({ pixelRatioCap: 1.5, dynLevels: [1, 0.75, 0.5], shadowMap: 4096, blockerSamples: 16, filterSamples: 24, msaa: 4 });
+    expect(QUALITY.full).toEqual({ pixelRatioCap: 1.5, dynLevels: [1, 0.75, 0.5], shadowMap: 4096, blockerSamples: 16, filterSamples: 24, msaa: 4, maxTraffic: 60, maxPeople: 120 });
   });
   it('makes lite cheaper in every part, and never dearer', () => {
     const f = QUALITY.full, l = QUALITY.lite;
@@ -29,6 +29,8 @@ describe('QUALITY', () => {
     expect(l.blockerSamples).toBeLessThan(f.blockerSamples);
     expect(l.filterSamples).toBeLessThan(f.filterSamples);
     expect(l.msaa).toBeLessThan(f.msaa);
+    expect(l.maxTraffic).toBeLessThan(f.maxTraffic);
+    expect(l.maxPeople).toBeLessThan(f.maxPeople);
     expect(Math.min(...l.dynLevels)).toBeLessThan(Math.min(...f.dynLevels));
     for (const levels of [f.dynLevels, l.dynLevels]) { expect(levels[0]).toBe(1); expect([...levels].sort((a, b) => b - a)).toEqual([...levels]); }
   });

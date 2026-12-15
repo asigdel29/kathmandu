@@ -1,8 +1,8 @@
 /**
  * The drawing quality: what the picture costs the graphics chip. `full` is the look of the paper spec (a desktop, a
  * capture, a test). `lite` is for a phone or a tablet, whose chip fills far fewer pixels a second: the same scene and
- * the same paper, with a smaller shadow map, fewer shadow samples, less antialiasing and a lower floor for the
- * dynamic resolution. Pure: the caller reads the page and passes what it found.
+ * the same paper, with a smaller shadow map, fewer shadow samples, less antialiasing, a lower floor for the
+ * dynamic resolution and a thinner crowd and traffic. Pure: the caller reads the page and passes what it found.
  */
 export type Quality = 'full' | 'lite';
 
@@ -18,11 +18,14 @@ export interface QualitySettings {
   filterSamples: number;
   /** Multisampling of the scene's target. */
   msaa: number;
+  /** The most vehicles in the traffic and the most people on the street: each is simulated and drawn on the one thread a phone has to spare. */
+  maxTraffic: number;
+  maxPeople: number;
 }
 
 export const QUALITY: Readonly<Record<Quality, QualitySettings>> = {
-  full: { pixelRatioCap: 1.5, dynLevels: [1, 0.75, 0.5], shadowMap: 4096, blockerSamples: 16, filterSamples: 24, msaa: 4 },
-  lite: { pixelRatioCap: 1.5, dynLevels: [1, 0.8, 0.66, 0.5, 0.4], shadowMap: 2048, blockerSamples: 8, filterSamples: 12, msaa: 2 },
+  full: { pixelRatioCap: 1.5, dynLevels: [1, 0.75, 0.5], shadowMap: 4096, blockerSamples: 16, filterSamples: 24, msaa: 4, maxTraffic: 60, maxPeople: 120 },
+  lite: { pixelRatioCap: 1.5, dynLevels: [1, 0.8, 0.66, 0.5, 0.4], shadowMap: 2048, blockerSamples: 8, filterSamples: 12, msaa: 2, maxTraffic: 36, maxPeople: 72 },
 };
 
 export interface QualityEnv {

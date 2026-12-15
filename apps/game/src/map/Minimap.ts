@@ -2,6 +2,7 @@ import type { NavGraph } from '../traffic/NavGraph.ts';
 import { arrowPath, cardSheet, cutPiece, diamondPath, fibreFringe, markerPath, palette, pathOf, type MapPalette, type Tone } from '../ui/mapPaper.ts';
 import { tornRing } from '../ui/paperEdge.ts';
 import { edgeStyle, type EdgeStyle } from './edgeStyle.ts';
+import { NearEdges } from './nearEdges.ts';
 import { MINIMAP_CSS_PX, MINIMAP_PX, MINIMAP_RADIUS_M, minimapView, worldToMap, type MapView, type XZ } from './projection.ts';
 
 export interface MinimapState {
@@ -142,19 +143,17 @@ export class Minimap {
     ctx.drawImage(fg, 0, 0);
   }
 
+  private readonly near = new NearEdges();
+
   private drawEdges(v: MapView, s: MinimapState): void {
     const ctx = this.ctx;
     for (const b of this.batches.values()) b.length = 0;
-    // only the tiles within reach of the print: the loaded world is tens of tiles, the print shows the streets around the player
-    for (const e of s.graph.edgesNear(s, CULL_M)) {
-      if (e.removed) continue;
-      const a = s.graph.node(e.from); const b = s.graph.node(e.to);
-      if (!a || !b) continue;
-      if ((Math.abs(a.x - s.x) > CULL_M || Math.abs(a.z - s.z) > CULL_M) && (Math.abs(b.x - s.x) > CULL_M || Math.abs(b.z - s.z) > CULL_M)) continue;
-      const st = edgeStyle(e.cls);
+    // the streets round the player, kept between draws (the list is made again when he has moved or the world has changed)
+    for (const seg of this.near.around(s.graph, s.x, s.z, CULL_M)) {
+      const st = edgeStyle(seg.edge.cls);
       let batch = this.batches.get(st);
       if (!batch) { batch = []; this.batches.set(st, batch); }
-      const pa = worldToMap(v, a.x, a.z); const pb = worldToMap(v, b.x, b.z);
+      const pa = worldToMap(v, seg.ax, seg.az); const pb = worldToMap(v, seg.bx, seg.bz);
       batch.push(pa.px, pa.py, pb.px, pb.py);
     }
     ctx.lineCap = 'round';
