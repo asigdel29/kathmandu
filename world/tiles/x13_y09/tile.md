@@ -7,7 +7,7 @@
 - The east half is a dense net of lanes. The west half is terraced farmland and woods that fall towards the Bagmati side.
 - The ground lies between about 1,295 m and 1,375 m and is highest in the south-east.
 
-Data notes: the zone stays `suburb`. The two Shiva temples are `temple_brick` with pitched roofs. The school and a Christian place of worship are `institutional`. Five mapped commercial buildings are `commercial_glass`. Ten footprints are removed: nine slivers under 6 m2, and `a2664176796`, which an unclassified road crosses from wall to wall.
+Data notes: the zone stays `suburb`. The two Shiva temples are `temple_brick` with pitched roofs. The school and a Christian place of worship are `institutional`. Five mapped commercial buildings are `commercial_glass`. Nine slivers under 6 m2 are removed. The house `a2664176796` stays: the map draws its drive one level below it, so the drive runs under the house.
 
 ## POIs
 
