@@ -1,7 +1,7 @@
 # x07_y17 - कंकाली (Kankali)
 
 - The tile has no place name inside it. It is named for Kankali, the nearest place.
-- It lies in the hills west of Kathmandu, in the Ramkot area of Nagarjun Municipality.
+- It lies in the hills west of Kathmandu. The north of the tile is in Nagarjun Municipality and the south is in Chandragiri Municipality.
 - The ground climbs from about 1,420 m to about 1,675 m. The highest ground is on the west side.
 - Selfie Dada is a viewpoint on the west ridge, with a view east over the valley.
 - Houses stand in small groups along unpaved hill roads. Woods and terraced fields cover the slopes between them.
