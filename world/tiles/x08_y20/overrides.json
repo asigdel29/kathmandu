@@ -1,0 +1,14 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a3107556538": {"style": "rcc_plaster_white", "roof": "flat"},
+    "a455861518": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a455861520": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a455861522": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a455861524": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a683754218": {"style": "rcc_plaster_white", "roof": "flat"},
+    "a683754220": {"style": "rcc_plaster_white", "roof": "flat"},
+    "a683754252": {"style": "rcc_plaster_white", "roof": "flat"},
+    "a683754340": {"style": "rcc_plaster_white", "roof": "flat"}
+  }
+}
