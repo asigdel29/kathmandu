@@ -1,7 +1,7 @@
 # x18_y10 - एकता टोल (Ekata Tole)
 
-- Ekata Tole is a housing area between Hattiban and Imadol, in the south-east of Lalitpur. Its lanes carry letter names such as Street A and Street C.
-- The Imadol-Hattiban Road crosses the tile and is the longest named road.
+- Ekata Tole is a housing area between Hattiban and Imadol, in Mahalaxmi Municipality, Lalitpur district. Its lanes carry letter names such as Street A and Street C.
+- The Imadol-Hattiban Road crosses the tile.
 - A brick kiln, Shri Satyanarayan Itta Bhatta Udhyog, takes the open ground in the middle of the tile.
 - The Karmanasha Corridor road enters at the west edge. The Karmanasha Khola flows north of the tile.
 - A Buddhist gumba and a church stand near the north edge. Three schools serve the houses.
