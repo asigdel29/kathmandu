@@ -5,10 +5,9 @@
 - Hindus and Buddhists both worship at Adinath. People fix pots and pans to the temple walls as offerings.
 - The Swayambhu Purana says that Manjushri cut the gorge at Chobhar with his sword and drained the valley lake.
 - Manjushree park is on the south slope. The Bagmati River crosses the south-east corner.
-- A secondary road goes round the east and south foot of the hill. Stairs go up from the park side.
-- The pine forest Chobhar Salleri Ban covers the north-east slope.
+- A secondary road goes round the east and south foot of the hill. Stairs go up from the park side. The pine forest Chobhar Salleri Ban covers the north-east slope.
 
-Data notes: the zone stays `suburb`. The 82 houses within 110 m of the Adinath point are `newari_brick`, because the hilltop is an old Newar village. The temple has no footprint of its own in the data, so a shrine marks its point.
+Data notes: the zone stays `suburb`. The 82 houses within 110 m of the Adinath point are `newari_brick`, because the hilltop is an old Newar village. The 110 m radius is an estimate of the old village core, not a mapped boundary. The temple has no footprint of its own in the data, so a shrine marks its point.
 
 ## POIs
 
