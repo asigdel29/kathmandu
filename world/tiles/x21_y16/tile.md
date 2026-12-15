@@ -1,8 +1,8 @@
 # x21_y16 - तिलगंगा (Tilganga)
 
-- The tile lies on the east side of Tribhuvan International Airport. The airfield covers the west third of the tile.
+- The tile lies on the east side of Tribhuvan International Airport. The airfield covers the west two-thirds of the tile.
 - A secondary road, 9 m wide, follows the airfield edge from south to north. Dense housing fills the ground east of it.
-- Gothatar Marg (गोठाटार मार्ग) is the main street. It leaves the secondary road in the south and goes north-east.
+- Gothatar Marg (गोठाटार मार्ग) is the main street. It starts near the secondary road in the south and goes north to the east edge.
 - About 690 buildings stand here. The named ones are Gandhi Samudayek Hospital, a fruit market and the Kathmandu Airport View Hotel & Lodge.
 - A fire station stands inside the airfield, in the south-west corner.
 - Sensory detail: aircraft noise over the roofs, and fruit sellers who call out at the market.
