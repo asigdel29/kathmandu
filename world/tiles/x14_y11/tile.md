@@ -1,12 +1,11 @@
 # x14_y11 - नख्खु (Nakhu)
 
-- Nakhu is a neighbourhood of Lalitpur, south of the Ring Road, at about 1,320 m.
+- Nakhu is a neighbourhood of Lalitpur, south of the Ring Road. The ground lies between about 1,280 m and 1,330 m.
 - The Kathmandu Ring Road crosses the north-east corner of the tile.
 - The Ekantakuna - Tikabhairab Road runs south through the west half and carries the through traffic.
 - The warehouses of the Nepal Food Corporation godown fill the north-west corner.
-- The grounds of Nepal Mediciti Hospital reach the west edge. Nakhu Jail stands west of this tile, not in it.
-- Sunrise Apartment is the tallest block in the tile. The map data gives it 15 storeys.
-- Most other buildings are concrete houses on short residential lanes, with school blocks in three groups.
+- The grounds of Nepal Mediciti Hospital reach the west edge. Nakhu Jail stands east of them, inside the tile. The tile data has no footprint for the jail.
+- Sunrise Apartment is the tallest block in the tile. The map data gives it 15 storeys. Most other buildings are concrete houses on short residential lanes, with school blocks in three groups.
 
 Data notes: the zone stays `suburb`. School blocks are `institutional` with their mapped storeys and roof shapes. The five godown warehouses are one-storey `tin_shed`. The church building is `institutional`. No footprint is removed.
 
