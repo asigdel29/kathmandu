@@ -1,7 +1,7 @@
 # x15_y09 - Nakhipot (नखिपोट)
 
 - Nakhipot is a residential neighbourhood in Ward 14 of Lalitpur Metropolitan City, south of the Ring Road.
-- Kanti Lokhpath, the old road south towards Hetauda, clips the south-east corner. The Nakkhu Khola Corridor Marg runs along the low west side.
+- Kanti Lokpath (कान्ति लोकपथ), the highway from Lalitpur towards Hetauda, clips the south-east corner. The map spells it Kanti Lokhpath. The Nakkhu Khola Corridor Marg runs along the low west side.
 - Dunia Danda is the ridge in the middle of the tile. The map shows a green park, a spring and a walking trail on its west slope.
 - Four schools stand on the ridge, most of them near the Nakhipot bus stop and the basketball court in the north-east.
 - A stone tap, Nakhipot Hiti, and two small temples to Ganesh and Mahalaxmi stand along Buddha Marg.
