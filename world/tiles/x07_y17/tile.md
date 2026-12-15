@@ -16,6 +16,6 @@ Data notes: the zone stays `hills`. The one school block is `institutional` with
 
 ## Mission hooks
 
-- Taxi fare from the school side (x 756, z 714) up to the road below Selfie Dada (x 82, z 394).
+- Taxi fare from the east hill road (x 756, z 714) up to the road below Selfie Dada (x 82, z 394).
 - Photo: the valley from the Selfie Dada View Spot (x 136, z 414).
 - Delivery on foot from the hill road (x 321, z 458) to Janggola Khaja Ghar (x 46, z 264).
