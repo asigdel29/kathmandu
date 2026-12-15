@@ -4,7 +4,7 @@
 - Roads leave the junction for Lagankhel, Godawari, Dhapakhel and Chapagaun. Kanti Lokpath is the road to the south-west.
 - A microbus station stands beside the Satdobato-Godawari road.
 - The east side holds research campuses: the Nepal Academy of Science and Technology and the Nepal Agriculture Research Center.
-- More than fifteen schools and colleges stand in the tile. Mahendra Adarsha Vidyashram is the largest school ground.
+- More than a dozen schools and colleges are on the map inside the tile. Mahendra Adarsha Vidyashram stands north-east of the junction.
 - Tutepani is the hamlet at the south edge, on quieter lanes.
 
 Data notes: the zone stays `suburb` with the default storeys. School, college, hospital and clinic blocks are `institutional` with their mapped storeys and roof shapes. The research campus blocks are `institutional` too. The supermarket, the hotel and the named shops are styled by use. The Sapteshwar Mahadev Mandir has no footprint and is drawn as a shrine. Signs and awnings stand on the Satdobato-Godawari road and Kanti Lokpath. Taxis start on the ring road and the primary roads.
