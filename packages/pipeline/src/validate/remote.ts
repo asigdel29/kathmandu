@@ -147,9 +147,18 @@ export async function validateWorld(opts: ValidateWorldOptions): Promise<WorldRe
         return undefined;
       }
     };
-    const getJson = (f: string): Promise<unknown> => attempt(async () => {
+    /** The body of one object of the tile; a download that breaks off is an `ObjectError`, as an object the host does not give is. */
+    const getText = async (f: string): Promise<string> => {
       const res = await request(`${dir}${f}`, f, 'GET');
-      try { return await res.json() as unknown; } catch { throw new ObjectError(`${f}: not JSON`); }
+      try { return await res.text(); } catch (e) { throw new ObjectError(`${f}: the download broke off (${(e as Error).message})`); }
+    };
+    const getBytes = async (f: string): Promise<Uint8Array> => {
+      const res = await request(`${dir}${f}`, f, 'GET');
+      try { return new Uint8Array(await res.arrayBuffer()); } catch (e) { throw new ObjectError(`${f}: the download broke off (${(e as Error).message})`); }
+    };
+    const getJson = (f: string): Promise<unknown> => attempt(async () => {
+      const text = await getText(f);
+      try { return JSON.parse(text) as unknown; } catch { throw new ObjectError(`${f}: not JSON`); }
     });
     /** The bytes a download of the object takes when the host stores it gzipped; undefined when it does not say. */
     const gzipSize = async (url: string, label: string): Promise<{ found: boolean; gzip?: number }> => {
@@ -175,7 +184,7 @@ export async function validateWorld(opts: ValidateWorldOptions): Promise<WorldRe
     const layers = tileLayers(meta, 'water.glb' in meta.bytes);
     const [navRaw, propsRaw, heights, shops, stops, labels, transit, places, layerSizes] = await Promise.all([
       getJson('nav.json'), getJson('props.json'),
-      attempt(async () => new Uint8Array(await (await request(`${dir}height.f32`, 'height.f32', 'GET')).arrayBuffer())),
+      attempt(() => getBytes('height.f32')),
       optional('shops.json'), optional('stops.json'), optional('labels.json'), optional('transit.json'), optional('places.json'),
       Promise.all(layers.map(([f]) => gzipSize(`${dir}${f}`, f))),
     ]);

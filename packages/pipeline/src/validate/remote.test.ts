@@ -120,6 +120,34 @@ it('backs off, then gives up on an object that stays refused, and reports it', a
   expect(report.issues).toEqual([{ tile: 'x14_y17', level: 'error', kind: 'object', message: 'props.json: HTTP 429' }]);
 });
 
+it('sends a request again when the host gives no answer', async () => {
+  const { fetch } = fakeFetch(twoTileWorld());
+  let dropped = 0;
+  const waits: number[] = [];
+  const flaky: FetchLike = async (url, init) => {
+    if (url.endsWith('/meta.json') && dropped < 2) { dropped++; throw new TypeError('connection reset'); }
+    return fetch(url, init);
+  };
+  const report = await validateWorld({ baseUrl: BASE, fetch: flaky, sleep: async (ms) => { waits.push(ms); } });
+  expect(dropped).toBe(2);
+  expect(waits).toEqual([500, 500]);
+  expect(report.issues).toEqual([]);
+});
+
+it('reports a download that breaks off as a finding of its tile and checks the other tiles', async () => {
+  const { fetch } = fakeFetch(twoTileWorld());
+  /** A response whose headers arrive and whose body then fails, as a connection that the host resets does. */
+  const broken = (): Response => new Response(new ReadableStream<Uint8Array>({ pull(c) { c.error(new TypeError('connection reset')); } }), { status: 200 });
+  const cut: FetchLike = async (url, init) => (url.includes('x14_y17') && (url.endsWith('height.f32') || url.endsWith('props.json')) ? broken() : fetch(url, init));
+  const report = await validateWorld({ baseUrl: BASE, fetch: cut, sleep: noSleep });
+  // the two files are read at the same time: either can be the first to fail
+  expect(report.issues.map((i) => `${i.tile} ${i.level} ${i.kind} ${i.message}`).sort()).toEqual([
+    'x14_y17 error object height.f32: the download broke off (connection reset)',
+    'x14_y17 error object props.json: the download broke off (connection reset)',
+  ]);
+  expect(report).toMatchObject({ tiles: 2, ok: 1, withErrors: 1 });
+});
+
 it('reports an object the manifest points at that the host does not have', async () => {
   const world = twoTileWorld();
   delete world[`${BASE}tiles/x14_y17/${HASH_A}/roads.glb`];
