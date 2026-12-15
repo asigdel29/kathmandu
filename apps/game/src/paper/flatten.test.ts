@@ -1,3 +1,4 @@
+/** Checks the flattening of paper cards onto shared sheets: the draws, the joins, the glow print and the sheets of a still construction. */
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { installCanvas } from './buildings/testing.ts';
@@ -161,12 +162,15 @@ describe('sheetsOf', () => {
     const root = many(4);
     const cut = card(40); cut.name = 'page'; cut.position.set(0, 0, 9);
     for (const m of cut.material as THREE.Material[]) m.alphaTest = 0.5;
+    cut.userData.ground = true;
     const flag = card(41); flag.castShadow = false; flag.position.set(3, 0, 9);
     root.add(cut, flag);
     const sheets = sheetsOf(root, paper);
     const page = sheets.getObjectByName('page') as THREE.Mesh;
     expect(page.material).toBe(cut.material);
     expect(page.position.z).toBeCloseTo(9, 6);
+    // the marks of the mesh go with its copy (the count of standing cards leaves a ground page out by its mark)
+    expect(page.userData.ground).toBe(true);
     const rest = meshes(sheets).filter((m) => m !== page);
     expect(rest.length).toBe(2);
     expect(rest.filter((m) => !m.castShadow).length).toBe(1);

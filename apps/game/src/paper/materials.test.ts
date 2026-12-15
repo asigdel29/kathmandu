@@ -1,3 +1,4 @@
+/** Checks the material sweep: a lit surface goes on paper once, and a subtree marked `noSweep` is left alone. */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { fakePaper } from './landmarks/testkit.ts';

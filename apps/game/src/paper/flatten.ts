@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaperTextures } from './lib/paperkit-3d.js';
 import { bakeCards, type Baked } from './props/bake.ts';
 
+/** How `flattenCards` joins the cards it flattens. */
 export interface FlattenOptions {
   /**
    * The node a card is rigid against: the cards that name the same node become one mesh under it. A card for which
@@ -181,6 +182,7 @@ function* sheetSteps(root: THREE.Object3D, paper: PaperTextures, side: number): 
     if (isPlainCard(mesh)) { plain.push(mesh); return; }
     const copy = new THREE.Mesh(mesh.geometry, mesh.material);
     copy.name = mesh.name; copy.castShadow = mesh.castShadow; copy.receiveShadow = mesh.receiveShadow; copy.renderOrder = mesh.renderOrder;
+    copy.userData = { ...mesh.userData }; // its marks too (a ground page is not counted as a standing card)
     copy.applyMatrix4(mesh.matrixWorld);
     out.add(copy);
   });

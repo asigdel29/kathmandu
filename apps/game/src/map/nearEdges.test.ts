@@ -1,3 +1,4 @@
+/** Checks the kept list of streets near a point: what it holds and when it is made again. */
 import { describe, expect, it } from 'vitest';
 import type { GraphEdge, GraphNode } from '../traffic/NavGraph.ts';
 import { NearEdges, SLACK_M } from './nearEdges.ts';

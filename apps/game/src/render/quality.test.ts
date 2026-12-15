@@ -1,3 +1,4 @@
+/** Checks the choice of the drawing quality and the settings of the full and the lite picture. */
 import { describe, expect, it } from 'vitest';
 import { pickQuality, QUALITY } from './quality.ts';
 
