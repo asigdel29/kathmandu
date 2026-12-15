@@ -248,6 +248,7 @@ The game shows the same list in Pause, then Credits. `docs/credits.md` gives the
 - Paper kit: the papercraft kit by Shikhar (MIT). `docs/credits.md` has the licence notice.
 - 3D library: three.js (MIT). https://threejs.org/
 - Vehicle physics: Rapier (Apache-2.0). https://rapier.rs
+- Data checks: Zod (MIT). https://zod.dev/
 
 ### Fonts
 

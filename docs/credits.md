@@ -39,12 +39,13 @@ SOFTWARE.
 
 ## Libraries
 
-The game bundles two open-source libraries (`apps/game/package.json`).
+The game bundles three open-source libraries (`apps/game/package.json`, `packages/schema/package.json`).
 
 | Library | Link | Licence | Use |
 |---|---|---|---|
-| three.js | https://threejs.org/ | MIT | the 3D renderer and the scene |
+| three.js (`three`) | https://threejs.org/ | MIT | the 3D renderer and the scene |
 | Rapier (`@dimforge/rapier3d-compat`) | https://rapier.rs | Apache-2.0 | vehicle physics |
+| Zod (`zod`) | https://zod.dev/ | MIT | the checks of the tile files and the manifest |
 
 ## Credits screen
 

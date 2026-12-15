@@ -47,6 +47,24 @@ describe('the credits the screen lists', () => {
       if (c.url) expect(readme, `${c.url} in README.md`).toContain(c.url);
     }
   });
+  it('credits every library the game bundles', () => {
+    const dependencies = (path: string): string[] => Object.keys((JSON.parse(read(path)) as { dependencies?: Record<string, string> }).dependencies ?? {});
+    // the libraries of the game and of the workspace packages it bundles (`@ktm/schema`, `@ktm/geo`)
+    const bundled = dependencies('../../package.json').flatMap((name) => (name.startsWith('@ktm/') ? dependencies(`../../../../packages/${name.slice(5)}/package.json`) : [name]));
+    // a new library must be added here, on the screen and in the docs, with the licence its package states
+    const credited: Record<string, { who: string; licence: string }> = {
+      three: { who: 'three.js', licence: 'MIT' },
+      '@dimforge/rapier3d-compat': { who: 'Rapier', licence: 'Apache-2.0' },
+      zod: { who: 'Zod', licence: 'MIT' },
+    };
+    expect(bundled.sort()).toEqual(Object.keys(credited).sort());
+    const doc = read('../../../../docs/credits.md');
+    const code = CREDITS.find((s) => s.title === 'Code')!.credits;
+    for (const [name, { who, licence }] of Object.entries(credited)) {
+      expect(code.find((c) => c.who === who)?.licence, name).toBe(licence);
+      expect(doc, `${name} in docs/credits.md`).toContain(`\`${name}\``);
+    }
+  });
 });
 
 describe('the credits screen loads after the first frame', () => {

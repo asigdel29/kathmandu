@@ -43,6 +43,7 @@ export const CREDITS: readonly CreditSection[] = [
       { what: 'Paper kit', who: 'Shikhar', licence: 'MIT' },
       { what: '3D library', who: 'three.js', licence: 'MIT', url: 'https://threejs.org/' },
       { what: 'Vehicle physics', who: 'Rapier', licence: 'Apache-2.0', url: 'https://rapier.rs' },
+      { what: 'Data checks', who: 'Zod', licence: 'MIT', url: 'https://zod.dev/' },
     ],
   },
   {
