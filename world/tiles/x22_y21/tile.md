@@ -1,7 +1,7 @@
 # x22_y21 - तिन्चुली (Tinchuli)
 
 - The tile has no place name inside it. It is named for Tinchuli, the nearest place.
-- It is a dense residential area about 1.7 km north-east of the Boudhanath stupa.
+- It is a dense residential area about 1.8 km north-north-east of the Boudhanath stupa.
 - The tile holds 881 house footprints on more than 10 km of residential lanes.
 - No main road crosses the tile. Secondary roads touch only the north-west and south-east corners.
 - Two Hindu temples stand in the south-west quarter: Om Mahamrityunjaya Shiva Mandir and Shree Balkumari Mandir.
