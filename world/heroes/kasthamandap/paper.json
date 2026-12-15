@@ -17,6 +17,18 @@
         "params": { "steps": 5, "width": 3.2, "run": 0.9, "rise": 0.17, "headingDeg": 281.5, "parapet": 0.4, "fit": "ground" }
       },
       {
+        "kit": "plinth", "at": [-1.85, 9.11], "yawDeg": 0, "scale": 1, "seedOffset": 4,
+        "params": { "steps": 5, "width": 2.4, "run": 0.9, "rise": 0.17, "headingDeg": 11.5, "parapet": 0, "fit": "ground" }
+      },
+      {
+        "kit": "plinth", "at": [-9.11, -1.85], "yawDeg": 0, "scale": 1, "seedOffset": 5,
+        "params": { "steps": 5, "width": 2.4, "run": 0.9, "rise": 0.17, "headingDeg": 101.5, "parapet": 0, "fit": "ground" }
+      },
+      {
+        "kit": "plinth", "at": [1.85, -9.11], "yawDeg": 0, "scale": 1, "seedOffset": 6,
+        "params": { "steps": 5, "width": 2.4, "run": 0.9, "rise": 0.17, "headingDeg": 191.5, "parapet": 0, "fit": "ground" }
+      },
+      {
         "kit": "lion", "at": [7.8, 3.85], "yawDeg": -78.5, "scale": 1, "seedOffset": 1,
         "params": { "height": 1.3 }
       },
