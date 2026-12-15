@@ -7,7 +7,7 @@
 - The ground is almost level, between about 1,295 m and 1,320 m.
 - The map also names Bistagau and Sarkidhik inside the tile.
 
-Data notes: the zone stays `suburb`. The five school blocks are `institutional` with their mapped storeys; four of them have pitched roofs. One footprint is removed because a service road runs through it from wall to wall.
+Data notes: the zone stays `suburb`. The five school blocks are `institutional` with their mapped storeys; four of them have pitched roofs. No footprint is removed. One building near the east edge stands over a covered service lane, as the map draws it.
 
 ## POIs
 
