@@ -1,8 +1,8 @@
 # x15_y24 - बानियाटार (Baniyatar)
 
-- This tile is a residential part of Tokha Municipality, north of the Ring Road.
+- This tile is a residential area north of the Ring Road. The west half is in Tarakeshwar Municipality and the east half is in Tokha Municipality.
 - The name comes from the Baniyataar Micro Station, the microbus stand in the south-east corner.
-- The Dhaneshwar Mahadev temple is a Shiva temple on a small hill beside the stand. The hill gives a wide view of the valley.
+- The Dhaneshwar Mahadev temple is a Shiva temple on the slope beside the stand.
 - Houses stand in groups along narrow residential lanes. Open fields fill the middle of the tile.
 - The ground is lowest in the middle of the tile. It climbs about 50 m to the west ridge.
 - No main road crosses the tile. The widest roads are 5 m.
