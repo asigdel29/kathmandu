@@ -4,7 +4,7 @@
 - Tarakeshwar Municipality was formed in 2014 from seven village development committees. Goldhunga, one of them, has its place name just west of the tile.
 - The Basnetar-Balaju road crosses the tile from north to south. The Lambagar road leaves the junction to the east.
 - The tile is a dense suburb of concrete houses on ground that rises to the north-west.
-- Schools are the largest buildings. Nine named schools are on the map inside the tile.
+- Schools are among the largest buildings. Nine named schools are on the map inside the tile.
 
 Data notes: the zone stays `suburb` with the default storeys. Sixteen school blocks are `institutional` with their mapped storeys and roof shapes. The Mahadev Mandir has no footprint and is drawn as a shrine. Signs and awnings stand on the Basnetar-Balaju road. Taxis start on the tertiary roads, and walkers start on the paths and lanes.
 
@@ -13,7 +13,7 @@ Data notes: the zone stays `suburb` with the default storeys. Sixteen school blo
 - n1656075938 - Sanopul Chowk - the junction that names the tile
 - n11887158796 - Sanopul - bus station on the Basnetar-Balaju road, beside the junction
 - n2155694896 - महादेव मन्दिर (Mahadev Mandir) - Hindu place of worship on Gairigaun street, drawn as a shrine
-- a454553194 - Sunflower Academy - one-storey school block, the largest footprint in the tile
+- a454553194 - Sunflower Academy - one-storey school block, the largest school footprint in the tile
 - a454553256 - Shree Yantra English Academy - five-storey school block in the east
 - a454553262 - Children Herald Academy - two-storey school block north of the Lambagar road
 
