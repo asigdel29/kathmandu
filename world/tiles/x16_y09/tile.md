@@ -2,7 +2,7 @@
 
 - The tile has no place name inside it. It is named for Nakhipot, the nearest place. Street addresses in the tile use Khumaltar.
 - It is a residential part of Lalitpur, south of the Ring Road.
-- ICIMOD, the International Centre for Integrated Mountain Development, has its head office building in the south of the tile.
+- ICIMOD, the International Centre for Integrated Mountain Development, has its head office in Khumaltar. The data names one ICIMOD building in the south of the tile.
 - Dhapakhel Marg runs north to south through the east half. Kanti Lokhpath crosses the west side.
 - Sumeru Hospital stands on Dhapakhel Marg at the south edge.
 - A block of farmland lies east of Dhapakhel Marg. The DDC compound stands on the west side of the road.
