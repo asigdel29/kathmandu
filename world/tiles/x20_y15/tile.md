@@ -7,7 +7,7 @@
 - Houses and small clinics pack the north-west corner along Siddhi Binayak Marga. A second cluster of houses stands in the south-east.
 - The airport runway crosses the middle of the tile. Open airport ground with service roads lies on both sides of it.
 
-Data notes: the zone changes from `airport` to `suburb` with four storeys, because most footprints are town houses. The clinic, the two hospital blocks, the school block and the CGO Complex are `institutional`. The aeroplane footprint is a 6 m `tin_shed` shape. The warehouse is a one-storey `tin_shed`. Two red gabled blocks get pitched roofs. No footprint crosses a road, so none is removed. Signs and awnings stand on the facades of Siddhi Binayak Marga.
+Data notes: the zone changes from `airport` to `suburb` with four storeys, because most footprints are town houses. The 52 unstyled buildings inside the airfield are `institutional`, two storeys where no storeys are mapped. The clinic, the two hospital blocks, the school block and the CGO Complex are `institutional`. The aeroplane footprint is a 6 m `tin_shed` shape. The warehouse is a one-storey `tin_shed`. Two red gabled blocks get pitched roofs. No footprint crosses a road, so none is removed. Signs and awnings stand on the facades of Siddhi Binayak Marga.
 
 ## POIs
 
