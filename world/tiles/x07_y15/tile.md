@@ -1,8 +1,8 @@
 # x07_y15 - बलम्बु (Balambu)
 
 - Balambu is a settlement of Chandragiri Municipality, in the west of the valley. The partition name of the tile is Bishnudevi.
-- The Nepal Armed Police Force Hospital is the largest building. It serves police personnel and their families, and it keeps beds for local people.
-- Nilam Hospital, a five-storey block, stands south-west of the police hospital.
+- The Nepal Armed Police Force Hospital is the largest building. It serves Armed Police Force personnel and their families, and it keeps beds for local people.
+- Nilam Hospital, a five-storey block, stands south-west of the APF hospital.
 - Two brick kilns stand on the open ground: Chundevi Itta Udhyog and Balkumari Itta Udhyog.
 - Houses stand along tertiary roads and residential lanes, with farmland between the groups.
 
@@ -14,7 +14,7 @@ Data notes: the zone stays `suburb` with the default storeys. The two hospitals 
 - a452944426 - Nilam Hospital - five-storey hospital block
 - a584567120 - Chundevi itta Udhyog - brick kiln ground in the north-west
 - a584567126 - Balkumari Itta udhyog - second brick kiln ground
-- a2565699526 - Locus Tour and Treavels - travel office opposite gate 2 of the police hospital
+- a2565699526 - Locus Tour and Treavels - travel office opposite gate 2 of the APF hospital
 - n13846153802 - जमुना पार्टी (Jamuna party) - bus stop at the north-east edge
 
 ## Mission hooks
