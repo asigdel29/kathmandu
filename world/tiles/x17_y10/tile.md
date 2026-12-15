@@ -2,7 +2,7 @@
 
 - Khumaltar is a neighbourhood of Lalitpur Metropolitan City, east of Satdobato and south of the ring road.
 - The Gwarko-Hattiban road runs north to south through the tile. The Satdobato-Godawari road crosses the south-west corner.
-- Khumaltar is known for public institutions. The Alternative Energy Promotion Centre stands here, and the science academy campus reaches in from the west.
+- Public institutions stand in Khumaltar. The Alternative Energy Promotion Centre is one of them, and the science academy campus reaches in from the west.
 - The Asian Institute of Technology and Management has the tallest block, at seven storeys.
 - Khumaltar Height is the residential part. Its lanes carry the names Khumaltar Height Marg Uttar and Purba.
 - The Karmanasha Khola flows just north-east of the tile. Bhelpa Karmanasa Marg leads down to it.
