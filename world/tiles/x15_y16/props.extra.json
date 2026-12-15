@@ -4,7 +4,7 @@
   {"type":"taxi_spawn","x":188.55,"y":12.93,"z":41.7,"rotY":3.071,"scale":1},
   {"type":"taxi_spawn","x":755.29,"y":-5.15,"z":428.31,"rotY":-1.79,"scale":1},
   {"type":"ped_spawn","x":411.14,"y":5.29,"z":378.49,"rotY":-1.778,"scale":1},
-  {"type":"ped_spawn","x":40.57,"y":9.49,"z":89.55,"rotY":0.826,"scale":1},
+  {"type":"ped_spawn","x":41.32,"y":9.52,"z":88.8,"rotY":0.826,"scale":1},
   {"type":"ped_spawn","x":760.34,"y":-0.04,"z":89.08,"rotY":1.432,"scale":1},
   {"type":"ped_spawn","x":214.28,"y":1.69,"z":759.89,"rotY":0.135,"scale":1},
   {"type":"ped_spawn","x":763.36,"y":-5.05,"z":439.72,"rotY":-1.786,"scale":1},
