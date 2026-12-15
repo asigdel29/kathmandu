@@ -20,7 +20,7 @@ Data notes: the zone stays suburb and the default is three storeys. University, 
 - a603769432 - National Ayurvedic Research and Training Center - hospital block at (69, 488)
 - a358486284 - Ayurvedic Teaching Hospital (OPD) - hospital block at (281, 592)
 - w205160981 - Central Horticulture Center - government orchard ground at (65, 715)
-- w181416666 - KUKL water treatment plant - water works at (419, 706)
+- a402478474 - Kathmandu Valley Water Supply Limited - water basin of the water works at (423, 703)
 - n1960744390 - Naya Bato - bus stop at (648, 549)
 
 ## Mission hooks
