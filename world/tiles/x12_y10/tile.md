@@ -4,7 +4,7 @@
 - The Jal Binayak Temple stands on the river bank below the gorge. It is one of the four Binayak (Ganesh) shrines of the valley.
 - Legend says that Manjushree cut the gorge with a sword to drain the valley lake. Manjushree park beside the road carries the name.
 - The Dakshinkali Road (दक्षिणकाली रोड) climbs through the west half. Newari khaja ghar eating houses line it near the temple.
-- The tile lies in Kirtipur Municipality; the Ward no 6 office stands by the temple steps.
+- The west bank lies in Kirtipur Municipality; its Ward no 6 office stands by the temple steps. The east bank lies in Lalitpur Metropolitan City.
 - The ground rises from about 1,265 m at the river to about 1,375 m on the east slope.
 
 Data notes: the zone stays `suburb`. The Jal Binayak Temple and Chibal mandir are `temple_brick` with pitched roofs. The ward office and the Fasalko Mandali Church are `institutional`. One sliver of 3.6 m2 is removed. The partition names the tile for Tallogau, which lies in the next tile east.
