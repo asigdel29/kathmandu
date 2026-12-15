@@ -1,0 +1,61 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a600855052": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "CGO Complex"
+    },
+    "a600855046": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a601243532": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a2752862146": {
+      "height": 6,
+      "roof": "flat",
+      "style": "tin_shed",
+      "name": "Aircraft Museum Kathmandu"
+    },
+    "a452793858": {
+      "levels": 7,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Trishuli Medical & Polyclinic"
+    },
+    "a454239562": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a683065142": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Motherland Hospital"
+    },
+    "a445704648": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a436705486": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "rcc_plaster_pastel",
+      "name": "Purano Karki Hotel and Fast Food"
+    },
+    "a999455916": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "tin_shed"
+    }
+  }
+}
