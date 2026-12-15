@@ -2,8 +2,8 @@
 
 - The tile is in Tokha Municipality, on the road north to Tokha. It is named for Bhutkhel, the park and dirt pitch on its west side.
 - The Chhahare-Tokha Sadak, a 10 m secondary road, runs north through the west half.
-- The Indrayeni Community Forest lies south of the Bhutkhel ground. The Indrayani temple stands at its west edge.
-- School blocks stand in four places along the main road.
+- The Indrayeni Community Forest lies south of the Bhutkhel ground. The Indrayani temple stands at the west side of the ground.
+- School blocks stand in several places near the main road.
 - East of the road, houses stand in loose groups between terraces.
 - Five long farm sheds stand near the north edge.
 
