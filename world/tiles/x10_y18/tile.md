@@ -12,7 +12,7 @@ Data notes: the zone stays suburb and the default is three storeys. School and c
 ## POIs
 
 - n5766285431 - सीतापाइला मन्दिर (Sitapaila Temple) - Hindu temple with no mapped building; shrine prop at (102, 189)
-- n4469707689 - आइतबारे मन्दिर (Aaitabarey Temple) - Hindu temple with no mapped building; shrine prop at (436, 653)
+- n4469707689 - आइतबारे मन्दिर (Aaitabarey Temple) - Hindu temple with no mapped building; shrine prop at (434, 652)
 - n4469657490 - पञ्चकुमारी मन्दिर (Panchakumari Mandir) - Hindu temple with no mapped building; shrine prop at (551, 699)
 - n14073012721 - Thrangu Tara Abbey Monastry - Buddhist monastery; the block beside the point (a683835254) is brick
 - w227933475 - Sitapaila Sub Health Post - health post of three storeys at (419, 364)
