@@ -1,8 +1,7 @@
 # x08_y14 - बिष्णुदेवी (Bishnudevi)
 
 - The tile covers the Satungal side of Bishnudevi, on the west side of the valley, in Chandragiri Municipality.
-- The Tribhuvan Rajpath crosses the north of the tile from east to west as a divided road. It is the first highway of Nepal, completed in 1956.
-- The highway goes west to the valley rim and then south to Birgunj on the border with India.
+- The Tribhuvan Rajpath crosses the north of the tile from east to west as a divided road. It is the first highway of Nepal, completed in 1956. The highway goes west to the valley rim and then south to Birgunj on the border with India.
 - About 760 buildings stand here. Boshigaun, a long residential street, goes south-west from the highway.
 - The Sipradi Trading yard and the Frooti Factory stand near the highway. The Asian Paints building and a brick kiln, Chandra Binayak Itta Udhyog, lie in the south.
 - Bishnu Devi Park and a Saraswati temple stand in the south-east.
