@@ -66,12 +66,14 @@ export function flatMaterialOf(root: THREE.Object3D): THREE.MeshLambertMaterial 
 /**
  * Flatten the cards under `root` in place. `root` must stand at the origin with no parent (a template, before it is
  * cloned). Clones made after this share the flattened geometry and the one material. A second call does nothing.
+ * Gives the material of the sheet, or undefined when no mesh under `root` is a plain card.
  */
-export function flattenCards(root: THREE.Object3D, paper: PaperTextures, opts: FlattenOptions = {}): THREE.MeshLambertMaterial {
+export function flattenCards(root: THREE.Object3D, paper: PaperTextures, opts: FlattenOptions = {}): THREE.MeshLambertMaterial | undefined {
   const done = flatMaterialOf(root);
   if (done) return done;
   root.updateMatrixWorld(true);
   const cards = cardsUnder(root);
+  if (cards.length === 0) return undefined; // nothing here is a plain card: all of it is drawn as it was
   const baked = bake(cards, paper);
   const joined = new Map<THREE.Object3D, { cards: THREE.Mesh[]; parts: THREE.BufferGeometry[] }>();
   const inverse = new THREE.Matrix4(), rel = new THREE.Matrix4();

@@ -76,7 +76,7 @@ describe('flattenCards', () => {
     const warm = card(4, '#ffd27a'), blue = card(5, '#0000ff');
     blue.position.x = 2;
     root.add(warm, blue);
-    const material = flattenCards(root, paper);
+    const material = flattenCards(root, paper)!;
     expect(material.emissiveMap).toBeTruthy();
     expect(material.emissive.getHexString()).toBe('ffffff');
     const c = material.emissiveMap!.image as { width: number; height: number; getContext(k: '2d'): CanvasRenderingContext2D };
@@ -107,6 +107,17 @@ describe('flattenCards', () => {
     expect(isPlainCard(cut)).toBe(false);
     const material = flattenCards(root, paper);
     expect(plain.material).toBe(material);
+    expect(Array.isArray(cut.material)).toBe(true);
+  });
+});
+
+describe('flattenCards with nothing to flatten', () => {
+  it('leaves a construction with no plain card as it was', () => {
+    const root = new THREE.Group();
+    const cut = card(8);
+    for (const m of cut.material as THREE.Material[]) m.alphaTest = 0.5;
+    root.add(cut);
+    expect(flattenCards(root, paper)).toBeUndefined();
     expect(Array.isArray(cut.material)).toBe(true);
   });
 });
