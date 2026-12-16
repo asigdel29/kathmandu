@@ -1,0 +1,19 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1789784180": {"style": "tin_shed", "levels": 1},
+    "a1789784182": {"style": "tin_shed", "levels": 1},
+    "a1789784184": {"style": "tin_shed", "levels": 1},
+    "a1789784186": {"style": "tin_shed", "levels": 1},
+    "a1789784188": {"style": "tin_shed", "levels": 1},
+    "a1789784190": {"style": "tin_shed", "levels": 1},
+    "a1925826846": {"style": "tin_shed", "levels": 1},
+    "a1925826848": {"style": "tin_shed", "levels": 1},
+    "a1925826850": {"style": "tin_shed", "levels": 1},
+    "a689769708": {"style": "rcc_plaster_white"},
+    "a689769714": {"style": "rcc_plaster_white"},
+    "a689769716": {"style": "rcc_plaster_white"},
+    "a689769720": {"style": "rcc_plaster_white"},
+    "a891697138": {"style": "institutional", "name": "एनआरएन स्वास्थ्य सेवा प्रा. लि."}
+  }
+}
