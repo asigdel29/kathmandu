@@ -84,18 +84,23 @@ export class PaperMaterials {
   /** Put every lit surface under `root` on paper (meshes that already are stay as they are). */
   sweep(root: THREE.Object3D): number {
     let n = 0;
-    root.traverse((o) => {
+    const visit = (o: THREE.Object3D): void => {
+      // a subtree that is only kept to be read (a landmark's cards behind its sheets) is never drawn: nothing in it to put on paper
+      if (o.userData.noSweep) return;
       const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh || !mesh.material) return;
-      const hasUv = !!mesh.geometry?.getAttribute('uv');
-      if (Array.isArray(mesh.material)) {
-        if (mesh.material.every((x) => x.userData.paper)) return;
-        mesh.material = mesh.material.map((x) => this.convert(x, hasUv)); n++;
-      } else if (!mesh.material.userData.paper) {
-        const c = this.convert(mesh.material, hasUv);
-        if (c !== mesh.material) { mesh.material = c; n++; } else mesh.material.userData.paper = true; // basic, sprite: leave, and stop re-checking
+      if (mesh.isMesh && mesh.material) {
+        const hasUv = !!mesh.geometry?.getAttribute('uv');
+        if (Array.isArray(mesh.material)) {
+          if (!mesh.material.every((x) => x.userData.paper)) { mesh.material = mesh.material.map((x) => this.convert(x, hasUv)); n++; }
+        } else if (!mesh.material.userData.paper) {
+          const c = this.convert(mesh.material, hasUv);
+          if (c !== mesh.material) { mesh.material = c; n++; } else mesh.material.userData.paper = true; // basic, sprite: leave, and stop re-checking
+        }
       }
-    });
+      const kids = o.children;
+      for (let i = 0; i < kids.length; i++) visit(kids[i]!);
+    };
+    visit(root);
     return n;
   }
 }
