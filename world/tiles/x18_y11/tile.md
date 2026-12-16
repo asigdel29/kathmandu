@@ -3,7 +3,7 @@
 - The tile lies in Mahalaxmi Municipality, Lalitpur district. Its centre is in ward 1; the corners touch wards 2, 3 and 4.
 - The tile is named for the nearest place: the Imadol place node is 28 m outside the north-east corner.
 - ग्वार्को-लामाटार सडक (Gwarko-Lamatar Road) is the only secondary road. It crosses 1,062 m of the tile, from the west edge to the south-east corner.
-- The data has 890 buildings and 9.1 km of residential lanes. Two junctions on the main road have names: Ratamakai Chowk and Timalsina Chowk.
+- The data has 890 buildings and 9.1 km of residential lanes. Two junctions have names: Ratamakai Chowk on the main road, and Timalsina Chowk on the lanes 235 m south of it.
 - The map names nine schools and three kindergartens here. Three banks stand on the main road: two near the Imadol - Tikathali junction and one at the south-east corner.
 - Sensory detail: tempos and minivans stop at the kharibot stop in the north-west, and the terrain ranges from 1,295 m to 1,325 m.
 
