@@ -26,6 +26,15 @@ export function registerGlow(root: THREE.Object3D): number {
   return n;
 }
 
+/** Drop the materials under `root` from the registry (its cards are about to be drawn with another material). */
+export function forgetGlow(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of ([] as THREE.Material[]).concat(mesh.material)) registry.delete(m as THREE.MeshLambertMaterial);
+  });
+}
+
 /** The emissive strength for a pane-glow value (0 by day .. 1.6 at night). */
 export function glowFor(pane: number): number {
   return GLOW_DAY + (GLOW_NIGHT - GLOW_DAY) * Math.min(1, Math.max(0, pane / 1.6));
