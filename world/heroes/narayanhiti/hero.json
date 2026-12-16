@@ -1,0 +1,118 @@
+{
+  "slug": "narayanhiti",
+  "name": "Narayanhiti Palace Museum",
+  "nameNe": "नारायणहिटी दरबार संग्रहालय",
+  "tier": "B",
+  "lat": 27.7147245,
+  "lon": 85.3180556,
+  "rotationDeg": 6.1,
+  "scale": 1,
+  "tile": "x15_y18",
+  "footprint": [
+    [
+      85.3174761,
+      27.7148658
+    ],
+    [
+      85.3177372,
+      27.714841
+    ],
+    [
+      85.3177201,
+      27.7146983
+    ],
+    [
+      85.3178733,
+      27.7146838
+    ],
+    [
+      85.3178904,
+      27.7148264
+    ],
+    [
+      85.31796,
+      27.7148198
+    ],
+    [
+      85.3179578,
+      27.7148019
+    ],
+    [
+      85.3181413,
+      27.7147844
+    ],
+    [
+      85.3181445,
+      27.7148113
+    ],
+    [
+      85.3181899,
+      27.714807
+    ],
+    [
+      85.3181772,
+      27.7147011
+    ],
+    [
+      85.3184877,
+      27.7146716
+    ],
+    [
+      85.3185057,
+      27.7148214
+    ],
+    [
+      85.3185198,
+      27.7148201
+    ],
+    [
+      85.3185527,
+      27.7149586
+    ],
+    [
+      85.3185592,
+      27.7150124
+    ],
+    [
+      85.3181882,
+      27.7150477
+    ],
+    [
+      85.3181963,
+      27.715115
+    ],
+    [
+      85.3180229,
+      27.7151315
+    ],
+    [
+      85.3180144,
+      27.7150606
+    ],
+    [
+      85.3175406,
+      27.7151057
+    ],
+    [
+      85.3175208,
+      27.7149414
+    ],
+    [
+      85.3174856,
+      27.7149448
+    ],
+    [
+      85.3174761,
+      27.7148658
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Narayanhiti_Palace_Museum",
+    "https://soas-repository.worktribe.com/previewfile/378033/4657_Whitmarsh_text.pdf",
+    "https://thehimalayantimes.com/kathmandu/remembering-the-architect-who-designed-narayanhiti-palace",
+    "https://nebzyl.blogspot.com/2011/10/narayanhiti-palace-museum.html",
+    "https://www.openstreetmap.org/way/338888000",
+    "https://www.openstreetmap.org/way/1327280208",
+    "https://commons.wikimedia.org/wiki/Category:Narayanhiti_Palace"
+  ]
+}

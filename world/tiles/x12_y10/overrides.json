@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2708725860": {"remove": true},
+    "a3118649150": {"style": "temple_brick", "roof": "pitched", "name": "Jal Binayak Temple"},
+    "a423491406": {"style": "institutional", "roof": "flat", "name": "Fasalko Mandali Church"},
+    "a423498494": {"style": "institutional", "name": "Kirtipur Municipality Ward no 6"},
+    "a683230190": {"style": "temple_brick", "roof": "pitched", "name": "Chibal mandir"}
+  }
+}

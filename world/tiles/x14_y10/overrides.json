@@ -1,0 +1,20 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1034500328": {"style": "commercial_glass", "levels": 3},
+    "a1034983074": {"style": "commercial_glass", "levels": 1},
+    "a1034983102": {"style": "commercial_glass", "levels": 1},
+    "a1035677018": {"remove": true},
+    "a1035677024": {"remove": true},
+    "a1046461200": {"style": "institutional", "roof": "flat", "name": "bhnjang mission centre or chruch"},
+    "a1046503414": {"style": "rcc_plaster_white", "levels": 1, "name": "Tariba's tahara"},
+    "a413326540": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Asmita English Secondary School"},
+    "a413326564": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Asmita English Secondary School"},
+    "a418421402": {"style": "commercial_glass", "levels": 5, "name": "hotel of orphan"},
+    "a449449272": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Diyas Hospital"},
+    "a449449286": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Asmita English Secondary School"},
+    "a449449294": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Asmita English Secondary School"},
+    "a488714254": {"style": "tin_shed", "levels": 1, "name": "Kailash Metal Workshop"},
+    "a488719940": {"remove": true}
+  }
+}
