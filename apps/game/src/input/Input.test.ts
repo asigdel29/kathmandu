@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
 import { Input } from './Input.ts';
 
 /** A key press as the window delivers it. */
@@ -46,5 +47,61 @@ describe('Input.carry (keys kept until their reader exists)', () => {
     press(win, 'KeyM');
     input.endFrame();
     expect(input.mapPressed).toBe(true);
+  });
+});
+
+describe('Input.analog (a stick, a trigger: the same path as the keys)', () => {
+  let win: EventTarget;
+  let input: Input;
+  beforeEach(() => {
+    win = new EventTarget();
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', new EventTarget());
+    const canvas = { addEventListener() {} } as unknown as HTMLElement;
+    input = new Input(canvas);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('moves the walker like the keys do: forward is where the camera looks, right is to its right', () => {
+    const camera = new THREE.PerspectiveCamera(); // looks down -z
+    camera.updateMatrixWorld();
+    input.analog.y = 0.4;
+    const forward = input.moveVector(camera).clone();
+    expect(forward.x).toBeCloseTo(0, 6);
+    expect(forward.z).toBeCloseTo(-1, 6);
+    input.analog.y = 0;
+    input.analog.x = -0.4;
+    const left = input.moveVector(camera).clone();
+    expect(left.x).toBeCloseTo(-1, 6);
+    expect(left.z).toBeCloseTo(0, 6);
+  });
+
+  it('stands still with the stick at rest', () => {
+    expect(input.moveVector(new THREE.PerspectiveCamera()).lengthSq()).toBe(0);
+  });
+
+  it('steers and drives a vehicle in proportion, in the same call that reads the keys', () => {
+    input.analog.x = 0.5;
+    input.analog.throttle = -0.25;
+    const a = input.driveAxes();
+    expect(a.steer).toBeCloseTo(-0.5, 6); // + is left
+    expect(a.throttle).toBeCloseTo(-0.25, 6);
+    expect(a.handbrake).toBe(false);
+  });
+
+  it('adds to the keys and never passes full travel', () => {
+    press(win, 'KeyW');
+    press(win, 'KeyA');
+    input.analog.throttle = 1;
+    input.analog.x = -1;
+    const a = input.driveAxes();
+    expect(a.throttle).toBe(1);
+    expect(a.steer).toBe(1);
+  });
+
+  it('leaves the scripted full throttle alone', () => {
+    input.autodrive = true;
+    input.analog.throttle = -1;
+    expect(input.driveAxes().throttle).toBe(1);
   });
 });

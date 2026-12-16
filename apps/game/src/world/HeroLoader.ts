@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { lonLatToLocal } from '@ktm/geo';
 import { PaperRecipe, type Manifest, type ManifestHero } from '@ktm/schema';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
+import { nextFrame } from '../frame.ts';
+import { releaseSheets, sheetsOfPaced, stripPrints } from '../paper/flatten.ts';
 import { buildPaperHero, type PaperHero } from '../paper/landmarks/index.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints } from '../paper/prints/replay.ts';
@@ -20,6 +22,7 @@ const HERO_GROUND_M = 250;
 
 function disposeGroup(group: THREE.Object3D): void {
   group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+  releaseSheets(group);
   group.removeFromParent();
 }
 
@@ -102,7 +105,15 @@ export class HeroLoader {
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { if (records) releasePrints(records); return; }
       const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt) });
       const built = records ? prints.replay(records, build).result : build();
-      const group = new THREE.Group(); group.name = `hero:${slug}`; group.add(built.group);
+      // A landmark is hundreds of cards, each three draws with its own prints: what is drawn is its cards on a few sheets.
+      // The cards stay in the group, hidden, for what reads them (the walk's collision, the walls, the perches).
+      const sheets = await sheetsOfPaced(built.group, paper, nextFrame);
+      // the tile went away while the sheets were being made
+      if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { releaseSheets(sheets); return; }
+      sheets.userData.noCollide = true;
+      stripPrints(built.group);
+      built.group.visible = false; built.group.userData.noSweep = true;
+      const group = new THREE.Group(); group.name = `hero:${slug}`; group.add(sheets, built.group);
       applyHeroTransform(group, heroTransform(hero, this.heightAt));
       this.scene.add(group);
       this.placed.set(slug, group); this.built.set(slug, built);

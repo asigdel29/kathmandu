@@ -95,7 +95,7 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
   reads the manifest and the small files of every tile from the world host. It does not download geometry. It
   prints the errors and the counts, and it exits with 1 when a tile has an error. A full run takes about 7 minutes.
 - Design history and the remaining phase-2 specs: `docs/plan.md` (`docs/contracts.md` wins where they differ).
-- Feature notes: `docs/vehicles.md`, `docs/flights.md`, `docs/sail-fly.md`, `docs/credits.md`.
+- Feature notes: `docs/vehicles.md`, `docs/flights.md`, `docs/sail-fly.md`, `docs/controls.md`, `docs/credits.md`.
 
 ## 6. Running many tasks in parallel
 

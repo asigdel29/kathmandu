@@ -16,6 +16,7 @@ import { BuildingPaper } from './buildings/index.ts';
 import { PALETTE } from './palette.ts';
 import { stockTextures, UNIT } from './stock.ts';
 import { honoured, withLowLatency } from '../render/lowLatency.ts';
+import { QUALITY, type QualitySettings } from '../render/quality.ts';
 
 /** The only look mode: the realistic path (node materials, TSL post) is gone. */
 export type LookMode = 'paper';
@@ -25,7 +26,7 @@ export { UNIT };
 /** Half-size of the key's shadow box (m) and its distance from the look-at point: covers the diorama frame. */
 export const SHADOW_EXTENT_M = 42;
 export const SHADOW_DISTANCE_M = 150;
-export const SHADOW_MAP = 4096;
+export const SHADOW_MAP = QUALITY.full.shadowMap;
 /** The free camera widens the shadow box with its distance, so a close street view is covered; beyond this the box stops growing. */
 export const SHADOW_EXTENT_MAX_M = 320;
 /** Haze of a sharp (Explore) frame: where it starts and ends in distances, and how much of the haze colour the far ground takes. */
@@ -93,12 +94,13 @@ export class PaperLook {
   private copyPass: THREE.ShaderMaterial;
   private shadowExtent = SHADOW_EXTENT_M;
 
-  constructor(readonly scene: THREE.Scene, readonly camera: THREE.PerspectiveCamera, readonly opts: { diagKey?: boolean; size?: [number, number]; exposureScale?: number; lowLatency?: boolean } = {}) {
+  constructor(readonly scene: THREE.Scene, readonly camera: THREE.PerspectiveCamera, readonly opts: { diagKey?: boolean; size?: [number, number]; exposureScale?: number; lowLatency?: boolean; /** What the picture may cost the graphics chip (default: the full look). */ quality?: QualitySettings } = {}) {
+    const q = opts.quality ?? QUALITY.full;
     const canvas = document.createElement('canvas');
     canvas.style.display = 'block'; // what the renderer sets on a canvas of its own
     const r = new THREE.WebGLRenderer({ canvas: withLowLatency(canvas, opts.lowLatency === true), antialias: false, powerPreference: 'high-performance' });
     this.lowLatency = honoured(r.getContext());
-    this.basePixelRatio = Math.min(devicePixelRatio, 1.5);
+    this.basePixelRatio = Math.min(devicePixelRatio, q.pixelRatioCap);
     r.setPixelRatio(this.basePixelRatio);
     const [w, h] = opts.size ?? [innerWidth, innerHeight];
     r.setSize(w, h);
@@ -113,14 +115,15 @@ export class PaperLook {
     const d = MOODS.day;
     this.lights = paperLights(scene, {
       key: d.key, keyIntensity: d.ki, keyDir: keyDirection(d.az, d.elev), fill: d.fill, fillIntensity: d.fi, fillDir: [0.45, 0.5, 1.0],
-      sky: d.sky, ground: d.skyG, skyIntensity: d.si, shadowExtent: SHADOW_EXTENT_M, distance: SHADOW_DISTANCE_M, mapSize: SHADOW_MAP,
+      sky: d.sky, ground: d.skyG, skyIntensity: d.si, shadowExtent: SHADOW_EXTENT_M, distance: SHADOW_DISTANCE_M, mapSize: q.shadowMap,
     });
     this.lights.key.shadow.bias = -0.0003;
-    this.lights.key.shadow.normalBias = 0.03;
+    this.lights.key.shadow.normalBias = 0.03 * (QUALITY.full.shadowMap / q.shadowMap); // a coarser map has wider texels: the offset that keeps a lit face clear of its own shadow grows with them
     PAPER_LIGHT.leak.value.set(d.leak);
-    enableSoftShadows(this.lights.key, { softness: 0.26, maxPenumbra: 1.4 * UNIT, sheet: 0.3 * UNIT });
+    enableSoftShadows(this.lights.key, { softness: 0.26, maxPenumbra: 1.4 * UNIT, sheet: 0.3 * UNIT, blockerSamples: q.blockerSamples, filterSamples: q.filterSamples });
     scaleSoftShadowByRadius();
     this.post = new PaperPost(r, scene, camera, { ...LENS_DAY, dofScale: 0.5 }); // the Walk lens's blur is drawn at half size (see the grade pass)
+    this.post.rtScene.samples = q.msaa; // set before the target is first drawn into
     this.post0 = { ...this.post.o, tint: [...this.post.o.tint] as [number, number, number] };
     this.dirCam.set(...keyDirection(d.az, d.elev));
     this.elev = d.elev;

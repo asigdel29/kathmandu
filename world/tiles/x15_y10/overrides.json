@@ -1,0 +1,21 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1454510562": {"style": "commercial_glass", "levels": 1, "name": "Solee Bakery and Cafe"},
+    "a2185804046": {"style": "rcc_plaster_white", "name": "Rawal Store Ranibu Lalitpur"},
+    "a2185804054": {"style": "temple_brick", "roof": "pitched"},
+    "a2633732290": {"style": "rcc_plaster_white", "name": "Wesley Bardan Methodist Church (WBMC)"},
+    "a3115570936": {"style": "commercial_glass", "name": "Big Mart"},
+    "a444978244": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a444978266": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a444997388": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a444997392": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a444997406": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a444997422": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a448196854": {"style": "institutional"},
+    "a448196856": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a448196858": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a448196860": {"style": "institutional", "levels": 4},
+    "a448196868": {"style": "institutional", "levels": 4, "roof": "pitched"}
+  }
+}
