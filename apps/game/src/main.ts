@@ -13,6 +13,7 @@ import type { PuppetBatch } from './people/PuppetBatch.ts';
 import { freezeStatic } from './render/frozen.ts';
 import { GroupCull } from './render/groupCull.ts';
 import { DynamicCull } from './render/dynamicCull.ts';
+import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
@@ -254,7 +255,9 @@ async function main(): Promise<void> {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(EXPLORE_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
-  const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale, lowLatency: wantsLowLatency(location.search, navigator.webdriver || document.body.classList.contains('capture')) });
+  // A phone or a tablet draws the lite picture (a smaller shadow map, fewer shadow samples, a lower floor for the dynamic resolution); `?quality=` decides otherwise.
+  const quality = QUALITY[pickQuality({ search: location.search, coarsePointer: matchMedia('(pointer: coarse)').matches, capture: navigator.webdriver || document.body.classList.contains('capture') })];
+  const look = new PaperLook(scene, camera, { quality, diagKey: config.diagKey, exposureScale: config.exposureScale, lowLatency: wantsLowLatency(location.search, navigator.webdriver || document.body.classList.contains('capture')) });
   // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
   // way of the start); a test or a capture prints on this thread, as it always did.
   const printsInWorker = new URLSearchParams(location.search).has('workers') || (!navigator.webdriver && !document.body.classList.contains('capture')); // `?workers` puts the worker path on under a test too
@@ -749,7 +752,7 @@ async function main(): Promise<void> {
   const makeTraffic = () => {
     if (!config.traffic) return;
     const K = driveKit!;
-    traffic = new K.Traffic(scene, physics, graph, K.tunings.vehicles, { ...K.rushHour(() => clock.time), paper: look.paper, cull: dynamicCull, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } });
+    traffic = new K.Traffic(scene, physics, graph, K.tunings.vehicles, { ...K.rushHour(() => clock.time), max: quality.maxTraffic, paper: look.paper, cull: dynamicCull, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } });
     traffic.update(0, start);
     expose({ traffic });
   };
@@ -787,7 +790,7 @@ async function main(): Promise<void> {
     const K = driveKit!;
     crowdBatch = new K.PuppetBatch(scene, K.FIGURE_POOL_DEFAULT);
     crowdBatch.precompile = precompile;
-    peds = new K.Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, paper: look.paper, batch: crowdBatch });
+    peds = new K.Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, max: quality.maxPeople, paper: look.paper, batch: crowdBatch });
     syncPedSpawns();
     peds.update(0, start);
     expose({ peds });
@@ -1587,6 +1590,7 @@ async function main(): Promise<void> {
     placeHeroes();
     toLight.copy(look.lights.key.position).sub(look.lights.key.target.position);
     cull.update(camera, toLight);
+    air?.airfield.cullTo(cull.frustum);
     if (driveKit) for (const v of vehicles) if (!dynamicCull.has(v.group)) dynamicCull.add(v.group, driveKit.VEHICLE_REACH_M, driveKit.VEHICLE_HEIGHT_M);
     dynamicCull.update(cull.frustum, toLight);
     street?.props.cull(cull.frustum, toLight);
@@ -1772,7 +1776,7 @@ async function main(): Promise<void> {
   // fly-to, Walk): a held screen keeps drawing exactly while this is true. It compares the pose the tick left, before the draw touches it.
   const cameraWatch = new CameraWatch(camera);
   const cameraMoved = () => cameraWatch.moved();
-  const dyn = new DynamicResolution({ enabled: dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver });
+  const dyn = new DynamicResolution({ levels: quality.dynLevels, enabled: dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver });
 
   const frameLoop = (now: number) => {
     // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
