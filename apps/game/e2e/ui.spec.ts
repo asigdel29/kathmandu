@@ -79,8 +79,66 @@ test('pause by key is instant; pause by the button tilts; the place tag names th
   await expect(pauseCard(page)).toHaveAttribute('data-open', 'false');
 });
 
+const creditsCard = (page: Page) => page.locator('[aria-label="Credits"]');
+
+test('the credits open from the pause menu, list the attributions, and keep the pause while they are open', async ({ page }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (e) => { errors.push(e); });
+  await page.goto('/?traffic=0&peds=0&reset=1');
+  await ready(page);
+  await page.keyboard.press('Escape'); // dismiss the controls card
+  await page.keyboard.press('Escape'); // pause
+  await expect(pauseCard(page)).toHaveAttribute('data-open', 'true');
+
+  // A pointer press on the button the late chunk added: the card tilts in over the pause menu.
+  const open = pauseCard(page).getByRole('button', { name: /credits/i });
+  await open.click();
+  await expect(creditsCard(page)).toHaveAttribute('data-open', 'true');
+  await expect(creditsCard(page)).toHaveAttribute('data-motion', 'tilt');
+  await expect(pauseCard(page)).toBeHidden();
+  for (const text of ['OpenStreetMap contributors', 'Overture Maps Foundation', 'Mapzen/AWS Terrain Tiles', 'Open-Meteo.com', 'adsb.lol', 'DeVern', 'Georgia']) {
+    await expect(creditsCard(page).getByText(text).first()).toBeVisible();
+  }
+  await expect(creditsCard(page).getByRole('link', { name: /OpenStreetMap contributors/ })).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
+
+  // P does not resume a game the player cannot see; Esc (a key) closes the card at once and the pause menu is back.
+  await page.keyboard.press('p');
+  await expect(pauseCard(page)).toHaveAttribute('data-open', 'true');
+  // the pointer leaves the place of the button, so no hover of a button moves when the pause menu is back; the tilt ends first
+  await page.mouse.move(2, 2);
+  await expect.poll(() => running(page)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(creditsCard(page)).toHaveAttribute('data-open', 'false');
+  await expect(creditsCard(page)).toHaveAttribute('data-motion', 'instant');
+  expect(await running(page), 'transitions running after a key close').toBe(0);
+  await expect(pauseCard(page)).toBeVisible();
+  await expect(pauseCard(page)).toHaveAttribute('data-open', 'true');
+
+  // The keyboard opens it too (no animation), and the close button closes it.
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect(creditsCard(page)).toHaveAttribute('data-open', 'true');
+  await expect(creditsCard(page)).toHaveAttribute('data-motion', 'instant');
+  await creditsCard(page).getByRole('button', { name: /close/i }).click();
+  await expect(creditsCard(page)).toHaveAttribute('data-open', 'false');
+  await page.keyboard.press('p');
+  await expect(pauseCard(page)).toHaveAttribute('data-open', 'false');
+  expect(errors.map((e) => e.message)).toEqual([]);
+});
+
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
+
+  test('the credits fade and never move', async ({ page }) => {
+    await page.goto('/?traffic=0&peds=0&reset=1');
+    await ready(page);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await pauseCard(page).getByRole('button', { name: /credits/i }).click();
+    await expect(creditsCard(page)).toHaveAttribute('data-open', 'true');
+    await expect(creditsCard(page)).toHaveAttribute('data-motion', 'fade');
+    expect(await creditsCard(page).locator('.hinge').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+  });
 
   test('cards fade and never move: a pointer press and the first-load card both use the fade', async ({ page }) => {
     await page.goto('/?traffic=0&peds=0&freeze=1&reset=1');
