@@ -1,0 +1,26 @@
+{
+  "slug": "asan-chowk",
+  "name": "Asan Chowk",
+  "nameNe": "असन चोक",
+  "tier": "B",
+  "lat": 27.7073659,
+  "lon": 85.3122239,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x15_y17",
+  "footprint": [
+    [85.3121854, 27.7075572],
+    [85.3122868, 27.7075572],
+    [85.3122868, 27.7073343],
+    [85.3121854, 27.7073343],
+    [85.3121854, 27.7075572]
+  ],
+  "references": [
+    "https://nepalitimes.com/asans-annapurna",
+    "https://kathmanduvalleytours.com/sites/asan/",
+    "https://www.thelongestwayhome.com/travel-guides/nepal/kathmandu/ason-chowk.html",
+    "https://ntb.gov.np/asan",
+    "https://en.wikipedia.org/wiki/Asan,_Kathmandu",
+    "https://www.openstreetmap.org/node/3569849497"
+  ]
+}
