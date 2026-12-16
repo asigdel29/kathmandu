@@ -8,6 +8,9 @@ const PER_FRAME = ['KeyG', 'KeyB', 'KeyT', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ
 
 export interface DriveAxes { throttle: number; steer: number; handbrake: boolean }
 
+/** A value held to full travel either way. */
+const unit = (v: number): number => (v < -1 ? -1 : v > 1 ? 1 : v);
+
 export class Input {
   readonly lookDelta = { x: 0, y: 0 };
   /** Wheel movement this frame, pixels (positive = toward the user): tilts the diorama camera. */
@@ -16,6 +19,16 @@ export class Input {
   steer: { x: number; z: number } | null = null;
   /** When set, driveAxes() holds full throttle regardless of the keys (scripted checks). */
   autodrive = false;
+  /**
+   * The analog controls of a gamepad and the touch stick, read with the keys in `moveVector` and `driveAxes`: `x` right and `y`
+   * forward (-1 to 1) move the walker and steer, `throttle` (-1 to 1) drives. Whatever owns a device writes them; zero at rest.
+   */
+  readonly analog = { x: 0, y: 0, throttle: 0 };
+  /**
+   * Reads the devices that have no events (a gamepad is polled). The game calls it at the start of a frame, before anything
+   * reads the state, so a stick lands in the frame it is read in. Unset until the controls' code has loaded.
+   */
+  poll: (() => void) | undefined;
   private axes: DriveAxes = { throttle: 0, steer: 0, handbrake: false };
   private down = new Set<string>();
   private pressed = new Set<string>();
@@ -90,11 +103,11 @@ export class Input {
   /** Give the mouse back, e.g. while the map screen is open. */
   releasePointer(): void { if (this.locked) document.exitPointerLock(); }
 
-  /** Camera-relative unit vector on the XZ plane; zero when no movement key is held. */
+  /** Camera-relative unit vector on the XZ plane; zero when no movement key is held and the stick is at rest. */
   moveVector(camera: THREE.Camera): THREE.Vector3 {
     if (this.steer) { this.out.set(this.steer.x, 0, this.steer.z); return this.out.lengthSq() > 0 ? this.out.normalize() : this.out; }
-    const f = (this.down.has('KeyW') || this.down.has('ArrowUp') ? 1 : 0) - (this.down.has('KeyS') || this.down.has('ArrowDown') ? 1 : 0);
-    const s = (this.down.has('KeyD') || this.down.has('ArrowRight') ? 1 : 0) - (this.down.has('KeyA') || this.down.has('ArrowLeft') ? 1 : 0);
+    const f = (this.down.has('KeyW') || this.down.has('ArrowUp') ? 1 : 0) - (this.down.has('KeyS') || this.down.has('ArrowDown') ? 1 : 0) + this.analog.y;
+    const s = (this.down.has('KeyD') || this.down.has('ArrowRight') ? 1 : 0) - (this.down.has('KeyA') || this.down.has('ArrowLeft') ? 1 : 0) + this.analog.x;
     this.out.set(0, 0, 0);
     if (f === 0 && s === 0) return this.out;
     camera.getWorldDirection(this.fwd);
@@ -106,11 +119,11 @@ export class Input {
     return this.out.lengthSq() > 0 ? this.out.normalize() : this.out;
   }
 
-  /** Vehicle controls: W/S throttle (S brakes, then reverses), A/D steer (+ = left), Space handbrake. */
+  /** Vehicle controls: W/S throttle (S brakes, then reverses), A/D steer (+ = left), Space handbrake; the analog throttle and stick add to the keys. */
   driveAxes(): DriveAxes {
     const a = this.axes;
-    a.throttle = this.autodrive ? 1 : (this.down.has('KeyW') || this.down.has('ArrowUp') ? 1 : 0) - (this.down.has('KeyS') || this.down.has('ArrowDown') ? 1 : 0);
-    a.steer = (this.down.has('KeyA') || this.down.has('ArrowLeft') ? 1 : 0) - (this.down.has('KeyD') || this.down.has('ArrowRight') ? 1 : 0);
+    a.throttle = this.autodrive ? 1 : unit((this.down.has('KeyW') || this.down.has('ArrowUp') ? 1 : 0) - (this.down.has('KeyS') || this.down.has('ArrowDown') ? 1 : 0) + this.analog.throttle);
+    a.steer = unit((this.down.has('KeyA') || this.down.has('ArrowLeft') ? 1 : 0) - (this.down.has('KeyD') || this.down.has('ArrowRight') ? 1 : 0) - this.analog.x);
     a.handbrake = !this.autodrive && this.down.has('Space');
     return a;
   }
