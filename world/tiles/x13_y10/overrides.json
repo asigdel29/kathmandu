@@ -1,0 +1,19 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1034501290": {"style": "commercial_glass", "levels": 1},
+    "a1035815820": {"style": "commercial_glass", "levels": 1},
+    "a2708733706": {"remove": true},
+    "a2708733818": {"remove": true},
+    "a2708733820": {"remove": true},
+    "a380797890": {"style": "rcc_plaster_white", "levels": 4, "name": "National Society for Earthquake Technology (NSET)", "roof": "flat"},
+    "a423500774": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Shree Bal Kumari Lower Secondary School"},
+    "a423500842": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Shree Bal Kumari Lower Secondary School"},
+    "a423500862": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shree Bal Kumari Lower Secondary School"},
+    "a449455858": {"style": "institutional", "levels": 1, "roof": "flat", "name": "High Land Secondary Boarding School"},
+    "a449455864": {"style": "institutional", "levels": 4, "roof": "flat", "name": "High Land Secondary Boarding School"},
+    "a449455870": {"style": "institutional", "levels": 1, "roof": "flat", "name": "High Land Secondary Boarding School"},
+    "a449455872": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Nirmal School"},
+    "a449455876": {"style": "institutional", "levels": 4, "roof": "pitched", "name": "Nirmal School"}
+  }
+}
