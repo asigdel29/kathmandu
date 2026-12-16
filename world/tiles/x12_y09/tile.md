@@ -1,13 +1,13 @@
 # x12_y09 - सानो खोकना (Sano Khokana)
 
-- A reverse lookup puts the tile centre in the neighbourhood Sano Khokana. The Sano Khokana place point lies 119 m south of the south edge.
+- The tile is named for the nearest place: the Sano Khokana place point is 576 m south-east of the tile centre, 119 m outside the south edge. A reverse lookup puts the south-east corner in the neighbourhood Sano Khokana.
 - The centre and the two south corners are in Lalitpur Metropolitan City, ward 21 (Khokana). The north-east corner is in ward 18 (Sainbu).
-- The north-west corner is in Kirtipur Municipality, ward 6 (Taudaha). The Bagmati River line runs down the west side, and its water shows in that corner.
-- Mapped farmland covers about 31 % of the tile and meadow about 18 %. Only 17 of the 222 buildings stand in the west part, toward the river.
+- The north-west corner is in Kirtipur Municipality, ward 6 (Taudaha). The mapped water of the Bagmati River runs down the whole west side, within 142 m of the west edge.
+- Mapped farmland covers about 31 % of the tile and meadow about 18 %. Only 33 of the 222 building footprints have their centre in the west 300 m, toward the river.
 - Sikali Marg (सिकली मार्ग), an unclassified dirt road, crosses the south-east corner for 184 m.
 - Sensory detail: the ground climbs 71 m from the river meadow to the north-east corner, across mapped farmland.
 
-Data notes: the zone stays `suburb` with the default storeys. The four footprints tagged `commercial` are white plaster with their mapped storeys, not glass. Ten footprints under 6 m² are removed as slivers. No other footprint is removed: none lies across a road. The data has no place of worship point, so there is no shrine. Six signs and six awnings stand on the service lane with the most house fronts. Taxis start on the unclassified roads. Walkers start on the paths and on the unclassified roads.
+Data notes: the zone stays `suburb` with the default storeys. The four footprints tagged `commercial` are white plaster with their mapped storeys, not glass. Ten footprints under 6 m² are removed as slivers. No other footprint is removed: none lies across a road. The data has no place of worship point, so there is no shrine. Six signs and six awnings stand on the service lane with the most footprints beside it (14 within 10 m). Taxis start on the unclassified roads. Walkers start on the paths and on the unclassified roads.
 
 ## POIs
 
