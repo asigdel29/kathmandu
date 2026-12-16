@@ -1,0 +1,453 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a355232028": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2,
+      "name": "B.P. Koirala Memorial Planetarium"
+    },
+    "a355232030": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 4,
+      "name": "Boys hostel"
+    },
+    "a355232036": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Department of Sociology and Anthropology"
+    },
+    "a359182556": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Central Department of Management"
+    },
+    "a359182570": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 4,
+      "name": "Girls Hostel"
+    },
+    "a359182594": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a4800099": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Gandhi Bhawan"
+    },
+    "a389743608": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Central Department of English"
+    },
+    "a400264276": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Central Department of Nepali History and Archaelogy,Geography"
+    },
+    "a400264282": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Central Department of Psychology and History"
+    },
+    "a400264294": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Central Department of Buddhist Studies"
+    },
+    "a400264302": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a400264304": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Central Department of Sociology and Anthropology"
+    },
+    "a400264308": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Central Department of English"
+    },
+    "a400264312": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Central Department of English"
+    },
+    "a400264314": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2,
+      "name": "Central Department of Fine Arts"
+    },
+    "a410876302": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a411164926": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "कीर्तिपुर आँखा अस्पताल र अनुसन्धान केन्द्र"
+    },
+    "a420360200": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Central Department of Nepali"
+    },
+    "a420360556": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a420366008": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a6018813": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a487981030": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a487981032": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a487981034": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a487981036": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a487981038": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a487981040": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a487981852": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a487982528": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a487982530": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a487982544": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3,
+      "name": "Bikri Bhandar"
+    },
+    "a603769430": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a683325154": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a1034426038": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a1034426064": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a1034426066": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a1035182950": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a1035182962": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a1560976840": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2105997250": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2105997256": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2105997268": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2110555944": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a2110588596": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a2110588598": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a2112735828": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a2112761360": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a2112762838": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2122620164": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2122620166": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2124078162": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2125550080": {
+      "style": "rcc_unfinished",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a2126364978": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2294542880": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a2294542882": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a2294542884": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a2351051410": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a2351051412": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2739226850": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2739226852": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2739226854": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a2739267530": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2739297588": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a2739764504": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 3
+    },
+    "a2739764510": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a2739764512": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a2739764522": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a2739764524": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 1
+    },
+    "a2739764526": {
+      "style": "institutional",
+      "roof": "flat",
+      "levels": 2
+    },
+    "a647318750": {
+      "levels": 1,
+      "style": "rcc_unfinished",
+      "roof": "flat"
+    },
+    "a2124078156": {
+      "levels": 2,
+      "style": "tin_shed",
+      "roof": "pitched"
+    },
+    "a644403126": {
+      "levels": 3,
+      "style": "temple_brick",
+      "roof": "pitched"
+    },
+    "a644403128": {
+      "levels": 1,
+      "style": "temple_brick",
+      "roof": "flat"
+    },
+    "a421115968": {
+      "levels": 1,
+      "style": "temple_brick",
+      "roof": "pitched",
+      "name": "DakshinKaliMata Temple"
+    },
+    "a644403132": {
+      "levels": 3,
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a444308444": {
+      "levels": 3,
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a444308446": {
+      "levels": 3,
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a444308450": {
+      "levels": 2,
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a444342494": {
+      "levels": 5,
+      "style": "institutional",
+      "roof": "flat"
+    },
+    "a445716344": {
+      "levels": 4,
+      "style": "institutional",
+      "roof": "pitched"
+    },
+    "a410896288": {
+      "levels": 3,
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "name": "Kirtipur Hill Side Resort"
+    },
+    "a421131936": {
+      "levels": 3,
+      "style": "rcc_plaster_white",
+      "roof": "flat",
+      "name": "Hachiko Japanese Language and Education Consultancy Pvt. Ltd."
+    },
+    "a653741124": {
+      "levels": 2,
+      "style": "rcc_plaster_pastel",
+      "roof": "flat",
+      "name": "Krishna Catering"
+    },
+    "a683929584": {
+      "levels": 2,
+      "style": "rcc_plaster_pastel",
+      "roof": "flat",
+      "name": "Dhokasi Galincha Karkhana"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a417183178": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a446458874": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a446458876": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a446459152": {
+      "levels": 4,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a446459154": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a446844672": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a1812970392": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Nagarjun Municipality office"
+    },
+    "a686165274": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "temple_brick"
+    },
+    "a682148958": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "rcc_plaster_pastel",
+      "name": "JItesh House"
+    }
+  }
+}

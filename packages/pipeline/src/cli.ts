@@ -4,6 +4,7 @@ import * as terrain from './commands/terrain.ts';
 import * as range from './commands/range.ts';
 import * as build from './commands/build.ts';
 import * as validate from './commands/validate.ts';
+import * as validateAll from './commands/validate-all.ts';
 import * as shot from './commands/shot.ts';
 import * as manifest from './commands/manifest.ts';
 import * as upload from './commands/upload.ts';
@@ -18,7 +19,7 @@ import * as places from './commands/places.ts';
 import * as lod1 from './commands/lod1.ts';
 
 const commands: Record<string, { run(args: string[]): Promise<void> }> = {
-  ingest, partition, terrain, range, build, lod1, validate, shot, manifest, upload, 'fetch-inputs': fetchInputs,
+  ingest, partition, terrain, range, build, lod1, validate, 'validate-all': validateAll, shot, manifest, upload, 'fetch-inputs': fetchInputs,
   'scope-check': scopeCheck, 'pr-comment': prComment, 'hero-tile': heroTile, latlon, signage, transit, places,
 };
 
