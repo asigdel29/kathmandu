@@ -13,6 +13,7 @@ import type { PuppetBatch } from './people/PuppetBatch.ts';
 import { freezeStatic } from './render/frozen.ts';
 import { GroupCull } from './render/groupCull.ts';
 import { DynamicCull } from './render/dynamicCull.ts';
+import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
@@ -156,6 +157,7 @@ type SkyKit = typeof import('./sky/SkySystem.ts');
 type StreetKit = typeof import('./late/streetKit.ts');
 type HeroKit = typeof import('./paper/puppet.ts');
 type UiKit = typeof import('./late/uiKit.ts');
+type ControlsContext = import('./late/controlsKit.ts').ControlsContext;
 let driveChunk: Promise<DriveKit> | undefined;
 let ridesChunk: Promise<RidesKit> | undefined;
 let airChunk: Promise<AirKit> | undefined;
@@ -254,7 +256,9 @@ async function main(): Promise<void> {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(EXPLORE_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
-  const look = new PaperLook(scene, camera, { diagKey: config.diagKey, exposureScale: config.exposureScale, lowLatency: wantsLowLatency(location.search, navigator.webdriver || document.body.classList.contains('capture')) });
+  // A phone or a tablet draws the lite picture (a smaller shadow map, fewer shadow samples, a lower floor for the dynamic resolution); `?quality=` decides otherwise.
+  const quality = QUALITY[pickQuality({ search: location.search, coarsePointer: matchMedia('(pointer: coarse)').matches, capture: navigator.webdriver || document.body.classList.contains('capture') })];
+  const look = new PaperLook(scene, camera, { quality, diagKey: config.diagKey, exposureScale: config.exposureScale, lowLatency: wantsLowLatency(location.search, navigator.webdriver || document.body.classList.contains('capture')) });
   // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
   // way of the start); a test or a capture prints on this thread, as it always did.
   const printsInWorker = new URLSearchParams(location.search).has('workers') || (!navigator.webdriver && !document.body.classList.contains('capture')); // `?workers` puts the worker path on under a test too
@@ -265,7 +269,7 @@ async function main(): Promise<void> {
   renderer.debug.checkShaderErrors = import.meta.env.DEV || new URLSearchParams(location.search).has('shaderErrors');
   document.body.appendChild(renderer.domElement);
   const gate = new DrawGate();
-  addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); director.aspect = innerWidth / innerHeight; gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
+  addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
   // Anything the player does on a held screen (a key, a press, a drag, the wheel) ticks the interface at once and draws again briefly.
   for (const type of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'wheel', 'focus'] as const) addEventListener(type, () => gate.poke(performance.now(), REDRAW_MS), { passive: true });
   addEventListener('pointermove', (e: Event) => { if ((e as PointerEvent).buttons !== 0) gate.poke(performance.now(), REDRAW_MS); }, { passive: true });
@@ -438,6 +442,8 @@ async function main(): Promise<void> {
   const groundAtView = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? farField.heightAt(x, z) : h - BASE_ELEVATION_M; };
   const director = new CameraDirector(camera, follow, { groundAt: groundAtView });
   director.aspect = innerWidth / innerHeight;
+  // its own listener, from here on: a phone resizes the page while the game is still starting, before there is a director to tell
+  addEventListener('resize', () => { director.aspect = innerWidth / innerHeight; });
   // The paper UI: tags (HUD), cards and menus (ui/). The sound and pause buttons act like their keys, by pointer.
   const uiQuery = new URLSearchParams(location.search);
   if (uiQuery.has('debug')) document.body.classList.add('debug');
@@ -749,7 +755,7 @@ async function main(): Promise<void> {
   const makeTraffic = () => {
     if (!config.traffic) return;
     const K = driveKit!;
-    traffic = new K.Traffic(scene, physics, graph, K.tunings.vehicles, { ...K.rushHour(() => clock.time), paper: look.paper, cull: dynamicCull, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } });
+    traffic = new K.Traffic(scene, physics, graph, K.tunings.vehicles, { ...K.rushHour(() => clock.time), max: quality.maxTraffic, paper: look.paper, cull: dynamicCull, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } });
     traffic.update(0, start);
     expose({ traffic });
   };
@@ -787,7 +793,7 @@ async function main(): Promise<void> {
     const K = driveKit!;
     crowdBatch = new K.PuppetBatch(scene, K.FIGURE_POOL_DEFAULT);
     crowdBatch.precompile = precompile;
-    peds = new K.Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, paper: look.paper, batch: crowdBatch });
+    peds = new K.Pedestrians(scene, graph, { groundY: terrainY, zoneOf: (id) => streamer.loaded().get(id)?.meta.zone, max: quality.maxPeople, paper: look.paper, batch: crowdBatch });
     syncPedSpawns();
     peds.update(0, start);
     expose({ peds });
@@ -1111,6 +1117,20 @@ async function main(): Promise<void> {
   };
   if (lean) for (const k of DRIVE_KEYS) input.carry.add(k);
   if (driveKit) installDriveUi();
+  // The gamepad and the two-thumb touch controls: their code comes with the interface's late chunk. They write the state the keys and
+  // the mouse write, at the start of the frame (`Input.poll`), so nothing of them waits a frame.
+  const controlsMoment: ControlsContext = { mode: 'explore', canEnter: false };
+  /** The moment the controls are in: the map camera, on foot (beside a vehicle or not) or a ride. */
+  const readControlsMoment = (): ControlsContext => {
+    controlsMoment.mode = director.mode === 'explore' ? 'explore' : (debug.mode as Mode);
+    controlsMoment.canEnter = controlsMoment.mode === 'walk' && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
+    return controlsMoment;
+  };
+  const installControls = async (): Promise<void> => {
+    const kit = await loadUi();
+    kit.installControls(input, readControlsMoment);
+  };
+  if (!lean) await installControls(); else defer('controls', 2, installControls);
   // Sail and Fly: before the first frame for a ride a link asks for, else just after it.
   if (ridesNow) await ensureRides(); else defer('rides', 4, ensureRides);
   /** Where the vehicles' chunk comes in (see `installDrive`) needs the street's paper: the people's and the vehicles' cards, printed in the print worker while the street fills (the vehicles' after the buildings'). */
@@ -1587,6 +1607,7 @@ async function main(): Promise<void> {
     placeHeroes();
     toLight.copy(look.lights.key.position).sub(look.lights.key.target.position);
     cull.update(camera, toLight);
+    air?.airfield.cullTo(cull.frustum);
     if (driveKit) for (const v of vehicles) if (!dynamicCull.has(v.group)) dynamicCull.add(v.group, driveKit.VEHICLE_REACH_M, driveKit.VEHICLE_HEIGHT_M);
     dynamicCull.update(cull.frustum, toLight);
     street?.props.cull(cull.frustum, toLight);
@@ -1772,7 +1793,7 @@ async function main(): Promise<void> {
   // fly-to, Walk): a held screen keeps drawing exactly while this is true. It compares the pose the tick left, before the draw touches it.
   const cameraWatch = new CameraWatch(camera);
   const cameraMoved = () => cameraWatch.moved();
-  const dyn = new DynamicResolution({ enabled: dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver });
+  const dyn = new DynamicResolution({ levels: quality.dynLevels, enabled: dynamicResolutionEnabled(location.search, document.body.classList.contains('capture')) && !navigator.webdriver });
 
   const frameLoop = (now: number) => {
     // A hidden tab draws nothing and keeps `last`, so the clock catches up (it keeps real time) when the tab returns.
@@ -1782,6 +1803,8 @@ async function main(): Promise<void> {
     if (auto && frameDt > 0) { frameMs.push(frameDt * 1000); if (frameMs.length > 4000) frameMs.shift(); }
     last = now;
     if (!auto) return;
+    // the devices with no events of their own (a gamepad, the touch stick) are read first: what they say lands in this frame
+    input.poll?.();
     // The pause menu, the mission list and the map hold the world: nothing in it moves behind them, so after the paper
     // has settled nothing is drawn and only the interface ticks (at once on input, else a few times a second).
     // The camera is not part of the held world: a drag, a key, the wheel, a glide that is still coasting or a fly-to moves it,
