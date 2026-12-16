@@ -1,0 +1,24 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1034987738": {"style": "institutional", "roof": "flat"},
+    "a1048689828": {"style": "commercial_glass", "levels": 1},
+    "a2492145826": {"remove": true},
+    "a2524918108": {"style": "commercial_glass"},
+    "a2708708948": {"remove": true},
+    "a2708708950": {"remove": true},
+    "a2708708952": {"remove": true},
+    "a2708733736": {"remove": true},
+    "a2708733780": {"remove": true},
+    "a2708733796": {"remove": true},
+    "a413605804": {"style": "temple_brick", "roof": "pitched", "name": "Shiva temple"},
+    "a413605826": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Mount Makalu Secondary School"},
+    "a413608308": {"remove": true},
+    "a413608338": {"remove": true},
+    "a413622302": {"style": "commercial_glass", "levels": 1},
+    "a413980246": {"style": "rcc_plaster_white", "name": "Road House Cafe"},
+    "a488710042": {"style": "commercial_glass", "levels": 2},
+    "a663913400": {"style": "temple_brick", "roof": "pitched", "name": "Shiva Temple"},
+    "a663918518": {"style": "commercial_glass", "name": "Nirogdham Byayamshala"}
+  }
+}
