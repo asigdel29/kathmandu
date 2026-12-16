@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a417313200": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a446457896": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a446457898": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a680912190": {"style": "tin_shed", "levels": 1},
+    "a686606714": {"style": "temple_brick", "roof": "pitched", "name": "वैदिक आवास"}
+  }
+}

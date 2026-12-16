@@ -1,0 +1,31 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a376873938": {"style": "tin_shed", "levels": 1},
+    "a376873940": {"style": "tin_shed", "levels": 1},
+    "a376873942": {"style": "tin_shed", "levels": 1},
+    "a376873944": {"style": "tin_shed", "levels": 1},
+    "a376873946": {"style": "tin_shed", "levels": 1},
+    "a445433022": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a445433034": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a445433038": {"style": "institutional", "levels": 2, "roof": "pitched"},
+    "a445433046": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a445433048": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a445433050": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a445433054": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a445433058": {"style": "institutional", "levels": 4, "roof": "pitched"},
+    "a446026706": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a446026712": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a446026720": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a449455848": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Glorious Academy"},
+    "a449455862": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a449455866": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a449455868": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a452068738": {"style": "institutional", "levels": 2, "roof": "pitched"},
+    "a452068740": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a488712700": {"style": "institutional", "name": "प्रेम चर्च र प्रेम पुस्तकालय"},
+    "a488725144": {"style": "rcc_plaster_white", "name": "Sunrise Appartment"},
+    "a488725146": {"style": "rcc_plaster_white", "levels": 15, "name": "Sunrise Appartment"},
+    "a991197826": {"style": "rcc_plaster_white", "name": "Bharat Pasal"}
+  }
+}
