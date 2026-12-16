@@ -1,0 +1,12 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2565699526": {"style": "commercial_glass", "name": "Locus Tour and Treavels"},
+    "a412954764": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a443189838": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a452944426": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a681496402": {"style": "institutional", "name": "Nepal Armed Police Force Hospital"},
+    "a681840320": {"style": "rcc_plaster_white"},
+    "a681840396": {"style": "rcc_plaster_white"}
+  }
+}
