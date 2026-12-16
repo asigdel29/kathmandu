@@ -1,7 +1,7 @@
 # x09_y22 - Jamacho
 
-- The tile takes the name of the peak point Jamacho at (403, 99). The map gives the peak an elevation of 2,128 m.
-- The whole tile is in Nagarjun Municipality. The centre and three corners are in ward 1, and the south-west corner is in ward 3.
+- The tile is named for the peak Jamacho. Its map point is inside the tile at (403, 99), 301 m north of the centre, and the map gives it an elevation of 2,128 m. No place point is inside the tile; the nearest, Mudkhu, is 1,842 m north of the centre.
+- The centre and the two east corners are in Nagarjun Municipality, ward 1. The south-west corner is in ward 3. A reverse lookup puts the north-west corner in Dhunibesi Municipality of Dhading District.
 - The wood Raniban (रानीबन) covers the whole tile. A viewpoint point with the same name stands at the top; the map notes it as Jamacho Gumba.
 - Seven buildings stand at the top, all inside 100 m of the peak point. The built terrain is highest there, at 2,098 m.
 - No vehicle road enters the tile. There are 1,164 m of path and 989 m of forest track.
