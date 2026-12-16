@@ -15,3 +15,6 @@ test-results/
 
 # rebuild state of tools/ops/rebuild-world.sh
 .rebuild/
+
+# scratch state of tools/ops/publish-tiles.sh
+.publish/
