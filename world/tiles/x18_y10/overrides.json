@@ -1,0 +1,17 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1276298536": {"style": "institutional", "name": "Lulu Homes"},
+    "a2361344902": {"style": "rcc_plaster_white", "name": "Panchakanya Store"},
+    "a410875496": {"style": "rcc_plaster_white", "name": "चर्च"},
+    "a413803848": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a413803942": {"style": "institutional", "levels": 2, "roof": "pitched"},
+    "a447343028": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a447343030": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a447343034": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a447344590": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a447344592": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a490198590": {"style": "temple_brick", "roof": "flat", "name": "गुम्बा"},
+    "a683322882": {"style": "institutional", "levels": 3}
+  }
+}
