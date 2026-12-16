@@ -5,7 +5,7 @@
 - The wood Raniban (रानीबन) covers about 80 % of the tile, the whole south. All 153 buildings stand north of it.
 - The Pasang Lhamu Highway (पासाङ ल्हामु राजमार्ग) is a primary road, 14 m wide, with two lanes. It crosses the tile for 993 m along the forest edge.
 - The ground climbs 452 m, from 1,347 m on the north edge to 1,799 m on the west edge.
-- Sensory detail: the houses lie below the highway on open terraces, and the forest slope stands above them like a wall.
+- Sensory detail: the village paths lie at 1,367 m to 1,412 m, below the highway. The forest slope climbs above the highway to 1,799 m.
 
 Data notes: the zone stays `hills` with the default storeys. The ward office and the health post (two mapped storeys, gabled roof) are `institutional`. No footprint is removed: none is under 6 m² or across a road. The data has no place of worship point, so there is no shrine. Four signs and four awnings stand on the village street that goes to the ward office. Taxis start on the highway. Walkers start on the village streets and paths, and two start on the ridge path in the forest.
 
