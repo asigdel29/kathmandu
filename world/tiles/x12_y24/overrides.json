@@ -1,0 +1,11 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a450061836": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Genial Modern Academy"},
+    "a450241938": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Prithvi Narayan Higher Secondary School"},
+    "a450241940": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Prithvi Narayan Higher Secondary School"},
+    "a450241942": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Prithvi Narayan Higher Secondary School"},
+    "a450241944": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Prithvi Narayan Higher Secondary School"},
+    "a450241946": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Prithvi Narayan Higher Secondary School"}
+  }
+}
