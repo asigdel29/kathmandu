@@ -1,0 +1,54 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a355236256": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Indian Modern High School"
+    },
+    "a445433016": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a445433028": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a447001250": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a447001252": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a447001254": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a562545404": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "GISIDC"
+    },
+    "a2522851378": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "commercial_glass"
+    },
+    "a490525238": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "अर्चना बाबा धाम"
+    }
+  }
+}
