@@ -14,6 +14,7 @@ import type { PaperMaterials } from './index.ts';
 import type { PropsRenderer, PropSite } from '../world/PropsRenderer.ts';
 import { isDrivable, type NavGraph, type GraphEdge } from '../traffic/NavGraph.ts';
 import { laneCentre } from '../traffic/lane.ts';
+import { flattenCards } from './flatten.ts';
 import { hash2 } from './props/meta.ts';
 import { buildCreature, buildKite, buildPigeonBody, buildPigeonWing, STREET_KITES, STREET_PIGEONS } from './props/animals.ts';
 import { prints } from './prints/service.ts';
@@ -101,6 +102,7 @@ export class StreetLife {
       wing.position.set(0.02, 0.27, 0.03);
       const flip = new THREE.Group(); flip.add(body, wing); flip.scale.setScalar(PIGEON_SCALE); flip.rotation.x = -CARD_LEAN;
       const g = new THREE.Group(); g.add(flip); g.visible = false;
+      flattenCards(g, this.ctx.paper); // each card one draw, the bird one material
       this.scene.add(g);
       this.pigeons.push({ g, flip, wing, home: new THREE.Vector3(), key: '', face: i % 2 ? 1 : -1, fly: -1, wait: 0, dir: 0, reach: 6, side: 1, phase: i * 1.3, last: new THREE.Vector3() });
     }
@@ -111,6 +113,7 @@ export class StreetLife {
     for (let i = 0; i < KITES; i++) {
       const g = buildKite({ ...this.ctx, seed: 140 + i, variant: i });
       g.traverse((o) => { o.userData.noCount = true; });
+      flattenCards(g, this.ctx.paper);
       g.visible = false; this.scene.add(g);
       // its shadow on the page: a soft blot in the world's shadow colour
       const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#4a2f3a', alphaMap: tex, transparent: true, opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
@@ -125,6 +128,7 @@ export class StreetLife {
     const anchor = new THREE.Group(), node = new THREE.Group(), flip = new THREE.Group();
     for (const c of cards) flip.add(c);
     flip.scale.setScalar(scale); flip.rotation.x = -CARD_LEAN; node.add(flip); anchor.add(node); anchor.visible = false;
+    flattenCards(anchor, this.ctx.paper);
     this.scene.add(anchor);
     const local = new THREE.Vector3();
     const kind = this.life.critter(node, { ...opts, card: flip, hero: local });
