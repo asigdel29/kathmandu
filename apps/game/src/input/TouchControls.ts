@@ -3,7 +3,7 @@
  * buttons the moment needs under the right thumb (enter or leave, forward and brake, horn, jump, and the mode buttons).
  *
  * The handlers write state and nothing else: no layout is read (the stick's centre is where the thumb landed) and no style
- * is written. `sync` runs once a frame, before the game reads its input, and writes to the page only what changed. A button
+ * is written. `sync` runs once a frame, after the game moves the player, and writes to the page only what changed. A button
  * is a key: it sends the key events the keyboard sends, so it takes the same path into the game.
  */
 import { latency } from '../perf/latency.ts';
@@ -14,13 +14,6 @@ import { newStickValue, stickFromDrag, TOUCH_STICK_RADIUS_PX } from './virtualSt
 
 /** What the player is doing, as the touch layout needs it: the map camera, on foot, or one of the rides. */
 export type ControlsMode = 'explore' | 'walk' | 'drive' | 'sail' | 'fly';
-
-/** The moment the controls are in: it decides which buttons show and whether the sticks are analog or keys. */
-export interface ControlsContext {
-  mode: ControlsMode;
-  /** On foot beside a vehicle that can be entered. */
-  canEnter: boolean;
-}
 
 /** How far the camera turns for a finger's drag, in mouse pixels per CSS pixel: a thumb has less room than a mouse. */
 export const TOUCH_LOOK_SCALE = 2.5;
@@ -36,7 +29,7 @@ const BUTTONS: readonly ButtonSpec[] = [
   { cls: 'touch-pick', code: 'KeyG', text: 'Drive', label: 'Pick a vehicle' },
   { cls: 'touch-horn', code: 'KeyH', text: 'Horn', label: 'Horn' },
   { cls: 'touch-jump', code: 'Space', text: 'Jump', label: 'Jump, or flap harder' },
-  { cls: 'touch-door', code: 'KeyE', text: 'Enter', label: 'Enter or leave the vehicle' },
+  { cls: 'touch-door', code: 'KeyE', text: 'Enter', label: 'Enter vehicle' },
   { cls: 'touch-brake', code: 'KeyS', text: '\u25BC', label: 'Brake, then reverse' },
   { cls: 'touch-go', code: 'KeyW', text: '\u25B2', label: 'Forward' },
 ];
@@ -52,7 +45,8 @@ export class TouchControls {
   private readonly base = h('div', { class: 'touch-stick' });
   private readonly knob = h('div', { class: 'touch-knob' });
   private readonly viewLabel = h('span', { text: 'Explore' });
-  private readonly doorLabel = h('span', { text: 'Enter' });
+  /** The visible action and its accessible name must change together. */
+  private readonly doorButton: HTMLButtonElement;
   /** The pointer on the stick and where it went down, CSS pixels; -1 with no thumb on it. */
   private stickPointer = -1;
   private originX = 0;
@@ -79,9 +73,10 @@ export class TouchControls {
     this.base.append(this.knob);
     const buttons = new Map<string, HTMLButtonElement>();
     for (const spec of BUTTONS) buttons.set(spec.cls, this.button(spec));
+    this.doorButton = buttons.get('touch-door')!;
     const pads = h('div', { class: 'touch-pads' },
       h('div', { class: 'touch-row' }, buttons.get('touch-view'), buttons.get('touch-pick')),
-      h('div', { class: 'touch-row' }, buttons.get('touch-horn'), buttons.get('touch-jump'), buttons.get('touch-door')),
+      h('div', { class: 'touch-row' }, buttons.get('touch-horn'), buttons.get('touch-jump'), this.doorButton),
       h('div', { class: 'touch-row' }, buttons.get('touch-brake'), buttons.get('touch-go')));
     this.root = h('div', { id: 'touch' }, lookZone, stickZone, this.base, pads);
     this.listen(stickZone, (e) => this.stickDown(e), (e) => this.stickMove(e), (e) => this.stickUp(e));
@@ -99,7 +94,7 @@ export class TouchControls {
 
   /** One paper button that holds a key while a finger is on it. */
   private button(spec: ButtonSpec): HTMLButtonElement {
-    const label = spec.cls === 'touch-view' ? this.viewLabel : spec.cls === 'touch-door' ? this.doorLabel : h('span', { text: spec.text });
+    const label = spec.cls === 'touch-view' ? this.viewLabel : h('span', { text: spec.text });
     const el = h('button', { class: `btn touch-btn ${spec.cls}`, type: 'button', 'aria-label': spec.label }, label);
     const up = (e: PointerEvent): void => {
       const code = this.held.get(e.pointerId);
@@ -184,23 +179,23 @@ export class TouchControls {
     if (this.stickPointer !== -1) this.centreStick();
   }
 
-  /**
-   * Once a frame, before the game reads its input: show the buttons of the moment and move the stick's ring and knob to
-   * where the thumb is. It writes to the page only when something changed; none of it animates (these change all day).
-   */
-  sync(context: ControlsContext): void {
-    const mode = context.mode;
+  /** Show the buttons and the stick for this frame's position. Write only what changed. */
+  sync(mode: ControlsMode, canEnter: boolean): void {
     if (mode !== this.mode) {
       this.release();
       this.mode = mode;
       this.root.dataset.mode = mode;
       this.viewLabel.textContent = mode === 'explore' ? 'Walk' : 'Explore';
     }
-    const door: Door = mode === 'explore' ? 'none' : mode !== 'walk' ? 'exit' : context.canEnter ? 'enter' : 'none';
+    const door: Door = mode === 'explore' ? 'none' : mode !== 'walk' ? 'exit' : canEnter ? 'enter' : 'none';
     if (door !== this.door) {
       this.door = door;
       this.root.dataset.door = door;
-      if (door !== 'none') this.doorLabel.textContent = door === 'exit' ? 'Exit' : 'Enter';
+      if (door !== 'none') {
+        const action = door === 'exit' ? 'Exit' : 'Enter';
+        this.doorButton.textContent = action;
+        this.doorButton.setAttribute('aria-label', `${action} vehicle`);
+      }
     }
     if (!this.stickDirty) return;
     this.stickDirty = false;

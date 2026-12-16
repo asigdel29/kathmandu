@@ -67,8 +67,8 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | Flow | Partial | `missions/fsm.ts`, `activities/momoRun.ts` | Timed missions and the momo heat give pressure. The pressure does not grow. |
 | Emergence | Have | `traffic/idm.ts`, `people/steer.ts`, `activities/rush.ts` | Traffic, people, weather and the clock act on each other. |
 | Systemic design | Have | `weather/mapping.ts`, `fly/thermals.ts` | Wind, sun and slope make the lift of the glider. Weather changes light, sway and haze. |
-| Affordance | Partial | `vehicles/Garage.ts`, `ui/ModeBar.ts` | The mode bar shows the ways to move. A parked vehicle does not show that it opens. |
-| Signifiers | Partial | `missions/Markers.ts`, `activities/taxiRun.ts` | Marigold pins and waving passengers exist. A sign on a vehicle in reach is absent. |
+| Affordance | Have | `vehicles/Garage.ts`, `ui/ModeBar.ts`, `ui/actionPrompt.ts` | The mode bar shows the ways to move. A tag or a touch button offers a vehicle in reach. |
+| Signifiers | Have | `missions/Markers.ts`, `activities/taxiRun.ts`, `ui/actionPrompt.ts` | Marigold pins, passengers and an action tag show where to act. |
 | Discoverability / secrets | Partial | `weather/tihar.ts`, `fly/Pigeons.ts` | Tihar lights come on their dates and pigeons scatter. Hidden places are absent. |
 | Variable reward | Partial | `activities/momo.ts`, `activities/rideshare.ts` | Tips and star ratings change with play. They buy nothing. |
 | Intrinsic vs extrinsic motivation | Have | `explore/tour.ts`, `explore/photo.ts` | The game leans on the place itself: the tour, the photo and the free ride. |
@@ -119,13 +119,13 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | Gestalt principles | Have | `ui/paperUi.css`, `ui/narrowHud.css` (PR #265) | Related controls share one card. The phone HUD stacks in rows. |
 | Fitts's law | Have | `input/touchControls.css` (PR #265), `ui/paperUi.css` | Touch buttons are 48 px and 72 px. HUD buttons are 44 px or more. |
 | Hick's law | Partial | `ui/DrivePicker.ts`, `ui/controls.ts` | The Drive picker shows 14 vehicles and 5 activities at one time. |
-| Recognition over recall | Partial | `ui/controls.ts`, `input/Input.ts` | G, B, T, J, N and V need recall. A prompt for the action in reach is absent. |
+| Recognition over recall | Partial | `ui/controls.ts`, `ui/actionPrompt.ts` | G, B, T, J, N and V need recall. A prompt identifies the action in reach. |
 | Consistency / standards | Have | `ui/motion.ts`, `ui/Cards.ts` | All cards use one motion contract, and a test checks it. |
 | Mental model | Have | `docs/paper-spec.md` | One model: a paper pop-up page that rises as the player moves. |
 | Wayfinding | Have | `ui/RoadNames.ts`, `ui/places.ts`, `sky/Peaks.ts` | Road names, the place tag and the peak tags name what is in view. |
 | Minimap / compass | Have | `map/Minimap.ts`, `ui/CameraUi.ts` | A minimap and a compass button. |
 | Waypoints / markers | Have | `map/waypoint.ts`, `missions/Markers.ts` | The map sets a waypoint. Missions and jobs put pins in the world. |
-| Contextual prompts | Partial | `input/TouchControls.ts` (PR #265), `main.ts` (`say`) | Touch shows Enter or Exit in context. Keyboard and gamepad get no prompt near a vehicle. |
+| Contextual prompts | Have | `input/TouchControls.ts`, `ui/actionPrompt.ts` | The same reach check sets the touch button and the keyboard or gamepad prompt. |
 | Focus states / controller navigation | Partial | `ui/paperUi.css` (`:focus-visible`), `input/Gamepads.ts` (PR #265) | Focus has an outline. The gamepad cannot move the selection in a card. |
 | Readable text at distance | Partial | `ui/RoadNames.ts`, `ui/paperUi.css` | Names stay upright on the HUD. Latin labels of 11 px to 12 px are small on a phone. |
 | Safe area / overscan | Have | `ui/narrowHud.css` (PR #265), `apps/game/index.html` | The edge cards respect the safe-area insets. |
@@ -428,10 +428,9 @@ Each item gives the feeling today, the change, the files, the test and the size.
 
 ### 2. Show a prompt for the action in reach (#361)
 
-- Today: nothing says that a parked taxi opens. One step too far, the E key turns the camera.
-- Change: one HUD tag for the action in reach, with the control of the active device.
-- Files: `ui/Hud.ts`, `main.ts` (`nearVehicle`), `ui/controls.ts`.
-- Test: the prompt shows in the frame in which the vehicle comes in reach, with no animation.
+- Result: the HUD names the vehicle within 3 m. The last device selects the key, gamepad button or touch button.
+- Files: `ui/actionPrompt.ts`, `input/DeviceWatch.ts`, `late/controlsKit.ts`, `main.ts`.
+- Test: `e2e/prompt.spec.ts` checks the frame when reach changes, with no animation.
 - Size: small.
 
 ### 3. Add sound and motion to enter, exit and a crash (#362)

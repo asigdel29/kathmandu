@@ -1,0 +1,11 @@
+/*
+ * The prompt for the action in reach (ui/ActionPromptTag.ts): one paper tag low in the middle of the HUD. Nothing here moves:
+ * the tag has no transition and no animation, because the player meets it at every vehicle.
+ */
+#action-prompt {
+  position: absolute; left: 50%; bottom: calc(21% + var(--safe-b, 0px)); transform: translateX(-50%) rotate(-.4deg);
+  display: flex; align-items: center; gap: 9px; padding: 7px 14px 7px 9px; white-space: nowrap; pointer-events: none;
+  font: 600 12px/1 var(--serif); letter-spacing: .14em; text-transform: uppercase;
+}
+/* a button of a gamepad is round */
+#action-prompt[data-device='pad'] .key { border-radius: 50%; min-width: 22px; padding: 0; }

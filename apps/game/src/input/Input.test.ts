@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { Input } from './Input.ts';
 
-/** A key press as the window delivers it. */
-function press(win: EventTarget, code: string): void {
-  const e = new Event('keydown') as Event & { code: string; repeat: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean };
-  Object.assign(e, { code, repeat: false, ctrlKey: false, metaKey: false, altKey: false });
-  win.dispatchEvent(e);
+/** Send the same key from the keyboard or either virtual control. */
+function key(win: EventTarget, type: 'keydown' | 'keyup', code: string, gameDevice?: 'pad' | 'touch', repeat = false): void {
+  win.dispatchEvent(Object.assign(new Event(type), { code, repeat, gameDevice }));
 }
+
+/** A single keyboard press. */
+const press = (win: EventTarget, code: string): void => key(win, 'keydown', code);
 
 describe('Input.carry (keys kept until their reader exists)', () => {
   let win: EventTarget;
@@ -20,6 +21,34 @@ describe('Input.carry (keys kept until their reader exists)', () => {
     input = new Input(canvas);
   });
   afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('accepts a new press from a different device while the first still holds the action', () => {
+    key(win, 'keydown', 'KeyE', 'pad');
+    expect(input.interactPressed).toBe(true);
+    input.endFrame();
+    press(win, 'KeyE');
+    expect(input.interactPressed).toBe(true);
+    input.endFrame();
+    key(win, 'keyup', 'KeyE', 'pad');
+    expect(input.isDown('KeyE')).toBe(true);
+    key(win, 'keydown', 'KeyE', undefined, true);
+    expect(input.interactPressed).toBe(false);
+    key(win, 'keyup', 'KeyE');
+    expect(input.isDown('KeyE')).toBe(false);
+  });
+
+  it('keeps a touch control held when a pad releases the same key, until release or blur', () => {
+    key(win, 'keydown', 'Space', 'touch');
+    key(win, 'keydown', 'Space', 'pad');
+    key(win, 'keyup', 'Space', 'pad');
+    expect(input.isDown('Space')).toBe(true);
+    key(win, 'keyup', 'Space', 'touch');
+    expect(input.isDown('Space')).toBe(false);
+    key(win, 'keydown', 'Space', 'touch');
+    press(win, 'Space');
+    win.dispatchEvent(new Event('blur'));
+    expect(input.isDown('Space')).toBe(false);
+  });
 
   it('drops a one-shot key at the end of the frame by default', () => {
     press(win, 'KeyG');

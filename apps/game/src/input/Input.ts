@@ -8,6 +8,15 @@ const PER_FRAME = ['KeyG', 'KeyB', 'KeyT', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ
 
 export interface DriveAxes { throttle: number; steer: number; handbrake: boolean }
 
+/** A virtual key keeps its source so it cannot release a physical key or a different control. */
+export interface GameKeyEvent extends KeyboardEvent {
+  /** Missing for a physical key. */
+  gameDevice?: 'pad' | 'touch';
+}
+
+/** One bit for each device that can hold the same key at the same time. */
+const deviceBit = (event: GameKeyEvent): number => event.gameDevice === 'pad' ? 2 : event.gameDevice === 'touch' ? 4 : 1;
+
 /** A value held to full travel either way. */
 const unit = (v: number): number => (v < -1 ? -1 : v > 1 ? 1 : v);
 
@@ -30,7 +39,8 @@ export class Input {
    */
   poll: (() => void) | undefined;
   private axes: DriveAxes = { throttle: 0, steer: 0, handbrake: false };
-  private down = new Set<string>();
+  /** Held keys and the devices that still hold them. */
+  private readonly down = new Map<string, number>();
   private pressed = new Set<string>();
   private locked = false;
   private fwd = new THREE.Vector3();
@@ -41,11 +51,19 @@ export class Input {
       const t0 = performance.now();
       if (!TRACKED.has(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space' || e.code === 'Backspace' || e.code.startsWith('Arrow') || e.code.startsWith('Page') || e.code === 'Home') e.preventDefault();
-      if (!e.repeat && !this.down.has(e.code)) this.pressed.add(e.code);
-      this.down.add(e.code);
+      const bit = deviceBit(e);
+      const held = this.down.get(e.code) ?? 0;
+      if (!e.repeat && !(held & bit)) this.pressed.add(e.code);
+      this.down.set(e.code, held | bit);
       latency.input('key', e.timeStamp, t0);
     });
-    window.addEventListener('keyup', (e) => { const t0 = performance.now(); this.down.delete(e.code); latency.input('key', e.timeStamp, t0); });
+    window.addEventListener('keyup', (e) => {
+      const t0 = performance.now();
+      const held = (this.down.get(e.code) ?? 0) & ~deviceBit(e);
+      if (held) this.down.set(e.code, held);
+      else this.down.delete(e.code);
+      latency.input('key', e.timeStamp, t0);
+    });
     window.addEventListener('blur', () => { this.down.clear(); });
     canvas.addEventListener('click', () => { if (this.lockEnabled && !this.locked) void canvas.requestPointerLock(); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.canvas; });

@@ -103,7 +103,9 @@ interface KtmDebug {
   /** `explore` (the free camera) or `walk` (the chase camera). */
   cameraMode?: string;
   /** walk, drive, sail or fly; the height above the ground while flying, m. */
-  mode: string; altitude: number;
+  mode: Mode; altitude: number;
+  /** Whether the walker can reach a vehicle at this frame's position. */
+  nearVehicle: boolean;
   /** The running Drive activity's kind (none when there is none). */
   activity?: string;
   /** Live aircraft: the feed, the planes in range and the tags on screen. */
@@ -157,7 +159,6 @@ type SkyKit = typeof import('./sky/SkySystem.ts');
 type StreetKit = typeof import('./late/streetKit.ts');
 type HeroKit = typeof import('./paper/puppet.ts');
 type UiKit = typeof import('./late/uiKit.ts');
-type ControlsContext = import('./late/controlsKit.ts').ControlsContext;
 let driveChunk: Promise<DriveKit> | undefined;
 let ridesChunk: Promise<RidesKit> | undefined;
 let airChunk: Promise<AirKit> | undefined;
@@ -247,7 +248,7 @@ async function main(): Promise<void> {
   const HEAVY_PRIO = 9;
   /** What the game exposes to the capture hook and the tests (`window.__ktm`), once it exists: a late part adds itself. */
   const expose = (o: object) => { if (window.__ktm) Object.assign(window.__ktm, o); };
-  const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null, mode: 'walk', altitude: 0 };
+  const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null, mode: 'walk', altitude: 0, nearVehicle: false };
   window.__ktmDebug = debug;
   // The vehicles' tunings come with the vehicles' chunk.
   let driveKit: DriveKit | undefined;
@@ -1119,16 +1120,11 @@ async function main(): Promise<void> {
   if (driveKit) installDriveUi();
   // The gamepad and the two-thumb touch controls: their code comes with the interface's late chunk. They write the state the keys and
   // the mouse write, at the start of the frame (`Input.poll`), so nothing of them waits a frame.
-  const controlsMoment: ControlsContext = { mode: 'explore', canEnter: false };
-  /** The moment the controls are in: the map camera, on foot (beside a vehicle or not) or a ride. */
-  const readControlsMoment = (): ControlsContext => {
-    controlsMoment.mode = director.mode === 'explore' ? 'explore' : (debug.mode as Mode);
-    controlsMoment.canEnter = controlsMoment.mode === 'walk' && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
-    return controlsMoment;
-  };
+  /** The touch layout and the prompt use the position after the last step, not the position at input time. */
+  let syncControls: import('./late/controlsKit.ts').SyncControls | undefined;
   const installControls = async (): Promise<void> => {
     const kit = await loadUi();
-    kit.installControls(input, readControlsMoment);
+    syncControls = kit.installControls(input, () => director.mode === 'explore', document.getElementById('hud')!);
   };
   if (!lean) await installControls(); else defer('controls', 2, installControls);
   // Sail and Fly: before the first frame for a ride a link asks for, else just after it.
@@ -1403,8 +1399,9 @@ async function main(): Promise<void> {
     // The camera: the director places it in Explore and during a hand-off; on foot, driving, sailing or flying the chase camera does.
     const gestures = exploreInput.drain();
     const menuOpen = (mapScreen?.isOpen ?? false) || (missions?.listOpen ?? false) || (exploreUi?.anyOpen ?? false);
-    const nearVehicle = !car && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
-    const placed = director.update(cdt, input, gestures, { eTurns: !car && !rider && !nearVehicle, menuOpen });
+    const inReach = exploring || car || rider ? undefined : nearestWithin(player.position, vehicles, ENTER_RADIUS_M);
+    debug.nearVehicle = inReach !== undefined;
+    const placed = director.update(cdt, input, gestures, { eTurns: !car && !rider && !inReach, menuOpen });
     if (!placed) {
       if (held) { follow.dist = held.dist; follow.update(cdt, held.at, input, lookAt, headingNow); }
       else follow.update(cdt, focus, input, lookAt, headingNow);
@@ -1574,7 +1571,7 @@ async function main(): Promise<void> {
     const pick = input.digitPressed();
     if (drive && activityMarkers) {
     drive.update(frameDt, car ? { dt: steps * STEP, x: car.group.position.x, z: car.group.position.z, speed: Math.abs(car.speedMs), yaw: car.yaw, timeOfDay: clock.time } : null,
-      { picker: input.drivePickerPressed, sail: input.sailPickerPressed, fly: input.flyPickerPressed, busy, digit: missions?.listOpen ? undefined : pick, mode: debug.mode as Mode });
+      { picker: input.drivePickerPressed, sail: input.sailPickerPressed, fly: input.flyPickerPressed, busy, digit: missions?.listOpen ? undefined : pick, mode: debug.mode });
     const pins = drive.markers();
     const pinKey = pins.length === 0 && activityMarkerKey === '[]' ? activityMarkerKey : JSON.stringify(pins);
     if (pinKey !== activityMarkerKey) { activityMarkerKey = pinKey; activityMarkers.set(pins); }
@@ -1590,6 +1587,9 @@ async function main(): Promise<void> {
     if (clock.pausedByPlayer && input.pointerLocked) input.releasePointer();
     hud.setPaused(clock.pausedByPlayer);
     menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions?.listOpen ?? false, list: missions?.listView() ?? NO_LIST, mission: missions?.hudView(actor.x, actor.z, clock.time) });
+    const covered = loading || busy || entering || director.flying || clock.pausedByPlayer || menus.controlsOpen || sky.isOpen ||
+      mapOpen || missions?.listOpen || exploreUi?.anyOpen || drive?.picker.isOpen || !!drive?.pickers.open;
+    syncControls?.(director.mode === 'explore' ? 'explore' : debug.mode, inReach?.type, covered);
     debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers?.count ?? 0 } : null;
     latency.lap('map, minimap, missions, menus');
     input.endFrame(!config.freeze && steps === 0);

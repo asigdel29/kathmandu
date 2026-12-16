@@ -19,6 +19,13 @@ The handlers of the touch layout write state only. They read no layout and they 
 The stick is a floating stick: its centre is the point where the thumb touched the screen.
 All the listeners are passive, apart from the one that stops the long-press menu.
 
+## Actions in reach
+
+Walk within 3 m of a parked vehicle. The tag names the vehicle and shows `E` or the gamepad button `A`.
+In a ride, the tag shows how to leave it. A menu hides the tag.
+The tag follows the last control you used. A held button does not override a new key press.
+Touch uses the `Enter` or `Exit` button instead. Both use the position at the end of the same frame.
+
 ## Gamepad
 
 The game reads the first connected gamepad that has the standard layout. You can connect or disconnect a gamepad at any time.
@@ -69,3 +76,4 @@ All the edge cards obey the safe-area insets of the device.
 
 - `bun run test`: `padMap.test.ts` (dead zones, button table), `virtualStick.test.ts` (stick maths), `KeyLatch.test.ts`, `Input.test.ts` (analog input).
 - `bun run e2e`: `controls.spec.ts` uses touch events and a mock gamepad to exit a taxi, walk, enter, drive and exit.
+- `prompt.spec.ts` checks the tag and the touch button in the frame that the action changes.
