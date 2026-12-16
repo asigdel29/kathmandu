@@ -1,0 +1,8 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a1866728576": {"remove":true},
+    "a2559576344": {"remove":true}
+  }
+}

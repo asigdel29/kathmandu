@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a362481962": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Rarahil Memorial School"},
+    "a362481968": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Rarahil Memorial School"},
+    "a444277330": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a444277332": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Rarahil Memorial School"},
+    "a684469694": {"style": "tin_shed", "levels": 1}
+  }
+}
