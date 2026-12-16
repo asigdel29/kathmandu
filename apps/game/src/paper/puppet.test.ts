@@ -17,6 +17,15 @@ beforeAll(() => {
 const cardNames = (g: THREE.Object3D) => { const n: string[] = []; g.traverse((o) => { if ((o as THREE.Mesh).isMesh) n.push(o.name); }); return n; };
 
 describe('paper puppets', () => {
+  it('draws each card of a figure once, every card from one sheet', () => {
+    for (const kind of KINDS) {
+      const p = createPuppet(kind, paper);
+      const mats = new Set<THREE.Material>();
+      p.group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; expect(Array.isArray(m.material), `${kind} ${m.name}`).toBe(false); mats.add(m.material as THREE.Material); });
+      expect(mats.size, kind).toBe(1);
+    }
+  }, 60_000); // prints every kind of figure: seconds on a loaded runner
+
   it('builds the hero from 10-20 named cards, standing on the ground, 1.7 m tall', () => {
     const p = createPuppet('hero', paper);
     const names = cardNames(p.group);
