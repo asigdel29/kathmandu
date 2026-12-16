@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 7117,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "page", "height": 1, "below": 6, "riverHalfWidth": 9 },
+  "params": {
+    "parts": [
+      {
+        "kit": "pagoda",
+        "at": [4.29, -11.74],
+        "yawDeg": 20.07,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "width": 5.2,
+          "tiers": 5,
+          "storeyHeight": 3.26,
+          "taper": 0.84,
+          "shrink": 0.92,
+          "overhang": 2.6,
+          "gilt": false,
+          "body": "brick",
+          "finial": 3.5,
+          "podium": { "levels": 5, "rise": 1.34, "grow": 1.65 }
+        }
+      },
+      {
+        "kit": "plinth",
+        "at": [0, 0],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": { "steps": 33, "width": 5.5, "run": 0.25, "rise": 0.2121, "headingDeg": 20.07, "parapet": 0, "fit": "none" }
+      },
+      {
+        "kit": "lion",
+        "at": [-3.21, -1.71],
+        "yawDeg": 20.07,
+        "scale": 1,
+        "seedOffset": 1,
+        "params": { "height": 1.7 }
+      },
+      {
+        "kit": "lion",
+        "at": [3.55, 0.77],
+        "yawDeg": 20.07,
+        "scale": 1,
+        "seedOffset": 2,
+        "params": { "height": 1.7 }
+      }
+    ]
+  }
+}
