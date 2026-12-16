@@ -1,0 +1,53 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a406654252": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "National Citrus Development Program"
+    },
+    "a406654254": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Coffee & Tea Development Section"
+    },
+    "a406654248": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "tin_shed"
+    },
+    "a406654262": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "tin_shed"
+    },
+    "a406654278": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "tin_shed"
+    },
+    "a406654280": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "tin_shed"
+    },
+    "a681988796": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "tin_shed"
+    },
+    "a681990896": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "tin_shed"
+    },
+    "a685510206": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    }
+  }
+}
