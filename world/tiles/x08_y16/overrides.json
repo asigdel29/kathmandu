@@ -1,0 +1,7 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a1852123048": {"style":"temple_brick","roof":"pitched","levels":1,"name":"राम मन्दिर"}
+  }
+}
