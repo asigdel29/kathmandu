@@ -1,0 +1,7 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a416810694": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Laligurans"},
+    "a684165562": {"style": "temple_brick", "roof": "flat", "name": "Goldhunga,Gumba"}
+  }
+}
