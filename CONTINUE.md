@@ -120,6 +120,8 @@ in one PR and a separate review. What worked:
   you validate, or a fresh tile fails against a stale neighbour.
 - Never publish a manifest entry for objects that are not on R2. `rebuild-world.sh` drops failed tiles so the
   merged manifest keeps their last published build.
+- A pull request that changes only tile data files takes a short path in `ci / test` (the pipeline, schema and script tests).
+  The tiles job is the gate for the tile. Any other change runs the full job.
 - The `ci / tiles` screenshot step is informational. A red shot step on an otherwise green tile PR is not a
   reason to reject; rerun it once.
 - Run `wrangler` with stdin from `/dev/null` and `CI=1` in scripts, or it can wait on a prompt.
