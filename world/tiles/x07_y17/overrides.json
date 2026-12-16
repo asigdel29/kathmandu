@@ -1,0 +1,8 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a1851096364": {"style": "rcc_plaster_white", "name": "Janggola Khaja Ghar"},
+    "a2342964732": {"remove": true},
+    "a456333408": {"style": "institutional", "levels": 2, "roof": "flat"}
+  }
+}
