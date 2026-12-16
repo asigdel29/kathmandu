@@ -1,0 +1,93 @@
+{
+  "slug": "dharahara",
+  "name": "Dharahara (Bhimsen Tower)",
+  "nameNe": "धरहरा",
+  "tier": "A",
+  "lat": 27.7006,
+  "lon": 85.312,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x15_y16",
+  "footprint": [
+    [
+      85.3117871,
+      27.7004601
+    ],
+    [
+      85.3122433,
+      27.7004601
+    ],
+    [
+      85.3122737,
+      27.7004674
+    ],
+    [
+      85.312296,
+      27.7004872
+    ],
+    [
+      85.3123042,
+      27.7005143
+    ],
+    [
+      85.3123042,
+      27.7006677
+    ],
+    [
+      85.312296,
+      27.7006948
+    ],
+    [
+      85.3122737,
+      27.7007146
+    ],
+    [
+      85.3122433,
+      27.7007218
+    ],
+    [
+      85.3117871,
+      27.7007218
+    ],
+    [
+      85.3117567,
+      27.7007146
+    ],
+    [
+      85.3117344,
+      27.7006948
+    ],
+    [
+      85.3117263,
+      27.7006677
+    ],
+    [
+      85.3117263,
+      27.7005143
+    ],
+    [
+      85.3117344,
+      27.7004872
+    ],
+    [
+      85.3117567,
+      27.7004674
+    ],
+    [
+      85.3117871,
+      27.7004601
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Dharahara",
+    "http://dharahara.gov.np/",
+    "https://www.bbc.com/news/world-asia-56873438",
+    "https://www.myrepublica.nagariknetwork.com/news/pm-oli-inaugurates-rebuilt-dharahara-tower",
+    "https://www.openstreetmap.org/node/11622074774",
+    "https://www.openstreetmap.org/node/3498367331",
+    "https://commons.wikimedia.org/wiki/File:Dharara_at_Sunset.jpg",
+    "https://commons.wikimedia.org/wiki/File:DHARAHARA_TOWER.jpg",
+    "https://commons.wikimedia.org/wiki/File:Kathmandu_Bhimsen_Tower.jpg",
+    "https://commons.wikimedia.org/wiki/File:Dharahara11.jpg"
+  ]
+}
