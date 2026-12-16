@@ -1,0 +1,32 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1491248902": {"style": "institutional", "name": "Budhanilkhantha Municipality office"},
+    "a412100808": {"style": "rcc_plaster_white", "name": "Golfutar Party Palace"},
+    "a412104552": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a412134748": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a412134788": {"style": "institutional", "name": "Nepal Telecom"},
+    "a412134920": {"style": "institutional", "name": "Happydent Dental Service Center Pvt. Ltd."},
+    "a412138684": {"style": "institutional", "levels": 4, "roof": "pitched"},
+    "a412138762": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a412138768": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a439052302": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a439052304": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a439232378": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a439232382": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a439233208": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Arsadi Wine shop"},
+    "a439254628": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a452100046": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a453018698": {"style": "institutional", "levels": 2, "roof": "pitched"},
+    "a488707616": {"style": "institutional", "name": "Bhadrakali English Medium School"},
+    "a488714944": {"style": "commercial_glass", "levels": 3, "name": "Hattigauda Commercial Complex"},
+    "a684125438": {"style": "commercial_glass"},
+    "a684125442": {"style": "commercial_glass"},
+    "a684125446": {"style": "commercial_glass"},
+    "a684125448": {"style": "commercial_glass"},
+    "a684125452": {"style": "commercial_glass"},
+    "a684125468": {"style": "commercial_glass"},
+    "a684125470": {"style": "commercial_glass"},
+    "a684125472": {"style": "commercial_glass"}
+  }
+}
