@@ -1,0 +1,14 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2381920962": {"style": "institutional", "name": "APF, Help & Support Company, Balambu, Kathmandu"},
+    "a441502568": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Golden Flower Garden English Boarding School"},
+    "a443206368": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a443206402": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a443206412": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a452944408": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a452944430": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a881170108": {"style": "temple_brick", "roof": "pitched", "name": "Balkumari Temple"},
+    "a888753690": {"style": "rcc_plaster_white", "name": "Meat shop"}
+  }
+}

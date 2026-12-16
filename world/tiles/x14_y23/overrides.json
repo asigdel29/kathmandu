@@ -1,0 +1,17 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a440829222": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Him Rashmi High School"},
+    "a440829226": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Him Rashmi High School"},
+    "a440829230": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Him Rashmi High School"},
+    "a440829238": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Kindergarten Secondary School"},
+    "a440829244": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Him Rashmi High School"},
+    "a440829248": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Him Rashmi High School"},
+    "a440829252": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Him Rashmi High School"},
+    "a440829254": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Him Rashmi High School"},
+    "a440829260": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Kindergarten Secondary School"},
+    "a441144080": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Jeevan Jyoti English Boarding School"},
+    "a441144084": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Jeevan Jyoti English Boarding School"},
+    "a453873900": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Manmaiju Sub-health Post"}
+  }
+}
