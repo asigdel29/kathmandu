@@ -157,6 +157,7 @@ type SkyKit = typeof import('./sky/SkySystem.ts');
 type StreetKit = typeof import('./late/streetKit.ts');
 type HeroKit = typeof import('./paper/puppet.ts');
 type UiKit = typeof import('./late/uiKit.ts');
+type ControlsContext = import('./late/controlsKit.ts').ControlsContext;
 let driveChunk: Promise<DriveKit> | undefined;
 let ridesChunk: Promise<RidesKit> | undefined;
 let airChunk: Promise<AirKit> | undefined;
@@ -268,7 +269,7 @@ async function main(): Promise<void> {
   renderer.debug.checkShaderErrors = import.meta.env.DEV || new URLSearchParams(location.search).has('shaderErrors');
   document.body.appendChild(renderer.domElement);
   const gate = new DrawGate();
-  addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); director.aspect = innerWidth / innerHeight; gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
+  addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
   // Anything the player does on a held screen (a key, a press, a drag, the wheel) ticks the interface at once and draws again briefly.
   for (const type of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'wheel', 'focus'] as const) addEventListener(type, () => gate.poke(performance.now(), REDRAW_MS), { passive: true });
   addEventListener('pointermove', (e: Event) => { if ((e as PointerEvent).buttons !== 0) gate.poke(performance.now(), REDRAW_MS); }, { passive: true });
@@ -441,6 +442,8 @@ async function main(): Promise<void> {
   const groundAtView = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? farField.heightAt(x, z) : h - BASE_ELEVATION_M; };
   const director = new CameraDirector(camera, follow, { groundAt: groundAtView });
   director.aspect = innerWidth / innerHeight;
+  // its own listener, from here on: a phone resizes the page while the game is still starting, before there is a director to tell
+  addEventListener('resize', () => { director.aspect = innerWidth / innerHeight; });
   // The paper UI: tags (HUD), cards and menus (ui/). The sound and pause buttons act like their keys, by pointer.
   const uiQuery = new URLSearchParams(location.search);
   if (uiQuery.has('debug')) document.body.classList.add('debug');
@@ -1114,6 +1117,20 @@ async function main(): Promise<void> {
   };
   if (lean) for (const k of DRIVE_KEYS) input.carry.add(k);
   if (driveKit) installDriveUi();
+  // The gamepad and the two-thumb touch controls: their code comes with the interface's late chunk. They write the state the keys and
+  // the mouse write, at the start of the frame (`Input.poll`), so nothing of them waits a frame.
+  const controlsMoment: ControlsContext = { mode: 'explore', canEnter: false };
+  /** The moment the controls are in: the map camera, on foot (beside a vehicle or not) or a ride. */
+  const readControlsMoment = (): ControlsContext => {
+    controlsMoment.mode = director.mode === 'explore' ? 'explore' : (debug.mode as Mode);
+    controlsMoment.canEnter = controlsMoment.mode === 'walk' && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
+    return controlsMoment;
+  };
+  const installControls = async (): Promise<void> => {
+    const kit = await loadUi();
+    kit.installControls(input, readControlsMoment);
+  };
+  if (!lean) await installControls(); else defer('controls', 2, installControls);
   // Sail and Fly: before the first frame for a ride a link asks for, else just after it.
   if (ridesNow) await ensureRides(); else defer('rides', 4, ensureRides);
   /** Where the vehicles' chunk comes in (see `installDrive`) needs the street's paper: the people's and the vehicles' cards, printed in the print worker while the street fills (the vehicles' after the buildings'). */
@@ -1786,6 +1803,8 @@ async function main(): Promise<void> {
     if (auto && frameDt > 0) { frameMs.push(frameDt * 1000); if (frameMs.length > 4000) frameMs.shift(); }
     last = now;
     if (!auto) return;
+    // the devices with no events of their own (a gamepad, the touch stick) are read first: what they say lands in this frame
+    input.poll?.();
     // The pause menu, the mission list and the map hold the world: nothing in it moves behind them, so after the paper
     // has settled nothing is drawn and only the interface ticks (at once on input, else a few times a second).
     // The camera is not part of the held world: a drag, a key, the wheel, a glide that is still coasting or a fly-to moves it,
