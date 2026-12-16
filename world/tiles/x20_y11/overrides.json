@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a442704524": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Heritage English Boarding School"},
+    "a442707790": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Pawan pakriti higher secondary school"},
+    "a442707794": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Pawan pakriti higher secondary school"},
+    "a442707800": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Pawan pakriti higher secondary school"},
+    "a442707802": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Pawan pakriti higher secondary school"}
+  }
+}

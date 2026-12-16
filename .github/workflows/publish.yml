@@ -5,10 +5,16 @@ on:
     paths: ['world/**', 'packages/pipeline/**', 'packages/geo/**']
   workflow_dispatch:
     inputs:
-      all: { type: boolean, default: false, description: 'Rebuild and publish every content tile' }
+      all: { type: boolean, default: false, description: 'Rebuild and publish every content and terrain tile (hours; a run that reaches its time limit publishes what it uploaded: start it again)' }
+# A second run waits for the first. A third push cancels the waiting run; the plan of the run that follows counts
+# its changes from the last run that passed, so no tile is lost.
 concurrency:
   group: publish
   cancel-in-progress: false
+# `gh run list` reads the runs of this workflow and of the app workflow.
+permissions:
+  contents: read
+  actions: read
 jobs:
   tiles:
     runs-on: ubuntu-latest
@@ -38,36 +44,62 @@ jobs:
       - id: plan
         name: tiles and heroes to publish
         if: steps.cf.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          ALL: ${{ inputs.all }}
         run: |
-          BEFORE='${{ github.event.before }}'
-          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then BEFORE=$(git rev-parse HEAD~1); fi
-          if [ '${{ inputs.all }}' = 'true' ] || [ -n "$(git diff --name-only $BEFORE ${{ github.sha }} -- packages/)" ]; then
-            TILES=$(curl -fsS "${WORLD_BASE_URL}data/v1/partition-summary.json" | jq -r '.tiles | to_entries[] | select(.value.kind == "content") | .key' | sort | tr '\n' ' ')
-          else
-            TILES=$(git diff --name-only $BEFORE ${{ github.sha }} -- world/tiles/ | awk -F/ '{print $3}' | sort -u | tr '\n' ' ')
+          set -o pipefail
+          # The commit of the last run that passed: the changes are counted from it (tools/ops/publish-plan.sh).
+          LAST_PUBLISHED=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow publish --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // empty') || LAST_PUBLISHED=
+          export LAST_PUBLISHED
+          tools/ops/publish-plan.sh | tee plan.txt
+          cat plan.txt >> "$GITHUB_OUTPUT"
+          if grep -q '^rebuild=.' plan.txt; then
+            MESSAGE="PIPELINE_VERSION changed: every tile has a new path and the world needs a full rebuild. This workflow does not start one from a push (it is hours of work). Run tools/ops/rebuild-world.sh on a machine, or start this workflow by hand with all=true. The tiles of this push are published with the new version."
+            if grep -q '^rebuild=push' plan.txt; then echo "::error::$MESSAGE"; else echo "::warning::$MESSAGE (When the rebuild is done, this is only a reminder.)"; fi
           fi
-          HEROES=$(git diff --name-only --diff-filter=AM $BEFORE ${{ github.sha }} -- 'world/heroes/*/hero.json' | awk -F/ '{print $3}' | sort -u | tr '\n' ' ')
-          echo "tiles=$TILES" >> $GITHUB_OUTPUT
-          echo "heroes=$HEROES" >> $GITHUB_OUTPUT
-          echo "tiles: $(echo $TILES | wc -w); heroes: $HEROES"
-      - name: build, validate and upload tiles
-        if: steps.cf.outputs.present == 'true' && steps.plan.outputs.tiles != ''
-        run: |
-          for t in ${{ steps.plan.outputs.tiles }}; do
-            bun run pipeline fetch-inputs $t && bun run pipeline build $t && bun run pipeline validate $t && bun run pipeline upload $t
-          done
       - name: hero models are published
         if: steps.cf.outputs.present == 'true' && steps.plan.outputs.heroes != ''
+        env:
+          HEROES: ${{ steps.plan.outputs.heroes }}
         run: |
-          for s in ${{ steps.plan.outputs.heroes }}; do
-            sha=$(jq -r '.model.sha256 // empty' world/heroes/$s/hero.json)
+          for s in $HEROES; do
+            [ -f "world/heroes/$s/paper.json" ] && { echo "$s: built from paper, no model"; continue; }
+            sha=$(jq -r '.model.sha256 // empty' "world/heroes/$s/hero.json")
             [ -n "$sha" ] || { echo "$s: no model yet"; continue; }
-            code=$(curl -s -o /dev/null -w '%{http_code}' -I "${WORLD_BASE_URL}heroes/$s/$sha/model.glb")
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 -I "${WORLD_BASE_URL}heroes/$s/$sha/model.glb")
             [ "$code" = "200" ] || { echo "::error::$s: ${WORLD_BASE_URL}heroes/$s/$sha/model.glb returned $code"; exit 1; }
             echo "$s: model $sha published"
           done
-      - name: manifest
+      - name: the app that reads the tiles is deployed
+        # A tile-format change needs the app that reads it live before the manifest is published: tools/ops/wait-app-deploy.sh.
         if: steps.cf.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ steps.plan.outputs.before }}
+          APP_CHANGED: ${{ steps.plan.outputs.app }}
+        run: tools/ops/wait-app-deploy.sh
+      - name: get the upload tool
+        # One download here: four uploads that start together would each try to install it.
+        if: steps.cf.outputs.present == 'true'
+        run: $WRANGLER --version
+      - name: build, validate and upload tiles, then publish the manifest
+        # Three passes (build with neighbours, validate, upload) and the manifest: tools/ops/publish-tiles.sh.
+        # With no tile, the script publishes only the manifest (a landmark's recipe still changes what it carries).
+        # `all` is hours of work. The script starts no tile after DEADLINE_MIN and publishes what it uploaded, so the
+        # step ends before its own limit; when tiles are left, start the workflow again, or use tools/ops/rebuild-world.sh.
+        if: steps.cf.outputs.present == 'true'
+        timeout-minutes: 340
+        env:
+          MODE: ${{ steps.plan.outputs.mode }}
+          TILES: ${{ steps.plan.outputs.tiles }}
+          DEADLINE_MIN: 300
+        run: tools/ops/publish-tiles.sh "$MODE" $TILES
+      - name: a full rebuild is needed
+        # The message is on the plan step. The run fails one time, for the push that changed the version, so that it is seen.
+        if: steps.cf.outputs.present == 'true' && steps.plan.outputs.rebuild == 'push'
         run: |
-          bun run pipeline manifest --merge "${WORLD_BASE_URL}manifest.json"
-          bun run pipeline upload --manifest
+          echo "::error::PIPELINE_VERSION changed in this push: run tools/ops/rebuild-world.sh (see the plan step)"
+          exit 1

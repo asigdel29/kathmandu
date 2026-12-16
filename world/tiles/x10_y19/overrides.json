@@ -1,0 +1,91 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a416042488": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a416042564": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a416084786": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a416084804": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a446457894": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a452665776": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a452665778": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a452665780": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a452665782": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a452666110": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Shree Seeta Bal Bikash Lower Secondary School"
+    },
+    "a458282780": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Ichangunarayan Health Post"
+    },
+    "a488706530": {
+      "levels": 3,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Karma Lekshey Ling"
+    },
+    "a489965308": {
+      "levels": 3,
+      "roof": "pitched",
+      "style": "temple_brick",
+      "name": "Tergar Osel Ling Gompa"
+    },
+    "a490289538": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "rcc_plaster_pastel",
+      "name": "Aarohans House"
+    },
+    "a681300394": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a681300396": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    }
+  }
+}
