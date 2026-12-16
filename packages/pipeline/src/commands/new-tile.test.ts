@@ -20,6 +20,7 @@ describe('parseArgs', () => {
     expect(() => parseArgs([])).toThrow(/usage/);
     expect(() => parseArgs(['x14_y17', 'x15_y17'])).toThrow(/usage/);
     expect(() => parseArgs(['thamel'])).toThrow();
+    expect(() => parseArgs(['x14_y34'])).toThrow();
     expect(() => parseArgs(['x14_y17', '--fast'])).toThrow(/usage/);
   });
 });

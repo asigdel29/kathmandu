@@ -4,13 +4,14 @@ Scope: one content tile, one pull request. The allowed paths are `world/tiles/<i
 Read `docs/contracts.md` sections 2, 5, 7 and 9 first. The backlog is issue #208.
 
 The tile kit is part of the pipeline. A fresh clone needs no other script.
+The checks do not replace a map review. Inspect the terrain and the walls of neighbouring buildings in both frames.
 
 | Command | Function |
 |---|---|
-| `bun run pipeline new-tile <id>` | Fetches and builds the tile and its 8 neighbours. Prints the facts. Writes the starter files. |
-| `bun run pipeline check <id>` | Does the mechanical review. The exit code is 1 when the tile has an error. |
-| `bun run pipeline shot <id> --views iso --walk <x>,<z>` | Takes the iso frame and the walk frame. |
-| `bun run pipeline tile-pr <id>` | Writes the body of the pull request. |
+| `bun run pipeline new-tile <id>` | Fetches and builds the tile and up to 8 neighbours. Prints the facts. Writes only missing starter files. |
+| `bun run pipeline check <id>` | Checks the tile without edits. An error gives exit code 1. A warning needs a decision. |
+| `bun run pipeline shot <id> --views iso --walk <x>,<z>` | Takes the iso and walk frames. Use tile-local metres, from 0 up to but not including 800. |
+| `bun run pipeline tile-pr <id>` | Writes a draft only for a current content build that passes `check` and `validate`. |
 
 ## Steps
 
@@ -29,10 +30,10 @@ The tile kit is part of the pipeline. A fresh clone needs no other script.
 12. Edit the three files in `world/tiles/<id>/`. Obey the rules in the sections below.
 13. Build and check the tile: `bun run pipeline build <id> && bun run pipeline validate <id> && bun run pipeline check <id>`.
 14. Correct each error. Read each warning, and correct it or give the reason in `tile.md`.
-15. Do steps 9, 10, 13 and 14 again until the check prints `OK <id>` and the frames are correct.
+15. Repeat steps 8 to 10 after each rebuild. Check the final frames and the final `OK <id>` result.
 16. Run the repository gate: `bun run typecheck && bun run test`.
 17. Write the pull request body: `bun run pipeline tile-pr <id>`.
-18. Complete the `## Why` paragraph in `dist/tiles/<id>/pr-body.md`.
+18. Complete `## Why` in `dist/tiles/<id>/pr-body.md`. Add the test result to `## Test Evidence`. End the body there.
 19. Commit only `world/tiles/<id>/` with the message `feat(tile <id>): curate <neighbourhood>`.
 20. Push the branch.
 21. Open the pull request:
@@ -41,13 +42,19 @@ The tile kit is part of the pipeline. A fresh clone needs no other script.
 23. Monitor the checks: `gh pr checks <n> --watch`. Correct each red check.
 24. Stop the game server that you started.
 
-Notes on the steps:
+## Inputs and review output
 
 - `new-tile` asks only the world host. It tries again after 20 s, then after 40 s, when the host answers HTTP 429.
-- `new-tile` writes a starter file only when the file does not exist. The starter `tile.md` has headings and no facts.
+- Use `new-tile <id> --no-fetch` with local inputs. Use `--no-build` only with a current build.
+- Use `--no-files` to refresh `facts.json` without changes to `world/tiles/`. The starter `tile.md` has headings and no facts.
 - The starter `props.extra.json` has the suggested spawn points. Move them to the roads that fit the tile.
+- `check <id> --fetch-neighbours` gets missing features and terrain, not complete neighbour builds. Without this option the check reads local files only.
+- `check --all-changed origin/main` checks tile folders that differ from the common base. It includes tracked local edits but skips deleted folders.
+- Add `--json` for a script. Add `--summary <file>` to append the errors and warnings in Markdown.
+  If no tiles remain, the command exits with code 0 and writes no summary.
+- `tile-pr` compares the build hash with the inputs. Rebuild after edits to the overrides or props. Do not use an old draft after a failure.
 - The walk frame needs a point on a road with open ground to the south. The camera is about 25 m south of the walker.
-- `shot` closes the Controls card before each capture. The default limit for each frame is 600 s.
+- `shot` closes the Controls card before each capture. The default wait limit is 600 s. `--views street` does not select walk mode.
 - On a Mac, add `--gl metal` to `shot`. On a machine under load, add `--timeout 1200`.
 - A frame is correct when no building floats or sinks, the roads continue at the tile edges, and the landmarks have a style.
 - Never change other tiles, code or `world/style/**`.
@@ -59,24 +66,44 @@ Notes on the steps:
 - Set `defaultLevels` when the area is visibly taller or shorter than the default.
 - Give `style`, `levels` and `roof` to the landmarks and to each building that looks wrong in the frames.
 - Use `commercial_glass` only in the zones `commercial` and `old-core`. The check gives a warning in other zones.
-- Remove a footprint only when one of these conditions is true:
-  - The footprint is smaller than 6 m².
-  - The centreline of a vehicle road crosses the footprint, and the road has no `covered`, `tunnel` or `layer` tag.
-- The snapshot does not keep the `covered`, `tunnel` and `layer` tags. Read the tags of the road on openstreetmap.org before a removal.
-- A footprint that only touches the edge of a carriageway stays. Give the reason in `tile.md` if the frame looks wrong.
-- When buildings are in a mapped aerodrome and most footprints are outside it, do not use the zone `airport`.
+- If most footprints are outside a mapped aerodrome, do not use the zone `airport`.
   Set the zone for the houses and give `institutional` to each building in the aerodrome. See `world/tiles/x21_y16`.
+
+### Footprint removals
+
+The kit does not remove buildings. It reports evidence for each `remove` edit. Check every candidate on the map.
+Record the id, reason and source in `tile.md`. Keep the building if the evidence is uncertain.
+
+| Reason | Mechanical test |
+|---|---|
+| Sliver | The area without courtyards is less than 6 m². |
+| Clear vehicle crossing | The centreline enters and leaves at points at least 3 m apart. Its midpoint is at least 1.5 m from every wall. |
+| Substantial carriageway overlap | One vehicle way covers at least 3 m² **and** 25% of the footprint. The check uses the drawn width, including overrides. |
+| Grounds instead of a building | The area exceeds 3,000 m². Separate buildings inside support a **warning**, not proof. Verify the outline in the map history. |
+
+- Check the road and building tags on openstreetmap.org. The snapshot can omit `covered`, `tunnel`, `bridge`, `layer` and `level`.
+- Keep a building over a passage or on another level. Keep roofs, bridges, gates, gatehouses and carports.
+- A footway, a corner touch or the depth of one corner in a lane does not justify removal.
+- The check joins parts of the same way at tile edges. It excludes courtyards and counts each patch of carriageway once.
+- With no other reason, an area from 6 to less than 12 m² gives a warning. Size alone does not justify removal.
+- A grounds candidate needs `building=yes`, no mapped height or storeys, and two separate retained buildings wholly inside.
+  Each inner footprint must cover at least 12 m². The check fails if `tile.md` omits the outline id.
+  A citation does not prove that an outline is grounds. Verify the source before you accept the warning.
+- `new-tile` excludes named buildings, points of interest and warnings from the removal suggestions. Inspect possible grounds separately in `facts.json`.
 
 ## Rules for `props.extra.json`
 
-Coordinates are tile-local metres. `y` is the terrain height minus 1300. The facts and the starter file give correct `y` values.
+Coordinates are tile-local metres. `y` is the terrain height minus 1300. The check uses the terrain triangles of the build.
+If the surface is missing or stale, the check can reconstruct it from the raw heights and roads. Rebuild before review.
+Missing neighbour features limit the edge checks. Resolve the warning with `--fetch-neighbours`.
 
 | Prop | Rule | Result of the check |
 |---|---|---|
-| Each prop | `x` and `z` are from 0 to 800 | Error |
+| Each prop | `0 ≤ x < 800` and `0 ≤ z < 800` | Error |
 | Each ground prop | `y` is not more than 0.3 m from the built terrain | Error |
 | Each ground prop | The prop is not in a building footprint of the tile or of a neighbour | Error |
-| `sign`, `awning` | `y` can also be the base of the building that carries it | - |
+| `sign`, `awning`, `shutter` | Within 3 m of a wall, `y` can also match its base on the owner's terrain, including a neighbour | - |
+| `taxi_spawn`, `ped_spawn` | `y` can also match the game's bilinear height at the spawn point | - |
 | `sign`, `awning` | The prop is 0.3 m to 0.6 m in front of a wall | Warning |
 | `taxi_spawn`, `ped_spawn` | The prop is 1.2 m or more from each wall | Error |
 | `shrine` | The prop is 2 m or more from each wall | Error |
@@ -85,6 +112,7 @@ Coordinates are tile-local metres. `y` is the terrain height minus 1300. The fac
 | `taxi_spawn` | The tile has 2 to 4 | Error. Warning when the tile has less than 150 m of vehicle road |
 | `ped_spawn` | The tile has 6 to 10 | Error. Warning when the tile has less than 150 m of vehicle road |
 
+- Check the walls and vehicle roads on both sides of a tile edge. Only local road length affects spawn counts.
 - Put a shrine at each `amenity=place_of_worship` point that has no building. Move it off the road.
 - Put signs and awnings along the busiest commercial street.
 - Put prayer flags near stupas.
@@ -97,9 +125,10 @@ Format:
 
 - The first line is `# <id> - <name>`. A hyphen or a dash is permitted.
 - Then write 3 to 6 fact bullets: what the place is, what people do there, and one sensory detail.
-- Then write the section `## POIs`. Each line is `<feature id> - <name> - <one line>`.
+- Then write at least one entry under `## POIs`. Each line is `<feature id> - <name> - <one line>`.
+- Keep the part number, such as `#0`, when the partition splits an area.
 - Then write the section `## Mission hooks`. Write 2 or 3 ideas of one line each, with tile-local coordinates.
-- Write a coordinate pair as `(590, 44)` or as `(x 590, z 44)`. Each pair is in the tile.
+- Write a coordinate pair as `(590, 44)` or as `(x 590, z 44)`. Hooks can name an edge at 800 m.
 - Write sentences of 25 words or fewer.
 - A Devanagari name is permitted. Add the romanised name in parentheses.
 - Do not use the words that `CONTINUE.md` section 4 rule 3 prohibits. The check gives an error for each.
@@ -118,7 +147,7 @@ Facts. The reviews of the first 230 tiles made these rules:
 
 ## Definition of done (the review examines these)
 
-- `ci / test` and `ci / tiles` are green. `ci / tiles` runs `pipeline check` on the changed tile.
+- `ci / test` and `ci / tiles` are green. Confirm that `ci / tiles` ran `pipeline check` on the changed tile.
 - `bun run pipeline check <id>` prints `OK <id>`. Each warning that stays has a reason in `tile.md`.
 - The iso frame and the walk frame are in the pull request.
 - The body of the pull request is complete.

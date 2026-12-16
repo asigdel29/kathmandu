@@ -13,10 +13,22 @@ describe('parseArgs', () => {
   });
   it('rejects no tile, a walk point outside the tile, a bad limit and an option it does not know', () => {
     expect(() => parseArgs([])).toThrow(/usage/);
+    expect(() => parseArgs(['x45_y00'])).toThrow();
     expect(() => parseArgs(['x14_y17', '--walk', '900,10'])).toThrow(/usage/);
     expect(() => parseArgs(['x14_y17', '--walk', '10'])).toThrow(/usage/);
     expect(() => parseArgs(['x14_y17', '--timeout', '0'])).toThrow(/usage/);
     expect(() => parseArgs(['x14_y17', '--fast'])).toThrow(/usage/);
+  });
+  it('rejects empty points, ambiguous options and frames the game cannot display', () => {
+    for (const pair of [',20', '20,', ' , ', '800,50', '5,800', '1,2,3']) {
+      expect(() => parseArgs(['x14_y17', '--walk', pair])).toThrow(/usage/);
+    }
+    for (const args of [['--views', '--walk'], ['--views', ','], ['--views', 'walk'], ['--base', '--gl'], ['--t', '24:00'], ['--timeout', 'Infinity']]) {
+      expect(() => parseArgs(['x14_y17', ...args])).toThrow(/usage/);
+    }
+    for (const address of ['http://', 'http://bad host', 'http://localhost:5173/?tile=x11_y10', 'http://localhost:5173/#old']) {
+      expect(() => parseArgs(['x14_y17', '--base', address])).toThrow(/usage/);
+    }
   });
 });
 
@@ -33,8 +45,11 @@ describe('frameUrl', () => {
     expect(frameUrl(a, frames(a)[0]!)).toBe('http://localhost:5173/?tile=x14_y17&view=iso&t=15:30&freeze=1');
   });
   it('asks for walk mode at the world position of the tile-local point', () => {
-    const a = parseArgs(['x14_y17', '--walk', '100,200']);
+    const a = parseArgs(['x14_y17', '--walk', '799.95,200.25']);
     const o = tileOrigin('x14_y17');
-    expect(frameUrl(a, frames(a).at(-1)!)).toBe(`http://localhost:5173/?tile=x14_y17&mode=walk&x=${Math.round(o.x + 100)}&z=${Math.round(o.z + 200)}&t=15:30&freeze=1`);
+    const url = new URL(frameUrl(a, frames(a).at(-1)!));
+    expect(url.searchParams.get('mode')).toBe('walk');
+    expect(Number(url.searchParams.get('x')) - o.x).toBeCloseTo(799.95, 4);
+    expect(Number(url.searchParams.get('z')) - o.z).toBeCloseTo(200.25, 4);
   });
 });

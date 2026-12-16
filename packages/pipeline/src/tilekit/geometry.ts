@@ -36,28 +36,48 @@ export function lineLength(line: readonly XZ[]): number {
   return sum;
 }
 
-/** True when the segments a-b and c-d cross at one point that is interior to both, or touch at an end. */
-export function segmentsCross(a: XZ, b: XZ, c: XZ, d: XZ): boolean {
-  const side = (p: XZ, q: XZ, r: XZ): number => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
-  const abc = side(a, b, c);
-  const abd = side(a, b, d);
-  const cda = side(c, d, a);
-  const cdb = side(c, d, b);
-  if (abc !== abd && cda !== cdb) return true;
-  const onSegment = (p: XZ, q: XZ, r: XZ): boolean => Math.min(p[0], q[0]) <= r[0] && r[0] <= Math.max(p[0], q[0]) && Math.min(p[1], q[1]) <= r[1] && r[1] <= Math.max(p[1], q[1]);
-  return (abc === 0 && onSegment(a, b, c)) || (abd === 0 && onSegment(a, b, d)) || (cda === 0 && onSegment(c, d, a)) || (cdb === 0 && onSegment(c, d, b));
-}
-
-/** True when a polyline passes through a ring: a vertex lies inside it or a segment cuts its edge. */
-export function lineCrossesRing(line: readonly XZ[], ring: XZ[]): boolean {
-  for (let i = 0; i < line.length; i++) {
-    if (pointInRing(line[i]!, ring)) return true;
-    if (i + 1 === line.length) break;
-    for (let k = 0, j = ring.length - 1; k < ring.length; j = k++) {
-      if (segmentsCross(line[i]!, line[i + 1]!, ring[j]!, ring[k]!)) return true;
+/** Continuous runs inside a footprint. A courtyard or a run along a wall breaks the crossing. */
+export function interiorRuns(line: readonly XZ[], polygon: Polygon): XZ[][] {
+  const runs: XZ[][] = [];
+  let run: XZ[] | undefined;
+  for (let i = 1; i < line.length; i++) {
+    const [x, z] = line[i - 1]!;
+    const dx = line[i]![0] - x;
+    const dz = line[i]![1] - z;
+    if (!dx && !dz) continue;
+    const at = (t: number): XZ => [x + t * dx, z + t * dz];
+    // Containment is constant between consecutive intersections with any of the rings.
+    const cuts = [0, 1];
+    for (const ring of polygon) {
+      for (let k = 0, j = ring.length - 1; k < ring.length; j = k++) {
+        const [a, b] = ring[j]!;
+        const ex = ring[k]![0] - a;
+        const ez = ring[k]![1] - b;
+        const det = dx * ez - dz * ex;
+        if (!det) continue;
+        const t = ((a - x) * ez - (b - z) * ex) / det;
+        const u = ((a - x) * dz - (b - z) * dx) / det;
+        if (t > 0 && t < 1 && u >= 0 && u <= 1) cuts.push(t);
+      }
+    }
+    cuts.sort((a, b) => a - b);
+    for (let k = 1; k < cuts.length; k++) {
+      const start = cuts[k - 1]!;
+      const end = cuts[k]!;
+      if (start === end) continue;
+      const mid = at((start + end) / 2);
+      if (!pointInPolygon(mid, polygon) || polygon.some((r) => ringDistance(mid, r) < 1e-8)) {
+        run = undefined;
+        continue;
+      }
+      if (!run) {
+        run = [at(start)];
+        runs.push(run);
+      }
+      run.push(at(end));
     }
   }
-  return false;
+  return runs;
 }
 
 /** True when a point lies in a polygon and in none of its holes. */

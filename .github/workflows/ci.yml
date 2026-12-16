@@ -18,7 +18,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
-        run: echo "short=$(tools/ops/ci-world-data-only.sh "$(tools/ops/ci-base.sh "$EVENT" "$BEFORE")")" >> $GITHUB_OUTPUT
+        run: echo "short=$(tools/ops/ci-world-data-only.sh "$(tools/ops/ci-base.sh "$EVENT" "$BEFORE")")" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.4 }
       - run: bun install --frozen-lockfile
@@ -54,11 +54,18 @@ jobs:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
         run: |
-          BASE=$(tools/ops/ci-base.sh "$EVENT" "$BEFORE"); BASE=${BASE:-HEAD~1}
-          echo "base=$BASE" >> $GITHUB_OUTPUT
-          echo "files<<EOF" >> $GITHUB_OUTPUT; git diff --name-only $BASE ${{ github.sha }} >> $GITHUB_OUTPUT; echo "EOF" >> $GITHUB_OUTPUT
-          echo "tiles=$(git diff --name-only $BASE ${{ github.sha }} -- 'world/tiles/' | awk -F/ '{print $3}' | sort -u | tr '\n' ' ')" >> $GITHUB_OUTPUT
-          echo "heroes=$(git diff --name-only $BASE ${{ github.sha }} | grep -E '^world/heroes/[^/]+/hero\.json$' | awk -F/ '{print $3}' | sort -u | tr '\n' ' ')" >> $GITHUB_OUTPUT
+          set -o pipefail
+          BASE=$(tools/ops/ci-base.sh "$EVENT" "$BEFORE")
+          BASE=${BASE:-HEAD~1}
+          tiles=$(git diff --no-renames --name-only "$BASE" "$GITHUB_SHA" -- world/tiles/ |
+            awk -F/ 'NF > 3 && $3 ~ /^x[0-9][0-9]_y[0-9][0-9]$/ {print $3}' | sort -u | tr '\n' ' ')
+          heroes=$(git diff --name-only "$BASE" "$GITHUB_SHA" -- world/heroes/ |
+            awk -F/ 'NF == 4 && $3 ~ /^[a-z0-9-]+$/ && $4 == "hero.json" {print $3}' | sort -u | tr '\n' ' ')
+          {
+            echo "base=$BASE"
+            echo "tiles=$tiles"
+            echo "heroes=$heroes"
+          } >> "$GITHUB_OUTPUT"
       - name: hero models are published
         if: steps.changed.outputs.heroes != '' && env.WORLD_BASE_URL != ''
         run: |
@@ -79,24 +86,33 @@ jobs:
         run: echo "::warning::WORLD_BASE_URL is not set; not checking published models for ${{ steps.changed.outputs.heroes }}"
       - name: scope check
         if: github.event_name == 'pull_request'
-        run: bun run pipeline scope-check --labels '${{ toJSON(github.event.pull_request.labels.*.name) }}' --base ${{ steps.changed.outputs.base }}
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          BASE: ${{ steps.changed.outputs.base }}
+        run: bun run pipeline scope-check --labels "$LABELS" --base "$BASE"
       - name: world host not configured
         if: steps.changed.outputs.tiles != '' && env.WORLD_BASE_URL == ''
-        run: echo "::warning::WORLD_BASE_URL is not set; skipping build, validate and shots for ${{ steps.changed.outputs.tiles }}"
+        run: echo "::warning::WORLD_BASE_URL is not set; skipping build, validate, check and shots for ${{ steps.changed.outputs.tiles }}"
       - name: build and validate changed tiles
         if: steps.changed.outputs.tiles != '' && env.WORLD_BASE_URL != ''
+        env:
+          TILES: ${{ steps.changed.outputs.tiles }}
         run: |
+          set -o pipefail
           mkdir -p dist
-          for t in ${{ steps.changed.outputs.tiles }}; do
-            bun run pipeline fetch-inputs $t && bun run pipeline build $t && bun run pipeline validate $t | tee -a dist/validate.log
-          done
+          read -ra tiles <<< "$TILES"
+          bun run pipeline fetch-inputs "${tiles[@]}"
+          bun run pipeline build "${tiles[@]}"
+          bun run pipeline validate "${tiles[@]}" | tee -a dist/validate.log
       - name: mechanical check of changed tiles
-        # Errors fail the job; warnings go to the job summary. The features of the 8 neighbours are fetched so that the
-        # footprint rules see them (measured: 11 s for one tile); the neighbours are not built.
+        # A deleted tile folder reverts to the defaults above and has no curation to check.
+        # The check needs neighbour features and terrain, not a build of each neighbour.
         if: steps.changed.outputs.tiles != '' && env.WORLD_BASE_URL != ''
-        run: bun run pipeline check ${{ steps.changed.outputs.tiles }} --fetch-neighbours --summary "$GITHUB_STEP_SUMMARY"
+        env:
+          BASE: ${{ steps.changed.outputs.base }}
+        run: bun run pipeline check --all-changed "$BASE" --fetch-neighbours --summary "$GITHUB_STEP_SUMMARY"
       - name: screenshots
-        # Shots are review aids; build and validate above are the gate. The software renderer on the
+        # Shots are review aids; build, validate and check above are the gate. The software renderer on the
         # runner can time out on dense tiles, so a failure here does not fail the check.
         if: steps.changed.outputs.tiles != '' && env.WORLD_BASE_URL != ''
         continue-on-error: true
@@ -107,7 +123,7 @@ jobs:
           ln -s ../../../dist apps/game/public/world
           WORLD_BASE_URL=http://localhost:5173/world/ bun run pipeline manifest
           (bun run dev > /tmp/dev.log 2>&1 &) ; sleep 6
-          for t in ${{ steps.changed.outputs.tiles }}; do bun run pipeline shot $t; done
+          for t in ${{ steps.changed.outputs.tiles }}; do bun run pipeline shot "$t"; done
       - uses: actions/upload-artifact@v4
         if: steps.changed.outputs.tiles != '' && env.WORLD_BASE_URL != ''
         with:
@@ -142,8 +158,8 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           BASE=$(tools/ops/ci-base.sh "$EVENT" "$BEFORE")
-          if [ -z "$BASE" ]; then echo "run=true" >> $GITHUB_OUTPUT; exit 0; fi
-          if git diff --name-only $BASE ${{ github.sha }} | grep -qE '^(apps/game/|packages/geo/|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "run=true" >> $GITHUB_OUTPUT; else echo "run=false" >> $GITHUB_OUTPUT; echo "no game change: nothing to measure"; fi
+          if [ -z "$BASE" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --name-only "$BASE" "$GITHUB_SHA" | grep -qE '^(apps/game/|packages/geo/|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "no game change: nothing to measure"; fi
       - if: steps.scope.outputs.run == 'true'
         uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.4 }
@@ -161,8 +177,8 @@ jobs:
       - name: report
         if: always() && steps.scope.outputs.run == 'true' && hashFiles('dist/perf/ci-desktop.md') != ''
         run: |
-          echo '## perf' >> $GITHUB_STEP_SUMMARY
-          for f in dist/perf/ci-desktop.md dist/perf/ci-phone.md; do [ -f "$f" ] && { cat "$f"; echo; } >> $GITHUB_STEP_SUMMARY; done
+          echo '## perf' >> "$GITHUB_STEP_SUMMARY"
+          for f in dist/perf/ci-desktop.md dist/perf/ci-phone.md; do [ -f "$f" ] && { cat "$f"; echo; } >> "$GITHUB_STEP_SUMMARY"; done
       - uses: actions/upload-artifact@v4
         if: always() && steps.scope.outputs.run == 'true'
         with:
@@ -190,8 +206,8 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           BASE=$(tools/ops/ci-base.sh "$EVENT" "$BEFORE")
-          if [ -z "$BASE" ]; then echo "run=true" >> $GITHUB_OUTPUT; exit 0; fi
-          if git diff --name-only $BASE ${{ github.sha }} | grep -qE '^(apps/game/|tools/look/|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "run=true" >> $GITHUB_OUTPUT; else echo "run=false" >> $GITHUB_OUTPUT; echo "no game, paper or look-gate change: nothing to capture"; fi
+          if [ -z "$BASE" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --name-only "$BASE" "$GITHUB_SHA" | grep -qE '^(apps/game/|tools/look/|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "no game, paper or look-gate change: nothing to capture"; fi
       - if: steps.changed.outputs.run == 'true'
         uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.4 }
@@ -212,7 +228,7 @@ jobs:
         run: bun run look
       - name: report
         if: always() && steps.changed.outputs.run == 'true' && hashFiles('frames/summary.md') != ''
-        run: cat frames/summary.md >> $GITHUB_STEP_SUMMARY
+        run: cat frames/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always() && steps.changed.outputs.run == 'true'
         with:

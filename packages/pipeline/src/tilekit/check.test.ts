@@ -1,6 +1,7 @@
 // Tests for every rule of the mechanical tile check, each on the small synthetic tile of fixture.ts.
 import { describe, expect, it } from 'vitest';
 import { checkTile, formatResult, type CheckResult, type Finding } from './check.ts';
+import type { TileFeature } from './features.ts';
 import { FIXTURE_GROUND_M, FIXTURE_ID, FIXTURE_NOTES, FIXTURE_Y, area, building, fixtureFeatures, fixtureInput, fixtureProps, flatHeight, prop, road } from './fixture.ts';
 
 /** The findings of one rule at one level. */
@@ -31,6 +32,14 @@ describe('files', () => {
   it('warns when the terrain is not from a build', () => {
     expect(found(checkTile(fixtureInput({ heightIsBuilt: false })), 'props.terrain', 'warning')).toHaveLength(1);
   });
+  it('does not report success when the required terrain is absent or invalid', () => {
+    const bad = flatHeight();
+    bad[0] = NaN;
+    for (const height of [undefined, new Float32Array(1), bad]) {
+      const result = checkTile(fixtureInput({ height }));
+      expect(found(result, 'props.terrain', 'error')).toHaveLength(1);
+    }
+  });
 });
 
 describe('overrides', () => {
@@ -57,7 +66,7 @@ describe('overrides', () => {
     expect(found(r, 'overrides.remove', 'error')).toEqual([]);
     expect(found(r, 'overrides.remove', 'info')[0]!.message).toMatch(/a200005.*residential w100001/);
   });
-  it('fails the removal of a footprint of 6 m2 or more that no vehicle road crosses', () => {
+  it('keeps a building away from a road, over a footway or just at the kerb', () => {
     const features = [...fixtureFeatures(), building('a200006', 400, 295, 10, 10)];
     const r = checkTile(fixtureInput({ features, ...withOverrides({ buildings: { a200002: { remove: true }, a200006: { remove: true } } }) }));
     const errors = found(r, 'overrides.remove', 'error').map((f) => f.message);
@@ -66,7 +75,7 @@ describe('overrides', () => {
     // A footprint with a corner on the carriageway, but not across the centreline, is not a removal case.
     const beside = [...fixtureFeatures(), building('a200007', 400, 402, 10, 10)];
     const kerb = checkTile(fixtureInput({ features: beside, ...withOverrides({ buildings: { a200007: { remove: true } } }) }));
-    expect(found(kerb, 'overrides.remove', 'error')[0]!.message).toMatch(/reaches 1\.0 m into the carriageway of residential w100001/);
+    expect(found(kerb, 'overrides.remove', 'error')[0]!.message).toMatch(/10\.0 m2.*10%.*residential w100001/);
   });
   it('fails the removal of a footprint over a covered, tunnel or layered road', () => {
     const passages: Record<string, string>[] = [{ covered: 'yes' }, { tunnel: 'building_passage' }, { layer: '-1' }];
@@ -84,6 +93,87 @@ describe('overrides', () => {
     expect(found(checkTile(fixtureInput({ defaultZone: 'hills', ...withOverrides(glass) })), 'overrides.glass', 'warning')).toHaveLength(1);
     const two = { buildings: { a200002: { style: 'commercial_glass' }, a200003: { style: 'commercial_glass' } } };
     expect(found(checkTile(fixtureInput(withOverrides(two))), 'overrides.glass', 'warning').map((f) => f.message)).toEqual([expect.stringMatching(/^2 buildings .*a200002, a200003$/)]);
+  });
+});
+
+describe('removal evidence', () => {
+  /** The decision for one footprint, without unrelated props or notes in the result. */
+  function removal(footprint: TileFeature, other: TileFeature[] = [], roads = {}, notesText = FIXTURE_NOTES): Finding {
+    const features = [footprint, ...other];
+    const overrides = { buildings: { [footprint.id]: { remove: true } }, roads };
+    const r = checkTile(fixtureInput({ features, notesText, ...withOverrides(overrides) }));
+    return r.findings.find((f) => f.rule === 'overrides.remove')!;
+  }
+  const house = building('a100010', 400, 400, 10, 10);
+  const street = (z: number, tags = {}): TileFeature => road('w100010', 'residential', [[300, z], [600, z]], tags);
+
+  it('keeps the automatic sliver rule strict and warns only below 12 m2', () => {
+    const level = (width: number): string => removal(building('a100010', 400, 400, width, 2)).level;
+    expect([2.9, 3, 5.9, 6].map(level)).toEqual(['info', 'warning', 'warning', 'error']);
+  });
+  it('does not mistake an end, a corner or the courtyard for a crossing', () => {
+    const end = road('w100010', 'residential', [[300, 405], [400, 405]]);
+    // The line clips 3.54 m from the corner without crossing the body of the house.
+    const clip = road('w100010', 'residential', [[380, 422.5], [422.5, 380]]);
+    const stub = road('w100010', 'service', [[390, 405], [404, 405]]);
+    const turn = road('w100010', 'service', [[390, 405], [404, 405], [404, 406], [390, 406]]);
+    expect(removal(house, [end]).level).toBe('error');
+    expect(removal(house, [clip]).level).toBe('error');
+    expect(removal(house, [stub]).level).toBe('error');
+    expect(removal(house, [turn], { w100010: { width: 2 } }).level).toBe('error');
+    const court = building('a100011', 300, 300, 90, 90);
+    const courtyard = building('a100012', 310, 310, 70, 70);
+    court.geometry.coordinates = [court.geometry.coordinates, courtyard.geometry.coordinates].flat();
+    const drive = road('w100010', 'service', [[320, 340], [365, 340]]);
+    expect(removal(court, [drive]).level).toBe('error');
+  });
+  it('requires a known vehicle class and does not treat a covered footway as an ordinary road', () => {
+    const way = (cls: string, tags = {}) => road('w100011', cls, [[405, 380], [405, 420]], tags);
+    for (const cls of ['footway', 'pedestrian', 'track', 'path', 'steps', 'cycleway', '']) {
+      expect(removal(house, [way(cls)]).level).toBe('error');
+    }
+    expect(removal(house, [street(405), way('footway', { tunnel: 'building_passage' })]).level).toBe('error');
+  });
+  it('uses the drawn road width and area, not the deepest corner or the width tag', () => {
+    const side = street(399.6, { width: '1' });
+    expect(removal(house, [side])).toMatchObject({ level: 'info', message: expect.stringMatching(/26\.0 m2.*26%.*residential w100010/) });
+    expect(removal(house, [side], { w100010: { width: 3 } }).level).toBe('error');
+    expect(removal(house, [street(397)], { w100010: { width: 12 } }).level).toBe('info');
+    expect(removal(house, [street(405)], { w100010: { remove: true } }).level).toBe('error');
+    expect(removal(house, [road('w100010', 'service', [[404, 400], [406, 400]])]).level).toBe('error');
+    const notDrawn = street(405);
+    notDrawn.geometry = { type: 'MultiLineString', coordinates: [notDrawn.geometry.coordinates] };
+    expect(removal(house, [notDrawn]).level).toBe('error');
+  });
+  it('does not treat a road above or below a building as evidence, even beside another way', () => {
+    for (const tags of [{ covered: 'yes' }, { tunnel: 'building_passage' }, { bridge: 'yes' }, { layer: '+1' }, { level: '-1' }]) {
+      const closed = street(405, tags);
+      const other = road('w100011', 'service', [[405, 380], [405, 420]]);
+      expect(removal(house, [closed, other]).level).toBe('error');
+      expect(removal(house, [street(399.6, tags)]).level).toBe('error');
+      expect(removal(building('a100010', 400, 404, 4, 2), [closed]).level).toBe('error');
+    }
+    expect(removal(house, [street(405, { covered: 'no', bridge: 'no', tunnel: 'no', layer: '0' })]).level).toBe('info');
+    for (const type of ['roof', 'gatehouse', 'bridge']) {
+      expect(removal(building('a100010', 400, 400, 10, 10, { building: type }), [street(405)]).level).toBe('error');
+    }
+  });
+  it('requires both enclosed buildings and a note for a grounds outline larger than 3000 m2', () => {
+    const grounds = building('a100010', 100, 200, 61, 50, { amenity: 'school' });
+    const first = building('a100011', 110, 210, 10, 10);
+    const second = building('a100012', 130, 210, 10, 10);
+    const duplicate = building('a100013', 111, 211, 9, 9);
+    const edge = building('a100014', 155, 210, 10, 10);
+    expect(removal(grounds).level).toBe('error');
+    expect(removal(grounds, [first, duplicate, edge]).level).toBe('error');
+    expect(removal(building('a100010', 100, 200, 60, 50), [first, second]).level).toBe('error');
+    const warehouse = building('a100010', 100, 200, 61, 50, { building: 'warehouse' });
+    expect(removal(warehouse, [first, second]).level).toBe('error');
+    const evidence = FIXTURE_NOTES.replace('## POIs', 'The map history shows a100010 as school grounds over two classrooms.\n\n## POIs');
+    expect(removal(grounds, [first, second])).toMatchObject({ level: 'error', message: expect.stringMatching(/tile\.md/) });
+    expect(removal(grounds, [first, second], {}, evidence.replace('a100010', 'a1000100')).level).toBe('error');
+    expect(removal(grounds, [first, second], {}, evidence)).toMatchObject({ level: 'warning', message: expect.stringMatching(/grounds.*a100011.*a100012.*tile\.md/) });
+    expect(removal(warehouse, [first, second], {}, evidence).level).toBe('error');
   });
 });
 
@@ -117,6 +207,73 @@ describe('props', () => {
     const heroes = [{ slug: 'fixture-stupa', ring: [[230, 400], [260, 400], [260, 430], [230, 430]] as [number, number][] }];
     const r = checkTile(fixtureInput({ heroes, ...withProps([...fixtureProps().filter((p) => p.type !== 'sign'), prop('prayer_flags', 245, 415)]) }));
     expect(found(r, 'props.footprint', 'error')).toEqual([]);
+  });
+  it('omits the buildings a neighbour removes or replaces with a landmark', () => {
+    const heroes = [{ slug: 'fixture-stupa', ring: [[0, 280], [10, 280], [10, 330], [0, 330]] as [number, number][] }];
+    const features = [building('a400001', -5, 290, 12, 20), building('a400002', -5, 340, 12, 20)];
+    const neighbours = [{ id: 'x11_y10', features, heroes, removed: ['a400002'] }];
+    const props = [...fixtureProps(), prop('ped_spawn', 798, 300), prop('ped_spawn', 798, 350)];
+    const r = checkTile(fixtureInput({ neighbours, ...withProps(props) }));
+    expect(found(r, 'props.footprint', 'error')).toEqual([]);
+  });
+  it('uses the neighbour terrain in the frame of the building that carries the sign', () => {
+    const height = flatHeight();
+    for (let i = 0; i < height.length; i++) height[i] = FIXTURE_GROUND_M - i % 65;
+    const neighbours = [{ id: 'x11_y10', height, features: [building('a400001', -5, 290, 30, 20)] }];
+    const props = [...fixtureProps(), prop('sign', 794.5, 300, FIXTURE_Y - 2), prop('awning', 794.5, 305, FIXTURE_Y + 2)];
+    const r = checkTile(fixtureInput({ neighbours, ...withProps(props) }));
+    expect(found(r, 'props.terrain', 'error').map((f) => f.message)).toEqual([expect.stringMatching(/awning/)]);
+  });
+  it('does not let a corrupt or absent neighbour height hide a misplaced sign', () => {
+    const props = [...fixtureProps(), prop('sign', 794.5, 300, FIXTURE_Y + 5)];
+    for (const height of [flatHeight(NaN), undefined]) {
+      const neighbours = [{ id: 'x11_y10', height, features: [building('a400001', -5, 290, 30, 20)] }];
+      const r = checkTile(fixtureInput({ neighbours, ...withProps(props) }));
+      expect(found(r, 'props.terrain', 'error')[0]?.message).toMatch(/sign.*x11_y10/);
+    }
+  });
+  it('checks a fixed prop against the mesh but also accepts the game surface for a spawn', () => {
+    const height = flatHeight();
+    height[66] = FIXTURE_GROUND_M + 4;
+    const props = [...fixtureProps(), prop('shrine', 6.25, 6.25, FIXTURE_Y + 1), prop('ped_spawn', 6.25, 6.25, FIXTURE_Y + 1)];
+    const r = checkTile(fixtureInput({ height, ...withProps(props) }));
+    expect(found(r, 'props.terrain', 'error').map((f) => f.message)).toEqual([expect.stringMatching(/shrine.*1\.00 m off/)]);
+  });
+  it('uses the road widths and removals of both tiles, but counts only the local road length', () => {
+    const features = [...fixtureFeatures().filter((f) => f.kind !== 'road'), road('w100001', 'residential', [[400, 500], [450, 500]])];
+    const next = [road('w400001', 'service', [[3, 0], [3, 800]]), road('w400002', 'primary', [[0, 380], [0, 430]])];
+    const neighbours = [{ id: 'x11_y10', features: next, roads: { w400001: { width: 12 }, w400002: { remove: true } } }];
+    const props = [prop('shrine', 420, 506), prop('shrine', 797, 300), prop('prayer_flags', 799, 400)];
+    const r = checkTile(fixtureInput({ features, neighbours, ...withProps(props), ...withOverrides({ roads: { w100001: { width: 12 } } }) }));
+    expect(found(r, 'props.road', 'error').map((f) => f.message)).toEqual([
+      expect.stringMatching(/w100001.*7\.5 m/), expect.stringMatching(/w400001.*7\.5 m/),
+    ]);
+    expect(found(r, 'props.count', 'warning')).toHaveLength(2);
+  });
+  it('recognises the part of a removal that a vehicle road crosses in the next tile', () => {
+    const features = [...fixtureFeatures(), building('a200005', 790, 600, 18, 10)];
+    const neighbours = [{ id: 'x11_y10', features: [road('w400001', 'residential', [[4, 550], [4, 650]])] }];
+    const r = checkTile(fixtureInput({ features, neighbours, ...withOverrides({ buildings: { a200005: { remove: true } } }) }));
+    expect(found(r, 'overrides.remove', 'info')[0]?.message).toMatch(/w400001/);
+  });
+  it('counts the two halves of the same carriageway at a tile boundary, without counting a repeat twice', () => {
+    const part = road('w400001', 'residential', [[700, 599.6], [800, 599.6]]);
+    const features = [...fixtureFeatures(), building('a200005', 794, 600, 10, 10), part];
+    const neighbours = [{ id: 'x11_y10', features: [road('w400001', 'residential', [[0, 599.6], [100, 599.6]])] }];
+    const override = withOverrides({ buildings: { a200005: { remove: true } } });
+    const both = checkTile(fixtureInput({ features, neighbours, ...override }));
+    expect(found(both, 'overrides.remove', 'info')[0]?.message).toMatch(/26\.0 m2.*26%.*w400001/);
+    const repeated = checkTile(fixtureInput({ features: [...features, part], ...override }));
+    expect(found(repeated, 'overrides.remove', 'error')).toHaveLength(1);
+  });
+  it('joins a continuous crossing split at the tile edge, not separate stubs on the same way', () => {
+    const features = [building('a200005', 798, 550, 4, 40), road('w400001', 'residential', [[700, 570], [800, 570]])];
+    const override = withOverrides({ buildings: { a200005: { remove: true } } });
+    const across = (z: number) => checkTile(fixtureInput({
+      features, ...override, neighbours: [{ id: 'x11_y10', features: [road('w400001', 'residential', [[0, z], [100, z]])] }],
+    }));
+    expect(found(across(570), 'overrides.remove', 'info')[0]?.message).toMatch(/crosses it for 4 m/);
+    expect(found(across(580), 'overrides.remove', 'error')).toHaveLength(1);
   });
   it('fails on a spawn under 1.2 m from a wall and on a shrine under 2 m', () => {
     const r = checkTile(fixtureInput(withProps([...fixtureProps(), prop('ped_spawn', 245, 409), prop('ped_spawn', 245, 408.8), prop('shrine', 305, 408.5), prop('shrine', 305, 407.9)])));
@@ -175,6 +332,8 @@ describe('airport rule', () => {
     const r = checkTile(fixtureInput({ features, ...withOverrides({ zone: 'airport', buildings: {} }) }));
     expect(found(r, 'airport.zone', 'error')[0]!.message).toMatch(/1 of 5/);
     expect(found(checkTile(fixtureInput({ features, defaultZone: 'airport', ...withOverrides({ buildings: {} }) })), 'airport.zone', 'error')).toHaveLength(1);
+    const outside = fixtureInput({ features: [...fixtureFeatures(), airfield], ...withOverrides({ zone: 'airport' }) });
+    expect(found(checkTile(outside), 'airport.zone', 'error')[0]?.message).toMatch(/0 of 4/);
   });
   it('accepts zone airport when most footprints lie inside the aerodrome', () => {
     const features = [airfield, hangar, building('a200011', 200, 50, 40, 30), building('a200012', 300, 380, 10, 10), ...fixtureFeatures().filter((f) => f.kind !== 'building')];
@@ -205,6 +364,10 @@ describe('tile.md', () => {
     expect(found(checkTile(fixtureInput(notes((md) => md.replace('## POIs', '## Places')))), 'notes.section', 'error')[0]!.message).toMatch(/## POIs/);
     expect(found(checkTile(fixtureInput(notes((md) => md.replace('## Mission hooks', '## Hooks')))), 'notes.section', 'error')[0]!.message).toMatch(/## Mission hooks/);
   });
+  it('rejects empty starter sections even after the facts have been added', () => {
+    const r = checkTile(fixtureInput(notes((md) => `${md.split('## POIs')[0]}## POIs\n\n## Mission hooks\n`)));
+    expect(found(r, 'notes.section', 'error')).toHaveLength(2);
+  });
   it('fails on a hook coordinate outside the tile, in both forms, and warns on a hook with no coordinate', () => {
     const r = checkTile(fixtureInput(notes((md) => `${md}- Race: from (810, 44) to (x 590, z 800.5), past the east edge (800, 400).\n- Photo: wait at the shrine.\n`)));
     expect(found(r, 'notes.hook', 'error').map((f) => f.message).join('\n')).toMatch(/\(810, 44\)[\s\S]*\(590, 800\.5\)/);
@@ -222,6 +385,11 @@ describe('tile.md', () => {
     const r = checkTile(fixtureInput({ features, neighbours, ...notes((md) => md.replace('- n300001 -', '- n300001 - w888888 - a400001 -')) }));
     expect(found(r, 'notes.id', 'error')).toEqual([]);
     expect(found(r, 'notes.id', 'warning')).toEqual([]);
+  });
+  it('checks the exact part number when the partition split an area', () => {
+    const features = [...fixtureFeatures(), building('a1777776#0', 600, 500, 10, 10)];
+    const r = checkTile(fixtureInput({ features, ...notes((md) => md.replace('n300001', 'a1777776#0 and a1777776#1')) }));
+    expect(found(r, 'notes.id', 'error').map((f) => f.message)).toEqual([expect.stringMatching(/a1777776#1/)]);
   });
   it('warns when a count does not agree with the features', () => {
     const r = checkTile(fixtureInput(notes((md) => md.replace('- The tile has one street', '- The tile has 3 schools, 9 buildings and two temples. It has one street'))));

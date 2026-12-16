@@ -1,6 +1,10 @@
-// Tests for the retry of `fetch-inputs` on HTTP 429.
+// Tests for input retries and the minimal neighbour data the tile check needs.
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { RETRY_WAITS_MS, politeFetch } from './fetch-inputs.ts';
+import { RETRY_WAITS_MS, fetchFeatures, fetchSignage, fetchTerrain, politeFetch } from './fetch-inputs.ts';
+import { flatHeight } from '../tilekit/fixture.ts';
 
 /** A fetch that answers with the given statuses in order, and a sleep that records its waits. */
 function deps(statuses: number[]): { fetch(url: string): Promise<Response>; sleep(ms: number): Promise<void>; waits: number[]; calls: number } {
@@ -32,4 +36,31 @@ describe('politeFetch', () => {
     expect(d.calls).toBe(3);
     log.mockRestore();
   });
+});
+
+it('rejects impossible tile indices before any request or cache write', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tilekit-fetch-'));
+  const get = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 404 }));
+  try {
+    for (const read of [fetchFeatures, fetchTerrain, fetchSignage]) {
+      await expect(read('x45_y00', 'https://world.test/', dir)).rejects.toThrow(/outside grid/);
+    }
+    expect(get).not.toHaveBeenCalled();
+  } finally {
+    get.mockRestore();
+  }
+});
+
+it('fetches the terrain only once without the optional activity files', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tilekit-fetch-'));
+  const get = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(flatHeight().buffer as ArrayBuffer));
+  try {
+    expect(await fetchTerrain('x10_y10', 'https://world.test/', dir)).toBe('fetched');
+    expect(await fetchTerrain('x10_y10', 'https://world.test/', dir)).toBe('present');
+    expect(get.mock.calls).toEqual([['https://world.test/data/v1/terrain/x10_y10.f32']]);
+    expect(readFileSync(join(dir, 'terrain/x10_y10.f32')).byteLength).toBe(flatHeight().byteLength);
+    expect(existsSync(join(dir, 'transit'))).toBe(false);
+  } finally {
+    get.mockRestore();
+  }
 });

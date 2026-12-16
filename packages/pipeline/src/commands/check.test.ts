@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { changedTiles, checkReport, jsonReport, markdownReport, parseArgs } from './check.ts';
-import { FIXTURE_ID, FIXTURE_NOTES, fixtureFeatures, fixtureInput, fixtureProps, flatHeight, prop } from '../tilekit/fixture.ts';
+import { buildTile } from '../build/tile.ts';
+import { FIXTURE_ID, FIXTURE_NOTES, building, fixtureFeatures, fixtureInput, fixtureProps, flatHeight, prop, road } from '../tilekit/fixture.ts';
 import { checkTile } from '../tilekit/check.ts';
 import { loadCheckInput } from '../tilekit/load.ts';
 
@@ -17,8 +18,14 @@ describe('parseArgs', () => {
   it('rejects an option it does not know, a missing value and a bad tile id', () => {
     expect(() => parseArgs(['--fast'])).toThrow(/usage/);
     expect(() => parseArgs(['--all-changed'])).toThrow(/usage/);
+    expect(() => parseArgs(['--all-changed', '--json'])).toThrow(/usage/);
+    expect(() => parseArgs(['x14_y17', '--summary', '--json'])).toThrow(/usage/);
+    expect(() => parseArgs(['x45_y17'])).toThrow();
     expect(() => parseArgs(['basantapur'])).toThrow();
     expect(() => parseArgs([])).toThrow(/usage/);
+  });
+  it('checks a repeated tile only once', () => {
+    expect(parseArgs(['x14_y17', 'x14_y17']).tiles).toEqual(['x14_y17']);
   });
 });
 
@@ -70,8 +77,29 @@ describe('loadCheckInput', () => {
     expect(input.features).toHaveLength(fixtureFeatures().length);
     expect(input.neighbours).toMatchObject([{ id: 'x11_y10', removed: ['a200004'] }]);
     expect(input.heightIsBuilt).toBe(true);
-    expect(checkTile(input)).toMatchObject({ errors: 0, warnings: 0 });
+    expect(checkTile(input).findings).toEqual([expect.objectContaining({ level: 'warning', rule: 'files', message: expect.stringMatching(/neighbours.*--fetch-neighbours/) })]);
     const bare = loadCheckInput('x20_y20', dirs);
     expect(bare).toMatchObject({ features: undefined, notesText: undefined, height: undefined, heightIsBuilt: false, neighbours: [] });
+  });
+  it('reconstructs an unbuilt neighbour surface with the same overrides and samples as the build', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'tilekit-edge-'));
+    const dirs = { world: join(root, 'world'), features: join(root, 'features'), terrain: join(root, 'terrain'), tiles: join(root, 'tiles') };
+    const id = 'x11_y10';
+    for (const d of [join(dirs.world, 'tiles', id), dirs.features, dirs.terrain]) mkdirSync(d, { recursive: true });
+    const features = [building('a400001', -5, 290, 30, 20), road('w400001', 'residential', [[30, 200], [30, 400]])];
+    const raw = flatHeight();
+    for (let i = 0; i < raw.length; i++) raw[i] = raw[i]! - i % 65;
+    writeFileSync(join(dirs.features, `${id}.geojsonl`), features.map((f) => JSON.stringify(f)).join('\n'));
+    writeFileSync(join(dirs.world, 'tiles', id, 'overrides.json'), JSON.stringify({ roads: { w400001: { width: 12 } } }));
+    writeFileSync(join(dirs.terrain, `${id}.f32`), new Uint8Array(raw.buffer));
+    const before = loadCheckInput(FIXTURE_ID, dirs).neighbours[0]!;
+    await buildTile(id, { worldDir: dirs.world, featuresDir: dirs.features, terrainDir: dirs.terrain, outDir: join(dirs.tiles, id), quiet: true });
+    const after = loadCheckInput(FIXTURE_ID, dirs).neighbours[0]!;
+    expect(before.roads).toEqual({ w400001: { width: 12 } });
+    expect(after.height).toBeDefined();
+    expect(after.height).not.toEqual(raw);
+    expect(before.height).toEqual(after.height);
+    writeFileSync(join(dirs.world, 'tiles', id, 'overrides.json'), JSON.stringify({ roads: { w400001: { remove: true } } }));
+    expect(loadCheckInput(FIXTURE_ID, dirs).neighbours[0]!.height).toEqual(raw);
   });
 });
