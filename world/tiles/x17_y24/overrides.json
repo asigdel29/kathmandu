@@ -1,0 +1,16 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a418891172": {"style": "temple_brick", "roof": "pitched", "name": "श्री गणेश मन्दिर"},
+    "a419640804": {"style": "tin_shed", "levels": 1},
+    "a442389344": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442389348": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a442389352": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442389354": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442389366": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442389368": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442389374": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442389378": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442389382": {"style": "institutional", "levels": 3, "roof": "flat"}
+  }
+}
