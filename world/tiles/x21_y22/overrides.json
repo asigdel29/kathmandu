@@ -1,0 +1,22 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a3140401854": {"style": "tin_shed", "levels": 1},
+    "a3140401856": {"style": "tin_shed", "levels": 1},
+    "a412171732": {"style": "temple_brick", "roof": "flat", "name": "Kopan Main Gumba"},
+    "a412171852": {"style": "institutional", "name": "Tantric College"},
+    "a412171870": {"style": "temple_brick", "roof": "flat", "name": "Chenrezig Gompa"},
+    "a413793998": {"style": "temple_brick", "roof": "flat"},
+    "a444294126": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a444294132": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a444294140": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a444294144": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a444294146": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a445481968": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a622255784": {"style": "temple_brick", "roof": "pitched", "name": "Hindu Temple"},
+    "a622255786": {"style": "temple_brick", "roof": "flat"},
+    "a623080750": {"style": "temple_brick", "roof": "flat", "name": "Big Prayer Wheel"},
+    "a684016940": {"style": "temple_brick", "roof": "pitched"},
+    "a684033128": {"style": "tin_shed", "levels": 1}
+  }
+}

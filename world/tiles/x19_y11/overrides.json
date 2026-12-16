@@ -1,0 +1,15 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a440632838": {"style": "institutional"},
+    "a440632842": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a440632844": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440632850": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a440632856": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a442707792": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a442707796": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a442707798": {"style": "institutional", "levels": 6, "roof": "flat"},
+    "a442707804": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a442707806": {"style": "institutional", "levels": 3, "roof": "flat"}
+  }
+}
