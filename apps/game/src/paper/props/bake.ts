@@ -46,9 +46,37 @@ function normalMapUv1(paper: PaperTextures): THREE.Texture {
 }
 
 type MatLike = THREE.MeshLambertMaterial & { emissiveMap: THREE.Texture | null };
+type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
+type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+export interface BakeOptions {
+  /** The one colour every lit pane glows in (a prop kind's lamp colour). */
+  glowColor?: string;
+  /** Print each pane's own glow colour into the glow atlas instead (a vehicle has warm headlights, red tail lamps and a blue beacon on one sheet). */
+  tintGlow?: boolean;
+  /** The widest the atlas may be, pixels (a shelf wraps there); a print wider than this still gets its own shelf. */
+  width?: number;
+}
+
+/** A canvas of the page, or an offscreen one where there is no page (a test). */
+function newCanvas(w: number, h: number): AnyCanvas {
+  if (typeof document === 'undefined') return new OffscreenCanvas(w, h);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  return c;
+}
+const ctxOf = (c: AnyCanvas): Ctx => c.getContext('2d') as Ctx;
+
+/** A pane's glow print multiplied by its glow colour, at the size it takes on the atlas. */
+function tinted(pane: HTMLCanvasElement, color: string, w: number, h: number): AnyCanvas {
+  const c = newCanvas(w, h), g = ctxOf(c);
+  g.drawImage(pane, 0, 0, w, h);
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = color; g.fillRect(0, 0, w, h);
+  return c;
+}
 
 /** Flatten the cards under `root` onto one atlas and one material; `root` must sit at the origin, unparented. */
-export function bakeVariant(root: THREE.Object3D, paper: PaperTextures, opts: { glowColor?: string } = {}): Baked {
+export function bakeVariant(root: THREE.Object3D, paper: PaperTextures, opts: BakeOptions = {}): Baked {
   root.updateMatrixWorld(true);
   const meshes: THREE.Mesh[] = [];
   const followers: THREE.Object3D[] = [];
@@ -77,11 +105,23 @@ export function bakeVariant(root: THREE.Object3D, paper: PaperTextures, opts: { 
       samples[i] = moves ? a : null;
     });
   }
+  return flattenOnto(meshes, local0, samples, paper, opts);
+}
 
+/**
+ * Flatten the given cards onto one atlas and one material. Each part is the card in its own frame, with `local` the
+ * card's world matrix as it stands now (the caller has brought the matrices up to date); the merged geometry is in
+ * that world frame.
+ */
+export function bakeCards(meshes: THREE.Mesh[], paper: PaperTextures, opts: BakeOptions = {}): Baked {
+  return flattenOnto(meshes, meshes.map((m) => m.matrixWorld.clone()), meshes.map(() => null), paper, opts);
+}
+
+function flattenOnto(meshes: THREE.Mesh[], local0: THREE.Matrix4[], samples: (Float32Array | null)[], paper: PaperTextures, opts: BakeOptions): Baked {
   // gather the canvases and the solid colours the cards use
   const canvases = new Map<HTMLCanvasElement, Region>();
   const solids = new Map<string, Region>();
-  const glowOf = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+  const glowOf = new Map<HTMLCanvasElement, { pane: HTMLCanvasElement; color: string }>();
   const matsOf = (m: THREE.Mesh): MatLike[] => (Array.isArray(m.material) ? m.material : [m.material]) as MatLike[];
   const isPrint = (mat: MatLike): boolean => !!mat.map && mat.map !== paper.map && !!mat.map.image;
   for (const m of meshes) for (const mat of matsOf(m)) {
@@ -89,7 +129,7 @@ export function bakeVariant(root: THREE.Object3D, paper: PaperTextures, opts: { 
       const c = mat.map!.image as HTMLCanvasElement;
       if (!canvases.has(c)) canvases.set(c, { x: 0, y: 0, w: c.width, h: c.height });
       const e = mat.emissiveMap?.image as HTMLCanvasElement | undefined;
-      if (e && !glowOf.has(c)) glowOf.set(c, e);
+      if (e && !glowOf.has(c)) glowOf.set(c, { pane: e, color: `#${mat.emissive.getHexString()}` });
     } else {
       const key = `#${mat.color.getHexString()}`;
       if (!solids.has(key)) solids.set(key, { x: 0, y: 0, w: 4, h: 4 });
@@ -99,7 +139,7 @@ export function bakeVariant(root: THREE.Object3D, paper: PaperTextures, opts: { 
   const items = [...canvases.values()].sort((a, b) => b.h - a.h);
   let cx = GUTTER, cy = GUTTER, rowH = 0, aw = 0;
   for (const r of items) {
-    if (cx + r.w + GUTTER > MAX_ATLAS) { cx = GUTTER; cy += rowH + GUTTER; rowH = 0; }
+    if (cx > GUTTER && cx + r.w + GUTTER > (opts.width ?? MAX_ATLAS)) { cx = GUTTER; cy += rowH + GUTTER; rowH = 0; }
     r.x = cx; r.y = cy; cx += r.w + GUTTER; rowH = Math.max(rowH, r.h); aw = Math.max(aw, cx);
   }
   cy += rowH + GUTTER;
@@ -107,16 +147,16 @@ export function bakeVariant(root: THREE.Object3D, paper: PaperTextures, opts: { 
   for (const r of solids.values()) { r.x = sx; r.y = cy; sx += r.w + GUTTER; }
   aw = Math.max(aw, sx);
   const ah = cy + 4 + GUTTER;
-  const atlas = document.createElement('canvas'); atlas.width = Math.max(8, aw); atlas.height = ah;
-  const g = atlas.getContext('2d')!;
+  const atlas = newCanvas(Math.max(8, aw), ah);
+  const g = ctxOf(atlas);
   g.fillStyle = '#d9c8a8'; g.fillRect(0, 0, atlas.width, atlas.height);
-  let glowAtlas: HTMLCanvasElement | null = null;
-  if (glowOf.size) { glowAtlas = document.createElement('canvas'); glowAtlas.width = atlas.width; glowAtlas.height = atlas.height; const gg = glowAtlas.getContext('2d')!; gg.fillStyle = '#000'; gg.fillRect(0, 0, atlas.width, atlas.height); }
+  let glowAtlas: AnyCanvas | null = null;
+  if (glowOf.size) { glowAtlas = newCanvas(atlas.width, atlas.height); const gg = ctxOf(glowAtlas); gg.fillStyle = '#000'; gg.fillRect(0, 0, atlas.width, atlas.height); }
   for (const [c, r] of canvases) {
     g.drawImage(c, r.x - GUTTER, r.y - GUTTER, r.w + 2 * GUTTER, r.h + 2 * GUTTER); // edge bleed for the mip chain
     g.drawImage(c, r.x, r.y);
     const e = glowOf.get(c);
-    if (e && glowAtlas) glowAtlas.getContext('2d')!.drawImage(e, r.x, r.y, r.w, r.h);
+    if (e && glowAtlas) ctxOf(glowAtlas).drawImage(opts.tintGlow ? tinted(e.pane, e.color, r.w, r.h) : e.pane, r.x, r.y, r.w, r.h);
   }
   for (const [hex, r] of solids) { g.fillStyle = hex; g.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4); }
 
@@ -170,7 +210,7 @@ export function bakeVariant(root: THREE.Object3D, paper: PaperTextures, opts: { 
   material.userData.paper = true;
   if (glowAtlas) {
     const e = new THREE.CanvasTexture(glowAtlas); e.colorSpace = THREE.SRGBColorSpace;
-    material.emissiveMap = e; material.emissive.set(opts.glowColor ?? '#ffc45a'); material.emissiveIntensity = 0;
+    material.emissiveMap = e; material.emissive.set(opts.tintGlow ? '#ffffff' : opts.glowColor ?? '#ffc45a'); material.emissiveIntensity = 0;
     material.userData.glows = true;
   }
   return { geometry, material, parts, glows: !!glowAtlas, bounds: geometry.boundingBox!.clone() };
