@@ -20,8 +20,8 @@ This document compares the game with a list of game-quality terms, and it ranks 
 
 | Term | Status | Where | Note |
 |---|---|---|---|
-| Coyote time | Gap | `player/Character.ts` | A jump needs ground contact in the same step. A press 50 ms after an edge does nothing. |
-| Jump buffering | Gap | `player/Character.ts` | A press before the landing is lost. |
+| Coyote time | Have | `player/Character.ts` | A jump starts for 0.1 s after the walker leaves an edge without a jump (`COYOTE_TIME_S`). |
+| Jump buffering | Have | `player/Character.ts` | The walker keeps a jump press for 0.12 s and uses it in the landing step (`JUMP_BUFFER_S`). |
 | Input buffering | Partial | `input/Input.ts` | `carry` and `endFrame(keepPresses)` keep a press until a reader takes it. A timed buffer is absent. |
 | Hitstop | Not for this game | none | The game has no combat. A crash is in the scope of feedback layering. |
 | Impact frame | Not for this game | none | The game has no combat. |
@@ -31,11 +31,11 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | Acceleration curves | Partial | `vehicles/VehicleBody.ts` | Each vehicle has its own force and mass. The force is constant up to the top speed. |
 | Deceleration / friction curves | Partial | `vehicles/VehicleBody.ts`, `player/Character.ts` | The coast brake is 3 % for all vehicles. The walk has one exponential rate. |
 | Air control | Have | `player/Character.ts` | The player steers in the air as on the ground. |
-| Variable jump height | Gap | `player/Character.ts` | The jump has one speed, 5.5 m/s. |
+| Variable jump height | Have | `player/Character.ts` | A released key limits the upward speed to 3 m/s (`JUMP_RELEASE_SPEED`). A tap is a short hop. |
 | Apex hang / gravity modulation | Gap | `player/Character.ts` | The gravity is constant. |
 | Fast fall | Gap | `player/Character.ts` | The gravity is constant. |
 | Corner correction | Partial | `physics/walker.ts` | The walker slides along a wall on one axis. A push round a corner is absent. |
-| Ledge forgiveness | Partial | `physics/walker.ts` | The walker walks down a drop of 0.4 m. A late jump from an edge is absent. |
+| Ledge forgiveness | Have | `physics/walker.ts`, `player/Character.ts` | The walker walks down a drop of 0.4 m. Coyote time permits a late jump from an edge. |
 | Step-up / step offset | Have | `physics/walker.ts` | The walker climbs a step of 0.45 m when a landing is behind it. |
 | Slope handling | Have | `physics/walker.ts` | The walker climbs 50 degrees. The speed does not change with the slope. |
 | Animation cancelling | Not for this game | none | No action locks the player. Enter and exit are instant. |

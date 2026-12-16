@@ -22,7 +22,7 @@ const ground = (x: number, z: number) => (Math.abs(x) <= 100 && Math.abs(z) <= 1
 
 const fakeInput = (dir: THREE.Vector3 | null, jump = false, run = false) => ({
   moveVector: () => (dir ? dir.clone().normalize() : new THREE.Vector3()),
-  run, get jumpPressed() { return jump; },
+  run, get jumpPressed() { return jump; }, get jumpHeld() { return jump; },
 }) as unknown as Input;
 const camera = new THREE.PerspectiveCamera();
 
