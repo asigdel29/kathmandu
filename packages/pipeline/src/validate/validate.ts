@@ -41,7 +41,8 @@ const MAX_LISTED = 5;
 const EDGE_EPS = 0.01;
 
 const json = (p: string): unknown => JSON.parse(readFileSync(p, 'utf8'));
-const issues = (zodErr: { issues: { path: PropertyKey[]; message: string }[] }): string =>
+/** The first three problems of a failed schema parse, as one line. */
+export const issues = (zodErr: { issues: { path: PropertyKey[]; message: string }[] }): string =>
   zodErr.issues.slice(0, 3).map((i) => `${i.path.map(String).join('.')}: ${i.message}`).join('; ');
 
 /**
@@ -78,12 +79,15 @@ export function seamErrors(id: string, nav: Nav, neighborNav: (id: string) => Na
 /** Margin outside the tile square a route piece or a place may sit (a road crossing the edge is cut on it), m. */
 const ACTIVITY_MARGIN_M = 2;
 
+/** The parsed optional activity files of a tile; a file the tile does not have is left undefined. */
+export interface ActivityFiles { transit?: unknown; places?: unknown }
+
 /** `transit.json` and `places.json` are optional; when present they must parse and stay inside the tile. */
-export function checkActivityFiles(dir: string): { errors: string[] } {
+export function activityErrors(files: ActivityFiles): string[] {
   const errors: string[] = [];
   const inside = (x: number, z: number): boolean => x >= -ACTIVITY_MARGIN_M && x <= TILE_SIZE_M + ACTIVITY_MARGIN_M && z >= -ACTIVITY_MARGIN_M && z <= TILE_SIZE_M + ACTIVITY_MARGIN_M;
-  if (existsSync(`${dir}/transit.json`)) {
-    const r = Transit.safeParse(json(`${dir}/transit.json`));
+  if (files.transit !== undefined) {
+    const r = Transit.safeParse(files.transit);
     if (!r.success) errors.push(`transit.json: ${issues(r.error)}`);
     else {
       const ids = new Set<string>();
@@ -96,15 +100,137 @@ export function checkActivityFiles(dir: string): { errors: string[] } {
       }
     }
   }
-  if (existsSync(`${dir}/places.json`)) {
-    const r = Places.safeParse(json(`${dir}/places.json`));
+  if (files.places !== undefined) {
+    const r = Places.safeParse(files.places);
     if (!r.success) errors.push(`places.json: ${issues(r.error)}`);
     else {
       const out = r.data.places.filter((p) => !inside(p.x, p.z));
       if (out.length) errors.push(`places.json: ${out.length} place(s) outside the tile: ${out.slice(0, MAX_LISTED).map((p) => p.id).join(', ')}`);
     }
   }
-  return { errors };
+  return errors;
+}
+
+/** `activityErrors` for the activity files of a built tile folder. */
+export function checkActivityFiles(dir: string): { errors: string[] } {
+  const read = (f: string): unknown => (existsSync(`${dir}/${f}`) ? json(`${dir}/${f}`) : undefined);
+  return { errors: activityErrors({ transit: read('transit.json'), places: read('places.json') }) };
+}
+
+/** Outcome of the heightmap check: its errors and the Y range (m, elevation - 1300) a prop of the tile may sit in. */
+export interface HeightCheck { errors: string[]; propMinY: number; propMaxY: number }
+
+/** `height.f32` must hold 65 x 65 plausible heights; `baseY` gives the prop range when the heightmap is unusable. */
+export function heightCheck(hb: Uint8Array, baseY: number): HeightCheck {
+  const errors: string[] = [];
+  let propMinY = baseY - PROP_BELOW_M, propMaxY = baseY + 300; // fallback when the heightmap is unusable
+  if (hb.byteLength !== HEIGHTMAP_N * HEIGHTMAP_N * 4) errors.push(`height.f32: ${hb.byteLength} bytes, expected ${HEIGHTMAP_N * HEIGHTMAP_N * 4}`);
+  else {
+    const hm = new Float32Array(hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
+    let bad = 0, first = -1, lo = Infinity, hi = -Infinity;
+    hm.forEach((h, k) => {
+      if (!(h >= HEIGHT_MIN && h <= HEIGHT_MAX)) { bad++; if (first < 0) first = k; return; }
+      if (h < lo) lo = h;
+      if (h > hi) hi = h;
+    });
+    if (hi >= lo) { propMinY = lo - BASE_ELEVATION_M - PROP_BELOW_M; propMaxY = hi - BASE_ELEVATION_M + PROP_ABOVE_M; }
+    if (bad) errors.push(`height.f32: ${bad} value(s) NaN or outside [${HEIGHT_MIN}, ${HEIGHT_MAX}], first at ${first} = ${hm[first]}`);
+  }
+  return { errors, propMinY, propMaxY };
+}
+
+/** The sizes the budget check reads: bytes of a tile file before compression, and the gzip bytes of `buildings.glb`. */
+export interface TileSizes { raw: (file: string) => number | undefined; buildingsGzip: number | undefined }
+
+/** Triangle, byte and footprint budgets of a tile (docs/contracts.md sections 5 and 8); an unknown size is not checked. */
+export function budgetErrors(meta: TileMeta, sizes: TileSizes): string[] {
+  const errors: string[] = [];
+  for (const [k, max] of Object.entries(TRI_BUDGET)) {
+    const n = meta.triangles[k as keyof typeof TRI_BUDGET];
+    if (n > max) errors.push(`triangles.${k} ${n} > ${max}`);
+  }
+  for (const [f, max] of Object.entries(BYTE_BUDGET)) {
+    const n = sizes.raw(f);
+    if (n !== undefined && n > max) errors.push(`${f} ${n} B > ${max} B`);
+  }
+  if (meta.counts.buildings > MAX_BUILDINGS_PER_TILE) errors.push(`buildings: ${meta.counts.buildings} footprints > ${MAX_BUILDINGS_PER_TILE}`);
+  const gz = sizes.buildingsGzip;
+  if (gz !== undefined && gz > MAX_BUILDINGS_GZIP_BYTES) errors.push(`buildings.glb ${gz} B gzipped > ${MAX_BUILDINGS_GZIP_BYTES} B`);
+  return errors;
+}
+
+/** The prop count budget, and every prop inside the tile square and the Y range of `heightCheck`. */
+export function propErrors(props: PropsFile['props'], propMinY: number, propMaxY: number): string[] {
+  const errors: string[] = [];
+  if (props.length >= MAX_PROPS_PER_TILE) errors.push(`props: ${props.length} props, the budget is under ${MAX_PROPS_PER_TILE}`);
+  const badProps: string[] = [];
+  props.forEach((p, k) => {
+    const inXZ = p.x >= -5 && p.x <= TILE_SIZE_M + 5 && p.z >= -5 && p.z <= TILE_SIZE_M + 5;
+    const inY = p.y >= propMinY && p.y <= propMaxY;
+    if (!inXZ || !inY) badProps.push(`props[${k}] ${p.type} at (${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}) outside tile bounds`);
+  });
+  errors.push(...badProps.slice(0, MAX_LISTED));
+  if (badProps.length > MAX_LISTED) errors.push(`props: ${badProps.length - MAX_LISTED} more out-of-bounds prop(s)`);
+  return errors;
+}
+
+/** The parsed optional printed-word files of a tile; a file the tile does not have is left undefined. */
+export interface WordFiles { shops?: unknown; stops?: unknown; labels?: unknown }
+
+/** Printed words (optional files): schema, bounds, and the frontage rule for the boards. */
+export function wordErrors(files: WordFiles): string[] {
+  const errors: string[] = [];
+  if (files.shops !== undefined) {
+    const r = ShopsFile.safeParse(files.shops);
+    if (!r.success) errors.push(`shops.json: ${issues(r.error)}`);
+    else {
+      if (r.data.boards.length > MAX_BOARDS_PER_TILE) errors.push(`shops.json: ${r.data.boards.length} boards > ${MAX_BOARDS_PER_TILE}`);
+      const out = r.data.boards.filter((b) => b.x < -1 || b.x > TILE_SIZE_M + 1 || b.z < -1 || b.z > TILE_SIZE_M + 1);
+      if (out.length) errors.push(`shops.json: ${out.length} board(s) outside the tile: ${out.slice(0, MAX_LISTED).map((b) => b.id).join(', ')}`);
+      const near = closeBoards(r.data.boards);
+      if (near.length) errors.push(`shops.json: ${near.length} pair(s) of boards closer than ${FRONTAGE_M} m on one frontage: ${near.slice(0, MAX_LISTED).join(', ')}`);
+    }
+  }
+  if (files.stops !== undefined) {
+    const r = StopsFile.safeParse(files.stops);
+    if (!r.success) errors.push(`stops.json: ${issues(r.error)}`);
+    else {
+      const out = r.data.stops.filter((s) => s.x < -1 || s.x > TILE_SIZE_M + 1 || s.z < -1 || s.z > TILE_SIZE_M + 1);
+      if (out.length) errors.push(`stops.json: ${out.length} stop(s) outside the tile: ${out.slice(0, MAX_LISTED).map((s) => s.id).join(', ')}`);
+    }
+  }
+  if (files.labels !== undefined) {
+    const r = LabelsFile.safeParse(files.labels);
+    if (!r.success) errors.push(`labels.json: ${issues(r.error)}`);
+  }
+  return errors;
+}
+
+/** The nav graph of one tile: edges between known nodes, no lonely node, nodes inside the tile, unique ids. */
+export function navErrors(nav: Nav): string[] {
+  const errors: string[] = [];
+  const ids = new Set(nav.nodes.map((n) => n.id));
+  const used = new Set<string>();
+  const badEdges = nav.edges.filter((e) => { used.add(e.from); used.add(e.to); return !ids.has(e.from) || !ids.has(e.to); });
+  if (badEdges.length) errors.push(`nav: ${badEdges.length} edge(s) reference missing nodes: ${badEdges.slice(0, MAX_LISTED).map((e) => `${e.from}->${e.to}`).join(', ')}`);
+  const lonely = nav.nodes.filter((n) => !used.has(n.id));
+  if (lonely.length) errors.push(`nav: ${lonely.length} node(s) without edges: ${lonely.slice(0, MAX_LISTED).map((n) => n.id).join(', ')}`);
+  const outside = nav.nodes.filter((n) => n.x < -1 || n.x > TILE_SIZE_M + 1 || n.z < -1 || n.z > TILE_SIZE_M + 1);
+  if (outside.length) errors.push(`nav: ${outside.length} node(s) outside tile: ${outside.slice(0, MAX_LISTED).map((n) => n.id).join(', ')}`);
+  if (ids.size !== nav.nodes.length) errors.push(`nav: ${nav.nodes.length - ids.size} duplicate node id(s)`);
+  return errors;
+}
+
+/** A content tile must have a building or a road segment. */
+export function kindErrors(meta: TileMeta): string[] {
+  return meta.kind === 'content' && meta.counts.buildings === 0 && meta.counts.roadSegments === 0 ? ['meta: kind content but no buildings and no road segments'] : [];
+}
+
+/** The geometry layers a tile must have, each with the triangle count `meta.json` reports; water only when the tile has any. */
+export function tileLayers(meta: TileMeta, hasWater: boolean): [file: string, triangles: number][] {
+  const layers: [string, number][] = [['terrain.glb', meta.triangles.terrain], ['buildings.glb', meta.triangles.buildings], ['roads.glb', meta.triangles.roads]];
+  if (hasWater || meta.triangles.water > 0) layers.push(['water.glb', meta.triangles.water]);
+  return layers;
 }
 
 async function primitiveCount(path: string): Promise<number> {
@@ -129,81 +255,21 @@ export async function validateTile(dir: string, opts: ValidateOptions = {}): Pro
   const meta = metaR.data, props = propsR.data.props, nav = navR.data;
 
   // heightmap
-  const hb = readFileSync(`${dir}/height.f32`);
-  let propMinY = meta.baseY - PROP_BELOW_M, propMaxY = meta.baseY + 300; // fallback when the heightmap is unusable
-  if (hb.byteLength !== HEIGHTMAP_N * HEIGHTMAP_N * 4) errors.push(`height.f32: ${hb.byteLength} bytes, expected ${HEIGHTMAP_N * HEIGHTMAP_N * 4}`);
-  else {
-    const hm = new Float32Array(hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
-    let bad = 0, first = -1, lo = Infinity, hi = -Infinity;
-    hm.forEach((h, k) => {
-      if (!(h >= HEIGHT_MIN && h <= HEIGHT_MAX)) { bad++; if (first < 0) first = k; return; }
-      if (h < lo) lo = h;
-      if (h > hi) hi = h;
-    });
-    if (hi >= lo) { propMinY = lo - BASE_ELEVATION_M - PROP_BELOW_M; propMaxY = hi - BASE_ELEVATION_M + PROP_ABOVE_M; }
-    if (bad) errors.push(`height.f32: ${bad} value(s) NaN or outside [${HEIGHT_MIN}, ${HEIGHT_MAX}], first at ${first} = ${hm[first]}`);
-  }
+  const heights = heightCheck(readFileSync(`${dir}/height.f32`), meta.baseY);
+  errors.push(...heights.errors);
 
   // budgets
-  for (const [k, max] of Object.entries(TRI_BUDGET)) {
-    const n = meta.triangles[k as keyof typeof TRI_BUDGET];
-    if (n > max) errors.push(`triangles.${k} ${n} > ${max}`);
-  }
-  for (const [f, max] of Object.entries(BYTE_BUDGET)) {
-    const n = statSync(`${dir}/${f}`).size;
-    if (n > max) errors.push(`${f} ${n} B > ${max} B`);
-  }
-  if (meta.counts.buildings > MAX_BUILDINGS_PER_TILE) errors.push(`buildings: ${meta.counts.buildings} footprints > ${MAX_BUILDINGS_PER_TILE}`);
-  const gz = gzipSync(readFileSync(`${dir}/buildings.glb`)).byteLength;
-  if (gz > MAX_BUILDINGS_GZIP_BYTES) errors.push(`buildings.glb ${gz} B gzipped > ${MAX_BUILDINGS_GZIP_BYTES} B`);
+  errors.push(...budgetErrors(meta, { raw: (f) => statSync(`${dir}/${f}`).size, buildingsGzip: gzipSync(readFileSync(`${dir}/buildings.glb`)).byteLength }));
 
   // props
-  if (props.length >= MAX_PROPS_PER_TILE) errors.push(`props: ${props.length} props, the budget is under ${MAX_PROPS_PER_TILE}`);
-  const badProps: string[] = [];
-  props.forEach((p, k) => {
-    const inXZ = p.x >= -5 && p.x <= TILE_SIZE_M + 5 && p.z >= -5 && p.z <= TILE_SIZE_M + 5;
-    const inY = p.y >= propMinY && p.y <= propMaxY;
-    if (!inXZ || !inY) badProps.push(`props[${k}] ${p.type} at (${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}) outside tile bounds`);
-  });
-  errors.push(...badProps.slice(0, MAX_LISTED));
-  if (badProps.length > MAX_LISTED) errors.push(`props: ${badProps.length - MAX_LISTED} more out-of-bounds prop(s)`);
+  errors.push(...propErrors(props, heights.propMinY, heights.propMaxY));
 
   // printed words (optional files): schema, bounds, and the frontage rule for the boards
-  const shopsPath = `${dir}/shops.json`, stopsPath = `${dir}/stops.json`, labelsPath = `${dir}/labels.json`;
-  if (existsSync(shopsPath)) {
-    const r = ShopsFile.safeParse(json(shopsPath));
-    if (!r.success) errors.push(`shops.json: ${issues(r.error)}`);
-    else {
-      if (r.data.boards.length > MAX_BOARDS_PER_TILE) errors.push(`shops.json: ${r.data.boards.length} boards > ${MAX_BOARDS_PER_TILE}`);
-      const out = r.data.boards.filter((b) => b.x < -1 || b.x > TILE_SIZE_M + 1 || b.z < -1 || b.z > TILE_SIZE_M + 1);
-      if (out.length) errors.push(`shops.json: ${out.length} board(s) outside the tile: ${out.slice(0, MAX_LISTED).map((b) => b.id).join(', ')}`);
-      const near = closeBoards(r.data.boards);
-      if (near.length) errors.push(`shops.json: ${near.length} pair(s) of boards closer than ${FRONTAGE_M} m on one frontage: ${near.slice(0, MAX_LISTED).join(', ')}`);
-    }
-  }
-  if (existsSync(stopsPath)) {
-    const r = StopsFile.safeParse(json(stopsPath));
-    if (!r.success) errors.push(`stops.json: ${issues(r.error)}`);
-    else {
-      const out = r.data.stops.filter((s) => s.x < -1 || s.x > TILE_SIZE_M + 1 || s.z < -1 || s.z > TILE_SIZE_M + 1);
-      if (out.length) errors.push(`stops.json: ${out.length} stop(s) outside the tile: ${out.slice(0, MAX_LISTED).map((s) => s.id).join(', ')}`);
-    }
-  }
-  if (existsSync(labelsPath)) {
-    const r = LabelsFile.safeParse(json(labelsPath));
-    if (!r.success) errors.push(`labels.json: ${issues(r.error)}`);
-  }
+  const optional = (f: string): unknown => (existsSync(`${dir}/${f}`) ? json(`${dir}/${f}`) : undefined);
+  errors.push(...wordErrors({ shops: optional('shops.json'), stops: optional('stops.json'), labels: optional('labels.json') }));
 
   // nav
-  const ids = new Set(nav.nodes.map((n) => n.id));
-  const used = new Set<string>();
-  const badEdges = nav.edges.filter((e) => { used.add(e.from); used.add(e.to); return !ids.has(e.from) || !ids.has(e.to); });
-  if (badEdges.length) errors.push(`nav: ${badEdges.length} edge(s) reference missing nodes: ${badEdges.slice(0, MAX_LISTED).map((e) => `${e.from}->${e.to}`).join(', ')}`);
-  const lonely = nav.nodes.filter((n) => !used.has(n.id));
-  if (lonely.length) errors.push(`nav: ${lonely.length} node(s) without edges: ${lonely.slice(0, MAX_LISTED).map((n) => n.id).join(', ')}`);
-  const outside = nav.nodes.filter((n) => n.x < -1 || n.x > TILE_SIZE_M + 1 || n.z < -1 || n.z > TILE_SIZE_M + 1);
-  if (outside.length) errors.push(`nav: ${outside.length} node(s) outside tile: ${outside.slice(0, MAX_LISTED).map((n) => n.id).join(', ')}`);
-  if (ids.size !== nav.nodes.length) errors.push(`nav: ${nav.nodes.length - ids.size} duplicate node id(s)`);
+  errors.push(...navErrors(nav));
 
   // activity data (optional artifacts, docs/contracts.md section 14)
   const activity = checkActivityFiles(dir);
@@ -213,11 +279,10 @@ export async function validateTile(dir: string, opts: ValidateOptions = {}): Pro
   if (opts.neighborNav) errors.push(...seamErrors(meta.id, nav, opts.neighborNav));
 
   // kind
-  if (meta.kind === 'content' && meta.counts.buildings === 0 && meta.counts.roadSegments === 0) errors.push('meta: kind content but no buildings and no road segments');
+  errors.push(...kindErrors(meta));
 
   // glb sanity
-  const layers: [string, number][] = [['terrain.glb', meta.triangles.terrain], ['buildings.glb', meta.triangles.buildings], ['roads.glb', meta.triangles.roads]];
-  if (existsSync(`${dir}/water.glb`) || meta.triangles.water > 0) layers.push(['water.glb', meta.triangles.water]);
+  const layers = tileLayers(meta, existsSync(`${dir}/water.glb`));
   for (const [f, tris] of layers) {
     if (!existsSync(`${dir}/${f}`)) { errors.push(`missing ${f} (meta.triangles reports ${tris})`); continue; }
     try {
