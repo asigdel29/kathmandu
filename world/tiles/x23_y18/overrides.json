@@ -1,0 +1,29 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2302852980": {"style": "institutional"},
+    "a2303300070": {"style": "institutional"},
+    "a2303300072": {"style": "institutional"},
+    "a2303300074": {"style": "institutional"},
+    "a2303300076": {"style": "institutional"},
+    "a2303300124": {"style": "institutional"},
+    "a2303300126": {"style": "institutional"},
+    "a2303300128": {"style": "institutional"},
+    "a2303300130": {"style": "institutional"},
+    "a2303300132": {"style": "institutional"},
+    "a2303305638": {"style": "institutional"},
+    "a2303305644": {"style": "institutional"},
+    "a2362588218": {"style": "institutional"},
+    "a2785102698": {"style": "tin_shed", "levels": 1},
+    "a2785102700": {"style": "tin_shed", "levels": 1},
+    "a2785102702": {"style": "tin_shed", "levels": 1},
+    "a2785102704": {"style": "tin_shed", "levels": 1},
+    "a2788218798": {"roof": "pitched"},
+    "a2788276262": {"style": "institutional"},
+    "a455879528": {"style": "rcc_plaster_white", "levels": 4, "roof": "pitched"},
+    "a455879534": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a455879536": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a455879538": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a696109488": {"style": "rcc_plaster_white", "levels": 1}
+  }
+}
