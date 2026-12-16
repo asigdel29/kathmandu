@@ -2,7 +2,7 @@
 
 - The tile lies in Tarakeshwar Municipality of Kathmandu District. The centre and the south are in ward 9, the north-west corner in ward 2 and the north-east corner in ward 7.
 - The tertiary road रत्नपार्क-फुटुङ सडक crosses the tile from the south edge to the north edge. It is 7 m wide and 845 m long here.
-- The map names the lane in the south-west Gairigaun, and the Gairigaun Stupa stands beside it.
+- The map names the lane in the south-west Gairigaun, and the Gairigaun Stupa stands about 40 m north of it.
 - The data has three schools: Gyan Bhumi Secondary School, Kathmandu Lincoln School and Maha Laxmi English High School.
 - The Omkareshwor Mahadev Temple, a Hindu temple, stands in the north-west beside the lane that the map names Corridor road.
 - The ground rises from 1,313 m in the west to 1,372 m. Of the 468 buildings, 179 stand in the south-west quarter and 50 in the south-east.
