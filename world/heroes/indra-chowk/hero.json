@@ -1,0 +1,28 @@
+{
+  "slug": "indra-chowk",
+  "name": "Akash Bhairav",
+  "nameNe": "आकाश भैरव",
+  "tier": "B",
+  "lat": 27.7060032,
+  "lon": 85.3094267,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x14_y17",
+  "footprint": [
+    [85.3093659, 27.7059437],
+    [85.3094328, 27.7060835],
+    [85.3095342, 27.7060447],
+    [85.3094683, 27.7059049],
+    [85.3093659, 27.7059437]
+  ],
+  "references": [
+    "https://trade.ntb.gov.np/tourist-destination/around-kathmandu/",
+    "https://www.lonelyplanet.com/points-of-interest/akash-bhairab-temple/1508420",
+    "https://nepalitimes.com/a-victim-of-the-mahabharatta",
+    "https://shrestharajani.wordpress.com/2016/09/20/architecture-conservation-2/",
+    "https://www.gpsmycity.com/attractions/indra-chowk-and-akash-bhairab-temple-30763.html",
+    "https://en.wikipedia.org/wiki/Akash_Bhairav",
+    "https://commons.wikimedia.org/wiki/Category:Akash_Bhairab_Temple",
+    "https://commons.wikimedia.org/wiki/File:Akash_Bhairav_Temple_%E2%80%93_Kathmandu_%E2%80%93_01.jpg"
+  ]
+}

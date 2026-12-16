@@ -1,0 +1,71 @@
+# Controls: keyboard, gamepad and touch
+
+This note gives the mapping of each input device and the rules the input path obeys.
+The code is in `apps/game/src/input/`. The part that loads after the first frame is `apps/game/src/late/controlsKit.ts`.
+
+## One state path
+
+The keyboard writes the state of the `Input` class. The camera and the physics steps read that state in the same frame.
+The gamepad and the touch layout write the same state:
+
+- A button is a key. It sends the key events that the keyboard sends, so each part of the game that obeys a key obeys the button.
+- A stick writes `Input.analog`. `Input.moveVector` and `Input.driveAxes` add it to the keys.
+- A camera drag and the right stick write `Input.lookDelta`, as the mouse does.
+
+The game calls `Input.poll` at the start of each frame. The poll reads the gamepad and the touch stick before the game reads the state.
+Thus a device adds no frame of delay.
+
+The handlers of the touch layout write state only. They read no layout and they write no style.
+The stick is a floating stick: its centre is the point where the thumb touched the screen.
+All the listeners are passive, apart from the one that stops the long-press menu.
+
+## Gamepad
+
+The game reads the first connected gamepad that has the standard layout. You can connect or disconnect a gamepad at any time.
+The dead zone of a stick is round, with a radius of 0.18. The dead zone of a trigger is 0.06.
+
+| Control | On foot or in a ride | In Explore (the map camera) |
+|---|---|---|
+| Left stick | Move; steer. Full travel makes the walker run | Pan |
+| Right stick | Turn and tilt the camera | Turn and tilt |
+| Right trigger | Throttle | Zoom in |
+| Left trigger | Brake, then reverse | Zoom out |
+| A | Enter or exit a vehicle | Turn |
+| B | - | Photo mode |
+| X | Horn | - |
+| Y | Map | Map |
+| Left bumper | Go to the map camera | Walk here |
+| Right bumper | Jump; handbrake; flap harder | Pause the tour |
+| Back | Missions | Missions |
+| Start | Pause; close a card | Pause; close a card |
+| Left stick press | Sound on or off | Face north |
+| Right stick press | Take a photo | Zoom out |
+| D-pad up, left, right | Drive, Sail and Fly pickers | The same |
+| D-pad down | Start with the choice of the open picker | The same |
+
+The table in the code is `PAD_BUTTON_KEYS` in `padMap.ts`.
+
+## Touch
+
+The touch layout shows only when the primary pointer is coarse (`(pointer: coarse)`). A device with a mouse does not show it.
+
+- Left thumb: the stick. It moves the walker and steers a ride. Full travel makes the walker run.
+- Other areas of the screen: drag to turn and tilt the camera.
+- Right thumb: the buttons of the moment.
+  - `Explore` or `Walk`, and `Drive` (the vehicle picker), in each mode.
+  - `Enter` near a vehicle. `Exit` in a ride.
+  - Forward and brake in a ride. `Horn` in a vehicle. `Jump` on foot and in flight.
+
+In Explore the canvas keeps its own gestures: one finger pans, two fingers zoom, turn and tilt.
+
+On a touch screen the minimap is smaller and is above the stick. The speed tag is above the buttons.
+
+## Narrow screens
+
+Below 600 px of width the top cards are in rows, so that no card is on a different card (`apps/game/src/ui/narrowHud.css`).
+All the edge cards obey the safe-area insets of the device.
+
+## Tests
+
+- `bun run test`: `padMap.test.ts` (dead zones, button table), `virtualStick.test.ts` (stick maths), `KeyLatch.test.ts`, `Input.test.ts` (analog input).
+- `bun run e2e`: `controls.spec.ts` uses touch events and a mock gamepad to exit a taxi, walk, enter, drive and exit.
