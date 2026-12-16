@@ -5,7 +5,7 @@
 - The Ekantakuna - Tikabhairab Road, a secondary road, crosses 809 m of the west side from north to south. The tertiary खोकना मार्ग पश्चिम leaves it at (142, 539) and reaches the west edge.
 - Two roads with the name Nakkhu Khola Corridor Marg, a tertiary road and a track, cross the east side of the tile.
 - The data has 750 buildings. The largest footprint, 7,930 m2, stands west of the main road at (84, 395); the data gives it no name.
-- Sensory detail: दिपङ्ख मार्ग (Dipankha Marg) is an earth lane of 747 m. The land falls from 1,382 m on the west edge to 1,306 m near the north-east corner.
+- Sensory detail: दिपङ्ख मार्ग (Dipankha Marg) is an earth lane of 747 m. The land falls from 1,382 m on the west edge to 1,306 m, 45 m from the north-east corner.
 
 Data notes: the zone stays `suburb` with the default storeys. The five school blocks are `institutional` with their mapped storeys. One building with a commercial tag is white plaster. Two footprints of 2.9 m2 and 3.8 m2 are removed as slivers. The data has no place of worship here, so the tile has no shrine.
 
@@ -20,6 +20,6 @@ Data notes: the zone stays `suburb` with the default storeys. The five school bl
 
 ## Mission hooks
 
-- Taxi fare: pick up a clerk on the main road near Sunrise Bank Limited (136, 451) and go south to (168, 731).
+- Taxi fare: pick up a clerk on the main road, 56 m north of Sunrise Bank Limited (136, 451) and go south to (168, 731).
 - Delivery: carry school books from Khadka Gaun Marg (204, 516) to Dipankha Marg at (371, 626).
 - Walk: follow Dipankha Marg east from (478, 582) to (785, 429).
