@@ -1,11 +1,11 @@
 # x07_y13 - सतुङ्गल (Satungal)
 
-- A reverse lookup puts the tile centre in the suburb Satungal. The Satungal place point lies 188 m west of the west edge.
+- The tile is named for the nearest place: the Satungal place point is 688 m north-west of the tile centre, 188 m outside the west edge. A reverse lookup puts the tile centre in the suburb Satungal.
 - The whole tile is in Chandragiri Municipality. The centre and three corners are in ward 10, and the south-east corner is in ward 9.
 - The lookup puts the two east corners in the suburb Macchegaon.
 - Boshigaun Ring Road, a residential street of 462 m, runs through the west part. A tertiary road with no name crosses the east side for 583 m.
 - A brick kiln ground, Om Shri Machhendra Nath Itta udhyog, lies at the north edge inside a larger industrial area of about 23,000 m².
-- Sensory detail: the ground climbs 71 m from the north-east to the south-west corner, and 2,495 m of track cross the open slopes.
+- Sensory detail: the ground climbs 72 m from the north-east to the south-west corner, and 2,495 m of track cross the slope.
 
 Data notes: the zone stays `suburb` with the default storeys. The two school blocks are `institutional` with their mapped storeys: Bhairavnath Lower Secondary School and a block of Basic Learning English Secondary School. No other footprint has a tag that sets a style. No footprint is removed: none is under 6 m² or across a road. The data has no place of worship point, so there is no shrine. The signs and awnings stand on the tertiary road. Three taxis start on the tertiary road and one on Boshigaun Ring Road. Walkers start on the paths and on Boshigaun Ring Road.
 
