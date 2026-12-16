@@ -1,11 +1,11 @@
-# x23_y18 - नमुना चोक (Namuna Chok)
+# x23_y18 - Khurshani Chowk
 
-- The tile takes its name from the Namuna Chok place point. That point lies about 455 m north-east of the north-east corner, not inside the tile.
+- The tile is named for the nearest place: the Khurshani Chowk place point is 706 m south of the tile centre, 261 m outside the south edge. The map gives that point an English name only. No place point is inside the tile.
 - The tile spans two municipalities. The centre and the south-west corner are in Kageshwori Manohara Municipality, ward 8; the two east corners are in ward 7.
-- The north-west corner is in Gokarneshwar Municipality, ward 5. The Bagmati River (बागमती नदी) touches that corner.
+- The north-west corner is in Gokarneshwar Municipality, ward 5. The Bagmati River (बागमती नदी) runs along the north edge from that corner, for about 380 m.
 - Bagmati Kodari Marg, a secondary road 8 m wide, crosses the north-west part for 529 m. A second secondary road, पशुपति जाने बाटो (Way To pashupati), meets the north edge.
 - The tile has 795 buildings and two mapped school grounds: Winsome English Secondary School with 6 footprints and Tej Binayak School with 13.
-- Sensory detail: the ground climbs 66 m from the river corner to the south edge, and Ramjanaki Marg runs south between close house fronts.
+- Sensory detail: the ground climbs 66 m from the river corner to the south edge, and Ramjanaki Marg runs 834 m through the east half, with 58 footprints within 10 m of its centreline.
 
 Data notes: the zone stays `suburb` with the default storeys. The 19 footprints inside the two school grounds are `institutional`, except one block tagged `commercial`, which is white plaster like the other commercial footprint. Four greenhouses are tin sheds. One footprint with a mapped gabled roof gets a pitched roof. No footprint is removed: none is under 6 m² or across a road. The shrine stands at the मन्दिर, चौतारी point, which has no footprint. The signs and awnings stand on Ramjanaki Marg. Taxis start on Bagmati Kodari Marg. Walkers start on the footways, the paths and Ramjanaki Marg.
 
