@@ -1,6 +1,6 @@
 # Credits
 
-Every asset that ships with the game is listed here with its source, author and licence. Map and terrain data attributions are in the README under "Data and credits".
+Every asset that ships with the game is listed here with its source, author and licence. Map and terrain data attributions are in the README under "Credits".
 Only CC0 sources (Poly Haven, Kenney, Quaternius, ambientCG) or CC-BY assets credited here are allowed. Code
 vendored under an MIT licence is listed with its notice.
 
@@ -36,6 +36,20 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Libraries
+
+The game bundles three open-source libraries (`apps/game/package.json`, `packages/schema/package.json`).
+
+| Library | Link | Licence | Use |
+|---|---|---|---|
+| three.js (`three`) | https://threejs.org/ | MIT | the 3D renderer and the scene |
+| Rapier (`@dimforge/rapier3d-compat`) | https://rapier.rs | Apache-2.0 | vehicle physics |
+| Zod (`zod`) | https://zod.dev/ | MIT | the checks of the tile files and the manifest |
+
+## Credits screen
+
+The game lists its attributions in Pause, then Credits (`apps/game/src/ui/credits.ts`). The README has the same list under "Credits". A test (`apps/game/src/ui/credits.test.ts`) fails when a name or a licence on the screen is not in the README and in this file.
 
 ## Interface type
 

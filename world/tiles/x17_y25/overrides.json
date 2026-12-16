@@ -1,0 +1,22 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2849605972": {"style": "tin_shed", "levels": 1},
+    "a2849605974": {"style": "tin_shed", "levels": 1},
+    "a2849605976": {"style": "tin_shed", "levels": 1},
+    "a2849605978": {"style": "tin_shed", "levels": 1},
+    "a2849605984": {"style": "tin_shed", "levels": 1},
+    "a442389340": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a442389342": {"style": "institutional", "levels": 4, "roof": "pitched"},
+    "a442389346": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a442389350": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a442389356": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442389360": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a442389372": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a442389380": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442389384": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a442389386": {"style": "institutional", "levels": 3, "roof": "pitched"},
+    "a453873916": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a683288720": {"style": "temple_brick", "roof": "pitched", "name": "Indrayani"}
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1960152434": {"style": "institutional", "name": "Gangabu Baptist Church"},
+    "a419631258": {"style": "rcc_plaster_white", "levels": 13, "name": "Grande Apartments"},
+    "a419631260": {"style": "rcc_plaster_white", "levels": 13},
+    "a419631262": {"style": "rcc_plaster_white", "levels": 13, "name": "Grande Tower"},
+    "a419631264": {"style": "rcc_plaster_white", "levels": 13, "name": "Grande Apartments"},
+    "a419631266": {"style": "rcc_plaster_white", "levels": 13},
+    "a419631268": {"style": "rcc_plaster_white", "levels": 13},
+    "a442581314": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a442581316": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a442581318": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a442581322": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a442581326": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a442581334": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a442581338": {"style": "institutional", "levels": 2, "roof": "pitched"},
+    "a442581348": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a442581352": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a680994832": {"style": "rcc_plaster_white", "levels": 18, "name": "Sun Tower"},
+    "a683813332": {"style": "tin_shed", "levels": 1}
+  }
+}
