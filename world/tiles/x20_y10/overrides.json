@@ -1,0 +1,13 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a423487438": {"remove": true},
+    "a442704510": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a442704516": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a442704518": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a442704522": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442704526": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442704528": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a683242430": {"style": "rcc_plaster_white", "name": "Legend Futsal"}
+  }
+}
