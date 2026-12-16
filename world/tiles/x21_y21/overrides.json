@@ -1,0 +1,24 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1034293164": {"style": "rcc_plaster_white"},
+    "a1034293400": {"style": "commercial_glass", "levels": 1},
+    "a1049739974": {"style": "commercial_glass", "levels": 1},
+    "a1644368426": {"style": "institutional", "name": "holy angels' ublic school"},
+    "a1819709520": {"style": "commercial_glass", "name": "Siddhartha Botique Hotel main building"},
+    "a421447908": {"style": "temple_brick", "roof": "flat", "name": "ख्वालुङ ताशी चोलिङ मठ"},
+    "a421448028": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a421448564": {"style": "temple_brick", "roof": "flat", "name": "Kopan Nunnery"},
+    "a421817828": {"style": "rcc_plaster_white", "name": "Madhu Electronics"},
+    "a442655850": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a442656466": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a442656468": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a442656472": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a442656478": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a444297668": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a444297670": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a444297672": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a623062780": {"style": "rcc_plaster_white", "name": "Incense Shop"},
+    "a865113864": {"style": "temple_brick", "levels": 1, "roof": "pitched", "name": "DEVI THAN/BALKUMARI"}
+  }
+}
