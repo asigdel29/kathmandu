@@ -424,6 +424,11 @@ async function main(): Promise<void> {
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
   if (config.cameraLag !== undefined) follow.lagS = config.cameraLag;
+  // The lead of the camera in a ride is motion the player did not ask for: reduced motion turns it off, and follows the setting when it changes.
+  const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
+  const setLead = (): void => { follow.leadScale = calm?.matches ? 0 : config.cameraLead ?? 1; };
+  setLead();
+  calm?.addEventListener('change', setLead);
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
   const farField = new FarGate(async () => new (await import('./world/FarField.ts')).FarField(scene, config.worldBase, manifest));

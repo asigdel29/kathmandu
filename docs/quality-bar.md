@@ -26,7 +26,7 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | Hitstop | Not for this game | none | The game has no combat. A crash is in the scope of feedback layering. |
 | Impact frame | Not for this game | none | The game has no combat. |
 | Screen shake / trauma | Gap | `camera/FollowCamera.ts` | The camera has no shake. |
-| Camera lead / look-ahead | Gap | `camera/FollowCamera.ts` | The look-at point trails the vehicle by 0.4 s. It does not lead. |
+| Camera lead / look-ahead | Have | `camera/FollowCamera.ts` | In a ride the look-at point settles ahead along the velocity (`leadDistance`). Reduced motion and `?camlead=0` remove the lead. |
 | Camera damping / smoothing | Have | `camera/FollowCamera.ts` | A critically damped spring follows the player. The input of the player is not damped. |
 | Acceleration curves | Partial | `vehicles/VehicleBody.ts` | Each vehicle has its own force and mass. The force is constant up to the top speed. |
 | Deceleration / friction curves | Partial | `vehicles/VehicleBody.ts`, `player/Character.ts` | The coast brake is 3 % for all vehicles. The walk has one exponential rate. |
