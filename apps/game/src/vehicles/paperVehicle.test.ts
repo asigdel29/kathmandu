@@ -4,7 +4,7 @@ import { VehicleTunings, VehicleType } from '@ktm/schema';
 import vehiclesJson from '../../../../world/vehicles.json';
 import { installCanvas } from '../paper/buildings/testing.ts';
 import { paperTextures, type PaperTextures } from '../paper/lib/paperkit-3d.js';
-import { instantiateVariant, setRoll, vehicleTemplate } from './paperVehicle.ts';
+import { driverClone, instantiateVariant, setRoll, vehicleTemplate } from './paperVehicle.ts';
 import { seedAt, variantOf, vehicleSpec, type VariantIndex } from './vehicleSpec.ts';
 
 const tunings = VehicleTunings.parse(vehiclesJson).vehicles;
@@ -77,9 +77,12 @@ describe('paper vehicles', () => {
   it('lights the police pane blue and keeps each tractor disc on the ground by their own radius', () => {
     const paper = fresh();
     const cop = instantiateVariant('police', 0, paper, tunings.police);
+    // the cards of a vehicle are on one sheet: the beacon's blue is printed into the sheet's glow, not set on a material of its own
     let blue = 0;
-    const want = new THREE.Color('#6FA8FF');
-    cop.root.traverse((o) => { for (const m of ([] as THREE.Material[]).concat((o as THREE.Mesh).material ?? [])) { const l = m as THREE.MeshLambertMaterial; if (l.emissiveMap && Math.abs(l.emissive.r - want.r) + Math.abs(l.emissive.g - want.g) + Math.abs(l.emissive.b - want.b) < 0.02) blue++; } });
+    const sheet = (cop.tilt.getObjectByName('body sheet') as THREE.Mesh).material as THREE.MeshLambertMaterial;
+    const glow = sheet.emissiveMap!.image as { width: number; height: number; getContext(k: '2d'): CanvasRenderingContext2D };
+    const px = glow.getContext('2d').getImageData(0, 0, glow.width, glow.height).data;
+    for (let i = 0; i < px.length; i += 4) if (px[i + 2]! > 200 && px[i]! < 150 && px[i + 2]! - px[i]! > 90) blue++;
     expect(blue).toBeGreaterThan(0);
     const tr = instantiateVariant('tractor', 0, paper, tunings.tractor);
     const R = tunings.tractor.wheelRadius;
@@ -89,6 +92,33 @@ describe('paper vehicles', () => {
       expect(w.spinScale).toBeCloseTo(R / r, 9);
     }
     expect(tr.wheels.some((w) => w.drop > 0.05)).toBe(true);
+  }, 120_000); // prints two vehicles and reads a sheet back: seconds on a loaded runner
+
+  it('draws a vehicle as one sheet for the body and one card for each wheel, all with one material', () => {
+    const paper = fresh();
+    const count = (r: THREE.Object3D) => { let meshes = 0, draws = 0; const mats = new Set<THREE.Material>(); r.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; meshes++; draws += Array.isArray(m.material) ? Math.max(1, m.geometry.groups.length) : 1; for (const x of ([] as THREE.Material[]).concat(m.material)) mats.add(x); }); return { meshes, draws, mats: mats.size }; };
+    for (const type of VehicleType.options) {
+      const rig = instantiateVariant(type, 0, paper, tunings[type]);
+      const c = count(rig.root);
+      expect(c.draws, type).toBe(1 + rig.wheels.length);
+      expect(c.meshes, type).toBe(1 + rig.wheels.length);
+      expect(c.mats, type).toBe(1);
+      // a phone's largest texture is 4096 on a side
+      const sheet = ((rig.tilt.getObjectByName('body sheet') as THREE.Mesh).material as THREE.MeshLambertMaterial).map!.image as { width: number; height: number };
+      expect(Math.max(sheet.width, sheet.height), type).toBeLessThanOrEqual(4096);
+    }
+  }, 120_000);
+
+  it('draws a seated driver as one mesh', () => {
+    const paper = fresh();
+    for (const [kind, seat, bust] of [['rider', 'bike', false], ['kurta', 'car', true]] as const) {
+      const g = driverClone(kind, seat, paper, bust);
+      const meshes: THREE.Mesh[] = [];
+      g.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+      expect(meshes.length, kind).toBe(1);
+      expect(Array.isArray(meshes[0]!.material), kind).toBe(false);
+      expect(driverClone(kind, seat, paper, bust).getObjectByProperty('isMesh', true as never), kind).toBeDefined();
+    }
   });
 
   it('rolls the body about the axle line by at most a few degrees', () => {

@@ -1,0 +1,7 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a450058622": {"style": "institutional", "name": "Goldhunga - 4 Ward Office"},
+    "a450058624": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Goldhunga Upa Swastha Chauki"}
+  }
+}
