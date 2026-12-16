@@ -1,13 +1,13 @@
-# x15_y26 - टोखा चण्डेश्वरी (Tokha Chandeshwari)
+# x15_y26 - Megahcity Chowk
 
-- The tile takes its name from the Tokha Chandeshwari place point. That point lies 943 m east of the east edge, not inside the tile.
+- The tile is named for the nearest place: the Megahcity Chowk hamlet point is 618 m south-east of the tile centre, 70 m outside the south-east corner. The name is the map spelling; the road at that corner is Meghacity Road. No place point is inside the tile.
 - The tile spans two municipalities. The centre and the two west corners are in Tarakeshwar Municipality, ward 7; the north-east corner is in ward 1.
 - The south-east corner is in Tokha Municipality, ward 2.
 - A tertiary road, 12 m wide, runs 833 m along the west side from the south edge to the north edge. An unclassified road, 10 m wide, runs 617 m in the east.
 - The map draws the Sangle River as a line from the north-east, through the centre, to the south. The tile data has no water area for it.
 - Sensory detail: three wood patches cover about 10 % of the tile. The ground falls 57 m from the west side to the south edge.
 
-Data notes: the zone stays `suburb` with the default storeys. The four blocks of Padma Chakra School are `institutional` with their mapped storeys; the two gabled roofs are pitched. No footprint is removed: none is under 6 m² or across a road. The data has no place of worship point, so there is no shrine. Four map names in this tile are mapper notes, not place names ("May be industrial ???", "greenhouse ++", "Leave me alone", "I am here"). The notes do not use them, and no style comes from them. The signs and awnings stand on the tertiary road, and the taxis start there. Walkers start on the paths, the lanes and the tertiary road.
+Data notes: the zone stays `suburb` with the default storeys. The four blocks of Padma Chakra School are `institutional` with their mapped storeys; the two gabled roofs are pitched. No footprint is removed: none is under 6 m² or across a road. The data has no place of worship point, so there is no shrine. Four map names in this tile are mapper notes, not place names. The notes do not use them, and no style comes from them. The signs and awnings stand on the tertiary road, and the taxis start there. Walkers start on the paths, the lanes and the tertiary road.
 
 ## POIs
 
