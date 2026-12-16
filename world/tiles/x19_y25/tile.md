@@ -13,7 +13,7 @@ Data notes: the zone stays `suburb` with the default storeys. Ten school footpri
 
 - a2660279596 - Euro School - five footprints and two pitches near the centre, at (403, 544)
 - a419221618 - Naba Gyanbhumi Boarding High School - school building at the north edge, at (756, 40)
-- a439254638 - Old Ganesh Higher Secondary School - two three-storey blocks at the east edge, at (790, 740)
+- a439254638 - Old Ganesh Higher Secondary School - two three-storey blocks at the east edge, at (795, 730)
 - a439254622 - National United School - three-storey block in the south-east, at (735, 768)
 - a419921608 - Nepal Disabled Welfare Center - named building in the south-east, at (771, 647)
 - n2197440374 - kapur chowk - named junction, at (358, 270)
@@ -21,5 +21,5 @@ Data notes: the zone stays `suburb` with the default storeys. Ten school footpri
 ## Mission hooks
 
 - School run: drive from Naba Gyanbhumi Boarding High School (756, 34) to Euro School (396, 532).
-- Taxi fare: pick up at kapur chowk (297, 261) and stop at Ganesh School Chowk (775, 757).
+- Taxi fare: pick up 60 m west of kapur chowk (297, 261) and stop at Ganesh School Chowk (775, 757).
 - Delivery on foot: go from the lane at Khadka Bhadrakali (574, 112) to the Nepal Disabled Welfare Center (768, 656).
