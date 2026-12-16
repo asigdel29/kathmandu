@@ -8,7 +8,7 @@ import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { hasPuppetTemplate, preparePuppet, type PuppetKind } from '../paper/puppet.ts';
 import { seatOffset } from '../vehicles/seats.ts';
 import { prints } from '../paper/prints/service.ts';
-import { driverClone, hasVehicleTemplate, instantiateVariant, prepareVehicle, setRoll, type VehicleRig } from '../vehicles/paperVehicle.ts';
+import { driverClone, hasVehicleTemplate, instantiateVariant, prepareVehicle, setRoll, setWheels, type VehicleRig } from '../vehicles/paperVehicle.ts';
 import { hashSeed, variantOf } from '../vehicles/vehicleSpec.ts';
 import { IDM, idmAccel, idmStep } from './idm.ts';
 import { laneCentre } from './lane.ts';
@@ -468,6 +468,12 @@ interface WheelState { spin: number; steer: number }
 /** What one traffic vehicle looks like: its paper rig, its driver and its body roll. */
 interface CarView { rig: VehicleRig; roll: number; wheel: WheelState }
 
+/** Set a vehicle's hinges (its wheels' steer and spin, its body's roll) from the numbers its view keeps. */
+function poseView(view: CarView): void {
+  setWheels(view.rig, view.wheel.steer, view.wheel.spin);
+  setRoll(view.rig, view.roll);
+}
+
 /**
  * Renders the traffic simulation: one paper vehicle per car (a clone of the cached template of its type and seeded
  * variant, with a seated driver), placed on the lane centre, its wheels spinning with the speed and steering through
@@ -515,8 +521,9 @@ export class Traffic {
     driver.position.copy(seatOffset(a.type));
     rig.seatFrame.add(driver);
     this.scene.add(rig.root);
-    this.cull?.add(rig.root, VEHICLE_REACH_M, VEHICLE_HEIGHT_M);
     const view: CarView = { rig, roll: 0, wheel: { spin: 0, steer: 0 } };
+    // out of view the wheels and the roll are kept as numbers only: the cull sets the hinges when the vehicle comes into view
+    this.cull?.add(rig.root, VEHICLE_REACH_M, VEHICLE_HEIGHT_M, () => poseView(view));
     this.views.set(a.id, view);
     return view;
   }
@@ -550,18 +557,14 @@ export class Traffic {
       if (view) {
         const root = view.rig.root;
         root.position.set(a.x, y, a.z);
-        root.rotation.set(0, yaw, 0);
+        if (root.rotation.y !== yaw) root.rotation.y = yaw;
         const ws = view.wheel;
         ws.spin = spinStep(ws.spin, a.v, dt, t.wheelRadius);
         const wheelbase = this.wheelbase(a.type);
         ws.steer += (steerAngle(wheelbase, yawRate, a.v) - ws.steer) * Math.min(1, dt * STEER_EASE);
-        for (const w of view.rig.wheels) {
-          w.pivot.rotation.y = w.steer ? ws.steer : 0;
-          w.spin.rotation.x = ws.spin * w.spinScale;
-        }
         const target = Math.max(-ROLL_MAX, Math.min(ROLL_MAX, yawRate * a.v * ROLL_PER_LATERAL));
         view.roll += (target - view.roll) * Math.min(1, turnDt * ROLL_EASE);
-        setRoll(view.rig, view.roll);
+        if (!this.cull?.isHidden(root)) poseView(view);
       }
       this.syncCollider(a, y + this.colliderY(a.type), yaw, player);
     }
