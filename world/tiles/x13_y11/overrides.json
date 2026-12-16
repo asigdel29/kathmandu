@@ -1,0 +1,14 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a445433014": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a454159802": {"style": "rcc_plaster_white", "name": "Naya Geet Mandali"},
+    "a488706422": {"style": "institutional"},
+    "a488712640": {"style": "institutional"},
+    "a488712688": {"style": "institutional"},
+    "a488712730": {"style": "institutional"},
+    "a488734140": {"style": "institutional"},
+    "a683838800": {"style": "institutional"},
+    "a9703601": {"style": "institutional"}
+  }
+}

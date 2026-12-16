@@ -1,0 +1,36 @@
+/*
+ * The HUD on a narrow screen (a phone held upright, 390 px wide): the top cards stand in rows of their own, so none lies on
+ * another, and every edge keeps clear of the notch and the home bar (the safe-area insets). Part of the first frame's
+ * interface, so in the core stylesheet. Nothing here moves: the rows are fixed places.
+ */
+:root { --safe-t: env(safe-area-inset-top, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); }
+/* every screen: the cards at the edges stay out of the insets */
+.hud-tl, #modebar, .drive-wrap, .picker { margin-left: var(--safe-l); }
+.hud-tr, .hud-cam, #layers-btn, #layers-panel { margin-right: var(--safe-r); }
+.hud-tl, .hud-tr, .hud-cam, #modebar, #layers-btn, #layers-panel, #mission { margin-top: var(--safe-t); }
+.hud-br { margin-right: var(--safe-r); margin-bottom: var(--safe-b); }
+#minimap { margin-left: var(--safe-l); margin-bottom: var(--safe-b); }
+
+@media (max-width: 600px) {
+  /* row 1: the clock with pause, sound and sky */
+  .hud-tr { right: 10px; top: 10px; gap: 6px; }
+  .tag.clock { gap: 7px; padding: 6px 10px; }
+  /* row 2: the place tag (one line for each script) and the landmark counter */
+  .hud-tl { left: 10px; top: 64px; gap: 8px; }
+  .tag.place { min-width: 0; max-width: 62vw; padding-right: 12px; box-sizing: border-box; }
+  .tag.place .dev, .tag.place .latin { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag.place .dev { font-size: 18px; }
+  /* row 3: Walk, Drive, Sail, Fly across the width */
+  #modebar { left: 10px; right: 10px; top: 132px; margin-right: var(--safe-r); }
+  .mode-btn { flex: 1; min-width: 0; padding-left: 4px; padding-right: 4px; }
+  /* row 4: the camera cluster in one line */
+  .hud-cam { right: 10px; top: 190px; flex-direction: row; align-items: center; gap: 8px; }
+  .hud-cam .cam-row, .hud-cam .ex-tools { gap: 8px; }
+  .hud-cam .btn.compass { width: 44px; height: 44px; }
+  /* row 5: the mission tag and prompt on the left, Layers on the right */
+  #mission { top: 246px; justify-items: start; padding-left: calc(10px + var(--safe-l)); }
+  .tag.prompt { min-width: 0; max-width: calc(100vw - 120px - var(--safe-l) - var(--safe-r)); }
+  #layers-btn { right: 10px; top: 248px; }
+  #layers-panel { right: 10px; top: 280px; }
+  .drive-wrap, .picker { left: 10px; top: 190px; }
+}
