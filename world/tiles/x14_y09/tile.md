@@ -2,7 +2,7 @@
 
 - The tile lies in Lalitpur Metropolitan City. The centre and the north-east corner are in ward 25, the west corners in ward 18 and the south-east corner in ward 14.
 - The Sainbu place node is on the west edge, at (4, 317). The data has 945 buildings.
-- The Ekantakuna - Tikabhairab Road is the only secondary road. It is 9 m wide and crosses 807 m of the tile from north to south, near the west edge.
+- The Ekantakuna - Tikabhairab Road is the only secondary road. It is 9 m wide and crosses 807 m of the tile from north to south, 115 m to 177 m from the west edge.
 - Talim Kendra Marg and Nakkhudol Prabhawati Marg are tertiary roads. Talim Kendra Marg leaves the main road at (165, 336) and reaches the south edge. Nakkhudol Prabhawati Marg reaches the east edge.
 - The ground falls to the east: the western corners are at 1,351 m and 1,368 m, the eastern corners at 1,299 m and 1,312 m.
 - Sensory detail: Gaagle Dhara, a stone tap that the map tags as drinking water, stands at (603, 648). The Radio Nepal Tower point is at (261, 572).
