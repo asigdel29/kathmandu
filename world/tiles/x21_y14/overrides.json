@@ -1,0 +1,29 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a411198486": {"style":"institutional","roof":"flat"},
+    "a411198498": {"style":"institutional","roof":"flat"},
+    "a411198540": {"style":"institutional","levels":4,"roof":"flat"},
+    "a430198260": {"style":"institutional","roof":"flat"},
+    "a440518810": {"style":"institutional","levels":1,"roof":"flat"},
+    "a440518812": {"style":"institutional","levels":5,"roof":"pitched"},
+    "a440518814": {"style":"institutional","levels":4,"roof":"flat"},
+    "a440518828": {"style":"institutional","levels":1,"roof":"pitched"},
+    "a440518832": {"style":"institutional","levels":2,"roof":"pitched"},
+    "a440518836": {"style":"institutional","levels":5,"roof":"flat"},
+    "a440518848": {"style":"institutional","levels":1,"roof":"pitched"},
+    "a445704646": {"style":"institutional","levels":1,"roof":"flat"},
+    "a445704650": {"style":"institutional","levels":3,"roof":"flat"},
+    "a450845060": {"style":"institutional","levels":1,"roof":"flat"},
+    "a450845064": {"style":"institutional","levels":1,"roof":"flat"},
+    "a689056194": {"style":"institutional","roof":"flat"},
+    "a689083230": {"style":"institutional","roof":"flat"},
+    "a1656402804": {"style":"temple_brick","roof":"pitched","levels":1,"name":"Natyashwor Mahadev"},
+    "a2035527862": {"style":"institutional","roof":"flat"},
+    "a2035530890": {"style":"institutional","roof":"flat"},
+    "a2035530892": {"style":"institutional","roof":"flat"},
+    "a2035530894": {"style":"institutional","roof":"flat"},
+    "a2036986998": {"style":"institutional","roof":"flat"}
+  }
+}
