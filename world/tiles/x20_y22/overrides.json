@@ -1,0 +1,88 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a416430206": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a418604910": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a422811864": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a422811896": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a422811936": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444294156": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a444294158": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444294168": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444294170": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a444297664": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a2468012926": {
+      "height": 15,
+      "roof": "flat",
+      "style": "commercial_glass",
+      "name": "HITED Nepal"
+    },
+    "a2148841072": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "rcc_plaster_pastel",
+      "name": "Paudel Niwas"
+    },
+    "a2470260918": {
+      "roof": "flat",
+      "style": "rcc_plaster_pastel",
+      "name": "Prashant's Home"
+    },
+    "a3119937136": {
+      "roof": "flat",
+      "style": "rcc_plaster_white",
+      "name": "Websurfer kapan"
+    },
+    "a412190822": {
+      "levels": 5,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    },
+    "a419062248": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "rcc_plaster_pastel"
+    }
+  }
+}

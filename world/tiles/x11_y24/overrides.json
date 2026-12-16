@@ -1,0 +1,7 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a450058646": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a450060190": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Elegant Pearl English School"}
+  }
+}
