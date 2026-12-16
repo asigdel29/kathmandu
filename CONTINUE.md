@@ -66,7 +66,9 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
 3. No tool names, model names, "AI", "assistant", "agent", "generated" or `Co-Authored-By` in commits, code,
    comments, docs, `tile.md`, PR titles or PR bodies. Describe what the change does.
 4. PR body sections in this order: `## Why`, `## What`, `## How to Review`, `## Test Evidence` (real command
-   output), last line `Human author: Anubhav Sigdel (anu@getlora.com)`. Template: `.github/pull_request_template.md`.
+   output), and nothing after. Template: `.github/pull_request_template.md`. No personal details in commits,
+   code, docs, PRs, issues or comments: no email other than the commit address in rule 2, no local machine path
+   (`/Users/...`), no employer name.
 5. Touch only the paths the task allows. Tile PRs: `world/tiles/<id>/**`, label `tile`. Landmark PRs:
    `world/heroes/<slug>/**`, label `hero`. CI (`scope-check`) rejects other files on labelled PRs.
 6. Code: test first (failing test, implement, passing test). Pin exact versions in `dependencies`. ESM only.
@@ -96,7 +98,7 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
   reads the manifest and the small files of every tile from the world host. It does not download geometry. It
   prints the errors and the counts, and it exits with 1 when a tile has an error. A full run takes about 7 minutes.
 - Design history and the remaining phase-2 specs: `docs/plan.md` (`docs/contracts.md` wins where they differ).
-- Feature notes: `docs/vehicles.md`, `docs/flights.md`, `docs/sail-fly.md`, `docs/credits.md`.
+- Feature notes: `docs/vehicles.md`, `docs/flights.md`, `docs/sail-fly.md`, `docs/controls.md`, `docs/credits.md`.
 
 ## 6. Running many tasks in parallel
 
@@ -121,6 +123,8 @@ in one PR and a separate review. What worked:
   you validate, or a fresh tile fails against a stale neighbour.
 - Never publish a manifest entry for objects that are not on R2. `rebuild-world.sh` drops failed tiles so the
   merged manifest keeps their last published build.
+- A pull request that changes only tile data files takes a short path in `ci / test` (the pipeline, schema and script tests).
+  The tiles job is the gate for the tile. Any other change runs the full job.
 - The `ci / tiles` screenshot step is informational. A red shot step on an otherwise green tile PR is not a
   reason to reject; rerun it once.
 - Run `wrangler` with stdin from `/dev/null` and `CI=1` in scripts, or it can wait on a prompt.

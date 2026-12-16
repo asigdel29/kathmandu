@@ -9,5 +9,3 @@
 
 ## Test Evidence
 <paste: `bun run pipeline validate <id>` output; `bun run test` summary>
-
-Human author: Anubhav Sigdel (anu@getlora.com)
