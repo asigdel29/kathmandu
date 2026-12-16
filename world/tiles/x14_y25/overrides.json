@@ -1,0 +1,8 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2348051484": {"style": "tin_shed", "levels": 1, "name": "Brotherwood Interiors Nepal Pvt Ltd"},
+    "a452081940": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a683410814": {"style": "temple_brick", "roof": "pitched", "name": "ॐ शान्ति"}
+  }
+}
