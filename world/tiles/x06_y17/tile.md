@@ -3,7 +3,7 @@
 - The tile spans two municipalities. The centre and three corners are in Chandragiri Municipality ward 1; the north-east corner is in Nagarjun Municipality ward 7.
 - The tile has no place node inside it. It is named for the nearest one: the Kankali village node is 620 m outside the east edge.
 - Wood and forest polygons cover 73% of the tile. The data has 238 buildings, and 178 of them stand in the south-west quarter.
-- An unclassified road runs through the north of the tile at 1,675 m to 1,716 m. The lanes of the south-west houses lie at 1,405 m to 1,506 m.
+- An unclassified road runs through the north of the tile at 1,675 m to 1,716 m. The lanes of the south-west houses lie at 1,402 m to 1,506 m.
 - The map names two restaurants in the north-east: Gumba Khaja Ghar and The Ring Sing Sakhang Cottage & Restaurant.
 - Sensory detail: the slope is steep. The terrain rises 325 m, from 1,401 m at the south-west corner to 1,726 m on the north edge.
 
