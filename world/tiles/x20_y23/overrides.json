@@ -1,0 +1,12 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2470271974": {"style": "rcc_plaster_white", "name": "Fresh Farms Resturant"},
+    "a419040598": {"remove": true},
+    "a439254618": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Valley Public Higher Secondary School"},
+    "a439254626": {"style": "institutional", "levels": 6, "roof": "flat", "name": "Valley Public Higher Secondary School"},
+    "a444297666": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Nepal Charter Pre School"},
+    "a684127416": {"style": "rcc_plaster_white"},
+    "a684127418": {"style": "rcc_plaster_white"}
+  }
+}
