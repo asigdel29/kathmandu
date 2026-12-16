@@ -61,8 +61,10 @@ export interface Puppet {
   setWave(amount: number, phase?: number): void;
   /** Pose the limbs at a gait phase and walking amount directly (used by the clip check and the tests). */
   poseAt(phase: number, gait: number): void;
-  /** Card pairs cutting into each other in the pose now (the kit's cardClips). */
+  /** Card pairs cutting into each other in the pose now (the kit's cardClips), read from the figure card by card: the drawn figure's cards are joined by hinge. */
   clips(): { a: string; b: string; kind: string; depth: number }[];
+  /** The names of the cards the figure is built from, in the order they were made. */
+  cardNames(): string[];
 }
 
 /* ------------------------------------------------------------------------------------------------------- */
@@ -120,7 +122,11 @@ export function puppetStride(speed: number, legLen: number, swingGain: number): 
 /* building a template                                                                                        */
 /* ------------------------------------------------------------------------------------------------------- */
 
-interface Template { root: THREE.Group; spec: F.FigureSpec; bust: boolean; upperLift: number }
+interface Template {
+  root: THREE.Group; spec: F.FigureSpec; bust: boolean; upperLift: number;
+  /** The figure card by card, as it was built (a copy taken before the cards were joined): what the clip check reads. Never drawn. */
+  cards?: THREE.Group;
+}
 
 const templates = new WeakMap<PaperTextures, Map<string, Template>>();
 
@@ -235,7 +241,7 @@ export async function preparePuppet(kind: PuppetKind, paper: PaperTextures, bust
   const records = await prints.prepare({ kind: 'puppet', puppet: kind, bust });
   if (hasPuppetTemplate(kind, paper, bust)) { if (records) releasePrints(records); return; }
   if (records) prints.replay(records, () => templateOf(kind, paper, bust)); else templateOf(kind, paper, bust);
-  flattenCards(templateOf(kind, paper, bust).root, paper); // here, ahead of the first figure, so making one costs a clone
+  joinTemplate(templateOf(kind, paper, bust), paper); // here, ahead of the first figure, so making one costs a clone
 }
 
 /** A cheap deterministic number in [0, 1) from a seed. */
@@ -246,12 +252,35 @@ function unit(seed: number): number {
   return ((x ^ (x >>> 16)) >>> 0) / 2 ** 32;
 }
 
+/**
+ * Put every card of a template on one sheet and join the cards that hang on the same hinge into one mesh: the torso, the head,
+ * the headgear and the bag never move against each other, nor do the two cards of an arm or of a leg. A figure is then five
+ * draws in a pass (three for a bust), not one for each of its sixteen cards. Done where a figure is made or prepared for the
+ * scene, not where the print worker builds the template. A copy of the cards is kept for the clip check.
+ */
+function joinTemplate(t: Template, paper: PaperTextures): void {
+  t.cards ??= t.root.clone(true);
+  flattenCards(t.root, paper, { joinUnder: (card) => card.parent });
+}
+
 export function createPuppet(kind: PuppetKind, paper: PaperTextures, opts: PuppetOpts = {}): Puppet {
   const bust = opts.bust === true;
   const t = templateOf(kind, paper, bust);
-  // every card of the figure on one sheet, drawn once each (done here, not where the print worker builds the template)
-  flattenCards(t.root, paper);
-  const group = t.root.clone(true);
+  joinTemplate(t, paper);
+  return rig(kind, t, t.root.clone(true), opts, () => rig(kind, t, t.cards!.clone(true), opts));
+}
+
+/** What a puppet holds between frames: a second rig set to the same is in the same pose. */
+interface Pose { phase: number; gait: number; seat: Seat | null; air: number; wave: number; wavePhase: number; stride: number }
+type Rigged = Puppet & { /** Take the pose another rig of the same figure holds. */ take(pose: Pose): void };
+
+/**
+ * A puppet over one copy of a template's hinges. `byCard`: makes the same figure card by card. The clip check poses that one
+ * as this one stands and reads its cards (the drawn figure's cards are joined, so there is nothing to compare in it).
+ */
+function rig(kind: PuppetKind, t: Template, group: THREE.Group, opts: PuppetOpts, byCard?: () => Rigged): Rigged {
+  const bust = t.bust;
+  let cards: Rigged | undefined;
   const s = t.spec;
   const figure = group.getObjectByName('figure')!;
   const rig = group.getObjectByName('rig')!;
@@ -300,7 +329,7 @@ export function createPuppet(kind: PuppetKind, paper: PaperTextures, opts: Puppe
     }
   };
 
-  const puppet: Puppet = {
+  const puppet: Rigged = {
     kind, group, height,
     get phase() { return state.phase; },
     set phase(p: number) { state.phase = p; apply(state.phase, state.gait); },
@@ -317,7 +346,18 @@ export function createPuppet(kind: PuppetKind, paper: PaperTextures, opts: Puppe
     setAir(amount) { air = Math.min(1, Math.max(0, amount)); apply(state.phase, state.gait); },
     setWave(amount, phase = 0) { wave = Math.min(1, Math.max(0, amount)); wavePhase = phase; apply(state.phase, state.gait); },
     poseAt(phase, gait) { state.phase = phase; state.gait = gait; apply(phase, gait); },
-    clips() { group.updateMatrixWorld(true); return cardClips(group); },
+    clips() {
+      if (!byCard) { group.updateMatrixWorld(true); return cardClips(group); }
+      cards ??= byCard();
+      cards.take({ phase: state.phase, gait: state.gait, seat, air, wave, wavePhase, stride });
+      return cards.clips();
+    },
+    cardNames() {
+      const names: string[] = [];
+      (byCard ? (cards ??= byCard()).group : group).traverse((o) => { if ((o as THREE.Mesh).isMesh) names.push(o.name); });
+      return names;
+    },
+    take(p) { seat = p.seat; air = p.air; wave = p.wave; wavePhase = p.wavePhase; stride = p.stride; state.phase = p.phase; state.gait = p.gait; apply(p.phase, p.gait); },
   };
   apply(0, 0);
   return puppet;

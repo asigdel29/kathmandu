@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** One kind of puppet, drawn by instancing: an instanced mesh for each of its cards, one instance for each figure standing in the world. */
+/** One kind of puppet, drawn by instancing: an instanced mesh for each of its meshes (the cards on one hinge are one mesh), one instance for each figure standing in the world. */
 interface Variant {
   /** The first figure's meshes in the order they are found: every other figure of the kind has the same cards in the same order, sharing their geometry and materials. */
   cards: THREE.Mesh[];
