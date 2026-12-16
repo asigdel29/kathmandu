@@ -52,7 +52,8 @@ export function shikhara(plan: Pt[] | { w: number; d?: number }, height: number,
   let y = 0, w = width;
 
   // the podium: stepped squares of stone growing outward toward the foot
-  if (o.podium) { const pd = podium(o, w, w, o.podium); group.add(pd.group); y = pd.top; }
+  let heightAt: Landmark['heightAt'];
+  if (o.podium) { const pd = podium(o, w, w, o.podium); group.add(pd.group); y = pd.top; heightAt = pd.heightAt; }
   // arcaded storeys, each a little narrower, each with its own lid
   const st = o.storeys;
   for (let i = 0; st && i < st.count; i++) {
@@ -71,5 +72,5 @@ export function shikhara(plan: Pt[] | { w: number; d?: number }, height: number,
     c.group.position.set(sx * w * 0.36, y, sz * w * 0.36); c.group.name = `corner-tower-${i}`; group.add(c.group);
   }
   const total = y + main.top;
-  return { group, height: total, stats: { layers, cornerTowers: nCorner, cards: countMeshes(group) }, solids: [{ ring: rectRing(w * 0.86, w * 0.86), height: total }] };
+  return { group, height: total, stats: { layers, cornerTowers: nCorner, cards: countMeshes(group) }, solids: [{ ring: rectRing(w * 0.86, w * 0.86), height: total }], ...(heightAt ? { heightAt } : {}) };
 }

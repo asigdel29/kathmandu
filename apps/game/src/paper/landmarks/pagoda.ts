@@ -81,12 +81,13 @@ export function pagoda(plan: PagodaPlan, tiers: number, o: PagodaOptions): Landm
   }) as THREE.Group;
   finial.position.y = top.topY + o.thickness * 2; finial.name = 'finial'; finial.userData.noCollide = true; finial.rotation.y = 0.5;
   body.add(finial);
-  let y0 = 0;
-  if (o.podium) { const pd = podium(o, w, d, o.podium); group.add(pd.group); y0 = pd.top; }
+  let y0 = 0, heightAt: Landmark['heightAt'];
+  if (o.podium) { const pd = podium(o, w, d, o.podium); group.add(pd.group); y0 = pd.top; heightAt = pd.heightAt; }
   body.position.y = y0; group.add(body);
 
   return {
     group, height: y0 + top.topY + fH, stats: { storeys, roofFlats: roofFlats.length, cards: countMeshes(group) },
     solids: [{ ring: scaleRing(baseRing, plans[0]!.w / w), height: y0 + top.topY }],
+    ...(heightAt ? { heightAt } : {}),
   };
 }
