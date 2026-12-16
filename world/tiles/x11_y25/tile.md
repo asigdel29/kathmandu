@@ -5,7 +5,7 @@
 - The map has no named object inside the tile. A tertiary road with no name climbs from the south-east corner to the middle, 784 m in all.
 - One footprint has the tag place of worship and no name. It covers 10,578 m², the largest of the 218 footprints, on a slope that falls about 60 m.
 - Five mapped wood patches cover about 7 % of the tile.
-- Sensory detail: the ground climbs 161 m from the south edge to the north edge, in steps of farm terraces.
+- Sensory detail: the ground climbs 161 m from the south edge to the north edge.
 
 Data notes: the zone stays `suburb` with the default storeys. The place of worship footprint is a brick temple with two storeys and a flat roof. It is very large and stands on a steep slope, so most of it is below the built terrain. It is not removed, because it is not a sliver and not across a road. Two footprints touch a concrete lane near (63, 535) and stay, because the lane runs along them, not across them. No footprint is under 6 m². There is no shrine prop, because the only place of worship has a footprint. The signs and awnings stand on the tertiary road, and the taxis start there. Walkers start on the paths and the residential lanes.
 
