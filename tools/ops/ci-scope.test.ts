@@ -3,7 +3,7 @@
  * changed nothing but tile data (the short path of the test job). Each case builds a small repository.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -36,6 +36,25 @@ describe('ci-base.sh', () => {
     r.git('merge', '-q', '--no-ff', '-m', 'merge', 'tile'); // what a pull request run checks out
     expect(run(BASE, r.dir, 'pull_request')).toBe(mainNow);
     expect(run(ONLY, r.dir, mainNow)).toBe('true');
+  });
+
+  it('works in a checkout of depth 2, the depth the test job fetches', () => {
+    const r = repo();
+    r.write('a.txt');
+    r.commit('second'); // history below the base, which a checkout of depth 2 does not have
+    r.git('checkout', '-q', '-b', 'tile');
+    r.write('world/tiles/x01_y01/tile.md');
+    r.commit('tile');
+    r.git('checkout', '-q', 'main');
+    r.write('world/tiles/x09_y09/tile.md');
+    const mainNow = r.commit('other tile');
+    r.git('merge', '-q', '--no-ff', '-m', 'merge', 'tile');
+    const shallow = mkdtempSync(join(tmpdir(), 'ci-scope-shallow-'));
+    execFileSync('git', ['clone', '-q', '--depth', '2', `file://${r.dir}`, shallow]);
+    expect(run(BASE, shallow, 'pull_request')).toBe(mainNow);
+    expect(run(ONLY, shallow, mainNow)).toBe('true');
+    expect(run(BASE, shallow, 'push', mainNow)).toBe(mainNow);
+    expect(run(BASE, shallow, 'push', r.git('rev-parse', 'main~2'))).toBe(''); // a push of more than one commit: the commit before it is not in the checkout
   });
 
   it('gives nothing for a pull request checkout that is not a merge', () => {
@@ -77,6 +96,38 @@ describe('ci-world-data-only.sh', () => {
     expect(changed(['world/tiles/x14_y17/sub/tile.md'])).toBe('false');
     expect(changed(['world/tiles/README.md'])).toBe('false');
     expect(changed(['world/vehicles.json'])).toBe('false');
+  });
+
+  /** The answer for a change made by `change` to a repository that has `before` in its base commit. */
+  const after = (before: string[], change: (r: ReturnType<typeof repo>) => void): string => {
+    const r = repo();
+    for (const f of before) r.write(f, `the text of ${f}, long enough for a rename to be found\n`.repeat(8));
+    const base = r.commit('base');
+    change(r);
+    r.commit('change');
+    return run(ONLY, r.dir, base);
+  };
+
+  it('is true when a data file of a tile is removed', () => {
+    expect(after(['world/tiles/x14_y17/tile.md', 'world/tiles/x14_y17/props.extra.json'], (r) => rmSync(join(r.dir, 'world/tiles/x14_y17/props.extra.json')))).toBe('true');
+  });
+
+  it('is false when a file outside the tile data is removed with a change of tile data', () => {
+    expect(after(['apps/game/src/main.ts'], (r) => { rmSync(join(r.dir, 'apps/game/src/main.ts')); r.write('world/tiles/x14_y17/tile.md'); })).toBe('false');
+  });
+
+  it('is false when a file outside the tile data moves to a data file of a tile: the move removes that file', () => {
+    expect(after(['apps/game/src/main.ts'], (r) => { mkdirSync(join(r.dir, 'world/tiles/x14_y17'), { recursive: true }); r.git('mv', 'apps/game/src/main.ts', 'world/tiles/x14_y17/tile.md'); })).toBe('false');
+    expect(after(['world/tiles/x14_y17/tile.md'], (r) => { mkdirSync(join(r.dir, 'docs')); r.git('mv', 'world/tiles/x14_y17/tile.md', 'docs/tile.md'); })).toBe('false');
+  });
+
+  it('is false when a data file of a tile is not a plain file', () => {
+    expect(after(['apps/game/src/main.ts'], (r) => { mkdirSync(join(r.dir, 'world/tiles/x14_y17'), { recursive: true }); symlinkSync('../../../apps/game/src/main.ts', join(r.dir, 'world/tiles/x14_y17/tile.md')); })).toBe('false');
+    expect(after(['world/tiles/x14_y17/tile.md'], (r) => chmodSync(join(r.dir, 'world/tiles/x14_y17/tile.md'), 0o755))).toBe('false');
+  });
+
+  it('is false for a path that git prints in quotes', () => {
+    expect(changed(['world/tiles/x14_y17/tile.md', 'world/tiles/x14_y17/tile.md\napps/game/src/main.ts'])).toBe('false');
   });
 
   it('is false with no base, an unknown base or no change: in doubt the full path runs', () => {

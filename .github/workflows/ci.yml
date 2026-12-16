@@ -132,8 +132,11 @@ jobs:
         with: { fetch-depth: 0 }
       - id: scope
         # Always reports a result so the check can be required: the route runs only when the game, the budgets or this workflow changed.
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          BASE=$(tools/ops/ci-base.sh "${{ github.event_name }}" "${{ github.event.before }}")
+          BASE=$(tools/ops/ci-base.sh "$EVENT" "$BEFORE")
           if [ -z "$BASE" ]; then echo "run=true" >> $GITHUB_OUTPUT; exit 0; fi
           if git diff --name-only $BASE ${{ github.sha }} | grep -qE '^(apps/game/|packages/geo/|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "run=true" >> $GITHUB_OUTPUT; else echo "run=false" >> $GITHUB_OUTPUT; echo "no game change: nothing to measure"; fi
       - if: steps.scope.outputs.run == 'true'
@@ -177,8 +180,11 @@ jobs:
       - id: changed
         # Always reports a result so the check can be required: the steps below run only when the game, the gate
         # or this workflow changed.
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          BASE=$(tools/ops/ci-base.sh "${{ github.event_name }}" "${{ github.event.before }}")
+          BASE=$(tools/ops/ci-base.sh "$EVENT" "$BEFORE")
           if [ -z "$BASE" ]; then echo "run=true" >> $GITHUB_OUTPUT; exit 0; fi
           if git diff --name-only $BASE ${{ github.sha }} | grep -qE '^(apps/game/|tools/look/|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "run=true" >> $GITHUB_OUTPUT; else echo "run=false" >> $GITHUB_OUTPUT; echo "no game, paper or look-gate change: nothing to capture"; fi
       - if: steps.changed.outputs.run == 'true'
