@@ -1,0 +1,15 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1015664166": {"style": "tin_shed", "levels": 1, "name": "water factory"},
+    "a437754916": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Himlayan Valley English Boarding School"},
+    "a441144066": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a441144068": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a446550832": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a446550834": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a446550836": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a449264566": {"style": "institutional", "levels": 6, "roof": "flat"},
+    "a686479122": {"style": "rcc_plaster_white", "name": "Usegenius"},
+    "a686527526": {"style": "commercial_glass", "levels": 4, "name": "Innomerc Tech Pvt. Ltd."}
+  }
+}
