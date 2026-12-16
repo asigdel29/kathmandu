@@ -1,0 +1,62 @@
+/*
+ * The two-thumb touch layout (input/TouchControls.ts), in the paper of the HUD (docs/paper-spec.md): the buttons are the
+ * HUD's `.btn` cards, the stick is a card ring with a brick knob. It shows on a coarse pointer only. Interface motion:
+ * the buttons give under the finger (the shared `.btn`, 120 ms, transform only); nothing else here moves by transition,
+ * since the stick and the buttons of the moment change all day.
+ */
+#touch { display: none; }
+@media (pointer: coarse) {
+  #touch {
+    display: block; position: fixed; inset: 0; z-index: 2; pointer-events: none; color: var(--ink);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    --touch-b: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+  body.capture #touch, body.map-open #touch { display: none; }
+  .touch-look, .touch-stick-zone { position: absolute; pointer-events: auto; touch-action: none; }
+  .touch-look { inset: 0; }
+  .touch-stick-zone { left: 0; bottom: 0; width: 50%; height: 46%; }
+  /* Explore keeps the canvas's own gestures (pan, pinch, twist): no stick and no camera zone over it */
+  #touch[data-mode='explore'] .touch-look, #touch[data-mode='explore'] .touch-stick-zone, #touch[data-mode='explore'] .touch-stick { display: none; }
+
+  /* the stick: a ring at rest where the thumb will find it, and the ring and knob under the thumb while it is down */
+  .touch-stick-hint, .touch-stick {
+    width: 104px; height: 104px; border-radius: 50%; box-sizing: border-box; pointer-events: none;
+    background: var(--paper), var(--face); box-shadow: var(--lift-small);
+  }
+  .touch-stick-hint { position: absolute; left: calc(26px + env(safe-area-inset-left, 0px)); bottom: calc(var(--touch-b) + 14px); opacity: .55; }
+  .touch-stick-hint::after, .touch-knob {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
+    background: var(--paper), var(--brick); box-shadow: var(--cutline), 1px 2px 2px rgb(var(--shadow) / .5);
+  }
+  .touch-stick { position: absolute; left: 0; top: 0; margin: -52px 0 0 -52px; display: none; will-change: transform; }
+  .touch-knob { will-change: transform; }
+  #touch[data-stick='on'] .touch-stick { display: block; }
+  #touch[data-stick='on'] .touch-stick-hint { display: none; }
+
+  /* the buttons under the right thumb: the mode row, the buttons of the moment, forward and brake */
+  .touch-pads {
+    position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: var(--touch-b);
+    display: flex; flex-direction: column; align-items: flex-end; gap: 12px; pointer-events: none;
+  }
+  .touch-row { display: flex; gap: 10px; align-items: center; }
+  .touch-btn { justify-content: center; min-width: 64px; height: 48px; padding: 0 14px; touch-action: none; font-size: 12px; letter-spacing: .1em; }
+  .touch-go, .touch-brake { width: 72px; height: 72px; padding: 0; border-radius: 50%; font-size: 22px; letter-spacing: 0; }
+  .touch-go { background: var(--paper), var(--brick); color: var(--lip); }
+  .touch-horn, .touch-jump, .touch-door, .touch-go, .touch-brake { display: none; }
+  #touch[data-mode='drive'] .touch-horn, #touch[data-mode='walk'] .touch-jump, #touch[data-mode='fly'] .touch-jump,
+  #touch[data-door='enter'] .touch-door, #touch[data-door='exit'] .touch-door,
+  #touch[data-mode='drive'] .touch-go, #touch[data-mode='sail'] .touch-go, #touch[data-mode='fly'] .touch-go,
+  #touch[data-mode='drive'] .touch-brake, #touch[data-mode='sail'] .touch-brake, #touch[data-mode='fly'] .touch-brake { display: flex; }
+  @media (prefers-reduced-motion: reduce) { .touch-btn { transition: none; } .touch-btn:active { transform: none; } }
+}
+
+/* With thumbs on the lower corners, what stood there moves up: the minimap (smaller) and the waypoint above the stick, the speed tag
+   and the activity card above the buttons, and the notes that rise from the bottom edge above both. The key caps go: there are no keys. */
+@media (pointer: coarse) {
+  #minimap { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: scale(.6); transform-origin: 0 100%; }
+  #waypoint { bottom: calc(284px + env(safe-area-inset-bottom, 0px)); }
+  .hud-br { right: 14px; bottom: 232px; }
+  .activity-wrap { bottom: calc(306px + env(safe-area-inset-bottom, 0px)); }
+  #toasts, .notice-wrap { bottom: calc(46% + 8px); }
+  .hud-cam .key, .tag.idle .key { display: none; }
+}
