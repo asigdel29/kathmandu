@@ -2,7 +2,7 @@
 
 - The tile lies in Budhanilkantha Municipality, Kathmandu district. The centre and all four corners are in ward 8.
 - The tile is named for Sirjansil Tol, a residential area of 20,580 m2 that the map draws in the north-west. The nearest place node, Ganesh School Chowk, is 50 m outside the north-west corner.
-- Beeflux Road, 386 m long, crosses Sirjansil Tol. The Beeflux company building, 421 m2, stands beside it.
+- Beeflux Road, 386 m long, crosses Sirjansil Tol. The Beeflux company building, 421 m2, stands 18 m from it.
 - The data has 269 buildings and no road above the unclassified class. Residential lanes total 9.0 km.
 - Farmland polygons cover 22% of the tile and forest polygons 9%.
 - Sensory detail: the land falls from north to south. The highest point, 1,387 m, is on the north edge and the lowest, 1,341 m, on the south edge.
