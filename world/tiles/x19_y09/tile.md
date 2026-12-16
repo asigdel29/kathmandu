@@ -14,11 +14,11 @@ Data notes: the zone stays `suburb` with the default storeys. New Millennium Sch
 - a1843785370 - New Millennium School - school building at (282, 204)
 - a584567068 - Suraj Chimney Itta Udhyog - kiln site of 1,773 m2 at (365, 562)
 - a584567078 - KC Chimney Bhatta - kiln site on the west edge, at (8, 179)
-- a705380122 - reservoir, no name in the data - water of 251 m2 near the south-west corner, at (5, 757)
+- a705380122 - reservoir, no name in the data - water of 251 m2 on the west edge, 43 m north of the south-west corner, at (5, 757)
 - w244903393 - Khwanadhaa Marg - named lane, 62 m to the south edge at (139, 800)
 
 ## Mission hooks
 
-- Taxi fare: pick up a teacher on the lane at (104, 335) and go south to (141, 716), near Khwanadhaa Marg.
-- Delivery: carry bricks from the lane at (400, 491), north of the Suraj kiln site, to the unclassified road at (742, 190).
+- Taxi fare: pick up a teacher on the lane at (104, 335) and go south to (141, 716), 27 m north of Khwanadhaa Marg.
+- Delivery: carry bricks from the lane at (400, 491), 22 m north of the Suraj kiln site, to the unclassified road at (742, 190).
 - Walk: go from the lane at (389, 283) north to (420, 159).
