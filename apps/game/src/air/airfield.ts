@@ -32,6 +32,8 @@ const prismFold = (kit3d as unknown as { prismFold(fp: Pt[], opts: Record<string
 export { AERODROME_ELEVATION_M };
 /** The airfield is built once the player is within this distance of its edge (the terrain rings reach ~4 km). */
 export const BUILD_RANGE_M = 3000;
+/** Added to the aerodrome's radius when the field is tested against the view: the ground's rise and fall under it, the tower, a long shadow (m). */
+export const CULL_MARGIN_M = 600;
 
 const COLORS = {
   turf: '#C4BE94',          // GROUND_BY_COVER.grass: the airfield's mown turf
@@ -215,6 +217,19 @@ export class Airfield {
       (node.userData.follow as (p: number) => void)(0);
     });
   }
+
+  /**
+   * Hide the whole airfield while none of it can be in view: one test for the field in place of one for each of its
+   * sheets and cards in the camera pass and again in the shadow pass. The ball is the aerodrome with room for the
+   * tower and for the longest shadow kept.
+   */
+  cullTo(frustum: THREE.Frustum): void {
+    this.ball.center.set(this.centre.x, this.group.position.y, this.centre.z);
+    this.ball.radius = this.centre.radius + CULL_MARGIN_M;
+    const inView = frustum.intersectsSphere(this.ball);
+    if (this.group.visible !== inView) this.group.visible = inView;
+  }
+  private readonly ball = new THREE.Sphere();
 
   /** Back to flat (the capture hook's restart): the terminals rise again from the player. */
   rearm(): void { this.clock = 0; for (const r of this.risers) { r.spring.reset(0); r.at = 0; r.fold(0); } }

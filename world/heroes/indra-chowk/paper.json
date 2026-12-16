@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1595,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "page", "height": 1, "below": 6, "riverHalfWidth": 9 },
+  "params": {
+    "parts": [
+      {
+        "kit": "pagoda", "at": [0, 0], "yawDeg": -67, "scale": 1, "seedOffset": 0,
+        "params": { "width": 16.8, "depth": 5.9, "tiers": 3, "storeyHeight": 2.3, "taper": 0.96, "shrink": 1, "overhang": 0.9, "gilt": false, "body": "brick", "finial": 0.9 }
+      },
+      {
+        "kit": "lion", "at": [6.2, -5.35], "yawDeg": -67, "scale": 1, "seedOffset": 1,
+        "params": { "height": 1 }
+      },
+      {
+        "kit": "lion", "at": [5.5, -3.7], "yawDeg": -67, "scale": 1, "seedOffset": 2,
+        "params": { "height": 1 }
+      }
+    ]
+  }
+}

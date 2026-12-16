@@ -11,7 +11,7 @@ This is the plan the project was built from, trimmed for continuation. Phase 0 (
 | Gameplay v1 | GTA-lite: third-person character, drivable tempo/taxi/motorbike, ambient traffic + pedestrians, mission list. |
 | Build method | Many small parallel contributions: one tile, landmark or feature per PR, reviewed against the runbooks. CI is the gate. |
 | Timeline | See `CONTINUE.md` for the current state and estimate. |
-| Repo / hosting | New public repo `asigdel29/kathmandu` at `~/Projects/kathmandu`; app on Cloudflare Pages; tiles + heroes on Cloudflare R2 bucket `kathmandu-world`. |
+| Repo / hosting | New public repo `asigdel29/kathmandu`; app on Cloudflare Pages; tiles + heroes on Cloudflare R2 bucket `kathmandu-world`. |
 | "GTA VI style" | Art direction only (§3.7). No Rockstar assets, names, logos or UI. |
 
 ---
@@ -85,7 +85,7 @@ kathmandu/
 - A tile card may change only `world/tiles/<its id>/**`. A hero card may change only `world/heroes/<its slug>/**`. CI fails any PR labelled `tile` or `hero` that touches other paths (Task 40).
 - Code cards (`gamedev`, `artist`, pipeline) touch code and get a full review (`docs/runbooks/dot-review.md`) before merge.
 - `main` is protected: required checks `ci / test` and `ci / tiles`; squash merge; linear history; no force-push. Branch names: one branch per task (`kathmandu/<task-id>-<slug>` was used so far).
-- One PR per card. PR title = card title. PR body: `## Why`, `## What`, `## How to Review`, `## Test Evidence`, last line `Human author: Anubhav Sigdel (anu@getlora.com)`.
+- One PR per card. PR title = card title. PR body: `## Why`, `## What`, `## How to Review`, `## Test Evidence`, and nothing after.
 
 ### 3.7 Art direction — "GTA VI style" made concrete
 
@@ -254,7 +254,5 @@ Tile ids above for everything except the three verified landmarks were computed 
 
 ## Test Evidence
 <paste: `bun run pipeline validate <id>` output; `bun run test` summary>
-
-Human author: Anubhav Sigdel (anu@getlora.com)
 ```
 

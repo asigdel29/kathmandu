@@ -1,16 +1,105 @@
 # Kathmandu
 
-The Kathmandu Valley as an explorable world in the browser. Walk, ride and drive through Kathmandu, Lalitpur and Bhaktapur, built from open map data one 800 m tile at a time.
+Kathmandu is a paper model of the whole Kathmandu Valley that you explore in a browser. The game needs no installation.
 
-Status: early construction. The pipeline, runtime and world tiles are under active build. See `docs/contracts.md` for the coordinate frame, tile grid, artifact formats and art direction that every part of the project shares.
+- Play the game: https://kathmandu-9av.pages.dev
+- The valley is a grid of 1,530 tiles. Each tile is 800 m wide.
+- You can walk, drive, sail and fly through Kathmandu, Lalitpur and Bhaktapur.
+- The game has traffic, pedestrians, missions, a day and night cycle, live weather and live aircraft.
+- The game has a tour of 42 landmarks, a photo mode, a map, and a saved position.
 
-## How it is built
+`CONTINUE.md` gives the current state of the project and the open work. `docs/contracts.md` gives the rules that every part of the project follows.
 
-- Bulk layers (buildings, roads, water, land use) come from OpenStreetMap and are turned into per-tile 3D artifacts by a deterministic pipeline.
-- Terrain comes from the AWS Terrain Tiles dataset.
-- Landmarks are modelled by hand from photographs.
-- The runtime is a Three.js application that streams tiles around the player.
-- Every tile is curated in its own pull request. Continuous integration (`ci / test`, `ci / tiles`) builds, validates and screenshots the changed tile before it can merge.
+## How to play
+
+The game starts in Explore, with the map camera above the valley. Use the mode bar to change to Walk, Drive, Sail or Fly. The controls card shows the keys of the active camera. Open the controls card again from Pause, then Controls.
+
+The game uses a keyboard and a mouse, a gamepad, or touch on a phone or a tablet. `docs/controls.md` gives the gamepad buttons and the touch controls.
+
+### Explore (the map camera)
+
+| Action | Keys |
+|---|---|
+| Pan | `W` `A` `S` `D` or the arrow keys |
+| Turn | `Q` `E` |
+| Zoom in, zoom out | `R` `F` |
+| Tilt | `PgUp` `PgDn` |
+| Face north | `N` |
+| Home view | `Home` |
+| Walk here | `V` |
+| Map | `M` |
+| Pause | `P` |
+| Missions | `J` |
+
+Mouse in Explore:
+
+- Drag with the left button to pan.
+- Drag with the right button to turn.
+- Turn the wheel to zoom toward the pointer.
+- Double-click a point to fly to it.
+
+### Walk, Drive, Sail and Fly
+
+| Action | Keys |
+|---|---|
+| Move | `W` `A` `S` `D` or the arrow keys |
+| Run | `Shift` |
+| Jump, handbrake, flap harder | `Space` |
+| Enter or leave a vehicle | `E` |
+| Horn | `H` |
+| Drive, Sail or Fly: pick a way | `G` `B` `T` |
+| Map | `M` |
+| Pause | `P` |
+| Sound on or off | `N` |
+| Missions | `J` |
+| Take a photo | `F` |
+| Turn the view (`E` too, away from vehicles) | `Q` |
+| Tilt the view | `PgUp` `PgDn` |
+| Back to the map camera | `V` |
+
+Mouse in Walk:
+
+- Click the view to lock the mouse.
+- Move the mouse to turn and tilt the view.
+- Turn the wheel to move the camera nearer or farther.
+
+In a vehicle, `W` and `S` are the throttle and the brake, and `A` and `D` steer.
+
+### Menus and missions
+
+- Press `Esc` to pause, and to close a card.
+- Press `J` to open the mission list. Press a number key to accept a mission (`1` to `9`, `0` for the tenth).
+- Press `Backspace` in the mission list to abandon the active mission.
+- Open Pause, then Credits, to read the attributions in the game.
+
+### Links
+
+A link can set the start of the game:
+
+- `?tile=x14_y17` starts on a tile (this one is Kathmandu Durbar Square).
+- `?place=<landmark>` starts at a landmark.
+- `?t=20:00` sets the time of day.
+- `?weather=clear`, `overcast`, `rain` or `mist` sets the weather.
+
+## How the world is built
+
+- **Tile grid.** The valley is a grid of 45 columns and 34 rows. Each of the 1,530 tiles is 800 m wide and has an id such as `x14_y17`.
+- **Open data.** A deterministic pipeline (`bun run pipeline`) builds each tile from open data. Buildings, roads, water, land use and names come from OpenStreetMap. More building footprints come from Overture Maps and Google Open Buildings. Terrain heights come from the Terrain Tiles dataset on AWS.
+- **Paper.** The game draws every building, prop, vehicle and person as printed paper cards, in code. `docs/paper-spec.md` sets the look.
+- **Landmarks.** The valley has 45 landmarks. A landmark that has its own model is a paper recipe in `world/heroes/<slug>/`.
+- **One pull request for each tile.** A curated tile has a folder `world/tiles/<id>/` with overrides, more props and notes. Each tile changes in its own pull request. Continuous integration (`ci / test`, `ci / tiles`) builds and validates the changed tile before the merge.
+- **Hosting.** The world host holds the built tiles and a `manifest.json` that lists them. The game is a Three.js application that streams the tiles near the player from the world host.
+
+## Run the game locally
+
+1. Install Bun.
+2. Run `bun install --frozen-lockfile`.
+3. Run `export WORLD_BASE_URL=https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/`.
+4. Run `bun run typecheck && bun run test`.
+5. Run `bun run dev`.
+6. Open http://localhost:5173 in a browser.
+
+`CONTINUE.md` section 3 gives the full set-up.
 
 ## Measuring speed
 
@@ -92,7 +181,7 @@ so its frames do not depend on timing. The parts: `late/driveKit` (vehicles, tra
 Fly), `late/exploreKit` (landmarks, tour, search, Photo), `late/mapKit` (minimap, map), `late/streetKit` (props, street life,
 boards, road names, Tihar strings, weather paper), `late/airKit`, `late/heroKit` (the hero's paper model), the sky and far
 range, the audio, the missions, the paper heroes (`world/HeroLoader`), the far valley page (`world/FarField`), and the schema
-library (`world/tileSchemas`, `world/manifestCheck`). Keys pressed before their part is up are kept (`Input.carry`), and
+library (`world/tileSchemas`, `world/manifestCheck`). The gamepad and the touch controls (`late/controlsKit`, in the interface's chunk; `docs/controls.md`) load late too. Keys pressed before their part is up are kept (`Input.carry`), and
 `PropsGate`, `HeroGate` and `FarGate` stand in for the parts the streamer and the camera ask things of in the meantime.
 
 Two rules keep the first frame light: read the manifest with `readManifest` (no schema library), and do not import
@@ -131,11 +220,41 @@ window is 1280x720 at device pixel ratio 1. Run on an otherwise idle machine and
 
 A running world draws every frame. The pause menu, the mission list and the map hold the world: nothing in it moves behind them (time, traffic, people, aircraft and wind stand still), the paper that was mid-rise gets 3 s to finish, and then nothing is drawn until the player does something (a key, a press, a drag, the wheel, a resize). A hidden tab draws nothing. The interface keeps ticking on a held screen, at once on input and otherwise four times a second. The camera is not part of the held world: any camera input (Explore pan, turn, zoom, tilt, the glide that coasts on after a drag, a fly-to, Walk) counts as a change and keeps the screen drawing every frame until the camera has come to rest.
 
-## Data and credits
+## Credits
 
-- Map data © OpenStreetMap contributors, available under the Open Database License (ODbL). https://www.openstreetmap.org/copyright
-- Building footprints also from Overture Maps (ODbL and CDLA-Permissive-2.0, https://docs.overturemaps.org/attribution/) and Google Open Buildings v3 (CC BY 4.0, https://sites.research.google/gr/open-buildings/).
-- Terrain data: Mapzen Terrain Tiles, hosted by AWS Open Data. https://registry.opendata.aws/terrain-tiles/
+The game shows the same list in Pause, then Credits. `docs/credits.md` gives the full detail of each source.
+
+### The valley
+
+- Map data: © OpenStreetMap contributors, available under the Open Database License (ODbL 1.0). https://www.openstreetmap.org/copyright
+- Buildings: © OpenStreetMap contributors (ODbL 1.0), Overture Maps Foundation (ODbL and CDLA-Permissive-2.0, https://docs.overturemaps.org/attribution/) and Google Open Buildings v3 (CC BY 4.0, https://sites.research.google/gr/open-buildings/).
+- Terrain: Mapzen/AWS Terrain Tiles, hosted by AWS Open Data. https://registry.opendata.aws/terrain-tiles/
+
+### Live data
+
+- Weather and air quality: Open-Meteo.com (CC BY 4.0). https://open-meteo.com/
+- Aircraft: adsb.lol (ODbL 1.0, https://api.adsb.lol), adsb.fi open data (https://opendata.adsb.fi) and The OpenSky Network (https://opensky-network.org).
+- Flight routes: adsbdb. https://api.adsbdb.com
+
+### Assets
+
+- Car horn: "Car Horn Honk.wav" by DeVern on Freesound (CC0 1.0). https://freesound.org/people/DeVern/sounds/349922/
+- The horn is the only third-party asset that ships with the game. The game makes every other sound in code.
+- The game draws every prop, vehicle and person in code. No third-party model, texture or photograph ships with the game.
+- The project permits only CC0 sources (Poly Haven, Kenney, Quaternius, ambientCG) and credited CC-BY assets for future assets.
+
+### Code
+
+- Paper kit: the papercraft kit by Shikhar (MIT). `docs/credits.md` has the licence notice.
+- 3D library: three.js (MIT). https://threejs.org/
+- Vehicle physics: Rapier (Apache-2.0). https://rapier.rs
+- Data checks: Zod (MIT). https://zod.dev/
+
+### Fonts
+
+- Latin type: Georgia.
+- Devanagari type: Noto Sans Devanagari, Kohinoor Devanagari, Devanagari Sangam MN, Nirmala UI, Mukta or Lohit Devanagari.
+- The game uses the fonts of the system of the player. No font file ships with the game.
 
 ## License
 

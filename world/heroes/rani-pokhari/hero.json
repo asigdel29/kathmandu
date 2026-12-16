@@ -1,0 +1,33 @@
+{
+  "slug": "rani-pokhari",
+  "name": "Rani Pokhari",
+  "nameNe": "रानी पोखरी",
+  "tier": "B",
+  "lat": 27.707803,
+  "lon": 85.315328,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x15_y17",
+  "footprint": [
+    [85.314508, 27.7078067],
+    [85.3152376, 27.707794],
+    [85.3152344, 27.7077234],
+    [85.3154164, 27.707719],
+    [85.3154215, 27.7078825],
+    [85.3152395, 27.707887],
+    [85.3152384, 27.707827],
+    [85.3145087, 27.7078399],
+    [85.314508, 27.7078067]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Rani_Pokhari",
+    "https://thehimalayantimes.com/kathmandu/restoration-of-historical-ranipokhari-almost-completed",
+    "https://thehimalayantimes.com/nepal/gold-plated-pinnacle-installed-atop-balgopaleshwor-temple",
+    "https://nepalitimes.com/building-back-rani-pokhari-even-better",
+    "https://kathmandupost.com/valley/2020/09/29/rani-pokhari-regains-its-lost-glory-nearly-after-half-a-decade-but-there-is-question-regarding-its-sustainable-preservation",
+    "https://nepjol.info/index.php/nc/article/view/48530",
+    "https://commons.wikimedia.org/wiki/Category:Rani_Pokhari_(Kathmandu)",
+    "https://commons.wikimedia.org/wiki/File:Rani_Pokhari_Jamal_Kathmandu-Nepal_Rajesh_Dhungana_(2).jpg",
+    "https://commons.wikimedia.org/wiki/File:Rani_Pokhari_Jamal_Kathmandu-Nepal_Rajesh_Dhungana_(16).jpg"
+  ]
+}
