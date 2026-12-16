@@ -1,0 +1,13 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1184505978": {"style": "commercial_glass", "name": "Asian Paints (Nepal) Pvt. Ltd., Satungal"},
+    "a1531810738": {"style": "rcc_plaster_white"},
+    "a2576165640": {"style": "institutional", "name": "ओम समाज अस्पताल"},
+    "a443189844": {"style": "institutional", "levels": 5, "roof": "flat", "name": "Ambrosia Ideal Secondary School"},
+    "a443189848": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Ambrosia Ideal Secondary School"},
+    "a447007736": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a447007744": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a683593696": {"style": "commercial_glass"}
+  }
+}
