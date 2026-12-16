@@ -20,6 +20,9 @@ done. Target look: `docs/paper-spec.md`; method for the look: `docs/runbooks/loo
 
 3. Stairs the hero climbs are `plinth` (thin treads on stepped stringers; the schema rejects a rise over 0.2125 m, an
    eighth of the 1.7 m hero). `plinth.fit: "ground"` lengthens the stair until its foot lands on the terrain.
+   A `podium` (pagoda, shikhara) and a stupa `plinth` are walk surfaces: the hero stands on the lid of each level.
+   A stair joins a podium when its top tread ends at the edge of a level and at the height of that level.
+   One level is `rise` + 0.06 m high (the lid card). The hero steps 0.45 m: a higher level is a wall that he must jump.
 4. The ground the landmark stands on is `site`: `terrace` (a flat lid over the anchor with stone walls), `page` (a printed
    region of paving or ghats, plus an optional `river` polyline), or `none`. Its outline is the footprint in `hero.json`;
    do not draw a second one.
