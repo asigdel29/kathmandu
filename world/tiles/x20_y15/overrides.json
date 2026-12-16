@@ -1,0 +1,113 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 4,
+  "buildings": {
+    "a600855052": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "CGO Complex"
+    },
+    "a600855046": {
+      "levels": 2,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a601243532": {
+      "levels": 1,
+      "roof": "pitched",
+      "style": "institutional"
+    },
+    "a2752862146": {
+      "height": 6,
+      "roof": "flat",
+      "style": "tin_shed",
+      "name": "Aircraft Museum Kathmandu"
+    },
+    "a452793858": {
+      "levels": 7,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Trishuli Medical & Polyclinic"
+    },
+    "a454239562": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a683065142": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional",
+      "name": "Motherland Hospital"
+    },
+    "a445704648": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a436705486": {
+      "levels": 2,
+      "roof": "flat",
+      "style": "rcc_plaster_pastel",
+      "name": "Purano Karki Hotel and Fast Food"
+    },
+    "a999455916": {
+      "levels": 1,
+      "roof": "flat",
+      "style": "tin_shed"
+    },
+    "a423503012": {"style": "institutional", "levels": 2},
+    "a423503064": {"style": "institutional", "levels": 2},
+    "a436711444": {"style": "institutional", "levels": 2},
+    "a436711448": {"style": "institutional", "levels": 2},
+    "a436711450": {"style": "institutional", "levels": 2},
+    "a436711452": {"style": "institutional", "levels": 2},
+    "a436711468": {"style": "institutional", "levels": 2},
+    "a436711488": {"style": "institutional", "levels": 2},
+    "a436711498": {"style": "institutional", "levels": 2},
+    "a436711502": {"style": "institutional", "levels": 2},
+    "a436711514": {"style": "institutional", "levels": 2},
+    "a682953772": {"style": "institutional", "levels": 2},
+    "a682953780": {"style": "institutional", "levels": 2},
+    "a682953784": {"style": "institutional", "levels": 2},
+    "a682953790": {"style": "institutional", "levels": 2},
+    "a687165562": {"style": "institutional", "levels": 2},
+    "a707295678": {"style": "institutional", "levels": 2},
+    "a879285256": {"style": "institutional", "levels": 2},
+    "a1827156788": {"style": "institutional", "levels": 2},
+    "a1827156794": {"style": "institutional", "levels": 2},
+    "a1827156796": {"style": "institutional", "levels": 2},
+    "a1827156798": {"style": "institutional", "levels": 2},
+    "a1827156800": {"style": "institutional", "levels": 2},
+    "a1835333788": {"style": "institutional", "levels": 2},
+    "a1835333790": {"style": "institutional", "levels": 2},
+    "a1835333794": {"style": "institutional", "levels": 2},
+    "a1835334000": {"style": "institutional", "levels": 2},
+    "a1987104650": {"style": "institutional", "levels": 2},
+    "a2235090976": {"style": "institutional", "levels": 2},
+    "a2746684012": {"style": "institutional", "levels": 2},
+    "a2746684016": {"style": "institutional", "levels": 2},
+    "a2752852864": {"style": "institutional", "levels": 2},
+    "a2793096772": {"style": "institutional", "levels": 2},
+    "a2793096778": {"style": "institutional", "levels": 2},
+    "a2793096780": {"style": "institutional", "levels": 2},
+    "a2793096782": {"style": "institutional", "levels": 2},
+    "a2793096784": {"style": "institutional", "levels": 2},
+    "a2793096786": {"style": "institutional", "levels": 2},
+    "a2793096788": {"style": "institutional", "levels": 2},
+    "a2826936742": {"style": "institutional", "levels": 2},
+    "a3114992220": {"style": "institutional", "levels": 2},
+    "a3114992222": {"style": "institutional", "levels": 2},
+    "a3114992224": {"style": "institutional", "levels": 2},
+    "a3114992226": {"style": "institutional", "levels": 2},
+    "a3114992228": {"style": "institutional", "levels": 2},
+    "a3114992230": {"style": "institutional", "levels": 2},
+    "a3114992232": {"style": "institutional", "levels": 2},
+    "a3114992234": {"style": "institutional", "levels": 2},
+    "a3114992236": {"style": "institutional", "levels": 2},
+    "a3114992238": {"style": "institutional", "levels": 2},
+    "a3114992240": {"style": "institutional", "levels": 2},
+    "a3114992242": {"style": "institutional", "levels": 2}
+  }
+}

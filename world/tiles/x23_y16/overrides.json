@@ -1,0 +1,12 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2251590522": {"style": "rcc_plaster_white"},
+    "a3154929348": {"style": "institutional", "name": "मेड स्टार हेल्थ केयर"},
+    "a445680860": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Namaste Academy"},
+    "a445709868": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Manohara English School"},
+    "a445709870": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Hope Educational Academy"},
+    "a445709872": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Manohara English School"},
+    "a687790498": {"style": "rcc_plaster_white"}
+  }
+}
