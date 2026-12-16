@@ -1,0 +1,29 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1664441164": {"style": "rcc_plaster_white"},
+    "a1664441166": {"style": "rcc_plaster_white"},
+    "a1664441188": {"style": "tin_shed", "levels": 1},
+    "a1664441190": {"style": "tin_shed", "levels": 1},
+    "a1664441192": {"style": "tin_shed", "levels": 1},
+    "a1664441194": {"style": "tin_shed", "levels": 1},
+    "a2024089936": {"style": "institutional", "levels": 4, "name": "ICIMOD"},
+    "a2474893684": {"roof": "pitched"},
+    "a423492964": {"style": "institutional", "levels": 3, "roof": "pitched"},
+    "a423492970": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a444701478": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a444701482": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a444701484": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a444701486": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a444701490": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a446549182": {"style": "rcc_plaster_white", "levels": 1, "roof": "flat", "name": "Big Mart"},
+    "a449455262": {"style": "institutional", "levels": 5, "roof": "pitched"},
+    "a453705732": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Sumeru Hospital"},
+    "a458291586": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a458291588": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a458291590": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a488704236": {"style": "commercial_glass"},
+    "a671165394": {"style": "institutional", "name": "Patient Waiting House"},
+    "a880118216": {"style": "commercial_glass", "levels": 2, "name": "NIC Asia Bank"}
+  }
+}
