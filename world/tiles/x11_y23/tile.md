@@ -3,7 +3,7 @@
 - The name comes from the two named buildings in the tile: Goldhunga - 4 Ward Office and Goldhunga Upa Swastha Chauki, a health post.
 - The centre and three corners are in Nagarjun Municipality, ward 1. The north-east corner is in Tarakeshwar Municipality, ward 5.
 - The wood Raniban (रानीबन) covers about 80 % of the tile, the whole south. All 153 buildings stand north of it.
-- The Pasang Lhamu Highway (पासाङ ल्हामु राजमार्ग), a primary road 14 m wide with two lanes, crosses the tile for 993 m along the forest edge.
+- The Pasang Lhamu Highway (पासाङ ल्हामु राजमार्ग) is a primary road, 14 m wide, with two lanes. It crosses the tile for 993 m along the forest edge.
 - The ground climbs 452 m, from 1,347 m on the north edge to 1,799 m on the west edge.
 - Sensory detail: the houses lie below the highway on open terraces, and the forest slope stands above them like a wall.
 
