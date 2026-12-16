@@ -81,9 +81,11 @@ function buildPart(part: EnsemblePart | { kit: 'stupa' | 'pagoda' | 'shikhara'; 
 /**
  * A stair that must end on the ground: from the landing `at` (the top tread's far edge, on the site at height `topY`) it runs back
  * along the direction opposite to its climb until the terrain under its foot is `steps` rises below the top. Returns the step count
- * and the foot position. Converges in a few rounds on any slope gentler than the stair itself.
+ * the foot position and `footY`, the height of the foot over the anchor: `steps` rises under `topY`, so that the top tread is the
+ * landing and the foot is within a rise of the terrain (the stair stood on the anchor level before, and its top missed the
+ * landing by the height of the ground at its foot). Converges in a few rounds on any slope gentler than the stair itself.
  */
-export function fitStair(p: { steps: number; run: number; rise: number; headingDeg: number }, at: Pt, topY: number, groundAt: (x: number, z: number) => number): { steps: number; foot: Pt } {
+export function fitStair(p: { steps: number; run: number; rise: number; headingDeg: number }, at: Pt, topY: number, groundAt: (x: number, z: number) => number): { steps: number; foot: Pt; footY: number } {
   const b = p.headingDeg * DEG, dx = Math.sin(b), dz = -Math.cos(b);
   let steps = Math.max(1, p.steps);
   for (let i = 0; i < 8; i++) {
@@ -92,7 +94,7 @@ export function fitStair(p: { steps: number; run: number; rise: number; headingD
     if (need === steps) break;
     steps = need;
   }
-  return { steps, foot: [at[0] - dx * steps * p.run, at[1] - dz * steps * p.run] };
+  return { steps, foot: [at[0] - dx * steps * p.run, at[1] - dz * steps * p.run], footY: topY - steps * p.rise };
 }
 
 export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHero {
@@ -134,7 +136,7 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
       const c = { ...kit, seed: kit.seed + part.seedOffset + i * 977 };
       if (part.kit === 'plinth' && part.params.fit === 'ground') {
         const f = fitStair(part.params, part.at, baseY, ctx.heightAt ?? (() => 0));
-        add(plinth(f.steps, { ...c, width: part.params.width, run: part.params.run, rise: part.params.rise, headingDeg: part.params.headingDeg, parapet: part.params.parapet }), f.foot[0], f.foot[1], 0, 1, 0, `plinth${i}`);
+        add(plinth(f.steps, { ...c, width: part.params.width, run: part.params.run, rise: part.params.rise, headingDeg: part.params.headingDeg, parapet: part.params.parapet }), f.foot[0], f.foot[1], 0, 1, f.footY, `plinth${i}`);
         return;
       }
       const lm = buildPart(part, c, part.kit === 'plinth' || part.kit === 'lion' || part.kit === 'column' ? 1 : S);
@@ -145,9 +147,9 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
     add(lm, 0, 0, recipe.yawDeg, 1, baseY);
     if (recipe.plinth) {
       const pp = recipe.plinth, at: Pt = recipe.plinthAt ?? [0, 0];
-      const fit = pp.fit === 'ground' ? fitStair(pp, at, baseY, ctx.heightAt ?? (() => 0)) : { steps: pp.steps, foot: at };
+      const fit = pp.fit === 'ground' ? fitStair(pp, at, baseY, ctx.heightAt ?? (() => 0)) : { steps: pp.steps, foot: at, footY: 0 };
       const pl = plinth(fit.steps, { ...kit, seed: kit.seed + 4000, width: pp.width, run: pp.run, rise: pp.rise, headingDeg: pp.headingDeg, parapet: pp.parapet });
-      add(pl, fit.foot[0], fit.foot[1], 0, 1, 0, 'stair');
+      add(pl, fit.foot[0], fit.foot[1], 0, 1, fit.footY, 'stair');
     }
   }
 
