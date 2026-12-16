@@ -14,7 +14,7 @@ Kathmandu is a paper model of the whole Kathmandu Valley that you explore in a b
 
 The game starts in Explore, with the map camera above the valley. Use the mode bar to change to Walk, Drive, Sail or Fly. The controls card shows the keys of the active camera. Open the controls card again from Pause, then Controls.
 
-The game uses a keyboard and a mouse. Gamepad controls and touch controls for Walk, Drive, Sail and Fly are not available yet. Issue #211 tracks them.
+The game uses a keyboard and a mouse, a gamepad, or touch on a phone or a tablet. `docs/controls.md` gives the gamepad buttons and the touch controls.
 
 ### Explore (the map camera)
 
@@ -181,7 +181,7 @@ so its frames do not depend on timing. The parts: `late/driveKit` (vehicles, tra
 Fly), `late/exploreKit` (landmarks, tour, search, Photo), `late/mapKit` (minimap, map), `late/streetKit` (props, street life,
 boards, road names, Tihar strings, weather paper), `late/airKit`, `late/heroKit` (the hero's paper model), the sky and far
 range, the audio, the missions, the paper heroes (`world/HeroLoader`), the far valley page (`world/FarField`), and the schema
-library (`world/tileSchemas`, `world/manifestCheck`). Keys pressed before their part is up are kept (`Input.carry`), and
+library (`world/tileSchemas`, `world/manifestCheck`). The gamepad and the touch controls (`late/controlsKit`, in the interface's chunk; `docs/controls.md`) load late too. Keys pressed before their part is up are kept (`Input.carry`), and
 `PropsGate`, `HeroGate` and `FarGate` stand in for the parts the streamer and the camera ask things of in the meantime.
 
 Two rules keep the first frame light: read the manifest with `readManifest` (no schema library), and do not import
