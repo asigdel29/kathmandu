@@ -1,0 +1,7 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a443189888": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a443206394": {"style": "institutional", "levels": 3, "roof": "flat"}
+  }
+}

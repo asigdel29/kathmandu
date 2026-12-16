@@ -1,0 +1,7 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a414196240": {"style": "institutional", "name": "Turning Point Rehabitation Center"},
+    "a419221652": {"style": "tin_shed", "levels": 1, "name": "Poultry Farm"}
+  }
+}
