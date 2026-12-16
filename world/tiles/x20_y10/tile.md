@@ -1,13 +1,13 @@
 # x20_y10 - टिकाथली (Tikathali)
 
-- A reverse lookup puts the tile centre in the neighbourhood Tikathali. The Tikathali place point lies 71 m east of the east edge.
+- The tile is named for Tikathali: a reverse lookup puts the centre and both east corners in that neighbourhood. The Tikathali place point is 531 m north-east of the tile centre, 71 m outside the east edge.
 - The whole tile is in Mahalaxmi Municipality. The centre and the two east corners are in ward 5, the north-west corner in ward 4 and the south-west corner in ward 6.
-- Two place points are inside the tile: खड्कागाउ (Khadkagau) at (704, 419) and झिकुच राजकुलो चोक (Jhikucha Rajkulo Chowk) on the north edge.
+- Two locality points are nearer and inside the tile: खड्कागाउ (Khadkagau) at (704, 419), 304 m east of the centre, and झिकुच राजकुलो चोक (Jhikucha Rajkulo Chowk) on the north edge. The reverse lookup puts the Khadkagau point inside the neighbourhood Tikathali.
 - Mapped farmland covers about 57 % of the tile. A net of residential lanes, 12,967 m in all, runs across it, with only 237 buildings.
 - The Gwarko-Lamatar road (ग्वार्को-लामाटार सडक), a secondary road 9 m wide, cuts the south-west corner for 172 m.
-- Sensory detail: the ground is almost level, with 22 m between the lowest and the highest point. Lanes with few houses cross open fields.
+- Sensory detail: the ground is almost level, with 22 m between the lowest and the highest point.
 
-Data notes: the zone stays `suburb` with the default storeys. The six school footprints are `institutional` with their mapped storeys and roof shapes. Three are in High View Secondary School and three in Mahendra Gram Secondary School. Legend Futsal, tagged as a shop, is white plaster. One footprint of 4.6 m² is removed as a sliver. No other footprint is removed: none lies across a road. The data has no place of worship point, so there is no shrine. The signs and awnings stand on the lane with the most house fronts, through Khadkagau. The two taxis start on the Gwarko-Lamatar road and on the 6 m street Imadol - Tikathali. Walkers start on paths, Gyanimaya Marga and Imadol - Tikathali.
+Data notes: the zone stays `suburb` with the default storeys. The six school footprints are `institutional` with their mapped storeys and roof shapes. Three are in High View Secondary School and three in Mahendra Gram Secondary School. Legend Futsal, tagged as a shop, is white plaster. One footprint of 4.6 m² is removed as a sliver. No other footprint is removed: none lies across a road. The data has no place of worship point, so there is no shrine. The signs and awnings stand on the lane with the most footprints beside it (35 within 10 m), through Khadkagau. The two taxis start on the Gwarko-Lamatar road and on the 6 m street Imadol - Tikathali. Walkers start on paths, Gyanimaya Marga and Imadol - Tikathali.
 
 ## POIs
 
