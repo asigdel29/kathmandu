@@ -1,0 +1,21 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1112327902": {"style": "rcc_plaster_white", "name": "GP and Sons Furniture"},
+    "a2488122724": {"remove": true},
+    "a2488122906": {"remove": true},
+    "a2488122944": {"remove": true},
+    "a2664218824": {"style": "institutional", "name": "Anal Jyoti Boarding School"},
+    "a444997384": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Choina Binayak Guru Ganesh School"},
+    "a446546090": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Oasis English School"},
+    "a446546094": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Anal Jyoti Boarding School"},
+    "a446546096": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Anal Jyoti Boarding School"},
+    "a446546098": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Oasis English School"},
+    "a446546100": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Anal Jyoti Boarding School"},
+    "a446549176": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Euro Kids"},
+    "a446549178": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Shree Moti Binayak School"},
+    "a446549184": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Shree Moti Binayak School"},
+    "a446549186": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Shree Moti Binayak School"},
+    "a446550078": {"style": "institutional", "levels": 5, "roof": "flat", "name": "Mother Ganga Day Care and Pre school"}
+  }
+}
