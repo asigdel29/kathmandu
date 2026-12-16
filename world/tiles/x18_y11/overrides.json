@@ -1,0 +1,24 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2189898254": {"style": "temple_brick", "roof": "pitched", "name": "Sri Krishna Pranami Mul Mandir, Imadol"},
+    "a410875506": {"style": "institutional", "levels": 2, "name": "VDC OFFICE"},
+    "a440632840": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Tathagat International Public School"},
+    "a440632846": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Tathagat International Public School"},
+    "a440632858": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Trillium Kindergarten"},
+    "a446994074": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Peace point Academy"},
+    "a446997558": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a447346982": {"style": "institutional", "levels": 2, "roof": "flat", "name": "World Class School"},
+    "a447346984": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Blue Bell Montessori"},
+    "a448384752": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Aster Academy"},
+    "a448384756": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Aster Academy"},
+    "a448385406": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Star Public Montessori"},
+    "a471612072": {"style": "institutional", "name": "swornim sagar acadamy"},
+    "a489581514": {"style": "rcc_plaster_white"},
+    "a605394210": {"style": "rcc_plaster_white", "name": "family mart"},
+    "a605971114": {"style": "institutional", "name": "Imadol Police Station", "levels": 2},
+    "a607433062": {"style": "rcc_plaster_white", "name": "bike repair shop"},
+    "a607433064": {"style": "rcc_plaster_white"},
+    "a687910694": {"style": "rcc_plaster_white", "levels": 1, "name": "Nepshopy"}
+  }
+}
