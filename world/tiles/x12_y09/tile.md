@@ -5,7 +5,7 @@
 - The north-west corner is in Kirtipur Municipality, ward 6 (Taudaha). The Bagmati River line runs down the west side, and its water shows in that corner.
 - Mapped farmland covers about 31 % of the tile and meadow about 18 %. Only 17 of the 222 buildings stand in the west part, toward the river.
 - Sikali Marg (सिकली मार्ग), an unclassified dirt road, crosses the south-east corner for 184 m.
-- Sensory detail: the ground climbs 71 m from the river meadow to the north-east corner, across open terraced fields.
+- Sensory detail: the ground climbs 71 m from the river meadow to the north-east corner, across mapped farmland.
 
 Data notes: the zone stays `suburb` with the default storeys. The four footprints tagged `commercial` are white plaster with their mapped storeys, not glass. Ten footprints under 6 m² are removed as slivers. No other footprint is removed: none lies across a road. The data has no place of worship point, so there is no shrine. Six signs and six awnings stand on the service lane with the most house fronts. Taxis start on the unclassified roads. Walkers start on the paths and on the unclassified roads.
 
