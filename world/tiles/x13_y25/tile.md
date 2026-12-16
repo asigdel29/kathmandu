@@ -5,7 +5,7 @@
 - The municipality office stands here. The map names the building `Tarakeshwor Municipality`, beside the Dharmasthali Health Post.
 - A tertiary road without a name crosses the tile from the north edge at (147, 0) to the south edge at (584, 800). A second, 12 m wide, runs along the east side.
 - The data has 428 buildings. The largest footprint is a block of North Valley English Secondary School, 620 m2.
-- Sensory detail: the land climbs to the west. The terrain ranges from 1,314 m to 1,403 m; the highest point is on the west edge. A water tower with the map name `Pani tanki` stands near the north edge.
+- Sensory detail: the land climbs to the west. The terrain ranges from 1,314 m to 1,403 m; the highest point is on the west edge. A water tower with the map name `Pani tanki` stands 21 m from the north edge.
 
 Data notes: the zone stays `suburb` with the default storeys. The blocks inside the two school grounds, the hospital building, the health post and the municipality building are `institutional`. One footprint of 4.0 m2 is removed as a sliver. The data has no place of worship here, so the tile has no shrine.
 
@@ -21,6 +21,6 @@ Data notes: the zone stays `suburb` with the default storeys. The blocks inside 
 
 ## Mission hooks
 
-- Taxi fare: pick up a clerk on the lane at (565, 380), near the municipality building. Go to the 12 m road at (756, 582).
+- Taxi fare: pick up a clerk on the lane at (565, 380), 41 m from the municipality building. Go to the 12 m road at (756, 582).
 - Delivery: carry medicine from the tertiary road at (275, 290) to the lane at (544, 232), beside the Gram Sewa school.
 - Walk: climb the lane from (542, 588) north to (503, 93), near the Dharmasthali place node.
