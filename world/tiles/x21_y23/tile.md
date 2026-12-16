@@ -1,9 +1,9 @@
 # x21_y23 - Tupek
 
 - The tile lies in Budhanilkantha Municipality, Kathmandu district. The centre and the north-east corner are in ward 13, the north-west corner in ward 8, the south corners in ward 11.
-- The tile is named for Tupek Pond (492, 236), a pond of 278 m2. Two cooperatives beside it also have Tupek in their map names.
+- The tile is named for Tupek Pond (492, 236), a pond of 278 m2. Two cooperatives within 25 m of it also have Tupek in their map names.
 - The nearest place node is Baluwakhani Chok, 572 m outside the south-west corner. No place node is inside the tile.
-- Chunikhel Marg, an unclassified road, enters at the south edge and runs 442 m north. It joins an unclassified road of 604 m that goes past the pond.
+- Chunikhel Marg, an unclassified road, enters at the south edge and runs 442 m north. Two short links, 38 m together, join it to an unclassified road of 604 m that passes 9 m from the pond.
 - The data has 339 buildings. The north-east quarter holds 169 of them and the south-east quarter only 12.
 - Sensory detail: the land rises to the south-east. The terrain ranges from 1,329 m on the west edge to 1,403 m at the south-east corner. A forest polygon covers 13,964 m2 on the south edge.
 
