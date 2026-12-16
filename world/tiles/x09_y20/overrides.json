@@ -1,0 +1,25 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a681281058": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681281060": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681281062": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681281064": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681281066": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681281068": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282524": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282528": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282532": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282536": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282540": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282544": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282552": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282582": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282586": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282590": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282598": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a681282614": {"style":"tin_shed","levels":1,"roof":"flat"},
+    "a683495564": {"style":"temple_brick","roof":"pitched","levels":2,"name":"Ichangu Narayan"}
+  }
+}

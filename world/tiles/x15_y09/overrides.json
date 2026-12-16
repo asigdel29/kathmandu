@@ -1,0 +1,28 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1075200330": {"style": "rcc_plaster_white", "name": "Sita Naresh Mini Market"},
+    "a2664266258": {"style": "rcc_plaster_white"},
+    "a2717298364": {"style": "rcc_plaster_white"},
+    "a3090918756": {"style": "rcc_plaster_white", "name": "Matress Shop"},
+    "a3090929502": {"style": "rcc_plaster_white"},
+    "a444997382": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shree Mahalaxmi Lower secondary school"},
+    "a444997390": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a444997396": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a444997398": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Sampurna School"},
+    "a444997400": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Sampurna School"},
+    "a444997402": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Sampurna School"},
+    "a444997408": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Sampurna School"},
+    "a444997410": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Sampurna School"},
+    "a444997414": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Phoenix English School"},
+    "a444997416": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shree Mahalaxmi Lower secondary school"},
+    "a444997418": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Gyan Bigyan Secondary Boarding School"},
+    "a444997424": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a444997426": {"style": "institutional", "levels": 5, "roof": "flat", "name": "Gyan Bigyan Secondary Boarding School"},
+    "a444997430": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shree Mahalaxmi Lower secondary school"},
+    "a488724038": {"style": "rcc_plaster_white"},
+    "a490197946": {"style": "institutional", "roof": "flat"},
+    "a490290144": {"style": "institutional", "roof": "flat"},
+    "a689053012": {"style": "rcc_plaster_white", "name": "Giftmandu.com"}
+  }
+}

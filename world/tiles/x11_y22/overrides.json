@@ -1,0 +1,26 @@
+{
+  "zone": "suburb",
+  "defaultLevels": 3,
+  "buildings": {
+    "a414561304": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a414561314": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a414561354": {
+      "levels": 3,
+      "roof": "flat",
+      "style": "institutional"
+    },
+    "a1282357292": {
+      "levels": 4,
+      "roof": "flat",
+      "style": "rcc_plaster_white"
+    }
+  }
+}
