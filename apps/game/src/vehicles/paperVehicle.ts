@@ -17,7 +17,8 @@ import * as THREE from 'three';
 import { VehicleType, type VehicleTuning } from '@ktm/schema';
 import { makeCard, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import * as kit3d from '../paper/lib/paperkit-3d.js';
-import { registerGlow } from '../paper/glow.ts';
+import { flattenCards, weldFlat } from '../paper/flatten.ts';
+import { forgetGlow, registerGlow } from '../paper/glow.ts';
 import { prints } from '../paper/prints/service.ts';
 import { PALETTE } from '../paper/palette.ts';
 import type { Paint, Print } from '../paper/kit.ts';
@@ -479,6 +480,20 @@ export function vehicleTemplate(type: VehicleType, variant: VariantIndex, paper:
 }
 
 /**
+ * Put a template's cards on one sheet (once): the body's cards become one mesh, each wheel's card draws once, and the
+ * whole vehicle has one material. Done where a vehicle is made or prepared for the scene, not where its cards are
+ * printed (the print worker builds a template only to record its prints).
+ */
+function flattenTemplate(template: THREE.Group, paper: PaperTextures): THREE.Group {
+  const body = template.getObjectByName('body');
+  const inBody = (o: THREE.Object3D | null): boolean => o !== null && (o === body || inBody(o.parent));
+  forgetGlow(template);
+  flattenCards(template, paper, { joinUnder: (card) => (body && inBody(card) ? body : null) });
+  registerGlow(template);
+  return template;
+}
+
+/**
  * Build every type's two variants now, one per turn of the event loop. Their printed cards cost 50-250 ms each the first
  * time one is needed; they are printed in the print worker, in parallel, and only assembled here.
  */
@@ -502,7 +517,7 @@ export async function prepareVehicle(type: VehicleType, variant: VariantIndex, p
   if (hasVehicleTemplate(type, variant, paper)) return;
   const records = await prints.prepare({ kind: 'vehicle', type, variant, tuning: t });
   if (hasVehicleTemplate(type, variant, paper)) return;
-  if (records) prints.replay(records, () => vehicleTemplate(type, variant, paper, t)); else vehicleTemplate(type, variant, paper, t);
+  flattenTemplate(records ? prints.replay(records, () => vehicleTemplate(type, variant, paper, t)).result : vehicleTemplate(type, variant, paper, t), paper);
 }
 
 /** Both variants of a type, so a vehicle of it can be made at once. */
@@ -512,7 +527,7 @@ export function prepareVehicleType(type: VehicleType, paper: PaperTextures, t: V
 
 /** A new instance of a type's variant, with its rig found by name. */
 export function instantiateVariant(type: VehicleType, variant: VariantIndex, paper: PaperTextures, t: VehicleTuning): VehicleRig {
-  const root = vehicleTemplate(type, variant, paper, t).clone(true);
+  const root = flattenTemplate(vehicleTemplate(type, variant, paper, t), paper).clone(true);
   const tilt = root.getObjectByName('tilt')!;
   const seatFrame = root.getObjectByName('seatFrame')!;
   const wheels: WheelRig[] = [];
@@ -537,7 +552,8 @@ export function driverClone(kind: PuppetKind, seat: Seat, paper: PaperTextures, 
   if (!g) {
     const p = createPuppet(kind, paper, { bust, seed: 1 });
     p.setSeat(seat);
-    registerGlow(p.group);
+    // a seated driver holds one pose: its cards are one mesh
+    weldFlat(p.group);
     g = p.group;
     m.set(key, g);
   }
