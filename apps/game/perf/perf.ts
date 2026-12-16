@@ -42,6 +42,8 @@ export const ROUTE = { card: 5, walk: 20, pause: 10, stand: 5 } as const;
 // The weather, the date and the festival are pinned (and the live feeds are not used for the weather), so a run does not wait on the network or change with the day.
 const PAGE = `/?t=12:00&weather=clear&date=2026-02-01&tihar=0${process.env.PERF_QUERY ? `&${process.env.PERF_QUERY}` : ''}`; // PERF_QUERY=dynres=0 adds a query (the route without the dynamic resolution's resizes)
 // The spec's QA frame (docs/runbooks/look.md): the weather, the date and the festival are pinned, so nothing live changes the picture.
+/** The page a profile opens: the phone draws the lite picture, as a phone does (the harness has a mouse, so it asks for it). */
+const pageFor = (profile: string): string => `${PAGE}${profile === 'phone' ? '&quality=lite' : ''}`;
 const SHOT_PAGE = '/?tile=x14_y17&x=-6169&z=-463&t=12:00&weather=clear&date=2026-02-01&tihar=0&capture';
 
 // ---- compare ---------------------------------------------------------------------------------------------------------
@@ -457,7 +459,7 @@ async function repeatVisit(page: Page, cdp: CDPSession, url: string, start: Map<
   await page.goto(new URL('/world/manifest.json', url).href, { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   if (profiling) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
-  await page.goto(`${url}${PAGE}`, { waitUntil: 'commit' });
+  await page.goto(`${url}${pageFor(profile)}`, { waitUntil: 'commit' });
   await page.waitForFunction(() => (window as unknown as { __perf?: { ready: number | null } }).__perf?.ready != null, null, { timeout: 300_000, polling: 50 });
   await waitLoaded(page, [...start.keys()], profile === 'phone' ? 60 : 30);
   const repeatProfile = profiling ? (await cdp.send('Profiler.stop')).profile : undefined;
@@ -515,7 +517,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     // a named busy loop at the start of every page load: it ties the profiler's clock to the page's, so a window of the page's time can be read in the profile
     if (profiling || flag('repeat-profile')) await context.addInitScript(() => { const t0 = performance.now(); (function ktmSync() { while (performance.now() - t0 < 30); })(); (window as unknown as { __syncAt: number }).__syncAt = t0; });
     if (profiling) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
-    await page.goto(`${url}${PAGE}`, { waitUntil: 'commit' });
+    await page.goto(`${url}${pageFor(profile)}`, { waitUntil: 'commit' });
     await page.waitForFunction(() => (window as unknown as { __perf?: { ready: number | null } }).__perf?.ready != null || document.getElementById('hud')?.textContent?.startsWith('error:'), null, { timeout: Number(opt('timeout') ?? 300) * 1000, polling: 100 })
       .catch(async (e: Error) => { throw new Error(`the game did not get ready: ${e.message}; hud: ${(await page.locator('#hud').textContent().catch(() => '')) ?? ''}; stages: ${await page.evaluate(() => performance.getEntriesByType('mark').filter((m) => m.name.startsWith('ktm:')).map((m) => `${m.name.slice(4)} ${(m.startTime / 1000).toFixed(2)}`).join(', ')).catch(() => '?')}`); });
     const hud = (await page.locator('#hud').textContent()) ?? '';

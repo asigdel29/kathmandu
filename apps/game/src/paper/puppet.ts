@@ -20,6 +20,7 @@
  * Every limb angle is a function of the distance walked (gait.ts), never of time.
  */
 import * as THREE from 'three';
+import { flattenCards } from './flatten.ts';
 import { cardClips, makeCard, type PaperTextures } from './lib/paperkit-3d.js';
 import * as F from './figures.ts';
 import type { Piece } from './figures.ts';
@@ -234,6 +235,7 @@ export async function preparePuppet(kind: PuppetKind, paper: PaperTextures, bust
   const records = await prints.prepare({ kind: 'puppet', puppet: kind, bust });
   if (hasPuppetTemplate(kind, paper, bust)) { if (records) releasePrints(records); return; }
   if (records) prints.replay(records, () => templateOf(kind, paper, bust)); else templateOf(kind, paper, bust);
+  flattenCards(templateOf(kind, paper, bust).root, paper); // here, ahead of the first figure, so making one costs a clone
 }
 
 /** A cheap deterministic number in [0, 1) from a seed. */
@@ -247,6 +249,8 @@ function unit(seed: number): number {
 export function createPuppet(kind: PuppetKind, paper: PaperTextures, opts: PuppetOpts = {}): Puppet {
   const bust = opts.bust === true;
   const t = templateOf(kind, paper, bust);
+  // every card of the figure on one sheet, drawn once each (done here, not where the print worker builds the template)
+  flattenCards(t.root, paper);
   const group = t.root.clone(true);
   const s = t.spec;
   const figure = group.getObjectByName('figure')!;

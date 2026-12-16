@@ -145,6 +145,21 @@ describe('paper heroes (built from a recipe, no model file)', () => {
     expect(loader.paper('temple')!.stats.roofFlats).toBe(2);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(physics.addHero).toHaveBeenCalledTimes(1);
+    // what is drawn is a few sheets; the cards themselves stay (hidden) for the walk and the perches, which do not take the sheets for walls
+    const drawn: THREE.Mesh[] = [];
+    const walk = (o: THREE.Object3D): void => { if (!o.visible) return; if ((o as THREE.Mesh).isMesh) drawn.push(o as THREE.Mesh); o.children.forEach(walk); };
+    walk(g);
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.length).toBeLessThanOrEqual(4);
+    for (const m of drawn) expect(Array.isArray(m.material)).toBe(false);
+    const sheets = g.getObjectByName('sheets')!;
+    expect(sheets.userData.noCollide).toBe(true);
+    const plan = loader.paper('temple')!.group;
+    expect(plan.visible).toBe(false);
+    expect(plan.parent).toBe(g);
+    let cards = 0;
+    plan.traverse((o) => { if ((o as THREE.Mesh).isMesh) cards++; });
+    expect(cards).toBeGreaterThan(drawn.length);
     await loader.update(new Map());
     expect(loader.get('temple')).toBeUndefined();
     expect(physics.removeHero).toHaveBeenCalledWith('temple');

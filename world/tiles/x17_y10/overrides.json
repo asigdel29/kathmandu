@@ -1,0 +1,25 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1664417976": {"style": "institutional", "name": "Premier International School"},
+    "a1664417986": {"style": "institutional"},
+    "a2765839806": {"style": "tin_shed", "levels": 1, "name": "Warehouse"},
+    "a2788961324": {"style": "institutional"},
+    "a447005394": {"style": "institutional", "levels": 7, "roof": "flat", "name": "Asian Institute of Technology and Management"},
+    "a447008990": {"style": "institutional", "name": "Alternative Energy Promotion Centre (AEPC)"},
+    "a459918260": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a459918262": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a459918268": {"style": "institutional", "levels": 4, "roof": "pitched"},
+    "a459918286": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a459918288": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a459918290": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a459918294": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a459918300": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a459918304": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a459918306": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a463824854": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a488725148": {"style": "rcc_plaster_white"},
+    "a488725152": {"style": "institutional"},
+    "a488741790": {"style": "rcc_plaster_white"}
+  }
+}
