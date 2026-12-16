@@ -13,7 +13,7 @@ Data notes: the zone stays `suburb` with the default storeys. The health post is
 
 - n9642319995 - Bhuva Mukteshwor Mahadev Mandir - Hindu temple point at (491, 256)
 - n9642752237 - गणेश मन्दिर (Ganesh Mandir) - Hindu temple point at a lane junction, at (410, 714)
-- n9643240010 - शिव मन्दिर तालो चार घारे (Shiva Mandir) - Hindu temple point near the north-east corner, at (785, 98)
+- n9643240010 - शिव मन्दिर तालो चार घारे (Shiva Mandir) - Hindu temple point 99 m from the north-east corner, at (785, 98)
 - a444278512 - Chovar Health Post - one-storey health post at (479, 547)
 - n9642378404 - Thapa Gau Dhara - water tap at (463, 224)
 - n9724478399 - N.B store - marketplace point at (80, 66)
@@ -21,6 +21,6 @@ Data notes: the zone stays `suburb` with the default storeys. The health post is
 
 ## Mission hooks
 
-- Taxi fare: pick up a patient on the unclassified road at (279, 497) and go to the lane beside the Chovar Health Post (466, 579).
+- Taxi fare: pick up a patient on the unclassified road at (279, 497) and go to the lane 21 m from the Chovar Health Post (466, 579).
 - Delivery: carry meat from the shops near the Ganesh Mandir (402, 678) to Sainik Khaja Ghar at the lane end (376, 268).
 - Walk: go from the Thapa Gau Dhara tap (467, 230) down the lane to (540, 381).
