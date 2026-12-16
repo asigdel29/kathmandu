@@ -7,7 +7,7 @@
 - Nineteen greenhouses and four ponds stand together near the centre.
 - Ten farmland areas cover about 12.8 ha, a fifth of the tile. The ground falls from 1,395 m at the north-west corner to 1,337 m.
 
-Data notes: the zone stays `suburb` with the default storeys. The three school blocks are `institutional`. The 19 greenhouses are one-storey sheds. The guest house, two hardware shops and one commercial building are white plaster. No footprint is removed: none is under 6 m² or across a road. Two map points have no footprint and are drawn as shrines: मन्दिर (Temple), a place of worship, and Banglamukhi Temple, which the map tags as a historic site. Both stand on farm tracks, away from the vehicle roads.
+Data notes: the zone stays `suburb` with the default storeys. The three school blocks are `institutional`. The 19 greenhouses are one-storey sheds. The guest house, two hardware shops and one commercial building are white plaster. No footprint is removed: none is under 6 m² or across a road. Two map points have no footprint and are drawn as shrines. The first is मन्दिर (Temple), a place of worship. The second is Banglamukhi Temple, which the map tags as a historic site. Both are more than 4.5 m from a vehicle road.
 
 ## POIs
 
