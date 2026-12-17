@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { tileOrigin, type TileId } from '@ktm/geo';
 import type { Prop } from '@ktm/schema';
 import { planProps, type PropPlan } from '../paper/props/plan.ts';
-import { PANE_GLOW, type PaperMaterials } from '../paper/index.ts';
+import { PANE_GLOW, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import { bakeVariant, RISE_STEPS, type Baked } from '../paper/props/bake.ts';
 import { kindOf, variantSeed, type KindSpec } from '../paper/props/kinds.ts';
 import { prints } from '../paper/prints/service.ts';
 import type { PrintRecord } from '../paper/prints/replay.ts';
 import { applyBillboard, applySway, crossTurn, PROP_TIME, riseCurve, riseDelay } from '../paper/props/sway.ts';
 import type { LoadedTile } from './TileLoader.ts';
-import { hash2, placeMatrix, RENDERED } from './propPlacement.ts';
+import { hash2, placeMatrix, propBaseY, RENDERED } from './propPlacement.ts';
 import { LAMP_HEAD_HEIGHT_M, LAMP_HEAD_REACH_M } from './lighting.ts';
 import type { Lamp } from './StreetLights.ts';
 
@@ -127,7 +127,18 @@ const LAYOUT_SLICE_MS = 3;
 /** Behind the loading screen a frame lays props out for this long, ms (the thread has nothing else to do). */
 const LOADING_LAYOUT_MS = 10;
 
-interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; plan: PropPlan; /** True while the props are still being laid out a few ms per frame: the slot's cells wait for the rest. */ filling?: boolean }
+/** One layout of a plan on a tile page or the flat showcase. */
+interface TileSlot {
+  /** Index by plan position so a site can reuse the height of its card. */
+  insts: Inst[];
+  cells: Map<string, Cell>;
+  origin: { x: number; z: number };
+  plan: PropPlan;
+  /** A site query can precede the layout of its card. Use the same page for both. */
+  page?: TilePage;
+  /** True while the props are still being laid out a few ms per frame: the slot's cells wait for the rest. */
+  filling?: boolean;
+}
 
 export interface PropSite { type: string; x: number; y: number; z: number; rotY: number; scale: number }
 
@@ -248,22 +259,24 @@ export class PropsRenderer {
     return !waiting;
   }
 
+  /** Place the props on the current page. Keep the tile plan unchanged. */
   addTile(tile: LoadedTile): void {
     if (!tile.props || this.slots.has(tile.id)) return;
+    const plan = tile.propPlan ?? planProps(tile.props.props);
     // with a budget (a player's run) the table of a tile's props is laid out a few ms per frame; without one (tests, captures) all at once
-    this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props, undefined, tile.propPlan, Number.isFinite(this.budgetMs) ? LAYOUT_SLICE_MS : Infinity));
+    this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), plan, tile.page, Number.isFinite(this.budgetMs) ? LAYOUT_SLICE_MS : Infinity));
     this.refresh(true, true, this.budgetMs);
     this.hooks?.add(tile);
   }
 
   /** Dress a set of props that belong to no tile (the props showcase page). */
   addSet(id: string, origin: { x: number; z: number }, props: readonly Prop[], variants?: ArrayLike<number>): void {
-    this.extra.set(id, this.add(id, origin, props, variants));
+    this.extra.set(id, this.add(id, origin, planProps(props, variants)));
     this.refresh(true, true);
   }
 
-  /** `plan`: the props dressed and given their variants (made in a worker as the tile loaded); without one it is worked out here. */
-  private add(id: string, o: { x: number; z: number }, list: readonly Prop[], given?: ArrayLike<number>, plan: PropPlan = planProps(list, given), sliceMs = Infinity): TileSlot {
+  /** Place the props and their lights once, within the layout budget. */
+  private add(id: string, o: { x: number; z: number }, plan: PropPlan, page?: TilePage, sliceMs = Infinity): TileSlot {
     const insts: Inst[] = [];
     const cells = new Map<string, Cell>();
     const lamps: Lamp[] = [];
@@ -278,7 +291,11 @@ export class PropsRenderer {
       const type = plan.types[plan.type[n]!]!;
       if (!kindOf(type)) continue;
       const vi = plan.variant[n]!;
-      const px = plan.x[n]!, py = plan.y[n]!, pz = plan.z[n]!, pRot = plan.rotY[n]!, pScale = plan.scale[n]!;
+      const px = plan.x[n]!, pz = plan.z[n]!, pRot = plan.rotY[n]!, pScale = plan.scale[n]!;
+      // Companions inherit the parent's height, not the ground at their own feet. Use their own step top.
+      const py = n < plan.kept
+        ? propBaseY(page, type, px, plan.y[n]!, pz)
+        : page?.relief.visualY(px, pz) ?? plan.y[n]!;
       // The variant (its paper is baked on first use) is built when the prop's cell first comes within reach, not when the tile arrives: a tile seen from afar costs no baking.
       let baked: Variant | undefined;
       const v = { get variant(): Variant { return (baked ??= renderer.variant(type, vi)!); } };
@@ -287,7 +304,7 @@ export class PropsRenderer {
       site.x = px; site.y = py; site.z = pz; site.rotY = rotY; site.scale = pScale;
       const place = placeMatrix(site, o, new THREE.Matrix4());
       const inst: Inst = { type, vi, get variant() { return v.variant; }, idx: -1, place, cur: place.clone(), yaw: rotY, at: new THREE.Vector3(o.x + px, py, o.z + pz), phase: hash2(px, pz, 3), blob: -1 };
-      insts.push(inst);
+      insts[n] = inst;
       const cx = Math.floor(inst.at.x / CELL_M), cz = Math.floor(inst.at.z / CELL_M), key = `${cx}:${cz}`;
       let cell = cells.get(key);
       if (!cell) cells.set(key, cell = { x: (cx + 0.5) * CELL_M, z: (cz + 0.5) * CELL_M, items: [], active: false });
@@ -300,7 +317,7 @@ export class PropsRenderer {
     return true;
     };
     this.lampsByTile.set(id, lamps);
-    const slot: TileSlot = { insts, cells, origin: o, plan };
+    const slot: TileSlot = { insts, cells, origin: o, plan, page };
     if (!fill()) { slot.filling = true; this.laying.push({ id, slot, fill }); }
     return slot;
   }
@@ -453,12 +470,16 @@ export class PropsRenderer {
     for (const list of this.lampsByTile.values()) yield* list;
   }
 
-  /** Every prop of a type in the loaded tiles (shrines for incense, rooftops for pigeons, carts for dogs). */
+  /** World positions of the prop bases for effects such as incense at a shrine. */
   *sites(type: string): Iterable<PropSite> {
     for (const map of [this.slots, this.extra]) {
       for (const s of map.values()) {
         const p = s.plan, at = typeIndex(p).get(type);
-        if (at) for (const i of at) yield { type, x: s.origin.x + p.x[i]!, y: p.y[i]!, z: s.origin.z + p.z[i]!, rotY: p.rotY[i]!, scale: p.scale[i]! };
+        if (at) for (const i of at) {
+          const x = p.x[i]!, z = p.z[i]!;
+          const y = s.insts[i]?.at.y ?? propBaseY(s.page, type, x, p.y[i]!, z);
+          yield { type, x: s.origin.x + x, y, z: s.origin.z + z, rotY: p.rotY[i]!, scale: p.scale[i]! };
+        }
       }
     }
   }
