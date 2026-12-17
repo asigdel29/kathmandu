@@ -7,8 +7,27 @@ import { sh } from '../sh.ts';
 
 export interface FetchResult { features: 'fetched' | 'present' | 'absent'; terrain: 'fetched' | 'present' }
 
+/** Waits before the second and the third request of a URL that answers HTTP 429 (too many requests), in milliseconds. */
+export const RETRY_WAITS_MS: readonly number[] = [20_000, 40_000];
+
+/** The parts of the runtime that `politeFetch` uses; a test replaces them. */
+export interface FetchDeps { fetch(url: string): Promise<Response>; sleep(ms: number): Promise<void> }
+const REAL: FetchDeps = { fetch: (url) => fetch(url), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) };
+
+/** GET a URL; on HTTP 429 wait 20 s, then 40 s, and ask again. The last answer is returned as it is. */
+export async function politeFetch(url: string, deps: FetchDeps = REAL): Promise<Response> {
+  let res = await deps.fetch(url);
+  for (const wait of RETRY_WAITS_MS) {
+    if (res.status !== 429) break;
+    console.error(`HTTP 429 for ${url}; next request in ${wait / 1000} s`);
+    await deps.sleep(wait);
+    res = await deps.fetch(url);
+  }
+  return res;
+}
+
 async function download(url: string, dest: string): Promise<boolean> {
-  const res = await fetch(url);
+  const res = await politeFetch(url);
   if (res.status === 404) return false;
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   const tmp = `${dest}.part`;
@@ -36,6 +55,15 @@ export async function fetchInputs(id: string, baseUrl: string, dataDir: string =
     if (!existsSync(`${dir}/${id}.json`)) await download(`${baseUrl}data/v1/${kind}/${id}.json`, `${dir}/${id}.json`);
   }
   return { features, terrain };
+}
+
+/** Downloads only the features file of a tile (what the tile check needs of a neighbour); `absent` for a tile with no features. */
+export async function fetchFeatures(id: string, baseUrl: string, dataDir: string = PATHS.data): Promise<FetchResult['features']> {
+  parseTileId(id);
+  const dir = `${dataDir}/features`, path = `${dir}/${id}.geojsonl`;
+  if (existsSync(path)) return 'present';
+  mkdirSync(dir, { recursive: true });
+  return (await download(`${baseUrl}data/v1/features/${id}.geojsonl`, path)) ? 'fetched' : 'absent';
 }
 
 /** Downloads the tile's printed-words input (`data/v1/signage/<id>.json`) when the world has one; a tile without it builds without printed signage. */
