@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { EnsemblePart, PaperRecipe } from '@ktm/schema';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
 import { lion, column } from './ensemble.ts';
+import { facade } from './facade.ts';
 import { countMeshes } from './common.ts';
 import type { Pt } from './geometry.ts';
 import { pagoda } from './pagoda.ts';
@@ -71,6 +72,14 @@ function buildPart(part: EnsemblePart | { kit: 'stupa' | 'pagoda' | 'shikhara'; 
     case 'plinth': {
       const p = (part as Extract<EnsemblePart, { kit: 'plinth' }>).params;
       return plinth(p.steps, { ...ctx, width: p.width, run: p.run, rise: p.rise, headingDeg: p.headingDeg, parapet: p.parapet });
+    }
+    case 'facade': {
+      const p = (part as Extract<EnsemblePart, { kit: 'facade' }>).params;
+      return facade({
+        ...ctx, length: p.length * S, depth: p.depth * S, bays: p.bays, storeys: p.storeys, storeyHeight: p.storeyHeight * S, plaster: p.plaster, arcade: p.arcade,
+        portico: p.portico ? { bays: p.portico.bays, projection: p.portico.projection * S, rise: p.portico.rise * S, pediment: p.portico.pediment } : undefined,
+        pavilions: p.pavilions ? { bays: p.pavilions.bays, projection: p.pavilions.projection * S, rise: p.pavilions.rise * S } : undefined,
+      });
     }
     case 'lion': return lion(ctx, (part as Extract<EnsemblePart, { kit: 'lion' }>).params.height);
     case 'column': { const p = (part as Extract<EnsemblePart, { kit: 'column' }>).params; return column(ctx, p.height, p.gilt); }

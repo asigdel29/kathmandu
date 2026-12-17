@@ -16,7 +16,8 @@ done. Target look: `docs/paper-spec.md`; method for the look: `docs/runbooks/loo
 | Stupa (Swayambhu, Boudha, Chabahil) | `stupa` | dome of slices, a harmika box with the printed eyes on four faces, a thirteen-step spire as a stepped stack, a printed umbrella, flags |
 | Pagoda (Pashupati, Taleju, Nyatapola) | `pagoda` | stacked prism-fold storeys, one layered-flat roof tier per storey (kraft or gilt), struts and carved-window prints, a printed gilt finial |
 | Shikhara (Krishna Mandir) | `shikhara` | a stepped stack of die-cut layers on a podium, optional arcaded storeys and corner towers |
-| A square or court | `ensemble` | `parts`: any of the above plus `plinth`, `lion` (a card pair), `column`, each placed in the hero frame |
+| A square or court | `ensemble` | `parts`: any of the above plus `facade`, `plinth`, `lion` (a card pair), `column`, each placed in the hero frame |
+| A palace front (Singha Durbar) | `ensemble` with a `facade` part | one long wall of equal bays under one cornice, an arcade on the ground storey, an optional portico with a pediment over the middle bays, optional end pavilions; `plaster` is `white`, `pink` or `brick` |
 
 3. Stairs the hero climbs are `plinth` (thin treads on stepped stringers; the schema rejects a rise over 0.2125 m, an
    eighth of the 1.7 m hero). `plinth.fit: "ground"` lengthens the stair until its foot lands on the terrain.
