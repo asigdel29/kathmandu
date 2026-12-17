@@ -139,7 +139,8 @@ export class StreetLife {
 
   private sitesNear(types: readonly string[], focus: THREE.Vector3, max: number, minD = 0, maxD = 70): PropSite[] {
     const out: { s: PropSite; d: number }[] = [];
-    for (const type of types) for (const s of this.props.sites(type)) {
+    const near = { x: focus.x, z: focus.z, r: maxD };
+    for (const type of types) for (const s of this.props.sites(type, near)) {
       const d = Math.hypot(s.x - focus.x, s.z - focus.z);
       if (d >= minD && d <= maxD) out.push({ s, d });
     }
