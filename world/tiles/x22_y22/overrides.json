@@ -1,0 +1,19 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2437001560": {"style": "rcc_plaster_white"},
+    "a2437001562": {"style": "rcc_plaster_white"},
+    "a434668072": {"style": "temple_brick", "roof": "flat", "name": "Pullahari Gompa"},
+    "a434668074": {"style": "temple_brick", "roof": "flat", "name": "Pullahari Gompa"},
+    "a451035466": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Yagyamati Secondary School"},
+    "a451035468": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Yagyamati Secondary School"},
+    "a451035470": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Yagyamati Secondary School"},
+    "a451035474": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Yagyamati Secondary School"},
+    "a451035478": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Yagyamati Secondary School"},
+    "a451035482": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Yagyamati Secondary School"},
+    "a684295738": {"style": "temple_brick", "roof": "flat", "name": "Pullahari Gompa"},
+    "a684295744": {"style": "temple_brick", "roof": "flat", "name": "Pullahari Gompa"},
+    "a684295746": {"style": "temple_brick", "roof": "flat", "name": "Pullahari Gompa"},
+    "a859163252": {"style": "temple_brick", "roof": "pitched", "name": "Poudel's kul deuta than"}
+  }
+}
