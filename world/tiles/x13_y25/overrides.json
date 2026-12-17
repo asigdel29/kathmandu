@@ -1,0 +1,21 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a414210028": {"style": "institutional", "name": "Gram Sewa Higher Secondary School and College"},
+    "a414210052": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a414210094": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Gram Sewa Higher Secondary School and College"},
+    "a414210116": {"style": "institutional", "name": "Gram Sewa Higher Secondary School and College"},
+    "a414213460": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Dharmasthali Health Post"},
+    "a440829240": {"style": "institutional", "levels": 3, "roof": "flat", "name": "North Valley English Secondary School"},
+    "a440829262": {"style": "institutional", "levels": 5, "roof": "flat", "name": "North Valley English Secondary School"},
+    "a456394738": {"style": "institutional", "name": "Gram Sewa Higher Secondary School and College"},
+    "a456394740": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Gram Sewa Higher Secondary School and College"},
+    "a456394742": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Gram Sewa Higher Secondary School and College"},
+    "a456394744": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Gram Sewa Higher Secondary School and College"},
+    "a456394746": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Gram Sewa Higher Secondary School and College"},
+    "a456396260": {"style": "institutional", "name": "Tarakeshwor Municipality"},
+    "a683167034": {"remove": true},
+    "a683596050": {"style": "institutional", "name": "North Valley English Secondary School"},
+    "a683596054": {"style": "institutional", "name": "North Valley English Secondary School"}
+  }
+}
