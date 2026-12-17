@@ -53,8 +53,9 @@ The checks do not replace a map review. Inspect the terrain and the walls of nei
 - Add `--json` for a script. Add `--summary <file>` to append the errors and warnings in Markdown.
   If no tiles remain, the command exits with code 0 and writes no summary.
 - `tile-pr` compares the build hash with the inputs. Rebuild after edits to the overrides or props. Do not use an old draft after a failure.
-- The walk frame needs a point on a road with open ground to the south. The camera is about 25 m south of the walker.
-- `shot` closes the Controls card before each capture. The default wait limit is 600 s. `--views street` does not select walk mode.
+- For `--walk`, select a point on a road. Check that no wall blocks the view from behind the walker.
+- By default, `shot` uses Explore for `<id>-iso.png` and Walk for `<id>-street.png`. Both frames omit the HUD and controls.
+- `--walk` adds `<id>-walk.png` at the point you select. The default wait limit is 600 s.
 - On a Mac, add `--gl metal` to `shot`. On a machine under load, add `--timeout 1200`.
 - A frame is correct when no building floats or sinks, the roads continue at the tile edges, and the landmarks have a style.
 - Never change other tiles, code or `world/style/**`.

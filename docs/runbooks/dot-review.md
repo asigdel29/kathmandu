@@ -154,7 +154,7 @@ What you must verify:
    - A romanised name comes from the Latin name on the map or from an official source.
 5. Open the iso frame. Compare the terrain and buildings on both sides of each tile edge.
    No building floats or sinks. The roads continue at the tile edges. The landmarks have a style.
-6. Open the walk frame from `shot --walk`. The default CI street frame is not a walk frame.
+6. Open the Walk frame from `shot --walk`. CI also captures `<id>-street.png` in Walk at the default street spawn.
    Compare the storeys, facade styles and signs with the real street.
 7. Make sure that the files changed are only in `world/tiles/<id>/` and that the body of the pull request is complete.
 
