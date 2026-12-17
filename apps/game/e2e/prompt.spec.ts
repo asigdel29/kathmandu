@@ -33,9 +33,8 @@ async function ready(page: Page): Promise<void> {
     return w.__ktmReady === true || document.getElementById('hud')?.textContent?.startsWith('error:');
   }, null, { timeout: READY_MS });
   await expect(page.locator('#hud')).not.toHaveText(/^error:/);
-  await expect(page.locator('[aria-label="Controls"]')).toHaveAttribute('data-open', 'true');
+  await expect(page.locator('[aria-label="Controls"]')).toHaveAttribute('data-open', 'false');
   await expect(prompt(page)).toBeAttached();
-  await expect(prompt(page)).toBeHidden();
 }
 /** How far the walker is from the nearest vehicle, m. */
 const gap = (page: Page) => page.evaluate(() => {
@@ -55,7 +54,6 @@ test('the prompt names the action in reach, in the frame the reach changes, with
     Object.defineProperty(navigator, 'getGamepads', { value: () => [pad, null, null, null], configurable: true });
   });
   await ready(page);
-  await page.keyboard.press('Escape'); // the first-load controls card
 
   // in the taxi: the way out, with the key
   await expect(prompt(page)).toBeVisible();
@@ -151,7 +149,6 @@ test.describe('on a touch screen', () => {
 
   test('a finger gets no prompt and the door changes in the first frame on foot', async ({ page }) => {
     await ready(page);
-    await page.locator('[aria-label="Controls"]').getByRole('button', { name: /got it/i }).tap();
     const door = page.locator('#touch .touch-door');
     await expect(door).toBeVisible();
     await expect(door).toHaveText('Exit');

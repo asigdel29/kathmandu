@@ -9,3 +9,29 @@
 }
 /* a button of a gamepad is round */
 #action-prompt[data-device='pad'] .key { border-radius: 50%; min-width: 22px; padding: 0; }
+
+/* The guide sits below the action tag. Skip is the only part that takes a pointer. */
+#first-step {
+  position: absolute; left: 50%; bottom: calc(22px + var(--safe-b)); transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 32px - var(--safe-l) - var(--safe-r)); box-sizing: border-box;
+  display: flex; align-items: center; gap: 12px; padding: 0 4px 0 14px; pointer-events: none;
+  font: 600 16px/1.25 var(--serif);
+}
+#first-step [role='status'] { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+#first-step .step-number { font: italic 700 15px/1 var(--serif); color: var(--brick); white-space: nowrap; }
+#first-step .btn { min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 11px; letter-spacing: .08em; background: none; box-shadow: none; color: var(--brick); }
+@media (pointer: coarse) {
+  #first-step { bottom: calc(176px + var(--safe-b)); }
+}
+@media (pointer: coarse) and (max-width: 700px) {
+  /* Clear the minimap on the left and both thumb controls below it. */
+  #first-step { left: calc(144px + var(--safe-l)); right: calc(12px + var(--safe-r)); width: auto; transform: none; padding-left: 10px; gap: 4px; font-size: 15px; }
+  #first-step [role='status'] { flex-grow: 1; flex-wrap: wrap; gap: 4px; }
+}
+@media (max-height: 500px) {
+  #first-step { bottom: calc(10px + var(--safe-b)); }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+  #first-step { left: 50%; right: auto; transform: translateX(-50%); width: min(32vw, 270px); }
+  #first-step [role='status'] { flex-wrap: wrap; gap: 4px; }
+}

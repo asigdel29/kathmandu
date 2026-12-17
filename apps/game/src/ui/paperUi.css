@@ -155,7 +155,7 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 
 /* where the centred and bottom cards live (the card itself scales from 0.95 about these) */
 .center { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 6; }
-.bottom { position: fixed; inset: 0; display: grid; place-items: end center; padding-bottom: 7vh; box-sizing: border-box; pointer-events: none; z-index: 7; transform-origin: 50% 93%; }
+.bottom { position: fixed; inset: 0; display: grid; place-items: end center; box-sizing: border-box; pointer-events: none; z-index: 7; transform-origin: 50% 93%; }
 
 /* mission list rows */
 .rows { display: grid; gap: 2px; margin-top: 6px; }
@@ -167,21 +167,40 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 .rows .flag svg { width: 20px; height: 20px; display: block; }
 @media (hover: hover) and (pointer: fine) { .rows .row:hover { background: var(--face-2); } }
 
-/* controls card */
-.stack.controls { width: min(660px, 92vw); }
-/* a short or narrow window: the sheet scrolls inside the card instead of running off the screen */
-.stack.controls .sheet.front { max-height: calc(93vh - 7vh); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
-@media (max-width: 600px) { .stack.controls .grid { grid-template-columns: 1fr; } }
-.stack.controls .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 34px; margin-top: 12px; }
-.stack.controls .row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; }
-.stack.controls .row.wide { grid-column: 1 / -1; grid-template-columns: 1fr; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid rgb(59 42 31 / .2); }
-.stack.controls .row.wide .wrap { display: flex; align-items: center; gap: 14px; }
-.stack.controls .keys { display: flex; align-items: center; gap: 6px; }
+/* Keep the sheet and its back leaves inside the visible area, including a phone with its browser bars open. */
+.bottom[data-open='true'] { pointer-events: auto; }
+.bottom { padding: var(--safe-t) var(--safe-r) calc(7dvh + var(--safe-b)) var(--safe-l); }
+body.game-paused #touch, body.game-paused #toasts, body.game-paused .notice-wrap { display: none; }
+.stack.controls { width: min(660px, calc(100vw - 40px - var(--safe-l) - var(--safe-r))); }
+.stack.controls .sheet.front, .stack.pause .sheet.front {
+  max-height: calc(86dvh - var(--safe-t) - var(--safe-b)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box;
+}
+/* Scroll only the rows so the title and Got it stay within reach. */
+.stack.controls .sheet.front { display: flex; flex-direction: column; }
+.stack.controls .grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 262px), 1fr)); gap: 10px 28px;
+  min-height: 44px; padding-bottom: 3px; overflow-y: auto; overscroll-behavior: contain;
+}
+.stack.controls .grid:focus-visible { outline: 2px solid var(--brick); outline-offset: 3px; }
+.stack.controls .row { display: grid; grid-template-columns: 106px minmax(0, 1fr); align-items: center; gap: 10px; }
+.stack.controls .row.wide { grid-column: 1 / -1; display: flex; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid rgb(59 42 31 / .2); }
+.stack.controls .keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .stack.controls .group { display: inline-flex; gap: 3px; }
 .stack.controls .or { font: italic 13px var(--serif); opacity: .7; }
 .stack.controls .what { font: 15px/1.25 var(--serif); }
-.stack.controls .foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; }
-.stack.controls .foot .btn { min-width: 150px; }
+.stack.controls .touch .row { grid-template-columns: 34% minmax(0, 1fr); border-top: 1px solid rgb(59 42 31 / .18); padding-top: 9px; }
+.stack.controls .touch strong { font: 700 15px/1.2 var(--serif); }
+.stack.controls .foot { display: flex; justify-content: flex-end; margin-top: 16px; }
+.stack.controls .foot .btn { min-width: 150px; min-height: 44px; }
+@media (max-width: 600px) {
+  .stack.controls .sheet.front { padding: 16px; }
+  .stack.controls .foot .btn { width: 100%; }
+}
+@media (pointer: coarse) {
+  .stack.pause .key, .stack.controls .key, .stack.credits .key, .stack.drivepick .key, .stack.drivepick .pk-keys { display: none; }
+  .stack.pause .btn { min-height: 44px; }
+  .stack.controls .foot .btn { justify-content: center; }
+}
 
 /* ---- the Sail and Fly pickers and the short notice: they sit under the mode bar (ui/driveUi.css), the notice low and centred ---- */
 .notice-wrap { position: fixed; left: 0; right: 0; bottom: 120px; z-index: 8; display: flex; justify-content: center; transform-origin: 50% 100%; white-space: nowrap; pointer-events: none; }

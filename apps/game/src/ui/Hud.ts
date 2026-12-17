@@ -113,9 +113,11 @@ export class Hud {
     this.soundBtn.setAttribute('aria-pressed', String(muted));
   }
 
+  /** Hide the thumb controls and temporary notices while a pause card owns the screen. */
   setPaused(paused: boolean): void {
     if (paused === this.paused) return;
     this.paused = paused;
+    document.body.classList.toggle('game-paused', paused);
     this.pauseBtn.innerHTML = pauseIcon(paused);
     this.pauseBtn.setAttribute('aria-pressed', String(paused));
   }

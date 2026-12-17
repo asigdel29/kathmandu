@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadResume, parseSave, rememberControlsSeen, SAVE_KEY, type SaveData, type SaveStorage, serialiseSave, startAutosave, writeSave } from './Save.ts';
+import { loadResume, parseSave, rememberControls, SAVE_KEY, type SaveData, type SaveStorage, serialiseSave, startAutosave, writeSave } from './Save.ts';
 
 class FakeStorage implements SaveStorage {
   readonly map = new Map<string, string>();
@@ -140,7 +140,24 @@ describe('startAutosave', () => {
   });
 });
 
-describe('the controls-card flag', () => {
+describe('first-visit progress and the old controls-card flag', () => {
+  it('keeps the next action across links and clears it on completion or reset', () => {
+    const s = stored({ visited: ['asan-chowk'] });
+    for (const step of ['look', 'enter'] as const) {
+      rememberControls(s, () => ({ ...save, x: 999 }), step);
+      expect(loadResume(s, '?place=asan-chowk&t=12:00')).toEqual({ controlsStep: step, visited: ['asan-chowk'] });
+      expect(parseSave(s.getItem(SAVE_KEY))?.x).toBe(save.x);
+    }
+    rememberControls(s, () => save, undefined);
+    expect(parseSave(s.getItem(SAVE_KEY))).toEqual({ ...save, visited: ['asan-chowk'], controlsSeen: true });
+    expect(loadResume(stored({ controlsStep: 'enter' }), '?reset=1')).toEqual({});
+  });
+  it('never revives a finished guide or discards a valid position for a bad optional step', () => {
+    expect(loadResume(stored({ controlsSeen: true, controlsStep: 'look' }), '')).not.toHaveProperty('controlsStep');
+    for (const bad of ['done', 'unknown', 1, false, null, ['enter']]) {
+      expect(parseSave(JSON.stringify({ ...save, controlsStep: bad }))).toEqual(save);
+    }
+  });
   it('round trips as part of the entry and is absent until set', () => {
     expect(parseSave(serialiseSave(save))).not.toHaveProperty('controlsSeen');
     expect(parseSave(serialiseSave({ ...save, controlsSeen: true }))).toEqual({ ...save, controlsSeen: true });
@@ -156,27 +173,27 @@ describe('the controls-card flag', () => {
     expect(loadResume(s, '?tile=x14_y17&t=06:00&vehicle=taxi').controlsSeen).toBe(true);
     expect(loadResume(stored(), '').controlsSeen).toBeUndefined();
   });
-  it('reset=1 forgets it, so the card shows again', () => {
+  it('reset=1 forgets it, so the steps show again', () => {
     const s = stored({ controlsSeen: true });
     expect(loadResume(s, '?reset=1')).toEqual({});
     expect(loadResume(s, '').controlsSeen).toBeUndefined();
   });
-  it('rememberControlsSeen keeps the stored position and sets the flag', () => {
+  it('keeps the stored position and sets the flag', () => {
     const s = stored();
-    rememberControlsSeen(s, () => ({ ...save, x: 999 }));
+    rememberControls(s, () => ({ ...save, x: 999 }), undefined);
     expect(parseSave(s.getItem(SAVE_KEY))).toEqual({ ...save, controlsSeen: true });
   });
-  it('rememberControlsSeen writes a fresh entry from the snapshot on a first visit', () => {
+  it('writes a fresh entry from the snapshot on a first visit', () => {
     const s = new FakeStorage();
-    rememberControlsSeen(s, () => ({ ...save, x: 5 }));
+    rememberControls(s, () => ({ ...save, x: 5 }), undefined);
     expect(loadResume(s, '').controlsSeen).toBe(true);
     expect(parseSave(s.getItem(SAVE_KEY))?.x).toBe(5);
   });
-  it('rememberControlsSeen survives a storage that throws or a snapshot that is not ready', () => {
+  it('survives a storage that throws or a snapshot that is not ready', () => {
     const bad: SaveStorage = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('quota'); }, removeItem: () => { throw new Error('denied'); } };
-    expect(() => rememberControlsSeen(bad, () => save)).not.toThrow();
+    expect(() => rememberControls(bad, () => save, 'look')).not.toThrow();
     const s = new FakeStorage();
-    expect(() => rememberControlsSeen(s, () => { throw new Error('not ready'); })).not.toThrow();
+    expect(() => rememberControls(s, () => { throw new Error('not ready'); }, undefined)).not.toThrow();
     expect(s.map.has(SAVE_KEY)).toBe(false);
   });
   it('autosave snapshots that carry the flag keep it', () => {

@@ -7,6 +7,8 @@ import promptCss from '../ui/actionPrompt.css?inline';
 import type { VehicleKind } from '@ktm/schema/vehicle-types';
 import { PromptState } from '../ui/actionPrompt.ts';
 import { ActionPromptTag } from '../ui/ActionPromptTag.ts';
+import type { FirstStep } from '../ui/firstSteps.ts';
+import { FirstStepTag } from '../ui/FirstStepTag.ts';
 import { DeviceWatch } from '../input/DeviceWatch.ts';
 import { Gamepads } from '../input/Gamepads.ts';
 import type { GameKeyEvent, Input } from '../input/Input.ts';
@@ -31,8 +33,8 @@ const sendKey = (device: 'pad' | 'touch'): KeyEmit => (type, code) => {
   document.body.dispatchEvent(event);
 };
 
-/** Update the touch buttons and the HUD from the same reach check, after the physics steps. */
-export type SyncControls = (mode: ControlsMode, near: VehicleKind | undefined, covered: boolean) => void;
+/** Update the touch buttons, the action and the first steps from one reach check and one input device. */
+export type SyncControls = (mode: ControlsMode, near: VehicleKind | undefined, covered: boolean, step?: FirstStep) => void;
 
 /**
  * Put the gamepad and the touch layout on the game's input. They write the state the keyboard and the mouse write (keys as
@@ -40,7 +42,7 @@ export type SyncControls = (mode: ControlsMode, near: VehicleKind | undefined, c
  * start of each frame. Only the gamepad needs to know which camera is active before the player moves.
  * The prompt for the action in reach comes with them, as a tag in `hud`: it shows the control of the device used last.
  */
-export function installControls(input: Input, exploring: () => boolean, hud: HTMLElement): SyncControls {
+export function installControls(input: Input, exploring: () => boolean, hud: HTMLElement, skipSteps: () => void): SyncControls {
   const pads = new Gamepads();
   const padKeys = new KeyLatch(sendKey('pad'));
   const sendTouch = sendKey('touch');
@@ -50,6 +52,7 @@ export function installControls(input: Input, exploring: () => boolean, hud: HTM
   const coarse = matchMedia('(pointer: coarse)');
   const devices = new DeviceWatch(window, coarse.matches);
   const prompt = new PromptState(new ActionPromptTag(hud));
+  let guide: FirstStepTag | undefined;
   let touch: TouchControls | undefined;
   /** The touch layout exists exactly while the pointer is coarse (a tablet can gain or lose a mouse). */
   const fitPointer = (): void => {
@@ -79,8 +82,10 @@ export function installControls(input: Input, exploring: () => boolean, hud: HTM
     padKeys.set(pad?.keys ?? none);
     touchKeys.set(touch?.running ? run : none);
   };
-  return (mode, near, covered) => {
+  return (mode, near, covered, step) => {
     touch?.sync(mode, near !== undefined);
     prompt.sync(covered ? undefined : mode, near, devices.device);
+    if (step && !covered) guide ??= new FirstStepTag(hud, skipSteps);
+    guide?.sync(covered ? undefined : step, mode, devices.device, near !== undefined);
   };
 }

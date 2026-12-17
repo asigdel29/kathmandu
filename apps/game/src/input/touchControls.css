@@ -11,7 +11,10 @@
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
     --touch-b: calc(18px + env(safe-area-inset-bottom, 0px));
   }
-  body.capture #touch, body.map-open #touch { display: none; }
+  #boot ~ #touch, body.capture #touch, body.map-open #touch { display: none; }
+  /* The thumb already has Walk / Explore. Only the vehicle door should say Exit. */
+  .hud-cam .cam-row:not(.ex-tools) { display: contents; }
+  .hud-cam .btn.primary { display: none; }
   .touch-look, .touch-stick-zone { position: absolute; pointer-events: auto; touch-action: none; }
   .touch-look { inset: 0; }
   .touch-stick-zone { left: 0; bottom: 0; width: 50%; height: 46%; }

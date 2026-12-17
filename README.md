@@ -12,7 +12,9 @@ Kathmandu is a paper model of the whole Kathmandu Valley that you explore in a b
 
 ## How to play
 
-The game starts in Explore, with the map camera above the valley. Use the mode bar to change to Walk, Drive, Sail or Fly. The controls card shows the keys of the active camera. Open the controls card again from Pause, then Controls.
+The game starts in Explore, with the map camera above the valley. Follow the three tips to move, turn the view and enter a vehicle. Select Skip to hide the tips.
+
+Use the mode bar to change to Walk, Drive, Sail or Fly. Select Pause, then Controls for the full guide to the active camera.
 
 The game uses a keyboard and a mouse, a gamepad, or touch on a phone or a tablet. `docs/controls.md` gives the gamepad buttons and the touch controls.
 
@@ -111,7 +113,7 @@ profile, and prints one table per profile with every figure against `apps/game/p
 | desktop | 1920x1080 at DPR 2 | this Mac's GPU, no throttle |
 | phone | 390x844 at DPR 2 | CPU 4x slower, Fast 4G (9 Mbps down, 1.5 Mbps up, 170 ms round trip) through CDP |
 
-The route is about 60 s: load, put the controls card away, six 5 s Explore legs across the valley (Boudha, Bhaktapur,
+The route is about 60 s: load, six 5 s Explore legs across the valley (Boudha, Bhaktapur,
 Patan, Kirtipur, Swayambhu, Asan), the switch to Walk, 20 s walking in Asan, the switch back to Explore, 2 s still, the switch
 to Drive and 4 s driving. The recorder logs every animation frame, every draw call and every long task, and the game
 leaves user-timing marks (`ktm:*`) for its start-up stages and the time each tile's parse, dress, page, physics and props
@@ -190,7 +192,7 @@ Two rules keep the first frame light: read the manifest with `readManifest` (no 
 ### The earlier route (`--route legacy`)
 
 `bun run perf -- --route legacy` builds the game, serves the build and drives it in a real browser window with the GPU on, along one fixed
-60 s route: load, 5 s standing behind the controls card, walk 20 s (W held, a short D tap every 3 s), pause 10 s, resume,
+60 s route: load, stand for 5 s, walk 20 s (W held, a short D tap every 3 s), pause 10 s, resume,
 walk 20 s, stand 5 s. A recorder injected before the page loads logs every animation frame, every draw call and every long
 task. It prints one table:
 

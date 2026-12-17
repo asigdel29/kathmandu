@@ -25,7 +25,7 @@ type Door = 'none' | 'enter' | 'exit';
 interface ButtonSpec { cls: string; code: string; text: string; label: string }
 
 const BUTTONS: readonly ButtonSpec[] = [
-  { cls: 'touch-view', code: 'KeyV', text: 'Explore', label: 'Walk here, or back to the map camera' },
+  { cls: 'touch-view', code: 'KeyV', text: 'Explore', label: 'Explore with the map camera' },
   { cls: 'touch-pick', code: 'KeyG', text: 'Drive', label: 'Pick a vehicle' },
   { cls: 'touch-horn', code: 'KeyH', text: 'Horn', label: 'Horn' },
   { cls: 'touch-jump', code: 'Space', text: 'Jump', label: 'Jump, or flap harder' },
@@ -44,7 +44,8 @@ export class TouchControls {
 
   private readonly base = h('div', { class: 'touch-stick' });
   private readonly knob = h('div', { class: 'touch-knob' });
-  private readonly viewLabel = h('span', { text: 'Explore' });
+  /** The view button names the destination, not both possible directions. */
+  private readonly viewButton: HTMLButtonElement;
   /** The visible action and its accessible name must change together. */
   private readonly doorButton: HTMLButtonElement;
   /** The pointer on the stick and where it went down, CSS pixels; -1 with no thumb on it. */
@@ -74,8 +75,9 @@ export class TouchControls {
     const buttons = new Map<string, HTMLButtonElement>();
     for (const spec of BUTTONS) buttons.set(spec.cls, this.button(spec));
     this.doorButton = buttons.get('touch-door')!;
+    this.viewButton = buttons.get('touch-view')!;
     const pads = h('div', { class: 'touch-pads' },
-      h('div', { class: 'touch-row' }, buttons.get('touch-view'), buttons.get('touch-pick')),
+      h('div', { class: 'touch-row' }, this.viewButton, buttons.get('touch-pick')),
       h('div', { class: 'touch-row' }, buttons.get('touch-horn'), buttons.get('touch-jump'), this.doorButton),
       h('div', { class: 'touch-row' }, buttons.get('touch-brake'), buttons.get('touch-go')));
     this.root = h('div', { id: 'touch' }, lookZone, stickZone, this.base, pads);
@@ -94,8 +96,7 @@ export class TouchControls {
 
   /** One paper button that holds a key while a finger is on it. */
   private button(spec: ButtonSpec): HTMLButtonElement {
-    const label = spec.cls === 'touch-view' ? this.viewLabel : h('span', { text: spec.text });
-    const el = h('button', { class: `btn touch-btn ${spec.cls}`, type: 'button', 'aria-label': spec.label }, label);
+    const el = h('button', { class: `btn touch-btn ${spec.cls}`, type: 'button', 'aria-label': spec.label, text: spec.text });
     const up = (e: PointerEvent): void => {
       const code = this.held.get(e.pointerId);
       if (code === undefined) return;
@@ -185,7 +186,8 @@ export class TouchControls {
       this.release();
       this.mode = mode;
       this.root.dataset.mode = mode;
-      this.viewLabel.textContent = mode === 'explore' ? 'Walk' : 'Explore';
+      this.viewButton.textContent = mode === 'explore' ? 'Walk' : 'Explore';
+      this.viewButton.setAttribute('aria-label', mode === 'explore' ? 'Walk here' : 'Explore with the map camera');
     }
     const door: Door = mode === 'explore' ? 'none' : mode !== 'walk' ? 'exit' : canEnter ? 'enter' : 'none';
     if (door !== this.door) {

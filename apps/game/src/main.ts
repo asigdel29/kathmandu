@@ -30,9 +30,11 @@ import { ACTIVITIES } from './activities/types.ts';
 import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
-import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
+import { controlsProgress, loadResume, rememberControls, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
+import { MOVE_CODES } from './ui/controls.ts';
+import { advanceStep, type FirstStep } from './ui/firstSteps.ts';
 import { PaperMenus } from './ui/Menus.ts';
 import { CameraUi } from './ui/CameraUi.ts';
 import { ExploreHud } from './ui/ExploreHud.ts';
@@ -451,7 +453,13 @@ async function main(): Promise<void> {
   const slowmo = Number(uiQuery.get('slowmo'));
   if (slowmo > 1) document.documentElement.style.setProperty('--slow', String(Math.min(slowmo, 20)));
   const placeIndex = buildPlaceIndex(heroPlaces, zonesJson.circles);
-  let controlsSeen = resume.controlsSeen === true;
+  let firstStep: FirstStep | undefined = resume.controlsSeen ? undefined : resume.controlsStep ?? 'move';
+  // Install only after the initial vehicle and activity. A saved seat is not an action by the player.
+  let teach: ((action: FirstStep | 'skip') => void) | undefined;
+  const moveKeyDown = (): boolean => {
+    for (const code of MOVE_CODES) if (input.isDown(code)) return true;
+    return false;
+  };
   let menus!: PaperMenus;
   let sky!: SkyCard;
   const hud = new Hud(document.getElementById('hud')!, {
@@ -462,7 +470,6 @@ async function main(): Promise<void> {
   menus = new PaperMenus(document.getElementById('paper-ui')!, {
     onTogglePause: () => { clock.togglePause(); },
     onToggleSound: () => { audio.toggleMute(); },
-    onControlsSeen: () => { controlsSeen = true; rememberControlsSeen(storage, () => snapshot()); },
   });
   // The mode bar (Walk, Drive, Sail, Fly) is in the first frame's interface: its tabs open what comes after it, and a tab pressed before then is kept.
   const modeBar = new ModeBar(document.getElementById('paper-ui')!);
@@ -846,6 +853,7 @@ async function main(): Promise<void> {
     // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
     player.setDriving(v.seatFrame, driveKit!.seatOffset(v.type), seatKind(v.type));
     follow.setMode('drive');
+    teach?.('enter');
   };
   /** A vehicle gets its physics body: the physics chunk is loaded first if it has not been (a moment the first time, none when the walk up to the vehicle preloaded it). */
   const embody = async (v: Vehicle): Promise<void> => {
@@ -1124,7 +1132,7 @@ async function main(): Promise<void> {
   let syncControls: import('./late/controlsKit.ts').SyncControls | undefined;
   const installControls = async (): Promise<void> => {
     const kit = await loadUi();
-    syncControls = kit.installControls(input, () => director.mode === 'explore', document.getElementById('hud')!);
+    syncControls = kit.installControls(input, () => director.mode === 'explore', document.getElementById('hud')!, () => teach?.('skip'));
   };
   if (!lean) await installControls(); else defer('controls', 2, installControls);
   // Sail and Fly: before the first frame for a ride a link asks for, else just after it.
@@ -1278,12 +1286,19 @@ async function main(): Promise<void> {
   const snapshot = (): SaveData => {
     const car: Vehicle | null = driving;
     const p = car ? car.group.position : sailing || flight ? lastFoot : player.position;
-    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
+    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...controlsProgress(firstStep), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
-  // First load: the controls card rises once and stays until dismissed (Esc, Enter, the button or the first move key); the save remembers it. Behind the loading screen it waits for the hand-off.
-  const openControlsCard = (): void => { if (!controlsSeen && !config.test && !document.body.classList.contains('capture')) menus.openControls('first-time'); };
-  if (!boot) openControlsCard();
+  if (firstStep && !config.test && !document.body.classList.contains('capture')) {
+    teach = (action) => {
+      if (loading) return;
+      const next = advanceStep(firstStep, action);
+      if (firstStep === next) return;
+      firstStep = next;
+      if (!next) teach = undefined;
+      rememberControls(storage, snapshot, next);
+    };
+  }
 
   let autodriveLeft = config.autodrive ? AUTODRIVE_S : 0;
   input.autodrive = autodriveLeft > 0;
@@ -1315,6 +1330,9 @@ async function main(): Promise<void> {
     graph.sync(navTiles());
     // Explore has no one standing in the world: WASD pan, E and F are camera keys, and traffic only needs updating while the view is close.
     const exploring = director.mode === 'explore';
+    const learning = teach && !director.flying && !driving && !sailing && !flight;
+    const before = director.view;
+    const footX = player.position.x, footZ = player.position.z;
     const camFocus = exploreTarget();
     const nearView = !exploring || director.dist <= RING_NEAR_M;
     if (flight) skyNow = ridesKit!.makeSky(groundY, clock.time);
@@ -1427,8 +1445,7 @@ async function main(): Promise<void> {
       if (photoOn && director.mode !== 'explore') { photoOn = false; ui.setPhoto(false); }
       if (tourNow.active) {
         // the player took the camera: the tour holds where it is rather than dragging the view back
-        const panKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => input.isDown(k));
-        if (!menuOpen && (gestures.dragStart || gestures.zoom.length > 0 || gestures.turnDeg !== 0 || gestures.tiltDeg !== 0 || gestures.dbl || panKeys)) tourNow.interrupt();
+        if (!menuOpen && (gestures.dragStart || gestures.zoom.length > 0 || gestures.turnDeg !== 0 || gestures.tiltDeg !== 0 || gestures.dbl || moveKeyDown())) tourNow.interrupt();
         for (const ev of tourNow.update(frameDt, { flying: director.flying, at: director.view, ready: (s) => streamer.loaded().has(s.tile as TileId) })) {
           if (ev.type === 'fly') director.flyTo(ev.view, ev.seconds);
           else if (ev.type === 'arrive' && visits.mark(ev.stop.slug)) onVisited(ev.stop);
@@ -1587,9 +1604,23 @@ async function main(): Promise<void> {
     if (clock.pausedByPlayer && input.pointerLocked) input.releasePointer();
     hud.setPaused(clock.pausedByPlayer);
     menus.sync({ paused: clock.pausedByPlayer, muted: audio.state.muted, clock: formatClock(clock.time), place: placeNow.latin, listOpen: missions?.listOpen ?? false, list: missions?.listView() ?? NO_LIST, mission: missions?.hudView(actor.x, actor.z, clock.time) });
-    const covered = loading || busy || entering || director.flying || clock.pausedByPlayer || menus.controlsOpen || sky.isOpen ||
+    const covered = loading || busy || entering || modeBusy || director.flying || clock.pausedByPlayer || sky.isOpen ||
       mapOpen || missions?.listOpen || exploreUi?.anyOpen || drive?.picker.isOpen || !!drive?.pickers.open;
-    syncControls?.(director.mode === 'explore' ? 'explore' : debug.mode, inReach?.type, covered);
+    const mode = director.mode === 'explore' ? 'explore' : debug.mode;
+    const guideOpen = teach && !covered && !photoOn && !tourNow?.active;
+    if (learning && guideOpen && (mode === 'walk' || mode === 'explore')) {
+      // A tap, a wall, a flight and a coasting camera are not a move. Only a real change after input counts.
+      const view = director.view;
+      if (firstStep === 'move') {
+        const moved = exploring
+          ? (gestures.dragAt || moveKeyDown()) && Math.hypot(view.x - before.x, view.z - before.z) > 0.001
+          : player.speed > 0.05 && (input.analog.x || input.analog.y || moveKeyDown()) && (footX !== player.position.x || footZ !== player.position.z);
+        if (moved) teach?.('move');
+      } else if (firstStep === 'look' && before.heading !== view.heading && (gestures.turnDeg || input.lookDelta.x || input.isDown('KeyQ') || input.isDown('KeyE'))) {
+        teach?.('look');
+      }
+    }
+    syncControls?.(mode, inReach?.type, covered, guideOpen ? firstStep : undefined);
     debug.mission = m ? { id: m.mission.id, status: m.status, step: m.stepIndex, markers: markers?.count ?? 0 } : null;
     latency.lap('map, minimap, missions, menus');
     input.endFrame(!config.freeze && steps === 0);
@@ -1915,7 +1946,6 @@ async function main(): Promise<void> {
     loader.priority = 'auto'; warmer.eager = false; dyn.reset(); stagePace.task = false; behindTheScreen.on = false;
     window.__ktmStart = { tiles: startIds, at: performance.now() };
     performance.mark('ktm:handoff');
-    openControlsCard();
     await screen.handOff();
     performance.mark('ktm:loaded');
     window.__ktmLoaded = true;
@@ -1926,7 +1956,7 @@ async function main(): Promise<void> {
     void settleAndHandOff(boot).catch(async (e: unknown) => {
       console.warn('loading:', e);
       loading = false; streamer.standing = false; if (street) street.props.standing = false; loader.priority = 'auto'; warmer.eager = false; stagePace.task = false; behindTheScreen.on = false;
-      openControlsCard(); await boot.handOff(); window.__ktmLoaded = true; releaseRest();
+      await boot.handOff(); window.__ktmLoaded = true; releaseRest();
     });
   }
 }

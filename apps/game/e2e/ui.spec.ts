@@ -15,49 +15,97 @@ async function ready(page: Page): Promise<void> {
 const controlsCard = (page: Page) => page.locator('[aria-label="Controls"]');
 const pauseCard = (page: Page) => page.locator('[aria-label="Paused"]');
 const running = (page: Page) => page.evaluate(() => document.getAnimations().length);
-const saved = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null') as { controlsSeen?: boolean } | null, KEY);
+const saved = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null') as { controlsSeen?: boolean; controlsStep?: string } | null, KEY);
 
-test('the controls card shows on first load, a key dismisses it at once, and the save remembers', async ({ page }) => {
+test('first steps resume after a reload; pause and camera hand-offs do not teach an action', async ({ page }) => {
   const errors: Error[] = [];
   page.on('pageerror', (e) => { errors.push(e); });
 
-  await page.goto('/?traffic=0&peds=0&freeze=1');
+  await page.goto('/?traffic=0&peds=0&weather=clear');
   await ready(page);
-  await expect(controlsCard(page)).toHaveAttribute('data-open', 'true');
-  await expect(controlsCard(page)).toHaveAttribute('data-motion', 'rise');
-  expect((await saved(page))?.controlsSeen).toBeUndefined();
-  for (const text of ['W', 'A', 'S', 'D', 'E', 'M', 'P', 'N']) await expect(controlsCard(page).locator('kbd', { hasText: new RegExp(`^${text}$`) }).first()).toBeAttached();
-
-  // Escape is a key press: the card is gone in the same frame, with no transition running.
-  await page.keyboard.press('Escape');
+  const hint = page.locator('#first-step');
+  await expect(hint).toHaveAttribute('data-step', 'move');
+  await expect(hint).toContainText('WASD');
   await expect(controlsCard(page)).toHaveAttribute('data-open', 'false');
-  await expect(controlsCard(page)).toHaveAttribute('data-motion', 'instant');
-  expect(await running(page), 'transitions running after a key dismissal').toBe(0);
-  await expect.poll(async () => (await saved(page))?.controlsSeen).toBe(true);
-
-  // Reloading does not show it again; reset=1 forgets the flag and does.
+  expect((await saved(page))?.controlsSeen).toBeUndefined();
+  await page.keyboard.press('Escape');
+  await expect(hint).toBeHidden();
+  await page.keyboard.press('w');
+  await page.keyboard.press('Escape');
+  await expect(hint).toHaveAttribute('data-step', 'move');
+  await page.keyboard.down('ArrowRight');
+  await expect(hint).toContainText(/\bQ\b/);
+  await page.keyboard.up('ArrowRight');
+  expect((await saved(page))?.controlsStep).toBe('look');
   await page.reload();
   await ready(page);
-  await expect(controlsCard(page)).toHaveAttribute('data-open', 'false');
-  await page.goto('/?traffic=0&peds=0&freeze=1&reset=1');
-  await ready(page);
-  await expect(controlsCard(page)).toHaveAttribute('data-open', 'true');
+  await expect(hint).toHaveAttribute('data-step', 'look');
+  await page.keyboard.press('v');
+  await expect(hint).toBeHidden();
+  await expect(hint).toBeVisible({ timeout: 20_000 });
+  await expect(hint).toHaveAttribute('data-step', 'look');
+  await page.keyboard.down('q');
+  await expect(hint).toHaveAttribute('data-step', 'enter');
+  await page.keyboard.up('q');
+  await hint.getByRole('button', { name: /skip/i }).click();
+  await expect(hint).toBeHidden();
+  expect((await saved(page))?.controlsSeen).toBe(true);
+  expect((await saved(page))?.controlsStep).toBeUndefined();
   expect(errors, 'page errors').toEqual([]);
 });
 
-test('the Got it button dismisses the card with a hinge tilt, not a rise', async ({ page }) => {
+test('a save from the old controls card hides every step until reset', async ({ page }) => {
+  await page.goto('/world/manifest.json');
+  await page.evaluate((key) => {
+    localStorage.setItem(key, JSON.stringify({ version: 1, x: -6204, y: 51, z: -702, heading: 0, timeOfDay: 12, vehicle: null, savedAt: Date.now(), controlsSeen: true }));
+  }, KEY);
+  await page.goto('/?traffic=0&peds=0&weather=clear');
+  await ready(page);
+  await expect(page.locator('#action-prompt')).toBeAttached();
+  await expect(page.locator('#first-step')).toBeHidden();
+  await expect(controlsCard(page)).toHaveAttribute('data-open', 'false');
+  await page.goto('/?traffic=0&peds=0&weather=clear&reset=1');
+  await ready(page);
+  await expect(page.locator('#first-step')).toHaveAttribute('data-step', 'move');
+});
+
+test('Pause keeps the full keyboard controls; Got it returns to pause without skipping a step', async ({ page }) => {
   await page.goto('/?traffic=0&peds=0&freeze=1&reset=1');
   await ready(page);
+  await page.keyboard.press('Escape');
+  const open = pauseCard(page).getByRole('button', { name: 'Controls' });
+  await open.click();
+  await expect(controlsCard(page)).toHaveAttribute('data-open', 'true');
+  await expect(controlsCard(page)).toHaveAttribute('data-motion', 'tilt');
+  for (const text of ['W', 'A', 'S', 'D', 'E', 'M', 'P', 'N']) await expect(controlsCard(page).locator('kbd', { hasText: new RegExp(`^${text}$`) }).first()).toBeVisible();
+  // A short display needs keyboard access to the scrollable list without moving focus into the game.
+  await page.keyboard.press('Tab');
+  const rows = controlsCard(page).getByRole('region', { name: /controls/i });
+  await expect(rows).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(rows.locator('.row').last()).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Shift+Tab');
+  await expect(controlsCard(page).getByRole('button', { name: /got it/i })).toBeFocused();
+  await page.keyboard.press('p');
+  await expect(controlsCard(page)).toHaveAttribute('data-open', 'true');
   await controlsCard(page).getByRole('button', { name: /got it/i }).click();
   await expect(controlsCard(page)).toHaveAttribute('data-open', 'false');
   await expect(controlsCard(page)).toHaveAttribute('data-motion', 'tilt');
-  await expect.poll(async () => (await saved(page))?.controlsSeen).toBe(true);
+  await expect(pauseCard(page)).toHaveAttribute('data-open', 'true');
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect(controlsCard(page)).toHaveAttribute('data-motion', 'instant');
+  await page.keyboard.press('Escape');
+  await expect(controlsCard(page)).toHaveAttribute('data-open', 'false');
+  await expect(open).toBeFocused();
+  await page.keyboard.press('p');
+  await expect(page.locator('#first-step')).toBeVisible();
+  expect((await saved(page))?.controlsSeen).toBeUndefined();
 });
 
 test('pause by key is instant; pause by the button tilts; the place tag names the ground in two scripts', async ({ page }) => {
   await page.goto('/?traffic=0&peds=0&reset=1');
   await ready(page);
-  await page.keyboard.press('Escape'); // dismiss the controls card (a key: instant)
   await expect(page.locator('#hud .tag.place .dev')).toHaveText(/[\u0900-\u097F]/);
   await expect(page.locator('#hud .tag.place .latin')).toHaveText(/[A-Za-z]/);
   await expect(page.locator('#hud .tag.clock .time')).toHaveText(/^\d\d:\d\d$/);
@@ -86,7 +134,6 @@ test('the credits open from the pause menu, list the attributions, and keep the 
   page.on('pageerror', (e) => { errors.push(e); });
   await page.goto('/?traffic=0&peds=0&reset=1');
   await ready(page);
-  await page.keyboard.press('Escape'); // dismiss the controls card
   await page.keyboard.press('Escape'); // pause
   await expect(pauseCard(page)).toHaveAttribute('data-open', 'true');
 
@@ -133,20 +180,20 @@ test.describe('reduced motion', () => {
     await page.goto('/?traffic=0&peds=0&reset=1');
     await ready(page);
     await page.keyboard.press('Escape');
-    await page.keyboard.press('Escape');
     await pauseCard(page).getByRole('button', { name: /credits/i }).click();
     await expect(creditsCard(page)).toHaveAttribute('data-open', 'true');
     await expect(creditsCard(page)).toHaveAttribute('data-motion', 'fade');
     expect(await creditsCard(page).locator('.hinge').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
   });
 
-  test('cards fade and never move: a pointer press and the first-load card both use the fade', async ({ page }) => {
+  test('pause and controls fade and never move', async ({ page }) => {
     await page.goto('/?traffic=0&peds=0&freeze=1&reset=1');
     await ready(page);
+    await page.locator('#hud .hud-tr button').first().click();
+    await pauseCard(page).getByRole('button', { name: 'Controls' }).click();
     await expect(controlsCard(page)).toHaveAttribute('data-open', 'true');
     await expect(controlsCard(page)).toHaveAttribute('data-motion', 'fade');
     await controlsCard(page).getByRole('button', { name: /got it/i }).click();
-    await page.locator('#hud .hud-tr button').first().click();
     await expect(pauseCard(page)).toHaveAttribute('data-open', 'true');
     await expect(pauseCard(page)).toHaveAttribute('data-motion', 'fade');
     const transforms = await page.evaluate(() => [...document.querySelectorAll('.card')].flatMap((c) => [getComputedStyle(c).transform, getComputedStyle(c.querySelector('.hinge')!).transform]));

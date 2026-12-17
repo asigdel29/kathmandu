@@ -35,5 +35,39 @@ export const EXPLORE_CONTROLS: readonly ControlRow[] = [
   { label: 'Missions', keys: [[k('J', 'KeyJ')]] },
 ];
 
-/** Keys that count as "the player has started playing": the first of these dismisses the first-load card. */
+/** Actions available under the thumbs, including the modes shared by both cameras. */
+type TouchRow = readonly [control: string, action: string];
+
+/** The mode bar and the buttons beside the clock stay in both views. */
+const TOUCH_COMMON: readonly TouchRow[] = [
+  ['Drive', 'Choose a vehicle, then tap Start driving.'],
+  ['Sail or Fly', 'Choose a boat or a flight.'],
+  ['Pause', 'Tap the pause button beside the clock.'],
+  ['Sound', 'Tap the speaker to mute or unmute.'],
+];
+
+/** The free camera has gestures instead of a stick. */
+export const TOUCH_EXPLORE: readonly TouchRow[] = [
+  ['Move the map', 'Drag with one finger.'],
+  ['Turn the view', 'Twist two fingers.'],
+  ['Zoom', 'Pinch or spread two fingers.'],
+  ['Tilt the view', 'Slide two fingers up or down.'],
+  ['Walk', 'Start near the centre of the view.'],
+  ...TOUCH_COMMON,
+];
+
+/** A ride replaces the Jump button with the controls for that ride. */
+export const TOUCH_WALK: readonly TouchRow[] = [
+  ['Move or steer', 'Drag the left stick. Push it all the way to run.'],
+  ['Turn or tilt', 'Drag on the right side of the screen.'],
+  ['Jump', 'Jump on foot or flap in flight.'],
+  ['Enter or Exit', 'Get in near a parked vehicle or leave your ride.'],
+  ['Forward', 'Hold the up arrow.'],
+  ['Brake', 'Hold the down arrow to stop, then reverse.'],
+  ['Horn', 'Sound the horn in a vehicle.'],
+  ['Explore', 'Return to the map camera.'],
+  ...TOUCH_COMMON,
+];
+
+/** Movement keys for both the free camera and the walker. */
 export const MOVE_CODES: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);

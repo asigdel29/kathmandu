@@ -86,8 +86,8 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | Weenies / landmarks | Have | `world/HeroLoader.ts`, `sky/Peaks.ts` | Landmark models and the tagged peaks show above the roofs. |
 | Golden path | Gap | `main.ts` | The first visit starts in the map view with no first aim. |
 | Breadcrumbing | Partial | `map/waypoint.ts`, `ui/Hud.ts` | A tag shows the bearing and the distance. A route along the roads is absent. |
-| Onboarding / FTUE | Partial | `ui/Menus.ts`, `ui/controls.ts` | A card of 14 key rows opens one time. On touch it lists keys only. |
-| Teach by doing | Gap | `ui/Menus.ts` | The first move key closes the card. No step asks the player to do an action. |
+| Onboarding / FTUE | Partial | `ui/firstSteps.ts`, `ui/Menus.ts` | Three tips use the current device. The first-minute playtest is still open. |
+| Teach by doing | Have | `ui/firstSteps.ts`, `main.ts` | Move, turn the view and enter a vehicle. Each action advances the guide. |
 | Diegetic UI | Have | `ui/mapPaper.ts`, `ui/paperEdge.ts`, `missions/Markers.ts` | The HUD is paper tags, and the markers stand in the world. |
 | Social presence | Not for this game | `explore/link.ts` | The game has one player. A shared link and the live aircraft are the nearest items. |
 | Collections / completionism | Have | `explore/landmarks.ts`, `ui/ExploreUi.ts` | The Landmarks card stamps each visited landmark and shows the count. |
@@ -420,11 +420,10 @@ Each item gives the feeling today, the change, the files, the test and the size.
 
 ### 1. Teach the first minute by doing (#360)
 
-- Today: a card with 14 rows of keys opens, and the first move key closes it. On touch the card lists keys only.
-- Change: three steps (move, turn the view, enter a vehicle). Each step completes when the player does the action.
-- Files: `ui/Menus.ts`, `ui/controls.ts`, `state/Save.ts`, `main.ts`.
-- Test: an end-to-end run on a 390x844 touch profile completes the three steps and finds no key name.
-- Size: medium.
+- Result: the guide saves the next action. Pause still has the full controls card.
+- Files: `ui/firstSteps.ts`, `ui/Menus.ts`, `state/Save.ts`, `main.ts`.
+- Test: `e2e/controls.spec.ts` completes the three steps on a 390x844 touch profile without a keyboard.
+- Open: check that four of five new players enter a vehicle in 60 seconds.
 
 ### 2. Show a prompt for the action in reach (#361)
 

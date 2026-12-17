@@ -3,6 +3,18 @@
 This note gives the mapping of each input device and the rules the input path obeys.
 The code is in `apps/game/src/input/`. The part that loads after the first frame is `apps/game/src/late/controlsKit.ts`.
 
+## First visit
+
+Move, turn the view and enter a vehicle. Each tip shows the control for the last device you used.
+The guide waits while a menu is open or you are in a ride. You can play without the guide.
+
+- Select Skip to stop the tips.
+- Select Pause, then Controls to see the controls for your view.
+- Close Controls to return to Pause. This does not change your progress.
+
+The game saves the next action. An old save with `controlsSeen` set to `true` needs no tips.
+The `reset=1` option clears the entire save, not only the tips.
+
 ## One state path
 
 The keyboard writes the state of the `Input` class. The camera and the physics steps read that state in the same frame.
@@ -75,5 +87,6 @@ All the edge cards obey the safe-area insets of the device.
 ## Tests
 
 - `bun run test`: `padMap.test.ts` (dead zones, button table), `virtualStick.test.ts` (stick maths), `KeyLatch.test.ts`, `Input.test.ts` (analog input).
-- `bun run e2e`: `controls.spec.ts` uses touch events and a mock gamepad to exit a taxi, walk, enter, drive and exit.
+- `bun run e2e`: `controls.spec.ts` checks the first visit on a phone and the taxi controls with touch and a gamepad.
+- `ui.spec.ts` checks the keyboard steps, the controls card and progress after a reload.
 - `prompt.spec.ts` checks the tag and the touch button in the frame that the action changes.

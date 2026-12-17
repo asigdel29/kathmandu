@@ -9,24 +9,30 @@
  * - `t` keeps the saved time unused;
  * - `vehicle` keeps the saved vehicle unused.
  * Entries that fail to parse, carry another version or hold malformed fields are ignored and cleared.
- * `controlsSeen` (optional) records that the first-load controls card was dismissed; a value that is not `true` counts as unseen.
+ * `controlsSeen` also covers saves from the old controls card. An unfinished guide keeps only the next step.
  */
 import { isVehicleType, type VehicleKind as VehicleType } from '@ktm/schema/vehicle-types';
+import type { FirstStep } from '../ui/firstSteps.ts';
 
 export const SAVE_KEY = 'ktm.save.v1';
 export const SAVE_INTERVAL_MS = 5000;
 
 export interface SaveData {
   version: 1; x: number; y: number; z: number; heading: number; timeOfDay: number; vehicle: VehicleType | null; savedAt: number;
-  /** The first-load controls card has been dismissed; it is not shown again (`reset=1` forgets it). */
+  /** The player finished the guide, skipped it or dismissed the old controls card. */
   controlsSeen?: boolean;
+  /** The next action after a move or a turn. A fresh visit needs no field. */
+  controlsStep?: Exclude<FirstStep, 'move'>;
   /** The clock was in play mode (a played day or a `?t=` start): its time is restored. A live clock follows Kathmandu's real time and is not saved. */
   playing?: boolean;
   /** Landmark slugs visited (the tour counter); progress, not position, so a link never clears it. Absent in older entries. */
   visited?: string[];
 }
 export interface SaveStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
-export interface Resume { position?: { x: number; y: number; z: number; heading: number }; timeOfDay?: number; vehicle?: VehicleType; controlsSeen?: boolean; visited?: string[] }
+/** Progress follows the player even when a link takes them to a new place. */
+type ControlsProgress = Pick<SaveData, 'controlsSeen' | 'controlsStep'>;
+/** A valid save, after the URL overrides. */
+export interface Resume extends ControlsProgress { position?: { x: number; y: number; z: number; heading: number }; timeOfDay?: number; vehicle?: VehicleType; visited?: string[] }
 export interface VisibilityTarget {
   addEventListener(type: 'visibilitychange', fn: () => void): void;
   removeEventListener(type: 'visibilitychange', fn: () => void): void;
@@ -53,7 +59,10 @@ export function parseSave(raw: string | null): SaveData | null {
   }
   const n = o as Record<(typeof NUMBER_FIELDS)[number], number>;
   const visited = Array.isArray(o.visited) && o.visited.every((s) => typeof s === 'string') ? (o.visited as string[]) : undefined;
-  return { version: 1, x: n.x, y: n.y, z: n.z, heading: n.heading, timeOfDay: n.timeOfDay, vehicle, savedAt: n.savedAt, ...(o.controlsSeen === true ? { controlsSeen: true } : {}), ...(o.playing === true ? { playing: true } : {}), ...(visited ? { visited } : {}) };
+  const save: SaveData = { version: 1, x: n.x, y: n.y, z: n.z, heading: n.heading, timeOfDay: n.timeOfDay, vehicle, savedAt: n.savedAt, ...(o.playing === true ? { playing: true } : {}), ...(visited ? { visited } : {}) };
+  if (o.controlsSeen === true) save.controlsSeen = true;
+  else if (o.controlsStep === 'look' || o.controlsStep === 'enter') save.controlsStep = o.controlsStep;
+  return save;
 }
 
 /** Writes the entry; storage errors (quota, private mode) are swallowed. */
@@ -61,15 +70,18 @@ export function writeSave(storage: SaveStorage, d: SaveData): void {
   try { storage.setItem(SAVE_KEY, serialiseSave(d)); } catch { /* storage unavailable */ }
 }
 
-/**
- * Remembers that the controls card was dismissed. An existing entry keeps its place and time; on a first visit
- * (nothing stored yet) the entry is made from `snapshot()`. Storage errors and a snapshot that is not ready are swallowed.
- */
-export function rememberControlsSeen(storage: SaveStorage, snapshot: () => SaveData): void {
+/** Immediate writes and autosaves use the same fields. A finished guide replaces any earlier partial step. */
+export function controlsProgress(step: FirstStep | undefined): ControlsProgress {
+  if (step === undefined) return { controlsSeen: true, controlsStep: undefined };
+  return step === 'move' ? {} : { controlsStep: step };
+}
+
+/** Save a step before the next autosave, without replacing the last saved place, time or landmark list. */
+export function rememberControls(storage: SaveStorage, snapshot: () => SaveData, step: FirstStep | undefined): void {
   let base: SaveData | null = null;
   try { base = parseSave(storage.getItem(SAVE_KEY)); } catch { /* storage unavailable */ }
   if (!base) { try { base = snapshot(); } catch { return; } }
-  writeSave(storage, { ...base, controlsSeen: true });
+  writeSave(storage, { ...base, ...controlsProgress(step) });
 }
 
 function clear(storage: SaveStorage): void {
@@ -92,6 +104,7 @@ export function loadResume(storage: SaveStorage, search: string): Resume {
   }
   if (!q.has('t') && save.playing) out.timeOfDay = save.timeOfDay;
   if (save.controlsSeen) out.controlsSeen = true;
+  if (save.controlsStep) out.controlsStep = save.controlsStep;
   if (save.visited) out.visited = save.visited;
   return out;
 }

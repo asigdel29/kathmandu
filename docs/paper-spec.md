@@ -183,7 +183,7 @@ first-time moments only.
    `ease-out` alone (too weak). Hover and colour: `ease`. Constant motion (meters, progress): `linear`.
 3. **Durations.** Buttons 100-160 ms; tooltips and small popovers 125-200 ms; dropdowns and pickers 150-250 ms; cards
    and drawers 200-300 ms (the only things allowed to reach 300). Nothing in the interface is longer than 300 ms except
-   first-time narrative moments (a tour caption, "Fare paid", the controls card on first load), which may take the
+   first-time narrative moments (a tour caption, "Fare paid"), which may take the
    paper rise (<= 600 ms) once.
 4. **Physics.** Enter from `scale(0.95)` + `opacity: 0`, never `scale(0)`. Pressables get `transform: scale(0.97)` on
    `:active` (100-160 ms). Popovers scale from their trigger (`transform-origin` at the trigger); modals stay centred.
@@ -215,10 +215,10 @@ and shadow already present, no overshoot. Save the springy rise for the world an
 | a key (P pause, M map, J missions, N sound, Esc, Enter, digits) | none, 0 ms | `motion.ts` `motionFor('key')` |
 | a pointer press (pause button, Resume, Controls, Got it, a mission row) | 180 ms in, 140 ms out: the card's hinge tilts 4 degrees and the sheet scales from 0.95, ease-out, no overshoot | `motionFor('pointer')` |
 | a system event now and then (a mission ending after the first) | 240 ms in, 160 ms out, the same tilt | `motionFor('system')` |
-| a first-time moment (the controls card on first load, the first mission banner of a session) | one paper rise, 560 ms in (a sampled spring, one 9.5 % overshoot), 200 ms out | `motionFor('first-time')` |
+| a first-time moment (the first mission banner) | one paper rise, 560 ms in (a sampled spring, one 9.5 % overshoot), 200 ms out | `motionFor('first-time')` |
 | reduced motion | opacity only, 120 ms in, 100 ms out | `motionFor(_, true)` |
 
-HUD tags (place, clock, speed, waypoint) change in place and never animate. The stylesheet (`paperUi.css`) is held to
+HUD tags (place, clock, speed, waypoint, first steps) change in place and never animate. The stylesheet (`paperUi.css`) is held to
 this section by `motion.test.ts`: no `ease-in`, no keyframes, only `transform` and `opacity` in a `transition`, hover
 only under the pointer media query, a reduced-motion block, `scale(.97)` on press and `scale(.95)` for the closed
 card. `?slowmo=5` slows every card transition five times for review captures; `?debug` shows the plain-text status line.

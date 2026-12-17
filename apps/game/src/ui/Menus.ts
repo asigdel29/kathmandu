@@ -1,7 +1,7 @@
 import type { HudView, ListView } from '../missions/MissionSystem.ts';
 import { Card, h, pressable } from './Cards.ts';
-import { CONTROLS, EXPLORE_CONTROLS, MOVE_CODES } from './controls.ts';
-import { markerIcon, soundIcon } from './icons.ts';
+import { CONTROLS, EXPLORE_CONTROLS, TOUCH_EXPLORE, TOUCH_WALK } from './controls.ts';
+import { soundIcon } from './icons.ts';
 import type { MissionCards } from './MissionCards.ts';
 import type { Trigger } from './motion.ts';
 import { cap, heading, sheet } from './parts.ts';
@@ -11,8 +11,6 @@ export interface MenuHandlers {
   /** Toggle the game clock's pause (the pause menu follows `paused`). */
   onTogglePause(): void;
   onToggleSound(): void;
-  /** The controls card was dismissed: remember it. */
-  onControlsSeen(): void;
 }
 
 export interface MenuState {
@@ -32,8 +30,8 @@ export const TERRAIN_CREDIT = 'Terrain: Mapzen/AWS Terrain Tiles. Map data: Open
 /**
  * The paper cards: the pause menu and the controls card, plus the mission cards once missions have loaded
  * (`attachMissions`). All of them are `Card`s, so each opens by the motion its trigger earns (motion.ts): keys are
- * instant, a pointer press tilts the card on its hinge, the first-load controls card and the first mission banner
- * rise once. State comes in through `sync()` every frame; a card only touches the DOM when something changed.
+ * instant, a pointer press tilts the card on its hinge and the first mission banner rises once.
+ * State comes in through `sync()` every frame; a card only touches the DOM when something changed.
  */
 export class PaperMenus {
   private pointerNext: Trigger | null = null;
@@ -45,17 +43,14 @@ export class PaperMenus {
   private soundMuted: boolean | undefined;
 
   private readonly controls: Card;
-  private controlsFirst = false;
-  private controlsOpenedFromPause = false;
-  private readonly walkGrid: HTMLElement;
-  private readonly exploreGrid: HTMLElement;
+  /** Build the reference for this camera only when the player asks for it. */
+  private camera: 'explore' | 'walk' = 'explore';
 
-  /** The controls card lists the keys of the active camera: Explore (the map camera) or Walk. Instant. */
+  /** The map camera and the chase camera use different gestures. */
   setCameraMode(mode: 'explore' | 'walk'): void {
-    this.exploreGrid.hidden = mode !== 'explore';
-    this.walkGrid.hidden = mode !== 'walk';
+    this.camera = mode;
   }
-  constructor(root: HTMLElement, private handlers: MenuHandlers) {
+  constructor(root: HTMLElement, handlers: MenuHandlers) {
     // Pause menu.
     const resume = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Resume' }), cap('P'));
     const controlsBtn = h('button', { class: 'btn', type: 'button' }, h('span', { text: 'Controls' }));
@@ -63,28 +58,51 @@ export class PaperMenus {
       h('div', { class: 'sheet front' }, heading('विराम', 'Paused'), this.pauseLine, h('div', { class: 'menu' }, resume, controlsBtn, this.soundBtn), h('div', { class: 'foot credit' }, h('span', { text: TERRAIN_CREDIT }))));
     this.pause = new Card(h('div', { class: 'center', role: 'dialog', 'aria-label': 'Paused' }, pauseHinge), pauseHinge, 'top');
     pressable(resume, () => { this.pointerNext = 'pointer'; handlers.onTogglePause(); });
-    pressable(controlsBtn, () => this.openControls('pointer', true));
     pressable(this.soundBtn, () => handlers.onToggleSound());
 
-    // Controls card (bottom centre, standing up from its lower crease): one grid per camera mode, the active one shown.
-    const rowsOf = (list: typeof CONTROLS) => list.map((r) => {
-      const keys = h('div', { class: 'keys' }, ...r.keys.flatMap((g, i) => [i > 0 ? h('span', { class: 'or', text: '/' }) : null, h('span', { class: 'group' }, ...g.map((c) => cap(c.cap)))]));
-      const what = h('div', { class: 'what', text: r.label });
-      // A row with more than one way to do it (WASD or the arrows) takes the full width, label after the keys.
-      return r.keys.length > 1 ? h('div', { class: 'row wide' }, h('div', { class: 'wrap' }, keys, what)) : h('div', { class: 'row' }, keys, what);
-    });
-    this.walkGrid = h('div', { class: 'grid' }, ...rowsOf(CONTROLS));
-    this.exploreGrid = h('div', { class: 'grid' }, ...rowsOf(EXPLORE_CONTROLS));
-    this.setCameraMode('explore');
+    const grid = h('div', { class: 'grid', role: 'region', 'aria-label': 'Controls list', tabindex: '0' });
+    const context = h('p', { class: 'line' });
     const gotIt = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Got it' }), cap('Esc'));
-    const controlsHinge = h('div', { class: 'stack controls' }, sheet('back2'), sheet('back1'),
-      h('div', { class: 'sheet front' }, heading('नियन्त्रण', 'Controls'), this.exploreGrid, this.walkGrid, h('div', { class: 'foot' }, h('span', { text: 'This stays under Pause › Controls.' }), gotIt)));
-    this.controls = new Card(h('div', { class: 'bottom', role: 'dialog', 'aria-label': 'Controls' }, controlsHinge), controlsHinge, 'bottom');
-    pressable(gotIt, () => this.dismissControls('pointer'));
-
+    const front = h('div', { class: 'sheet front' }, heading('नियन्त्रण', 'Controls'), context, grid, h('div', { class: 'foot' }, gotIt));
+    const controlsHinge = h('div', { class: 'stack controls' }, sheet('back2'), sheet('back1'), front);
+    this.controls = new Card(h('div', { class: 'bottom', role: 'dialog', 'aria-label': 'Controls', 'aria-modal': 'true' }, controlsHinge), controlsHinge, 'bottom');
     root.append(this.pause.outer, this.controls.outer);
 
-    addEventListener('keydown', (e: KeyboardEvent) => this.onKey(e));
+    controlsBtn.addEventListener('click', (e) => {
+      const via = e.detail ? 'pointer' : 'key';
+      const explore = this.camera === 'explore';
+      const touch = matchMedia('(pointer: coarse)').matches;
+      context.textContent = explore ? 'Explore' : 'Walk and rides';
+      grid.classList.toggle('touch', touch);
+      grid.replaceChildren(...controlRows(explore, touch));
+      this.pause.set(false, via);
+      this.controls.set(true, via);
+      grid.scrollTop = 0;
+      gotIt.focus({ preventScroll: true });
+    });
+    const dismiss = (via: Trigger): void => {
+      this.controls.set(false, via);
+      this.pause.set(true, via);
+      if (via === 'key') controlsBtn.focus({ preventScroll: true });
+    };
+    gotIt.addEventListener('click', (e) => dismiss(e.detail ? 'pointer' : 'key'));
+    // The reference belongs to Pause. Do not let P resume the game under it.
+    addEventListener('keydown', (e: KeyboardEvent) => {
+      if (!this.controls.isOpen) return;
+      e.stopImmediatePropagation();
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        const next = document.activeElement === grid ? gotIt : grid;
+        next.focus({ preventScroll: true });
+        return;
+      }
+      if (e.code !== 'Escape' && e.code !== 'Enter') return;
+      e.preventDefault();
+      if (!e.repeat) dismiss('key');
+    }, true);
+    addEventListener('keydown', (e: KeyboardEvent) => {
+      if (!e.repeat && !e.defaultPrevented && e.code === 'Escape') handlers.onTogglePause();
+    });
   }
 
   /** Pointer presses on a button count as the trigger for the next card change (a short hinge tilt instead of an instant swap). */
@@ -93,40 +111,14 @@ export class PaperMenus {
   /** Add the mission cards (they are built after the first frame, with the missions). */
   attachMissions(cards: MissionCards): void { this.missionCards = cards; }
 
-  get controlsOpen(): boolean { return this.controls.isOpen; }
-
-  /** Show the controls card: on first load it rises once (`first`); from the pause menu it tilts in. */
-  openControls(trigger: Trigger, fromPause = false): void {
-    this.controlsFirst = trigger === 'first-time';
-    this.controlsOpenedFromPause = fromPause;
-    this.controls.set(true, trigger);
-  }
-
-  private dismissControls(trigger: Trigger): void {
-    if (!this.controls.isOpen) return;
-    this.controls.set(false, trigger);
-    this.controlsFirst = false;
-    this.handlers.onControlsSeen();
-  }
-
-  private onKey(e: KeyboardEvent): void {
-    if (e.repeat) return;
-    if (this.controls.isOpen) {
-      if (e.code === 'Escape' || e.code === 'Enter') { this.dismissControls('key'); e.preventDefault(); return; }
-      if (this.controlsFirst && MOVE_CODES.has(e.code)) this.dismissControls('key');
-      return;
-    }
-    if (e.code === 'Escape') this.handlers.onTogglePause();
-  }
-
   /** Bring every card in line with the game (call once per frame). */
   sync(s: MenuState): void {
     const via = this.pointerNext ?? 'key';
     this.pointerNext = null;
 
     // Pause menu: shown while paused, except while the controls card (opened from it) is up.
-    if (!s.paused) this.controlsOpenedFromPause = false;
-    const pauseShown = s.paused && !s.listOpen && !(this.controls.isOpen && this.controlsOpenedFromPause);
+    if (!s.paused && this.controls.isOpen) this.controls.set(false);
+    const pauseShown = s.paused && !s.listOpen && !this.controls.isOpen;
     if (s.muted !== this.soundMuted) {
       this.soundMuted = s.muted;
       this.soundBtn.innerHTML = '';
@@ -138,4 +130,18 @@ export class PaperMenus {
 
     this.missionCards?.sync(via, { listOpen: s.listOpen, list: s.list, mission: s.mission });
   }
+}
+
+/** Show gestures on a phone, or key groups with their alternatives on a keyboard. */
+function controlRows(explore: boolean, touch: boolean): HTMLElement[] {
+  if (touch) return (explore ? TOUCH_EXPLORE : TOUCH_WALK).map(([control, action]) =>
+    h('div', { class: 'row' }, h('strong', { text: control }), h('span', { class: 'what', text: action })));
+  return (explore ? EXPLORE_CONTROLS : CONTROLS).map((row) => {
+    const keys = h('div', { class: 'keys' });
+    for (const group of row.keys) {
+      if (keys.childElementCount) keys.append(h('span', { class: 'or', text: '/' }));
+      keys.append(h('span', { class: 'group' }, ...group.map((key) => cap(key.cap))));
+    }
+    return h('div', { class: row.keys.length > 1 ? 'row wide' : 'row' }, keys, h('div', { class: 'what', text: row.label }));
+  });
 }
