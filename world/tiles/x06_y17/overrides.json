@@ -1,0 +1,9 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a1851098714": {"style": "rcc_plaster_white", "name": "The Ring Sing Sakhang Cottage & Restaurant"},
+    "a2559580948": {"remove": true},
+    "a443189882": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a682260062": {"style": "rcc_plaster_white", "name": "Gumba Khaja Ghar"}
+  }
+}
