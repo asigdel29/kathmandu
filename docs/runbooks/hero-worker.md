@@ -21,9 +21,11 @@ done. Target look: `docs/paper-spec.md`; method for the look: `docs/runbooks/loo
 
 3. Stairs the hero climbs are `plinth` (thin treads on stepped stringers; the schema rejects a rise over 0.2125 m, an
    eighth of the 1.7 m hero). `plinth.fit: "ground"` lengthens the stair until its foot lands on the terrain.
+   The top tread of a fitted stair is the landing `at`, on ground that rises or falls. Put `at` on the edge of the terrace, not inside it.
 4. The ground the landmark stands on is `site`: `terrace` (a flat lid over the anchor with stone walls), `page` (a printed
    region of paving or ghats, plus an optional `river` polyline), or `none`. Its outline is the footprint in `hero.json`;
    do not draw a second one.
+   The terrace stands on the ring as `hero.json` gives it. The ring can start on any edge.
 
 ## 2. Write the recipe
 
