@@ -67,6 +67,8 @@ export interface Config {
   exposureScale?: number;
   /** `?camlag=0`: the Walk camera follows the hero rigidly instead of trailing him (seconds, 0 to 1; unset keeps the paper-spec trail). It never delays the player's own turn, tilt or zoom. */
   cameraLag?: number;
+  /** `?camlead=0`: the chase camera does not lead a ride (a share of the lead, 0 to 1; unset keeps the whole lead). Reduced motion sets it to 0. */
+  cameraLead?: number;
 }
 
 /** The vehicle types a `garage` value names: `1` is all of them; a comma list keeps the valid names. */
@@ -76,6 +78,7 @@ export function garageTypes(value: string | null): VehicleType[] {
   return value.split(',').flatMap((v) => (isVehicleType(v) ? [v] : []));
 }
 
+/** A number from 0 to 1 of the URL (`camlag`, `camlead`), or undefined for a value that is absent or outside the range. */
 function parseCameraLag(v: string | null): number | undefined {
   const n = v === null || v === '' ? NaN : Number(v);
   return Number.isFinite(n) && n >= 0 && n <= 1 ? n : undefined;
@@ -126,5 +129,6 @@ export function readConfig(search: string, worldBase: string): Config {
     flights: q.get('flights') && /^[\w./-]+$/.test(q.get('flights')!) ? q.get('flights')! : undefined,
     exposureScale: parseExposureScale(q.get('exposure')),
     cameraLag: parseCameraLag(q.get('camlag')),
+    cameraLead: parseCameraLag(q.get('camlead')),
   };
 }

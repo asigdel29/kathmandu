@@ -148,7 +148,9 @@ when it changes), the listeners that do not cancel an event are passive, a drag 
 the browser has it, and the camera applies a drag, a key, a wheel notch or a turn in the frame it arrives in (the director and
 the chase camera read the state in the same animation callback that draws, and nothing smooths the player's own input;
 `src/camera/sameFrame.test.ts` holds that). What trails is the Walk camera's follow of the hero (a critically damped spring of
-0.4 s, the paper spec's look): `?camlag=0` follows him rigidly. The canvas asks for `desynchronized: true` (the browser's
+0.4 s, the paper spec's look): `?camlag=0` follows him rigidly. In a ride (Drive, Sail, Fly) the same spring
+carries the look-at point ahead of the vehicle along its velocity (0.35 s of travel, at most 6 m and at most 15 % of the camera
+distance), so more road shows in front than behind; `?camlead=0` and reduced motion turn the lead off, and `?camlag=0` has none. The canvas asks for `desynchronized: true` (the browser's
 low-latency presentation, where the platform has one; `?desync=0` turns it off, and a capture or a test run does not use it),
 and a frame is one draw submission per animation callback, so nothing queues a second frame (`bun run perf` prints the count).
 
