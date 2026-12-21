@@ -4,10 +4,10 @@
 - The tile is named for the nearest place: the Imadol place node is 28 m outside the north-east corner.
 - ग्वार्को-लामाटार सडक (Gwarko-Lamatar Road) is the only secondary road. It crosses 1,062 m of the tile, from the west edge to the south-east corner.
 - The data has 890 buildings and 9.1 km of residential lanes. Two junctions have names: Ratamakai Chowk on the main road, and Timalsina Chowk on the lanes, 235 m south of that road.
-- The map names nine schools and three kindergartens here. Three banks stand on the main road: two near the Imadol - Tikathali junction and one 18 m from the south-east corner.
+- The live OpenStreetMap names nine schools and three kindergartens here. Three banks stand on the main road: two near the Imadol - Tikathali junction and one 18 m from the south-east corner.
 - Sensory detail: tempos and minivans stop at the kharibot stop in the north-west, and the terrain ranges from 1,295 m to 1,325 m.
 
-Data notes: the zone stays `suburb` with the default storeys. School blocks, the police station and the VDC office are `institutional`. The Sri Krishna Pranami Mul Mandir is a brick temple with a pitched roof. The Calvary Bible Baptist Church is a point without a footprint, so it has no shrine. No footprint is removed.
+Data notes: the zone stays `suburb` with the default storeys. School blocks, the police station and the VDC office are `institutional`. The Sri Krishna Pranami Mul Mandir is a brick temple with a pitched roof. The Calvary Bible Baptist Church is a point without a footprint, so it has no shrine. No footprint is removed. The snapshot has no bank point and few school or kindergarten points. The counts of schools, kindergartens and banks come from the live OpenStreetMap.
 
 ## POIs
 
@@ -20,8 +20,8 @@ Data notes: the zone stays `suburb` with the default storeys. School blocks, the
 - a448384752 - Aster Academy - school on the west edge, at (16, 249)
 - a447346984 - Blue Bell Montessori - two-storey school block at (120, 624)
 - a687910694 - Nepshopy - one-storey shop on the main road, 58 m west of Ratamakai Chowk, at (317, 385)
-- n10957035357 - Ratamakai Chowk - named junction at (374, 398)
-- n10957035355 - Timalsina Chowk - named junction at (359, 666)
+- n10957035357 - Ratamakai Chowk - named junction at (374, 398); the id is from the live OpenStreetMap, not the snapshot
+- n10957035355 - Timalsina Chowk - named junction at (359, 666); the id is from the live OpenStreetMap, not the snapshot
 
 ## Mission hooks
 
