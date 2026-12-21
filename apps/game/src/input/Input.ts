@@ -76,6 +76,8 @@ export class Input {
 
   get run(): boolean { return this.down.has('ShiftLeft'); }
   get jumpPressed(): boolean { return this.pressed.has('Space'); }
+  /** The jump key is down now (the keyboard, the pad's bumper and the touch button all hold the same key): a jump is cut short when it is not. */
+  get jumpHeld(): boolean { return this.down.has('Space'); }
   get interactPressed(): boolean { return this.pressed.has('KeyE'); }
   get pausePressed(): boolean { return this.pressed.has('KeyP'); }
   get mapPressed(): boolean { return this.pressed.has('KeyM'); }
