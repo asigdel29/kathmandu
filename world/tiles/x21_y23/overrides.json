@@ -1,0 +1,13 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a419054956": {"remove": true},
+    "a451038624": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a451038626": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Peak Point English Bording school"},
+    "a451038628": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Peak Point English Bording school"},
+    "a451038630": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Peak Point English Bording school"},
+    "a451038632": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a681832016": {"style": "institutional", "name": "Diamond Clinic"},
+    "a683996232": {"remove": true}
+  }
+}

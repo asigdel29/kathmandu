@@ -19,6 +19,16 @@ export const ISO_PITCH_DEG = 54;
 export const MIN_CAMERA_ABOVE_GROUND_M = 1.8;
 /** A steady walk trails the look-at point by this much time (critically damped spring, omega = 2 / lag). */
 export const SPRING_LAG_S = 0.4;
+/** The lead time of a ride, s: the look-at point settles this far ahead of the vehicle in time, so the road in front fills the frame. */
+export const LEAD_TIME_S = 0.35;
+/** The longest lead, m: past this speed (about 60 km/h) the view does not move farther ahead. */
+export const LEAD_MAX_M = 6;
+/** The longest lead as a part of the camera distance: zoomed in, a lead in metres would put the vehicle at the edge of the frame. */
+export const LEAD_MAX_VIEW_FRACTION = 0.15;
+/** The measured velocity of the followed point eases toward each new reading with this time constant, so a step of the physics is not a step of the view. */
+const LEAD_VELOCITY_TAU_S = 0.12;
+/** A reading above this speed (m/s) is a move of the followed point to a new place, not travel: it gives no lead. */
+const LEAD_MAX_SPEED_MS = 120;
 /** While driving the view swings round behind the vehicle with this time constant. */
 const DRIVE_YAW_TAU_S = 1.2;
 /** The look-at point sits this far above the followed point (the capsule centre is ~0.9 m above the feet). */
@@ -42,6 +52,11 @@ export function dioramaPosition(look: THREE.Vector3, yaw: number, pitchDeg: numb
 /** Angle (deg) below the horizon of the frame's top edge: the sky is never in view while this is above zero. */
 export function topEdgeBelowHorizonDeg(pitchDeg: number, fovDeg = DIORAMA_FOV_DEG): number {
   return pitchDeg - fovDeg / 2;
+}
+
+/** How far ahead of a ride the look-at point settles, m, for a speed (m/s) and a camera distance (m). */
+export function leadDistance(speedMs: number, distM: number): number {
+  return Math.min(Math.abs(speedMs) * LEAD_TIME_S, LEAD_MAX_M, distM * LEAD_MAX_VIEW_FRACTION);
 }
 
 export const clampPitch = (deg: number) => clamp(deg, PITCH_MIN_DEG, PITCH_MAX_DEG);
@@ -84,6 +99,15 @@ export class FollowCamera {
    * camera. The player's own input (turn, tilt, zoom) is applied whole in the frame it arrives and is never delayed by it; 0 follows rigidly.
    */
   lagS = SPRING_LAG_S;
+  /**
+   * The share of the lead that is applied, 0 to 1: reduced motion and `?camlead=0` set it to 0, and the view then trails a ride as
+   * it trails the walker. The lead moves the look-at point only; it never delays the player's own turn, tilt or zoom.
+   */
+  leadScale = 1;
+  /** The followed point of the last update, for the velocity. */
+  private readonly last = new THREE.Vector3();
+  /** The eased horizontal velocity of the followed point, m/s: the direction and the size of the lead. */
+  private readonly travel = new THREE.Vector3();
   /** Ground height (world Y) under a point, where known: the camera is held above it. */
   groundAt?: (x: number, z: number) => number | undefined;
 
@@ -128,6 +152,8 @@ export class FollowCamera {
       this.yaw += d * (1 - Math.exp(-dt / DRIVE_YAW_TAU_S));
     }
     this.goal.set(target.x, target.y + LOOK_HEIGHT_M, target.z);
+    this.measureTravel(dt, target);
+    this.addLead();
     if (this.first || dt <= 0) {
       if (this.first) { this.look.copy(this.goal); this.vel.set(0, 0, 0); }
       this.first = false;
@@ -136,5 +162,32 @@ export class FollowCamera {
     const g = this.groundAt?.(cam.position.x, cam.position.z);
     if (g !== undefined && Number.isFinite(g) && cam.position.y < g + MIN_CAMERA_ABOVE_GROUND_M) cam.position.y = g + MIN_CAMERA_ABOVE_GROUND_M;
     cam.lookAt(this.look);
+  }
+
+  /** Reads the horizontal velocity of the followed point from its move since the last update, eased; a snap starts it from rest. */
+  private measureTravel(dt: number, target: THREE.Vector3): void {
+    if (this.first) this.travel.set(0, 0, 0);
+    else if (dt > 0) {
+      const vx = (target.x - this.last.x) / dt;
+      const vz = (target.z - this.last.z) / dt;
+      const k = Math.hypot(vx, vz) > LEAD_MAX_SPEED_MS ? 0 : 1 - Math.exp(-dt / LEAD_VELOCITY_TAU_S);
+      this.travel.x += (vx - this.travel.x) * k;
+      this.travel.z += (vz - this.travel.z) * k;
+    }
+    if (this.first || dt > 0) this.last.copy(target);
+  }
+
+  /**
+   * Moves the goal of the spring ahead of a ride along its velocity: by the lead, and by the distance the spring trails at this
+   * speed, so that the settled look-at point is ahead by the lead. The spring eases the lead in and out. Nothing leads on foot
+   * or with a rigid follow.
+   */
+  private addLead(): void {
+    if (!followsHeading(this.mode) || this.leadScale <= 0 || this.lagS <= 0) return;
+    const speed = Math.hypot(this.travel.x, this.travel.z);
+    if (speed < 1e-3) return;
+    const ahead = ((leadDistance(speed, this.dist) + speed * this.lagS) * this.leadScale) / speed;
+    this.goal.x += this.travel.x * ahead;
+    this.goal.z += this.travel.z * ahead;
   }
 }

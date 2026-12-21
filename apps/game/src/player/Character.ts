@@ -16,6 +16,25 @@ export function dampAngle(a: number, b: number, lambda: number, dt: number): num
 const FEET_BELOW_CENTRE_M = 0.9;
 /** Jump speed (m/s): the figure is at the top of its leap (arms up) when the vertical speed falls to zero. */
 const JUMP_SPEED = 5.5;
+/** Gravity on the figure, m/s2. */
+const GRAVITY = 9.81;
+/**
+ * Coyote time, seconds of simulation: how long after the figure walks off an edge a jump still starts. A player presses at the
+ * edge he sees, and the body has left the ground a few steps before; without this the press at a kerb edge does nothing.
+ */
+export const COYOTE_TIME_S = 0.1;
+/**
+ * The jump buffer, seconds of simulation: how long a jump press is kept for the ground. A press just before a landing starts
+ * the jump in the landing step, so that a press is not lost to a few steps of air.
+ */
+export const JUMP_BUFFER_S = 0.12;
+/**
+ * The short hop (m/s): a jump whose key is up on the way up rises no faster than this, so a tap is a kerb hop (about a third
+ * of the full height) and a hold is the full jump.
+ */
+export const JUMP_RELEASE_SPEED = 3;
+/** Slack for sums of steps against a time limit: a limit of six steps holds on the sixth step. */
+const TIME_SLACK_S = 1e-6;
 
 /** The seat pose a vehicle type takes: astride on a two-wheeler, legs forward in everything else. */
 export function seatKind(type: VehicleType): Seat { return type === 'motorbike' || type === 'scooter' || type === 'delivery' ? 'bike' : 'car'; }
@@ -41,6 +60,16 @@ export class Character {
   get heading(): number { return this._heading; }
   set heading(h: number) { this._heading = h; if (!this.vehicle) this.mesh.rotation.y = h; }
   private velY = 0; private grounded = false;
+  /** Seconds of simulation since the feet were last on the ground without a jump (coyote time); infinite once a jump has used the ground. */
+  private sinceGroundS = Infinity;
+  /** Seconds of simulation since the last jump press that no jump has used (the jump buffer); infinite when there is none. */
+  private sincePressS = Infinity;
+  /** The last step read a jump press: the steps of one frame all read the same press, and it is one press. */
+  private pressRead = false;
+  /** On the way up from a jump: the only time a released key cuts the upward speed (a fall and a ride up a slope are not cut). */
+  private rising = false;
+  /** A jump began at the landing of the last step: its first step moves at the full jump speed, as a jump from standing does. */
+  private launched = false;
   private readonly step = { x: 0, y: 0, z: 0 };
 
   /** `walker`: the hero on foot, on the ground and between the walls (physics/walker.ts). The body is a capsule's worth of circle; the visible hero is the paper puppet. */
@@ -75,23 +104,47 @@ export class Character {
     this.kind = kind;
     this.speed = 0;
     this.air = 0;
+    this.forgetJump();
     this.puppet?.setAir(0);
     this.puppet?.setSeat(vehicle ? kind : null);
     this.placeModel();
   }
 
+  /**
+   * One fixed step on foot: walk, turn, jump and fall. The jump timers count the steps' own time, so a slow frame and a fast
+   * frame give the same jump.
+   */
   update(dt: number, input: Input, camera: THREE.Camera): void {
     if (this.vehicle) return;
     const dir = input.moveVector(camera);
     const target = dir.lengthSq() > 0 ? (input.run ? 5.5 : 2.2) : 0;
     this.speed += (target - this.speed) * Math.min(1, dt * 10);
     if (dir.lengthSq() > 0) this.heading = dampAngle(this.heading, Math.atan2(dir.x, dir.z), 12, dt);
-    const jump = this.grounded && input.jumpPressed;
-    this.velY = jump ? JUMP_SPEED : this.velY - 9.81 * dt;
-    const move = { x: Math.sin(this.heading) * this.speed * dt, y: this.velY * dt, z: Math.cos(this.heading) * this.speed * dt };
-    const m = this.walker.move(move.x, move.y, move.z, this.step);
+    const pressed = input.jumpPressed;
+    if (pressed && !this.pressRead) this.sincePressS = 0;
+    this.pressRead = pressed;
+    if (this.launched) this.launched = false;
+    else if (this.jumpWanted && this.sinceGroundS <= COYOTE_TIME_S + TIME_SLACK_S) this.startJump();
+    else this.velY -= GRAVITY * dt;
+    if (this.rising) {
+      if (this.velY <= 0) this.rising = false;
+      else if (!input.jumpHeld && this.velY > JUMP_RELEASE_SPEED) this.velY = JUMP_RELEASE_SPEED;
+    }
+    const m = this.walker.move(Math.sin(this.heading) * this.speed * dt, this.velY * dt, Math.cos(this.heading) * this.speed * dt, this.step);
     this.grounded = this.walker.grounded;
-    if (this.grounded && this.velY < 0) this.velY = -0.5;
+    this.sinceGroundS += dt;
+    this.sincePressS += dt;
+    if (this.grounded) {
+      if (this.velY < 0) this.velY = -0.5;
+      this.sinceGroundS = 0;
+      this.rising = false;
+      // A press kept from the air: the jump starts in the step that lands, and the next step moves him up.
+      if (this.jumpWanted) {
+        this.startJump();
+        this.launched = true;
+        this.grounded = false;
+      }
+    }
     this.position.set(this.walker.x, this.walker.y, this.walker.z);
     // On a printed contour step the feet stand on the step top: the smooth surface stays the physics truth.
     this.footLift += (this.footLiftTarget - this.footLift) * Math.min(1, dt * 12);
@@ -105,9 +158,30 @@ export class Character {
     this.puppet?.setAir(this.air < 0.01 ? 0 : this.air);
   }
 
+  /** A jump press is waiting for the ground: it arrived within the jump buffer and no jump has used it. */
+  private get jumpWanted(): boolean { return this.sincePressS <= JUMP_BUFFER_S + TIME_SLACK_S; }
+
+  /** Leaves the ground at the jump speed, and uses up the press and the ground: no second jump starts in the air. */
+  private startJump(): void {
+    this.velY = JUMP_SPEED;
+    this.rising = true;
+    this.sinceGroundS = Infinity;
+    this.sincePressS = Infinity;
+  }
+
+  /** Drops the jump state: a seat or a new place keeps no jump in progress, no press and no ledge from before. */
+  private forgetJump(): void {
+    this.rising = false;
+    this.launched = false;
+    this.sinceGroundS = Infinity;
+    this.sincePressS = Infinity;
+  }
+
+  /** Stands the figure at a point at rest, with no jump kept from where he was. */
   teleport(x: number, y: number, z: number): void {
     this.walker.set(x, y, z);
     this.velY = 0;
+    this.forgetJump();
     this.position.set(this.walker.x, this.walker.y, this.walker.z); // where he stands: out of a building he was set down in
     this.mesh.position.copy(this.position); this.mesh.position.y += this.footLift;
   }

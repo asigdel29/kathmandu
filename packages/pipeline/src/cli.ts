@@ -17,10 +17,14 @@ import * as signage from './commands/signage.ts';
 import * as transit from './commands/transit.ts';
 import * as places from './commands/places.ts';
 import * as lod1 from './commands/lod1.ts';
+import * as check from './commands/check.ts';
+import * as newTile from './commands/new-tile.ts';
+import * as tilePr from './commands/tile-pr.ts';
 
 const commands: Record<string, { run(args: string[]): Promise<void> }> = {
   ingest, partition, terrain, range, build, lod1, validate, 'validate-all': validateAll, shot, manifest, upload, 'fetch-inputs': fetchInputs,
   'scope-check': scopeCheck, 'pr-comment': prComment, 'hero-tile': heroTile, latlon, signage, transit, places,
+  check, 'new-tile': newTile, 'tile-pr': tilePr,
 };
 
 const [cmd = '', ...rest] = process.argv.slice(2);

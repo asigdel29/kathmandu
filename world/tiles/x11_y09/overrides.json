@@ -1,0 +1,9 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a444305686": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Shri Taudaha Rastriya Higher Secondary School"},
+    "a444305690": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Shri Taudaha Rastriya Higher Secondary School"},
+    "a444305692": {"style": "institutional", "name": "Shri Taudaha Rastriya Higher Secondary School"},
+    "a444305700": {"style": "institutional", "name": "Shri Taudaha Rastriya Higher Secondary School"}
+  }
+}

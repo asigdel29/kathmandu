@@ -1,0 +1,14 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2189898258": {"style": "rcc_plaster_white", "name": "Shandaar Momo"},
+    "a2189898260": {"style": "rcc_plaster_white", "name": "Running Bird Royal Enfield authorized Service Center"},
+    "a2189898262": {"style": "rcc_plaster_white", "name": "Bindabasini Stores"},
+    "a446999964": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Azizah Pre-Primary School"},
+    "a446999966": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Azizah Pre-Primary School"},
+    "a447343024": {"style": "institutional", "levels": 4, "name": "Lalitpur Global Academy", "roof": "flat"},
+    "a447343026": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Lalitpur Global Academy"},
+    "a447343032": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Lalitpur Global Academy"},
+    "a687312166": {"style": "institutional", "name": "Mahalaxmi Municipality office"}
+  }
+}

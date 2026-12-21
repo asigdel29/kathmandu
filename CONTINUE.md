@@ -78,9 +78,10 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
 
 ## 5. How to do each kind of work
 
-- A tile: `docs/runbooks/tile.md`.
+- A tile: `docs/runbooks/tile.md`. The tile kit is in the pipeline: `new-tile` (inputs, builds, facts, starter files),
+  `check` (the mechanical review, also in `ci / tiles`), `shot --walk` (the review frames) and `tile-pr` (the PR body).
 - A landmark: `docs/runbooks/hero-worker.md` and `docs/paper-spec.md`.
-- Review a PR: `docs/runbooks/dot-review.md` (the checks, the frames, the owner overrides at its end).
+- Review a PR: `docs/runbooks/dot-review.md` (the checks and the frames; section 8 is for tile PRs).
 - Look gate and frames: `docs/runbooks/look.md`. Sound: `docs/runbooks/sound.md`.
 - Land reviewed PRs: `tools/ops/land-prs.sh <n> [<n> ...]` (updates the branch, reruns a flaky check once,
   squash-merges).

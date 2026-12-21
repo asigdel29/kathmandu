@@ -1,0 +1,7 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a456673876": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Dharma Vidyashram"},
+    "a456673880": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Dharma Vidyashram"}
+  }
+}

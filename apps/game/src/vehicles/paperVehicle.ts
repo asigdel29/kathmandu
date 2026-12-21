@@ -541,7 +541,16 @@ export function instantiateVariant(type: VehicleType, variant: VariantIndex, pap
 
 /** Roll the body about the axle line (radians; positive lifts the vehicle's left side). */
 export function setRoll(rig: Pick<VehicleRig, 'tilt'>, roll: number): void {
-  rig.tilt.rotation.z = roll;
+  if (rig.tilt.rotation.z !== roll) rig.tilt.rotation.z = roll; // a write turns the angle into a quaternion again: a body that has not rolled is left alone
+}
+
+/** Turn the steered wheels to `steer` and every disc to `spin` (radians, times its own spin scale). A wheel already there is not written. */
+export function setWheels(rig: Pick<VehicleRig, 'wheels'>, steer: number, spin: number): void {
+  for (const w of rig.wheels) {
+    const turn = w.steer ? steer : 0, roll = spin * w.spinScale;
+    if (w.pivot.rotation.y !== turn) w.pivot.rotation.y = turn;
+    if (w.spin.rotation.x !== roll) w.spin.rotation.x = roll;
+  }
 }
 
 /** A seated driver (or rider) puppet, built once per kind and cloned: the bust for cars, the full figure on a bike. */

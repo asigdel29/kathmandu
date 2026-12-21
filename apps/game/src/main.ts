@@ -424,6 +424,11 @@ async function main(): Promise<void> {
   const input = new Input(renderer.domElement);
   const follow = new FollowCamera(camera, config.view);
   if (config.cameraLag !== undefined) follow.lagS = config.cameraLag;
+  // The lead of the camera in a ride is motion the player did not ask for: reduced motion turns it off, and follows the setting when it changes.
+  const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
+  const setLead = (): void => { follow.leadScale = calm?.matches ? 0 : config.cameraLead ?? 1; };
+  setLead();
+  calm?.addEventListener('change', setLead);
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
   const farField = new FarGate(async () => new (await import('./world/FarField.ts')).FarField(scene, config.worldBase, manifest));
@@ -849,6 +854,7 @@ async function main(): Promise<void> {
   /** A vehicle gets its physics body: the physics chunk is loaded first if it has not been (a moment the first time, none when the walk up to the vehicle preloaded it). */
   const embody = async (v: Vehicle): Promise<void> => {
     if (v.hasBody) return;
+    physics.setFocus(v.group.position.x, v.group.position.z); // the ground and the walls round it come first
     await physics.ready();
     v.attach(physics);
   };
@@ -1069,10 +1075,13 @@ async function main(): Promise<void> {
     tiles: () => navTiles(),
     host: {
       async startDriving(type, at) {
-        // The rigid-body physics starts loading now, alongside the tiles and the hand-off below.
+        // The rigid-body physics starts loading now, alongside the tiles and the hand-off below: the ground round the start first.
+        const near = at ?? (director.mode === 'explore' ? director.view : focusPoint());
+        physics.setFocus(near.x, near.z);
         physics.preload();
-        // From the free camera the hero is dropped first (the camera moves in behind him); the vehicle then starts from that spot.
-        await ensureWalk();
+        // From the free camera the hero is set down first; the vehicle then starts from that spot. The camera's move in behind him
+        // goes on while the vehicle is made: the player has the wheel before the camera has landed.
+        await ensureWalk(false);
         // From a boat or the air first: back on the ground (a boat with no bank in reach is left where it is).
         if (sailing) endSail(true);
         if (flight) endFlight();
@@ -1083,7 +1092,8 @@ async function main(): Promise<void> {
         // Already in this vehicle and no new start: carry on from where the car stands.
         if (driving && driving.type === type && !at) return { x: driving.group.position.x, z: driving.group.position.z };
         await K.prepareVehicleType(type, look.paper, K.tunings.vehicles[type]); // its cards, printed in the print worker
-        // The physics world is up (and holds the tiles) before a vehicle is stood in it.
+        // The physics world is up (and holds the ground and the walls round the spot) before a vehicle is stood in it.
+        physics.setFocus(spot.x, spot.z);
         await physics.ready();
         if (driving) {
           // The vehicle being left is put away, not parked where the new one starts (they would overlap).
@@ -1651,11 +1661,14 @@ async function main(): Promise<void> {
       director.beginWalk({ x: at.x, y: gy + 0.9, z: at.z, heading: at.heading });
     } finally { modeBusy = false; }
   };
-  /** Explore -> Walk and wait for the hand-off to land (Drive, Sail and Fly all start with the hero on the ground). */
-  const ensureWalk = async (): Promise<void> => {
+  /**
+   * Explore -> Walk (Drive, Sail and Fly all start with the hero on the ground). With `landed` it waits for the camera's hand-off to
+   * land; without, only until the hero stands on the ground (the camera is still on its way to him).
+   */
+  const ensureWalk = async (landed = true): Promise<void> => {
     if (director.mode !== 'explore') return;
     await toWalk();
-    for (let i = 0; i < 250 && (director.mode === 'explore' || director.flying || modeBusy); i++) {
+    for (let i = 0; i < 250 && (director.mode === 'explore' || modeBusy || (landed && director.flying)); i++) {
       await new Promise<void>((r) => setTimeout(r, 40));
       if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk();
     }

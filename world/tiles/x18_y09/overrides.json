@@ -1,0 +1,25 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2586646306": {"style": "rcc_plaster_white", "name": "Wai Wai Godown"},
+    "a2586646308": {"style": "rcc_plaster_white", "name": "Tarkari Bazar"},
+    "a413803824": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Little Angel's School"},
+    "a413803846": {"style": "institutional", "name": "Little Angel's School"},
+    "a413803858": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Little Angel's School"},
+    "a413803860": {"style": "institutional", "name": "Little Angel's School"},
+    "a413803892": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Little Angel's School"},
+    "a413803902": {"style": "institutional", "name": "Little Angel's School"},
+    "a413803908": {"style": "institutional", "name": "Little Angel's School"},
+    "a413803946": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Little Angel's School"},
+    "a417363688": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Pabitra Prabha Secondary School"},
+    "a452568796": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Pabitra Prabha Secondary School"},
+    "a452568798": {"style": "institutional", "name": "Pabitra Prabha Secondary School"},
+    "a463824846": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Little Angel's School"},
+    "a463824852": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Little Angel's School"},
+    "a463960758": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Little Angel's School"},
+    "a463960762": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a463963296": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a6225143": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Little Angel's School"},
+    "a6227259": {"style": "institutional", "levels": 2, "roof": "flat"}
+  }
+}

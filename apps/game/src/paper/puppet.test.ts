@@ -179,3 +179,28 @@ describe('a figure is drawn hinge by hinge', () => {
     spy.mockRestore();
   }, 60_000);
 });
+
+describe('a puppet poses only when asked', () => {
+  const hinges = (g: THREE.Object3D) => ['swing-0', 'swing-1', 'arm-0', 'arm-1', 'rig'].map((n) => g.getObjectByName(n)!.rotation.x);
+
+  it('moves the gait on without a hinge written, and the pose that follows is the pose a step gives', () => {
+    const a = createPuppet('jeans', paper, { seed: 3 }), b = createPuppet('jeans', paper, { seed: 3 });
+    const before = hinges(b.group);
+    for (let i = 0; i < 90; i++) { a.step(0.02, 1 / 60, 1.2); b.advance(0.02, 1 / 60, 1.2); }
+    expect(b.phase).toBeCloseTo(a.phase, 12);
+    expect(b.gait).toBeCloseTo(a.gait, 12);
+    expect(hinges(b.group)).toEqual(before); // nothing was set while nobody looked
+    b.pose();
+    expect(hinges(b.group)).toEqual(hinges(a.group));
+  });
+
+  it('sets no hinge of a figure that stands still', () => {
+    const p = createPuppet('kurta', paper);
+    p.step(0, 1 / 60, 0);
+    const spy = vi.spyOn(THREE.Quaternion.prototype, 'setFromEuler');
+    for (let i = 0; i < 30; i++) p.step(0, 1 / 60, 0);
+    const calls = spy.mock.calls.length;
+    spy.mockRestore();
+    expect(calls).toBe(0);
+  });
+});

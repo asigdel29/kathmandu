@@ -1,0 +1,14 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a450058634": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Maha Saraswoti Niketan"},
+    "a450058636": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Nagarjun Secondary School"},
+    "a450058638": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Saint Joseph English Boarding School"},
+    "a450058640": {"style": "institutional", "name": "Nagarjun Secondary School"},
+    "a450058642": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Saint Joseph English Boarding School"},
+    "a450058644": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Nagarjun Secondary School"},
+    "a450058648": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Nirwana Boarding School"},
+    "a450058650": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Nagarjun Secondary School"},
+    "a450058652": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Nirwana Boarding School"}
+  }
+}
