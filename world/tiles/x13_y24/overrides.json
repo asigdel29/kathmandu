@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a421096804": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Kaushal English Secondary School"},
+    "a421096814": {"style": "institutional", "name": "Kaushal English Secondary School"},
+    "a421096876": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Kaushal English Secondary School"},
+    "a452081954": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Nepal Catalunya School"},
+    "a454553212": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Kaushal English Secondary School"}
+  }
+}
