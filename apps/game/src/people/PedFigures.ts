@@ -79,6 +79,8 @@ export class PedFigure {
   readonly root: THREE.Object3D;
   readonly puppet: Puppet;
   private lastX = 0; private lastZ = 0;
+  /** The heading of the last update, set on the figure when it is posed. */
+  private yaw = 0;
 
   constructor(paper: PaperTextures, readonly variant: number, seed = 0) {
     this.puppet = createPuppet(FIGURE_KINDS[variantOf(variant)]!, paper, { seed });
@@ -94,19 +96,33 @@ export class PedFigure {
     this.lastX = pose.x; this.lastZ = pose.z;
     this.puppet.step(0, 0, isMoving(pose) ? pose.speed : 0);
     this.root.position.set(pose.x, pose.y, pose.z);
+    this.yaw = pose.yaw;
     this.root.rotation.y = pose.yaw;
     this.root.visible = true;
   }
 
-  /** Swing the limbs by the ground the person covered since the last update, and place the figure at the pose. */
-  update(dt: number, pose: FigurePose): void {
+  /**
+   * Move the stride on by the ground the person covered since the last update, and place the figure at the pose. With `posed` false the
+   * limbs and the heading are left as they are (the figure may be out of view): whoever draws it calls `pose` first.
+   */
+  update(dt: number, pose: FigurePose, posed = true): void {
     const moved = Math.hypot(pose.x - this.lastX, pose.z - this.lastZ);
     this.lastX = pose.x; this.lastZ = pose.z;
     const speed = isMoving(pose) && Number.isFinite(pose.speed) ? pose.speed : 0;
-    this.puppet.step(moved < 2 ? moved : 0, Math.max(0, dt), speed); // a jump of metres is a teleport, not a walk
+    this.puppet.advance(moved < 2 ? moved : 0, Math.max(0, dt), speed); // a jump of metres is a teleport, not a walk
     this.root.position.set(pose.x, pose.y, pose.z);
-    this.root.rotation.y = pose.yaw;
+    this.yaw = pose.yaw;
+    if (posed) this.pose();
   }
+
+  /** Swing the limbs to the stride as it stands and turn the figure to its heading. */
+  pose(): void {
+    this.puppet.pose();
+    if (this.root.rotation.y !== this.yaw) this.root.rotation.y = this.yaw;
+  }
+
+  /** `pose`, bound: what a batch calls for a figure it is about to draw. */
+  readonly posing = (): void => this.pose();
 
   hide(): void { this.root.visible = false; }
 
@@ -133,7 +149,7 @@ export class FigurePool {
 
   get count(): number { return this.assigned.size; }
 
-  /** Assign and release figures for the current people, then pose every figure. */
+  /** Assign and release figures for the current people, then move every figure on. Figures drawn by a batch are posed by it, and only those in view. */
   update(dt: number, people: readonly FigurePerson[], player: XZ): void {
     if (!this.paper || this.disposed) return;
     // who has a figure is looked at a few times a second, not every frame (it ranks the whole crowd by distance); the figures keep their people between
@@ -144,7 +160,8 @@ export class FigurePool {
       for (const id of [...this.assigned.keys()]) if (!want.has(id)) this.release(id);
       for (const a of people) if (want.has(a.id) && !this.assigned.has(a.id)) this.acquire(a);
     }
-    for (const a of people) this.assigned.get(a.id)?.update(dt, a);
+    const posed = !this.batch;
+    for (const a of people) this.assigned.get(a.id)?.update(dt, a, posed);
   }
 
   dispose(): void {
@@ -160,7 +177,7 @@ export class FigurePool {
     // a kind whose cards are not printed yet is printed in the worker first; the person gets a figure when they are
     if (prints.available && !this.free[v]!.length && !hasPuppetTemplate(FIGURE_KINDS[v]!, this.paper!)) { void preparePuppet(FIGURE_KINDS[v]!, this.paper!); return; }
     const fig = this.free[v]!.pop() ?? new PedFigure(this.paper!, v, a.id);
-    if (this.batch) this.batch.add(FIGURE_KINDS[v]!, fig.root); else if (!fig.root.parent) this.scene.add(fig.root);
+    if (this.batch) this.batch.add(FIGURE_KINDS[v]!, fig.root, fig.posing); else if (!fig.root.parent) this.scene.add(fig.root);
     fig.assign(a.id, a);
     this.assigned.set(a.id, fig);
   }

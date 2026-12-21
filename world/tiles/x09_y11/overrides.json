@@ -1,0 +1,31 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2119073402": {"style": "institutional", "levels": 1, "name": "Green Village Education Foundation"},
+    "a2125691320": {"style": "rcc_plaster_white"},
+    "a2125691326": {"style": "rcc_plaster_white"},
+    "a400235832": {"style": "rcc_plaster_white", "name": "Homestay Nepal"},
+    "a444277324": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Green Village Education Foundation"},
+    "a444277334": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Shri Bal Kumari Secondary School"},
+    "a635508366": {"style": "tin_shed", "levels": 1},
+    "a635508368": {"style": "tin_shed", "levels": 1},
+    "a635508370": {"style": "tin_shed", "levels": 1},
+    "a635508372": {"style": "tin_shed", "levels": 1},
+    "a635508374": {"style": "tin_shed", "levels": 1},
+    "a635508376": {"style": "tin_shed", "levels": 1},
+    "a635508378": {"style": "tin_shed", "levels": 1},
+    "a635509140": {"style": "tin_shed", "levels": 1},
+    "a635509142": {"style": "tin_shed", "levels": 1},
+    "a635509144": {"style": "tin_shed", "levels": 1},
+    "a635509146": {"style": "tin_shed", "levels": 1},
+    "a635509148": {"style": "tin_shed", "levels": 1},
+    "a635509150": {"style": "tin_shed", "levels": 1},
+    "a635509152": {"style": "tin_shed", "levels": 1},
+    "a635509154": {"style": "tin_shed", "levels": 1},
+    "a635509156": {"style": "tin_shed", "levels": 1},
+    "a635509158": {"style": "tin_shed", "levels": 1},
+    "a635509160": {"style": "tin_shed", "levels": 1},
+    "a635509162": {"style": "tin_shed", "levels": 1},
+    "a684472142": {"style": "rcc_plaster_white"}
+  }
+}

@@ -93,6 +93,32 @@ export const ShikharaParams = z.object({
 }).strict();
 export type ShikharaParams = z.infer<typeof ShikharaParams>;
 
+/**
+ * A palace front: one long wall of `bays` equal bays, `storeys` high, under ONE roofline (a cornice in one piece), with an
+ * optional portico that stands forward of the middle bays and optional pavilions at both ends. The front faces +z at yaw 0
+ * and the piece's origin is the middle of the wall's plan.
+ */
+export const FacadeParams = z.object({
+  /** Length of the wall along its front, m. */
+  length: Metres,
+  /** Depth of the wall block behind the front, m. */
+  depth: Metres.default(8),
+  /** Bays along the front: each is one opening between two pilasters. */
+  bays: z.number().int().min(3).max(41),
+  storeys: z.number().int().min(1).max(4),
+  /** Height of one storey, m. */
+  storeyHeight: Metres,
+  /** The wall's colour: lime-white or pink plaster (the Rana palaces), or Newari brick. */
+  plaster: z.enum(['white', 'pink', 'brick']).default('white'),
+  /** The ground storey is an arcade (round-headed openings); the upper storeys always have tall windows. */
+  arcade: z.boolean().default(true),
+  /** A portico over the middle `bays` bays (the wall's bays less these must be an even number): columns the full height, `projection` m forward of the wall, `rise` m over the roofline, with or without a pediment. */
+  portico: z.object({ bays: z.number().int().min(1).max(9), projection: z.number().min(0.5).max(12).default(3), rise: z.number().min(0).max(8).default(1.5), pediment: z.boolean().default(true) }).strict().optional(),
+  /** A pavilion over the last `bays` bays at each end: `projection` m forward of the wall and out past its end, `rise` m over the roofline. */
+  pavilions: z.object({ bays: z.number().int().min(1).max(4), projection: z.number().min(0.3).max(8).default(1.5), rise: z.number().min(0).max(6).default(1) }).strict().optional(),
+}).strict();
+export type FacadeParams = z.infer<typeof FacadeParams>;
+
 /** What stands on a square or terrace: the pieces of an ensemble, each placed in the hero's frame. */
 const Placed = <K extends string, P extends z.ZodTypeAny>(kit: K, params: P) =>
   z.object({ kit: z.literal(kit), at: XZ, yawDeg: z.number().default(0), scale: z.number().positive().default(1), seedOffset: z.number().int().default(0), params }).strict();
@@ -101,13 +127,22 @@ export const EnsemblePart = z.discriminatedUnion('kit', [
   Placed('pagoda', PagodaParams),
   Placed('shikhara', ShikharaParams),
   Placed('stupa', StupaParams),
+  Placed('facade', FacadeParams),
   Placed('plinth', PlinthParams),
   Placed('lion', z.object({ height: z.number().min(0.4).max(6).default(1.6) }).strict()),
   Placed('column', z.object({ height: z.number().min(2).max(20).default(8), gilt: z.boolean().default(true) }).strict()),
 ]);
 export type EnsemblePart = z.infer<typeof EnsemblePart>;
 
-export const EnsembleParams = z.object({ parts: z.array(EnsemblePart).min(1).max(24) }).strict();
+/** The parts of an ensemble; a facade's portico and pavilions must fit its bays (checked here: a part is a plain object in the union). */
+export const EnsembleParams = z.object({ parts: z.array(EnsemblePart).min(1).max(24) }).strict().superRefine((v, ctx) => {
+  v.parts.forEach((part, i) => {
+    if (part.kit !== 'facade') return;
+    const p = part.params, mid = p.portico?.bays ?? 0, ends = 2 * (p.pavilions?.bays ?? 0);
+    if (mid && (p.bays - mid) % 2 !== 0) ctx.addIssue({ code: 'custom', path: ['parts', i, 'params', 'portico', 'bays'], message: `a portico of ${mid} bays cannot stand on the middle of ${p.bays} bays` });
+    if (mid + ends > p.bays - (mid && ends ? 2 : 0)) ctx.addIssue({ code: 'custom', path: ['parts', i, 'params', 'bays'], message: `the portico and the pavilions take ${mid + ends} bays of ${p.bays}` });
+  });
+});
 export type EnsembleParams = z.infer<typeof EnsembleParams>;
 
 /** The ground the landmark stands on, printed from the hero's footprint ring. */

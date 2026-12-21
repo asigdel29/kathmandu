@@ -1,0 +1,13 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1035052410": {"style": "rcc_plaster_white", "levels": 1},
+    "a1049185076": {"style": "commercial_glass", "levels": 4},
+    "a1049185078": {"style": "rcc_plaster_white", "levels": 1},
+    "a2205645302": {"style": "temple_brick", "roof": "pitched", "name": "Moteshwor Temple"},
+    "a443618970": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a443618972": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a683229394": {"style": "rcc_plaster_white"},
+    "a683229398": {"style": "rcc_plaster_white"}
+  }
+}

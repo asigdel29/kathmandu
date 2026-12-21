@@ -6,7 +6,7 @@ import { validateTile } from '../validate/validate.ts';
 import { paperHeroSlugs, paperHeroesOnTiles, validatePaperHero } from '../validate/hero.ts';
 
 /** Neighbour nav from dist/tiles when that neighbour has been built; seams are checked only against built tiles. */
-function neighborNav(id: string): Nav | undefined {
+export function neighborNav(id: string): Nav | undefined {
   const p = `${PATHS.tiles}/${id}/nav.json`;
   if (!existsSync(p)) return undefined;
   const r = Nav.safeParse(JSON.parse(readFileSync(p, 'utf8')));

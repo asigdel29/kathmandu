@@ -1,0 +1,8 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2235084006": {"style": "rcc_plaster_white", "name": "pathivara departmental store"},
+    "a682961410": {"style": "rcc_plaster_white"},
+    "a690272354": {"style": "tin_shed", "levels": 1}
+  }
+}

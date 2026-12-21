@@ -9,6 +9,9 @@ const tile = (id: string, x: number): LoadedTile => {
   return { id: id as TileId, group } as unknown as LoadedTile;
 };
 
+/** A hero's root standing at x. */
+const at = (x: number): THREE.Group => { const g = new THREE.Group(); g.position.set(x, 0, 400); return g; };
+
 /** A stand-in for the physics chunk: records what the world was asked to build and in which order. */
 function fakeKit() {
   const log: string[] = [];
@@ -36,6 +39,7 @@ describe('PhysicsHost', () => {
     expect(load).toHaveBeenCalledTimes(1);
     expect(f.created()).toBe(1);
     expect(host.isReady).toBe(true);
+    await host.settled();
     expect(f.log).toEqual(['+a', '+b']);
   });
 
@@ -45,6 +49,7 @@ describe('PhysicsHost', () => {
     host.addTile(tile('far', 4000)); host.addTile(tile('near', 0)); host.addTile(tile('mid', 1600));
     host.setFocus(100, 100);
     await host.ready();
+    await host.settled();
     expect(f.log).toEqual(['+near', '+mid', '+far']);
   });
 
@@ -56,6 +61,7 @@ describe('PhysicsHost', () => {
     host.removeTile('gone' as TileId);
     host.addTile(tile('late', 1600));
     await ready;
+    await host.settled();
     expect(f.log.sort()).toEqual(['+late', '+stays']);
   });
 
@@ -79,7 +85,8 @@ describe('PhysicsHost', () => {
     const real = performance.now.bind(performance);
     let fake = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => { fake += 5; return real() + fake; });
-    await host.ready();
+    host.setFocus(2400, 400); // the six tiles lie in a row: every one is within reach of the focus, so all are built before the world is up
+    await host.ready(Infinity);
     const yields = spy.mock.calls.length;
     vi.restoreAllMocks();
     expect(yields).toBeGreaterThan(1);
@@ -94,5 +101,44 @@ describe('PhysicsHost', () => {
     expect(host.started).toBe(false);
     await host.ready();
     expect(host.isReady).toBe(true);
+  });
+
+  it('is up as soon as the tiles round the focus are built, and builds the rest after, one at a time', async () => {
+    const f = fakeKit();
+    const host = new PhysicsHost(async () => f.kit);
+    // a row of tiles 800 m wide; the focus stands in the second, 100 m from the first
+    for (let i = 0; i < 6; i++) host.addTile(tile(`t${i}`, i * 800));
+    host.addHero('near', at(1000), []); host.addHero('far', at(4000), []);
+    host.setFocus(900, 400);
+    await host.ready();
+    expect(host.isReady).toBe(true);
+    expect(f.log).toEqual(['+t1', '+t0', '+hero:near']); // the tile under the focus, the one within reach, the hero beside them
+    await host.settled();
+    expect(f.log.slice(3)).toEqual(['+t2', '+t3', '+t4', '+t5', '+hero:far']);
+  });
+
+  it('builds the tiles round a new focus before it answers again', async () => {
+    const f = fakeKit();
+    let hold: (() => void) | undefined;
+    const host = new PhysicsHost(async () => f.kit, () => new Promise<void>((r) => { hold = r; }));
+    for (let i = 0; i < 6; i++) host.addTile(tile(`t${i}`, i * 800));
+    host.setFocus(400, 400);
+    await host.ready();
+    expect(f.log).toEqual(['+t0']); // the rest waits for a frame that this test never gives
+    host.setFocus(4400, 400); // "Drive here", far from where the world was first asked for
+    await host.ready();
+    expect(f.log).toEqual(['+t0', '+t5']); // the ground under the new focus, ahead of the tiles that were waiting
+    hold?.();
+  });
+
+  it('takes a tile that arrives while the rest is being built once only', async () => {
+    const f = fakeKit();
+    const host = new PhysicsHost(async () => f.kit);
+    host.addTile(tile('a', 0)); host.addTile(tile('b', 4000));
+    host.setFocus(400, 400);
+    await host.ready();
+    host.addTile(tile('c', 8000)); // the world is up: straight in
+    await host.settled();
+    expect(f.log.sort()).toEqual(['+a', '+b', '+c']);
   });
 });
