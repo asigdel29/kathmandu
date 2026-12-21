@@ -1,0 +1,13 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2492575114": {"remove": true},
+    "a2492575162": {"remove": true},
+    "a2515704222": {"style": "rcc_plaster_white"},
+    "a413455218": {"style": "institutional", "levels": 5, "roof": "flat", "name": "Sunrise English School"},
+    "a449449282": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Rose English School"},
+    "a449449284": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Rose English School"},
+    "a449449290": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Rose English School"},
+    "a449449292": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Bright Baby Boarding School"}
+  }
+}

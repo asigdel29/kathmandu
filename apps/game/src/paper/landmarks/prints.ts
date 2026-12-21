@@ -378,3 +378,78 @@ export function floorLid(accent: string): Paint {
     P.felt(0.2);
   };
 }
+
+/** The colours a palace front is washed in. */
+export type Plaster = 'white' | 'pink' | 'brick';
+/** The base ink of a plaster: lime white (the cream wash, never white paper), pink (the plaster a third of the way to brick), or brick. */
+export function plasterInk(p: Plaster): string {
+  return p === 'brick' ? INK.brick : p === 'pink' ? mix(PALETTE.plaster, PALETTE.brick, 0.34) : INK.wash;
+}
+
+/** What a facade wall print needs: its size, its grid of bays and storeys and its colour. */
+export interface FacadePrint {
+  L: number; h: number; bays: number; storeys: number; plaster: Plaster; accent: string;
+  /** Round-headed openings on the ground storey. */
+  arcade: boolean;
+  /** Columns the full height between the bays in place of pilasters (a portico front). */
+  columns?: boolean;
+}
+/**
+ * A palace wall: a stone foot, then storeys of one opening per bay (an arch on an arcaded ground storey, a tall shuttered
+ * window above) between pale pilasters, a string course over each storey and a dentil band at the top. One accent: a
+ * keystone over every ground opening.
+ */
+export function facadeWall(o: FacadePrint): Paint {
+  return (P) => {
+    const { L, h, bays, storeys } = o, base = plasterInk(o.plaster), lit = shade(base, 0.35), dim = shade(base, -0.14);
+    const bw = L / bays, sh = h / storeys, foot = Math.min(0.7, sh * 0.12), brick = o.plaster === 'brick';
+    P.fill(base);
+    if (brick) brickCourses(P, 0, foot, L, h, { color: INK.brickDeep, keep: 0.5 });
+    else P.layer((g) => { for (let i = 0; i < L * h / 14; i++) { g.beginPath(); g.ellipse(P.r() * L, P.r() * h, 0.5 + P.r() * 0.9, 0.12 + P.r() * 0.2, 0, 0, Math.PI * 2); g.fill(); } }, dim, { depth: 0.15, alpha: 0.35, lip: 0 });
+    P.layer(rect(0, 0, L, foot), INK.stoneDark, { depth: 0.4, lip: 0.6 });
+    // the openings: dark cut-outs, one per bay and storey
+    const ow = Math.min(bw * 0.5, sh * 0.5);
+    P.layer((g) => {
+      for (let s = 0; s < storeys; s++) for (let i = 0; i < bays; i++) {
+        const x = (i + 0.5) * bw, y0 = s * sh + (s === 0 ? foot : sh * 0.16), top = s * sh + sh * 0.74;
+        g.beginPath();
+        if (s === 0 && o.arcade) { g.moveTo(x - ow / 2, y0); g.lineTo(x - ow / 2, top - ow / 2); g.arc(x, top - ow / 2, ow / 2, Math.PI, 0, true); g.lineTo(x + ow / 2, y0); } else g.rect(x - ow * 0.4, y0, ow * 0.8, top - y0);
+        g.closePath(); g.fill();
+      }
+    }, INK.cut, { depth: 0.5, shadow: 0.7, rim: 0.3 });
+    // shutters in the upper windows (timber, half open) and a sill under each
+    P.layer((g) => { for (let s = o.arcade ? 1 : 0; s < storeys; s++) for (let i = 0; i < bays; i++) { const x = (i + 0.5) * bw, y0 = s * sh + (s === 0 ? foot : sh * 0.16), hh = s * sh + sh * 0.74 - y0; g.fillRect(x - ow * 0.4, y0, ow * 0.22, hh); g.fillRect(x + ow * 0.18, y0, ow * 0.22, hh); } }, INK.timberLit, { depth: 0.3, lip: 0.5 });
+    P.layer((g) => { for (let s = 1; s < storeys; s++) for (let i = 0; i < bays; i++) g.fillRect((i + 0.5) * bw - ow * 0.55, s * sh + sh * 0.1, ow * 1.1, sh * 0.06); }, lit, { depth: 0.35, lip: 0.7 });
+    // pilasters (or the round columns of a portico) between the bays, the full height
+    const pw = o.columns ? Math.min(0.9, bw * 0.2) : Math.min(0.55, bw * 0.12);
+    P.layer((g) => { for (let i = 0; i <= bays; i++) { const x = Math.max(pw / 2, Math.min(L - pw / 2, i * bw)); g.fillRect(x - pw / 2, foot, pw, h * 0.9 - foot); g.fillRect(x - pw * 0.75, h * 0.86, pw * 1.5, h * 0.04); g.fillRect(x - pw * 0.7, foot, pw * 1.4, sh * 0.05); } }, lit, { depth: o.columns ? 0.9 : 0.6, shadow: 0.8, lip: 0.8, rim: 0.4 });
+    // a string course over each storey, the entablature and its dentils at the top
+    P.layer((g) => { for (let s = 1; s < storeys; s++) g.fillRect(0, s * sh - sh * 0.035, L, sh * 0.07); }, lit, { depth: 0.4, lip: 0.6 });
+    P.layer(rect(0, h * 0.9, L, h), brick ? INK.stone : dim, { rim: 0.5, depth: 0.5 });
+    P.layer((g) => { const m = Math.max(6, Math.round(L / 0.6)); for (let i = 0; i < m; i++) g.fillRect((i + 0.2) * L / m, h * 0.925, L / m * 0.6, h * 0.045); }, lit, { depth: 0.25 });
+    P.layer((g) => { for (let i = 0; i < bays; i++) disc(g, (i + 0.5) * bw, sh * 0.74 + Math.min(0.2, sh * 0.04), Math.min(0.16, sh * 0.035)); }, o.accent, { depth: 0.25 });
+    P.felt(0.2);
+  };
+}
+
+/** The cornice of a palace front: a pale moulding in two steps with a shadow line under it, in the wall's plaster. */
+export function corniceWall(L: number, h: number, plaster: Plaster): Paint {
+  return (P) => {
+    const base = plaster === 'brick' ? INK.stone : shade(plasterInk(plaster), 0.3);
+    P.fill(shade(base, -0.18));
+    P.layer(rect(0, h * 0.3, L, h), base, { depth: 0.5, lip: 0.8, shadow: 0.6 });
+    P.layer(rect(0, h * 0.72, L, h), shade(base, 0.3), { depth: 0.3, lip: 0.6 });
+    P.felt(0.18);
+  };
+}
+
+/** The pediment of a portico: a pale triangle with a raking moulding, a dark tympanum and one accent roundel. Origin at the middle of its foot. */
+export function pedimentPrint(W: number, H: number, plaster: Plaster, accent: string): Paint {
+  return (P) => {
+    const base = plaster === 'brick' ? INK.stone : shade(plasterInk(plaster), 0.3);
+    P.fill(base);
+    P.layer((g) => poly(g, [[-W * 0.4, H * 0.14], [W * 0.4, H * 0.14], [0, H * 0.8]]), shade(base, -0.2), { depth: 0.5, shadow: 0.6, lip: 0.6 });
+    P.layer((g) => disc(g, 0, H * 0.38, Math.min(H * 0.16, W * 0.05)), accent, { depth: 0.3 });
+    P.felt(0.18);
+  };
+}

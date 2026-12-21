@@ -109,3 +109,68 @@ describe('PuppetBatch', () => {
     pool.dispose(); batch.dispose();
   });
 });
+
+describe('PuppetBatch: a figure out of view', () => {
+  /** A lens at the origin that looks down -Z, or (turned) down +Z. */
+  const lens = (turned = false) => {
+    const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 60);
+    if (turned) cam.rotation.y = Math.PI;
+    cam.updateMatrixWorld(true);
+    return new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  };
+  const swing = (root: THREE.Object3D) => root.getObjectByName('swing-0')!.rotation.x;
+
+  it('is not posed while it is out of view, and stands in the pose of its stride when the lens turns to it', async () => {
+    /** A person walks 40 frames in front of the turned lens; `watched`: the lens is turned to them all the way, else only at the end. */
+    const run = async (watched: boolean) => {
+      const scene = new THREE.Scene();
+      const batch = new PuppetBatch(scene, 4);
+      const pool = new FigurePool(scene, 4, paper, batch);
+      const roots: THREE.Object3D[] = [];
+      const add = batch.add.bind(batch);
+      batch.add = (key, root, pose) => { roots.push(root); add(key, root, pose); };
+      let person = walking(0, 0, 20);
+      pool.update(1 / 60, [person], { x: 0, z: 0 });
+      await settle();
+      const first = swing(roots[0]!);
+      const still: number[] = [];
+      for (let i = 0; i < 40; i++) {
+        person = { ...person, x: person.x + 0.02 };
+        pool.update(1 / 60, [person], { x: 0, z: 0 });
+        batch.sync(lens(watched));
+        still.push(swing(roots[0]!));
+      }
+      const drawnBefore = batch.drawn;
+      batch.sync(lens(true));
+      const m = new THREE.Matrix4();
+      const cards = instanced(scene).map((mesh) => { mesh.getMatrixAt(0, m); return [...m.elements]; });
+      const out = { first, still, drawnBefore, drawn: batch.drawn, cards };
+      pool.dispose(); batch.dispose();
+      return out;
+    };
+    const unseen = await run(false), seen = await run(true);
+    expect(unseen.drawnBefore).toBe(0);
+    expect(unseen.still.every((x) => x === unseen.first)).toBe(true); // no hinge moved behind the lens
+    expect(seen.still.some((x) => x !== seen.first)).toBe(true);
+    expect(unseen.drawn).toBe(1);
+    // the stride went on unseen: the figure stands as the one that was watched all the way
+    expect(unseen.cards.length).toBeGreaterThan(8);
+    for (let c = 0; c < unseen.cards.length; c++) for (let k = 0; k < 16; k++) expect(unseen.cards[c]![k]!).toBeCloseTo(seen.cards[c]![k]!, 9);
+  });
+
+  it('poses the figures that stand in the scene card by card while the instanced programs link', async () => {
+    const scene = new THREE.Scene();
+    const batch = new PuppetBatch(scene, 4);
+    batch.precompile = () => new Promise<void>(() => { /* never links */ });
+    const pool = new FigurePool(scene, 4, paper, batch);
+    let person = walking(0, 0, -20);
+    pool.update(1 / 60, [person], { x: 0, z: 0 });
+    await settle();
+    batch.sync();
+    const root = scene.children.find((c) => !(c as THREE.InstancedMesh).isInstancedMesh)!;
+    const first = swing(root);
+    for (let i = 0; i < 20; i++) { person = { ...person, x: person.x + 0.02 }; pool.update(1 / 60, [person], { x: 0, z: 0 }); batch.sync(); }
+    expect(swing(root)).not.toBe(first);
+    pool.dispose(); batch.dispose();
+  });
+});
