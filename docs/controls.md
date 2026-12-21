@@ -60,6 +60,16 @@ In Explore the canvas keeps its own gestures: one finger pans, two fingers zoom,
 
 On a touch screen the minimap is smaller and is above the stick. The speed tag is above the buttons.
 
+## The jump on foot
+
+`Space`, the right bumper and the touch `Jump` button hold the same key, so the three devices give the same jump.
+The code is in `apps/game/src/player/Character.ts`. The times are times of the simulation, in fixed steps of 1/60 s.
+
+- Hold the key for the full jump, about 1.5 m. Tap the key for a short hop, about 0.6 m.
+- Coyote time: a press starts a jump for 0.1 s after the walker leaves an edge.
+- Jump buffer: the walker keeps a press for 0.12 s. A press in the air before a landing starts a jump in the landing step.
+- One jump only: a second press in the air does nothing.
+
 ## Narrow screens
 
 Below 600 px of width the top cards are in rows, so that no card is on a different card (`apps/game/src/ui/narrowHud.css`).
@@ -67,5 +77,6 @@ All the edge cards obey the safe-area insets of the device.
 
 ## Tests
 
-- `bun run test`: `padMap.test.ts` (dead zones, button table), `virtualStick.test.ts` (stick maths), `KeyLatch.test.ts`, `Input.test.ts` (analog input).
+- `bun run test`: `jumpFeel.test.ts` (coyote time, the jump buffer, the short hop), `padMap.test.ts` (dead zones, button table), `virtualStick.test.ts` (stick maths), `KeyLatch.test.ts`, `Input.test.ts` (analog input).
 - `bun run e2e`: `controls.spec.ts` uses touch events and a mock gamepad to exit a taxi, walk, enter, drive and exit.
+- `bun run e2e`: `jump.spec.ts` compares a held `Space` with a tap.

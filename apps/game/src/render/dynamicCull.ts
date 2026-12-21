@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MAX_SHADOW_REACH_M } from './groupCull.ts';
 
-interface Entry { radius: number; height: number; hidden: boolean }
+interface Entry { radius: number; height: number; hidden: boolean; /** Sets the root's hinges as they stand now: its owner leaves them alone while the root is hidden. */ pose?: () => void }
 
 /** What a hidden root still does when the scene's matrices are walked: its own matrix, and nothing below it. */
 function ownMatrixOnly(this: THREE.Object3D): void {
@@ -23,10 +23,16 @@ export class DynamicCull {
   /** Roots hidden at the last update. */
   hidden = 0;
 
-  /** `radius`: how far the thing reaches from its root's origin (m); `height`: how tall it stands (m), for its shadow. */
-  add(root: THREE.Object3D, radius: number, height = 3): void {
-    if (!this.items.has(root)) this.items.set(root, { radius, height, hidden: false });
+  /**
+   * `radius`: how far the thing reaches from its root's origin (m); `height`: how tall it stands (m), for its shadow. `pose`: sets the hinges
+   * below the root from its owner's state. An owner that gives one need not set them while `isHidden(root)`: the cull calls it when the root
+   * comes into view, before its matrices are worked out.
+   */
+  add(root: THREE.Object3D, radius: number, height = 3, pose?: () => void): void {
+    if (!this.items.has(root)) this.items.set(root, { radius, height, hidden: false, pose });
   }
+  /** Whether the root was out of view at the last update: nothing below it is drawn or read this frame. */
+  isHidden(root: THREE.Object3D): boolean { return this.items.get(root)?.hidden === true; }
   has(root: THREE.Object3D): boolean { return this.items.has(root); }
   get count(): number { return this.items.size; }
 
@@ -39,6 +45,7 @@ export class DynamicCull {
   private show(root: THREE.Object3D, e: Entry): void {
     delete (root as { updateMatrixWorld?: unknown }).updateMatrixWorld;
     root.visible = true; e.hidden = false;
+    e.pose?.();
     root.updateMatrixWorld(true);
   }
 

@@ -21,6 +21,20 @@ describe('Input.carry (keys kept until their reader exists)', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); });
 
+  it('holds the jump key from its press to its release, past the end of the frame', () => {
+    expect(input.jumpHeld).toBe(false);
+    press(win, 'Space');
+    expect(input.jumpPressed).toBe(true);
+    expect(input.jumpHeld).toBe(true);
+    input.endFrame();
+    expect(input.jumpPressed).toBe(false);
+    expect(input.jumpHeld).toBe(true);
+    const up = new Event('keyup') as Event & { code: string };
+    up.code = 'Space';
+    win.dispatchEvent(up);
+    expect(input.jumpHeld).toBe(false);
+  });
+
   it('drops a one-shot key at the end of the frame by default', () => {
     press(win, 'KeyG');
     expect(input.drivePickerPressed).toBe(true);

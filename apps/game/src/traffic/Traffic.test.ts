@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { tileOrigin, type TileId } from '@ktm/geo';
 import type { Nav, VehicleType } from '@ktm/schema';
 import { NavGraph, type GraphEdge } from './NavGraph.ts';
@@ -253,4 +253,55 @@ describe('TrafficSim', () => {
       expect(other.yielding).toBe(false);
     });
   });
+});
+
+describe('traffic vehicles out of view', () => {
+  it('sets the hinges of the vehicles in view only, and a vehicle that comes into view stands as one that was posed all the way', async () => {
+    const THREE = await import('three');
+    const { installCanvas } = await import('../paper/buildings/testing.ts');
+    const { paperTextures } = await import('../paper/lib/paperkit-3d.js');
+    const { DynamicCull } = await import('../render/dynamicCull.ts');
+    const { Traffic } = await import('./Traffic.ts');
+    const { VehicleTunings } = await import('@ktm/schema');
+    const tunings = VehicleTunings.parse((await import('../../../../world/vehicles.json')).default);
+    installCanvas();
+    const paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as never, { size: 64 });
+    const g = graphOf(gridNav());
+    const player = world(350, 350);
+    /** A lens over the player that looks at the ground north of them (or, turned away, at the sky): every vehicle is in view or none is. */
+    const lens = (away: boolean) => {
+      const c = new THREE.PerspectiveCamera(70, 1.6, 0.5, 2000);
+      c.position.set(player.x, 900, player.z); c.lookAt(player.x, away ? 2000 : 0, player.z - 1); c.updateMatrixWorld(true);
+      return new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+    };
+    const sun = new THREE.Vector3(0.1, 1, 0.1);
+    const run = (watched: boolean) => {
+      const scene = new THREE.Scene();
+      const cull = new DynamicCull();
+      const traffic = new Traffic(scene, {} as never, g, tunings.vehicles, { max: 6, random: rng(7), paper, cull });
+      const spy = vi.spyOn(THREE.Quaternion.prototype, 'setFromEuler');
+      for (let i = 0; i < 120; i++) {
+        traffic.update(1 / 60, player);
+        scene.updateMatrixWorld();
+        cull.update(lens(!watched), sun);
+        if (i === 60) spy.mockClear(); // the vehicles are made by now: what follows is the frames' own work
+      }
+      const writes = spy.mock.calls.length;
+      spy.mockRestore();
+      // the lens turns to the street: what was hidden is posed and its matrices are worked out
+      cull.update(lens(false), sun);
+      const cards: number[] = [];
+      scene.traverse((o) => { if ((o as { isMesh?: boolean }).isMesh) cards.push(...o.matrixWorld.elements); });
+      return { cards, hidden: cull.hidden, count: traffic.count, writes };
+    };
+    const unseen = run(false), seen = run(true);
+    expect(unseen.count).toBeGreaterThan(2);
+    // hidden, a vehicle turns at most its heading into a quaternion; in view, its wheels and its roll too
+    expect(unseen.writes).toBeLessThanOrEqual(unseen.count * 60);
+    expect(seen.writes).toBeGreaterThan(unseen.writes * 2);
+    expect(unseen.hidden).toBe(0);
+    expect(unseen.cards.length).toBe(seen.cards.length);
+    expect(unseen.cards.length).toBeGreaterThan(16 * 10);
+    for (let i = 0; i < seen.cards.length; i++) expect(unseen.cards[i]!).toBeCloseTo(seen.cards[i]!, 9);
+  }, 120_000);
 });

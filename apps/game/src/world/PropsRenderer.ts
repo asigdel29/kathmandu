@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { tileOrigin, type TileId } from '@ktm/geo';
+import { TILE_SIZE_M, tileOrigin, type TileId } from '@ktm/geo';
 import type { Prop } from '@ktm/schema';
 import { planProps, type PropPlan } from '../paper/props/plan.ts';
 import { PANE_GLOW, type PaperMaterials } from '../paper/index.ts';
@@ -453,10 +453,15 @@ export class PropsRenderer {
     for (const list of this.lampsByTile.values()) yield* list;
   }
 
-  /** Every prop of a type in the loaded tiles (shrines for incense, rooftops for pigeons, carts for dogs). */
-  *sites(type: string): Iterable<PropSite> {
+  /**
+   * Every prop of a type in the loaded tiles (shrines for incense, rooftops for pigeons, carts for dogs). With `near`, only the tiles
+   * whose square comes within `r` metres of the point are read: a question about the street round the hero does not walk the valley.
+   */
+  *sites(type: string, near?: { x: number; z: number; r: number }): Iterable<PropSite> {
     for (const map of [this.slots, this.extra]) {
       for (const s of map.values()) {
+        // a tile is a square of TILE_SIZE_M from its origin (a set of props that belongs to no tile is always read)
+        if (near && map === this.slots && Math.hypot(Math.max(s.origin.x - near.x, 0, near.x - s.origin.x - TILE_SIZE_M), Math.max(s.origin.z - near.z, 0, near.z - s.origin.z - TILE_SIZE_M)) > near.r) continue;
         const p = s.plan, at = typeIndex(p).get(type);
         if (at) for (const i of at) yield { type, x: s.origin.x + p.x[i]!, y: p.y[i]!, z: s.origin.z + p.z[i]!, rotY: p.rotY[i]!, scale: p.scale[i]! };
       }

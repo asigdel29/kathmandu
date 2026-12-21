@@ -76,7 +76,7 @@ kathmandu/
 - A tile change may touch only `world/tiles/<its id>/**`. A landmark change may touch only `world/heroes/<its slug>/**`. CI fails any PR labelled `tile` or `hero` that touches other paths.
 - Code changes (runtime, pipeline, art assets) are reviewed before merge and may touch any path.
 - `main` is protected: required checks `ci / test` and `ci / tiles`; squash merge; linear history; no force-push. Branch names: `kathmandu/<change-id>`.
-- One PR per tile or landmark. PR title names the tile or landmark. PR body: `## Why`, `## What`, `## How to Review`, `## Test Evidence`, last line `Human author: Anubhav Sigdel (anu@getlora.com)`.
+- One PR per tile or landmark. PR title names the tile or landmark. PR body: `## Why`, `## What`, `## How to Review`, `## Test Evidence`, and nothing after.
 
 ## 7. Art direction: a pop-up paper diorama
 
@@ -119,7 +119,7 @@ kind, twins 3+ widths apart), brand logos, or any signboard lettering that is no
 ## 9. Commit and PR rules
 
 - `git config user.name "Anubhav Sigdel"`, `git config user.email "64096825+asigdel29@users.noreply.github.com"` in every worktree.
-- Commit messages and PR bodies describe the change itself. No trailers or footers other than the human-author line.
+- Commit messages and PR bodies describe the change itself. No trailers and no footers. No personal details: no email other than the commit address above, no local machine path, no employer name.
 - Conventional Commits: `feat(tile x14_y17): curate Basantapur`, `feat(hero swayambhunath): model stupa`, `fix(pipeline): ...`.
 - Never rebase or force-push a pushed branch; merge `main` into the branch instead.
 - Commit only inside the allowed paths of the change.
