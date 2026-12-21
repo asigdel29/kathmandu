@@ -49,8 +49,10 @@ describe('TileLoader reads bad files from the world host', () => {
       bodies.set(`https://world.test/tiles/${NEXT}/next/height.f32`, new Uint8Array(next.buffer));
       const l = loader();
       const h = await l.heightOf(BAD);
-      if (h) { expect(h.length).toBe(N); expect(h.every(Number.isFinite)).toBe(true); }
-      expect(await l.heightOf(NEXT)).toEqual(next);
+      if (h) { expect(h.length).toBe(N); if (!h.every(Number.isFinite)) expect.fail('a height is not finite'); }
+      const n = await l.heightOf(NEXT);
+      // the same bytes (a deep equal over 4,225 values costs more than the whole read)
+      if (!n || Buffer.compare(new Uint8Array(n.buffer), new Uint8Array(next.buffer)) !== 0) expect.fail('the next tile has other heights');
     });
     expect(run.cases).toBe(1000);
   }, BUDGET_MS);

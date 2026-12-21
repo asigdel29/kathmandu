@@ -15,6 +15,12 @@ function goodHeights(r: Rand): Float32Array {
   return h;
 }
 const bufOf = (b: Uint8Array): ArrayBuffer => b.slice().buffer;
+/** The same floats, bit for bit (a deep equal over 4,225 values costs more than the whole read). */
+function expectSame(a: Float32Array, b: Float32Array): void {
+  expect(a.length).toBe(b.length);
+  const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) expect(a[i], `value ${i}`).toBe(b[i]);
+}
 
 /** A height file that is not a good one: random bytes, a cut file, a file of the wrong length, or one bad value. */
 function badHeight(r: Rand): Uint8Array {
@@ -35,7 +41,7 @@ function badHeight(r: Rand): Uint8Array {
 describe('readHeight', () => {
   it('reads a good file as it is', () => {
     const run = forAll({ seed: 0x7e1601, cases: 1000 }, goodHeights, (h) => {
-      expect(readHeight(bufOf(new Uint8Array(h.buffer)))).toEqual(h);
+      expectSame(readHeight(bufOf(new Uint8Array(h.buffer))), h);
     });
     expect(run.cases).toBe(1000);
   }, BUDGET_MS);
@@ -52,9 +58,9 @@ describe('readHeight', () => {
       }
       if (h) {
         expect(h.length).toBe(N);
-        expect(h.every(Number.isFinite)).toBe(true);
+        if (!h.every(Number.isFinite)) expect.fail('a height is not finite');
       }
-      expect(readHeight(bufOf(new Uint8Array(next.buffer)))).toEqual(next);
+      expectSame(readHeight(bufOf(new Uint8Array(next.buffer))), next);
     });
     expect(run.cases).toBe(1000);
     expect(refused).toBeGreaterThan(900);
@@ -69,13 +75,14 @@ describe('readHeight', () => {
 });
 
 // The optional files of a full tile, each with a good example to cut and change.
-const OPTIONAL_FILES = [
+interface OptionalFile { file: string; parse: (v: unknown) => unknown; good: (r: Rand) => unknown }
+const OPTIONAL_FILES: readonly OptionalFile[] = [
   { file: 'shops.json', parse: (v: unknown) => ShopsFile.parse(v), good: (r: Rand) => ({ boards: Array.from({ length: int(r, 1, 4) }, (_, i) => ({ id: `b${i}`, x: finite(r), y: finite(r), z: finite(r), rotY: r() * 6, w: 1 + r(), h: 0.5 + r(), colour: int(r, 0, 3), kind: 'food', name: text(r, 8) || 'Momo' })) }) },
   { file: 'stops.json', parse: (v: unknown) => StopsFile.parse(v), good: (r: Rand) => ({ stops: Array.from({ length: int(r, 1, 4) }, (_, i) => ({ id: `s${i}`, x: finite(r), y: finite(r), z: finite(r), rotY: r(), name: 'Ratna Park', refs: ['1', '23'] })) }) },
   { file: 'labels.json', parse: (v: unknown) => LabelsFile.parse(v), good: (r: Rand) => ({ places: [{ id: 'p1', x: finite(r), z: finite(r), rank: 'tole', name: 'Asan' }], roads: [{ id: 'r1', cls: 'primary', name: 'Kantipath', pts: [[0, 0], [finite(r), finite(r)]] }] }) },
   { file: 'places.json', parse: (v: unknown) => Places.parse(v), good: () => ({ places: [] }) },
   { file: 'transit.json', parse: (v: unknown) => Transit.parse(v), good: () => ({ routes: [] }) },
-] as const;
+];
 
 /** One optional file and a bad body for it: random bytes, a cut file, or a good file with one value changed. */
 function badOptional(r: Rand): { file: string; parse: (v: unknown) => unknown; body: string } {
