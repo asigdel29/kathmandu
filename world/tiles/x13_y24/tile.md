@@ -14,8 +14,8 @@ Data notes: the zone stays `suburb` with the default storeys. The five school bl
 - a452081954 - Nepal Catalunya School - three-storey block with a gabled roof, the third largest footprint, at (603, 417)
 - a421096876 - Kaushal English Secondary School - three blocks on the east edge, at (769, 427)
 - a454553212 - Kaushal English Secondary School - a separate four-storey block at (673, 571)
-- n6388053385 - Care Plus Pharmacy - pharmacy near Kranti Marga, at (743, 569)
-- n14379680935 - Eyenex Systems - electronics shop on a lane without a name, 187 m from Basnetar-Balaju, at (348, 760)
+- n6388053385 - Care Plus Pharmacy - pharmacy near Kranti Marga, at (743, 569); the id is from the live OpenStreetMap, not the snapshot
+- n14379680935 - Eyenex Systems - electronics shop on a lane without a name, 187 m from Basnetar-Balaju, at (348, 760); the id is from the live OpenStreetMap, not the snapshot
 - w196261768 - Jarankhu-pul - 23 m road link at (635, 314)
 
 ## Mission hooks
