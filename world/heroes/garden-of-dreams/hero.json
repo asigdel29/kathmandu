@@ -1,0 +1,46 @@
+{
+  "slug": "garden-of-dreams",
+  "name": "Garden of Dreams",
+  "nameNe": "स्वप्नबगैँचा",
+  "tier": "B",
+  "lat": 27.7141037,
+  "lon": 85.3148491,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x15_y18",
+  "footprint": [
+    [
+      85.3149302,
+      27.7138781
+    ],
+    [
+      85.3151026,
+      27.7138781
+    ],
+    [
+      85.3151026,
+      27.7140315
+    ],
+    [
+      85.3147984,
+      27.7143022
+    ],
+    [
+      85.3146261,
+      27.7143022
+    ],
+    [
+      85.3146261,
+      27.7141488
+    ],
+    [
+      85.3149302,
+      27.7138781
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Garden_of_Dreams",
+    "https://www.openstreetmap.org/way/171301236",
+    "https://commons.wikimedia.org/wiki/Category:Garden_of_Dreams"
+  ]
+}
