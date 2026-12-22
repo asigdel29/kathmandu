@@ -124,6 +124,13 @@ The ranges below are the gate of `driveCurves.test.ts`. The test runs the same f
 
 In the game (Rapier, on the fixture tile): motorbike 2.30 s and 87 m, taxi 3.27 s and 108 m, bus 7.50 s and 134 m. Before the curves these were 1.73 s and 53 m, 2.93 s and 82 m, 4.77 s and 85 m.
 
+## Enter, exit and a crash
+
+- E at a vehicle gives a short paper sound (a flap and a soft knock) and a dip of the body on its springs: down on enter, a little up on exit (`impact.ts`, `doorDipMs`).
+- A loss of more than 2 m/s of horizontal speed between two physics steps of the driven vehicle is a crash. Its strength is 0 at 2 m/s and 1 at 15 m/s (`impactStrength`). Normal brakes lose about 0.15 m/s in a step.
+- The game emits one impact event for each crash (`ImpactBus`, `window.__ktm.impacts`). The sound plays a card knock at that strength. The camera shake and the haptics can listen to the same event.
+- After a crash the body bounces. No second impact counts for 0.4 s.
+
 ## Level of detail (traffic and parked vehicles)
 
 `vehicles/vehicleLod.ts`, driven by `Traffic` from the lens `main.ts` passes in (`eye`: its place and focal length in

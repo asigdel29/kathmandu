@@ -121,6 +121,8 @@ export class NavGraph {
     }
   }
   edgesAt(nodeId: string): GraphEdge[] { const e = this.entries.get(nodeId); return e ? [...e.edges] : []; }
+  /** The edges at the node without a copy (for searches that visit thousands of nodes); do not keep or change it. */
+  edgeSetAt(nodeId: string): ReadonlySet<GraphEdge> | undefined { return this.entries.get(nodeId)?.edges; }
   degree(nodeId: string): number { return this.entries.get(nodeId)?.edges.size ?? 0; }
   /** Number of edges at the node that vehicles may drive on (foot-class edges excluded). */
   driveDegree(nodeId: string): number { let n = 0; for (const e of this.entries.get(nodeId)?.edges ?? []) if (isDrivable(e)) n++; return n; }

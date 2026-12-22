@@ -1,0 +1,43 @@
+{
+  "slug": "sundhara",
+  "name": "Sundhara",
+  "nameNe": "सुन्धारा",
+  "tier": "C",
+  "lat": 27.7008231,
+  "lon": 85.3127073,
+  "rotationDeg": 10.7,
+  "scale": 1,
+  "tile": "x15_y16",
+  "footprint": [
+    [
+      85.3123341,
+      27.7009771
+    ],
+    [
+      85.3126193,
+      27.7009291
+    ],
+    [
+      85.3125669,
+      27.700682
+    ],
+    [
+      85.3123117,
+      27.700725
+    ],
+    [
+      85.3122874,
+      27.7007567
+    ],
+    [
+      85.3123341,
+      27.7009771
+    ]
+  ],
+  "references": [
+    "https://www.openstreetmap.org/way/70954208",
+    "https://english.onlinekhabar.com/sundhara-once-the-celebrated-monument-the-golden-spout-is-shrouded-in-apathy.html",
+    "https://www.aroundtrail.com/destinations/sundhara-kathmandu",
+    "https://risingnepaldaily.com/news/41407"
+  ]
+}

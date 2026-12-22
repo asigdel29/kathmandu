@@ -1,0 +1,10 @@
+{
+  "buildings": {
+    "a450246970": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Candid English Academy"},
+    "a450246972": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Candid English Academy"},
+    "a450246976": {"style": "institutional", "name": "Candid English Academy"},
+    "a450246968": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Somlingeshwari Lower Secondary School"},
+    "a450246974": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Somlingeshwari Lower Secondary School"},
+    "a2709828904": {"style": "temple_brick", "name": "Ghopte Dhunga"}
+  }
+}

@@ -7,6 +7,7 @@ import { instantiateVariant, setRoll, type VehicleRig } from './paperVehicle.ts'
 import { seedAt, variantOf } from './vehicleSpec.ts';
 import { msToKmh, type DriveInput } from './driveMath.ts';
 import { wheelLayout, type WheelSpec } from './wheels.ts';
+import { doorDipMs, ImpactDetector } from './impact.ts';
 import { attachLod, castsShadow, nextLevel, projectedPx, setLevel, setShadow, type LodLevel, type VehicleLod } from './vehicleLod.ts';
 import type { DynamicCull } from '../render/dynamicCull.ts';
 
@@ -51,6 +52,7 @@ export class Vehicle {
   private lod?: VehicleLod;
   private level: LodLevel = 'full';
   private shadow = true;
+  private impacts = new ImpactDetector();
 
   constructor(private scene: THREE.Scene, readonly type: VehicleType, readonly tuning: VehicleTuning, pos: THREE.Vector3, yaw: number, paper: PaperTextures) {
     const t = tuning;
@@ -91,6 +93,32 @@ export class Vehicle {
     const q = this.group.quaternion;
     this.body = new kit.VehicleBody(world, this.type, this.tuning, this.group.position, { x: q.x, y: q.y, z: q.z, w: q.w }, this.rideHeight, this.connY);
     this.host = host; this.bornStep = host.steps;
+  }
+
+  /** The chassis pose now (its centre and rotation), for `place`. */
+  pose0(): { p: THREE.Vector3; q: THREE.Quaternion } { return { p: this.group.position.clone(), q: this.group.quaternion.clone() }; }
+
+  /** Stand it at a pose taken with `pose0`, at rest: the capture hook's restart puts the start vehicle back where it stood. */
+  place(pose: { p: THREE.Vector3; q: THREE.Quaternion }): void {
+    this.group.position.copy(pose.p); this.group.quaternion.copy(pose.q);
+    this.body?.place(pose.p, pose.q);
+    this.impacts.reset();
+  }
+
+  /** The driver gets in or out: the body dips on its springs (down on enter, a little up on exit). Nothing without a body. */
+  dip(kind: 'enter' | 'exit'): void {
+    this.impacts.reset();
+    this.body?.nudge(doorDipMs(kind, this.tuning.massKg));
+  }
+
+  /**
+   * Call once after each physics step while it is driven: the strength (0 to 1) of a crash in that step, 0 for none. It reads
+   * the loss of horizontal speed between this step and the one before (`impact.ts`).
+   */
+  impactAfterStep(dt: number): number {
+    if (!this.body) return 0;
+    const v = this.body.velocity();
+    return this.impacts.sample(v.x, v.z, dt);
   }
 
   /** Signed forward speed in m/s (negative when reversing); 0 for a vehicle without a body. */

@@ -7,7 +7,7 @@
 - The tile has three Hindu temple points. Sri Khadga Bhawani stands at (233, 198) and Sri Rudrayani Temple at (262, 219). Karya Binayak Temple stands at (674, 649).
 - Sensory detail: two stone taps, Lachhi Hiti at (269, 204) and Kalanani Hiti at (436, 201), stand near six mapped ponds. The ground rises 99 m, from 1,264 m in the south-west to 1,363 m in the east.
 
-Data notes: the zone stays `suburb` with the default storeys. The 15 school blocks and the health post keep the `institutional` style and the storeys of their tags. The three blocks tagged `roof:shape=gabled` get a pitched roof. Six school names come from the school areas on the live map. Nine footprints under 6 m² are removed. The three temple points are outside footprints, so each has a shrine. The signs and awnings stand on the lanes around the Khokana place point. The taxi spawns stand on Khokana Marg Paschim and Khokana Karyabinayak Marg. The data has no stupa, so there are no prayer flags.
+Data notes: the zone stays `suburb` with the default storeys. The 15 school blocks and the health post keep the `institutional` style and the storeys of their tags. The three blocks tagged `roof:shape=gabled` get a pitched roof. Six school names come from the school areas on the live map. Nine footprints under 6 m² are removed. Sri Khadga Bhawani and Karya Binayak Temple are outside footprints, so each has a shrine. Sri Rudrayani Temple is the Rudrayani landmark, so its point has no shrine. The signs and awnings stand on the lanes around the Khokana place point. The taxi spawns stand on Khokana Marg Paschim and Khokana Karyabinayak Marg. The data has no stupa, so there are no prayer flags.
 
 ## POIs
 
@@ -25,5 +25,5 @@ Data notes: the zone stays `suburb` with the default storeys. The 15 school bloc
 ## Mission hooks
 
 - Water round: walk from Lachhi Hiti at (269, 204) east to Kalanani Hiti at (436, 201).
-- Temple run: walk from the Sri Rudrayani Temple shrine at (262, 219) to the Karya Binayak Temple shrine at (674, 649).
+- Temple run: walk from Sri Rudrayani Temple at (262, 219) to the Karya Binayak Temple shrine at (674, 649).
 - Clinic call: drive a patient along Khokana Marg Paschim from (783, 0) to the health post at (407, 242).

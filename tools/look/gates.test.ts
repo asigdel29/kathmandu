@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FRAMES, SIZE, BREAKS, groupByPage, shotArg, withQuery } from './frames.ts';
-import { HARD_METRICS, missing, overall, summaryTable, verdict, type Check, type Row } from './gates.ts';
+import { HARD_METRICS, diffTable, missing, overall, summaryTable, verdict, type Check, type Row } from './gates.ts';
 import known from './known.json' with { type: 'json' };
 
 const pass = (metric: string, value: number | string | null = 0.5): Check => ({ metric, value, status: 'PASS' });
@@ -54,6 +54,23 @@ describe('report', () => {
     expect(overall(rows)).toBe('FAIL');
     expect(overall([rows[0]!])).toBe('PASS');
     expect(overall([{ ...rows[0]!, verdict: verdict([warn('barePct')]) }])).toBe('WARN');
+  });
+  it('the frame diff counts in the run result: a failed diff fails, no baseline warns', () => {
+    const ok = rows[0]!;
+    expect(overall([{ ...ok, diff: { result: 'PASS', note: '-', changedPct: 0, mad: 0 } }])).toBe('PASS');
+    expect(overall([{ ...ok, diff: { result: 'FAIL', note: 'changed 3.00 % > 0.10 %', changedPct: 3, mad: 0.01 } }])).toBe('FAIL');
+    expect(overall([{ ...ok, diff: { result: 'WARN', note: 'no baseline' } }])).toBe('WARN');
+  });
+  it('lists the diff of every frame against its reference', () => {
+    const t = diffTable([
+      { ...rows[0]!, diff: { result: 'PASS', note: '-', changedPct: 0, mad: 0 } },
+      { ...rows[1]!, diff: { result: 'WARN', note: 'no baseline' } },
+      { ...rows[1]!, name: 'c' },
+    ], 'linux-swiftshader');
+    expect(t).toContain('linux-swiftshader');
+    expect(t).toContain('| a | PASS | 0.00 % | 0.0000 | - |');
+    expect(t).toContain('| b | WARN | - | - | no baseline |');
+    expect(t).toContain('| c | - | - | - | not compared |');
   });
 });
 

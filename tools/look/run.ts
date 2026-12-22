@@ -2,24 +2,30 @@
  * The look gate: `bun run look`.
  *
  * Builds the game, serves the build, captures the spec's QA frames on the fixed clock (restart(); step(T) through the
- * capture hook) with the vendored kit script, measures each with the profile's gates and writes
- * frames/*.png, frames/report.txt (summary + every measure table) and frames/summary.md (the PR comment).
- * Exits 1 when a frame FAILS (a hard metric outside its range, a failed capture); WARNs pass.
+ * capture hook) with the vendored kit script, measures each with the profile's gates, compares each with the stored
+ * reference of this platform (tools/look/diff.ts, tools/look/reference/<platform>/) and writes frames/*.png,
+ * frames/diff/*.png (reference | frame | change), frames/reference/<platform>/*.png (this run's frames at reference
+ * size), frames/report.txt (summary + every measure table) and frames/summary.md (the PR comment).
+ * Exits 1 when a frame FAILS (a hard metric outside its range, a failed capture, a diff over its limit); WARNs pass.
  *
- *   bun run look                     build, capture, measure
+ *   bun run look                     build, capture, measure, compare
  *   bun run look -- --skip-build     reuse apps/game/dist
  *   bun run look -- --only NAME,...  some frames (names in tools/look/frames.ts)
+ *   bun run look -- --update         store this run's frames as the references of this platform
  *   bun run look -- --setup          install the browser the capture uses, then exit
  *
  * Environment: WORLD_BASE_URL (default: docs/contracts.md section 10), LOOK_BREAK=exposure (a test flag that blows the
- * exposure out, to show the gate fails), LOOK_CHROME_ARGS (extra browser flags; software GL is set when CI is).
+ * exposure out, to show the gate fails), LOOK_CHROME_ARGS (extra browser flags; software GL is set when CI is),
+ * LOOK_PAPER=1 (a pull request with the `paper` label: a diff over its limit warns instead of failing),
+ * LOOK_REF_PLATFORM (the reference folder; default from the OS and the GL flags, `linux-swiftshader` in CI).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BREAKS, FRAMES, SIZE, groupByPage, shotArg, withQuery } from './frames.ts';
-import { missing, overall, summaryTable, valuesTable, verdict, type Check, type KnownGaps, type Row, type Verdict } from './gates.ts';
+import { compareWithReference, encodePng, platformKey, readPng } from './diff.ts';
+import { diffTable, missing, overall, summaryTable, valuesTable, verdict, type Check, type KnownGaps, type Row, type Verdict } from './gates.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const KNOWN = JSON.parse(readFileSync(join(HERE, 'known.json'), 'utf8')) as Record<string, KnownGaps>;
@@ -68,6 +74,7 @@ if (!frames.length) { console.error(`look: no frame matches --only ${only?.join(
 const brk = process.env.LOOK_BREAK;
 if (brk && !BREAKS[brk]) { console.error(`look: LOOK_BREAK=${brk}: known breaks are ${Object.keys(BREAKS).join(', ')}`); process.exit(1); }
 if (brk) console.log(`look: LOOK_BREAK=${brk} (${BREAKS[brk]}): the gate is expected to FAIL`);
+if (brk && flag('--update')) { console.error('look: --update with LOOK_BREAK would store a broken look'); process.exit(1); }
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -106,10 +113,36 @@ for (const f of frames) {
   if (captureFailed.has(f.name)) row.verdict = { ...row.verdict, result: 'FAIL', fail: [...row.verdict.fail, captureFailed.get(f.name)!] };
 }
 
+// Each saved frame against the stored reference of this platform.
+const platform = process.env.LOOK_REF_PLATFORM?.trim() || platformKey(process.platform, chromeArgs);
+const REFS = join(HERE, 'reference', platform);
+const update = flag('--update');
+const accept = process.env.LOOK_PAPER === '1';
+mkdirSync(join(OUT, 'diff'), { recursive: true });
+mkdirSync(join(OUT, 'reference', platform), { recursive: true });
+if (update) mkdirSync(REFS, { recursive: true });
+for (const row of rows) {
+  const png = join(OUT, `${row.name}.png`), refPath = join(REFS, `${row.name}.png`);
+  if (!existsSync(png) || row.verdict.fail.some((f) => f.startsWith('capture') || f === 'frame is black')) continue;
+  const c = compareWithReference(readPng(png), existsSync(refPath) ? readPng(refPath) : undefined, { accept });
+  const small = encodePng(c.small);
+  writeFileSync(join(OUT, 'reference', platform, `${row.name}.png`), small);
+  if (c.picture) writeFileSync(join(OUT, 'diff', `${row.name}.png`), encodePng(c.picture));
+  if (update) { writeFileSync(refPath, small); row.diff = { ...c.cell, result: 'PASS', note: `reference stored (was: ${c.cell.result} ${c.cell.note})` }; continue; }
+  row.diff = c.cell;
+  if (process.env.GITHUB_ACTIONS && c.cell.result !== 'PASS') console.log(`::${c.cell.result === 'FAIL' ? 'error' : 'warning'} title=look ${row.name}::${c.cell.note}`);
+}
+const refreshHint = rows.some((r) => r.diff && r.diff.result !== 'PASS')
+  ? process.env.GITHUB_RUN_ID
+    ? `To accept these frames as the new references: \`bun run look:refs -- --run ${process.env.GITHUB_RUN_ID}\`, then commit \`tools/look/reference/${platform}/\` (docs/runbooks/look.md, Frame diff).`
+    : `To accept these frames as the references of ${platform}: \`bun run look -- --skip-build --update\` (docs/runbooks/look.md, Frame diff).`
+  : '';
+
 const result = overall(rows);
 const head = `look gate: ${result}${brk ? ` (LOOK_BREAK=${brk})` : ''}, ${rows.length} frame(s) at ${SIZE}, profiles storybook/dusk/night\nhard metrics (a WARN here fails): lumaP5, lumaP50, lumaP95, clipPct, satMean, greenPct, shadowWarmth, highlightWarmth\n`;
-const report = [head, summaryTable(rows), '', valuesTable(rows), '', ...tables.map((t) => `${t}\n`)].join('\n');
+const diffs = `${diffTable(rows, platform)}${refreshHint ? `\n\n${refreshHint}` : ''}`;
+const report = [head, summaryTable(rows), '', valuesTable(rows), '', diffs, '', ...tables.map((t) => `${t}\n`)].join('\n');
 writeFileSync(join(OUT, 'report.txt'), report);
-writeFileSync(join(OUT, 'summary.md'), `**look gate: ${result}**${brk ? ` (LOOK_BREAK=${brk}, expected to fail)` : ''}, ${rows.length} frames at ${SIZE}\n\n${summaryTable(rows)}\n\n<details><summary>key numbers</summary>\n\n${valuesTable(rows)}\n\n</details>\n`);
-console.log(`\n${head}\n${summaryTable(rows)}\n\nframes and report: ${OUT}`);
+writeFileSync(join(OUT, 'summary.md'), `**look gate: ${result}**${brk ? ` (LOOK_BREAK=${brk}, expected to fail)` : ''}${accept ? ' (paper label: a frame diff warns)' : ''}, ${rows.length} frames at ${SIZE}\n\n${summaryTable(rows)}\n\n**Frame diff** (pictures in the \`look-diff\` artifact: reference, frame, change in red)\n\n${diffs}\n\n<details><summary>key numbers</summary>\n\n${valuesTable(rows)}\n\n</details>\n`);
+console.log(`\n${head}\n${summaryTable(rows)}\n\n${diffs}\n\nframes and report: ${OUT}`);
 process.exit(result === 'FAIL' ? 1 : 0);

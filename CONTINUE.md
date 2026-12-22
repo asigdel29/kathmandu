@@ -48,14 +48,18 @@ and the feel issues #361-#374.
 ```
 git clone https://github.com/asigdel29/kathmandu && cd kathmandu
 bun install --frozen-lockfile
-export WORLD_BASE_URL=https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/
+export WORLD_BASE_URL=https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/      # pipeline
+export VITE_WORLD_BASE_URL=$WORLD_BASE_URL                                     # dev server and app build
 bun run typecheck && bun run test
 bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basantapur
 ```
 
 - Blender (landmark builds only): `/Applications/Blender.app/Contents/MacOS/Blender` on macOS, version 5.1.
 - Shots: `bun run pipeline shot <id> --views iso,street --base http://localhost:5173` (Playwright Chromium).
-- The dev server reads the world from `WORLD_BASE_URL`. To view local builds, link them:
+- Trailer (60 s, Durbar Square to Swayambhunath at sunset): `bun run trailer -- --base http://localhost:5173`
+  (`tools/trailer/README.md`). The video goes to `dist/trailer/`; it is not committed.
+- The dev server reads the world from `VITE_WORLD_BASE_URL` (default `/world/`; without it or the link below the
+  manifest is a 404). The pipeline reads `WORLD_BASE_URL`. To view local builds, link them:
   `ln -s ../../../dist apps/game/public/world`. Remove the link again before `bun run build:app`, or the whole
   `dist/` goes into the app bundle.
 - Uploads to R2 need `wrangler` logged in to the account that owns the bucket, or `CLOUDFLARE_API_TOKEN` and
@@ -101,6 +105,7 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
 - Check the published world: `bun run pipeline validate-all` (add `--warnings` to list the warnings). The command
   reads the manifest and the small files of every tile from the world host. It does not download geometry. It
   prints the errors and the counts, and it exits with 1 when a tile has an error. A full run takes about 7 minutes.
+  `docs/release.md` records the last result for the release (#213).
 - Design history and the remaining phase-2 specs: `docs/plan.md` (`docs/contracts.md` wins where they differ).
 - Feature notes: `docs/vehicles.md`, `docs/flights.md`, `docs/sail-fly.md`, `docs/controls.md`, `docs/credits.md`.
 

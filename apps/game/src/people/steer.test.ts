@@ -112,3 +112,26 @@ describe('resolveOverlaps', () => {
     expect(a.x).toBeCloseTo(-0.1); expect(b.x).toBeCloseTo(0.6);
   });
 });
+
+describe('no garbage per step', () => {
+  it('pointAt and project write into the object given and return it, with the same answer as a fresh one', () => {
+    const path = makePath([{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 10 }]);
+    const out = { x: 0, z: 0, tx: 0, tz: 0 };
+    expect(pointAt(path, 13, out)).toBe(out);
+    expect(out).toEqual(pointAt(path, 13));
+    const pr = { s: 0, dist: 0 };
+    expect(project(path, { x: 12, z: 4 }, undefined, pr)).toBe(pr);
+    expect(pr).toEqual(project(path, { x: 12, z: 4 }));
+    expect(project(path, { x: 12, z: 4 }, 13, pr)).toEqual(project(path, { x: 12, z: 4 }, 13));
+  });
+
+  it('a step of a walker gives the same walk as before (the scratch objects are not shared between its reads)', () => {
+    const path = makePath([{ x: 0, z: 0 }, { x: 20, z: 0 }, { x: 20, z: 20 }, { x: 0, z: 20 }]);
+    const a: Walker = { x: 0.6, z: 0.4, vx: 0, vz: 0, s: 0, speed: 1.4 };
+    const b: Walker = { x: 5, z: -0.8, vx: 0, vz: 0, s: 0, speed: 1.2 };
+    for (let i = 0; i < 400; i++) { stepWalker(a, path, [b], 1 / 30); stepWalker(b, path, [a], 1 / 30); }
+    expect(a.s).toBeGreaterThan(10);
+    expect(project(path, a).dist).toBeLessThan(1.5);
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(STEER_DEFAULTS.minGap - 1e-6);
+  });
+});
