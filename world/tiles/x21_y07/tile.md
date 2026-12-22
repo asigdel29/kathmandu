@@ -19,6 +19,6 @@ Data notes: the zone stays `suburb` with the default storeys. The kindergarten b
 
 ## Mission hooks
 
-- Pharmacy run: drive from Accord Pharmaceuticals at (544, 42) down the Dharachaur road to Shankhadevi Clinic at (594, 669).
+- Pharmacy run: drive from Accord Pharmaceuticals at (544, 42) up the Dharachaur road to Shankhadevi Clinic at (594, 669). The road climbs 44 m, from 1,334 m to 1,378 m.
 - School pickup: walk from the kindergarten at (622, 657) to Shankhadevi Mart at (608, 670).
 - Cross-country: drive the unclassified road from (41, 217) to Charghare at (566, 699).
