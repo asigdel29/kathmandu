@@ -1,0 +1,7 @@
+{
+  "buildings": {
+    "a448967560": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Mt. Chandragiri English Boarding High School"},
+    "a448967578": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Mt. Chandragiri English Boarding High School"},
+    "a448967604": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Mt. Chandragiri English Boarding High School"}
+  }
+}
