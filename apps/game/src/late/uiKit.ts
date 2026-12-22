@@ -10,6 +10,9 @@ export * from './mapKit.ts';
 export * from './controlsKit.ts';
 export * from '../missions/runtime.ts';
 export { default as heroesJson } from '../../../../world/heroes/heroes.json';
+// the card of a lost drawing context and what a restore does, and the `?debug` error card: nothing of the first frame asks for them
+export { contextLost, contextRestored } from '../render/contextLoss.ts';
+export { mountErrorsCard } from '../ui/ErrorsCard.ts';
 // last, so the modules above keep their order in the build and the chunks of the first frame stay byte for byte the same
 import { mountCredits } from '../ui/CreditsCard.ts';
 

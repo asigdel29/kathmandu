@@ -31,7 +31,9 @@ import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
 import { footLiftAt } from './player/footLift.ts';
-import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
+import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave, writeSave } from './state/Save.ts';
+import { pageErrors, reportContext } from './boot/errors.ts';
+import { watchContext } from './render/contextWatch.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
@@ -111,7 +113,10 @@ interface KtmDebug {
   air?: AirDebug;
   /** What the workers have done so far: print jobs (and the failures) and tile dressing jobs. */
   workers?: { prints: { jobs: number; failed: number; hit: number; miss: number; cached?: number; stored?: number; megapixels?: number; byKind?: Record<string, { n: number; ms: number; first: number; last: number }> }; tiles: { jobs: number; failed: number } };
+  /** Animation callbacks run so far, and whether the drawing context is lost (render/contextLoss.ts). */
+  frames: number; contextLost: boolean;
 }
+declare const __KTM_BUILD__: string;
 declare global { interface Window { __ktmReady?: boolean; __ktmLoaded?: boolean; __ktmStart?: { tiles: string[]; at: number }; __ktm?: unknown; __ktmDebug?: KtmDebug } }
 
 const STEP = 1 / 60;
@@ -251,8 +256,12 @@ async function main(): Promise<void> {
   const HEAVY_PRIO = 9;
   /** What the game exposes to the capture hook and the tests (`window.__ktm`), once it exists: a late part adds itself. */
   const expose = (o: object) => { if (window.__ktm) Object.assign(window.__ktm, o); };
-  const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null, mode: 'walk', altitude: 0 };
+  const debug: KtmDebug = { speed: 0, speedKmh: 0, driving: null, vehicles: 0, trafficCount: 0, temples: 0, pedCount: 0, mission: null, mapOpen: false, waypoint: null, mode: 'walk', altitude: 0, frames: 0, contextLost: false };
   window.__ktmDebug = debug;
+  // An error report names the build, the mode and the tile under the camera (boot/errors.ts); nothing more.
+  const errors = pageErrors();
+  let tileNow = '';
+  reportContext.get = () => ({ build: __KTM_BUILD__ || 'dev', mode: debug.mode, tile: tileNow });
   // The vehicles' tunings come with the vehicles' chunk.
   let driveKit: DriveKit | undefined;
   const tunings = { get vehicles() { return driveKit!.tunings.vehicles; } };
@@ -455,7 +464,10 @@ async function main(): Promise<void> {
   addEventListener('resize', () => { director.aspect = innerWidth / innerHeight; });
   // The paper UI: tags (HUD), cards and menus (ui/). The sound and pause buttons act like their keys, by pointer.
   const uiQuery = new URLSearchParams(location.search);
-  if (uiQuery.has('debug')) document.body.classList.add('debug');
+  if (uiQuery.has('debug')) {
+    document.body.classList.add('debug');
+    void loadUi().then((m) => m.mountErrorsCard(document.body, errors.log));
+  }
   const slowmo = Number(uiQuery.get('slowmo'));
   if (slowmo > 1) document.documentElement.style.setProperty('--slow', String(Math.min(slowmo, 20)));
   const placeIndex = buildPlaceIndex(heroPlaces, zonesJson.circles);
@@ -828,6 +840,7 @@ async function main(): Promise<void> {
   // The first frame stands on the tile's LOD-1 variant, which has no props: the parked vehicles are set out once the full tile
   // is in (the player is in Explore until then, and Walk waits for that tile).
   const startTile = (() => { const c = tileIndexAt(start.x, start.z); return inGrid(c.i, c.j) ? tileId(c.i, c.j) : undefined; })();
+  tileNow = startTile ?? ''; // the frames behind the loading screen do not tick: a report before the hand-off names the start tile
   const parkLater = startTile !== undefined && streamer.loaded().get(startTile)?.preview === true;
   if (driveKit && !parkLater) await spawnParked();
 
@@ -1199,7 +1212,7 @@ async function main(): Promise<void> {
     later.length = 0;
     const run = async (part: (typeof parts)[number]): Promise<void> => {
       await nextTask();
-      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); }
+      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); errors.capture('late', e, part.name); }
     };
     // what shows comes first, all of it at once; what is heavy on this thread and nothing the player looks for (the creatures' cards, the hero's model) after it
     const firstDone = Promise.all(parts.filter((p) => p.prio < HEAVY_PRIO).map(run));
@@ -1556,7 +1569,8 @@ async function main(): Promise<void> {
     latency.lap('debug, hero state');
     audio.syncTemples(streamer.loaded().values());
     const ti = tileIndexAt(focus.x, focus.z);
-    const zone = inGrid(ti.i, ti.j) ? manifest.tiles[tileId(ti.i, ti.j)]?.zone : undefined;
+    tileNow = inGrid(ti.i, ti.j) ? tileId(ti.i, ti.j) : '';
+    const zone = tileNow ? manifest.tiles[tileNow as TileId]?.zone : undefined;
     camera.getWorldDirection(camDir);
     audio.update({
       t: simTime, position: focus, yaw: Math.atan2(camDir.x, camDir.z), zone, driving: car !== null, speedMs: speed, temples: audio.temples, horn: input.hornPressed, night: nightAmount(clock.time, sunNow()),
@@ -1874,7 +1888,31 @@ async function main(): Promise<void> {
     if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
   };
   // The main thread's time for each frame that draws: from the start of the animation callback to its end.
-  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); frameLoop(now); latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
+  // A frame that throws does not stop the loop: the error goes to the page (and so to the error log) once per message, and the next frame runs.
+  const thrown = new Set<string>();
+  const loop = (now: number): void => {
+    const t = performance.now(); latency.callbackStart(); debug.frames++;
+    try { frameLoop(now); } catch (e) { const k = String(e); if (!thrown.has(k)) { thrown.add(k); setTimeout(() => { throw e; }); } }
+    latency.callbackEnd(); latency.frame.push(t, performance.now() - t);
+  };
+  renderer.setAnimationLoop(loop);
+
+  // A lost drawing context (a phone takes the memory back): the loop stops and the game saves at once; the card, and what a return of the
+  // context does, come with the interface's late chunk (render/contextLoss.ts). The world is not loaded again.
+  const gpu = {
+    renderer,
+    roots: (): THREE.Object3D[] => [scene, ...(skyBackdrop ? [skyBackdrop.backdrop.scene, skyBackdrop.tags.scene] : [])],
+    resume: (): void => { debug.contextLost = false; dyn.reset(); last = performance.now(); gate.poke(last, REDRAW_MS); renderer.setAnimationLoop(loop); },
+    reload: (): void => { location.reload(); },
+  };
+  watchContext(renderer.domElement, {
+    lost: () => {
+      renderer.setAnimationLoop(null); debug.contextLost = true;
+      try { writeSave(storage, snapshot()); } catch { /* not ready: the last autosave stands */ }
+      void loadUi().then((m) => m.contextLost(gpu));
+    },
+    restored: () => { void loadUi().then((m) => m.contextRestored(gpu)).catch((e: unknown) => { errors.capture('late', e, 'restore'); gpu.resume(); }); },
+  });
 
   // ---- the hand-off: the loading screen goes once the start is in --------------------------------------------------
   /**

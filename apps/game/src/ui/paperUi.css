@@ -156,6 +156,15 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 /* where the centred and bottom cards live (the card itself scales from 0.95 about these) */
 .center { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 6; }
 .bottom { position: fixed; inset: 0; display: grid; place-items: end center; padding-bottom: 7vh; box-sizing: border-box; pointer-events: none; z-index: 7; transform-origin: 50% 93%; }
+/* the lost-picture card (ContextCard.ts) lies over everything, the map too */
+.center.context-lost { z-index: 12; }
+.stack.context { width: min(360px, 88vw); }
+/* the ?debug error log (ErrorsCard.ts): a tag of plain lines, no motion */
+.errors-card { position: fixed; left: 12px; top: 120px; z-index: 9; width: min(420px, 80vw); box-sizing: border-box; padding: 8px 12px 10px; font: 11px/1.35 ui-monospace, monospace; pointer-events: auto; }
+.errors-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.errors-card .btn { padding: 6px 10px; font-size: 11px; }
+.error-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; max-height: 40vh; overflow: auto; }
+.error-rows li { overflow-wrap: anywhere; }
 
 /* mission list rows */
 .rows { display: grid; gap: 2px; margin-top: 6px; }

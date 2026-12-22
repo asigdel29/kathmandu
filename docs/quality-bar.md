@@ -157,7 +157,7 @@ This document compares the game with a list of game-quality terms, and it ranks 
 
 | Term | Status | Where | Note |
 |---|---|---|---|
-| Liveness | Partial | `boot/progress.ts`, `main.ts` (`settleAndHandOff`) | The loading bar moves forward only. A lost drawing context has no recovery. |
+| Liveness | Have | `boot/progress.ts`, `main.ts` (`settleAndHandOff`), `render/contextWatch.ts` | The loading bar moves forward only. A lost drawing context stops the loop, saves and shows a card; a restored one draws again. |
 | Deadlock freedom | Have | `traffic/Traffic.ts` (`YIELD_PATIENCE_S`) | A vehicle that yields too long goes, which breaks a standoff. |
 | Livelock | Have | `people/steer.ts` | Walkers that meet step to the left, so a pair does not dance. |
 | Starvation | Partial | `world/TileStreamer.ts`, `paper/prints/service.ts` | Near tiles load first. No test shows that a far job always completes. |
@@ -407,9 +407,9 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | Blind review | Partial | `docs/runbooks/dot-review.md` | A second person reviews each change. The review is not blind. |
 | Reference matching | Have | `tools/look/gates.ts`, `docs/runbooks/look.md` | Frames are measured against the ranges of the reference profile. |
 | Look development | Have | `paper/testScene.ts`, `tools/look/` | A test card scene and six gate frames. |
-| Telemetry / heatmaps | Gap | none | The game sends no data. No one knows where players stop. |
+| Telemetry / heatmaps | Gap | none | The game sends no play data (an error report only). No one knows where players stop. |
 | Playtesting | Gap | none | The repository has no record of a playtest. |
-| Crash reporting | Gap | none | No handler for errors or a lost drawing context exists. |
+| Crash reporting | Have | `boot/errors.ts`, `boot/reporter.ts`, `functions/api/report.ts` | The last 20 errors are kept (`?debug` shows them, `window.__ktmErrors()` gives them). One report in 60 s goes to `/api/report`. |
 | Bisecting regressions | Partial | `tools/ops/land-prs.sh` | Squash merges keep `main` linear. No script runs a bisect. |
 | Visual regression testing | Partial | `tools/look/gates.ts`, `.github/workflows/ci.yml` (`look`) | CI measures six frames. It does not compare pixels with a stored frame. |
 

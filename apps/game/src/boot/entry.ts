@@ -3,6 +3,10 @@
 // imports the game; the game's code was fetched in parallel from the first bytes of the page (the modulepreload links).
 // A test or a capture run has no loading screen and starts at once.
 export {};
+import { pageErrors } from './errors.ts';
+
+// The error log listens before any of the game's code runs (boot/errors.ts).
+pageErrors();
 const painted = (): Promise<void> => new Promise<void>((resolve) => {
   const give = setTimeout(resolve, 150); // a hidden tab has no frames
   requestAnimationFrame(() => setTimeout(() => { clearTimeout(give); resolve(); }, 0));

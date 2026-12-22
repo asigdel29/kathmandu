@@ -69,7 +69,7 @@ function maskTexture(img: MaskImage): THREE.Texture {
   t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
   // a tile's two masks are up to 20 MB: free the CPU side once uploaded
-  t.onUpdate = () => { if (img instanceof HTMLCanvasElement) img.width = img.height = 1; else img.close(); t.onUpdate = () => {}; };
+  t.onUpdate = () => { if (img instanceof HTMLCanvasElement) img.width = img.height = 1; else img.close(); t.userData.cpuFreed = true; t.onUpdate = () => {}; };
   t.needsUpdate = true;
   return t;
 }

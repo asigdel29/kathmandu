@@ -65,11 +65,34 @@ function flightsApi(): Plugin {
   };
 }
 
+// /api/report is a Pages Function too (functions/api/report.ts): dev and preview answer it with the same module, so an error report
+// from a local run gets the answer it gets in production (and the line it would log goes to this terminal).
+function reportApi(): Plugin {
+  type Handler = (ctx: { request: Request }) => Promise<Response>;
+  const serve = (load: () => Promise<{ onRequestPost: Handler }>): Connect.NextHandleFunction => async (req, res, next) => {
+    if (req.method !== 'POST' || req.url?.split('?')[0] !== '/api/report') { next(); return; }
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+    const { onRequestPost } = await load();
+    const out = await onRequestPost({ request: new Request(`http://${req.headers.host ?? 'localhost'}${req.url}`, { method: 'POST', headers, body: Buffer.concat(chunks) }) });
+    res.statusCode = out.status;
+    out.headers.forEach((v, k) => res.setHeader(k, v));
+    res.end();
+  };
+  return {
+    name: 'ktm-report-api',
+    configureServer(server) { server.middlewares.use(serve(() => server.ssrLoadModule('/functions/api/report.ts') as Promise<{ onRequestPost: Handler }>)); },
+    configurePreviewServer(server) { server.middlewares.use(serve(() => import('./functions/api/report.ts') as Promise<{ onRequestPost: Handler }>)); },
+  };
+}
+
 // What the print workers keep in the browser is named by the build that drew it (a new deploy starts a new set); a development server keeps nothing.
 const BUILD = process.env.KTM_BUILD ?? Date.now().toString(36);
 
 export default defineConfig(({ mode, command }) => ({
-  plugins: [localTileHashes(), worldDir(), flightsApi(), heroPlaces(), bootHints()],
+  plugins: [localTileHashes(), worldDir(), flightsApi(), reportApi(), heroPlaces(), bootHints()],
   // No SPA fallback: a missing optional asset (water.glb, a hero model) must be a 404, not index.html.
   appType: 'mpa',
   define: { __KTM_BUILD__: JSON.stringify(command === 'build' ? BUILD : '') },
