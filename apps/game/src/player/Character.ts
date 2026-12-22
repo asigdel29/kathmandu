@@ -90,6 +90,8 @@ export class Character {
   }
 
   get isGrounded(): boolean { return this.grounded; }
+  /** The vertical speed on foot, m/s (up positive). */
+  get vy(): number { return this.velY; }
 
   /** Inactive while driving or away: the hero is not in the world, so no one walks him and no vehicle is stopped by him. */
   setActive(active: boolean): void {

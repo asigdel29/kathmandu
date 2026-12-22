@@ -121,6 +121,9 @@ export class Vehicle {
     return this.impacts.sample(v.x, v.z, dt);
   }
 
+  /** The body's vertical speed, m/s (up positive); 0 for a vehicle without a body. */
+  get vy(): number { return this.body?.velocity().y ?? 0; }
+
   /** Signed forward speed in m/s (negative when reversing); 0 for a vehicle without a body. */
   get speedMs(): number { return this.body?.speedMs ?? 0; }
 

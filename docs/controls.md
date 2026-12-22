@@ -79,6 +79,7 @@ gamepad is connected or the pointer is coarse. A desktop with a mouse does not l
 | Event | Pulse | Strength (strong, weak motor) |
 |---|---|---|
 | Crash | 60-200 ms, longer for a harder crash | 0.25-1, from the speed lost (full at 14 m/s) |
+| Landing (the taxi or the walker after a jump, a drop or a ramp) | 72-160 ms, longer for a harder landing | 0.2-1, 0.24-0.6, from the speed down at the ground (none under 4 m/s, full at 12 m/s) |
 | Enter or exit a ride | 30 ms | 0, 0.35 |
 | Fare paid, delivery made, ride done | 70 ms | 0.2, 0.6 |
 
@@ -86,6 +87,9 @@ gamepad is connected or the pointer is coarse. A desktop with a mouse does not l
 - A gamepad gets `vibrationActuator.playEffect('dual-rumble', ...)`. Without a pad, a touch device gets `navigator.vibrate`.
   A browser with neither gets nothing.
 - No pulse starts within 80 ms of the last pulse.
+- A landing is a fall that the ground stops: the vertical speed gains 20 m/s² or more. Under 4 m/s down (a kerb, a step,
+  a hop on the spot) it gives no pulse. The springs' bounce after it is the same landing (0.5 s).
+- A landing in the same moment as a crash (a frame either side) plays only the crash pulse.
 - The first frames of the game give no pulse: a start in a vehicle is not a door.
 - Reduced motion turns all pulses off. So does the `Haptics` switch in the pause menu (stored as `ktm.haptics`).
   The switch shows when the haptics part has loaded.
@@ -100,5 +104,6 @@ All the edge cards obey the safe-area insets of the device.
 - `bun run test`: `jumpFeel.test.ts` (coyote time, the jump buffer, the short hop), `padMap.test.ts` (dead zones, button table), `virtualStick.test.ts` (stick maths), `KeyLatch.test.ts`, `Input.test.ts` (analog input).
 - `bun run e2e`: `controls.spec.ts` uses touch events and a mock gamepad to exit a taxi, walk, enter, drive and exit.
 - `bun run e2e`: `jump.spec.ts` compares a held `Space` with a tap.
-- `bun run test`: `haptics.test.ts` (each event's pulse, the 80 ms limit, crash and braking, a browser with no device).
+- `bun run test`: `haptics.test.ts` (each event's pulse, the 80 ms limit, crash and braking, landings, a browser with no device).
 - `bun run e2e`: `haptics.spec.ts` drives the taxi into a wall with a stub gamepad: one rumble, and none with reduced motion.
+  It also drops the taxi and then the walker 3 m: one rumble for each landing, and none with reduced motion.
