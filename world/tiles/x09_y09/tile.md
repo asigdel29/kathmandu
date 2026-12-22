@@ -1,6 +1,6 @@
 # x09_y09 - लनगोचा (Langocha)
 
-- The partition names the tile लनगोचा (Langocha). No place label with that name is in the tile or beside it.
+- The partition names the tile लनगोचा (Langocha). No place label with that name is in the tile or beside it. The neighbourhood point लनगोचा is 1,234 m north of the centre and 831 m past the north edge, in x09_y11.
 - A reverse geocode puts the centre and all four corners in Dakshinkali Municipality, ward 1 (Chalnakhel). The Chalnakhel place point is 979 m east of the centre, in x10_y09.
 - The data has 300 buildings and 2,801 m of vehicle road, all of it unclassified. Tracks add 1,655 m and paths 1,309 m.
 - The road 27DR005, 1,173 m long, crosses the tile from the east edge at (800, 415) to the north edge at (256, 0).

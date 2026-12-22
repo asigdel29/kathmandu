@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import type { VehicleTuning, VehicleType } from '@ktm/schema';
 import type { Physics } from '../physics/Physics.ts';
 import { approach, msToKmh, steerLimit, type DriveInput } from './driveMath.ts';
+import { BODY_LINEAR_DAMPING, driveForceN, resistanceN, STOP_MS } from './driveCurves.ts';
 import { wheelLayout, type WheelSpec } from './wheels.ts';
 
 const STEER_RATE = 2.5; // rad/s toward the target angle
-const STOP_MS = 1; // below this forward speed S reverses instead of braking
+/** Under this speed (m/s) a released throttle holds the vehicle on a light brake instead of the coast's push. */
+const HOLD_MS = 0.3;
 const ROLL_STIFFNESS = 120; // 1/s^2
 const ROLL_DAMPING = 20; // 1/s
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
@@ -39,7 +41,7 @@ export class VehicleBody {
         .setTranslation(pos.x, pos.y, pos.z)
         .setRotation(q)
         .setAdditionalMassProperties(m, { x: 0, y: comY, z: 0 }, inertia, { x: 0, y: 0, z: 0, w: 1 })
-        .setLinearDamping(0.05)
+        .setLinearDamping(BODY_LINEAR_DAMPING)
         .setAngularDamping(t.wheels === 4 ? 0.8 : 2)
         .setCcdEnabled(true)
         .setCanSleep(false),
@@ -98,16 +100,14 @@ export class VehicleBody {
 
     this.steerAngle = approach(this.steerAngle, steerIn * steerLimit(kmh, t), STEER_RATE, h);
 
-    let engine = 0; let brake = 0;
-    if (throttle > 0) {
-      if (v < -STOP_MS) brake = t.brakeForce * throttle;
-      else if (kmh < t.maxSpeedKmh) engine = t.engineForce * throttle;
-    } else if (throttle < 0) {
-      if (v > STOP_MS) brake = t.brakeForce * -throttle;
-      else if (-kmh < t.maxSpeedKmh * 0.3) engine = t.engineForce * 0.6 * throttle;
-    } else {
-      brake = t.brakeForce * 0.03; // rolling resistance so a released throttle coasts to a stop
-    }
+    // The engine's push follows its torque curve (none at the top speed); the coast and the air's drag hold it back, against
+    // the motion; the brakes stop it. Nearly at rest with the throttle released, a light brake holds it where it stands.
+    let engine = driveForceN(t, throttle, v);
+    let brake = 0;
+    if (throttle > 0 && v < -STOP_MS) brake = t.brakeForce * throttle;
+    else if (throttle < 0 && v > STOP_MS) brake = t.brakeForce * -throttle;
+    if (Math.abs(v) > HOLD_MS) engine -= Math.sign(v) * resistanceN(t, v);
+    else if (throttle === 0) brake = t.brakeForce * 0.03;
 
     const driven = this.specs.filter((s) => s.drive).length;
     this.specs.forEach((s, i) => {

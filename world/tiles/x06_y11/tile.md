@@ -21,5 +21,5 @@ Data notes: the zone stays `hills` with the default storeys. The three blocks of
 ## Mission hooks
 
 - School run: drive from the north edge at (249, 0) to Shree Chundevi Primary School at (81, 109).
-- Site visit: walk the path from (623, 295) up to the pagoda site at (689, 138).
+- Site visit: walk the path from (623, 295) down to the pagoda site at (689, 138). It drops 48 m, from 1,734 m to 1,686 m.
 - Hike: follow the long path from the south edge at (227, 800) to (623, 295) through the wood.

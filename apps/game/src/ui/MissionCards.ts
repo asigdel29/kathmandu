@@ -1,5 +1,6 @@
 import type { HudView, ListView } from '../missions/MissionSystem.ts';
 import { Card, h, pressable } from './Cards.ts';
+import { keymap } from '../input/keymap.ts';
 import { markerIcon } from './icons.ts';
 import type { Trigger } from './motion.ts';
 import { cap, heading, sheet } from './parts.ts';
@@ -25,7 +26,8 @@ export class MissionCards {
   private readonly promptEls = { title: h('span', { class: 'm-title' }), count: h('span', { class: 'm-count' }), time: h('span', { class: 'm-time' }), line: h('div', { class: 'm-line' }), pips: h('div', { class: 'm-pips' }) };
   private promptKey = '';
   private pipCount = -1;
-  private readonly idle = h('div', { class: 'tag idle' }, cap('J'), h('span', { text: t('mis.idle') }));
+  private readonly idleCap = cap(keymap.capOf('KeyJ'));
+  private readonly idle = h('div', { class: 'tag idle' }, this.idleCap, h('span', { text: t('mis.idle') }));
 
   private readonly banner: Card;
   private readonly bannerEls = { tone: h('div', { class: 'b-tone' }), title: h('div', { class: 'b-title' }), detail: h('div', { class: 'b-detail' }) };
@@ -53,6 +55,7 @@ export class MissionCards {
     const listHinge = h('div', { class: 'stack list' }, sheet('back2'), sheet('back1'), h('div', { class: 'sheet front' }, heading('मिशन', 'Missions'), this.listBody, this.listFoot));
     this.list = new Card(h('div', { id: 'missions', class: 'center', role: 'dialog', 'aria-label': t('mis.aria') }, listHinge), listHinge, 'top');
     root.prepend(this.list.outer);
+    keymap.onChange(() => { this.idleCap.textContent = keymap.capOf('KeyJ'); });
   }
 
   /** Bring the cards in line with the game; `via` is what triggered this change (motion.ts). */

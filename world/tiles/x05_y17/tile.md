@@ -1,6 +1,6 @@
 # x05_y17 - कंकाली (Kankali)
 
-- The partition names the tile कंकाली (Kankali). No place label with that name is in the tile or beside it.
+- The partition names the tile कंकाली (Kankali). No place label with that name is in the tile or beside it. The village point कंकाली is 1,820 m east of the centre and 1,420 m past the east edge, in x07_y17.
 - A reverse geocode puts the centre and all four corners in Chandragiri Municipality, ward 1.
 - The data has 515 buildings and 6,207 m of vehicle road. Only 12 buildings stand in the north-east quarter.
 - The tertiary road 27DR009 runs 573 m from (21, 587) to the south edge at (507, 800). The live map gives it an unpaved surface.
