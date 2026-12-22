@@ -1,0 +1,22 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a438161938": {"style": "institutional", "levels": 6, "roof": "flat", "name": "Chanakya College of Management"},
+    "a683805158": {"style": "institutional", "levels": 3, "name": "Chanakya Montessori School"},
+    "a376880278": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a439238014": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440672304": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a440821690": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a440821694": {"style": "institutional", "levels": 6, "roof": "flat"},
+    "a440821698": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a440822166": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a440822168": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a440822170": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440822172": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a440822174": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a443606190": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a443606194": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a443606196": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a2241901252": {"style": "institutional"}
+  }
+}
