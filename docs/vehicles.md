@@ -91,6 +91,20 @@ found again by name after a clone (`userData` functions do not survive one).
   `setRoll`, its wheels by spin and steer, and a seated driver is cloned into its seat node. Drivers are busts of the
   kurta, jeans or sari kinds chosen by car id; a motorbike carries a full rider seated on the bike.
 
+## Level of detail (traffic)
+
+`vehicles/vehicleLod.ts`, driven by `Traffic` from the lens `main.ts` passes in (`eye`: its place and focal length in
+pixels). The level is set by the vehicle's length on screen, with overlapping bands so a vehicle on a line does not flicker:
+
+| level | when | drawn | posed |
+|---|---|---|---|
+| full | longer than 96 px (goes far below 80 px) | body sheet, one card per wheel, driver | wheels, steer, roll |
+| far | 2-96 px | body and wheels as they stand, merged into one mesh (same triangles, same sheet), driver: 2 draws | nothing |
+| off | shorter than 2 px (drawn again above 3 px) | nothing: the dynamic cull hides the root (`setAway`) | nothing |
+
+A traffic vehicle more than `SHADOW_DISTANCE_M` (150 m, with 10 % slack) from the lens throws no shadow, so the shadow pass
+does not draw it again. Without an `eye` every vehicle is drawn in full.
+
 ## Tests
 
 - `vehicleSpec.test.ts`: the spec is plain data and deterministic; both variants occur; one accent per vehicle; the
