@@ -73,4 +73,21 @@ describe('typeIndex', () => {
     expect(idx.get('tree')).toBeUndefined();
     expect(typeIndex(plan)).toBe(idx);
   });
+
+  it('keeps the variant each instance names when it grows (a batch of all the variants of a kind)', () => {
+    const scene = new THREE.Scene();
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const p = new Pool(scene, geo, new THREE.MeshBasicMaterial(), 'props:tree', true, true, 2, true);
+    const ids = [0, 1, 2, 3, 4].map((k) => { const i = p.alloc(); p.select(i, k % 3); p.set(i, at(k, 0)); return i; });
+    const sel = geo.getAttribute('iPv') as THREE.InstancedBufferAttribute;
+    expect(sel.count).toBeGreaterThanOrEqual(5);
+    expect(ids.map((i) => sel.getX(i))).toEqual([0, 1, 2, 0, 1]);
+    expect(scene.children.filter((c) => (c as THREE.InstancedMesh).isInstancedMesh)).toHaveLength(1);
+  });
+
+  it('has no variant attribute when it draws one variant', () => {
+    const { pool: p } = pool();
+    p.set(p.alloc(), at(0, 0));
+    expect(p.mesh.geometry.getAttribute('iPv')).toBeUndefined();
+  });
 });

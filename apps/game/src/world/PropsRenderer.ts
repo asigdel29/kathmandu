@@ -11,6 +11,7 @@ import { applyBillboard, applySway, crossTurn, PROP_TIME, riseCurve, riseDelay }
 import type { LoadedTile } from './TileLoader.ts';
 import { hash2, placeMatrix, RENDERED } from './propPlacement.ts';
 import { LAMP_HEAD_HEIGHT_M, LAMP_HEAD_REACH_M } from './lighting.ts';
+import { applyVariantSelect, batchGeometry, composeSheet, packSheets } from './propBatch.ts';
 import type { Lamp } from './StreetLights.ts';
 
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -37,8 +38,19 @@ export class Pool {
   next = 0;
   /** True while the shader program of the pool's material is still being linked in the background: the pool is not drawn yet, so no frame waits on the link. */
   private holding = false;
-  constructor(private scene: THREE.Scene, private geometry: THREE.BufferGeometry, private material: THREE.Material, readonly name: string, private cast: boolean, private counts: boolean, capacity = 64) {
+  /**
+   * `selects`: the pool draws a batch of all the variants of a kind (`propBatch.ts`), and each instance names its variant
+   * (`select`) in the geometry's `iPv` attribute.
+   */
+  constructor(private scene: THREE.Scene, private geometry: THREE.BufferGeometry, private material: THREE.Material, readonly name: string, private cast: boolean, private counts: boolean, capacity = 64, private readonly selects = false) {
     this.mesh = this.make(capacity);
+  }
+  /** The shadow pass's material of every mesh the pool makes (a batch's own: it draws only each instance's variant). */
+  depth?: THREE.Material;
+  /** Name the variant instance `i` draws (a batch pool only). */
+  select(i: number, variant: number): void {
+    const a = this.geometry.getAttribute('iPv') as THREE.InstancedBufferAttribute;
+    a.setX(i, variant); a.needsUpdate = true;
   }
   /** Keep the pool out of the frame until `ready` settles (a program being linked in parallel). */
   hold(ready: Promise<void>): void {
@@ -83,7 +95,17 @@ export class Pool {
     if (out !== this.culled) { this.culled = out; this.show(); }
   }
   private make(capacity: number): THREE.InstancedMesh {
+    if (this.selects) {
+      // the variant of each instance: grown with the pool, what was set kept
+      const old = this.geometry.getAttribute('iPv') as THREE.InstancedBufferAttribute | undefined;
+      if (!old || old.count < capacity) {
+        const a = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
+        if (old) a.array.set(old.array as Float32Array);
+        this.geometry.setAttribute('iPv', a);
+      }
+    }
     const m = new THREE.InstancedMesh(this.geometry, this.material, capacity);
+    if (this.depth) m.customDepthMaterial = this.depth;
     m.name = this.name; m.count = 0; m.castShadow = this.cast; m.receiveShadow = true; m.frustumCulled = false; m.visible = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (!this.counts) m.userData.noCount = true;
@@ -114,7 +136,8 @@ interface Rise { t: number; idx: number[] }
 interface Inst {
   /** The prop type and the variant it takes (its paper is built when its cell is first reached). */
   type: string; vi: number;
-  variant: Variant; /** Slot in the variant's pool; -1 while the prop's cell is out of reach. */ idx: number;
+  variant: Variant; /** Slot in `pool`; -1 while the prop's cell is out of reach. */ idx: number;
+  /** The pool the prop stands in while in reach: its variant's own, or the batch of its kind. */ pool?: Pool;
   /** Where the prop stands (its tile's data); `cur` is the same turned to the lens when the kind is a cross (turnCross). */
   place: THREE.Matrix4; cur: THREE.Matrix4; yaw: number; at: THREE.Vector3; rise?: Rise; phase: number;
   /** Slot of the soft contact shadow on the page (kinds with `contact`), -1 otherwise. */
@@ -245,7 +268,83 @@ export class PropsRenderer {
         if (performance.now() - t0 > budgetMs) return false;
       }
     }
+    if (!waiting && this.batching && !this.batchQueued) {
+      // every variant is baked: each kind's variants go onto shared sheets and draw as one (`propBatch.ts`), a kind a frame
+      this.batchQueued = true;
+      const kinds = new Set<string>();
+      for (const v of this.variants.values()) kinds.add(v.key.slice(0, v.key.lastIndexOf(':')));
+      this.batchQueue.push(...kinds);
+    }
     return !waiting;
+  }
+
+  /**
+   * Draw the variants of a kind as one instanced mesh per sheet (`propBatch.ts`): a street then draws a call per kind, not per
+   * variant. Off where there is no page (tests) and with `?propbatch=0`. The props already standing move over once the
+   * batch's programs are linked, so nothing blinks.
+   */
+  batching = typeof location !== 'undefined' && typeof document !== 'undefined' && new URLSearchParams(location.search).get('propbatch') !== '0';
+  private batchQueued = false;
+  private batchQueue: string[] = [];
+  private batchHolds = 0;
+  /** The batch pool and the variant's place in it, by variant key. */
+  private batched = new Map<string, { pool: Pool; sel: number }>();
+  private batchPools: { pool: Pool; kind: KindSpec; material: THREE.MeshLambertMaterial }[] = [];
+
+  private batchKind(type: string): void {
+    const kind = kindOf(type);
+    if (!kind) return;
+    const vs: Variant[] = [];
+    for (let i = 0; i < kind.variants; i++) { const v = this.variants.get(`${type}:${i}`); if (!v) return; vs.push(v); } // a kind with a variant missing stays as it is
+    const maps = vs.map((v) => v.baked.material.map?.image as (CanvasImageSource & { width: number; height: number }) | undefined);
+    if (maps.some((m) => !m || !m.width)) return;
+    const { slots, sheets } = packSheets(maps.map((m) => ({ w: m!.width, h: m!.height })));
+    sheets.forEach((sheet, si) => {
+      const on = vs.map((_, k) => k).filter((k) => slots[k]!.sheet === si);
+      if (on.length === 0) return;
+      const base = vs[on[0]!]!.baked.material;
+      const sheetSlots = on.map((k) => slots[k]!);
+      const tex = new THREE.CanvasTexture(composeSheet(on.map((k) => maps[k]!), sheetSlots, sheet.w, sheet.h, '#d9c8a8'));
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = base.map!.anisotropy;
+      const material = base.clone();
+      material.onBeforeCompile = base.onBeforeCompile; material.customProgramCacheKey = base.customProgramCacheKey;
+      material.map = tex;
+      if (on.some((k) => vs[k]!.baked.material.emissiveMap)) {
+        // the lit panes: each variant's glow print where it has one, dark where it has none
+        const glows = on.map((k) => (vs[k]!.baked.material.emissiveMap?.image ?? null) as (CanvasImageSource & { width: number; height: number }) | null);
+        const e = new THREE.CanvasTexture(composeSheet(glows, sheetSlots, sheet.w, sheet.h, '#000'));
+        e.colorSpace = THREE.SRGBColorSpace;
+        const lit = vs[on.find((k) => vs[k]!.baked.material.emissiveMap)!]!.baked.material;
+        material.emissiveMap = e; material.emissive.copy(lit.emissive); material.emissiveIntensity = lit.emissiveIntensity; material.userData.glows = true;
+      }
+      applyVariantSelect(material);
+      const depth = new THREE.MeshDepthMaterial();
+      applyVariantSelect(depth);
+      const geometry = batchGeometry(on.map((k) => vs[k]!.baked.geometry), sheetSlots, sheet.w, sheet.h);
+      const pool = new Pool(this.scene, geometry, material, `props:${type}:sheet${si}`, kind.castShadow !== false, true, 64, true);
+      pool.depth = depth; pool.mesh.customDepthMaterial = depth;
+      this.batchPools.push({ pool, kind, material });
+      const seat = (): void => { on.forEach((k, sel) => this.batched.set(vs[k]!.key, { pool, sel })); this.reseat(type); };
+      if (this.precompile) { this.batchHolds++; const ready = this.precompile(pool.mesh); pool.hold(ready); void ready.then(() => { this.batchHolds--; seat(); }); } else seat();
+    });
+  }
+
+  /** Move the props of a kind that stand in their variant's own pool into the batch. */
+  private reseat(type: string): void {
+    for (const slot of this.allSlots()) for (const cell of slot.cells.values()) {
+      if (!cell.active) continue;
+      for (const inst of cell.items) {
+        if (inst.type !== type || inst.idx < 0) continue;
+        const b = this.batched.get(inst.variant.key);
+        if (!b || inst.pool === b.pool) continue;
+        const rising = inst.rise !== undefined;
+        this.finish(inst, false);
+        inst.pool!.release(inst.idx);
+        inst.pool = b.pool; inst.idx = b.pool.alloc(); b.pool.select(inst.idx, b.sel);
+        b.pool.set(inst.idx, inst.cur);
+        if (rising) this.begin(inst);
+      }
+    }
   }
 
   addTile(tile: LoadedTile): void {
@@ -367,8 +466,10 @@ export class PropsRenderer {
   private activate(cell: Cell, rise: boolean): void {
     cell.active = true;
     for (const inst of cell.items) {
-      const pool = inst.variant.settled;
+      const batch = this.batched.get(inst.variant.key);
+      const pool = inst.pool = batch?.pool ?? inst.variant.settled;
       inst.idx = pool.alloc();
+      if (batch) pool.select(inst.idx, batch.sel);
       if (inst.variant.kind.crossTurn !== undefined) { this.turners.add(inst); this.turnCross(inst); }
       pool.set(inst.idx, inst.cur);
       if (inst.variant.kind.contact) { const b = this.blobPool(); inst.blob = b.alloc(); this.shaded.add(inst); this.placeBlob(inst, 1); }
@@ -383,8 +484,8 @@ export class PropsRenderer {
       this.finish(inst, false);
       this.turners.delete(inst);
       if (inst.blob >= 0) { this.blobs!.release(inst.blob); inst.blob = -1; this.shaded.delete(inst); }
-      inst.variant.settled.release(inst.idx);
-      inst.idx = -1;
+      inst.pool!.release(inst.idx);
+      inst.idx = -1; inst.pool = undefined;
     }
   }
 
@@ -444,7 +545,7 @@ export class PropsRenderer {
     this.turnedFor.set(cam.x, 0, cam.z);
     for (const inst of this.turners) {
       this.turnCross(inst);
-      if (!inst.rise) inst.variant.settled.set(inst.idx, inst.cur);
+      if (!inst.rise) inst.pool!.set(inst.idx, inst.cur);
     }
   }
 
@@ -487,8 +588,8 @@ export class PropsRenderer {
     if (d > RISE_RADIUS_M) return;
     const pools = this.partsOf(inst.variant);
     inst.rise = { t: -riseDelay(d, inst.phase), idx: pools.map((p) => p.alloc()) };
-    inst.variant.settled.mesh.setMatrixAt(inst.idx, HIDDEN);
-    inst.variant.settled.mesh.instanceMatrix.needsUpdate = true;
+    inst.pool!.mesh.setMatrixAt(inst.idx, HIDDEN);
+    inst.pool!.mesh.instanceMatrix.needsUpdate = true;
     this.risers.add(inst);
     this.pose(inst, 0);
   }
@@ -500,7 +601,7 @@ export class PropsRenderer {
     if (!r) return;
     const pools = inst.variant.parts!;
     r.idx.forEach((i, k) => pools[k]!.release(i));
-    if (show) { inst.variant.settled.mesh.setMatrixAt(inst.idx, inst.cur); inst.variant.settled.mesh.instanceMatrix.needsUpdate = true; this.placeBlob(inst, 1); }
+    if (show) { inst.pool!.mesh.setMatrixAt(inst.idx, inst.cur); inst.pool!.mesh.instanceMatrix.needsUpdate = true; this.placeBlob(inst, 1); }
     inst.rise = undefined;
   }
 
@@ -534,11 +635,14 @@ export class PropsRenderer {
     this.refresh(false, false, this.budgetMs);
     this.turnAll();
     this.shadeAll();
+    const b = this.batchQueue.shift();
+    if (b !== undefined) this.batchKind(b);
     for (const v of this.variants.values()) {
       const m = v.baked.material;
       if (v.kind.glow && m.userData.glows) m.emissiveIntensity = v.kind.glow.gain * PANE_GLOW.value;
     }
-    for (const inst of [...this.risers]) {
+    for (const { kind, material } of this.batchPools) if (kind.glow && material.userData.glows) material.emissiveIntensity = kind.glow.gain * PANE_GLOW.value;
+    for (const inst of this.risers) { // a finished rise leaves the set: a Set's iteration allows that, and no array is made each frame
       const r = inst.rise!;
       r.t += dt;
       if (r.t >= SETTLE_S) { this.finish(inst); continue; }
@@ -552,6 +656,7 @@ export class PropsRenderer {
     // a prop is a few metres tall (a tree, a pole): its shadow reaches that over the tangent of the key's elevation
     const shadow = Math.min(60, PROP_HEIGHT_M / tan);
     for (const v of this.variants.values()) { v.settled.cull(frustum, shadow); if (v.parts) for (const p of v.parts) p.cull(frustum, shadow); }
+    for (const b of this.batchPools) b.pool.cull(frustum, shadow);
     this.blobs?.cull(frustum, shadow);
   }
 
@@ -560,7 +665,7 @@ export class PropsRenderer {
   /** While true (the loading screen is up) the props that come into reach stand at once instead of rising. */
   standing = false;
   /** True when nothing is left to lay out, bake or raise: every prop in reach of the focus stands. */
-  get idle(): boolean { return !this.pending && this.risers.size === 0 && this.laying.length === 0; }
+  get idle(): boolean { return !this.pending && this.risers.size === 0 && this.laying.length === 0 && this.batchQueue.length === 0 && this.batchHolds === 0; }
   /** Variants baked so far. */
   get baked(): number { return this.variants.size; }
 }
