@@ -19,6 +19,6 @@ Data notes: the zone stays `suburb` with the default storeys. All 111 footprints
 
 ## Mission hooks
 
-- Hike: walk the track from (530, 800) up to the NH21 road at (792, 565).
+- Hike: walk the track from (530, 800) to the NH21 road at (792, 565). It drops 45 m, from 1,523 m to 1,478 m at (700, 650), then climbs 31 m to 1,509 m at the road.
 - Delivery: carry a load from the houses at (493, 765) along the track to (640, 785).
 - Walk: follow the second track from (225, 781) north to (190, 537).

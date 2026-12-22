@@ -2,6 +2,7 @@ import { ACTIVITIES, VEHICLE_CHOICES } from '../activities/types.ts';
 import { Card, h } from './Cards.ts';
 import type { Trigger } from './motion.ts';
 import { PickerModel, type DriveChoice, type DriveStart } from './pickerModel.ts';
+import { keymap } from '../input/keymap.ts';
 import { heading } from './parts.ts';
 import { t, type Key } from './strings.late.ts';
 
@@ -43,7 +44,7 @@ export class DrivePicker {
     const front = h('div', { class: 'sheet front' }, h('span', { class: 'hole' }),
       heading('चलाउनु', 'Drive'),
       this.startLine, h('div', { class: 'pk-label latin', text: t('dp.vehicle') }), veh, h('div', { class: 'pk-label latin', text: t('dp.activity') }), acts, this.hintLine,
-      h('div', { class: 'foot pk-foot' }, this.go, h('span', { class: 'pk-keys', text: t('dp.keys', { k: 'G' }) })));
+      h('div', { class: 'foot pk-foot' }, this.go, h('span', { class: 'pk-keys', text: t('dp.keys', { k: keymap.capOf('KeyG') }) })));
     const hinge = h('div', { class: 'stack drivepick' }, sheet('back2'), sheet('back1'), front);
     this.card = new Card(h('div', { id: 'drive-picker', class: 'drive-wrap', role: 'dialog', 'aria-label': t('dp.aria') }, hinge), hinge, 'top');
     parent.appendChild(this.card.outer);

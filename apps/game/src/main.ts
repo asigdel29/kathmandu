@@ -15,6 +15,7 @@ import { GroupCull } from './render/groupCull.ts';
 import { DynamicCull } from './render/dynamicCull.ts';
 import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
+import { shakeOnImpacts } from './camera/impactShake.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
 import type { Trap } from './boot/errorTrap.ts';
@@ -42,6 +43,8 @@ import { ExploreHud } from './ui/ExploreHud.ts';
 import { ModeBar } from './ui/ModeBar.ts';
 import { Layers, loadLayers } from './ui/Layers.ts';
 import { buildPlaceIndex } from './ui/places.ts';
+import { keymap } from './input/keymap.ts';
+import { motionNow, onSettings, startSettings } from './state/settings.ts';
 import { LANG_KEY, pickLang, t as tr, useLang, type Key, type Vars } from './ui/strings.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import type { Vehicle } from './vehicles/Vehicle.ts';
@@ -51,6 +54,7 @@ import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
 import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
 import { LightWalk, ProgramWarmer, shadowStandIns, type WarmRenderer } from './render/programWarm.ts';
+import type { TextureUploader } from './render/uploadBudget.ts';
 import { tileWork } from './world/tileWork.ts';
 import { prints } from './paper/prints/service.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
@@ -236,7 +240,9 @@ async function main(): Promise<void> {
   const storage = saveStorage();
   // The interface language: the URL, the player's setting, then the browser. Nepali's table is its own chunk, asked for now and
   // waited for just before the interface is built.
-  const langReady = useLang(pickLang({ search: location.search, stored: storage.getItem(LANG_KEY), languages: navigator.languages })).catch((e: unknown) => { console.warn('language', e); });
+  // The player's settings (their own entry, not the save): text size, motion, keys and language, on the page before the interface.
+  const settings = startSettings(storage);
+  const langReady = useLang(pickLang({ search: location.search, stored: settings.lang ?? storage.getItem(LANG_KEY), languages: navigator.languages })).catch((e: unknown) => { console.warn('language', e); });
   const resume = loadResume(storage, location.search);
   // The camera opens in Explore (the free camera over the valley) unless the URL names a spawn, a vehicle, a hero or a
   // mission, or asks for `mode=walk`, or the save was left in a vehicle: then it opens on foot, as those links always did.
@@ -359,7 +365,11 @@ async function main(): Promise<void> {
     // linked in the background, then read for the first time a few ms per frame, so the first draw is neither
     return done.then(() => Promise.all([warmer.warm(o), warmer.warm(shadows)]), () => undefined).then(() => undefined);
   };
-  const precompile = (o: THREE.Object3D): Promise<void> => compileInScene(o);
+  // Its textures are sent to the GPU before it is shown too, at most a millisecond of uploads a frame (#210), not all in its first frame.
+  // The uploader is fetched after the first frame (the core JS stays as it is); until then the textures go with the first draw, under the loading screen.
+  let uploads: TextureUploader | undefined;
+  defer('uploads', 0, () => import('./render/uploadBudget.ts').then((m) => { uploads = new m.TextureUploader((t) => renderer.initTexture(t)); uploads.eager = loading; }));
+  const precompile = (o: THREE.Object3D): Promise<void> => (uploads ? Promise.all([compileInScene(o), uploads.warm(o)]).then(() => undefined) : compileInScene(o));
   // The blur of the Walk lens is a 60-tap shader whose link holds a frame for the better part of 100 ms: it is linked before the lens first
   // draws it (a mode switch), and again whenever the frame's size gives it a new tap count.
   const linkBlur = (): Promise<void> => { const b = look.blurStandIn(); return compileInScene(b.object, b.target, false); }; // a full-screen pass is drawn alone, with no lights: its program is keyed on that
@@ -441,10 +451,11 @@ async function main(): Promise<void> {
   if (config.cameraLag !== undefined) follow.lagS = config.cameraLag;
   // The lead of the camera in a ride is motion the player did not ask for: reduced motion turns it off, and follows the setting when it changes.
   const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
-  // The crash shake too: reduced motion or `?shake=0` scale it to nothing (an impact then leaves the camera as it was).
-  const setLead = (): void => { follow.leadScale = calm?.matches ? 0 : config.cameraLead ?? 1; follow.shakeScale = calm?.matches || !config.shake ? 0 : 1; };
+  // The settings card's "Camera lead" and "Camera shake" win over the system once the player has chosen; `?shake=0` still turns the crash shake off.
+  const setLead = (): void => { const m = motionNow(); follow.leadScale = m.lead ? config.cameraLead ?? 1 : 0; follow.shakeScale = m.shake && config.shake ? 1 : 0; };
   setLead();
   calm?.addEventListener('change', setLead);
+  onSettings(setLead);
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
   const farField = new FarGate(async () => new (await import('./world/FarField.ts')).FarField(scene, config.worldBase, manifest));
@@ -663,6 +674,7 @@ async function main(): Promise<void> {
   /** The impact event of a crash of the driven vehicle: the sound listens here, and so can the camera and the haptics (`__ktm.impacts`). */
   const impacts = new ImpactBus();
   impacts.on((e) => { audio.impact(e.strength); debug.impacts = impacts.count; debug.impact = e.strength; });
+  shakeOnImpacts(impacts, follow); // the chase camera shakes as much as its shakeScale lets it
   // Tiles and landmarks never move once they stand: their matrices are worked out once, and each is hidden as a whole while it (and the
   // shadow it throws) is out of view, so the renderer's passes do not visit its thousand meshes one by one.
   scene.matrixAutoUpdate = false;
@@ -1123,7 +1135,7 @@ async function main(): Promise<void> {
   const toExplore = (): void => {
     if (director.mode !== 'walk') return;
     if (director.flying) { queuedMode = 'explore'; return; }
-    if (sailing || flight) { say(flight ? 'say.stepOutFirst' : 'say.ashoreFirst', { k: 'E' }); return; }
+    if (sailing || flight) { say(flight ? 'say.stepOutFirst' : 'say.ashoreFirst', { k: keymap.capOf('KeyE') }); return; }
     if (driving) exit(driving);
     input.lockEnabled = false; input.releasePointer();
     showMode('explore');
@@ -1367,6 +1379,7 @@ async function main(): Promise<void> {
   for (const href of (document.querySelector('meta[name="ktm-start-chunks"]')?.getAttribute('content') ?? '').split(' ').filter(Boolean)) {
     const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; l.crossOrigin = ''; l.dataset.start = ''; document.head.append(l);
   }
+  if (uploads) uploads.eager = loading;
   warmer.eager = loading; // behind the loading screen no frame is running to spare the reads from: they are made at once, until the hand-off
   prints.enabled = printsInWorker;
   if (!boot) handOff(); // no loading screen: the world is up with the first frame
@@ -1639,7 +1652,7 @@ async function main(): Promise<void> {
     const riderMs = sailing ? sailing.sim.speed : fp ? fp.speed : undefined;
     if (riderMs !== undefined) { debug.speed = riderMs; debug.speedKmh = msToKmh(riderMs); }
     if (flight?.kind === 'glider' && flight.sim.landed) {
-      if (landedFor === 0) say('say.landed', { k: 'E' });
+      if (landedFor === 0) say('say.landed', { k: keymap.capOf('KeyE') });
       landedFor += frameDt;
       if (landedFor > 4) endFlight();
     }
@@ -1999,7 +2012,7 @@ async function main(): Promise<void> {
     stage(6, 'calm');
     // the hand-off: what stood behind the screen stands in front of it
     loading = false; streamer.standing = false; if (street) street.props.standing = false;
-    loader.priority = 'auto'; warmer.eager = false; dyn.reset(); stagePace.task = false; behindTheScreen.on = false;
+    loader.priority = 'auto'; warmer.eager = false; if (uploads) uploads.eager = false; dyn.reset(); stagePace.task = false; behindTheScreen.on = false;
     window.__ktmStart = { tiles: startIds, at: performance.now() };
     performance.mark('ktm:handoff');
     openControlsCard();
@@ -2013,7 +2026,7 @@ async function main(): Promise<void> {
   if (boot) {
     void settleAndHandOff(boot).catch(async (e: unknown) => {
       console.warn('loading:', e);
-      loading = false; streamer.standing = false; if (street) street.props.standing = false; loader.priority = 'auto'; warmer.eager = false; stagePace.task = false; behindTheScreen.on = false;
+      loading = false; streamer.standing = false; if (street) street.props.standing = false; loader.priority = 'auto'; warmer.eager = false; if (uploads) uploads.eager = false; stagePace.task = false; behindTheScreen.on = false;
       openControlsCard(); await boot.handOff(); window.__ktmLoaded = true; handOff(); releaseRest();
     });
   }
