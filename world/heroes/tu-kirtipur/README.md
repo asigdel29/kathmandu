@@ -12,7 +12,8 @@ Sizes in metres. The hero frame has its origin at the anchor, in the east block;
 | East block, the front | `facade`, 15 bays, 3 storeys of 3.5, red and white (`pink`), a portico with a pediment over the middle 3 bays, end pavilions | 52 by 28, front to the east | 10.5; the portico 14 |
 | Front stair | `plinth`, 8 m wide, rise 0.16, fitted to the ground | in front of the portico | from the ground to the lid |
 | Middle block | `facade`, 11 bays, 3 storeys of 3.3, `pink` | 36 by 32.7, front to the north | 9.9 |
-| West wing | `facade`, 15 bays, 3 storeys of 3.2, `pink`, fitted to the ground (`fitTo: mid`) | 51.5 by 28, front to the west | 9.6 |
+| West wing, north part | `facade`, 10 bays, 3 storeys of 3.2, `pink`, fitted to the ground (`fitTo: high`, `baseY` -0.77) | 32.35 by 28, front to the west | 9.6, on a stone skirt |
+| West wing, south part | `facade`, 6 bays, 3 storeys of 3.2, `pink`, fitted to the ground (`fitTo: high`, `baseY` -0.907) | 19.15 by 28, front to the west | 9.6, on a stone skirt |
 
 ## Figures and their sources
 
@@ -29,12 +30,19 @@ The sources give no heights. The recipe uses estimates from the photo, with a st
 - The ground slopes down to the south-east. The tile flattens the terrain under the footprint to the anchor ground; the lid is 0.45 m over it, so that it clears a strip of terrain south of the middle block that is up to 0.37 m over the anchor ground.
 - Outside the footprint the ground is up to 1.9 m over the anchor on the north and 3.9 m under it at the south-east corner; the terrace walls reach 5 m under the lid (`below`).
 - The footprint leaves out a contour card 8 m high north-west of the middle block (the ridge top there is drawn as the next card layer). The north face of the middle block stands on the footprint's edge, next to that card. The footprint is not convex there; the terrace walls stand on it (no card corner more than 0.04 m outside the ring).
-- The west wing is outside the footprint, on the ridge: the smooth ground under its plan is 1.52 m under to 3.88 m over the anchor ground. It is a fitted part (`ground: "fit"`, `fitTo: "mid"`): it stands half way, buried on the high north-west end, with the stone skirt under the low south end.
+- The west wing is outside the footprint, on the ridge: the smooth ground under its plan is 1.52 m under to 3.88 m over the anchor ground. It is two fitted parts (`ground: "fit"`, `fitTo: "high"`) split at 6.5 m south of the anchor, so each stands on its own ground. The fit follows the smooth ground, but the page draws card layers, so each `baseY` sets the base just over the highest drawn ground along the part's walls (vertical rays on the terrain card, 0.3 m outside each wall, every 1 m). The stone skirt closes the rest. Heights over the anchor ground:
+
+| Part | Smooth ground under the plan | Drawn ground along the walls | Base | Skirt foot |
+|---|---|---|---|---|
+| North part (z -25.85 to 6.5) | 0.30 to 3.88 | 0.03 to 3.06 (3.06 at the north face, 14.5 m east of the west face) | 3.11 | 0.30 under the lowest drawn ground on the west face |
+| South part (z 6.5 to 25.65) | -1.62 to 1.36 | -1.57 to 0.39, and the terrace lid (0.45) on its east strip | 0.45, flush with the lid | 0.30 to 0.35 under the drawn ground on the west and south faces |
+
+- No wall is buried: the highest drawn ground is 0.05 m under the north part's base and 0.06 m under the south part's. No base floats: a horizontal ray scan finds wall or skirt down to the drawn ground on every face. The only exception is the tile's own card step 11 m west of the wing's north-east corner, where the drawn ground drops from the slope to the flattened ground at the anchor height: the skirt stops 0.05 m under the anchor ground there, and the step face below it is the tile's.
 - The tile build removes the whole OpenStreetMap outline (way 177616023): its middle is in the footprint. The three blocks replace it.
 
 ## Walk
 
-The hero walks up the front stair (fitted to the ground, rise 0.16 m) to the portico. From the north lawn he walks onto the lid along the north side of the east block. The game moves the walker on the smooth ground model, which is up to 1.3 m over the lid at the north edge; his feet are drawn on the lid.
+The hero walks up the front stair (fitted to the ground, rise 0.16 m) to the portico. From the north lawn he walks onto the lid along the north side of the east block. The game moves the walker on the smooth ground model, which is up to 1.3 m over the lid at the north edge; his feet are drawn on the lid. He walks round the west wing on the slope, from its north-west corner down the west face to the south-west corner and along the south face; the terrace wall at the footprint's west edge (1.9 m) stops him south-east of the wing.
 
 ## Anchor
 
