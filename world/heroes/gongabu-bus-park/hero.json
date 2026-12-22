@@ -1,0 +1,30 @@
+{
+  "slug": "gongabu-bus-park",
+  "name": "New Bus Park",
+  "nameNe": "नयाँ बसपार्क",
+  "tier": "C",
+  "lat": 27.73317,
+  "lon": 85.30806,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x14_y21",
+  "footprint": [
+    [85.3073489, 27.7337098],
+    [85.3090112, 27.733607],
+    [85.3089368, 27.732665],
+    [85.3072745, 27.7327679],
+    [85.3073489, 27.7337098]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Gongabu_Bus_Park",
+    "https://commons.wikimedia.org/wiki/File:Gongabu_Bus_Station,_platforms_-_Kathmandu,_Nepal_-_panoramio.jpg",
+    "https://www.openstreetmap.org/way/58754707",
+    "https://www.openstreetmap.org/way/297888856",
+    "https://www.openstreetmap.org/way/208543842",
+    "https://www.openstreetmap.org/way/904040746",
+    "https://www.openstreetmap.org/way/208543848",
+    "https://www.openstreetmap.org/way/1373633503",
+    "https://www.openstreetmap.org/way/1373633504",
+    "https://www.openstreetmap.org/way/1373633505"
+  ]
+}
