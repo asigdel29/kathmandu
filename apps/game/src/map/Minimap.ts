@@ -3,6 +3,8 @@ import { arrowPath, cardSheet, cutPiece, diamondPath, fibreFringe, markerPath, p
 import { tornRing } from '../ui/paperEdge.ts';
 import { edgeStyle, outerWidth, type EdgeStyle } from './edgeStyle.ts';
 import { NearEdges } from './nearEdges.ts';
+import type { RouteView } from './route.ts';
+import { drawRoute } from './routeDraw.ts';
 import { MINIMAP_CSS_PX, MINIMAP_PX, MINIMAP_RADIUS_M, minimapView, worldToMap, type MapView, type XZ } from './projection.ts';
 
 export interface MinimapState {
@@ -13,6 +15,8 @@ export interface MinimapState {
   traffic: Iterable<XZ>;
   markers: Iterable<XZ>;
   waypoint?: XZ;
+  /** The route ahead to the waypoint or the marker, drawn as a marigold line. */
+  route?: RouteView;
   /** The light the card is in (the HUD's tone); day when omitted. */
   tone?: Tone;
 }
@@ -136,6 +140,7 @@ export class Minimap {
     }
     ctx.fill(); ctx.stroke();
 
+    if (s.route) drawRoute(ctx, v, s.route, 7, pal);
     for (const m of s.markers) { const p = this.clampToRim(v, m.x, m.z, 14); drawMarker(ctx, p.px, p.py, 10, pal); }
     if (s.waypoint) { const p = this.clampToRim(v, s.waypoint.x, s.waypoint.z, 16); drawDiamond(ctx, p.px, p.py, 13, pal); }
     drawPlayer(ctx, R, R, s.headingDeg, 25, pal);
