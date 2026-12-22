@@ -6,11 +6,11 @@ import { tornRect } from '../ui/paperEdge.ts';
 import { landmarkName } from '../ui/places.ts';
 import { Card, h } from '../ui/Cards.ts';
 import { edgeStyle, outerWidth, type EdgeStyle } from './edgeStyle.ts';
-import { drawDiamond, drawMarker, drawPlayer } from './Minimap.ts';
+import { drawDiamond, drawMarker, drawPlayer, drawRoute } from './Minimap.ts';
 import { mapToWorld, panView, worldToMap, zoomViewAt, type MapView, type XZ } from './projection.ts';
 
 export interface HeroInfo { slug: string; name: string; lat: number; lon: number }
-export interface MapScreenState { x: number; z: number; headingDeg: number; graph: NavGraph; markers: Iterable<XZ>; waypoint?: XZ; tone?: Tone }
+export interface MapScreenState { x: number; z: number; headingDeg: number; graph: NavGraph; markers: Iterable<XZ>; waypoint?: XZ; /** The route still ahead, world metres. */ route?: readonly XZ[]; tone?: Tone }
 interface Landmark { name: string; x: number; z: number }
 /** What the map prints beside a landmark: Latin name and, where known, the Devanagari. */
 interface Label { latin: string; dev?: string; x: number; z: number }
@@ -259,6 +259,8 @@ export class MapScreen {
       }
     }
 
+    // The route over the roads and under the marks, a little wider than a main road at this zoom.
+    if (s.route) drawRoute(ctx, v, s.route, Math.max(3 * k, 5 * scale), pal);
     for (const m of s.markers) { const p = worldToMap(v, m.x, m.z); drawMarker(ctx, p.px, p.py, 6 * k, pal); }
     if (s.waypoint) { const p = worldToMap(v, s.waypoint.x, s.waypoint.z); drawDiamond(ctx, p.px, p.py, 8 * k, pal); }
     const me = worldToMap(v, s.x, s.z);
