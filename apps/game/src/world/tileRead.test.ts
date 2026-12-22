@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HEIGHTMAP_N } from '@ktm/geo';
 import { LabelsFile, Places, ShopsFile, StopsFile, Transit } from '@ktm/schema';
 import { HEIGHT_BYTES, readHeight, readOptional } from './tileRead.ts';
-import { bytes, finite, forAll, int, jsonText, oneOf, type Rand, text } from '../testing/property.ts';
+import { bytes, fillBytes, finite, forAll, int, jsonText, oneOf, type Rand, text } from '../testing/property.ts';
 
 /** Each property runs 1,000 cases within this budget (docs/quality-bar.md, gap 14). */
 const BUDGET_MS = 2000;
@@ -29,7 +29,7 @@ function badHeight(r: Rand): Uint8Array {
     case 0: return bytes(r, 2 * HEIGHT_BYTES);
     case 1: return good.subarray(0, int(r, 0, HEIGHT_BYTES - 1));
     case 2: { const out = new Uint8Array(HEIGHT_BYTES + int(r, 1, 64)); out.set(good); return out; }
-    case 3: { const out = new Uint8Array(HEIGHT_BYTES); for (let i = 0; i < out.length; i++) out[i] = int(r, 0, 255); return out; }
+    case 3: return fillBytes(r, new Uint8Array(HEIGHT_BYTES));
     default: {
       const f = new Float32Array(good.buffer.slice(0));
       f[int(r, 0, N - 1)] = oneOf(r, [NaN, Infinity, -Infinity]);

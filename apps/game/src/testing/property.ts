@@ -108,7 +108,14 @@ export function jsonText(r: Rand, depth = 2, keys: readonly string[] = []): stri
 }
 
 export function bytes(r: Rand, max: number): Uint8Array {
-  const out = new Uint8Array(int(r, 0, max));
-  for (let i = 0; i < out.length; i++) out[i] = int(r, 0, 255);
+  return fillBytes(r, new Uint8Array(int(r, 0, max)));
+}
+
+/** Fills `out` with random bytes, four from each draw (a height file is 16,900 bytes, and a case must stay cheap). */
+export function fillBytes(r: Rand, out: Uint8Array): Uint8Array {
+  for (let i = 0; i < out.length; i += 4) {
+    let v = Math.floor(r() * 4294967296);
+    for (let j = i; j < i + 4 && j < out.length; j++) { out[j] = v & 255; v >>>= 8; }
+  }
   return out;
 }
