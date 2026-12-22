@@ -1,0 +1,11 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a451038184": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Shree Naulin Secondary School"},
+    "a451304050": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a451304052": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a451304054": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Sishu Milan English High School"},
+    "a451306302": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Chunikhel Upaswasthya Chowki"},
+    "a451306304": {"style": "institutional", "levels": 2, "roof": "flat"}
+  }
+}
