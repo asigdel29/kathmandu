@@ -1,0 +1,20 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a412159076": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Shri Mahalaxmi Higher Secondary School"},
+    "a412159062": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a412159068": {"style": "institutional", "levels": 2, "roof": "pitched"},
+    "a412159074": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a412159078": {"style": "institutional", "levels": 2, "roof": "pitched"},
+    "a449455570": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a449455572": {"style": "institutional", "levels": 2, "roof": "pitched"},
+    "a447246354": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Future Star Academy"},
+    "a447246356": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a447246360": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a449472878": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Shree Lubhu Secondary School"},
+    "a634279668": {"style": "institutional", "name": "Lubhoo Health Post"},
+    "a686306596": {"style": "temple_brick", "name": "Mahalaxmi Mandir"},
+    "a689262388": {"remove": true},
+    "a689262398": {"remove": true}
+  }
+}

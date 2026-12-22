@@ -37,6 +37,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Batched mesh (`apps/game/src/vendor/BatchedMesh.js`)
+
+`BatchedMesh.js` is copied from three.js r187 (`src/objects/BatchedMesh.js`, https://github.com/mrdoob/three.js), by the
+three.js authors, under the MIT licence. The one change is its imports, which point at the `three` package. It is kept
+in the game so that it comes with the props that use it, not with the first frame. The file holds the full MIT notice
+(Copyright (c) 2010-2026 three.js authors) in its header.
+
 ## Libraries
 
 The game bundles three open-source libraries (`apps/game/package.json`, `packages/schema/package.json`).

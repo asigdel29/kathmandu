@@ -381,7 +381,7 @@ export function planeTemplate(cls: AircraftClass, prefix: string, paper: PaperTe
   if (!t) {
     const lv = liveryFor(prefix);
     t = cls === 'helicopter' ? buildHelicopter(lv, paper) : buildFixedWing(cls, lv, paper);
-    oneDrawPerCard(t.root, paper); // `?cards=one` only (owner decision 1 of #210)
+    oneDrawPerCard(t.root, paper); // one draw a card unless `?cards=kit` (owner decision 1 of #210, #523)
     registerGlow(t.root);
     markPaper(t.root);
     m.set(key, t);

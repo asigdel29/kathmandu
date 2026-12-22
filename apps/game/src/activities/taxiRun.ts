@@ -1,4 +1,5 @@
 import type { NavGraph } from '../traffic/NavGraph.ts';
+import { npr, num, t } from '../ui/strings.late.ts';
 import { arrived, describe, dist, placeInBand, type Run, type ToastSink, type XZ } from './common.ts';
 import { pickKerb, type Kerb } from './kerbs.ts';
 import { rng, seedOf } from './rng.ts';
@@ -107,7 +108,7 @@ export class TaxiRun implements Run {
     if (option !== 2) return;
     // the passenger's answer to a fixed price is the same every time for the same person
     if (rng(seedOf(this.seed, 'haggle', this.current.id))() < this.tariff.haggle.refuseChance) {
-      this.toasts.push('Dherai mahango!', 'Too expensive: they walk off.');
+      this.toasts.push(t('toast.tooDear'), t('toast.walkOff'));
       this.walkOff();
       return;
     }
@@ -118,7 +119,7 @@ export class TaxiRun implements Run {
     const fare = this.fixed ?? this.meter!.fare;
     this.session.total += fare; this.session.rides++;
     this.lastFare = fare;
-    this.toasts.push('Fare paid', `${this.tariff.currency} ${fare}`, 'narrative');
+    this.toasts.push(t('ah.farePaid'), this.tariff.currency === 'NPR' ? npr(fare) : `${this.tariff.currency} ${num(fare)}`, 'narrative');
     this.kerbs = this.kerbs.filter((k) => k !== this.current);
     this.current = undefined;
     this.phase = 'paid'; this.timer = PAID_SHOWN_S;
