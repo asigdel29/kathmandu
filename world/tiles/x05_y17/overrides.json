@@ -1,0 +1,8 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a449276122": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Shadberry International Boarding School"},
+    "a449276180": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a452132614": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Dahachowk health post"}
+  }
+}

@@ -67,6 +67,12 @@ export interface ValleyResult extends MainFields, InputFields, HandlerFields {
   afterStartTiles: number; afterOtherTiles: number; afterModules: number; afterLateParts: number; afterWorstFrameMs: number; afterFramesOver50: number; afterLongTasks: number;
   /** A repeat visit (the page opened again in the same browser): the paint, the moment the start was complete (s) and the bytes the network still carried. */
   repeatPaintMs: number; repeatLoadedS: number; repeatBytes: number;
+  /** The core view (Walk in Asan): draw calls and triangles of a frame, the median over the walk. */
+  coreDraws: number; coreTris: number;
+  /** Main-thread ms a frame of Explore or Walk spent in GPU uploads (texture and buffer data): p95 and the worst. */
+  uploadP95Ms: number; uploadMaxMs: number;
+  /** JS heap a frame allocated, KB (the growth between frames with no collection), Walk and Explore. */
+  allocKbWalk: number; allocKbExplore: number;
 }
 
 /**
@@ -118,12 +124,18 @@ export interface Limits {
   handlerP95Ms: number;
   /** Draw calls of a whole frame, the median. */
   drawsPerFrame: number;
+  /** Draw calls of a frame of the core view (Walk in Asan), the median. */
+  coreDraws: number;
+  /** The p95 of the main-thread time a frame spends in GPU uploads, ms. */
+  uploadP95Ms: number;
+  /** JS heap a frame allocates, KB (the more of Walk and Explore). Printed, never held. */
+  allocKbPerFrame: number;
 }
 
 export interface Budgets { /** What each figure means and how it is held (prose, read by people). */ rules?: Record<string, string>; target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
 
 /** Figures that depend on the machine's speed, not on the build: a software renderer reports them but is not held to them. */
-const HARDWARE_ONLY = new Set(['first frame', 'late parts', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'loading screen painted', 'start complete', 'start complete, repeat visit', 'worst frame after the hand-off', 'tiles of the first view after the hand-off', 'scripts fetched after the hand-off', 'main-thread frame p95', 'input to state p95', 'draw calls per frame']); // the draw calls are the view's: a slower route covers other ground, so a software renderer's figure is not a player's. The handler's own time is held everywhere: it is a few lines of JS that run the same on any machine (0.1 ms on the CI runner).
+const HARDWARE_ONLY = new Set(['first frame', 'late parts', 'fps', 'worst frame', 'long tasks', 'mode switch', 'mode switch long task', 'loading screen painted', 'start complete', 'start complete, repeat visit', 'worst frame after the hand-off', 'tiles of the first view after the hand-off', 'scripts fetched after the hand-off', 'main-thread frame p95', 'input to state p95', 'draw calls per frame', 'draw calls in the core view', 'GPU uploads per frame p95', 'heap allocated per frame']); // the draw calls are the view's: a slower route covers other ground, so a software renderer's figure is not a player's. The handler's own time is held everywhere: it is a few lines of JS that run the same on any machine (0.1 ms on the CI runner).
 
 /**
  * Figures that are printed against their limit and target but never fail a check. The input's time to state is its handler plus the
@@ -131,7 +143,7 @@ const HARDWARE_ONLY = new Set(['first frame', 'late parts', 'fps', 'worst frame'
  * 0.1 ms measured); the wait is the length of the task the event arrived behind, so it swings with the frame it lands in (2 to 17 ms between
  * identical runs) and is bounded by the frame-time, long-task and worst-frame limits, which are held.
  */
-const REPORT_ONLY = new Set(['input to state p95']);
+const REPORT_ONLY = new Set(['input to state p95', 'heap allocated per frame']); // the allocation of a frame moves with when the collector runs: it points at garbage, it is no gate
 
 export interface Check { name: string; value: number; limit: number; unit: string; ok: boolean; /** The figure only means something on a real GPU. */ hardwareOnly: boolean; /** Printed, never held (see REPORT_ONLY). */ reportOnly: boolean }
 
@@ -162,6 +174,9 @@ const checks = (r: ValleyResult, l: Limits): Check[] => {
     c('input to state p95', Math.max(r.inputKeyP95, r.inputDragP95), l.inputP95Ms, 'ms'),
     c('input handler p95', Math.max(r.handlerKeyP95, r.handlerDragP95, r.handlerWheelP95), l.handlerP95Ms, 'ms'),
     c('draw calls per frame', r.drawsPerFrame, l.drawsPerFrame, 'calls'),
+    c('draw calls in the core view', r.coreDraws ?? 0, l.coreDraws ?? Infinity, 'calls'),
+    c('GPU uploads per frame p95', r.uploadP95Ms ?? 0, l.uploadP95Ms ?? Infinity, 'ms'),
+    c('heap allocated per frame', Math.max(r.allocKbWalk ?? 0, r.allocKbExplore ?? 0), l.allocKbPerFrame ?? Infinity, 'KB'),
   ];
 };
 
@@ -207,6 +222,9 @@ export function valleyRows(r: ValleyResult): [string, string][] {
     ['draw calls per frame (median)', r.drawsPerFrame.toFixed(0)],
     ['late parts, seconds after the first frame', Object.entries(r.lateAt).sort((a, b) => a[1] - b[1]).map(([n, t]) => `${n} ${t.toFixed(2)}`).join(', ') + (r.lateWorstS >= NEVER_S ? `; missing: ${LATE_PARTS.filter((n) => r.lateAt[n] === undefined).join(', ')}` : '')],
     ['triangles per frame (median)', r.trisPerFrame.toFixed(0)],
+    ['draw calls and triangles in the core view (Walk in Asan)', `${(r.coreDraws ?? 0).toFixed(0)} calls, ${((r.coreTris ?? 0) / 1000).toFixed(0)}k triangles`],
+    ['GPU uploads per frame (p95 / max)', ms4(r.uploadP95Ms ?? 0, r.uploadMaxMs ?? 0)],
+    ['heap allocated per frame (Explore, Walk)', `${(r.allocKbExplore ?? 0).toFixed(1)} KB, ${(r.allocKbWalk ?? 0).toFixed(1)} KB`],
     ...(['Explore', 'Walk', 'Stream'] as const).map((w): [string, string] => [`main-thread ms per frame, ${w === 'Stream' ? 'streaming' : w} (p50 / p95 / p99 / max)`, ms4(r[`main${w}P50`], r[`main${w}P95`], r[`main${w}P99`], r[`main${w}Max`])]),
     ['frames over 16.7 ms on the main thread (Explore, Walk)', `${r.mainOver17Explore}, ${r.mainOver17Walk}`],
     ['longest gap between frames (Explore, Walk)', `${r.gapExploreMax.toFixed(0)} ms, ${r.gapWalkMax.toFixed(0)} ms`],
