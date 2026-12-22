@@ -69,6 +69,8 @@ export interface Config {
   cameraLag?: number;
   /** `?camlead=0`: the chase camera does not lead a ride (a share of the lead, 0 to 1; unset keeps the whole lead). Reduced motion sets it to 0. */
   cameraLead?: number;
+  /** `?shake=0`: no camera shake on a crash (the motion comfort switch, until the settings card holds it). Reduced motion turns it off too. */
+  shake: boolean;
 }
 
 /** The vehicle types a `garage` value names: `1` is all of them; a comma list keeps the valid names. */
@@ -130,5 +132,6 @@ export function readConfig(search: string, worldBase: string): Config {
     exposureScale: parseExposureScale(q.get('exposure')),
     cameraLag: parseCameraLag(q.get('camlag')),
     cameraLead: parseCameraLag(q.get('camlead')),
+    shake: q.get('shake') !== '0',
   };
 }
