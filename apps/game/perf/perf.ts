@@ -8,6 +8,7 @@
 //   bun run perf -- --profile desktop  one profile only (or phone);  --ci: a small window, for a software renderer
 //   bun run perf -- --route legacy     S1's route (stand, walk, pause, walk) and its table
 //   bun run perf -- --compare dist/perf/before.json dist/perf/after.json     (legacy tables)
+//   bun run perf -- --serve --port 5185   serve the build and the world as the route sees them until stopped (a look by hand)
 //   bun run perf -- --cpuprofile       print where the main thread spends its time on the valley route (top self-time)
 //   bun run perf -- --shot dist/perf/x14_y17-after.png     a 1920x1080 frame of x14_y17 (restart(); step(3.2)), no route
 //   bun run perf -- --frames dir [--settle 25]   the review frames at 1920x1080: Explore over the core and Walk in Asan, as a player sees them
@@ -25,6 +26,7 @@ import { chromium, type CDPSession, type Page } from '@playwright/test';
 import { firstSampleOf, longTaskBreakdown, perFrameCosts, summedBreakdown, type CpuProfile } from './cpuTop.ts';
 import { lonLatToLocal, tileIndexAt } from '@ktm/geo';
 import { gaps, lateArrivals, longestIn, longTasksAfter, medianValley, report, valleyCompare, valleyTable, violations, worstGapAfter, type Budgets, type Profile, type ValleyResult } from './budget.ts';
+import { viewFigures } from './frameFigures.ts';
 import { loadFigures, type LoadFigures, type TileRecord } from './loading.ts';
 import { HOME_VIEW } from '../src/camera/view.ts';
 import { desiredTiles } from '../src/world/rings.ts';
@@ -130,7 +132,7 @@ const cacheControl = (path: string): string => (/\/assets\/|\/[0-9a-f]{64}\//.te
 function serve(dist: string, world: string): { url: string; stop: () => void } {
   const gz = new Map<string, Uint8Array>();
   const server = Bun.serve({
-    port: 0,
+    port: Number(opt('port') ?? 0), // --port: a fixed one (with --serve)
     idleTimeout: 120, // a request waits while the bucket is asked again
     async fetch(req) {
       const path = decodeURIComponent(new URL(req.url).pathname);
@@ -200,15 +202,20 @@ const RECORDER = `(() => {
     }
   }
   let seen = 0, seenTris = 0;
+  P.upMs = 0;
   // GL calls that stalled the main thread (a buffer or texture upload, a program link): what they were and how long they took.
   P.gl = [];
   for (const C of [window.WebGL2RenderingContext]) {
     if (!C) continue;
-    for (const m of ['bufferData', 'texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D', 'generateMipmap', 'linkProgram', 'getProgramInfoLog', 'getShaderInfoLog', 'compileShader']) {
+    // the uploads (texture and buffer data) are also summed per frame: P.upMs, what the per-frame upload budget holds
+    const UPLOADS = new Set(['bufferData', 'bufferSubData', 'texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'compressedTexImage2D', 'compressedTexSubImage2D', 'generateMipmap']);
+    for (const m of ['bufferData', 'bufferSubData', 'texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'compressedTexImage2D', 'compressedTexSubImage2D', 'generateMipmap', 'linkProgram', 'getProgramInfoLog', 'getShaderInfoLog', 'compileShader']) {
       const o = C.prototype[m];
       if (!o) continue;
+      const up = UPLOADS.has(m);
       C.prototype[m] = function () {
         const t = performance.now(); const r = o.apply(this, arguments); const d = performance.now() - t;
+        if (up) P.upMs += d;
         if (d > 6 && m === 'getProgramInfoLog') {
           // which program it was: the defines three put in its shaders (lights, shadows, skinning, maps, ...)
           let at = '';
@@ -225,7 +232,9 @@ const RECORDER = `(() => {
       };
     }
   }
-  const loop = (t) => { P.frames.push({ t, draws: P.draws - seen, tris: P.tris - seenTris }); seen = P.draws; seenTris = P.tris; requestAnimationFrame(loop); };
+  let seenUp = 0;
+  const heapNow = () => (performance.memory ? performance.memory.usedJSHeapSize : undefined);
+  const loop = (t) => { P.frames.push({ t, draws: P.draws - seen, tris: P.tris - seenTris, upMs: P.upMs - seenUp, heap: heapNow() }); seen = P.draws; seenTris = P.tris; seenUp = P.upMs; requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.long.push({ start: e.startTime, duration: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) { P.errors.push(String(e)); }
   // Long animation frames name the scripts that ran in them (with --readable the build keeps its function names).
@@ -824,6 +833,11 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       bytesTotal: total.bytes,
       tileDrawsLod0: Math.max(0, ...drawn[0]!.calls), tileDrawsLod1: Math.max(0, ...drawn[1]!.calls), tileDrawsLod2: Math.max(0, ...drawn[2]!.calls),
       drawsPerFrame: callsMedian, trisPerFrame: trisMedian,
+      ...(() => {
+        // the core view (Walk in Asan), and the uploads and allocation of the Explore and Walk frames
+        const core = viewFigures(d.frames, spans.Walk), ex = viewFigures(d.frames, spans.Explore);
+        return { coreDraws: core.draws, coreTris: core.tris, uploadP95Ms: Math.max(core.uploadP95Ms, ex.uploadP95Ms), uploadMaxMs: Math.max(core.uploadMaxMs, ex.uploadMaxMs), allocKbWalk: core.allocKbPerFrame, allocKbExplore: ex.allocKbPerFrame };
+      })(),
       lateAt: late.at, lateWorstS: lateAfterScreen.worstS,
       gapExploreMax: ex.worstMs, gapWalkMax: wk.worstMs, mainOver17Explore: over17(spans.Explore), mainOver17Walk: over17(spans.Walk),
       ...mainFields(lat.frame, spans), ...inputFields(lat, frame),
@@ -1100,6 +1114,11 @@ if (!existsSync(join(dist, 'index.html'))) throw new Error(`no build at ${dist}`
 const world = worldDir();
 console.log(`world: ${world}`);
 const server = serve(dist, world);
+if (flag('serve')) {
+  // the build and the world as the route sees them, until the process is stopped: for a look by hand at the same frames
+  console.log(`serving ${server.url}/ (stop with Ctrl-C)`);
+  await new Promise<never>(() => undefined);
+}
 try {
   const shotOut = opt('shot');
   if (opt('lod1-frames')) await lod1Frames(server.url, opt('lod1-frames')!);

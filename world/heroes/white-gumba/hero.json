@@ -1,0 +1,30 @@
+{
+  "slug": "white-gumba",
+  "name": "White Gumba",
+  "nameNe": "सेतो गुम्बा",
+  "tier": "C",
+  "lat": 27.7247898,
+  "lon": 85.2618391,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x08_y20",
+  "footprint": [
+    [85.261352, 27.7248554],
+    [85.2617782, 27.7248554],
+    [85.2620522, 27.7248842],
+    [85.2620624, 27.7246955],
+    [85.2617782, 27.7246596],
+    [85.261352, 27.7246596],
+    [85.261352, 27.7248554]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Amitabha_Monastery",
+    "https://commons.wikimedia.org/wiki/Category:Amitabha_Monastery",
+    "https://commons.wikimedia.org/wiki/File:Druk_Amitabha_Mountain_Monastery,_Kathmandu.png",
+    "https://commons.wikimedia.org/wiki/File:Amitabh_Monastery,_Nepal.jpg",
+    "https://www.openstreetmap.org/node/14072964998",
+    "https://www.openstreetmap.org/way/341877110",
+    "https://www.openstreetmap.org/way/341877126",
+    "https://www.openstreetmap.org/node/11182505538"
+  ]
+}

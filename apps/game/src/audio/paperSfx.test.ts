@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flapParams, synthFlap, synthStep, SURFACES } from '../paper/lib/paper-sound.js';
 import { mulberry32 } from './bhupali.ts';
-import { FLAP_GAP_S, FlapPlanner, FootfallTracker, footSurface, panFor, rumbleCutoff, rumbleLevel, rumbleSource, synthWings, type Gesture, type SpokenFlap } from './paperSfx.ts';
+import { ActionSounds, type ActionSound, FLAP_GAP_S, FlapPlanner, KNOCK_LEVEL, knockLevel, synthKnock, FootfallTracker, footSurface, panFor, rumbleCutoff, rumbleLevel, rumbleSource, synthWings, type Gesture, type SpokenFlap } from './paperSfx.ts';
 
 const gesture = (over: Partial<Gesture> = {}): Gesture => ({ size: 0.4, up: true, pan: 0, distance: 10, key: 'tile', seed: 1, ...over });
 
@@ -175,5 +175,73 @@ describe('panFor', () => {
     expect(panFor(0, 0, Math.PI / 2, 0, 30)).toBeGreaterThan(0.9);
     expect(Math.abs(panFor(0, 0, 0, -2, 0))).toBeLessThan(0.3);
     expect(panFor(5, 5, 1, 5, 5)).toBe(0);
+  });
+});
+describe('ActionSounds: enter, exit and a crash through the flap planner', () => {
+  const run = (script: [number, (a: ActionSounds) => void][], until = 3) => {
+    const heard: ActionSound[] = [];
+    const a = new ActionSounds((s) => heard.push(s));
+    let i = 0;
+    for (let step = 0; step <= until * 60; step++) {
+      const t = step / 60;
+      while (i < script.length && script[i]![0] <= t + 1e-9) script[i++]![1](a);
+      a.flush(t);
+    }
+    return heard;
+  };
+  it('enter asks for one sound, and exit asks for one sound', () => {
+    expect(run([[0.5, (a) => a.door('enter')]]).map((s) => s.kind)).toEqual(['enter']);
+    expect(run([[0.5, (a) => a.door('exit')]]).map((s) => s.kind)).toEqual(['exit']);
+    expect(run([[0.5, (a) => a.door('enter')], [2, (a) => a.door('exit')]]).map((s) => s.kind)).toEqual(['enter', 'exit']);
+  });
+  it('a second press within 0.6 s asks for none', () => {
+    expect(run([[0.5, (a) => a.door('enter')], [0.9, (a) => a.door('exit')]]).map((s) => s.kind)).toEqual(['enter']);
+    expect(run([[0.5, (a) => a.door('exit')], [1.05, (a) => a.door('enter')]]).map((s) => s.kind)).toEqual(['exit']);
+  });
+  it('a crash asks for one knock with its strength, and bumps that follow it do not stack', () => {
+    const heard = run([[1, (a) => a.impact(0.8)], [1.2, (a) => a.impact(0.3)], [1.4, (a) => a.impact(0.5)]]);
+    expect(heard).toHaveLength(1);
+    expect(heard[0]).toMatchObject({ kind: 'impact', strength: 0.8 });
+    expect(heard[0]!.t).toBeCloseTo(1, 5);
+  });
+  it('of a crash and a door in the same step, the crash speaks', () => {
+    const heard = run([[1, (a) => { a.door('exit'); a.impact(0.6); }]]);
+    expect(heard.map((s) => s.kind)).toEqual(['impact']);
+  });
+  it('forgets the window on reset', () => {
+    const heard: ActionSound[] = [];
+    const a = new ActionSounds((s) => heard.push(s));
+    a.door('enter'); a.flush(1);
+    a.reset();
+    a.door('exit'); a.flush(0.1);
+    expect(heard.map((s) => s.kind)).toEqual(['enter', 'exit']);
+  });
+});
+
+describe('the card knock', () => {
+  it('is louder for a harder hit, and quiet for a door', () => {
+    expect(knockLevel(0)).toBeGreaterThan(0);
+    let last = 0;
+    for (let s = 0; s <= 1.0001; s += 0.1) { expect(knockLevel(s)).toBeGreaterThan(last); last = knockLevel(s); }
+    expect(knockLevel(1)).toBeCloseTo(KNOCK_LEVEL, 6);
+    // a flap is 0.13: a full crash is louder than a flap, a door's knock (0.2) is softer
+    expect(knockLevel(1)).toBeGreaterThan(0.13);
+    expect(knockLevel(0.2)).toBeLessThan(0.13);
+  });
+  it('is paper: short, dull (>= 80 % of its energy under 1.5 kHz) and the same for the same seed', () => {
+    const sr = 48000;
+    const a = synthKnock({ strength: 0.7, seed: 5, sr }), b = synthKnock({ strength: 0.7, seed: 5, sr }), c = synthKnock({ strength: 0.7, seed: 6, sr });
+    expect(a.buf.length / sr).toBeLessThan(0.3);
+    expect(Array.from(a.buf)).toEqual(Array.from(b.buf));
+    expect(Array.from(a.buf)).not.toEqual(Array.from(c.buf));
+    expect(energyBelow(a.buf, sr, 1500)).toBeGreaterThanOrEqual(0.8);
+    expect(a.level).toBeCloseTo(knockLevel(0.7), 6);
+    let peak = 0; for (const x of a.buf) peak = Math.max(peak, Math.abs(x));
+    expect(peak).toBeGreaterThan(0.5);
+    expect(peak).toBeLessThanOrEqual(1.3);
+  });
+  it('a harder hit rings lower and longer', () => {
+    const soft = synthKnock({ strength: 0.1, seed: 3 }), hard = synthKnock({ strength: 1, seed: 3 });
+    expect(hard.buf.length).toBeGreaterThan(soft.buf.length);
   });
 });

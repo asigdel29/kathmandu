@@ -8,7 +8,7 @@ const gesture: PaperGesture = { key: 'x14_y17', up: true, x: 1, z: 2, size: 1 };
 
 /** A stand-in for the real module: records what the facade asks of it. */
 function fake() {
-  const state: AudioState = { started: false, muted: false, loaded: 0, night: 0, flaps: 0, steps: 0, notes: 0, bells: 0, wings: 0, rumble: 0 };
+  const state: AudioState = { started: false, muted: false, loaded: 0, night: 0, flaps: 0, steps: 0, notes: 0, bells: 0, wings: 0, rumble: 0, knocks: 0, impacts: 0, impact: 0 };
   const calls: string[] = [];
   const real = {
     state, record: false,
@@ -19,7 +19,9 @@ function fake() {
     update: vi.fn(() => { calls.push('update'); }),
     gesture: vi.fn(() => { calls.push('gesture'); }),
     restart: vi.fn(() => { calls.push('restart'); }),
-    renderStems: vi.fn(async () => ({ sampleRate: 48000, duration: 1, from: 0, flapCount: 0, paperWavB64: null, musicWavB64: null })),
+    renderStems: vi.fn(async () => ({ sampleRate: 48000, duration: 1, from: 0, flapCount: 0, knocks: [], paperWavB64: null, musicWavB64: null })),
+    door: vi.fn(() => { calls.push('door'); }),
+    impact: vi.fn(() => { calls.push('impact'); }),
   } satisfies AudioEngine;
   const sync = vi.fn();
   const load: AudioLoader = vi.fn(async () => ({ create: () => real, temples: () => ({ all: [] as THREE.Vector3[], sync }) }));
@@ -142,4 +144,15 @@ it('warms the sound assets behind the loading screen without starting to play', 
   expect(f.real.warm).toHaveBeenCalledTimes(1);
   expect(f.real.start).not.toHaveBeenCalled();
   expect(a.state.started).toBe(false);
+});
+
+it('hands a door and a crash to the engine once it is there, and drops them before (nothing is audible then)', async () => {
+  const f = fake();
+  const a = new LazyAudio(f.load);
+  a.door('enter'); a.impact(0.5);
+  await a.prepare();
+  expect(f.calls).toEqual([]);
+  a.door('exit'); a.impact(0.7);
+  expect(f.real.door).toHaveBeenCalledWith('exit');
+  expect(f.real.impact).toHaveBeenCalledWith(0.7);
 });
