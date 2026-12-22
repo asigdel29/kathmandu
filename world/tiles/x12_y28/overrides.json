@@ -1,0 +1,9 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a450542898": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Tarkeswor Bidhya Kunja English Secondary School"},
+    "a450542900": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a450543652": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a450543654": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Khadwalkot Primary School"}
+  }
+}

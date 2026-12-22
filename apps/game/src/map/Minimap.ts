@@ -3,6 +3,9 @@ import { arrowPath, cardSheet, cutPiece, diamondPath, fibreFringe, markerPath, p
 import { tornRing } from '../ui/paperEdge.ts';
 import { edgeStyle, outerWidth, type EdgeStyle } from './edgeStyle.ts';
 import { NearEdges } from './nearEdges.ts';
+
+/** The solid line, one array for every draw. */
+const NO_DASH: number[] = [];
 import { MINIMAP_CSS_PX, MINIMAP_PX, MINIMAP_RADIUS_M, minimapView, worldToMap, type MapView, type XZ } from './projection.ts';
 
 export interface MinimapState {
@@ -162,6 +165,8 @@ export class Minimap {
   }
 
   private readonly near = new NearEdges();
+  /** The styles in the order they are drawn (paths first). */
+  private order: EdgeStyle[] = [];
 
   private drawEdges(v: MapView, s: MinimapState): void {
     const ctx = this.ctx;
@@ -171,13 +176,14 @@ export class Minimap {
       const st = edgeStyle(seg.edge.cls);
       let batch = this.batches.get(st);
       if (!batch) { batch = []; this.batches.set(st, batch); }
-      const pa = worldToMap(v, seg.ax, seg.az); const pb = worldToMap(v, seg.bx, seg.bz);
-      batch.push(pa.px, pa.py, pb.px, pb.py);
+      // worldToMap, written out: no point object for each end of each street, each draw
+      const hx = v.width / 2, hy = v.height / 2, k = v.pxPerM;
+      batch.push(hx + (seg.ax - v.cx) * k, hy + (seg.az - v.cz) * k, hx + (seg.bx - v.cx) * k, hy + (seg.bz - v.cz) * k);
     }
     ctx.lineCap = 'round';
-    // Paths first so roads draw over them.
-    const order = [...this.batches.keys()].sort((p, q) => (p.kind === q.kind ? outerWidth(p) - outerWidth(q) : p.kind === 'path' ? -1 : 1));
-    for (const st of order) {
+    // Paths first so roads draw over them. The order is worked out again only when a new style has come in.
+    if (this.order.length !== this.batches.size) this.order = [...this.batches.keys()].sort((p, q) => (p.kind === q.kind ? outerWidth(p) - outerWidth(q) : p.kind === 'path' ? -1 : 1));
+    for (const st of this.order) {
       const b = this.batches.get(st)!;
       if (b.length === 0) continue;
       ctx.beginPath();
@@ -189,7 +195,7 @@ export class Minimap {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    ctx.setLineDash([]);
+    ctx.setLineDash(NO_DASH);
   }
 
   /** Map position of a world point, pulled in to the print edge (inset px) when it lies outside the round map. */

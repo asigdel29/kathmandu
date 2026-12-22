@@ -5,6 +5,7 @@
  */
 import { lonLatToLocal } from '@ktm/geo';
 import type { WaterField, XZ } from '../sail/waterField.ts';
+import { distance } from '../ui/strings.ts';
 
 export interface Launch { id: string; name: string; /** Devanagari name for the picker. */ dev: string; lon: number; lat: number; water?: string }
 
@@ -31,7 +32,7 @@ export function nearestLaunches(list: readonly Launch[], from: XZ): { launch: La
 }
 
 /** "840 m" or "3.2 km". */
-export function formatLaunchDistance(m: number): string { return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`; }
+export function formatLaunchDistance(m: number): string { return distance(m < 999.5 ? Math.round(m / 10) * 10 : m); }
 
 export interface WaterStart { x: number; z: number; y: number; yaw: number }
 

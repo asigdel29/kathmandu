@@ -1,5 +1,6 @@
 import { h, pressable } from './Cards.ts';
 import { cameraIcon, flagIcon, searchIcon } from './icons.ts';
+import { num, t } from './strings.ts';
 
 export type ExploreHudButton = 'landmarks' | 'search' | 'photo';
 
@@ -18,11 +19,11 @@ export class ExploreHud {
 
   /** `visited` and `total`: the counter's figures as the explore chunk will show them, so it does not change when that chunk arrives. */
   constructor(hud: HTMLElement, visited: number, total: number) {
-    const n = `${visited}/${total}`;
-    this.counter = h('button', { class: 'btn ex-counter', type: 'button', 'aria-label': `Landmarks, ${n} visited (L)`, title: 'Landmarks (L)' },
+    const n = `${num(visited)}/${num(total)}`;
+    this.counter = h('button', { class: 'btn ex-counter', type: 'button', 'aria-label': t('ex.counterAria', { n, k: 'L' }), title: t('ex.counterTitle', { k: 'L' }) },
       h('span', { class: 'ico', html: flagIcon() }), h('span', { class: 'n', text: n }));
-    this.searchBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Search places (/)', title: 'Search places (/)', html: searchIcon() });
-    this.photoBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Photo mode (C)', title: 'Photo mode (C)', html: cameraIcon() });
+    this.searchBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': t('ex.searchBtn', { k: '/' }), title: t('ex.searchBtn', { k: '/' }), html: searchIcon() });
+    this.photoBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': t('ex.photoBtn', { k: 'C' }), title: t('ex.photoBtn', { k: 'C' }), html: cameraIcon() });
     hud.querySelector('.hud-tl')?.append(this.counter);
     hud.querySelector('.hud-cam')?.append(h('div', { class: 'cam-row ex-tools' }, this.searchBtn, this.photoBtn));
     const press = (kind: ExploreHudButton) => () => { const run = this.handlers[kind]; if (run) run(); else this.waiting = kind; };
