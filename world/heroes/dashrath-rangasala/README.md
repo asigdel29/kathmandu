@@ -10,9 +10,9 @@ Tier B landmark on tile `x15_y15`. The recipe `paper.json` builds the oval stand
 
 ## Parts
 
-Sizes in metres, in the stadium frame: the origin is the centre spot, z runs along the long axis toward the south-south-east, x toward the east-north-east. The hero frame is this frame moved to the anchor (see Frame).
+Sizes in metres, in the stadium frame: the origin is the centre spot, z runs along the long axis toward the south-south-east, x toward the east-north-east. The anchor is the centre spot, so this is also the hero frame (see Frame).
 
-| Part | Kit | Plan | Height over the anchor |
+| Part | Kit | Plan | Height over its base |
 |---|---|---|---|
 | East stand | `plinth`, 40 steps of 0.2125 by 0.375, climbing east | 87.8 wide, 15 deep, foot 52 from the long axis | 8.5 |
 | North and south ends | 10 `plinth` sections each, 40 steps, each climbing out from the curve centre | 16.3 wide at the foot, 15 deep, foot 51.4 from the curve centre | 8.5 |
@@ -41,9 +41,41 @@ The accents are flag blue (every fifth tread) and marigold (the stair sides). Th
 ## Frame
 
 - `rotationDeg` is -15.7, so the long axis of the hero frame lies along the long axis of the stadium.
-- The kit stands every part at the height of the anchor. The terrain grid under the stadium is not level: under the foot of the stands it lies from 4.0 m under to 2.95 m over the centre spot, highest under the main stand and lowest at the south-west end. The real site is level (a filled pond).
-- **The anchor** is on the pitch, 23.5 m east-north-east and 26.25 m south-south-east of the centre spot (27.6948467, 85.3151821), where the ground is 2.5 m under the centre spot. So the foot of every stand is 2.5 m under the centre spot. The front edge of the south-west sections stands up to 1.5 m over the ground there; the side walls of the stairs reach 2.5 m under the foot and close the gap at the sides. Elsewhere the lowest rows are under the ground, by up to 5.45 m at the middle of the main stand.
-- **The anchor moves.** The point in `world/heroes/heroes.json` (27.6935, 85.3172) is in the houses about 250 m south-east of the anchor, outside the stadium. A separate change moves it to the anchor.
+- **The anchor** is the centre spot (27.6950174, 85.3148807). The terrain grid under the stadium is not level: under the stands it lies from 4.1 m under to 3.9 m over the centre spot, highest under the main stand and the north-east end, lowest at the south-west end. The real site is level (a filled pond).
+- **Ground fit.** Every part sets `"ground": "fit"`, so it stands on the ground under its own plan, not at the anchor height. The pavilion uses `"fitTo": "high"`: it sinks nowhere. Each of the 22 stairs uses `"fitTo": "high"` with a negative `baseY`, which sets the stair down from the highest ground under its plan (at the back) to 0.18 m under the highest ground of its front row. The first tread (0.2125 m) then clears the ground along the whole front, and the hero steps on where that ground is highest. `"fitTo": "mid"` alone would bury the front row of 12 sections, by up to 1.6 m (the east and main stands). `"high"` alone would leave the lowest first riser of 15 stairs over the hero's 0.45 m step (up to 1.42 m).
+- **First riser.** The hero climbs a stair where the ground at its foot is at most about 0.03 m under the stair's base, so where the first riser is at most about 0.24 m. With a higher first riser the second riser, 0.375 m further in, is within reach of his body and stops him (in the walk test a first riser of 0.29 m stopped him). The 0.18 m set-in gives every stair a stretch of 0.8 m to 19 m along its front where he steps on.
+- Where a stair stands over its ground, the kit's stone skirt closes the gap down to the ground. The skirt shows as a stone base in front of the stand, tallest where the ground falls along the front.
+
+Heights in metres over the centre spot. "Plan" is the ground under the whole stair, "front row" is the ground along its foot, "skirt" is the height of the stone base at the lowest point of the front. The ends are numbered from east to west.
+
+| Part | Ground, plan | Ground, front row | Fit | Stands at | Skirt |
+|---|---|---|---|---|---|
+| East stand | -2.21 to +2.42 | -2.21 to +1.66 | `high`, `baseY` -0.94 | +1.48 | 3.69 |
+| North end 1 | +1.66 to +3.04 | +1.66 to +2.32 | `high`, `baseY` -0.90 | +2.14 | 0.48 |
+| North end 2 | +2.32 to +3.11 | +2.32 to +2.92 | `high`, `baseY` -0.36 | +2.75 | 0.43 |
+| North end 3 | +2.92 to +3.25 | +2.92 to +3.04 | `high`, `baseY` -0.39 | +2.86 | none |
+| North end 4 | +2.67 to +3.91 | +2.67 to +3.01 | `high`, `baseY` -1.07 | +2.84 | 0.17 |
+| North end 5 | +1.22 to +3.88 | +1.22 to +2.67 | `high`, `baseY` -1.39 | +2.49 | 1.27 |
+| North end 6 | -1.08 to +2.34 | -1.08 to +1.22 | `high`, `baseY` -1.30 | +1.04 | 2.12 |
+| North end 7 | -3.07 to -0.49 | -2.87 to -1.09 | `high`, `baseY` -0.77 | -1.26 | 1.61 |
+| North end 8 | -3.79 to -2.64 | -3.34 to -2.87 | `high`, `baseY` -0.41 | -3.05 | 0.29 |
+| North end 9 | -3.67 to -2.36 | -3.26 to -2.37 | `high`, `baseY` -0.18 | -2.54 | 0.72 |
+| North end 10 | -2.57 to -0.44 | -2.36 to -0.45 | `high`, `baseY` -0.18 | -0.62 | 1.74 |
+| South end 1 | -2.80 to -1.51 | -2.80 to -2.22 | `high`, `baseY` -0.88 | -2.39 | 0.41 |
+| South end 2 | -3.09 to -2.49 | -3.02 to -2.80 | `high`, `baseY` -0.49 | -2.98 | 0.04 |
+| South end 3 | -3.00 to -2.20 | -3.00 to -2.57 | `high`, `baseY` -0.55 | -2.75 | 0.25 |
+| South end 4 | -2.57 to -1.50 | -2.57 to -2.08 | `high`, `baseY` -0.76 | -2.26 | 0.31 |
+| South end 5 | -2.42 to -1.59 | -2.42 to -2.11 | `high`, `baseY` -0.70 | -2.29 | 0.13 |
+| South end 6 | -3.21 to -1.93 | -3.21 to -2.42 | `high`, `baseY` -0.66 | -2.59 | 0.62 |
+| South end 7 | -3.65 to -2.44 | -3.65 to -3.21 | `high`, `baseY` -0.94 | -3.38 | 0.27 |
+| South end 8 | -4.01 to -2.99 | -4.00 to -3.65 | `high`, `baseY` -0.84 | -3.83 | 0.17 |
+| South end 9 | -4.09 to -2.71 | -4.00 to -2.74 | `high`, `baseY` -0.20 | -2.91 | 1.09 |
+| South end 10 | -2.73 to +0.23 | -2.73 to -0.14 | `high`, `baseY` -0.54 | -0.31 | 2.42 |
+| Main stand | -0.35 to +3.10 | -0.21 to +2.95 | `high`, `baseY` -0.32 | +2.78 | 2.99 |
+| Pavilion | -0.40 to +3.13 | | `high` | +3.13 | 3.5 (south-west side) |
+
+- The `baseY` values follow the terrain grid of `x15_y15` as built today. A rebuilt grid can move the ground by a few centimetres; re-measure the front row and the first riser after a terrain change.
+- **The anchor moves.** The point in `world/heroes/heroes.json` (27.6935, 85.3172) is in the houses about 250 m south-east of the stadium. A separate change moves it to the anchor.
 - The footprint is the stadium outline (way 16232252). The tile build drops the two stand buildings of the tile (a1308848068, a1308848070), whose centres are inside it. The track and the pitch stay printed on the tile.
 - The site is `none`: a printed page or a terrace would cover the pitch.
 
