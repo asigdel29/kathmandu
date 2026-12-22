@@ -1,7 +1,11 @@
 // Pure maths of `bun run perf`: turns the page's frame log into the numbers of the table. No browser in here.
 
 /** One animation-frame callback of the page's recorder: when it ran, and how many draw calls were issued since the one before. */
-export interface FrameSample { t: number; draws: number; /** Triangles drawn since the frame before. */ tris?: number }
+export interface FrameSample {
+  t: number; draws: number; /** Triangles drawn since the frame before. */ tris?: number;
+  /** Main-thread ms spent in GPU uploads (texture and buffer data) since the frame before. */ upMs?: number;
+  /** The JS heap in use at the callback, bytes (`performance.memory`, precise with `--enable-precise-memory-info`). */ heap?: number;
+}
 export interface LongTask { start: number; duration: number }
 export interface Window { from: number; to: number }
 

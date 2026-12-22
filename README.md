@@ -14,7 +14,7 @@ Kathmandu is a paper model of the whole Kathmandu Valley that you explore in a b
 
 The game starts in Explore, with the map camera above the valley. Use the mode bar to change to Walk, Drive, Sail or Fly. The controls card shows the keys of the active camera. Open the controls card again from Pause, then Controls.
 
-The game uses a keyboard and a mouse, a gamepad, or touch on a phone or a tablet. `docs/controls.md` gives the gamepad buttons and the touch controls.
+The game uses a keyboard and a mouse, a gamepad, or touch on a phone or a tablet. The sections below give each device. `docs/controls.md` gives the rules of the input path.
 
 ### Explore (the map camera)
 
@@ -65,6 +65,38 @@ Mouse in Walk:
 
 In a vehicle, `W` and `S` are the throttle and the brake, and `A` and `D` steer.
 
+### Gamepad
+
+Connect a gamepad with the standard layout at any time. The game reads the first one. The buttons send the same keys as the keyboard.
+
+| Control | On foot or in a ride | In Explore (the map camera) |
+|---|---|---|
+| Left stick | Move; steer. Full travel makes the walker run | Pan |
+| Right stick | Turn and tilt the camera | Turn and tilt |
+| Right trigger | Throttle | Zoom in |
+| Left trigger | Brake, then reverse | Zoom out |
+| A | Enter or exit a vehicle | Turn |
+| B | - | Photo mode |
+| X | Horn | - |
+| Y | Map | Map |
+| Left bumper | Go to the map camera | Walk here |
+| Right bumper | Jump; handbrake; flap harder | Pause the tour |
+| Back | Missions | Missions |
+| Start | Pause; close a card | Pause; close a card |
+| Left stick press | Sound on or off | Face north |
+| Right stick press | Take a photo | Zoom out |
+| D-pad up, D-pad left, D-pad right | Drive, Sail and Fly pickers | The same |
+| D-pad down | Start with the choice of the open picker | The same |
+
+### Touch
+
+The touch layout shows on a phone or a tablet, where the primary pointer is coarse (`pointer: coarse`). A device with a mouse does not show it.
+
+- Left thumb: a floating stick. It moves the walker and steers a ride. Full travel makes the walker run.
+- Drag on the other areas of the screen to turn and tilt the camera.
+- Right thumb: the buttons of the moment. `Explore` or `Walk`, and `Drive`, in each mode. `Enter` near a vehicle, `Exit` in a ride. Forward and brake in a ride, `Horn` in a vehicle, `Jump` on foot and in flight.
+- In Explore, one finger pans. Two fingers zoom, turn and tilt.
+
 ### Menus and missions
 
 - Press `Esc` to pause, and to close a card.
@@ -84,11 +116,12 @@ A link can set the start of the game:
 ## How the world is built
 
 - **Tile grid.** The valley is a grid of 45 columns and 34 rows. Each of the 1,530 tiles is 800 m wide and has an id such as `x14_y17`.
-- **Open data.** A deterministic pipeline (`bun run pipeline`) builds each tile from open data. Buildings, roads, water, land use and names come from OpenStreetMap. More building footprints come from Overture Maps and Google Open Buildings. Terrain heights come from the Terrain Tiles dataset on AWS.
+- **Open data.** A deterministic pipeline (`bun run pipeline`) builds each tile from open data with pipeline defaults, so every tile is in the game, curated or not. Buildings, roads, water, land use and names come from OpenStreetMap. More building footprints come from Overture Maps and Google Open Buildings. Terrain heights come from the Terrain Tiles dataset on AWS.
 - **Paper.** The game draws every building, prop, vehicle and person as printed paper cards, in code. `docs/paper-spec.md` sets the look.
 - **Landmarks.** The valley has 45 landmarks. A landmark that has its own model is a paper recipe in `world/heroes/<slug>/`.
-- **One pull request for each tile.** A curated tile has a folder `world/tiles/<id>/` with overrides, more props and notes. Each tile changes in its own pull request. Continuous integration (`ci / test`, `ci / tiles`) builds and validates the changed tile before the merge.
+- **One pull request for each tile.** Curation adds detail to a tile. A curated tile has a folder `world/tiles/<id>/` with overrides, more props and notes. Each tile changes in its own pull request. Continuous integration (`ci / test`, `ci / tiles`) builds and validates the changed tile before the merge.
 - **Hosting.** The world host holds the built tiles and a `manifest.json` that lists them. The game is a Three.js application that streams the tiles near the player from the world host.
+- **Checks.** `bun run pipeline validate-all` validates every tile of the published manifest from the small files on the world host, and prints the counts.
 
 ## Run the game locally
 
@@ -243,7 +276,7 @@ The game shows the same list in Pause, then Credits. `docs/credits.md` gives the
 - Car horn: "Car Horn Honk.wav" by DeVern on Freesound (CC0 1.0). https://freesound.org/people/DeVern/sounds/349922/
 - The horn is the only third-party asset that ships with the game. The game makes every other sound in code.
 - The game draws every prop, vehicle and person in code. No third-party model, texture or photograph ships with the game.
-- The project permits only CC0 sources (Poly Haven, Kenney, Quaternius, ambientCG) and credited CC-BY assets for future assets.
+- New assets come only from CC0 sources (Poly Haven, Kenney, Quaternius, ambientCG) or from CC BY assets credited here.
 
 ### Code
 

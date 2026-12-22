@@ -55,6 +55,8 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
 
 - Blender (landmark builds only): `/Applications/Blender.app/Contents/MacOS/Blender` on macOS, version 5.1.
 - Shots: `bun run pipeline shot <id> --views iso,street --base http://localhost:5173` (Playwright Chromium).
+- Trailer (60 s, Durbar Square to Swayambhunath at sunset): `bun run trailer -- --base http://localhost:5173`
+  (`tools/trailer/README.md`). The video goes to `dist/trailer/`; it is not committed.
 - The dev server reads the world from `WORLD_BASE_URL`. To view local builds, link them:
   `ln -s ../../../dist apps/game/public/world`. Remove the link again before `bun run build:app`, or the whole
   `dist/` goes into the app bundle.
@@ -101,6 +103,7 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
 - Check the published world: `bun run pipeline validate-all` (add `--warnings` to list the warnings). The command
   reads the manifest and the small files of every tile from the world host. It does not download geometry. It
   prints the errors and the counts, and it exits with 1 when a tile has an error. A full run takes about 7 minutes.
+  `docs/release.md` records the last result for the release (#213).
 - Design history and the remaining phase-2 specs: `docs/plan.md` (`docs/contracts.md` wins where they differ).
 - Feature notes: `docs/vehicles.md`, `docs/flights.md`, `docs/sail-fly.md`, `docs/controls.md`, `docs/credits.md`.
 

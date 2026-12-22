@@ -47,6 +47,16 @@ describe('the credits the screen lists', () => {
       if (c.url) expect(readme, `${c.url} in README.md`).toContain(c.url);
     }
   });
+  it('names the CC0 asset sources the project permits, as the README does', () => {
+    const assets = CREDITS.find((s) => s.title === 'Assets');
+    expect(assets, 'an Assets group').toBeDefined();
+    const readme = read('../../../../README.md');
+    for (const source of ['Poly Haven', 'Kenney', 'Quaternius', 'ambientCG']) {
+      expect(assets!.note, source).toContain(source);
+      expect(readme, `${source} in README.md`).toContain(source);
+    }
+    expect(assets!.note).toContain('CC0');
+  });
   it('credits every library the game bundles', () => {
     const dependencies = (path: string): string[] => Object.keys((JSON.parse(read(path)) as { dependencies?: Record<string, string> }).dependencies ?? {});
     // the libraries of the game and of the workspace packages it bundles (`@ktm/schema`, `@ktm/geo`)
