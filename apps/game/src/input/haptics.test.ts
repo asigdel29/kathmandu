@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  CRASH_MIN_DROP_MS, DOOR_PULSE, Haptics, HapticSense, PULSE_GAP_MS, PulsePlanner, REWARD_PULSE, crashPulse, planPulse,
+  CRASH_MIN_DROP_MS, DOOR_PULSE, SETTLE_READS, Haptics, HapticSense, PULSE_GAP_MS, PulsePlanner, REWARD_PULSE, crashPulse, planPulse,
   type GamepadLike, type HapticEvent,
 } from './haptics.ts';
 
@@ -52,6 +52,14 @@ describe('HapticSense (the game state to events)', () => {
 
   it('says nothing on the first reading', () => {
     expect(new HapticSense().read(at('drive', { speed: 10, ride: 1 }), 1 / 60)).toEqual([]);
+  });
+
+  it('says nothing while the game starts: a start in a vehicle is no door', () => {
+    const s = new HapticSense(SETTLE_READS);
+    s.read(at('walk'), 1 / 60);
+    expect(s.read(at('drive', { speed: 0, ride: 1 }), 1 / 60)).toEqual([]);
+    for (let i = 2; i < SETTLE_READS; i++) s.read(at('drive', { speed: 0, ride: 1 }), 1 / 60);
+    expect(s.read(at('walk'), 1 / 60)).toEqual([{ kind: 'door' }]);
   });
 
   it('ticks once when the player gets into a ride and once when they get out', () => {
