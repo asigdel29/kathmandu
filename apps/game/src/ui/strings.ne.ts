@@ -43,8 +43,6 @@ export const NE: Table = {
   'hud.play': 'छिटो',
   'hud.waypoint': 'गन्तव्य {d}',
   'hud.up': '{n} मि. माथि',
-  'hud.vehicle': '{n} सवारी',
-  'hud.vehicles': '{n} सवारी',
   'mode.aria': 'तरिका',
   'tip.walk': 'ओर्लिएर हिँड्नुहोस्',
   'tip.drive': 'सवारी र काम छान्नुहोस् ({k})',

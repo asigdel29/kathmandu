@@ -2,7 +2,7 @@ import type { WeatherMode } from '../weather/types.ts';
 import { WEATHER_MODES } from '../weather/types.ts';
 import { Card, h, pressable } from './Cards.ts';
 import type { Trigger } from './motion.ts';
-import { t } from './strings.ts';
+import { t } from './strings.late.ts';
 
 /** What the sky card asks of the game. */
 export interface SkyHandlers {

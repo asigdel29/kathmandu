@@ -37,6 +37,7 @@ import { PaperMenus } from './ui/Menus.ts';
 import { CameraUi } from './ui/CameraUi.ts';
 import { ExploreHud } from './ui/ExploreHud.ts';
 import { ModeBar } from './ui/ModeBar.ts';
+import { Layers, loadLayers } from './ui/Layers.ts';
 import { buildPlaceIndex } from './ui/places.ts';
 import { keymap } from './input/keymap.ts';
 import { motionNow, onSettings, startSettings } from './state/settings.ts';
@@ -80,7 +81,7 @@ import type { PerchField, Perch, Sky } from './fly/flight.ts';
 import type { Pigeons } from './fly/Pigeons.ts';
 import { modeOf, type Mode } from './modes/modes.ts';
 import type { Action } from './modes/pickers.ts';
-import { SkyCard } from './ui/SkyCard.ts';
+import type { SkyCard } from './ui/SkyCard.ts';
 import type { WeatherPaper } from './paper/weatherPaper.ts';
 import type { TiharStrings } from './paper/tiharStrings.ts';
 import type { Signage } from './paper/signage/Signage.ts';
@@ -91,7 +92,6 @@ import { WeatherSystem } from './weather/system.ts';
 import { isTihar } from './weather/tihar.ts';
 import { WIND } from './weather/wind.ts';
 import type { AirTraffic, AirDebug } from './air/AirTraffic.ts';
-import { Layers, loadLayers } from './ui/Layers.ts';
 import type { ExploreUi } from './ui/ExploreUi.ts';
 import type { PlaceSearch, Entry } from './explore/search.ts';
 import type { Stop, VisitTracker } from './explore/landmarks.ts';
@@ -385,7 +385,6 @@ async function main(): Promise<void> {
     debug.air = made.debug;
     expose({ air: made });
   };
-  new Layers(document.body, layers, (s) => { airOn = s.air; air?.setEnabled(s.air); }, storage);
   if (!lean) await installAir(); else defer('air', 6, installAir);
 
   const o = tileOrigin(config.tile);
@@ -470,12 +469,22 @@ async function main(): Promise<void> {
   const placeIndex = buildPlaceIndex(heroPlaces, zonesJson.circles);
   let controlsSeen = resume.controlsSeen === true;
   let menus!: PaperMenus;
-  let sky!: SkyCard;
+  /** The sky card: its own small chunk, after the first frame (or at once when the sky button is pressed before that). */
+  let sky: SkyCard | undefined;
+  let skyCard: Promise<SkyCard> | undefined;
+  const loadSkyCard = (): Promise<SkyCard> => (skyCard ??= import('./ui/SkyCard.ts').then(({ SkyCard: Card }) => (sky = new Card(document.getElementById('paper-ui')!, {
+    onLiveClock: () => clock.goLive(Date.now()),
+    onPlayDay: () => clock.playDay(),
+    onWeather: (m) => weather.setMode(m),
+    onClearAir: (on) => weather.setClearAir(on),
+  }))));
   await langReady;
+  // the layers switch (air traffic), in the player's language
+  new Layers(document.body, layers, (s) => { airOn = s.air; air?.setEnabled(s.air); }, storage);
   const hud = new Hud(document.getElementById('hud')!, {
     onPause: () => { menus.markPointer(); clock.togglePause(); },
     onSound: () => { audio.toggleMute(); },
-    onSky: () => { menus.markPointer(); input.releasePointer(); sky.set(!sky.isOpen, 'pointer'); },
+    onSky: () => { menus.markPointer(); input.releasePointer(); void loadSkyCard().then((c) => c.set(!c.isOpen, 'pointer')); },
   });
   menus = new PaperMenus(document.getElementById('paper-ui')!, {
     onTogglePause: () => { clock.togglePause(); },
@@ -497,12 +506,7 @@ async function main(): Promise<void> {
   menus.setCameraMode(walkStart ? 'walk' : 'explore');
   /** Mode-bar notice: a short line low on the screen ("No bank in reach"). */
   const say = (key: Key, vars?: Vars) => { drive?.pickers.say(key, vars); };
-  sky = new SkyCard(document.getElementById('paper-ui')!, {
-    onLiveClock: () => clock.goLive(Date.now()),
-    onPlayDay: () => clock.playDay(),
-    onWeather: (m) => weather.setMode(m),
-    onClearAir: (on) => weather.setClearAir(on),
-  });
+  if (!lean) await loadSkyCard(); else defer('sky card', 3, loadSkyCard);
   // ---- landmarks, the tour, search and Photo mode (explore/, ui/ExploreUi.ts), on the map camera's own fly-to and hash ----
   // They come in a chunk of their own: the first frame has no use for them. Until it is in, the keys that open them are kept and replayed.
   let tracker: VisitTracker | undefined;
@@ -1569,7 +1573,7 @@ async function main(): Promise<void> {
     debug.audio = audio.state; debug.temples = audio.temples.length;
     const source = weather.source(wallNow), atState = weather.state(wallNow);
     hud.setSky({ sun: sunNow(), tempC: source === 'offline' ? undefined : atState.tempC, live: clock.mode === 'live' });
-    sky.sync({
+    sky?.sync({
       clockMode: clock.mode, weatherMode: weather.mode, clearAir: weather.clearAir, tihar: street ? street.strings.isOn : (config.tihar ?? isTihar(clock.date)),
       status: source === 'offline' ? tr('sky.offline')
         : `${source === 'live' ? tr('weather.live') : weather.label(wallNow)} · ${Math.round(atState.tempC)}°C · PM2.5 ${Math.round(atState.pm25)} · AQI ${Math.round(atState.aqi)}`,

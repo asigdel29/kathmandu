@@ -197,6 +197,19 @@ export const EN_LATE = {
   'key.fly': 'Fly: pick a way up',
   'key.tiltUp': 'Tilt the view up',
   'key.tiltDown': 'Tilt the view down',
+  'sky.aria': 'Sky',
+  'sky.liveClock': 'Live clock',
+  'sky.playDay': 'Play day',
+  'sky.clearAir': 'Preview clear air',
+  'sky.clock': 'Clock',
+  'sky.weather': 'Weather',
+  'sky.air': 'Air',
+  'sky.tihar': 'Tihar lights are on.',
+  'sky.source': 'Weather and air: Open-Meteo.com (CC BY 4.0).',
+  'weather.clear': 'Clear',
+  'weather.overcast': 'Overcast',
+  'weather.rain': 'Rain',
+  'weather.mist': 'Mist',
 } as const;
 
 addEnglish(EN_LATE);
