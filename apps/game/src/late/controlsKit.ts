@@ -4,8 +4,7 @@
  */
 import touchCss from '../input/touchControls.css?inline';
 import { Gamepads } from '../input/Gamepads.ts';
-import { Haptics, HAPTICS_KEY, HapticSense, SETTLE_READS } from '../input/haptics.ts';
-import { h, pressable } from '../ui/Cards.ts';
+import type { HapticMoment } from '../input/haptics.ts';
 import type { Input } from '../input/Input.ts';
 import { KeyLatch, type KeyEmit } from '../input/KeyLatch.ts';
 import { type ControlsContext, TouchControls } from '../input/TouchControls.ts';
@@ -28,34 +27,6 @@ const sendKey: KeyEmit = (type, code) => {
   document.body.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
 };
 
-/** localStorage, or nothing where the browser denies it. */
-const store = (): Storage | undefined => { try { return window.localStorage; } catch { return undefined; } };
-
-/**
- * The haptics switch, as the last button of the pause menu (the menu is in the first frame's code; the switch comes with
- * this part). Reduced motion turns haptics off whatever the switch says, and the button says so.
- */
-function hapticsSwitch(calm: MediaQueryList): { readonly on: boolean } {
-  const state = { on: store()?.getItem(HAPTICS_KEY) !== 'off' };
-  const menu = document.querySelector('[aria-label="Paused"] .menu');
-  if (!menu) return state;
-  const btn = h('button', { class: 'btn', type: 'button', 'data-haptics': '' });
-  const label = (): void => {
-    btn.textContent = calm.matches ? 'Haptics: off (reduced motion)' : state.on ? 'Haptics: on' : 'Haptics: off';
-    btn.setAttribute('aria-pressed', String(state.on && !calm.matches));
-    btn.disabled = calm.matches;
-  };
-  pressable(btn, () => {
-    state.on = !state.on;
-    try { store()?.setItem(HAPTICS_KEY, state.on ? 'on' : 'off'); } catch { /* storage denied: the switch holds for this visit */ }
-    label();
-  });
-  calm.addEventListener('change', label);
-  label();
-  menu.append(btn);
-  return state;
-}
-
 /**
  * Put the gamepad and the touch layout on the game's input. They write the state the keyboard and the mouse write (keys as
  * key events, sticks into `Input.analog`, the camera into `Input.lookDelta`) from `Input.poll`, which the game calls at the
@@ -77,11 +48,10 @@ export function installControls(input: Input, context: () => ControlsContext): v
   };
   fitPointer();
   coarse.addEventListener('change', fitPointer);
-  // Haptics: a crash, getting in and out of a ride, a fare paid. The pad's motors, else a phone's vibration.
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const hapticsOn = hapticsSwitch(calm);
-  const haptics = new Haptics({ pad: () => pads.current, nav: navigator, phone: () => coarse.matches, off: () => calm.matches || !hapticsOn.on });
-  const sense = new HapticSense(SETTLE_READS);
+  // Haptics: a crash, getting in and out of a ride, a fare paid. Its code is a part of its own, asked for only once there is
+  // something to pulse (a gamepad, or a touch screen): a desktop with a mouse never loads it.
+  let feel: ((m: HapticMoment, dt: number, now: number) => void) | undefined;
+  let feelAsked = false;
   let last = performance.now();
   input.poll = (): void => {
     const now = performance.now();
@@ -104,6 +74,10 @@ export function installControls(input: Input, context: () => ControlsContext): v
       input.lookDelta.y += pad.lookY * PAD_LOOK_PX_PER_S * dt;
     }
     latch.set(keys);
-    for (const e of sense.read(moment, span)) haptics.fire(e, now); // the whole frame: a crash is a loss of speed per second
+    if (!feelAsked && (pads.current || coarse.matches)) {
+      feelAsked = true;
+      void import('./hapticsKit.ts').then((k) => { feel = k.installHaptics(() => pads.current, coarse); }, () => { /* no haptics: the game plays on */ });
+    }
+    feel?.(moment, span, now); // the whole frame: a crash is a loss of speed per second
   };
 }

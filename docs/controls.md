@@ -72,8 +72,9 @@ The code is in `apps/game/src/player/Character.ts`. The times are times of the s
 
 ## Haptics
 
-The code is in `apps/game/src/input/haptics.ts`. The late controls part (`late/controlsKit.ts`) reads the game state
-once a frame and sends the pulses.
+The code is in `apps/game/src/input/haptics.ts`. It loads as a late part of its own (`late/hapticsKit.ts`), only when a
+gamepad is connected or the pointer is coarse. A desktop with a mouse does not load it. The controls part
+(`late/controlsKit.ts`) then gives it the game state once a frame.
 
 | Event | Pulse | Strength (strong, weak motor) |
 |---|---|---|
@@ -87,6 +88,7 @@ once a frame and sends the pulses.
 - No pulse starts within 80 ms of the last pulse.
 - The first frames of the game give no pulse: a start in a vehicle is not a door.
 - Reduced motion turns all pulses off. So does the `Haptics` switch in the pause menu (stored as `ktm.haptics`).
+  The switch shows when the haptics part has loaded.
 
 ## Narrow screens
 
