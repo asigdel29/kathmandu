@@ -105,6 +105,10 @@ pixels). The level is set by the vehicle's length on screen, with overlapping ba
 A traffic vehicle more than `SHADOW_DISTANCE_M` (150 m, with 10 % slack) from the lens throws no shadow, so the shadow pass
 does not draw it again. Without an `eye` every vehicle is drawn in full.
 
+Drawn far, the walk of the scene's matrices steps over the branches only the vehicle in full draws (its body's cards and its
+wheels: `VehicleLod.branches`, each given a no-op `updateMatrixWorld`); it walks the root, the far mesh, `tilt` and the seat
+with its driver. Back in full the branches are walked again and their matrices worked out afresh at the next walk.
+
 ## Tests
 
 - `vehicleSpec.test.ts`: the spec is plain data and deterministic; both variants occur; one accent per vehicle; the

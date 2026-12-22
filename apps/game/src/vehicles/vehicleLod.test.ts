@@ -138,4 +138,43 @@ describe('a traffic vehicle far away', () => {
     expect(la.far[0]!.material).toBe(lb.far[0]!.material);
     expect(la.far[0]!.visible).toBe(false); // a new vehicle is drawn in full
   });
+
+  it('is stepped over by the walk of the scene\'s matrices, but for its root, its far mesh and its driver', () => {
+    const paper = fresh();
+    const proto = THREE.Object3D.prototype.updateMatrixWorld;
+    let visits = 0;
+    const count = function (this: THREE.Object3D, force?: boolean) { visits++; return proto.call(this, force); };
+    for (const type of ['taxi', 'bus', 'motorbike', 'tractor'] as const) {
+      const bike = type === 'motorbike';
+      const rig = instantiateVariant(type, 0, paper, tunings[type]);
+      rig.seatFrame.add(driverClone(bike ? 'rider' : 'kurta', bike ? 'bike' : 'car', paper, !bike));
+      const scene = new THREE.Scene();
+      scene.add(rig.root);
+      const lod = attachLod(rig)!;
+      const nodes = (o: THREE.Object3D) => { let n = 0; o.traverse(() => n++); return n; };
+      const walk = () => { visits = 0; THREE.Object3D.prototype.updateMatrixWorld = count; try { scene.updateMatrixWorld(); } finally { THREE.Object3D.prototype.updateMatrixWorld = proto; } return visits; };
+      const full = walk();
+      expect(full, type).toBe(nodes(scene));
+      setLevel(rig, lod, 'far');
+      // driven on: the root moves and turns, and what is drawn far is where it would be in full
+      rig.root.position.set(12, 0.5, -30); rig.root.rotation.y = 0.7;
+      const far = walk();
+      const driver = nodes(rig.seatFrame);
+      expect(far, type).toBeLessThanOrEqual(1 /* scene */ + 1 /* root */ + lod.far.length + 1 /* tilt */ + driver);
+      expect(far, type).toBeLessThan(full / 3);
+      const want = new THREE.Matrix4();
+      for (const m of lod.far) expect(m.matrixWorld.toArray(), type).toEqual(want.multiplyMatrices(rig.root.matrixWorld, m.matrix).toArray());
+      const seat = rig.seatFrame.children[0]!;
+      const fresh2 = seat.matrixWorld.clone();
+      scene.updateMatrixWorld(true);
+      expect(seat.matrixWorld.toArray(), type).toEqual(fresh2.toArray()); // the driver sat where a full walk puts him
+      // in full again, every card is walked and stands where the root now is
+      setLevel(rig, lod, 'full');
+      expect(walk(), type).toBe(full);
+      const card = lod.near[0]!;
+      const at = card.matrixWorld.clone();
+      card.updateWorldMatrix(true, false);
+      expect(at.toArray(), type).toEqual(card.matrixWorld.toArray());
+    }
+  });
 });
