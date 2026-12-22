@@ -428,6 +428,9 @@ function scratch(i, W, H, box = null) {
   c._ink = box === null ? undefined : box;                     // what the caller draws: in `box`, or anywhere
   return c;
 }
+let _layerBounds = true;
+/** Game addition, for the tests: off, a layer's passes run over the whole card, as the kit did before it bounded them. */
+export function setLayerBounds(on) { _layerBounds = on; }
 /** The box (device pixels) of the pixels of M that are not transparent, or null when none is. */
 function inkBox(M, W, H) {
   const px = new Uint32Array(M.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data.buffer);
@@ -473,7 +476,7 @@ function appliquePart(g, M, W, H, o, r) {
   if (pat && pat.setTransform) pat.setTransform(new DOMMatrix().translateSelf(Math.floor(r() * 256), Math.floor(r() * 256)));
   // the box of the part's pixels, grown by the farthest a pass shifts the part (and a margin, so that a shifted,
   // filtered read near the box's edge sees transparent pixels, as it did on the whole card)
-  const ink = inkBox(M, W, H);
+  const ink = _layerBounds ? inkBox(M, W, H) : { x0: 0, y0: 0, x1: W - 1, y1: H - 1 }; // off: the whole card, as the kit was
   if (!ink) { M._ink = null; return; } // nothing drawn: nothing to lay on the card
   const reach = Math.max(o.shade > 0 ? d * 1.8 * o.shade : 0, o.lip > 0 ? d * 0.9 * o.lip : 0, o.rim > 0 ? d * 1.15 * o.rim : 0);
   const pad = Math.ceil(reach) + 3;

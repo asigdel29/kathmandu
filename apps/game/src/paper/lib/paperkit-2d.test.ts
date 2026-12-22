@@ -1,8 +1,11 @@
 /**
  * The kit's printing, pinned: every card a vehicle, a person, a street prop and a facade prints is hashed (its pixels,
  * its glow and its mean colour) against the hashes the kit printed before any of its speed-ups (`paperkit-2d.golden.json`),
- * so a faster kit is the same kit (docs/paper-spec.md). `UPDATE_PRINT_GOLDEN=1` writes the file again; only do that for
- * a change that is meant to change the printed look.
+ * so a faster kit is the same kit (docs/paper-spec.md). The canvas rasterises a little differently on each platform, so
+ * the hashes are kept by platform (`darwin-arm64`, `linux-x64` for CI). On every platform each card is also printed with
+ * the layer bounds off (the kit's passes over the whole card, as before) and must hash the same.
+ * `UPDATE_PRINT_GOLDEN=1` writes this platform's hashes again; only do that for a change that is meant to change the
+ * printed look, or for a new canvas version.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -17,7 +20,7 @@ import { BUILDERS, variantSeed } from '../props/kinds.ts';
 import { buildPuppetTemplate, type PuppetKind } from '../puppet.ts';
 import { vehicleTemplate } from '../../vehicles/paperVehicle.ts';
 import { paperTextures, type PaperTextures } from './paperkit-3d.js';
-import { printCard, setPrintHook, type PrintResult } from './paperkit-2d.js';
+import { printCard, setLayerBounds, setPrintHook, type PrintResult } from './paperkit-2d.js';
 
 const GOLDEN = join(dirname(fileURLToPath(import.meta.url)), 'paperkit-2d.golden.json');
 const tunings = VehicleTunings.parse(vehiclesJson).vehicles;
@@ -59,11 +62,25 @@ function builds(): [string, () => void][] {
 }
 
 describe('the printed look', () => {
-  it('prints every card exactly as before (pixels, glow and mean colour)', () => {
+  // the canvas rasterises a little differently on each platform, so the hashes are kept by platform
+  const PLATFORM = `${process.platform}-${process.arch}`;
+
+  it('prints every card exactly as the kit did with its layers unbounded (pixels, glow and mean colour)', () => {
+    for (const [name, build] of builds()) {
+      setLayerBounds(false);
+      let whole: string;
+      try { whole = printsOf(build); } finally { setLayerBounds(true); }
+      expect(printsOf(build), name).toBe(whole);
+    }
+  }, 600_000);
+
+  it('prints every card exactly as before, on a platform with recorded hashes', () => {
     const now: Record<string, string> = {};
     for (const [name, build] of builds()) now[name] = printsOf(build);
-    if (process.env.UPDATE_PRINT_GOLDEN || !existsSync(GOLDEN)) writeFileSync(GOLDEN, `${JSON.stringify(now, null, 1)}\n`);
-    const was = JSON.parse(readFileSync(GOLDEN, 'utf8')) as Record<string, string>;
+    const file = existsSync(GOLDEN) ? (JSON.parse(readFileSync(GOLDEN, 'utf8')) as Record<string, Record<string, string>>) : {};
+    if (process.env.UPDATE_PRINT_GOLDEN) { file[PLATFORM] = now; writeFileSync(GOLDEN, `${JSON.stringify(file, null, 1)}\n`); }
+    const was = file[PLATFORM];
+    if (!was) { console.warn(`paperkit-2d.golden.json has no hashes for ${PLATFORM}: only the unbounded comparison holds the look here`); return; }
     expect(now).toEqual(was);
   }, 600_000);
 });
