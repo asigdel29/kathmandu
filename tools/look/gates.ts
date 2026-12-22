@@ -61,7 +61,10 @@ export function missing(why: string): Verdict {
   return { result: 'FAIL', pass: 0, warn: [], fail: [why], known: [] };
 }
 
-export interface Row { name: string; profile: string; what: string; verdict: Verdict; values?: Record<string, number | string | null> }
+export interface Row { name: string; profile: string; what: string; verdict: Verdict; values?: Record<string, number | string | null>; diff?: DiffCell }
+
+/** The frame against its stored reference (tools/look/diff.ts); no numbers when there is no reference. */
+export interface DiffCell { result: Result; note: string; changedPct?: number; mad?: number }
 
 const KEY_METRICS = ['lumaP50', 'lumaP95', 'clipPct', 'satMean', 'shadowWarmth'];
 
@@ -87,7 +90,20 @@ export function valuesTable(rows: Row[]): string {
   return [...head, ...body].join('\n');
 }
 
-/** The run's overall result: FAIL if any frame fails. */
+/** The diff of every frame against the reference of `platform`. */
+export function diffTable(rows: Row[], platform: string): string {
+  const head = [`references: \`tools/look/reference/${platform}/\``, '', '| frame | diff | changed | mean luma | notes |', '|---|---|---|---|---|'];
+  const body = rows.map((r) => {
+    const d = r.diff;
+    if (!d) return `| ${r.name} | - | - | - | not compared |`;
+    const num = (v: number | undefined, f: (v: number) => string) => (v === undefined ? '-' : f(v));
+    return `| ${r.name} | ${d.result} | ${num(d.changedPct, (v) => `${v.toFixed(2)} %`)} | ${num(d.mad, (v) => v.toFixed(4))} | ${d.note} |`;
+  });
+  return [...head, ...body].join('\n');
+}
+
+/** The run's overall result: FAIL if any frame or its diff fails. */
 export function overall(rows: Row[]): Result {
-  return rows.some((r) => r.verdict.result === 'FAIL') ? 'FAIL' : rows.some((r) => r.verdict.result === 'WARN') ? 'WARN' : 'PASS';
+  const results = rows.flatMap((r) => [r.verdict.result, ...(r.diff ? [r.diff.result] : [])]);
+  return results.includes('FAIL') ? 'FAIL' : results.includes('WARN') ? 'WARN' : 'PASS';
 }

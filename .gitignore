@@ -11,6 +11,9 @@ __pycache__/
 apps/game/frames/
 apps/game/.wrangler/
 /frames/
+# the look gate's references: only the CI runner's are kept (docs/runbooks/look.md, Frame diff)
+/tools/look/reference/*
+!/tools/look/reference/linux-swiftshader/
 test-results/
 
 # rebuild state of tools/ops/rebuild-world.sh
