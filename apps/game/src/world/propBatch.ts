@@ -6,6 +6,7 @@
  * multi-draw call in each pass). The prints are the same pixels in the same places; only the sheet they sit on changes.
  */
 import * as THREE from 'three';
+import { BatchedMesh } from '../vendor/BatchedMesh.js';
 
 export interface SheetSlot { sheet: number; x: number; y: number; w: number; h: number }
 
@@ -95,7 +96,7 @@ export class BatchPool {
   constructor(scene: THREE.Scene, geometries: readonly THREE.BufferGeometry[], material: THREE.Material, readonly name: string, cast: boolean, capacity = 64) {
     const verts = geometries.reduce((n, g) => n + g.getAttribute('position').count, 0);
     const indices = geometries.reduce((n, g) => n + (g.index?.count ?? 0), 0);
-    const m = this.mesh = new THREE.BatchedMesh(capacity, verts, Math.max(1, indices), material);
+    const m = this.mesh = new BatchedMesh(capacity, verts, Math.max(1, indices), material);
     this.ids = geometries.map((g) => m.addGeometry(g));
     m.name = name; m.castShadow = cast; m.receiveShadow = true;
     // the pool culls itself as a whole (below), as the instanced pools do: no test of each instance in each pass, no sort
