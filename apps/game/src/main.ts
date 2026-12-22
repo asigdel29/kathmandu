@@ -15,6 +15,7 @@ import { GroupCull } from './render/groupCull.ts';
 import { DynamicCull } from './render/dynamicCull.ts';
 import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
+import { shakeOnImpacts } from './camera/impactShake.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
 import type { Trap } from './boot/errorTrap.ts';
@@ -668,6 +669,7 @@ async function main(): Promise<void> {
   /** The impact event of a crash of the driven vehicle: the sound listens here, and so can the camera and the haptics (`__ktm.impacts`). */
   const impacts = new ImpactBus();
   impacts.on((e) => { audio.impact(e.strength); debug.impacts = impacts.count; debug.impact = e.strength; });
+  shakeOnImpacts(impacts, follow); // the chase camera shakes as much as its shakeScale lets it
   // Tiles and landmarks never move once they stand: their matrices are worked out once, and each is hidden as a whole while it (and the
   // shadow it throws) is out of view, so the renderer's passes do not visit its thousand meshes one by one.
   scene.matrixAutoUpdate = false;

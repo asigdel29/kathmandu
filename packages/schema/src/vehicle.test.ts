@@ -38,6 +38,27 @@ describe('VehicleTunings', () => {
     expect(() => VehicleTunings.parse(bad)).toThrow();
   });
 
+  it('gives every type a torque curve from full force at rest to none at the top speed, a coast and a drag', () => {
+    const { vehicles: v } = VehicleTunings.parse(raw);
+    for (const t of Object.values(v)) {
+      expect(t.torqueCurve[0]).toEqual([0, 1]);
+      expect(t.torqueCurve.at(-1)).toEqual([1, 0]);
+      expect(t.coast).toBeGreaterThan(0);
+      expect(t.drag).toBeGreaterThan(0);
+    }
+  });
+
+  it('rejects a torque curve that does not start at full force, does not end at the top speed, or rises', () => {
+    for (const curve of [[[0, 0.8], [1, 0]], [[0, 1], [0.9, 0.2]], [[0, 1], [0.5, 0.6], [0.7, 0.8], [1, 0]], [[0, 1], [0.6, 0.5], [0.4, 0.3], [1, 0]], [[0, 1]]]) {
+      const d = clone();
+      d.vehicles.taxi.torqueCurve = curve;
+      expect(() => VehicleTunings.parse(d), JSON.stringify(curve)).toThrow();
+    }
+    const d = clone();
+    d.vehicles.taxi.coast = -0.1;
+    expect(() => VehicleTunings.parse(d)).toThrow();
+  });
+
   it('rejects an unknown key', () => {
     const d = clone();
     d.vehicles.taxi.turbo = true;

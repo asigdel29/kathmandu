@@ -201,6 +201,22 @@ const RECORDER = `(() => {
       if (o) C.prototype[m] = function () { P.draws++; if (arguments[0] === 4) P.tris += count[m](arguments) / 3; else if (arguments[0] === 5 || arguments[0] === 6) P.tris += Math.max(0, count[m](arguments) - 2); return o.apply(this, arguments); };
     }
   }
+  // a multi-draw (a batched mesh: every prop of a kind) is one call from this thread; the draws it holds are counted apart (P.subDraws)
+  P.subDraws = 0;
+  const getExt = WebGL2RenderingContext.prototype.getExtension;
+  WebGL2RenderingContext.prototype.getExtension = function (name) {
+    const ext = getExt.call(this, name);
+    if (ext && name === 'WEBGL_multi_draw' && !ext.__counted) {
+      ext.__counted = true;
+      const tri = (mode, n) => (mode === 4 ? n / 3 : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0);
+      const wrap = (m, countsAt, offAt, drawsAt, instAt) => { const o = ext[m]; if (!o) return; ext[m] = function () { const a = arguments, k = a[drawsAt]; P.draws++; P.subDraws += k; for (let i = 0; i < k; i++) P.tris += tri(a[0], a[countsAt][a[offAt] + i]) * (instAt >= 0 ? a[instAt][a[instAt + 1] + i] : 1); return o.apply(this, a); }; };
+      wrap('multiDrawArraysWEBGL', 3, 4, 5, -1);
+      wrap('multiDrawElementsWEBGL', 1, 2, 6, -1);
+      wrap('multiDrawArraysInstancedWEBGL', 3, 4, 7, 5);
+      wrap('multiDrawElementsInstancedWEBGL', 1, 2, 8, 6);
+    }
+    return ext;
+  };
   let seen = 0, seenTris = 0;
   P.upMs = 0;
   // GL calls that stalled the main thread (a buffer or texture upload, a program link): what they were and how long they took.

@@ -8,8 +8,10 @@ import { expect, test } from '@playwright/test';
 interface AudioState { impacts: number; impact: number; knocks: number }
 interface KtmWindow {
   __ktmReady?: boolean;
+  /** The chase camera's trauma just after each impact (a listener of the test's, after the game's own). */
+  __shakeSeen?: number[];
   __ktmDebug?: { speed: number; driving: string | null; audio?: AudioState; impacts?: number };
-  __ktm?: { impacts: { count: number; last?: { strength: number; t: number } }; vehicles: { occupied: boolean; group: { position: { x: number; z: number } } }[] };
+  __ktm?: { follow: { trauma: number }; impacts: { count: number; last?: { strength: number; t: number }; on(fn: () => void): () => void }; vehicles: { occupied: boolean; group: { position: { x: number; z: number } } }[] };
   __papercraft?: {
     restart(): void; step(sec: number): number; resume(): void; time: number;
     renderAudio(seconds: number, o?: { from?: number }): Promise<{ sampleRate: number; knocks: { t: number; strength: number }[]; paperWavB64: string | null }>;
@@ -56,6 +58,8 @@ test('a crash into a wall is one impact, heard as a knock in the offline render 
   const base = await page.evaluate(() => {
     const w = window as unknown as KtmWindow;
     w.__papercraft!.restart();
+    w.__shakeSeen = [];
+    w.__ktm!.impacts.on(() => { w.__shakeSeen!.push(w.__ktm!.follow.trauma); });
     return { bus: w.__ktm!.impacts.count, audio: w.__ktmDebug!.audio!.impacts };
   });
   for (let i = 0; i < 60 && hitAt === undefined; i++) {
@@ -81,6 +85,10 @@ test('a crash into a wall is one impact, heard as a knock in the offline render 
   expect(after.audio.impacts - base.audio, 'one impact in the audio state').toBe(1);
   expect(after.audio.impact).toBeCloseTo(after.strength, 5);
   expect(after.strength).toBeGreaterThan(0);
+  // the chase camera shakes: the impact's strength is in its trauma at once (after a restart it starts from none)
+  const shake = await page.evaluate(() => (window as unknown as KtmWindow).__shakeSeen!);
+  expect(shake.length, 'one trauma reading').toBe(1);
+  expect(shake[0]!, 'the camera trauma just after the impact').toBeCloseTo(Math.min(1, after.strength), 5);
 
   // The offline render of the same run: the knock is logged, and the paper stem is louder just after the hit than once the taxi stands.
   const from = Math.max(0, hitAt! - 1);

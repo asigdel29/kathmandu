@@ -30,3 +30,13 @@ export interface DriveInput {
   steer: number;
   handbrake: boolean;
 }
+
+/** The response of the analog throttle (the pad's triggers): a little finer near rest. Keys, at full travel, are unchanged. */
+export const THROTTLE_RESPONSE = 1.6;
+/** The response of the analog steering (the stick): finer near the centre, so a small push makes a small turn at speed. */
+export const STEER_RESPONSE = 1.5;
+/** An analog value (-1 to 1) through a response curve: |x| to the power `exp`, its sign kept, held to full travel. */
+export function responseCurve(x: number, exp: number): number {
+  const a = Math.min(1, Math.abs(x));
+  return a === 0 || !Number.isFinite(a) ? 0 : Math.sign(x) * a ** exp;
+}
