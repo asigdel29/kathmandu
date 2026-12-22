@@ -1,5 +1,3 @@
-import type { VehicleKind } from '@ktm/schema/vehicle-types';
-
 /** The keys the controls card lists, with the `KeyboardEvent.code` each one answers to (checked against Input.ts in the tests). */
 export interface Cap { cap: string; code: string }
 export interface ControlRow { label: string; /** Groups of caps; a group is one way to do it, groups are alternatives. */ keys: Cap[][] }
@@ -39,37 +37,3 @@ export const EXPLORE_CONTROLS: readonly ControlRow[] = [
 
 /** Keys that count as "the player has started playing": the first of these dismisses the first-load card. */
 export const MOVE_CODES: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
-/** The device the player used last: the keys and the mouse, a gamepad, or a touch screen. */
-export type Device = 'key' | 'pad' | 'touch';
-
-/** The control of the interact action (enter, leave) on each device that has one: the E key, the pad's A button (`padMap.ts`). */
-export const INTERACT_CONTROL = { key: 'E', pad: 'A' } as const;
-
-/** The name a vehicle has in the prompt. */
-const VEHICLE_NAMES: Record<VehicleKind, string> = {
-  tempo: 'Safa tempo', taxi: 'taxi', motorbike: 'motorbike', micro: 'microbus', bus: 'Sajha bus', truck: 'truck', scooter: 'scooter',
-  rickshaw: 'rickshaw', bolero: 'Bolero jeep', police: 'police jeep', localbus: 'local bus', ebus: 'electric bus', delivery: 'delivery scooter',
-  tractor: 'tractor',
-};
-/** The vehicles the player sits astride: he rides them, he does not enter them. */
-const ASTRIDE: ReadonlySet<VehicleKind> = new Set(['motorbike', 'scooter', 'delivery']);
-
-/** What the player is doing, as the prompt needs it, and the vehicle in reach on foot (undefined when none is). */
-export interface PromptState { mode: 'explore' | 'walk' | 'drive' | 'sail' | 'fly'; near?: VehicleKind }
-/** One prompt: the control to press and what it does. */
-export interface Prompt { control: string; text: string }
-
-/**
- * The prompt for the action in reach, or undefined when there is none: on foot beside a vehicle, enter it; in a vehicle or
- * the glider, step out; in a boat, step ashore. On touch there is no tag: the layout's Enter and Exit button is the prompt.
- */
-export function actionPrompt(state: PromptState, device: Device): Prompt | undefined {
-  if (device === 'touch') return undefined;
-  const control = INTERACT_CONTROL[device];
-  switch (state.mode) {
-    case 'walk': return state.near ? { control, text: `${ASTRIDE.has(state.near) ? 'Ride' : 'Enter'} ${VEHICLE_NAMES[state.near]}` } : undefined;
-    case 'drive': case 'fly': return { control, text: 'Step out' };
-    case 'sail': return { control, text: 'Step ashore' };
-    default: return undefined;
-  }
-}
