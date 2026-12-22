@@ -70,7 +70,7 @@ One HUD tag at the bottom centre names the action that the interact control does
 - On touch the layout has its own Enter and Exit button, so no tag shows.
 - The game checks the reach (`ENTER_RADIUS_M`, 3 m) once in each frame. The tag uses that check, so it shows in the frame in which a vehicle comes in reach.
 - The tag does not animate. It shows and hides in place.
-- The text comes from `actionPrompt` in `apps/game/src/ui/controls.ts`.
+- The text comes from `actionPrompt` in `apps/game/src/ui/actionPrompt.ts`.
 
 ## The jump on foot
 
