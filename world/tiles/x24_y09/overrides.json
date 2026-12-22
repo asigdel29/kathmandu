@@ -1,0 +1,7 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a450243090": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Sishu Syahar Primary School"},
+    "a634275896": {"style": "institutional", "name": "Siddhi Ganesh CLC"}
+  }
+}
