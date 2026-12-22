@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a452082136": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Adarshila Early Child Development"},
+    "a452082146": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Bungmati Health Post"},
+    "a452082150": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Bungmati Health Post"},
+    "a452084202": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Clark Memorial Himalayan Primary School"},
+    "a2497660028": {"remove": true}
+  }
+}

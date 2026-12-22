@@ -1,6 +1,6 @@
-# x05_y21 - Thulokhola
+# x05_y21 - Thulo khola
 
-- The partition gives the tile no name, and no place point is inside it. The nearest one is Thulokhola, 876 m north-west of the centre and 314 m past the tile edge, in x04_y22.
+- The partition gives the tile no name, and no place point is inside it. The nearest one is Thulo khola, 876 m north-west of the centre and 314 m past the tile edge, in x04_y22.
 - A reverse geocode puts the centre and all four corners in Nagarjun Municipality, ward 8.
 - This is a steep hillside. The ground climbs from 1,408.2 m at the south-west corner to 1,802.8 m at (462, 0) on the north edge.
 - The data has 166 buildings and 3,785 m of vehicle road, of which 3,016 m are unclassified roads. The longest way runs 1,476 m from (720, 82) to (154, 676).
