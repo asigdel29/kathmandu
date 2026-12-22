@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1409,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": [
+    "#E8902B",
+    "#3F7DB3"
+  ],
+  "site": {
+    "kind": "terrace",
+    "height": 1.4,
+    "below": 2.5,
+    "riverHalfWidth": 9
+  },
+  "params": {
+    "parts": [
+      {
+        "kit": "pagoda",
+        "at": [
+          -7.17,
+          -5.03
+        ],
+        "yawDeg": -54.93,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "width": 10.1,
+          "depth": 7.3,
+          "tiers": 3,
+          "storeyHeight": 6.2,
+          "taper": 0.72,
+          "shrink": 0.55,
+          "overhang": 1.0,
+          "gilt": true,
+          "body": "brick",
+          "finial": 2.0
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          5.32,
+          -7.58
+        ],
+        "yawDeg": 35.07,
+        "scale": 1,
+        "seedOffset": 1,
+        "params": {
+          "length": 25.0,
+          "bays": 15,
+          "depth": 7.5,
+          "storeys": 2,
+          "storeyHeight": 2.65,
+          "plaster": "brick",
+          "arcade": false
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          -5.32,
+          7.58
+        ],
+        "yawDeg": -144.93,
+        "scale": 1,
+        "seedOffset": 2,
+        "params": {
+          "length": 25.0,
+          "bays": 15,
+          "depth": 7.5,
+          "storeys": 2,
+          "storeyHeight": 2.65,
+          "plaster": "brick",
+          "arcade": false
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          8.69,
+          2.0
+        ],
+        "yawDeg": 125.07,
+        "scale": 1,
+        "seedOffset": 3,
+        "params": {
+          "length": 4.2,
+          "bays": 3,
+          "depth": 6.5,
+          "storeys": 2,
+          "storeyHeight": 2.4,
+          "plaster": "brick",
+          "arcade": false
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          4.84,
+          7.49
+        ],
+        "yawDeg": 125.07,
+        "scale": 1,
+        "seedOffset": 4,
+        "params": {
+          "length": 4.2,
+          "bays": 3,
+          "depth": 6.5,
+          "storeys": 2,
+          "storeyHeight": 2.4,
+          "plaster": "brick",
+          "arcade": false
+        }
+      },
+      {
+        "kit": "pagoda",
+        "at": [
+          0.0,
+          0.0
+        ],
+        "yawDeg": -54.93,
+        "scale": 1,
+        "seedOffset": 5,
+        "params": {
+          "width": 3.0,
+          "tiers": 1,
+          "storeyHeight": 2.4,
+          "taper": 0.8,
+          "shrink": 0.9,
+          "overhang": 0.8,
+          "gilt": true,
+          "body": "brick",
+          "finial": 2.2,
+          "podium": {
+            "levels": 1,
+            "rise": 0.35,
+            "grow": 0.6
+          }
+        }
+      },
+      {
+        "kit": "lion",
+        "at": [
+          10.91,
+          5.34
+        ],
+        "yawDeg": -54.93,
+        "scale": 1,
+        "seedOffset": 6,
+        "params": {
+          "height": 1.3
+        }
+      },
+      {
+        "kit": "lion",
+        "at": [
+          8.73,
+          8.45
+        ],
+        "yawDeg": -54.93,
+        "scale": 1,
+        "seedOffset": 7,
+        "params": {
+          "height": 1.3
+        }
+      },
+      {
+        "kit": "plinth",
+        "at": [
+          10.26,
+          7.2
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 8,
+        "params": {
+          "steps": 8,
+          "width": 2.4,
+          "run": 0.4,
+          "rise": 0.16,
+          "headingDeg": 305.07,
+          "parapet": 0,
+          "fit": "ground"
+        }
+      }
+    ]
+  }
+}
