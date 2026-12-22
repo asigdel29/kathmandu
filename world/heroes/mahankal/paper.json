@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 2206,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "terrace", "height": 1.18, "below": 2 },
+  "params": {
+    "parts": [
+      {
+        "kit": "facade", "at": [1.2, -1.2], "yawDeg": 90, "scale": 1, "seedOffset": 0,
+        "params": { "length": 4.0, "depth": 2.4, "bays": 3, "storeys": 1, "storeyHeight": 3.8, "plaster": "brick", "arcade": true }
+      },
+      {
+        "kit": "facade", "at": [2.4, -5.1], "yawDeg": 90, "scale": 1, "seedOffset": 3,
+        "params": { "length": 3.4, "depth": 4.8, "bays": 3, "storeys": 1, "storeyHeight": 3.0, "plaster": "white", "arcade": false }
+      },
+      { "kit": "plinth", "at": [-0.9, -1.2], "yawDeg": 0, "scale": 1, "seedOffset": 5, "params": { "steps": 2, "width": 3.0, "run": 0.45, "rise": 0.16, "headingDeg": 90, "parapet": 0, "fit": "none" } },
+      { "kit": "plinth", "at": [-3.5, -1.2], "yawDeg": 0, "scale": 1, "seedOffset": 7, "params": { "steps": 8, "width": 3.0, "run": 0.3, "rise": 0.16, "headingDeg": 90, "parapet": 0, "fit": "ground" } }
+    ]
+  }
+}
