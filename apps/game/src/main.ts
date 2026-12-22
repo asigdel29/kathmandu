@@ -38,6 +38,7 @@ import { CameraUi } from './ui/CameraUi.ts';
 import { ExploreHud } from './ui/ExploreHud.ts';
 import { ModeBar } from './ui/ModeBar.ts';
 import { buildPlaceIndex } from './ui/places.ts';
+import { LANG_KEY, pickLang, t as tr, useLang, type Key, type Vars } from './ui/strings.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import type { Vehicle } from './vehicles/Vehicle.ts';
 import { msToKmh } from './vehicles/driveMath.ts';
@@ -224,6 +225,9 @@ async function main(): Promise<void> {
   const T0 = performance.now();
   // The last session's position, time and vehicle, except where the URL names them explicitly.
   const storage = saveStorage();
+  // The interface language: the URL, the player's setting, then the browser. Nepali's table is its own chunk, asked for now and
+  // waited for just before the interface is built.
+  const langReady = useLang(pickLang({ search: location.search, stored: storage.getItem(LANG_KEY), languages: navigator.languages })).catch((e: unknown) => { console.warn('language', e); });
   const resume = loadResume(storage, location.search);
   // The camera opens in Explore (the free camera over the valley) unless the URL names a spawn, a vehicle, a hero or a
   // mission, or asks for `mode=walk`, or the save was left in a vehicle: then it opens on foot, as those links always did.
@@ -461,6 +465,7 @@ async function main(): Promise<void> {
   let controlsSeen = resume.controlsSeen === true;
   let menus!: PaperMenus;
   let sky!: SkyCard;
+  await langReady;
   const hud = new Hud(document.getElementById('hud')!, {
     onPause: () => { menus.markPointer(); clock.togglePause(); },
     onSound: () => { audio.toggleMute(); },
@@ -485,7 +490,7 @@ async function main(): Promise<void> {
   cameraUi.setMode(walkStart ? 'walk' : 'explore');
   menus.setCameraMode(walkStart ? 'walk' : 'explore');
   /** Mode-bar notice: a short line low on the screen ("No bank in reach"). */
-  const say = (text: string) => { drive?.pickers.say(text); };
+  const say = (key: Key, vars?: Vars) => { drive?.pickers.say(key, vars); };
   sky = new SkyCard(document.getElementById('paper-ui')!, {
     onLiveClock: () => clock.goLive(Date.now()),
     onPlayDay: () => clock.playDay(),
@@ -583,21 +588,21 @@ async function main(): Promise<void> {
       save: () => {
         const name = kit.photoFileName(placeLatin || 'Kathmandu', clock.time);
         capturePhoto().toBlob((blob) => {
-          if (!blob) { ui.say('The photo could not be saved.'); return; }
+          if (!blob) { ui.say('say.photoFailed'); return; }
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob); a.download = name;
           document.body.append(a); a.click(); a.remove();
           setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-          ui.say(`Saved ${name}`);
+          ui.say('say.saved', { name });
         }, 'image/png');
       },
       copyLink: () => {
         const url = linkNow();
         history.replaceState(null, '', url.slice(location.origin.length)); // the address bar carries it too
         director.noteHash(location.hash);
-        const done = () => ui.say('Link copied');
-        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => ui.say('The link is in the address bar.'));
-        else ui.say('The link is in the address bar.');
+        const done = () => ui.say('say.linkCopied');
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => ui.say('say.linkInBar'));
+        else ui.say('say.linkInBar');
       },
       releasePointer: () => input.releasePointer(),
     }, exploreHud);
@@ -612,7 +617,7 @@ async function main(): Promise<void> {
     exploreHud.replay();
   };
   const onVisited = (s: Stop): void => {
-    drive?.toaster.show({ id: Date.now(), tone: 'plain', text: s.name, detail: `Landmark ${tracker?.count ?? 0} of ${tracker?.total ?? 0}` });
+    drive?.toaster.show({ id: Date.now(), tone: 'plain', text: s.name, detail: tr('toast.landmark', { a: tracker?.count ?? 0, n: tracker?.total ?? 0 }) });
   };
   if (!lean) await installExplore(); else defer('explore', 1, installExplore);
   // The minimap and full map show the same mission targets as the in-world markers.
@@ -963,7 +968,7 @@ async function main(): Promise<void> {
   const endSail = (force = false): boolean => {
     const s = sailing; if (!s) return true;
     const shore = ridesKit!.findShore(water!, s.sim.x, s.sim.z, s.sim.yaw);
-    if (!shore && !force) { say('No bank in reach: row nearer the shore'); return false; }
+    if (!shore && !force) { say('say.noBank'); return false; }
     const p = shore ?? { x: s.sim.x, z: s.sim.z };
     sailing = null; s.dispose();
     player.setDriving(null);
@@ -1000,7 +1005,7 @@ async function main(): Promise<void> {
     await toLaunch(at);
     const st = R.waterStart(water!, at);
     travel = null;
-    if (!st) { player.setActive(true); enterFoot(lastFoot.x, lastFoot.z, player.heading); say(`No water yet at ${l.name}`); return; }
+    if (!st) { player.setActive(true); enterFoot(lastFoot.x, lastFoot.z, player.heading); say('say.noWater', { place: l.name }); return; }
     const s = new R.SailSession(scene, boat, water!, st, rideSeed++, look.paper, (x, z) => groundY(x, z));
     sailing = s;
     player.setDriving(s.rig.seatFrame, ZERO, 'car');
@@ -1537,11 +1542,11 @@ async function main(): Promise<void> {
     const riderMs = sailing ? sailing.sim.speed : fp ? fp.speed : undefined;
     if (riderMs !== undefined) { debug.speed = riderMs; debug.speedKmh = msToKmh(riderMs); }
     if (flight?.kind === 'glider' && flight.sim.landed) {
-      if (landedFor === 0) say('Landed. E steps out');
+      if (landedFor === 0) say('say.landed', { k: 'E' });
       landedFor += frameDt;
       if (landedFor > 4) endFlight();
     }
-    hud.setExtra(fp ? `${Math.round(fp.y - groundY(fp.x, fp.z))} m up` : '');
+    hud.setExtra(fp ? tr('hud.up', { n: Math.round(fp.y - groundY(fp.x, fp.z)) }) : '');
     debug.trafficCount = traffic?.count ?? 0;
     debug.pedCount = peds?.count ?? 0;
     debug.cameraMode = director.mode;
@@ -1560,8 +1565,8 @@ async function main(): Promise<void> {
     hud.setSky({ sun: sunNow(), tempC: source === 'offline' ? undefined : atState.tempC, live: clock.mode === 'live' });
     sky.sync({
       clockMode: clock.mode, weatherMode: weather.mode, clearAir: weather.clearAir, tihar: street ? street.strings.isOn : (config.tihar ?? isTihar(clock.date)),
-      status: source === 'offline' ? 'Offline: showing a default dusty sky.'
-        : `${source === 'live' ? 'Live' : weather.label(wallNow)} · ${Math.round(atState.tempC)}°C · PM2.5 ${Math.round(atState.pm25)} · AQI ${Math.round(atState.aqi)}`,
+      status: source === 'offline' ? tr('sky.offline')
+        : `${source === 'live' ? tr('weather.live') : weather.label(wallNow)} · ${Math.round(atState.tempC)}°C · PM2.5 ${Math.round(atState.pm25)} · AQI ${Math.round(atState.aqi)}`,
     });
     latency.lap('sound');
     hud.update(dt, focus, clock.time, clock.paused, car ? msToKmh(car.speedMs) : sailing ? msToKmh(sailing.sim.speed) : fp ? msToKmh(fp.speed) : undefined, traffic?.count);
@@ -1700,7 +1705,7 @@ async function main(): Promise<void> {
   const toExplore = (): void => {
     if (director.mode !== 'walk') return;
     if (director.flying) { queuedMode = 'explore'; return; }
-    if (sailing || flight) { say(flight ? 'E steps out first' : 'E steps ashore first'); return; }
+    if (sailing || flight) { say(flight ? 'say.stepOutFirst' : 'say.ashoreFirst', { k: 'E' }); return; }
     if (driving) exit(driving);
     input.lockEnabled = false; input.releasePointer();
     showMode('explore');
@@ -1969,6 +1974,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((e: unknown) => {
-  document.getElementById('hud')!.textContent = `error: ${e instanceof Error ? e.message : String(e)}`;
+  document.getElementById('hud')!.textContent = `error: ${e instanceof Error ? e.message : String(e)}`; // ui-text: debug (the tests read this line)
   throw e;
 });
