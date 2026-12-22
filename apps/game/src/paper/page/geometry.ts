@@ -8,17 +8,6 @@ import type { TriList } from './masks.ts';
 
 const _v = new THREE.Vector3();
 
-/** The triangles of a list whose middle `drop` does not take (`list` itself when it takes none). */
-export function dropTriangles(list: TriList, drop: (x: number, z: number) => boolean): TriList {
-  const keep: number[] = [];
-  let dropped = false;
-  for (let i = 0; i + 5 < list.length; i += 6) {
-    if (drop((list[i]! + list[i + 2]! + list[i + 4]!) / 3, (list[i + 1]! + list[i + 3]! + list[i + 5]!) / 3)) { dropped = true; continue; }
-    for (let k = 0; k < 6; k++) keep.push(list[i + k]!);
-  }
-  return dropped ? Float32Array.from(keep) : list;
-}
-
 /** The triangles of every mesh under `root` that `pick` accepts, as xz metres (counter-clockwise from above, so overlaps add up). */
 export function trianglesXZ(root: THREE.Object3D | undefined, pick: (m: THREE.Mesh) => boolean): TriList {
   if (!root) return new Float32Array(0);

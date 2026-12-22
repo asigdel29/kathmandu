@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { BASE_ELEVATION_M, HEIGHT_STEP, HEIGHTMAP_N, lonLatToLocal, tileId, tileOrigin } from '@ktm/geo';
 import type { ManifestHero } from '@ktm/schema';
-import { cutUnderWater, heroWaterAt, heroWaters, levelBoatWater, waterFlat, WATER_BED_M, WATER_FLAT_MARGIN_M, WATER_SHORE_DEPTH_MAX_M } from './heroWater.ts';
-import { frameToWorld } from './heroFrame.ts';
+import { cutUnderWater, dryWaterModel, heroWaterAt, heroWaters, levelBoatWater, tileWater, waterFlat, WATER_BED_M, WATER_FLAT_MARGIN_M, WATER_SHORE_DEPTH_MAX_M } from './heroWater.ts';
 
 const N = HEIGHTMAP_N;
 // a hero in the middle of a tile, a 100 x 60 m lake about its anchor
@@ -34,7 +34,9 @@ describe('heroWaters', () => {
   it('turns its own outline with the hero frame, as the page under the hero is turned', () => {
     const ring: [number, number][] = [[0, 0], [20, 0], [20, 10]];
     const h = hero(recipe({ elevation: 1391, ring }), 30);
-    const w = heroWaters({ lake: h })[0]!, f = frameToWorld(h);
+    const w = heroWaters({ lake: h })[0]!, a = lonLatToLocal(h.lon, h.lat), t = -30 * Math.PI / 180;
+    // as frameHeightAt turns the hero frame: (a.x + x cos t + z sin t, a.z - x sin t + z cos t)
+    const f = (x: number, z: number) => [a.x + x * Math.cos(t) + z * Math.sin(t), a.z - x * Math.sin(t) + z * Math.cos(t)] as const;
     w.ring.forEach(([x, z], i) => { const p = f(ring[i]![0], ring[i]![1]); expect(x).toBeCloseTo(p[0], 6); expect(z).toBeCloseTo(p[1], 6); });
     expect(Math.hypot(w.ring[1]![0] - w.ring[0]![0], w.ring[1]![1] - w.ring[0]![1])).toBeCloseTo(20, 6);
   });
@@ -84,6 +86,28 @@ describe('cutUnderWater', () => {
     const left = cutUnderWater(id, flat(), w), right = cutUnderWater(tileId(12, 9), flat(), w);
     for (let r = 0; r < N; r++) expect(left[r * N + N - 1]).toBe(right[r * N]);
     expect(left[32 * N + N - 1]).toBeCloseTo(1391 - WATER_BED_M, 4);
+  });
+});
+
+describe('the tile\'s own water print', () => {
+  it('is left out of the water model on the hero water, and kept elsewhere', () => {
+    const waters = heroWaters({ lake: hero(recipe({ elevation: 1391 })) });
+    // two triangles in the tile frame: one on the lake (about the anchor, tile-local 400, 400), one far off
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([398, -20, 398, 402, -20, 398, 398, -20, 402, 100, -20, 100, 104, -20, 100, 100, -20, 104], 3));
+    const root = new THREE.Group(); root.add(new THREE.Mesh(g));
+    dryWaterModel(id, root, waters);
+    expect(Array.from(g.getIndex()!.array)).toEqual([3, 4, 5]);
+    const far = new THREE.BufferGeometry(); far.setAttribute('position', g.getAttribute('position'));
+    const other = new THREE.Group(); other.add(new THREE.Mesh(far));
+    dryWaterModel(tileId(30, 20), other, waters);
+    expect(far.getIndex()).toBeNull();
+  });
+  it('gathers the cut, the flat decree, the dry model and the boats for the tile loader', () => {
+    const tw = tileWater({ lake: hero(recipe({ elevation: 1391 })) });
+    expect(tw.cut(id, slope())[32 * N + 34]).toBeCloseTo(1391 - WATER_BED_M, 4);
+    expect(tw.flat(at.x, at.z)).toBe(true);
+    expect(tw.flat(at.x + 200, at.z)).toBe(false);
   });
 });
 
