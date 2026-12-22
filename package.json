@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.base.json",
     "pipeline": "bun packages/pipeline/src/cli.ts",
     "heroes": "bun packages/heroes/src/cli.ts",
+    "trailer": "bun tools/trailer/render.ts",
     "dev": "bun --cwd apps/game vite --port 5173 --strictPort",
     "build:app": "bun --cwd apps/game vite build",
     "build:app:dev": "bun --cwd apps/game vite build --mode development",

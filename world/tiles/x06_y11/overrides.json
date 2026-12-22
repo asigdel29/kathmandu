@@ -1,0 +1,7 @@
+{
+  "buildings": {
+    "a449276170": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Shree Chundevi Primary School"},
+    "a449276128": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a449276162": {"style": "institutional", "levels": 1, "roof": "pitched"}
+  }
+}

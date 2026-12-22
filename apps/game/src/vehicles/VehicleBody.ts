@@ -67,6 +67,18 @@ export class VehicleBody {
   get speedMs(): number { return this.ctl.currentVehicleSpeed(); }
 
   translation(): { x: number; y: number; z: number } { return this.body.translation(); }
+  /** The body's velocity, m/s. */
+  velocity(): { x: number; y: number; z: number } { return this.body.linvel(); }
+
+  /** Stand the body at a pose, at rest (the capture hook's restart). */
+  place(p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number; w: number }): void {
+    this.body.setTranslation(p, true); this.body.setRotation(q, true);
+    this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.steerAngle = 0;
+  }
+
+  /** Change the body's vertical speed by `dv` m/s (up positive): a push on its springs. */
+  nudge(dv: number): void { this.body.applyImpulse({ x: 0, y: this.tuning.massKg * dv, z: 0 }, true); }
   rotation(): { x: number; y: number; z: number; w: number } { return this.body.rotation(); }
 
   /** Suspension length, steering and spin of the wheel on a physics ray (undefined when the ray does not exist). */
