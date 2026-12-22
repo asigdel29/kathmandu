@@ -10,6 +10,7 @@ import { seatOffset } from '../vehicles/seats.ts';
 import { prints } from '../paper/prints/service.ts';
 import { driverClone, hasVehicleTemplate, instantiateVariant, prepareVehicle, setRoll, setWheels, type VehicleRig } from '../vehicles/paperVehicle.ts';
 import { hashSeed, variantOf } from '../vehicles/vehicleSpec.ts';
+import { attachLod, castsShadow, nextLevel, projectedPx, setLevel, setShadow, type LodLevel, type VehicleLod } from '../vehicles/vehicleLod.ts';
 import { IDM, idmAccel, idmStep } from './idm.ts';
 import { laneCentre } from './lane.ts';
 import { MIN_ROAD_WIDTH_M, TWO_WHEELERS, pickVehicleType, spinStep, steerAngle } from './mix.ts';
@@ -447,7 +448,16 @@ export interface TrafficViewOptions extends Partial<TrafficOptions> {
   paper?: PaperTextures;
   /** Hides a vehicle that is out of view as a whole (its hundred cards are then not visited). */
   cull?: DynamicCull;
+  /**
+   * Where the lens stands and its focal length in pixels (see `focalPx`), read once a step: a vehicle small on screen is
+   * drawn as one mesh standing still, one of a few pixels not at all, one past the shadow distance throws no shadow.
+   * Without it every vehicle is drawn in full.
+   */
+  eye?: () => Eye | undefined;
 }
+
+/** A lens, for the level of detail of the traffic: its place and its focal length in pixels. */
+export interface Eye { x: number; y: number; z: number; focalPx: number }
 
 /** A vehicle reaches this far from its origin (a bus, 12 m long) and stands this tall, m: what it is culled by. */
 export const VEHICLE_REACH_M = 8;
@@ -466,10 +476,15 @@ const DRIVER_KINDS: readonly PuppetKind[] = ['kurta', 'jeans', 'sari'];
 
 interface WheelState { spin: number; steer: number }
 /** What one traffic vehicle looks like: its paper rig, its driver and its body roll. */
-interface CarView { rig: VehicleRig; roll: number; wheel: WheelState }
+interface CarView {
+  rig: VehicleRig; roll: number; wheel: WheelState;
+  /** Its far mesh and casters (none when its cards could not be merged: then it is always drawn in full). */
+  lod?: VehicleLod; level: LodLevel; shadow: boolean;
+}
 
 /** Set a vehicle's hinges (its wheels' steer and spin, its body's roll) from the numbers its view keeps. */
 function poseView(view: CarView): void {
+  if (view.level !== 'full') return; // drawn far, it stands still
   setWheels(view.rig, view.wheel.steer, view.wheel.spin);
   setRoll(view.rig, view.roll);
 }
@@ -494,10 +509,12 @@ export class Traffic {
    * driven) do the cars near the player also get kinematic boxes in it, so the player's vehicle can hit them.
    */
   private cull?: DynamicCull;
+  private eye?: () => Eye | undefined;
 
   constructor(private scene: THREE.Scene, private physics: PhysicsHost, graph: NavGraph, private tunings: Record<VehicleType, VehicleTuning>, opts: TrafficViewOptions = {}) {
-    const { colliderRadius = COLLIDER_RADIUS_M, groundY, paper, cull, ...simOpts } = opts;
+    const { colliderRadius = COLLIDER_RADIUS_M, groundY, paper, cull, eye, ...simOpts } = opts;
     this.cull = cull;
+    this.eye = eye;
     this.colliderRadius = colliderRadius;
     this.groundY = groundY;
     this.paper = paper;
@@ -521,7 +538,7 @@ export class Traffic {
     driver.position.copy(seatOffset(a.type));
     rig.seatFrame.add(driver);
     this.scene.add(rig.root);
-    const view: CarView = { rig, roll: 0, wheel: { spin: 0, steer: 0 } };
+    const view: CarView = { rig, roll: 0, wheel: { spin: 0, steer: 0 }, lod: attachLod(rig), level: 'full', shadow: true };
     // out of view the wheels and the roll are kept as numbers only: the cull sets the hinges when the vehicle comes into view
     this.cull?.add(rig.root, VEHICLE_REACH_M, VEHICLE_HEIGHT_M, () => poseView(view));
     this.views.set(a.id, view);
@@ -543,6 +560,7 @@ export class Traffic {
     const n = Math.max(1, Math.ceil(dt / MAX_SUBSTEP_S));
     for (let i = 0; i < n; i++) this.sim.step(dt / n, player, obstacles);
     const turnDt = Math.max(dt, 1 / 60);
+    const eye = this.eye?.();
     for (const a of this.sim.cars) {
       const t = this.tunings[a.type];
       const view = this.views.get(a.id) ?? this.createView(a);
@@ -564,10 +582,29 @@ export class Traffic {
         ws.steer += (steerAngle(wheelbase, yawRate, a.v) - ws.steer) * Math.min(1, dt * STEER_EASE);
         const target = Math.max(-ROLL_MAX, Math.min(ROLL_MAX, yawRate * a.v * ROLL_PER_LATERAL));
         view.roll += (target - view.roll) * Math.min(1, turnDt * ROLL_EASE);
+        if (eye) this.detail(view, a.type, Math.hypot(a.x - eye.x, y - eye.y, a.z - eye.z), eye.focalPx);
         if (!this.cull?.isHidden(root)) poseView(view);
       }
       this.syncCollider(a, y + this.colliderY(a.type), yaw, player);
     }
+  }
+
+  /** Set a vehicle's level of detail and its shadow for its distance from the lens. */
+  private detail(view: CarView, type: VehicleType, distance: number, focal: number): void {
+    const { lod, rig } = view;
+    if (!lod) return;
+    const level = nextLevel(view.level, projectedPx(this.tunings[type].length, distance, focal));
+    if (level !== view.level) {
+      const wasOff = view.level === 'off';
+      view.level = level;
+      if (level === 'off' || wasOff) {
+        if (this.cull) this.cull.setAway(rig.root, level === 'off'); // the cull steps over it, and poses it when it is back
+        else rig.root.visible = level !== 'off';
+      }
+      if (level !== 'off') setLevel(rig, lod, level);
+    }
+    const shadow = castsShadow(view.shadow, distance);
+    if (shadow !== view.shadow) { view.shadow = shadow; setShadow(lod, shadow); }
   }
 
   /** Front-to-rear axle distance of a type, m (the bicycle model's wheelbase). */
