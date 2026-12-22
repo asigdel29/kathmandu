@@ -13,6 +13,8 @@ export interface MinimapState {
   traffic: Iterable<XZ>;
   markers: Iterable<XZ>;
   waypoint?: XZ;
+  /** The route still ahead to the target, world metres (`RouteTracker.ahead`); without one, only the marks are drawn. */
+  route?: readonly XZ[];
   /** The light the card is in (the HUD's tone); day when omitted. */
   tone?: Tone;
 }
@@ -46,12 +48,27 @@ export function drawMarker(ctx: CanvasRenderingContext2D, px: number, py: number
   ctx.beginPath(); ctx.arc(px, py, radius * 0.3, 0, Math.PI * 2); ctx.fillStyle = `${pal.ink}cc`; ctx.fill();
 }
 
+/**
+ * The route as a marigold ribbon along the roads, on a thin dark casing so it reads over any road colour. `width` is the
+ * ribbon's width in canvas px; the casing adds a third of it.
+ */
+export function drawRoute(ctx: CanvasRenderingContext2D, v: MapView, pts: readonly XZ[], width: number, pal: MapPalette = palette('day')): void {
+  if (pts.length < 2) return;
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) { const p = worldToMap(v, pts[i]!.x, pts[i]!.z); if (i === 0) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py); }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]); ctx.globalAlpha = 1;
+  ctx.strokeStyle = `${pal.cut}b3`; ctx.lineWidth = width * 1.6; ctx.stroke();
+  ctx.strokeStyle = pal.marigold; ctx.lineWidth = width; ctx.stroke();
+  ctx.restore();
+}
+
 interface Layers { bg: HTMLCanvasElement; fg: HTMLCanvasElement }
 
 /**
  * Round, north-up minimap centred on the player: a cut card with the map printed on it inside a torn edge (a pale
  * fibrous fringe where the print ends), the player as a cut-paper arrow, mission markers as marigold discs, the
- * waypoint as a brick diamond and a small tab for north. Drawn on a 2D canvas fixed to the bottom-left corner.
+ * waypoint as a brick diamond, the route to the target as a marigold ribbon and a small tab for north. Drawn on a 2D canvas fixed to the bottom-left corner.
  */
 export class Minimap {
   readonly canvas: HTMLCanvasElement;
@@ -125,6 +142,7 @@ export class Minimap {
     ctx.clip(this.printPath!);
 
     this.drawEdges(v, s);
+    if (s.route) drawRoute(ctx, v, s.route, 7, pal);
 
     // Traffic: small flag-blue paper dots with a cream rim.
     ctx.fillStyle = pal.flag; ctx.strokeStyle = `${pal.lip}cc`; ctx.lineWidth = 1.5;

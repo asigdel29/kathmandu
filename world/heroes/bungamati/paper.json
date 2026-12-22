@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1593,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "terrace", "height": 0.98, "below": 3 },
+  "params": {
+    "parts": [
+      {
+        "kit": "shikhara", "at": [0, 0], "yawDeg": 12, "scale": 1, "seedOffset": 0,
+        "params": { "width": 8, "height": 9.1, "layers": 16, "cornerTowers": 4, "gilt": true,
+          "podium": { "levels": 2, "rise": 0.62, "grow": 0.7 },
+          "storeys": { "count": 1, "height": 3.2 } }
+      },
+      { "kit": "plinth", "at": [-6.65, -1.41], "yawDeg": 0, "scale": 1, "seedOffset": 5, "baseY": 0.98, "params": { "steps": 7, "width": 3, "run": 0.3, "rise": 0.194, "headingDeg": 102, "parapet": 0, "fit": "none" } },
+      { "kit": "plinth", "at": [-12.9, -4], "yawDeg": 0, "scale": 1, "seedOffset": 7, "params": { "steps": 12, "width": 3, "run": 0.3, "rise": 0.16, "headingDeg": 90, "parapet": 0, "fit": "ground" } }
+    ]
+  }
+}

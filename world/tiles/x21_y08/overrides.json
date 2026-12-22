@@ -1,0 +1,7 @@
+{
+  "buildings": {
+    "a885341180": {"style": "temple_brick", "name": "Ganesh Temple"},
+    "a885341554": {"style": "institutional", "levels": 2, "name": "Community Resources Centre"},
+    "a885342262": {"style": "institutional", "name": "Badminton Covered Hall"}
+  }
+}

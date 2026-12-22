@@ -1,0 +1,30 @@
+{
+  "slug": "bicc",
+  "name": "Birendra International Convention Centre",
+  "nameNe": "बिरेन्द्र अन्तर्राष्ट्रिय सम्मेलन केन्द्र",
+  "tier": "C",
+  "lat": 27.6898,
+  "lon": 85.3374,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x18_y15",
+  "footprint": [
+    [85.3367921, 27.6901979],
+    [85.33821, 27.690008],
+    [85.3380777, 27.6892335],
+    [85.3366598, 27.6894234],
+    [85.3367921, 27.6901979]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/International_Convention_Centre,_Nepal",
+    "https://commons.wikimedia.org/wiki/File:Sansad_Bhavan_of_Nepal_(International_Convention_Centre_Nepal)-070A4427.jpg",
+    "https://commons.wikimedia.org/wiki/File:Birendra_International_Convention_Center.jpg",
+    "https://commons.wikimedia.org/wiki/File:International_Convention_Centre,_Nepal_(BICC).jpg",
+    "https://commons.wikimedia.org/wiki/File:Nepalese_Constituent_Assembly_Building.jpg",
+    "https://thestar.com.my/aseanplus/aseanplus-news/2026/03/21/once-the-heartbeat-of-nepali-democracy-now-a-ghostly-shell",
+    "https://www.openstreetmap.org/way/1174359050",
+    "https://www.openstreetmap.org/way/1174359043",
+    "https://www.openstreetmap.org/way/1174359044",
+    "https://www.openstreetmap.org/way/1175285784"
+  ]
+}
