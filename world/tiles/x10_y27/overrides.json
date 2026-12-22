@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a450546232": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Shree Kalika Saran Secondary School"},
+    "a450546234": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Shree Kalika Saran Secondary School"},
+    "a2332274986": {"style": "institutional"},
+    "a2332274988": {"style": "institutional"},
+    "a450546762": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Jitpurfedi Swasthya Upachowki"}
+  }
+}
