@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { localToLonLat, tileId, tileIndexAt } from '@ktm/geo';
-import { distance, num, plural, t } from './strings.ts';
+import { distance, num, t } from './strings.ts';
 import { Card, h, pressable } from './Cards.ts';
 import { arrowIcon, cloudIcon, pauseIcon, skyIcon, skyPhase, soundIcon, type SkyPhase } from './icons.ts';
 import type { Place } from './places.ts';
@@ -17,7 +17,8 @@ export function formatTemp(c: number): string { return `${num(Math.round(c) || 0
 
 export function formatSpeed(kmh: number): string { return `${num(Math.round(Math.abs(kmh)))} ${t('hud.kmh')}`; }
 
-export function formatTraffic(n: number): string { return plural(n, 'hud.vehicle', 'hud.vehicles'); }
+/** The `?debug` line's traffic count (for developers: not translated). */
+export function formatTraffic(n: number): string { return `${n} ${n === 1 ? 'vehicle' : 'vehicles'}`; }
 
 /** Waypoint arrow rotation: the target's bearing relative to where the camera looks, degrees in [-180, 180). */
 export function relativeBearing(bearingDeg: number, cameraHeadingDeg: number): number {

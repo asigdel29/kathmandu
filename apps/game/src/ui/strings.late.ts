@@ -166,6 +166,19 @@ export const EN_LATE = {
   'say.landed': 'Landed. {k} steps out',
   'say.stepOutFirst': '{k} steps out first',
   'say.ashoreFirst': '{k} steps ashore first',
+  'sky.aria': 'Sky',
+  'sky.liveClock': 'Live clock',
+  'sky.playDay': 'Play day',
+  'sky.clearAir': 'Preview clear air',
+  'sky.clock': 'Clock',
+  'sky.weather': 'Weather',
+  'sky.air': 'Air',
+  'sky.tihar': 'Tihar lights are on.',
+  'sky.source': 'Weather and air: Open-Meteo.com (CC BY 4.0).',
+  'weather.clear': 'Clear',
+  'weather.overcast': 'Overcast',
+  'weather.rain': 'Rain',
+  'weather.mist': 'Mist',
 } as const;
 
 addEnglish(EN_LATE);
