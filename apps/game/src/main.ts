@@ -430,7 +430,8 @@ async function main(): Promise<void> {
   if (config.cameraLag !== undefined) follow.lagS = config.cameraLag;
   // The lead of the camera in a ride is motion the player did not ask for: reduced motion turns it off, and follows the setting when it changes.
   const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
-  const setLead = (): void => { follow.leadScale = calm?.matches ? 0 : config.cameraLead ?? 1; };
+  // The crash shake too: reduced motion or `?shake=0` scale it to nothing (an impact then leaves the camera as it was).
+  const setLead = (): void => { follow.leadScale = calm?.matches ? 0 : config.cameraLead ?? 1; follow.shakeScale = calm?.matches || !config.shake ? 0 : 1; };
   setLead();
   calm?.addEventListener('change', setLead);
   const exploreInput = new ExploreInput(renderer.domElement);
@@ -1722,7 +1723,7 @@ async function main(): Promise<void> {
     leaveAll(true);
     player.teleport(startPos.x, startPos.y, startPos.z);
     player.heading = startHeading;
-    follow.yaw = startYaw; follow.dist = DIORAMA_DIST_M; follow.pitch = PITCH_DEFAULT_DEG; follow.snap();
+    follow.yaw = startYaw; follow.dist = DIORAMA_DIST_M; follow.pitch = PITCH_DEFAULT_DEG; follow.snap(); follow.resetShake();
     clock.setTime(startTime);
     input.steer = null;
     street?.props.restart(player.position);
