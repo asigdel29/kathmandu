@@ -87,6 +87,7 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
 - A landmark: `docs/runbooks/hero-worker.md` and `docs/paper-spec.md`.
 - Review a PR: `docs/runbooks/dot-review.md` (the checks and the frames; section 8 is for tile PRs).
 - Look gate and frames: `docs/runbooks/look.md`. Sound: `docs/runbooks/sound.md`.
+- Browser smoke for a release (Chromium, WebKit, Firefox): `bun run smoke`. Results go to `docs/perf.md`.
 - Land reviewed PRs: `tools/ops/land-prs.sh <n> [<n> ...]` (updates the branch, reruns a flaky check once,
   squash-merges).
 - Publish the world after tile or pipeline merges: `tools/ops/rebuild-world.sh 3` until #212 moves it to CI.
