@@ -4,6 +4,7 @@
  */
 import touchCss from '../input/touchControls.css?inline';
 import { Gamepads } from '../input/Gamepads.ts';
+import type { HapticMoment } from '../input/haptics.ts';
 import type { Input } from '../input/Input.ts';
 import { KeyLatch, type KeyEmit } from '../input/KeyLatch.ts';
 import { type ControlsContext, TouchControls } from '../input/TouchControls.ts';
@@ -47,10 +48,15 @@ export function installControls(input: Input, context: () => ControlsContext): v
   };
   fitPointer();
   coarse.addEventListener('change', fitPointer);
+  // Haptics: a crash, getting in and out of a ride, a fare paid. Its code is a part of its own, asked for only once there is
+  // something to pulse (a gamepad, or a touch screen): a desktop with a mouse never loads it.
+  let feel: ((m: HapticMoment, dt: number, now: number) => void) | undefined;
+  let feelAsked = false;
   let last = performance.now();
   input.poll = (): void => {
     const now = performance.now();
-    const dt = Math.min(MAX_LOOK_STEP_S, Math.max(0, (now - last) / 1000));
+    const span = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(MAX_LOOK_STEP_S, span);
     last = now;
     const moment = context();
     const exploring = moment.mode === 'explore';
@@ -68,5 +74,10 @@ export function installControls(input: Input, context: () => ControlsContext): v
       input.lookDelta.y += pad.lookY * PAD_LOOK_PX_PER_S * dt;
     }
     latch.set(keys);
+    if (!feelAsked && (pads.current || coarse.matches)) {
+      feelAsked = true;
+      void import('./hapticsKit.ts').then((k) => { feel = k.installHaptics(() => pads.current, coarse); }, () => { /* no haptics: the game plays on */ });
+    }
+    feel?.(moment, span, now); // the whole frame: a crash is a loss of speed per second
   };
 }

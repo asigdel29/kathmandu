@@ -20,6 +20,10 @@ export interface ControlsContext {
   mode: ControlsMode;
   /** On foot beside a vehicle that can be entered. */
   canEnter: boolean;
+  /** For haptics: the driven vehicle's signed speed (m/s, undefined on foot), which vehicle it is, and the fares paid. */
+  speed?: number | undefined;
+  ride?: unknown;
+  paid?: number | undefined;
 }
 
 /** How far the camera turns for a finger's drag, in mouse pixels per CSS pixel: a thumb has less room than a mouse. */
