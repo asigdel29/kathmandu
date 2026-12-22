@@ -1,3 +1,12 @@
 {
-  "buildings": {}
+  "buildings": {
+    "a2846093698": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2846093696": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2362513776": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2394236922": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2394236924": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2394236926": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2394236928": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2394236930": {"style": "tin_shed", "levels": 1, "name": "Poly House"}
+  }
 }
