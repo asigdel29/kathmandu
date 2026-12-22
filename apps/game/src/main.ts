@@ -17,6 +17,7 @@ import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
+import { buildOf, watchContext, watchErrors } from './boot/errors.ts';
 import { Input, type DriveAxes } from './input/Input.ts';
 import type { MapScreen } from './map/MapScreen.ts';
 import type { Minimap } from './map/Minimap.ts';
@@ -30,7 +31,7 @@ import { ACTIVITIES } from './activities/types.ts';
 import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
-import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
+import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave, writeSave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
@@ -187,6 +188,11 @@ function saveStorage(): SaveStorage {
   try { return window.localStorage; } catch { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; }
 }
 
+/** Errors after the start are kept and reported (boot/errors.ts): the mode and the tile come from the running game. */
+const errorAt: { mode: string; tile: string | null } = { mode: 'loading', tile: null };
+const errors = watchErrors(window, () => ({ build: buildOf(), ...errorAt }));
+(window as unknown as { __ktmErrors: typeof errors }).__ktmErrors = errors;
+
 async function main(): Promise<void> {
   const baseConfig = readConfig(location.search, import.meta.env.VITE_WORLD_BASE_URL ?? '/world/');
   // Missions (the catalog, the system, the pins and the mission cards) load after the first frame; a `?mission=` debug run
@@ -271,6 +277,9 @@ async function main(): Promise<void> {
   // main thread over the valley route). A development build and `?shaderErrors` keep the check; a player's build does without.
   renderer.debug.checkShaderErrors = import.meta.env.DEV || new URLSearchParams(location.search).has('shaderErrors');
   document.body.appendChild(renderer.domElement);
+  // A lost drawing context (a phone takes the memory back): save, then the paper card asks for a reload, which resumes here.
+  let saveNow = (): void => {};
+  watchContext(renderer.domElement, () => { saveNow(); errors.note('context', 'the drawing context was lost'); });
   const gate = new DrawGate();
   addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
   // Anything the player does on a held screen (a key, a press, a drag, the wheel) ticks the interface at once and draws again briefly.
@@ -1198,7 +1207,7 @@ async function main(): Promise<void> {
     later.length = 0;
     const run = async (part: (typeof parts)[number]): Promise<void> => {
       await nextTask();
-      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); }
+      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); errors.note('late', e, part.name); }
     };
     // what shows comes first, all of it at once; what is heavy on this thread and nothing the player looks for (the creatures' cards, the hero's model) after it
     const firstDone = Promise.all(parts.filter((p) => p.prio < HEAVY_PRIO).map(run));
@@ -1312,6 +1321,7 @@ async function main(): Promise<void> {
     return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
+  saveNow = () => writeSave(storage, snapshot());
   // First load: the controls card rises once and stays until dismissed (Esc, Enter, the button or the first move key); the save remembers it. Behind the loading screen it waits for the hand-off.
   const openControlsCard = (): void => { if (!controlsSeen && !config.test && !document.body.classList.contains('capture')) menus.openControls('first-time'); };
   if (!boot) openControlsCard();
@@ -1549,7 +1559,8 @@ async function main(): Promise<void> {
     latency.lap('debug, hero state');
     audio.syncTemples(streamer.loaded().values());
     const ti = tileIndexAt(focus.x, focus.z);
-    const zone = inGrid(ti.i, ti.j) ? manifest.tiles[tileId(ti.i, ti.j)]?.zone : undefined;
+    errorAt.tile = inGrid(ti.i, ti.j) ? tileId(ti.i, ti.j) : null; errorAt.mode = debug.mode;
+    const zone = errorAt.tile ? manifest.tiles[errorAt.tile as TileId]?.zone : undefined;
     camera.getWorldDirection(camDir);
     audio.update({
       t: simTime, position: focus, yaw: Math.atan2(camDir.x, camDir.z), zone, driving: car !== null, speedMs: speed, temples: audio.temples, horn: input.hornPressed, night: nightAmount(clock.time, sunNow()),
@@ -1867,7 +1878,8 @@ async function main(): Promise<void> {
     if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
   };
   // The main thread's time for each frame that draws: from the start of the animation callback to its end.
-  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); frameLoop(now); latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
+  // A frame that throws is logged and reported, and the next frame comes as usual: one broken part does not stop the picture.
+  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); try { frameLoop(now); } catch (e) { errors.rethrow(e, 'frame'); } latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
 
   // ---- the hand-off: the loading screen goes once the start is in --------------------------------------------------
   /**
