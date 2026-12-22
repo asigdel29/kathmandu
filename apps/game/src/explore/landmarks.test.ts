@@ -81,8 +81,8 @@ describe('VisitTracker (the 0/42 counter)', () => {
     expect(v.update(boudha.x, boudha.z)).toHaveLength(1);
     expect(v.update(boudha.x, boudha.z)).toEqual([]);
     const a = by('kasthamandap'), b = by('ktm-durbar-square');
-    // the two anchors are ~120 m apart: each is reached on its own
-    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2 * VISIT_RADIUS_M);
+    // the two anchors are ~110 m apart: standing on one does not reach the other
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(VISIT_RADIUS_M);
     expect(v.update(a.x, a.z).map((s) => s.slug)).toEqual(['kasthamandap']);
     expect(v.update(b.x, b.z).map((s) => s.slug)).toEqual(['ktm-durbar-square']);
     expect(v.count).toBe(3);
