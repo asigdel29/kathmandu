@@ -154,7 +154,7 @@ describe('PuppetBatch: a figure out of view', () => {
     expect(seen.still.some((x) => x !== seen.first)).toBe(true);
     expect(unseen.drawn).toBe(1);
     // the stride went on unseen: the figure stands as the one that was watched all the way
-    expect(unseen.cards.length).toBeGreaterThan(8);
+    expect(unseen.cards.length).toBe(5); // a figure is five meshes: the body and one for each limb
     for (let c = 0; c < unseen.cards.length; c++) for (let k = 0; k < 16; k++) expect(unseen.cards[c]![k]!).toBeCloseTo(seen.cards[c]![k]!, 9);
   });
 
