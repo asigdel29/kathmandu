@@ -8,9 +8,10 @@ import { CREDITS, type Credit } from './credits.ts';
 import creditsCss from './credits.css?inline';
 import type { Trigger } from './motion.ts';
 import { cap, heading, sheet } from './parts.ts';
+import { t } from './strings.late.ts';
 
-/** The pause menu's dialog, as `Menus.ts` labels it. */
-const PAUSE_DIALOG = '[aria-label="Paused"]';
+/** The pause menu's dialog, as `Menus.ts` marks it (its label is in the player's language). */
+const PAUSE_DIALOG = '[data-card="pause"]';
 /** Set on the body while the credits are open; the stylesheet hides the pause menu under it. */
 const OPEN_CLASS = 'credits-open';
 
@@ -28,9 +29,9 @@ function creditsSheet(close: HTMLElement): HTMLElement {
     s.note ? h('p', { class: 'cr-note', text: s.note }) : null,
   ]);
   return h('div', { class: 'sheet front' }, heading('श्रेय', 'Credits'),
-    h('p', { class: 'line', text: 'Kathmandu in paper uses open data and open code. Thank you to the people who make them.' }),
+    h('p', { class: 'line', text: t('cr.intro') }),
     h('div', { class: 'cr-body', tabindex: '0' }, ...groups),
-    h('div', { class: 'foot' }, h('span', { text: 'Game code: MIT licence.' }), close));
+    h('div', { class: 'foot' }, h('span', { text: t('cr.code') }), close));
 }
 
 /**
@@ -39,10 +40,10 @@ function creditsSheet(close: HTMLElement): HTMLElement {
  */
 function build(root: HTMLElement, pause: HTMLElement, menu: HTMLElement): void {
   document.head.append(Object.assign(document.createElement('style'), { textContent: creditsCss }));
-  const openBtn = h('button', { class: 'btn', type: 'button' }, h('span', { text: 'Credits' }));
-  const closeBtn = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Close' }), cap('Esc'));
+  const openBtn = h('button', { class: 'btn', type: 'button' }, h('span', { text: t('cr.open') }));
+  const closeBtn = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: t('cr.close') }), cap('Esc'));
   const hinge = h('div', { class: 'stack credits' }, sheet('back2'), sheet('back1'), creditsSheet(closeBtn));
-  const card = new Card(h('div', { class: 'center credits-wrap', role: 'dialog', 'aria-label': 'Credits' }, hinge), hinge, 'top');
+  const card = new Card(h('div', { class: 'center credits-wrap', role: 'dialog', 'aria-label': t('cr.aria') }, hinge), hinge, 'top');
 
   /** A click with `detail` 0 comes from the keyboard: a key never animates. */
   const triggerOf = (e: MouseEvent): Trigger => (e.detail > 0 ? 'pointer' : 'key');

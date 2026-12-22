@@ -3,6 +3,8 @@
  * "Air traffic". The choice is kept in localStorage; `L` opens and closes the card. Repeated actions do not animate
  * (docs/paper-spec.md, Interface motion): the card appears at once.
  */
+import { t } from './strings.ts';
+
 export interface LayerState { air: boolean }
 export const LAYERS_KEY = 'ktm.layers';
 export const DEFAULT_LAYERS: LayerState = { air: true };
@@ -25,12 +27,12 @@ export class Layers {
   private readonly air: HTMLInputElement;
 
   constructor(parent: HTMLElement, private state: LayerState, private readonly onChange: (s: LayerState) => void, private readonly store?: Store) {
-    this.btn = document.createElement('button'); this.btn.id = 'layers-btn'; this.btn.type = 'button'; this.btn.textContent = 'Layers'; this.btn.setAttribute('aria-expanded', 'false');
+    this.btn = document.createElement('button'); this.btn.id = 'layers-btn'; this.btn.type = 'button'; this.btn.textContent = t('layers.title'); this.btn.setAttribute('aria-expanded', 'false');
     this.card = document.createElement('div'); this.card.id = 'layers-panel'; this.card.hidden = true;
-    const title = document.createElement('div'); title.className = 'title'; title.textContent = 'Layers';
+    const title = document.createElement('div'); title.className = 'title'; title.textContent = t('layers.title');
     const row = document.createElement('label'); row.className = 'row';
     this.air = document.createElement('input'); this.air.type = 'checkbox'; this.air.id = 'layer-air'; this.air.checked = state.air;
-    const text = document.createElement('span'); text.textContent = 'Air traffic';
+    const text = document.createElement('span'); text.textContent = t('layers.air');
     row.append(this.air, text);
     this.card.append(title, row);
     parent.append(this.btn, this.card);
