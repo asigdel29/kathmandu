@@ -1,0 +1,131 @@
+{
+  "slug": "tribhuvan-airport",
+  "name": "Tribhuvan Airport",
+  "nameNe": "त्रिभुवन विमानस्थल",
+  "tier": "B",
+  "lat": 27.6993705,
+  "lon": 85.3562539,
+  "rotationDeg": 112,
+  "scale": 1,
+  "tile": "x20_y16",
+  "footprint": [
+    [
+      85.3564111,
+      27.7001432
+    ],
+    [
+      85.3557635,
+      27.6987167
+    ],
+    [
+      85.3559299,
+      27.6986568
+    ],
+    [
+      85.3558836,
+      27.6985548
+    ],
+    [
+      85.356002,
+      27.6985122
+    ],
+    [
+      85.3559466,
+      27.69839
+    ],
+    [
+      85.3565463,
+      27.6981743
+    ],
+    [
+      85.3566017,
+      27.6982965
+    ],
+    [
+      85.3565322,
+      27.6983215
+    ],
+    [
+      85.3567126,
+      27.6987189
+    ],
+    [
+      85.3569617,
+      27.6986294
+    ],
+    [
+      85.3570377,
+      27.6987967
+    ],
+    [
+      85.3567885,
+      27.6988863
+    ],
+    [
+      85.3569253,
+      27.6991875
+    ],
+    [
+      85.3572392,
+      27.6990746
+    ],
+    [
+      85.3575871,
+      27.699841
+    ],
+    [
+      85.3572732,
+      27.6999539
+    ],
+    [
+      85.3572815,
+      27.6999723
+    ],
+    [
+      85.3568773,
+      27.7001177
+    ],
+    [
+      85.3569426,
+      27.7002616
+    ],
+    [
+      85.3570037,
+      27.7002396
+    ],
+    [
+      85.3570303,
+      27.7002982
+    ],
+    [
+      85.3569692,
+      27.7003201
+    ],
+    [
+      85.3570566,
+      27.7005126
+    ],
+    [
+      85.3569062,
+      27.7005667
+    ],
+    [
+      85.3566715,
+      27.7000496
+    ],
+    [
+      85.3564111,
+      27.7001432
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Tribhuvan_International_Airport",
+    "https://tia.caanepal.gov.np/airport-guide",
+    "https://thehimalayantimes.com/business/decades-long-legacy-of-tia-gradually-being-destroyed",
+    "https://www.openstreetmap.org/way/327224048",
+    "https://www.openstreetmap.org/way/1034702531",
+    "https://www.openstreetmap.org/way/211751537",
+    "https://commons.wikimedia.org/wiki/File:2009-03_Kathmandu_10.jpg",
+    "https://commons.wikimedia.org/wiki/File:Arrived_Tribhuvan_International_Airport_-_panoramio.jpg"
+  ]
+}
