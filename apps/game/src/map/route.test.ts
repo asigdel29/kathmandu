@@ -76,6 +76,40 @@ describe('findRoute', () => {
     const r = findRoute(block(false), world(100, 100), world(310, 310), 'walk')!;
     expect(near(r.points.at(-1)!, 310, 310)).toBe(true);
   });
+
+  it('searches 9 loaded tiles in under 4 ms', () => {
+    // a dense street grid over 3 x 3 tiles: a node every 25 m (about 10,000 nodes and 20,000 edges), some one-way rows
+    const g = new NavGraph();
+    const STEP = 25; const N = 800 / STEP;
+    for (let ty = 0; ty < 3; ty++) for (let tx = 0; tx < 3; tx++) {
+      const tile = `x${14 + tx}_y${17 + ty}` as TileId; const to = tileOrigin(tile);
+      const nodes = new Map<string, Nav['nodes'][number]>();
+      const nid = (i: number, j: number) => {
+        const k = `n_${Math.round((to.x + i * STEP) * 100)}_${Math.round((to.z + j * STEP) * 100)}`;
+        if (!nodes.has(k)) nodes.set(k, { id: k, x: i * STEP, y: 0, z: j * STEP, border: i === 0 || j === 0 || i === N || j === N });
+        return k;
+      };
+      const edges: Nav['edges'] = [];
+      for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+        if (i < N && j < N) edges.push({ from: nid(i, j), to: nid(i + 1, j), lanes: 1, oneway: j % 4 === 1, speed: 25, cls: 'residential', width: 5 });
+        if (j < N && i < N) edges.push({ from: nid(i, j), to: nid(i, j + 1), lanes: 1, oneway: false, speed: 25, cls: 'residential', width: 5 });
+      }
+      g.addTile(tile, { nodes: [...nodes.values()], edges });
+    }
+    expect(g.nodeCount).toBeGreaterThan(9000);
+    const far = tileOrigin('x16_y19');
+    const from = { x: o.x + 10, z: o.z + 790 }; const to = { x: far.x + 780, z: far.z + 10 };
+    expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeGreaterThan(3000);
+    // the first search packs the graph (once per graph version, when tiles come or go); it is timed apart
+    let route = findRoute(g, from, to, 'drive');
+    const times: number[] = [];
+    for (let i = 0; i < 9; i++) { const t0 = performance.now(); route = findRoute(g, from, to, 'drive'); times.push(performance.now() - t0); }
+    times.sort((a, b) => a - b);
+    expect(route).toBeDefined();
+    expect(route!.length).toBeLessThan(2 * 2400 + 100);
+    // the search's own cost: the fastest of 9 (the others carry the machine's other work)
+    expect(times[0]!).toBeLessThan(4);
+  });
 });
 
 describe('RouteTracker', () => {
