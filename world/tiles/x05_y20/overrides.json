@@ -1,0 +1,7 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a446854016": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Balbodh Secondary School"},
+    "a446854018": {"style": "institutional", "levels": 2, "roof": "flat"}
+  }
+}
