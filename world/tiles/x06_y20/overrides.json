@@ -1,0 +1,8 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a446979124": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Nabin Jyoti English Boarding School"},
+    "a446979126": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a446979128": {"style": "institutional", "levels": 1, "roof": "flat"}
+  }
+}
