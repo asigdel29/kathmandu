@@ -11,8 +11,7 @@
   "site": {
     "kind": "page",
     "height": 1,
-    "below": 6,
-    "riverHalfWidth": 9
+    "below": 6
   },
   "params": {
     "parts": [
@@ -34,13 +33,15 @@
           "podium": {
             "levels": 3,
             "rise": 0.2,
-            "grow": 0.4
+            "grow": 0.5
           },
           "storeys": {
             "count": 1,
             "height": 3.6
           }
-        }
+        },
+        "ground": "fit",
+        "fitTo": "high"
       },
       {
         "kit": "shikhara",
@@ -62,7 +63,9 @@
             "rise": 0.2,
             "grow": 0.4
           }
-        }
+        },
+        "ground": "fit",
+        "fitTo": "high"
       }
     ]
   }
