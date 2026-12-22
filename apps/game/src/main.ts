@@ -21,6 +21,7 @@ import type { Trap } from './boot/errorTrap.ts';
 import { Input, type DriveAxes } from './input/Input.ts';
 import type { MapScreen } from './map/MapScreen.ts';
 import type { Minimap } from './map/Minimap.ts';
+import type { RouteTracker } from './map/route.ts';
 import { headingFromDirection, type XZ } from './map/projection.ts';
 import { Waypoint } from './map/waypoint.ts';
 import type { DebugMission } from './missions/debug.ts';
@@ -672,12 +673,14 @@ async function main(): Promise<void> {
   const waypoint = new Waypoint();
   let minimap: Minimap | undefined;
   let mapScreen: MapScreen | undefined;
+  let route: RouteTracker | undefined;
   const installMaps = async (): Promise<void> => {
     const kit = await loadMaps();
+    route = new kit.RouteTracker();
     minimap = new kit.Minimap(document.body);
     mapScreen = new kit.MapScreen(document.body, manifest, await loadHeroesJson(), (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); }, (p) => { drive?.driveHere(p); });
     input.carry.delete('KeyM');
-    expose({ minimap, mapScreen });
+    expose({ minimap, mapScreen, route });
   };
   // The reporting code, the lost-context watcher (it saves, then the paper card asks for a reload, which resumes here) and the card ride in the maps chunk.
   const installErrors = async (): Promise<void> => { (await loadUi()).installErrors(trap, () => ({ mode: debug.mode, x: focus.x, z: focus.z }), renderer.domElement, () => writeSave(storage, snapshot())); };
@@ -1258,7 +1261,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { impacts, prints, life, follow, director, farField: farField.field ?? farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper: street?.weatherPaper, strings: street?.strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
+  window.__ktm = { impacts, prints, life, follow, director, farField: farField.field ?? farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, route, waypoint, missionMarkers, hud, menus, weather, weatherPaper: street?.weatherPaper, strings: street?.strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
@@ -1601,14 +1604,18 @@ async function main(): Promise<void> {
     const yaw = car ? car.yaw : rideYaw() ?? player.heading;
     const headingDeg = director.mode === 'explore' ? director.view.heading : headingFromDirection(Math.sin(yaw), Math.cos(yaw));
     const info = waypoint.update(focus.x, focus.z);
-    hud.setWaypoint(info && { distance: info.distance, relDeg: relativeBearing(info.bearing, headingFromDirection(camDir.x, camDir.z)) });
+    // The route to the waypoint, else the mission's or the job's target (map/route.ts; it searches only when it must).
+    const jobs = drive?.markers() ?? [];
+    route?.follow(graph, focus, waypoint.target, missionMarkers, jobs, car !== null, wallNow);
+    const g = info && (route?.guide(focus) ?? info);
+    hud.setWaypoint(g && { distance: g.distance, relDeg: relativeBearing(g.bearing, headingFromDirection(camDir.x, camDir.z)) });
     minimapAcc += frameDt;
     if (minimapAcc >= MINIMAP_INTERVAL_S) {
       minimapAcc = 0;
-      minimap?.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: [...missionMarkers, ...(drive?.markers() ?? [])], waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
+      minimap?.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: [...missionMarkers, ...jobs], waypoint: waypoint.target, route: route?.ahead(focus), tone: toneFor(clock.time, sunNow()) });
     }
     const mapOpen = mapScreen?.isOpen ?? false;
-    if (mapScreen && mapOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: [...missionMarkers, ...(drive?.markers() ?? [])], waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
+    if (mapScreen && mapOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: [...missionMarkers, ...jobs], waypoint: waypoint.target, route: route?.ahead(focus), tone: toneFor(clock.time, sunNow()) });
     debug.mapOpen = mapOpen;
     document.body.classList.toggle('map-open', mapOpen);
     debug.waypoint = waypoint.target ?? null;
