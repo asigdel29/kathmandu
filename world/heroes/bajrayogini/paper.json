@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 5203,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "terrace", "height": 4.65, "below": 9, "riverHalfWidth": 9 },
+  "params": {
+    "parts": [
+      {
+        "kit": "pagoda", "at": [0, 0], "yawDeg": 0, "scale": 1, "seedOffset": 0,
+        "params": { "width": 6.8, "depth": 6.8, "tiers": 3, "storeyHeight": 3.6, "taper": 0.62, "shrink": 0.75, "overhang": 2.2, "gilt": true, "body": "brick", "finial": 2.5,
+          "podium": { "levels": 2, "rise": 0.24, "grow": 1 } }
+      },
+      {
+        "kit": "pagoda", "at": [12, 3], "yawDeg": 0, "scale": 1, "seedOffset": 1,
+        "params": { "width": 5.6, "depth": 5.6, "tiers": 2, "storeyHeight": 3, "taper": 0.6, "shrink": 0.7, "overhang": 1.8, "gilt": true, "body": "brick", "finial": 1.8,
+          "podium": { "levels": 1, "rise": 0.24, "grow": 1 } }
+      },
+      { "kit": "lion", "at": [-2, 5.9], "yawDeg": 0, "scale": 1, "seedOffset": 3, "params": { "height": 1.2 } },
+      { "kit": "lion", "at": [2, 5.9], "yawDeg": 0, "scale": 1, "seedOffset": 7, "params": { "height": 1.2 } },
+      { "kit": "plinth", "at": [4, -6.2], "yawDeg": 0, "scale": 1, "seedOffset": 13, "params": { "steps": 16, "width": 3, "run": 0.3, "rise": 0.16, "headingDeg": 180, "parapet": 0, "fit": "ground" } },
+      { "kit": "plinth", "at": [-4.2, 19], "yawDeg": 0, "scale": 1, "seedOffset": 9, "baseY": -3.45, "params": { "steps": 40, "width": 2.4, "run": 0.25, "rise": 0.2, "headingDeg": 0, "parapet": 0.6, "fit": "none" } }
+    ]
+  }
+}
