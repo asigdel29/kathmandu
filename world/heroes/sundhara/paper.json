@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1828,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": [
+    "#E8902B",
+    "#3F7DB3"
+  ],
+  "site": {
+    "kind": "terrace",
+    "height": 0.05,
+    "below": 10,
+    "riverHalfWidth": 9
+  },
+  "params": {
+    "parts": [
+      {
+        "kit": "shikhara",
+        "at": [
+          -30.0,
+          -0.4
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 10,
+        "params": {
+          "width": 1.0,
+          "height": 1.1,
+          "layers": 6,
+          "cornerTowers": 0,
+          "gilt": false,
+          "storeys": {
+            "count": 1,
+            "height": 0.9
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -27.5,
+          -0.4
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 11,
+        "params": {
+          "width": 1.0,
+          "height": 1.1,
+          "layers": 6,
+          "cornerTowers": 0,
+          "gilt": false,
+          "storeys": {
+            "count": 1,
+            "height": 0.9
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -25.0,
+          -0.4
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 12,
+        "params": {
+          "width": 1.0,
+          "height": 1.1,
+          "layers": 6,
+          "cornerTowers": 0,
+          "gilt": true,
+          "storeys": {
+            "count": 1,
+            "height": 0.9
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -22.5,
+          -0.4
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 13,
+        "params": {
+          "width": 1.0,
+          "height": 1.1,
+          "layers": 6,
+          "cornerTowers": 0,
+          "gilt": false,
+          "storeys": {
+            "count": 1,
+            "height": 0.9
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          -20.0,
+          -0.4
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 14,
+        "params": {
+          "width": 1.0,
+          "height": 1.1,
+          "layers": 6,
+          "cornerTowers": 0,
+          "gilt": false,
+          "storeys": {
+            "count": 1,
+            "height": 0.9
+          }
+        }
+      },
+      {
+        "kit": "column",
+        "at": [
+          -21.25,
+          -0.4
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 20,
+        "params": {
+          "height": 5.5,
+          "gilt": false
+        }
+      }
+    ]
+  }
+}

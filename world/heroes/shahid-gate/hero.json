@@ -1,0 +1,43 @@
+{
+  "slug": "shahid-gate",
+  "name": "Shahid Gate",
+  "nameNe": "शहीद गेट",
+  "tier": "C",
+  "lat": 27.699587,
+  "lon": 85.314966,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x15_y16",
+  "footprint": [
+    [
+      85.3149203,
+      27.699682
+    ],
+    [
+      85.3150117,
+      27.699682
+    ],
+    [
+      85.3150117,
+      27.699492
+    ],
+    [
+      85.3149203,
+      27.699492
+    ],
+    [
+      85.3149203,
+      27.699682
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Shahid_Gate",
+    "https://www.openstreetmap.org/way/193705373",
+    "https://commons.wikimedia.org/wiki/File:Sahid_gate_(Martyrs_Gate).JPG",
+    "https://commons.wikimedia.org/wiki/File:Arch_and_Dharahara_tower_(2971502239).jpg",
+    "https://www.academia.edu/6399743/Memorial_Architecture",
+    "https://sajha.com/index.cfm?action=archived&controller=Threads&threadid=95291",
+    "https://farakdhar.com/story/23486/martious-door-23486",
+    "https://kathmandupost.com/miscellaneous/2015/06/12/man-of-bronze"
+  ]
+}

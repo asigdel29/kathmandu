@@ -1,0 +1,10 @@
+{
+  "buildings": {
+    "a449455578": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Maryward School"},
+    "a449455580": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a688618742": {"style": "institutional"},
+    "a449455574": {"style": "institutional", "levels": 3, "roof": "flat", "name": "West Wing School"},
+    "a449472880": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Namuna English Academy"},
+    "a634271932": {"style": "institutional", "name": "NEA,Lubhoo Branch"}
+  }
+}

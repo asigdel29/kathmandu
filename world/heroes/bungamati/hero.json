@@ -1,0 +1,31 @@
+{
+  "slug": "bungamati",
+  "name": "Bungamati",
+  "nameNe": "बुङ्गमती",
+  "tier": "C",
+  "lat": 27.6296548,
+  "lon": 85.3021183,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x13_y06",
+  "footprint": [
+    [85.3019875, 27.6297688],
+    [85.3021903, 27.6297778],
+    [85.3022917, 27.6297145],
+    [85.302312, 27.629624],
+    [85.3022511, 27.6295517],
+    [85.3020686, 27.6295336],
+    [85.3019875, 27.6296059],
+    [85.3019875, 27.6297688]
+  ],
+  "references": [
+    "https://www.openstreetmap.org/way/363529870",
+    "https://www.openstreetmap.org/way/442472145",
+    "https://www.openstreetmap.org/way/310189120",
+    "https://myrepublica.nagariknetwork.com/news/rato-matsyendranath-a-historical-and-cultural-exploration-of-patan-and-bung-24-16.html",
+    "https://kathmandupost.com/valley/2019/07/14/without-machhindranath-temple-bungamati-residents-feel-homeless",
+    "https://commons.wikimedia.org/wiki/File:Le_temple_de_Rato_Machhendranath_(Bungamati)_(8629058200).jpg",
+    "https://commons.wikimedia.org/wiki/File:Sur_la_place_du_temple_(Bungamati,_N%C3%A9pal)_(8627949005).jpg",
+    "https://commons.wikimedia.org/wiki/File:NepaLens_01.jpg"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "tundikhel",
+  "name": "Tundikhel",
+  "nameNe": "टुँडिखेल",
+  "tier": "B",
+  "lat": 27.7045769,
+  "lon": 85.3150621,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x15_y17",
+  "footprint": [[85.3149437, 27.704559], [85.3149518, 27.704619], [85.3151805, 27.7045949], [85.3151724, 27.7045349], [85.3149437, 27.704559]],
+  "references": [
+    "https://en.wikipedia.org/wiki/Tundikhel",
+    "https://www.openstreetmap.org/way/81148060",
+    "https://www.openstreetmap.org/way/195516754",
+    "https://www.openstreetmap.org/way/184884797",
+    "https://commons.wikimedia.org/wiki/File:People_gathering_at_Khula_Manch_in_April_1990.jpg",
+    "https://commons.wikimedia.org/wiki/File:Tundikhel.jpg"
+  ]
+}

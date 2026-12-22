@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1513,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "none", "height": 1, "below": 6, "riverHalfWidth": 9 },
+  "params": {
+    "parts": [
+      {
+        "kit": "pagoda", "at": [0, 0], "yawDeg": 0, "scale": 1, "seedOffset": 0,
+        "baseY": -3.02,
+        "params": { "width": 6.0, "tiers": 3, "storeyHeight": 2.6, "taper": 0.72, "shrink": 0.88, "overhang": 1.3, "gilt": false, "body": "brick", "finial": 2.3,
+          "podium": { "levels": 2, "rise": 0.44, "grow": 0.5 } }
+      }
+    ]
+  }
+}

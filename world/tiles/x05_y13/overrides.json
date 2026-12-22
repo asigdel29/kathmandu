@@ -1,0 +1,17 @@
+{
+  "buildings": {
+    "a412990520": {"style": "temple_brick", "levels": 1, "name": "Matatirtha Temple"},
+    "a448951384": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shri Jana Bikash Secondary School"},
+    "a448951402": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Shri Jana Bikash Secondary School"},
+    "a448951412": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shri Jana Bikash Secondary School"},
+    "a448951420": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shri Jana Bikash Secondary School"},
+    "a2559751006": {"style": "institutional", "name": "Shri Jana Bikash Secondary School"},
+    "a2576163856": {"style": "institutional", "name": "Shri Jana Bikash Secondary School"},
+    "a448951400": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shree Mahalaxmi Lower Secondary School"},
+    "a448951410": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Shree Mahalaxmi Lower Secondary School"},
+    "a448951422": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shree Mahalaxmi Lower Secondary School"},
+    "a448951444": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Shree Mahalaxmi Lower Secondary School"},
+    "a2564152290": {"style": "institutional", "name": "Shree Mahalaxmi Lower Secondary School"},
+    "a2564152292": {"style": "institutional", "name": "Shree Mahalaxmi Lower Secondary School"}
+  }
+}
