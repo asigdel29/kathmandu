@@ -1,0 +1,9 @@
+{
+  "buildings": {
+    "a450559066": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Jitpurfedi Higher Secondary School"},
+    "a450559064": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a450559062": {"style": "institutional", "levels": 3, "roof": "pitched"},
+    "a450570912": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Nagarjun Thula Gaun Higher Secondary School"},
+    "a450570914": {"style": "institutional", "levels": 4, "roof": "pitched"}
+  }
+}
