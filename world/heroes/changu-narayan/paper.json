@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 8117,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "terrace", "height": 0.23, "below": 0.6, "riverHalfWidth": 9 },
+  "params": {
+    "parts": [
+      {
+        "kit": "pagoda", "at": [15, -10], "yawDeg": 104.7, "scale": 1, "seedOffset": 0,
+        "params": { "width": 9.6, "depth": 9.6, "tiers": 2, "storeyHeight": 5.2, "taper": 0.75, "shrink": 0.6, "overhang": 2.6, "gilt": false, "body": "brick", "finial": 3,
+          "podium": { "levels": 4, "rise": 0.24, "grow": 0.5 } }
+      },
+      { "kit": "lion", "at": [8.3, -13.62], "yawDeg": 104.7, "scale": 1, "seedOffset": 3, "params": { "height": 1.4 } },
+      { "kit": "lion", "at": [7.38, -9.86], "yawDeg": 104.7, "scale": 1, "seedOffset": 7, "params": { "height": 1.4 } },
+      { "kit": "column", "at": [6.09, -15.44], "yawDeg": 104.7, "scale": 1, "seedOffset": 11, "params": { "height": 6, "gilt": true } }
+    ]
+  }
+}
