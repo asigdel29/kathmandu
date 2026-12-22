@@ -1,0 +1,8 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2844410784": {"remove": true},
+    "a2844410858": {"remove": true},
+    "a2844410898": {"remove": true}
+  }
+}

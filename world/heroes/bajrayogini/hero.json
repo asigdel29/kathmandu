@@ -1,0 +1,28 @@
+{
+  "slug": "bajrayogini",
+  "name": "Vajrayogini (Sankhu)",
+  "nameNe": "वज्रयोगिनी, साँखु",
+  "tier": "C",
+  "lat": 27.7437454,
+  "lon": 85.4670493,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x34_y22",
+  "footprint": [
+    [85.4669823, 27.7438015],
+    [85.4672218, 27.7438015],
+    [85.4672421, 27.7437454],
+    [85.467232, 27.743664],
+    [85.4669823, 27.743664],
+    [85.4669823, 27.7438015]
+  ],
+  "references": [
+    "https://dlbs.liberal.ntu.edu.tw/FULLTEXT/JR-BH/bh117483.htm",
+    "https://en.wikipedia.org/wiki/Bajrayogini_Temple",
+    "https://commons.wikimedia.org/wiki/File:Bajrayogini_Temple_at_Bajrayogini.jpg",
+    "http://kathmandu-valley-temples.com/ktmvalley_php/main.php?object=011.008.001.&site=rundgang",
+    "https://www.wikidata.org/wiki/Q4848945",
+    "https://www.openstreetmap.org/way/235411212",
+    "https://www.openstreetmap.org/way/235411214"
+  ]
+}

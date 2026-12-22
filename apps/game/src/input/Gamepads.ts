@@ -10,6 +10,8 @@ export class Gamepads {
   private present: boolean;
   /** The reading handed out every frame (one object, written in place). */
   private readonly frame = newPadFrame();
+  /** The pad of the last read (its rumble motors are the haptics' device); undefined with none. */
+  current: Gamepad | undefined;
 
   constructor() {
     this.present = this.pick() !== undefined;
@@ -32,8 +34,9 @@ export class Gamepads {
 
   /** What the pad asks for in this frame; undefined with no pad connected. `exploring`: the map camera is the active one. */
   read(exploring: boolean): PadFrame | undefined {
-    if (!this.present) return undefined;
+    if (!this.present) return (this.current = undefined);
     const pad = this.pick();
+    this.current = pad;
     if (!pad) {
       this.present = false;
       return undefined;

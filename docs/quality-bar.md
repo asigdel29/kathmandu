@@ -25,7 +25,7 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | Input buffering | Partial | `input/Input.ts` | `carry` and `endFrame(keepPresses)` keep a press until a reader takes it. A timed buffer is absent. |
 | Hitstop | Not for this game | none | The game has no combat. A crash is in the scope of feedback layering. |
 | Impact frame | Not for this game | none | The game has no combat. |
-| Screen shake / trauma | Gap | `camera/FollowCamera.ts` | The camera has no shake. |
+| Screen shake / trauma | Partial | `camera/FollowCamera.ts` | `addTrauma` shakes the chase camera (trauma squared, at most 0.25 m and 1.2 deg, gone in 0.5 s, seeded noise). Reduced motion and `?shake=0` remove it. The crash impact event (#362) does not feed it yet. |
 | Camera lead / look-ahead | Have | `camera/FollowCamera.ts` | In a ride the look-at point settles ahead along the velocity (`leadDistance`). Reduced motion and `?camlead=0` remove the lead. |
 | Camera damping / smoothing | Have | `camera/FollowCamera.ts` | A critically damped spring follows the player. The input of the player is not damped. |
 | Acceleration curves | Partial | `vehicles/VehicleBody.ts` | Each vehicle has its own force and mass. The force is constant up to the top speed. |
@@ -48,8 +48,8 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | Procedural animation | Have | `paper/gait.ts`, `paper/puppet.ts` | All limb angles are functions of the distance walked. |
 | Ragdoll / active ragdoll | Not for this game | none | No figure falls. The people wait for moving vehicles. |
 | Juice | Partial | `paper/buildings/rise.ts`, `audio/paperSfx.ts` | The world rises with a spring and a flap sound. The actions of the player get little. |
-| Feedback layering (sound + visual + haptic) | Gap | `main.ts` (`enter`, `exit`) | Enter, exit and a crash have no sound, no motion and no haptic. |
-| Haptics / rumble | Gap | none | The code does not call `navigator.vibrate` or a gamepad actuator. |
+| Feedback layering (sound + visual + haptic) | Partial | `main.ts` (`enter`, `exit`), `input/haptics.ts` | Enter, exit and a crash have no sound and no motion. They have a haptic pulse. |
+| Haptics / rumble | Have | `input/haptics.ts` | A crash, enter and exit, and a fare paid give a pulse: a gamepad rumble, or `navigator.vibrate` on a phone. |
 | Adaptive triggers | Not for this game | none | The Gamepad API of the browser has no trigger force control. |
 | Aim assist / magnetism | Partial | `main.ts` (`nearestWithin`), `camera/streetSnap.ts` | E takes the nearest vehicle in 3 m. A start in Walk snaps to a street. |
 | Input dead zones / response curves | Partial | `input/padMap.ts` (PR #265) | The sticks have a round dead zone of 0.18. The response is linear. |

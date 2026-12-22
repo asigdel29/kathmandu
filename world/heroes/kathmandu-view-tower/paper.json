@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 2015,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "page", "height": 1, "below": 6, "paving": "#C9C2B4", "riverHalfWidth": 9 },
+  "params": {
+    "parts": [
+      {
+        "kit": "facade", "at": [0, 0], "yawDeg": 48, "scale": 1, "seedOffset": 0, "ground": "fit", "fitTo": "high",
+        "params": { "length": 56, "depth": 34, "bays": 14, "storeys": 4, "storeyHeight": 3.3, "plaster": "white", "arcade": false }
+      },
+      {
+        "kit": "facade", "at": [0, 0], "yawDeg": 48, "scale": 1, "seedOffset": 1, "baseY": 14.752,
+        "params": { "length": 56, "depth": 34, "bays": 14, "storeys": 4, "storeyHeight": 3.3, "plaster": "white", "arcade": false }
+      },
+      {
+        "kit": "facade", "at": [0, 0], "yawDeg": 48, "scale": 1, "seedOffset": 2, "baseY": 20,
+        "params": { "length": 54, "depth": 32, "bays": 14, "storeys": 4, "storeyHeight": 4.371, "plaster": "white", "arcade": false }
+      }
+    ]
+  }
+}

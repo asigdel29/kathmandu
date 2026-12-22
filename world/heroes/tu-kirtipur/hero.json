@@ -1,0 +1,28 @@
+{
+  "slug": "tu-kirtipur",
+  "name": "Tribhuvan University",
+  "nameNe": "त्रिभुवन विश्वविद्यालय",
+  "tier": "C",
+  "lat": 27.6792842,
+  "lon": 85.2937204,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x12_y13",
+  "footprint": [
+    [85.2932538, 27.6794729],
+    [85.2934567, 27.6794729],
+    [85.293974, 27.6794908],
+    [85.2940146, 27.6794549],
+    [85.2940146, 27.6789519],
+    [85.2932538, 27.6790147],
+    [85.2932538, 27.6794729]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Tribhuvan_University",
+    "https://commons.wikimedia.org/wiki/Category:Tribhuvan_University",
+    "https://commons.wikimedia.org/wiki/File:TU_building.jpg",
+    "https://www.openstreetmap.org/way/177616023",
+    "https://www.openstreetmap.org/way/954501489",
+    "https://www.openstreetmap.org/way/328701969"
+  ]
+}

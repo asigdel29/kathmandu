@@ -1,0 +1,8 @@
+{
+  "buildings": {
+    "a447001812": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Trikon Public School"},
+    "a447001796": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a1296112814": {"style": "institutional"},
+    "a1296112812": {"style": "institutional"}
+  }
+}

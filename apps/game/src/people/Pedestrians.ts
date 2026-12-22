@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { TileId } from '@ktm/geo';
 import palette from '../../../../world/style/palette.json';
 import { FOOT_CLASSES, type GraphEdge, type NavGraph } from '../traffic/NavGraph.ts';
-import { makePath, pointAt, resolveOverlaps, stepWalker, type Path, type Walker, type XZ } from './steer.ts';
+import { makePath, pointAt, resolveOverlaps, stepWalker, type Path, type PathPoint, type Walker, type XZ } from './steer.ts';
 import { FIGURE_POOL_DEFAULT, FigurePool, type FigurePerson } from './PedFigures.ts';
 import type { PuppetBatch } from './PuppetBatch.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
@@ -102,6 +102,8 @@ const NEIGHBOUR_M = 3;
 const CROSSING_LINK_M = 2.5;
 const SPEED_MIN = 1.1; const SPEED_SPAN = 0.5;
 
+/** Where a person will be along the path, read into one object (the check runs for every person every frame). */
+const _ahead: PathPoint = { x: 0, z: 0, tx: 1, tz: 0 };
 /**
  * Distance along `path` from s to the first sample (every 0.5 m, up to `lookahead`) inside the swept box of a vehicle:
  * the box covers the vehicle plus CAR_MARGIN_M and the road CAR_AHEAD_S ahead of it. 0 when the person is already in it;
@@ -111,7 +113,7 @@ export function conflictDistance(path: Path, s: number, cars: readonly PedCar[],
   if (cars.length === 0) return Infinity;
   for (let d = 0; d <= lookahead + 1e-9; d += CONFLICT_STEP_M) {
     if (s + d > path.length + 1e-9 && d > 0) break;
-    const p = pointAt(path, s + d);
+    const p = pointAt(path, s + d, _ahead);
     for (const c of cars) {
       const fx = Math.sin(c.yaw); const fz = Math.cos(c.yaw);
       const rx = p.x - c.x; const rz = p.z - c.z;

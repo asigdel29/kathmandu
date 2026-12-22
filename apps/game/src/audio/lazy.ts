@@ -4,12 +4,12 @@ import type { AudioFrame, AudioState, GameAudio, PaperGesture } from './Audio.ts
 /** Bell sources of the loaded tiles (the `TempleSources` of temples.ts). */
 export interface Temples { all: THREE.Vector3[]; sync(tiles: Iterable<{ id: string; buildings?: THREE.Mesh[] | undefined }>): void }
 /** The part of the game's sound the page drives. */
-export type AudioEngine = Pick<GameAudio, 'state' | 'record' | 'start' | 'prime' | 'warm' | 'toggleMute' | 'gesture' | 'update' | 'restart' | 'renderStems'>;
+export type AudioEngine = Pick<GameAudio, 'state' | 'record' | 'start' | 'prime' | 'warm' | 'toggleMute' | 'gesture' | 'update' | 'restart' | 'renderStems' | 'door' | 'impact'>;
 /** What the module that holds the sound code offers; it is fetched on the first gesture. */
 export interface AudioModule { create(): AudioEngine; temples(): Temples }
 export type AudioLoader = () => Promise<AudioModule>;
 
-const initial = (): AudioState => ({ started: false, muted: false, loaded: 0, night: 0, flaps: 0, steps: 0, notes: 0, bells: 0, wings: 0, rumble: 0 });
+const initial = (): AudioState => ({ started: false, muted: false, loaded: 0, night: 0, flaps: 0, steps: 0, notes: 0, bells: 0, wings: 0, rumble: 0, knocks: 0, impacts: 0, impact: 0 });
 
 /**
  * The sound code (the synthesis, the score, the offline mix) is not needed to draw the city. This stands in for the
@@ -82,6 +82,12 @@ export class LazyAudio {
   gesture(g: PaperGesture): void { this.real?.gesture(g); }
 
   update(f: AudioFrame): void { this.real?.update(f); }
+
+  /** E at a vehicle (dropped before the sound code is there: nothing is audible then). */
+  door(kind: 'enter' | 'exit'): void { this.real?.door(kind); }
+
+  /** A crash of the driven vehicle (dropped before the sound code is there). */
+  impact(strength: number): void { this.real?.impact(strength); }
 
   /** Back to t = 0 (the capture hook's restart). */
   restart(listener?: { x: number; z: number; yaw: number }): void {

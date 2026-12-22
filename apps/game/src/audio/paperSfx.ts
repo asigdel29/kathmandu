@@ -62,6 +62,76 @@ export class FlapPlanner {
   reset(): void { this.col.reset(); this.last = -Infinity; this.now = 0; this.spoke = null; }
 }
 
+// ---- the player's actions: enter, exit, a crash ----------------------------------------------------------------
+
+/** The peak level of a knock at strength 1: louder than a flap (0.13), as a crash is rarer and larger. */
+export const KNOCK_LEVEL = 0.2;
+/** The knock's level for a strength from 0 to 1: a soft tap for a door, the full knock for a hard crash. */
+export function knockLevel(strength: number): number { return KNOCK_LEVEL * (0.15 + 0.85 * clamp(Number.isFinite(strength) ? strength : 0, 0, 1)); }
+/** The strength of the soft knock that closes a door (enter) or opens it (exit). */
+export const DOOR_KNOCK = { enter: 0.2, exit: 0.14 } as const;
+
+/**
+ * A card knock: a fist on a box of card. One dull thump through two low band-passes, a little buzz of the card for a hard
+ * hit, low-passed under the flap's corner. A harder hit is lower and rings longer. Returns { buf, level } as the kit's sounds do.
+ */
+export function synthKnock({ strength = 0.5, seed = 1, sr = 48000 }: { strength?: number; seed?: number; sr?: number } = {}): { buf: Float32Array; level: number } {
+  const s = clamp(Number.isFinite(strength) ? strength : 0, 0, 1), r = mulberry32(seed);
+  const dur = 0.08 + 0.12 * s, n = Math.ceil((dur + 0.01) * sr);
+  const noise = noiseGen((r() * 4294967296) | 0);
+  const gr = new Float32Array(n), out = new Float32Array(n);
+  grain(gr, sr, noise, 0.001, 1, 0.003 + 0.004 * s);
+  grain(gr, sr, noise, 0.004 + r() * 0.004, 0.45, 0.002 + 0.002 * s);
+  for (let k = 0, m = Math.round(1 + 4 * s); k < m; k++) grain(gr, sr, noise, 0.012 + r() * dur * 0.5, 0.18 * s * (0.6 + 0.8 * r()), 0.0015 + r() * 0.002);
+  const body = new Biquad('bp', (210 - 80 * s) * (0.92 + 0.16 * r()), 1.5, sr), box = new Biquad('bp', (480 - 120 * s) * (0.9 + 0.2 * r()), 2.2, sr);
+  const lp1 = new Biquad('lp', 1150, 0.6, sr), lp2 = new Biquad('lp', 1150, 0.6, sr), hp = new Biquad('hp', 55, 0.7, sr);
+  for (let i = 0; i < n; i++) {
+    const x = 1.4 * body.run(gr[i]!) + 0.7 * box.run(gr[i]!) + 0.08 * gr[i]!;
+    out[i] = hp.run(lp2.run(lp1.run(x)));
+  }
+  finish(out, sr, { attack: 0.0015, tailFrom: 0.55, peakWithin: 0.012 });
+  return { buf: out, level: knockLevel(s) };
+}
+
+/** One sound of the player's actions: a door (enter, exit) or a crash, its strength (0 to 1) and the simulation clock. */
+export interface ActionSound { kind: 'enter' | 'exit' | 'impact'; strength: number; t: number; seed: number }
+
+/**
+ * The sounds of the player's own actions, through a flap planner of their own (the world's rising tiles do not drown them):
+ * at most one in a step, none within FLAP_GAP_S of the last, so a quick second press or the bounces after a crash do not
+ * stack. Of a door and a crash in one step the crash speaks (it is the larger gesture).
+ */
+export class ActionSounds {
+  private planner: FlapPlanner;
+  private strength = new Map<string, number>();
+  private count = 0;
+  constructor(speak: (s: ActionSound) => void) {
+    this.planner = new FlapPlanner((f) => {
+      const kind = f.key as ActionSound['kind'];
+      speak({ kind, strength: this.strength.get(kind) ?? 0, t: f.t, seed: f.seed });
+    });
+  }
+
+  /** E at a vehicle: one flap and a soft knock, if the planner lets it speak. */
+  door(kind: 'enter' | 'exit'): void { this.add(kind, DOOR_KNOCK[kind], 0.3); }
+
+  /** A crash of the strength (0 to 1) given: one knock at that level. */
+  impact(strength: number): void {
+    const s = clamp(Number.isFinite(strength) ? strength : 0, 0, 1);
+    this.add('impact', Math.max(s, this.strength.get('impact') ?? 0), 0.5 + 0.5 * s);
+  }
+
+  private add(kind: ActionSound['kind'], strength: number, size: number): void {
+    this.strength.set(kind, strength);
+    this.planner.add({ size, up: kind !== 'exit', pan: 0, distance: 0, key: kind, seed: hashSeed('action', kind, this.count++) });
+  }
+
+  /** Once per step, with the simulation clock: voices at most one of the actions since the last call. */
+  flush(now: number): void { this.planner.flush(now); this.strength.clear(); }
+
+  reset(): void { this.planner.reset(); this.strength.clear(); this.count = 0; }
+}
+
 // ---- footsteps ---------------------------------------------------------------------------------------------------
 
 /**

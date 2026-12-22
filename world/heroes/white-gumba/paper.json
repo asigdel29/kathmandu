@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 8417,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "terrace", "height": 0.16, "below": 9, "riverHalfWidth": 9 },
+  "params": {
+    "parts": [
+      {
+        "kit": "facade", "at": [8.1, -0.05], "yawDeg": 86.6, "scale": 1, "seedOffset": 0,
+        "params": { "length": 18.5, "depth": 24, "bays": 5, "storeys": 3, "storeyHeight": 3.6, "plaster": "white", "arcade": false,
+          "portico": { "bays": 3, "projection": 2, "rise": 1, "pediment": false } }
+      },
+      {
+        "kit": "facade", "at": [11.1, -0.2], "yawDeg": 86.6, "scale": 1, "seedOffset": 5,
+        "params": { "length": 12, "depth": 14, "bays": 3, "storeys": 4, "storeyHeight": 3.6, "plaster": "white", "arcade": false }
+      },
+      {
+        "kit": "facade", "at": [13.1, -0.3], "yawDeg": 86.6, "scale": 1, "seedOffset": 9,
+        "params": { "length": 6, "depth": 6, "bays": 3, "storeys": 4, "storeyHeight": 4.3, "plaster": "white", "arcade": false }
+      },
+      {
+        "kit": "facade", "at": [-18.9, 9.5], "yawDeg": 182.6, "scale": 1, "seedOffset": 13,
+        "params": { "length": 18.1, "depth": 7.8, "bays": 5, "storeys": 2, "storeyHeight": 3.4, "plaster": "white", "arcade": false }
+      },
+      {
+        "kit": "facade", "at": [-39, 0], "yawDeg": -90, "scale": 1, "seedOffset": 17,
+        "params": { "length": 14, "depth": 14, "bays": 5, "storeys": 3, "storeyHeight": 3.3, "plaster": "white", "arcade": false }
+      }
+    ]
+  }
+}

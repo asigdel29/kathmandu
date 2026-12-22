@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a452084214": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Divya Jyoti Secondary School"},
+    "a452084216": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a452084220": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Tri Ratna Cooperative Secondary School"},
+    "a452084210": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a2528923976": {"style": "tin_shed", "levels": 1}
+  }
+}
