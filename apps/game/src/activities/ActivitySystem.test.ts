@@ -83,7 +83,9 @@ describe('taxi fares', () => {
     const mid = kind(s.view(), 'taxi');
     expect(mid.fare).toBe(meterFare(TARIFF, { distanceM: 1000, waitS: 0, night: false }));
     expect(mid.destination!.distanceM).toBeGreaterThan(0);
+    expect(s.paid).toBe(0);
     s.tick(tick(dest.x, dest.z, 0, 0.1));
+    expect(s.paid, 'a fare paid counts once').toBe(1);
     const paid = kind(s.view(), 'taxi');
     expect(paid.phase).toBe('paid');
     expect(paid.total).toBeGreaterThan(0); expect(paid.rides).toBe(1);
@@ -192,7 +194,9 @@ describe('momo delivery', () => {
     expect(kind(s.view(), 'momo').heat).toBeCloseTo(0.5, 6);
     expect(kind(s.view(), 'momo').secondsLeft).toBeCloseTo(180, 6);
     const drop = s.markers()[0]!;
+    expect(s.paid).toBe(0);
     s.tick(tick(drop.x, drop.z, 0, 0));
+    expect(s.paid, 'a delivery made counts once').toBe(1);
     const done = kind(s.view(), 'momo');
     expect(done).toMatchObject({ phase: 'done', tip: 50, deliveries: 1, total: MOMO.baseFee + 50 });
     const toasts = s.takeToasts();
@@ -278,5 +282,8 @@ describe('ride share through the system', () => {
     s.tick(tick(drop!.x, drop!.z, 0));
     expect(kind(s.view(), 'ride')).toMatchObject({ phase: 'rate', rides: 1 });
     expect(s.takeToasts().map((t) => t.text)).toContain('Ride done');
+    expect(s.paid, 'a ride done counts once').toBe(1);
+    s.stop();
+    expect(s.paid, 'stop() starts the count again').toBe(0);
   });
 });
