@@ -1,5 +1,5 @@
 /**
- * Wind on instanced paper: a vertex-shader bend about the foot (or the hanging line) of a card, driven by one shared
+ * Wind on instanced (or batched) paper: a vertex-shader bend about the foot (or the hanging line) of a card, driven by one shared
  * clock, phased by where each instance stands. Sway only on flags, laundry, awnings and garlands; tree crowns barely.
  * `amp` is the lean in radians at one metre above (or below) the pivot line, kept to half of what feels right.
  */
@@ -34,7 +34,9 @@ export function applySway(m: THREE.Material, s: SwaySpec): void {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uPropTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-#ifdef USE_INSTANCING
+#if defined( USE_BATCHING )
+float swPh = batchingMatrix[3].x * 0.37 + batchingMatrix[3].z * 0.61;
+#elif defined( USE_INSTANCING )
 float swPh = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.61;
 #else
 float swPh = 0.0;
@@ -76,9 +78,14 @@ export function applyBillboard(m: THREE.Material, limit = 0): void {
     prev.call(m, shader, renderer);
     shader.vertexShader = shader.vertexShader
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-#ifdef USE_INSTANCING
-float bbYaw = atan( -instanceMatrix[0].z, instanceMatrix[0].x );
-vec3 bbTo = cameraPosition - instanceMatrix[3].xyz;
+#if defined( USE_INSTANCING ) || defined( USE_BATCHING )
+#ifdef USE_BATCHING
+mat4 bbM = batchingMatrix;
+#else
+mat4 bbM = instanceMatrix;
+#endif
+float bbYaw = atan( -bbM[0].z, bbM[0].x );
+vec3 bbTo = cameraPosition - bbM[3].xyz;
 float bbRel = atan( bbTo.x, bbTo.z ) - bbYaw;
 bbRel -= 3.14159265 * floor( bbRel / 3.14159265 + 0.5 );
 bbRel -= clamp( bbRel, -${lim}, ${lim} );
@@ -86,7 +93,7 @@ float bbC = cos( bbRel ), bbS = sin( bbRel );
 objectNormal = vec3( bbC * objectNormal.x + bbS * objectNormal.z, objectNormal.y, -bbS * objectNormal.x + bbC * objectNormal.z );
 #endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-#ifdef USE_INSTANCING
+#if defined( USE_INSTANCING ) || defined( USE_BATCHING )
 transformed = vec3( bbC * transformed.x + bbS * transformed.z, transformed.y, -bbS * transformed.x + bbC * transformed.z );
 #endif`);
   };
