@@ -1,0 +1,11 @@
+{
+  "buildings": {
+    "a471197914": {"style": "temple_brick", "name": "Sangameshwar Mahadev"},
+    "a2745532006": {"style": "temple_brick", "name": "Gaa:khu: Bun:Ga:"},
+    "a684245890": {"name": "Radhe radhe temple"},
+    "a684245916": {"name": "Shyam Shyam Sadhana Sadan"},
+    "a441189422": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Chakrawarti Habi College of Health Science"},
+    "a1677164822": {"style": "institutional", "name": "Chakrawarti Habi College of Health Science"},
+    "a1394179956": {"style": "rcc_plaster_white", "name": "Bhatbhateni Supermarket"}
+  }
+}
