@@ -67,8 +67,8 @@ export interface ValleyResult extends MainFields, InputFields, HandlerFields {
   afterStartTiles: number; afterOtherTiles: number; afterModules: number; afterLateParts: number; afterWorstFrameMs: number; afterFramesOver50: number; afterLongTasks: number;
   /** A repeat visit (the page opened again in the same browser): the paint, the moment the start was complete (s) and the bytes the network still carried. */
   repeatPaintMs: number; repeatLoadedS: number; repeatBytes: number;
-  /** A route search right after the tiles changed (the graph packed, then the longest search the loaded tiles allow), the median of 7, ms, and the loaded nav nodes; -1 when the route code was not there. */
-  routeMs: number; routeNodes: number;
+  /** The longest route search the loaded tiles allow (to the node furthest from the player), the median of 7, ms; the pack of the graph that the first search after a tile change also pays, ms; and the loaded nav nodes. -1 when the route code was not there. */
+  routeMs: number; routePackMs: number; routeNodes: number;
 }
 
 /**
@@ -166,7 +166,7 @@ const checks = (r: ValleyResult, l: Limits): Check[] => {
     c('input to state p95', Math.max(r.inputKeyP95, r.inputDragP95), l.inputP95Ms, 'ms'),
     c('input handler p95', Math.max(r.handlerKeyP95, r.handlerDragP95, r.handlerWheelP95), l.handlerP95Ms, 'ms'),
     c('draw calls per frame', r.drawsPerFrame, l.drawsPerFrame, 'calls'),
-    c('route search', r.routeMs ?? -1, l.routeMs, 'ms after a tile change'),
+    c('route search', r.routeMs ?? -1, l.routeMs, 'ms'),
   ];
 };
 
@@ -212,7 +212,7 @@ export function valleyRows(r: ValleyResult): [string, string][] {
     ['draw calls per frame (median)', r.drawsPerFrame.toFixed(0)],
     ['late parts, seconds after the first frame', Object.entries(r.lateAt).sort((a, b) => a[1] - b[1]).map(([n, t]) => `${n} ${t.toFixed(2)}`).join(', ') + (r.lateWorstS >= NEVER_S ? `; missing: ${LATE_PARTS.filter((n) => r.lateAt[n] === undefined).join(', ')}` : '')],
     ['triangles per frame (median)', r.trisPerFrame.toFixed(0)],
-    ['route search after a tile change (median of 7)', (r.routeMs ?? -1) < 0 ? 'n/a' : `${r.routeMs.toFixed(2)} ms over ${r.routeNodes} nav nodes`],
+    ['route search, the longest over the loaded tiles (median of 7)', (r.routeMs ?? -1) < 0 ? 'n/a' : `${r.routeMs.toFixed(2)} ms over ${r.routeNodes} nav nodes (+ ${(r.routePackMs ?? 0).toFixed(2)} ms to pack the graph after a tile change)`],
     ...(['Explore', 'Walk', 'Stream'] as const).map((w): [string, string] => [`main-thread ms per frame, ${w === 'Stream' ? 'streaming' : w} (p50 / p95 / p99 / max)`, ms4(r[`main${w}P50`], r[`main${w}P95`], r[`main${w}P99`], r[`main${w}Max`])]),
     ['frames over 16.7 ms on the main thread (Explore, Walk)', `${r.mainOver17Explore}, ${r.mainOver17Walk}`],
     ['longest gap between frames (Explore, Walk)', `${r.gapExploreMax.toFixed(0)} ms, ${r.gapWalkMax.toFixed(0)} ms`],

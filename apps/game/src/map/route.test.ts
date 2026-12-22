@@ -120,6 +120,20 @@ describe('RouteTracker', () => {
     expect(t.route).toBeDefined();
   });
 
+  it('follows the waypoint first, then the mission target, then the job marker, and drives when in a vehicle', () => {
+    const g = block(true);
+    const t = new RouteTracker();
+    const at = world(100, 100);
+    t.follow(g, at, undefined, [], [world(300, 300)], true, 0);
+    expect(t.route!.length).toBeCloseTo(600, 6); // driving: not against the one-way edge
+    t.follow(g, at, undefined, [world(100, 400)], [world(300, 300)], false, 10);
+    expect(t.route!.length).toBeCloseTo(300, 6);
+    t.follow(g, at, world(300, 100), [world(100, 400)], [], false, 20);
+    expect(t.route!.length).toBeCloseTo(200, 6);
+    t.follow(g, at, undefined, [], [], false, 30);
+    expect(t.route).toBeUndefined();
+  });
+
   it('cuts the line at the player and guides along the road', () => {
     const g = block(false);
     const t = new RouteTracker();
@@ -139,7 +153,7 @@ describe('routeBench', () => {
     expect(b.runs).toBe(3);
     expect(b.nodes).toBe(6);
     expect(b.found).toBe(true);
-    expect(b.maxMs).toBeGreaterThanOrEqual(b.medianMs);
-    expect(b.medianMs).toBeGreaterThanOrEqual(b.searchMs);
+    expect(b.searchMaxMs).toBeGreaterThanOrEqual(b.searchMs);
+    expect(b.packMs).toBeGreaterThanOrEqual(0);
   });
 });

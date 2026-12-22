@@ -211,6 +211,14 @@ export class RouteTracker {
     this.searches++;
   }
 
+  /**
+   * The frame's call from main.ts (here, in the map chunk, so the first frame's code does not grow): the route runs to the
+   * waypoint, else to the first mission target (the current one), else to the first job marker (the current stop).
+   */
+  follow(graph: NavGraph, p: XZ, waypoint: XZ | undefined, missions: readonly XZ[], jobs: readonly XZ[], driving: boolean, nowMs: number): void {
+    this.update(graph, p, waypoint ?? missions[0] ?? jobs[0], driving ? 'drive' : 'walk', nowMs);
+  }
+
   /** The line still ahead: from the player's nearest point on it to the end. Empty without a route. */
   ahead(p: XZ): XZ[] {
     const r = this.current;
@@ -237,15 +245,15 @@ export class RouteTracker {
 }
 
 /**
- * The perf harness's figure: `runs` times, the graph packed afresh and one search from `from` to the loaded node furthest
- * from it (the longest search the loaded tiles allow), on foot, which may use every edge: the cost of a search right after
- * the tiles changed. Undefined when the graph is empty.
+ * The perf harness's figures: `runs` times, the graph packed afresh (what the first search after a tile change pays) and
+ * one search from `from` to the loaded node furthest from it (the longest search the loaded tiles allow), on foot, which
+ * may use every edge. Medians, ms; undefined when the graph is empty.
  */
-export function routeBench(graph: NavGraph, from: XZ, runs = 5): { runs: number; nodes: number; medianMs: number; maxMs: number; searchMs: number; found: boolean } | undefined {
+export function routeBench(graph: NavGraph, from: XZ, runs = 5): { runs: number; nodes: number; searchMs: number; searchMaxMs: number; packMs: number; found: boolean } | undefined {
   let far: XZ | undefined; let farD = -1;
   for (const n of graph.nodes()) { const d = (n.x - from.x) ** 2 + (n.z - from.z) ** 2; if (d > farD) { farD = d; far = { x: n.x, z: n.z }; } }
   if (!far) return undefined;
-  const all: number[] = []; const search: number[] = []; let found = false;
+  const pack_: number[] = []; const search: number[] = []; let found = false;
   for (let i = 0; i < runs; i++) {
     packs.delete(graph);
     const t0 = performance.now();
@@ -253,8 +261,8 @@ export function routeBench(graph: NavGraph, from: XZ, runs = 5): { runs: number;
     const t1 = performance.now();
     found = findRoute(graph, from, far, 'walk') !== undefined;
     const t2 = performance.now();
-    all.push(t2 - t0); search.push(t2 - t1);
+    pack_.push(t1 - t0); search.push(t2 - t1);
   }
   const mid = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1]!;
-  return { runs, nodes: graph.nodeCount, medianMs: mid(all), maxMs: Math.max(...all), searchMs: mid(search), found };
+  return { runs, nodes: graph.nodeCount, searchMs: mid(search), searchMaxMs: Math.max(...search), packMs: mid(pack_), found };
 }

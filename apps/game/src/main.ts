@@ -618,15 +618,13 @@ async function main(): Promise<void> {
   if (!lean) await installExplore(); else defer('explore', 1, installExplore);
   // The minimap and full map show the same mission targets as the in-world markers.
   const missionMarkers: XZ[] = [];
-  /** The mission target the route leads to: the current one. */
-  let missionAim: XZ | undefined;
   let markers: Markers | undefined;
   let missions: MissionSystem | undefined;
   const installMissions = (rt: MissionsRuntime) => {
     const pins = new rt.Markers(scene);
     markers = pins;
     missions = new rt.MissionSystem(rt.MISSIONS, {
-      set(targets) { pins.set(targets); missionMarkers.length = 0; for (const t of targets) missionMarkers.push({ x: t.x, z: t.z }); missionAim = targets.find((t) => t.current) ?? targets[0]; },
+      set(targets) { pins.set(targets); missionMarkers.length = 0; for (const t of targets) missionMarkers.push({ x: t.x, z: t.z }); },
     });
     menus.attachMissions(new rt.MissionCards(document.getElementById('paper-ui')!, { onAccept: (i) => { missions?.accept(i); }, markPointer: () => { menus.markPointer(); } }));
     if (window.__ktm) Object.assign(window.__ktm, { missions, markers });
@@ -1575,19 +1573,18 @@ async function main(): Promise<void> {
     const yaw = car ? car.yaw : rideYaw() ?? player.heading;
     const headingDeg = director.mode === 'explore' ? director.view.heading : headingFromDirection(Math.sin(yaw), Math.cos(yaw));
     const info = waypoint.update(focus.x, focus.z);
-    // The route runs to the waypoint, else to the current mission target, else to the job's; the search runs only when the tracker asks for one.
+    // The route to the waypoint, else the mission's or the job's target (map/route.ts; it searches only when it must).
     const jobs = drive?.markers() ?? [];
-    route?.update(graph, focus, waypoint.target ?? missionAim ?? jobs.find((t) => t.current) ?? jobs[0], car ? 'drive' : 'walk', wallNow);
-    const guide = info && route?.guide(focus);
-    hud.setWaypoint(info && { distance: guide?.distance ?? info.distance, relDeg: relativeBearing(guide?.bearing ?? info.bearing, headingFromDirection(camDir.x, camDir.z)) });
-    const routeAhead = route?.ahead(focus);
+    route?.follow(graph, focus, waypoint.target, missionMarkers, jobs, car !== null, wallNow);
+    const g = info && (route?.guide(focus) ?? info);
+    hud.setWaypoint(g && { distance: g.distance, relDeg: relativeBearing(g.bearing, headingFromDirection(camDir.x, camDir.z)) });
     minimapAcc += frameDt;
     if (minimapAcc >= MINIMAP_INTERVAL_S) {
       minimapAcc = 0;
-      minimap?.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: [...missionMarkers, ...jobs], waypoint: waypoint.target, route: routeAhead, tone: toneFor(clock.time, sunNow()) });
+      minimap?.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: [...missionMarkers, ...jobs], waypoint: waypoint.target, route: route?.ahead(focus), tone: toneFor(clock.time, sunNow()) });
     }
     const mapOpen = mapScreen?.isOpen ?? false;
-    if (mapScreen && mapOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: [...missionMarkers, ...jobs], waypoint: waypoint.target, route: routeAhead, tone: toneFor(clock.time, sunNow()) });
+    if (mapScreen && mapOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: [...missionMarkers, ...jobs], waypoint: waypoint.target, route: route?.ahead(focus), tone: toneFor(clock.time, sunNow()) });
     debug.mapOpen = mapOpen;
     document.body.classList.toggle('map-open', mapOpen);
     debug.waypoint = waypoint.target ?? null;

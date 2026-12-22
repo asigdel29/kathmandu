@@ -22,7 +22,7 @@ const run = (over: Partial<ValleyResult> = {}): ValleyResult => ({
   inputKeyP50: 0.1, inputKeyP95: 0.3, inputKeyP99: 0.5, inputKeyMax: 1, inputDragP50: 0.1, inputDragP95: 0.3, inputDragP99: 0.5, inputDragMax: 1, inputWheelP50: 0.1, inputWheelP95: 0.3, inputWheelP99: 0.5, inputWheelMax: 1,
   handlerKeyP50: 0.01, handlerKeyP95: 0.05, handlerKeyP99: 0.1, handlerKeyMax: 0.2, handlerDragP50: 0.01, handlerDragP95: 0.05, handlerDragP99: 0.1, handlerDragMax: 0.2, handlerWheelP50: 0.01, handlerWheelP95: 0.05, handlerWheelP99: 0.1, handlerWheelMax: 0.2,
   paintMs: 60, htmlMs: 12, handoffS: 1.8, loadedS: 2.1, bytesToLoaded: 7 * 1048576, startTiles: 11, afterStartTiles: 0, afterOtherTiles: 12, afterModules: 0, afterLateParts: 0, afterWorstFrameMs: 40, afterFramesOver50: 0, afterLongTasks: 0,
-  repeatPaintMs: 40, repeatLoadedS: 0.4, repeatBytes: 20 * 1024, routeMs: 1.2, routeNodes: 7752, ...over,
+  repeatPaintMs: 40, repeatLoadedS: 0.4, repeatBytes: 20 * 1024, routeMs: 1.2, routePackMs: 2, routeNodes: 7752, ...over,
 });
 
 it('passes a run inside every limit and reports the targets it does not meet', () => {
@@ -56,7 +56,7 @@ it('holds a route search over the loaded tiles to its limit on any machine, and 
   expect(violations(run({ routeMs: 4.5 }), budgets).map((c) => c.name)).toEqual(['route search']);
   expect(violations(run({ hardware: false, routeMs: 4.5 }), budgets).map((c) => c.name)).toEqual(['route search']);
   expect(violations(run({ routeMs: -1 }), budgets)).toEqual([]);
-  expect(valleyTable(run())).toContain('1.20 ms over 7752 nav nodes');
+  expect(valleyTable(run())).toContain('1.20 ms over 7752 nav nodes (+ 2.00 ms to pack the graph after a tile change)');
 });
 
 it('names each figure that is past its limit, and holds the frame rate from below', () => {
