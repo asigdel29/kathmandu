@@ -58,6 +58,38 @@ export interface VehicleLod {
   far: THREE.Mesh[];
   /** The meshes that throw a shadow when the vehicle does (the driver's too). */
   casters: THREE.Mesh[];
+  /**
+   * The branches of the rig only the vehicle in full draws (its body's cards, its wheels): while it is far the walk of the
+   * scene's matrices steps over them, and walks only its root, its far mesh and the way to its seat and driver.
+   */
+  branches: THREE.Object3D[];
+}
+
+/** What a branch of a vehicle drawn far does when the scene's matrices are walked: nothing (nothing below it is drawn). */
+function stepOver(): void { /* far */ }
+
+const RENDERABLE = (o: THREE.Object3D): boolean => (o as THREE.Mesh).isMesh === true || (o as THREE.Line).isLine === true || (o as THREE.Points).isPoints === true || (o as THREE.Sprite).isSprite === true;
+
+/**
+ * The children of the root and of the nodes on the way down to the seat that hold only meshes of the vehicle in full: off
+ * the way to the seat, not a far mesh, and with nothing else drawn below them.
+ */
+function branchesOf(rig: VehicleRig, near: readonly THREE.Mesh[], far: readonly THREE.Mesh[]): THREE.Object3D[] {
+  const way = new Set<THREE.Object3D>();
+  for (let o: THREE.Object3D | null = rig.seatFrame; o && o !== rig.root; o = o.parent) way.add(o);
+  if (!isUnder(rig.seatFrame, rig.root)) return [];
+  const nearSet = new Set<THREE.Object3D>(near);
+  const out: THREE.Object3D[] = [];
+  for (const node of [rig.root, ...way]) {
+    if (node === rig.seatFrame) continue; // the driver sits below it, and is walked
+    for (const c of node.children) {
+      if (way.has(c) || far.includes(c as THREE.Mesh)) continue;
+      let only = true;
+      c.traverse((o) => { if (RENDERABLE(o) && !nearSet.has(o)) only = false; });
+      if (only) out.push(c);
+    }
+  }
+  return out;
 }
 
 interface FarPart { geometry: THREE.BufferGeometry; material: THREE.Material; castShadow: boolean; receiveShadow: boolean; customDepthMaterial?: THREE.Material }
@@ -117,17 +149,23 @@ export function attachLod(rig: VehicleRig): VehicleLod | undefined {
     if (p.castShadow) casters.push(mesh);
     return mesh;
   });
-  return { near, far, casters };
+  return { near, far, casters, branches: branchesOf(rig, near, far) };
 }
 
 /**
  * Draw a rig in full or far ('off' is the owner's: it hides the root). Going far the body's roll is put back to level, so
- * the driver sits in the far body as in the one in full; coming back, the owner poses the hinges again.
+ * the driver sits in the far body as in the one in full, and the walk of the scene's matrices steps over the branches only
+ * the vehicle in full draws; coming back, they are walked again (their matrices are worked out afresh at the next walk) and
+ * the owner poses the hinges again.
  */
 export function setLevel(rig: VehicleRig, lod: VehicleLod, level: Exclude<LodLevel, 'off'>): void {
   const far = level === 'far';
   for (const m of lod.near) m.visible = !far;
   for (const m of lod.far) m.visible = far;
+  for (const b of lod.branches) {
+    if (far) b.updateMatrixWorld = stepOver;
+    else if (Object.prototype.hasOwnProperty.call(b, 'updateMatrixWorld')) { delete (b as { updateMatrixWorld?: unknown }).updateMatrixWorld; b.matrixWorldNeedsUpdate = true; }
+  }
   if (far) setRoll(rig, 0);
 }
 

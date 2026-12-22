@@ -156,3 +156,57 @@ describe('a vehicle with a body back in full', () => {
     v.dispose();
   }, 120_000);
 });
+
+describe('a parked vehicle drawn far, and the walk of the matrices', () => {
+  it('walks only its root, far mesh and seat while far; driven or near again, every card is walked and stands on its body', async () => {
+    const THREE = await import('three');
+    const { installCanvas } = await import('../paper/buildings/testing.ts');
+    const { paperTextures } = await import('../paper/lib/paperkit-3d.js');
+    const { VehicleTunings } = await import('@ktm/schema');
+    const { Vehicle } = await import('./Vehicle.ts');
+    const tunings = VehicleTunings.parse((await import('../../../../world/vehicles.json')).default).vehicles;
+    installCanvas();
+    const paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as never, { size: 64 });
+    const proto = THREE.Object3D.prototype.updateMatrixWorld;
+    let visits = 0;
+    const count = function (this: import('three').Object3D, force?: boolean) { visits++; return proto.call(this, force); };
+    const nodes = (o: import('three').Object3D) => { let n = 0; o.traverse(() => n++); return n; };
+    const near = { x: 0, y: 0, z: 5, focalPx: 1000 }, far = { x: 0, y: 0, z: 100, focalPx: 500 };
+    /** Its matrices are fresh when working them out again from the scene down leaves them as they are. */
+    const fresh = (o: import('three').Object3D) => { const at = o.matrixWorld.clone(); o.updateWorldMatrix(true, false); return at.equals(o.matrixWorld); };
+    for (const type of ['taxi', 'motorbike', 'bus'] as const) {
+      const scene = new THREE.Scene();
+      const walk = () => { visits = 0; THREE.Object3D.prototype.updateMatrixWorld = count; try { scene.updateMatrixWorld(); } finally { THREE.Object3D.prototype.updateMatrixWorld = proto; } return visits; };
+      const v = new Vehicle(scene, type, tunings[type], new THREE.Vector3(0, 0, 0), 0, paper);
+      const pos = { x: 0, y: 1, z: 0 }, rot = { x: 0, y: 0, z: 0, w: 1 };
+      const wheel = { suspension: 0.3, steering: 0, rotation: 0 };
+      (v as unknown as { body: unknown }).body = { translation: () => pos, rotation: () => rot, wheel: () => wheel, steerAngle: 0, speedMs: 0, dispose: () => {} };
+      const { lod } = v as unknown as { lod: import('./vehicleLod.ts').VehicleLod };
+      v.syncVisual(); v.detail(near);
+      const full = walk();
+      expect(full, type).toBe(nodes(scene));
+      v.detail(far);
+      // it rolls on while far: the root follows the body
+      pos.x = 12; pos.z = -30; rot.y = Math.sin(0.35); rot.w = Math.cos(0.35); wheel.rotation = 3;
+      v.syncVisual();
+      const stepped = walk();
+      expect(stepped, type).toBeLessThan(full / 2);
+      for (const m of lod.far) expect(fresh(m), type).toBe(true);
+      expect(fresh(v.seatFrame), type).toBe(true); // the seat is where a full walk puts it
+      expect(v.seatFrame.getWorldPosition(new THREE.Vector3()).x, type).toBeGreaterThan(6);
+      // entered while far: in full at once, every card walked and standing where the body now is
+      v.occupied = true;
+      v.detail(far);
+      expect(walk(), type).toBe(full);
+      for (const m of lod.near) expect(fresh(m), type).toBe(true);
+      // left standing and far again, then near: the same
+      v.occupied = false;
+      v.detail(far); walk();
+      pos.x = -8; v.syncVisual();
+      v.detail({ ...near, x: pos.x, z: pos.z + 5 });
+      expect(walk(), type).toBe(full);
+      for (const m of lod.near) expect(fresh(m), type).toBe(true);
+      v.dispose();
+    }
+  }, 120_000);
+});

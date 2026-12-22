@@ -97,8 +97,6 @@ export function prBody({ input, result, checkLines, validateLines, issue }: PrBo
     ...validateLines,
     '```',
     '',
-    'Human author: Anubhav Sigdel (anu@getlora.com)',
-    '',
   ].join('\n');
 }
 

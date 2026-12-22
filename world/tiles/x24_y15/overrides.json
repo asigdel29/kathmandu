@@ -1,0 +1,14 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a687377460": {"style": "rcc_plaster_white", "name": "North point mall"},
+    "a1052889236": {"style": "rcc_plaster_white", "levels": 3, "roof": "flat", "name": "RunShoes"},
+    "a1019582024": {"style": "institutional", "name": "Urban Health Center"},
+    "a440591142": {"style": "institutional", "levels": 2},
+    "a613566124": {"style": "institutional", "name": "Bode Khanepani Sanstha"},
+    "a605970572": {"style": "temple_brick", "name": "Gumba"},
+    "a440591096": {"style": "institutional", "levels": 3, "name": "Lotus Innovative School"},
+    "a441178196": {"style": "institutional", "levels": 3, "name": "Bode Higher Secondary School"},
+    "a440591108": {"style": "institutional", "levels": 2, "name": "Shree Gyan Bikash Primary School"}
+  }
+}

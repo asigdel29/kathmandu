@@ -17,10 +17,15 @@ describe('prBody', () => {
   const input = fixtureInput({ overridesText: JSON.stringify({ zone: 'suburb', defaultLevels: 3, buildings: { a200001: { style: 'institutional', levels: 3 }, a200004: { remove: true } } }) });
   const result = checkTile(input);
   const body = prBody({ input, result, checkLines: formatResult(result), validateLines: [`OK ${FIXTURE_ID}`], issue: 208 });
-  it('has the four sections in order and the author line last', () => {
+  it('has the four sections in order and ends with the Test Evidence section', () => {
     const heads = [...body.matchAll(/^## .*$/gm)].map((m) => m[0]);
     expect(heads).toEqual(['## Why', '## What', '## How to Review', '## Test Evidence']);
-    expect(body.trimEnd().split('\n').at(-1)).toBe('Human author: Anubhav Sigdel (anu@getlora.com)');
+    const evidence = body.slice(body.indexOf('## Test Evidence'));
+    expect(evidence).toMatch(/^## Test Evidence\n\n```\n[\s\S]*\n```\n*$/);
+  });
+  it('carries no email address and no author footer', () => {
+    expect(body).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/);
+    expect(body).not.toMatch(/Human author/);
   });
   it('names the tile, counts the files and quotes the rule of each removal', () => {
     expect(body).toMatch(/Tile x10_y10 \(Fixture Tole\)/);
