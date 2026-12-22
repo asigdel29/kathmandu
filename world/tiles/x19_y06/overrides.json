@@ -1,0 +1,108 @@
+{
+  "buildings": {
+    "a695644210": {
+      "style": "temple_brick",
+      "name": "Saraswati Mandir"
+    },
+    "a450871964": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Blue Bird School"
+    },
+    "a450871970": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Blue Bird School"
+    },
+    "a450871988": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Blue Bird School"
+    },
+    "a450871990": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Blue Bird School"
+    },
+    "a450872006": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Blue Bird School"
+    },
+    "a450871960": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Everest School"
+    },
+    "a450871966": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched",
+      "name": "Surachana English School"
+    },
+    "a450871972": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Surachana English School"
+    },
+    "a450871974": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Surachana English School"
+    },
+    "a450872002": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Surachana English School"
+    },
+    "a450886500": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Vishwo Vidya Mandir"
+    },
+    "a450886514": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat",
+      "name": "Vishwo Vidya Mandir"
+    },
+    "a448507650": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a450872004": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a684618724": {
+      "style": "institutional",
+      "levels": 2,
+      "name": "Sungava english school"
+    },
+    "a684618384": {
+      "style": "rcc_plaster_white",
+      "name": "NMB Bank"
+    },
+    "a1043535150": {
+      "name": "Thaiba Christian church"
+    },
+    "a998505064": {
+      "name": "hira textile"
+    },
+    "a998536612": {
+      "name": "laraib febric pvt.ltd."
+    }
+  }
+}
