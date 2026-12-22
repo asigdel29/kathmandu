@@ -1,6 +1,6 @@
-# x19_y27 - दुलालटोल (Dulal Tol)
+# x19_y27 - दुलाल टोल (Dulal Tol)
 
-- The partition names the tile after Dulal Tol (दुलालटोल). Its tole point is 801 m north-east of the centre, 277 m past the tile edge, in x20_y28.
+- The partition names the tile after Dulal Tol (दुलाल टोल). Its tole point is 801 m north-east of the centre, 277 m past the tile edge, in x20_y28.
 - A reverse geocode puts the whole tile in Budhanilkantha Municipality. The centre and the two north corners are in ward 5, the two south corners in ward 4.
 - A tertiary road with the live-map ref F77 crosses the north of the tile. It runs 1,472 m from (234, 0) to the east edge at (800, 263).
 - The data has 120 buildings and 4,282 m of vehicle road. None of the buildings stand in the north-west quarter.
