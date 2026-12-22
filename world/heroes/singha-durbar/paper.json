@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1903,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": [
+    "#E8902B",
+    "#3F7DB3"
+  ],
+  "site": {
+    "kind": "terrace",
+    "height": 7.14,
+    "below": 12,
+    "riverHalfWidth": 9
+  },
+  "params": {
+    "parts": [
+      {
+        "kit": "facade",
+        "at": [
+          0,
+          -28.7
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "length": 102.6,
+          "depth": 8,
+          "bays": 17,
+          "storeys": 3,
+          "storeyHeight": 5.5,
+          "plaster": "white",
+          "arcade": true,
+          "portico": {
+            "bays": 5,
+            "projection": 6.5,
+            "rise": 1.5,
+            "pediment": true
+          }
+        }
+      },
+      {
+        "kit": "plinth",
+        "at": [
+          0,
+          0
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "steps": 34,
+          "width": 10,
+          "run": 0.35,
+          "rise": 0.21,
+          "headingDeg": 0,
+          "parapet": 0,
+          "fit": "none"
+        }
+      },
+      {
+        "kit": "lion",
+        "at": [
+          -6.2,
+          0.8
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 1,
+        "params": {
+          "height": 2
+        }
+      },
+      {
+        "kit": "lion",
+        "at": [
+          6.2,
+          0.8
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 2,
+        "params": {
+          "height": 2
+        }
+      }
+    ]
+  }
+}
