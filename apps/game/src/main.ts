@@ -1062,6 +1062,65 @@ async function main(): Promise<void> {
     player.teleport(at.x, groundY(at.x, at.z) + CAPSULE_LIFT_M, at.z);
     startFlight(g, yaw, R.FLIGHT_VIEW.glider);
   };
+
+  // ---- Explore <-> Walk -----------------------------------------------------------------------------------------
+  // Ahead of the rides: a link that starts a ride runs `doAction` before the frame loop, and it needs these made by then.
+  let modeBusy = false;
+  let queuedMode: 'walk' | 'explore' | undefined;
+  const showMode = (m: 'explore' | 'walk') => { cameraUi.setMode(m); menus.setCameraMode(m); };
+  /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
+  const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
+  /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
+  const toWalk = async (): Promise<void> => {
+    if (director.mode !== 'explore') return;
+    if (modeBusy || director.flying) { queuedMode = 'walk'; return; }
+    modeBusy = true;
+    try {
+      const v = { ...director.view };
+      // the full-detail ring under the view comes first: he must have ground to land on
+      ringLv = 0;
+      await streamer.update(new THREE.Vector3(v.x, 0, v.z), lean ? 'nearest' : true, 0);
+      // The tile under the view is in; the tiles within reach of the spot he is set down on (the street he snaps to may be across a tile edge) follow before he is placed.
+      if (lean) await streamer.around(v.x, v.z, WALK_REACH_M);
+      await heroes.update(streamer.loaded());
+      await ensureHero(); // he is made by now unless the first step on foot comes within a moment of the first frame
+      if (director.mode !== 'explore' || director.flying) return;
+      const gy0 = groundY(v.x, v.z);
+      // he stands on the nearest street or path when the point under the centre is inside a block
+      const nearTiles = [...streamer.loaded().values()].filter((t) => t.lod === 0 && t.nav).map((t) => ({ origin: tileOrigin(t.id), nodes: t.nav!.nodes, edges: t.nav!.edges }));
+      const at = snapToStreet(v.x, v.z, nearTiles, v.heading);
+      const gy = at.moved > 0 ? groundY(at.x, at.z) : gy0;
+      player.teleport(at.x, gy + CAPSULE_LIFT_M, at.z);
+      player.heading = Math.PI - (at.heading * Math.PI) / 180; // faces the way the camera looks, turned to the lane when he was moved onto one
+      player.mesh.visible = true; player.setActive(true);
+      input.lockEnabled = true; exploreInput.cancel();
+      showMode('walk');
+      director.beginWalk({ x: at.x, y: gy + 0.9, z: at.z, heading: at.heading });
+    } finally { modeBusy = false; }
+  };
+  /**
+   * Explore -> Walk (Drive, Sail and Fly all start with the hero on the ground). With `landed` it waits for the camera's hand-off to
+   * land; without, only until the hero stands on the ground (the camera is still on its way to him).
+   */
+  const ensureWalk = async (landed = true): Promise<void> => {
+    if (director.mode !== 'explore') return;
+    await toWalk();
+    for (let i = 0; i < 250 && (director.mode === 'explore' || modeBusy || (landed && director.flying)); i++) {
+      await new Promise<void>((r) => setTimeout(r, 40));
+      if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk();
+    }
+  };
+  /** Exit: the camera moves back out to the map camera over the same spot and heading. */
+  const toExplore = (): void => {
+    if (director.mode !== 'walk') return;
+    if (director.flying) { queuedMode = 'explore'; return; }
+    if (sailing || flight) { say(flight ? 'E steps out first' : 'E steps ashore first'); return; }
+    if (driving) exit(driving);
+    input.lockEnabled = false; input.releasePointer();
+    showMode('explore');
+    director.beginExplore(() => { if (director.mode === 'explore') heroAway(); });
+  };
+
   const doAction = async (a: Action): Promise<void> => {
     if (busy) return;
     busy = true;
@@ -1686,63 +1745,6 @@ async function main(): Promise<void> {
     look.render(simTime, lensFocus);
     latency.submits++;
     street?.roadNames.update(camera, lensFocus, innerWidth, innerHeight);
-  };
-
-  // ---- Explore <-> Walk -----------------------------------------------------------------------------------------
-  let modeBusy = false;
-  let queuedMode: 'walk' | 'explore' | undefined;
-  const showMode = (m: 'explore' | 'walk') => { cameraUi.setMode(m); menus.setCameraMode(m); };
-  /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
-  const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
-  /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
-  const toWalk = async (): Promise<void> => {
-    if (director.mode !== 'explore') return;
-    if (modeBusy || director.flying) { queuedMode = 'walk'; return; }
-    modeBusy = true;
-    try {
-      const v = { ...director.view };
-      // the full-detail ring under the view comes first: he must have ground to land on
-      ringLv = 0;
-      await streamer.update(new THREE.Vector3(v.x, 0, v.z), lean ? 'nearest' : true, 0);
-      // The tile under the view is in; the tiles within reach of the spot he is set down on (the street he snaps to may be across a tile edge) follow before he is placed.
-      if (lean) await streamer.around(v.x, v.z, WALK_REACH_M);
-      await heroes.update(streamer.loaded());
-      await ensureHero(); // he is made by now unless the first step on foot comes within a moment of the first frame
-      if (director.mode !== 'explore' || director.flying) return;
-      const gy0 = groundY(v.x, v.z);
-      // he stands on the nearest street or path when the point under the centre is inside a block
-      const nearTiles = [...streamer.loaded().values()].filter((t) => t.lod === 0 && t.nav).map((t) => ({ origin: tileOrigin(t.id), nodes: t.nav!.nodes, edges: t.nav!.edges }));
-      const at = snapToStreet(v.x, v.z, nearTiles, v.heading);
-      const gy = at.moved > 0 ? groundY(at.x, at.z) : gy0;
-      player.teleport(at.x, gy + CAPSULE_LIFT_M, at.z);
-      player.heading = Math.PI - (at.heading * Math.PI) / 180; // faces the way the camera looks, turned to the lane when he was moved onto one
-      player.mesh.visible = true; player.setActive(true);
-      input.lockEnabled = true; exploreInput.cancel();
-      showMode('walk');
-      director.beginWalk({ x: at.x, y: gy + 0.9, z: at.z, heading: at.heading });
-    } finally { modeBusy = false; }
-  };
-  /**
-   * Explore -> Walk (Drive, Sail and Fly all start with the hero on the ground). With `landed` it waits for the camera's hand-off to
-   * land; without, only until the hero stands on the ground (the camera is still on its way to him).
-   */
-  const ensureWalk = async (landed = true): Promise<void> => {
-    if (director.mode !== 'explore') return;
-    await toWalk();
-    for (let i = 0; i < 250 && (director.mode === 'explore' || modeBusy || (landed && director.flying)); i++) {
-      await new Promise<void>((r) => setTimeout(r, 40));
-      if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk();
-    }
-  };
-  /** Exit: the camera moves back out to the map camera over the same spot and heading. */
-  const toExplore = (): void => {
-    if (director.mode !== 'walk') return;
-    if (director.flying) { queuedMode = 'explore'; return; }
-    if (sailing || flight) { say(flight ? 'E steps out first' : 'E steps ashore first'); return; }
-    if (driving) exit(driving);
-    input.lockEnabled = false; input.releasePointer();
-    showMode('explore');
-    director.beginExplore(() => { if (director.mode === 'explore') heroAway(); });
   };
 
   // ---- the capture hook (window.__papercraft): restart(); step(T) on a fixed clock -------------------------------
