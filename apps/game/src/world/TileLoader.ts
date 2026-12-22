@@ -7,7 +7,7 @@ import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type Pap
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { waterTriangles } from '../sail/waterTris.ts';
 import { inAerodrome } from '../air/aerodrome.ts';
-import { cutUnderWater, heroWaterAt, heroWaters, levelBoatWater, waterFlat, type HeroWater } from './heroWater.ts';
+import type { TileWater } from './heroWater.ts';
 import { WallGrid } from '../physics/walls.ts';
 import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';
 import { boundTile, tileSphere } from './tileBounds.ts';
@@ -103,10 +103,14 @@ export class TileLoader {
   private heightsIn = new Map<TileId, Float32Array>();
   /** Page stats of the tiles built so far (the capture hook reads them). */
   readonly pageStats = new Map<TileId, PageStats>();
-  /** The heroes' standing water: the ground under it is cut as heights arrive, and the page prints no contour card on it. */
-  private waters: HeroWater[];
+  /**
+   * The heroes' standing water: the ground under it is cut as heights arrive, and the page prints no contour card on it.
+   * Its code is a chunk of its own, asked for only when a hero in the manifest has water (none in the first frame's core).
+   */
+  private water?: Promise<TileWater>;
   constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials) {
-    this.waters = heroWaters(manifest.heroes ?? {});
+    const heroes = manifest.heroes ?? {};
+    if (Object.values(heroes).some((h) => (h.paper as { site?: { water?: unknown } } | undefined)?.site?.water)) this.water = import('./heroWater.ts').then((k) => k.tileWater(heroes));
   }
 
   /** The priority the files are asked for with: 'high' while the loading screen waits for them, so they come before anything else the page fetches. */
@@ -142,7 +146,9 @@ export class TileLoader {
         if (!r.ok) return undefined;
         const buf = await r.arrayBuffer();
         let h: Float32Array;
-        try { h = cutUnderWater(id, readHeight(buf), this.waters); } catch (e) { console.warn(`tile ${id}:`, e); return undefined; }
+        try { h = readHeight(buf); } catch (e) { console.warn(`tile ${id}:`, e); return undefined; }
+        const w = await this.water;
+        if (w) h = w.cut(id, h);
         this.heightsIn.set(id, h); return h;
       }).catch(() => undefined) : Promise.resolve(undefined);
       this.heights.set(id, p);
@@ -173,7 +179,9 @@ export class TileLoader {
     ]);
     if (!height) throw new Error('height.f32: missing');
     const near = new Map<string, Float32Array | undefined>(around.map(([dc, dr], k) => [`${dc},${dr}`, rest[k]]));
-    const tile: LoadedTile = { id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, meta, height, page: undefined as unknown as TilePage, waterTris: levelBoatWater(waterTriangles(water, o.x, o.z), this.waters) };
+    const hw = await this.water, wt = waterTriangles(water, o.x, o.z);
+    hw?.dry(id, water);
+    const tile: LoadedTile = { id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, meta, height, page: undefined as unknown as TilePage, waterTris: hw ? hw.boats(wt) : wt };
     // every mesh of the tile is culled by this sphere: none scans its vertices for its own when it is first in view
     const sphere = tileSphere(height);
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
@@ -214,9 +222,7 @@ export class TileLoader {
     tile.page = await stage(() => timed('page', async () => buildPage({
       id, lod: preview ? 1 : lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
-      flat: this.waters.length ? (x, z) => inAerodrome(o.x + x, o.z + z) || waterFlat(this.waters, o.x + x, o.z + z) : (x, z) => inAerodrome(o.x + x, o.z + z),
-      ...(this.waters.length ? { heroWater: (x: number, z: number) => heroWaterAt(this.waters, o.x + x, o.z + z) !== undefined } : {}),
-      pause: () => (stagePace.task ? nextTask() : nextFrame()),
+      flat: (x, z) => inAerodrome(o.x + x, o.z + z) || !!hw?.flat(o.x + x, o.z + z), pause: () => (stagePace.task ? nextTask() : nextFrame()),
     })));
     this.pageStats.set(id, tile.page.stats);
     boundTile(tile.page.group, sphere);

@@ -11,12 +11,13 @@
  * in both tiles that hold it, so the seam stays closed. A manifest with no water gives the heights back untouched.
  * Only ground inside the outline moves: the tile's buildings and props outside it keep the ground they were built on.
  */
-import { BASE_ELEVATION_M, HEIGHT_STEP, HEIGHTMAP_N, tileOrigin, type TileId } from '@ktm/geo';
+import * as THREE from 'three';
+import { BASE_ELEVATION_M, HEIGHTMAP_N, lonLatToLocal, TILE_SIZE_M, tileOrigin, type TileId } from '@ktm/geo';
 import type { ManifestHero } from '@ktm/schema';
-import { pointInRing } from '../air/aerodrome.ts';
-import { frameToWorld } from './heroFrame.ts';
 
 type Pt = [number, number];
+/** The height grid's spacing, m (12.5). */
+const HEIGHT_STEP = TILE_SIZE_M / (HEIGHTMAP_N - 1);
 
 /** The cut ground lies this far under the water surface, m. */
 export const WATER_BED_M = 0.5;
@@ -28,6 +29,56 @@ export const WATER_FLAT_MARGIN_M = HEIGHT_STEP * 1.5;
 export interface HeroWater { slug: string; ring: Pt[]; elevation: number; box: { x0: number; z0: number; x1: number; z1: number } }
 
 interface WaterRecipe { site?: { water?: { elevation?: unknown; ring?: Pt[] } } }
+
+/** A point of the hero's frame (x east, z south, before its rotation) in world metres: the turn the page under the hero is laid with (frameHeightAt). */
+function frameToWorld(hero: { lat: number; lon: number; rotationDeg?: number }): (x: number, z: number) => Pt {
+  const a = lonLatToLocal(hero.lon, hero.lat), t = -(hero.rotationDeg ?? 0) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+  return (x, z) => [a.x + x * c + z * s, a.z - x * s + z * c];
+}
+
+/** Even-odd point in ring. */
+function pointInRing(p: Pt, ring: readonly Pt[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!, b = ring[j]!;
+    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * The tile's water model (water.glb, tile frame) with the triangles whose middle is on a hero water left out of every
+ * mesh's index: the page prints the tile's water from it, and the hero draws that water itself.
+ */
+export function dryWaterModel(id: TileId, root: THREE.Object3D | undefined, waters: readonly HeroWater[]): void {
+  if (!root || !waters.length) return;
+  const o = tileOrigin(id), v = new THREE.Vector3();
+  root.updateMatrixWorld(true);
+  root.traverse((m) => {
+    const mesh = m as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const pos = mesh.geometry.getAttribute('position'), index = mesh.geometry.getIndex(), n = index ? index.count : pos.count, keep: number[] = [];
+    for (let t = 0; t + 2 < n; t += 3) {
+      let x = 0, z = 0;
+      for (let k = 0; k < 3; k++) { v.fromBufferAttribute(pos, index ? index.getX(t + k) : t + k).applyMatrix4(mesh.matrixWorld); x += v.x / 3; z += v.z / 3; }
+      if (!heroWaterAt(waters, o.x + x, o.z + z)) for (let k = 0; k < 3; k++) keep.push(index ? index.getX(t + k) : t + k);
+    }
+    if (keep.length < n) mesh.geometry.setIndex(keep);
+  });
+}
+
+/** What the tile loader asks of the heroes' standing water (world metres; tile ids for a tile's own files). */
+export interface TileWater {
+  cut(id: TileId, h: Float32Array): Float32Array;
+  flat(x: number, z: number): boolean;
+  dry(id: TileId, root: THREE.Object3D | undefined): void;
+  boats(tris: Float32Array): Float32Array;
+}
+
+export function tileWater(heroes: Parameters<typeof heroWaters>[0]): TileWater {
+  const w = heroWaters(heroes);
+  return { cut: (id, h) => cutUnderWater(id, h, w), flat: (x, z) => waterFlat(w, x, z), dry: (id, root) => dryWaterModel(id, root, w), boats: (t) => levelBoatWater(t, w) };
+}
 
 /** The heroes' standing water in world metres. The manifest carries recipes as published: a hero without water gives none. */
 export function heroWaters(heroes: Readonly<Record<string, Pick<ManifestHero, 'lat' | 'lon' | 'rotationDeg' | 'paper' | 'footprint'>>>): HeroWater[] {
