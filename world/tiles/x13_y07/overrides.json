@@ -1,0 +1,30 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a447868996": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Khokana Upa-Swatha Chauki"},
+    "a447869008": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Gyanodaya Residential School"},
+    "a447869010": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a447869012": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a447869014": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a447869016": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a447869018": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Shree Rudrayani Secondary School"},
+    "a447869020": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a447869022": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Zing Secondary School"},
+    "a447869024": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a447869028": {"style": "institutional", "levels": 3, "roof": "pitched"},
+    "a447869030": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a447869032": {"style": "institutional", "levels": 4, "roof": "pitched", "name": "Peace Garden Secondary School"},
+    "a447869034": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a447869036": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Simran Academy"},
+    "a447869038": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Shri Yuwa Pratibha Vidhya Mandir Secondary School"},
+    "a488735824": {"remove": true},
+    "a681993042": {"remove": true},
+    "a686606122": {"remove": true},
+    "a905065966": {"remove": true},
+    "a905066134": {"remove": true},
+    "a2496462934": {"remove": true},
+    "a2497653552": {"remove": true},
+    "a2497666166": {"remove": true},
+    "a2708745944": {"remove": true}
+  }
+}
