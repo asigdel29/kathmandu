@@ -101,6 +101,7 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
 - Check the published world: `bun run pipeline validate-all` (add `--warnings` to list the warnings). The command
   reads the manifest and the small files of every tile from the world host. It does not download geometry. It
   prints the errors and the counts, and it exits with 1 when a tile has an error. A full run takes about 7 minutes.
+  `docs/release.md` records the last result for the release (#213).
 - Design history and the remaining phase-2 specs: `docs/plan.md` (`docs/contracts.md` wins where they differ).
 - Feature notes: `docs/vehicles.md`, `docs/flights.md`, `docs/sail-fly.md`, `docs/controls.md`, `docs/credits.md`.
 
