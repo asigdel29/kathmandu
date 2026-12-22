@@ -1,0 +1,11 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a449276130": {"style": "institutional", "levels": 3, "roof": "flat", "name": "New Horizon Academy"},
+    "a449276140": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a449276148": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a449276164": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a449276178": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a449276182": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Narayan Jana Secondary School"}
+  }
+}
