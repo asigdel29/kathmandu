@@ -1165,7 +1165,7 @@ async function main(): Promise<void> {
     controlsMoment.mode = director.mode === 'explore' ? 'explore' : (debug.mode as Mode);
     controlsMoment.canEnter = controlsMoment.mode === 'walk' && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
     controlsMoment.speed = driving?.speedMs; controlsMoment.ride = driving; controlsMoment.paid = drive?.system.paid; // what haptics feels
-    controlsMoment.vy = driving ? driving.vy : controlsMoment.mode === 'walk' ? player.vy : undefined;
+    controlsMoment.vy = driving?.vy ?? player.velY;
     return controlsMoment;
   };
   const installControls = async (): Promise<void> => {

@@ -59,7 +59,9 @@ export class Character {
   /** Facing, radians about +Y (forward = (sin h, cos h)); setting it turns the figure at once. */
   get heading(): number { return this._heading; }
   set heading(h: number) { this._heading = h; if (!this.vehicle) this.mesh.rotation.y = h; }
-  private velY = 0; private grounded = false;
+  /** The vertical speed on foot, m/s (up positive): the haptics read it (a field, not a getter: this is the first frame's code). */
+  velY = 0;
+  private grounded = false;
   /** Seconds of simulation since the feet were last on the ground without a jump (coyote time); infinite once a jump has used the ground. */
   private sinceGroundS = Infinity;
   /** Seconds of simulation since the last jump press that no jump has used (the jump buffer); infinite when there is none. */
@@ -90,8 +92,6 @@ export class Character {
   }
 
   get isGrounded(): boolean { return this.grounded; }
-  /** The vertical speed on foot, m/s (up positive). */
-  get vy(): number { return this.velY; }
 
   /** Inactive while driving or away: the hero is not in the world, so no one walks him and no vehicle is stopped by him. */
   setActive(active: boolean): void {
