@@ -1,0 +1,105 @@
+{
+  "slug": "bhaktapur-durbar-square",
+  "name": "Bhaktapur Durbar Square",
+  "nameNe": "भक्तपुर दरबार स्क्वायर",
+  "tier": "A",
+  "lat": 27.6721995,
+  "lon": 85.4283661,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x29_y12",
+  "footprint": [
+    [
+      85.4285638,
+      27.6723601
+    ],
+    [
+      85.4285638,
+      27.672287
+    ],
+    [
+      85.4287818,
+      27.672287
+    ],
+    [
+      85.4287818,
+      27.6725226
+    ],
+    [
+      85.4290352,
+      27.6725226
+    ],
+    [
+      85.4290352,
+      27.6722717
+    ],
+    [
+      85.4289846,
+      27.6722717
+    ],
+    [
+      85.4289846,
+      27.6720235
+    ],
+    [
+      85.4285942,
+      27.6720687
+    ],
+    [
+      85.4285527,
+      27.6719234
+    ],
+    [
+      85.4285141,
+      27.6717754
+    ],
+    [
+      85.4283316,
+      27.6718079
+    ],
+    [
+      85.428362,
+      27.6719649
+    ],
+    [
+      85.4279403,
+      27.6720641
+    ],
+    [
+      85.4279403,
+      27.672213
+    ],
+    [
+      85.4278744,
+      27.672213
+    ],
+    [
+      85.4278744,
+      27.6723601
+    ],
+    [
+      85.4285638,
+      27.6723601
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Bhaktapur_Durbar_Square",
+    "https://tourlandmarks.com/landmarks-55-window-palace_bhaktapur",
+    "https://www.travel-video.info/en/monuments-en/nepal-bhaktapur-palace-of-55-windows.html",
+    "https://lth.se/fileadmin/hdm/alumni/papers/cmhb2005/cmhb2005-27.pdf",
+    "https://shneiderman-commons.sites.olt.ubc.ca/files/2025/04/Building-a-cultural-city-OA-version.pdf",
+    "https://www.bhaktapur.com/discover/silu-mahadev-phasidegal",
+    "https://bhaktapur.info/shilu-mahadev-temple-fasidega-phasidega",
+    "https://www.thelongestwayhome.com/travel-guides/nepal/bhaktapur/pashupatinath-temple-bhaktapur.html",
+    "https://www.lonelyplanet.com/points-of-interest/pashupatinath-temple/449981",
+    "https://inticketoglobal.com/places/bhaktapur-durbar-square/",
+    "https://commons.wikimedia.org/wiki/Category:Bhaktapur_Durbar_Square",
+    "https://commons.wikimedia.org/wiki/Category:Chyasilin_Mandap",
+    "https://www.openstreetmap.org/way/1159393576",
+    "https://www.openstreetmap.org/way/185750794",
+    "https://www.openstreetmap.org/way/211082585",
+    "https://www.openstreetmap.org/way/211082584",
+    "https://www.openstreetmap.org/way/495632745",
+    "https://www.openstreetmap.org/way/1159652820"
+  ]
+}
