@@ -1635,7 +1635,13 @@ async function main(): Promise<void> {
     toLight.copy(look.lights.key.position).sub(look.lights.key.target.position);
     cull.update(camera, toLight);
     air?.airfield.cullTo(cull.frustum);
-    if (driveKit) for (const v of vehicles) if (!dynamicCull.has(v.group)) dynamicCull.add(v.group, driveKit.VEHICLE_REACH_M, driveKit.VEHICLE_HEIGHT_M);
+    if (driveKit) {
+      const eye = trafficEye();
+      for (const v of vehicles) {
+        if (!dynamicCull.has(v.group)) dynamicCull.add(v.group, driveKit.VEHICLE_REACH_M, driveKit.VEHICLE_HEIGHT_M);
+        v.detail(eye, dynamicCull); // the parked ones as the traffic: one mesh small on screen, none at a few pixels, no shadow far off
+      }
+    }
     dynamicCull.update(cull.frustum, toLight);
     street?.props.cull(cull.frustum, toLight);
     crowdBatch?.sync(cull.frustum);

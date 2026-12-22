@@ -7,6 +7,11 @@ import { instantiateVariant, setRoll, type VehicleRig } from './paperVehicle.ts'
 import { seedAt, variantOf } from './vehicleSpec.ts';
 import { msToKmh, type DriveInput } from './driveMath.ts';
 import { wheelLayout, type WheelSpec } from './wheels.ts';
+import { attachLod, castsShadow, nextLevel, projectedPx, setLevel, setShadow, type LodLevel, type VehicleLod } from './vehicleLod.ts';
+import type { DynamicCull } from '../render/dynamicCull.ts';
+
+/** A lens, for a vehicle's level of detail: where it stands and its focal length in pixels (see `focalPx` in vehicleLod.ts). */
+export interface Lens { x: number; y: number; z: number; focalPx: number }
 
 export { wheelLayout, type WheelSpec } from './wheels.ts';
 export { approach, kmhToMs, msToKmh, steerLimit, type DriveInput } from './driveMath.ts';
@@ -42,6 +47,10 @@ export class Vehicle {
   /** Height of the chassis centre above the ground at rest (before suspension sag). */
   private rideHeight: number;
   private disposables: { dispose(): void }[] = [];
+  /** Its far mesh and casters (none when its cards could not be merged: then it is always drawn in full), as the traffic's. */
+  private lod?: VehicleLod;
+  private level: LodLevel = 'full';
+  private shadow = true;
 
   constructor(private scene: THREE.Scene, readonly type: VehicleType, readonly tuning: VehicleTuning, pos: THREE.Vector3, yaw: number, paper: PaperTextures) {
     const t = tuning;
@@ -53,6 +62,7 @@ export class Vehicle {
     this.rays = this.rig.wheels.map((w) => w.ray);
     this.seatFrame = this.rig.seatFrame;
     this.buildMeshes();
+    this.lod = attachLod(this.rig); // in its rest pose, before anyone sits in it
     this.group.position.set(pos.x, pos.y + this.rideHeight, pos.z);
     this.group.quaternion.set(q.x, q.y, q.z, q.w);
     scene.add(this.group);
@@ -115,6 +125,12 @@ export class Vehicle {
     const p = body.translation(); const r = body.rotation();
     this.group.position.set(p.x, p.y, p.z);
     this.group.quaternion.set(r.x, r.y, r.z, r.w);
+    if (this.level !== 'full') return; // drawn far (or not at all), it stands still: its wheels and its roll are below a pixel or two
+    this.pose(body, dt);
+  }
+
+  /** Set the wheels, the lean and the roll from the body; `dt` eases the lean and the roll (0 leaves them as they are). */
+  private pose(body: VehicleBody, dt: number): void {
     this.rig.wheels.forEach((w, i) => {
       const ray = this.rays[i] ?? i;
       const wheel = body.wheel(ray);
@@ -138,6 +154,33 @@ export class Vehicle {
       this.roll += (target - this.roll) * Math.min(1, dt * ROLL_EASE);
       setRoll(this.rig, this.roll);
     }
+  }
+
+  /**
+   * Set the level of detail and the shadow for the lens, as the traffic's (vehicleLod.ts): large on screen it is drawn in
+   * full, smaller as one mesh standing still, at a few pixels not at all (the cull, when given, steps over it), and past the
+   * shadow distance it throws no shadow. The vehicle being driven is always drawn in full, with its shadow.
+   */
+  detail(lens: Lens, cull?: Pick<DynamicCull, 'setAway'>): void {
+    const lod = this.lod;
+    if (!lod) return;
+    const p = this.group.position;
+    const distance = this.occupied ? 0 : Math.hypot(p.x - lens.x, p.y - lens.y, p.z - lens.z);
+    const level = this.occupied ? 'full' : nextLevel(this.level, projectedPx(this.tuning.length, distance, lens.focalPx));
+    if (level !== this.level) {
+      const wasOff = this.level === 'off';
+      this.level = level;
+      if (level === 'off' || wasOff) {
+        if (cull) cull.setAway(this.group, level === 'off');
+        else this.group.visible = level !== 'off';
+      }
+      if (level !== 'off') setLevel(this.rig, lod, level);
+      if (level === 'far') this.roll = 0;
+      // Back in full, its hinges take the body's pose now: syncVisual left them as they were while it was far.
+      if (level === 'full' && this.body) this.pose(this.body, 0);
+    }
+    const shadow = castsShadow(this.shadow, distance);
+    if (shadow !== this.shadow) { this.shadow = shadow; setShadow(lod, shadow); }
   }
 
   dispose(): void {
