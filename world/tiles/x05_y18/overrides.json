@@ -1,0 +1,18 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a1851109256": {"style": "temple_brick", "name": "Bindabasini Temple"},
+    "a685454126": {"levels": 1},
+    "a1851183074": {"levels": 1},
+    "a1851183076": {"levels": 1},
+    "a1851183078": {"levels": 1},
+    "a1851183080": {"levels": 1},
+    "a1851183082": {"levels": 1},
+    "a1851183084": {"levels": 1},
+    "a1851183086": {"levels": 1},
+    "a1851183088": {"levels": 1},
+    "a1851183090": {"levels": 1},
+    "a1851183092": {"levels": 1},
+    "a681434408": {"levels": 1}
+  }
+}
