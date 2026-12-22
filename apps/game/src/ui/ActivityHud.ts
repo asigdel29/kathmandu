@@ -1,6 +1,7 @@
 import type { ActivityView } from '../activities/types.ts';
 import { Card, h } from './Cards.ts';
-import { bilingual, farAway, heatWord, mmss, npr, routeStrip, stars } from './format.ts';
+import { bilingual, farAway, heatText, heatWord, mmss, npr, routeStrip, stars } from './format.ts';
+import { plural, t as tr } from './strings.late.ts';
 import type { Trigger } from './motion.ts';
 
 export interface ActivityHudOptions {
@@ -32,7 +33,7 @@ export class ActivityHud {
   };
   private bigRow = h('div', { class: 'ah-big' }, this.t.big.node, this.t.bigLabel.node);
   private heatFill = h('div', { class: 'ah-heatfill' });
-  private heat = h('div', { class: 'ah-heat', role: 'meter', 'aria-label': 'Heat' }, this.heatFill);
+  private heat = h('div', { class: 'ah-heat', role: 'meter', 'aria-label': tr('ah.heat') }, this.heatFill);
   private stripLine = h('div', { class: 'ah-stripline' });
   private stripFill = h('div', { class: 'ah-stripfill' });
   private strip = h('div', { class: 'ah-strip' }, this.stripLine, this.stripFill);
@@ -60,7 +61,7 @@ export class ActivityHud {
     const sheet = (cls: string) => h('div', { class: `sheet ${cls}` });
     const chinge = h('div', { class: 'stack choice' }, sheet('back2'), sheet('back1'),
       h('div', { class: 'sheet front' }, h('span', { class: 'hole' }), t.ctitle.node, t.csub.node, h('div', { class: 'ch-buttons' }, this.b1, this.b2)));
-    this.choice = new Card(h('div', { id: 'choice', class: 'center', role: 'dialog', 'aria-label': 'Choice' }, chinge), chinge, 'top');
+    this.choice = new Card(h('div', { id: 'choice', class: 'center', role: 'dialog', 'aria-label': tr('ah.choice') }, chinge), chinge, 'top');
     parent.append(this.card.outer, this.choice.outer);
   }
 
@@ -92,39 +93,39 @@ export class ActivityHud {
 
   private taxi(v: Extract<ActivityView, { kind: 'taxi' }>): void {
     const t = this.t;
-    t.tag.set('Taxi'); t.badge.set(v.night ? 'Night · +50 %' : '');
+    t.tag.set(tr('ah.taxi')); t.badge.set(v.night ? tr('ah.night') : '');
     this.show(this.heat, false); this.show(this.strip, false); this.show(this.bigRow, true);
-    t.bigLabel.set(v.phase === 'seek' || v.phase === 'haggle' ? '' : v.meter ? 'Meter' : 'Fixed');
-    t.big.set(v.phase === 'seek' ? 'For hire' : npr(v.fare));
+    t.bigLabel.set(v.phase === 'seek' || v.phase === 'haggle' ? '' : tr(v.meter ? 'ah.meter' : 'ah.fixed'));
+    t.big.set(v.phase === 'seek' ? tr('ah.forHire') : npr(v.fare));
     if (v.phase === 'seek') {
-      t.l1.set(v.noPlaces ? 'Waiting for the map to load…' : v.nearestM !== undefined ? 'People are waving. Stop beside one.' : 'Drive on: nobody is waving yet.');
-      t.l2.set(v.nearestM !== undefined ? `Nearest ${farAway(v.nearestM)}` : '');
+      t.l1.set(tr(v.noPlaces ? 'ah.mapLoading' : v.nearestM !== undefined ? 'ah.waving' : 'ah.nobody'));
+      t.l2.set(v.nearestM !== undefined ? tr('ah.nearest', { d: farAway(v.nearestM) }) : '');
     } else if (v.destination) {
       t.l1.set(bilingual(v.destination.name, v.destination.nameNe));
-      t.l2.set(v.phase === 'paid' ? 'Fare paid' : `${farAway(v.destination.distanceM)} to go`);
-    } else { t.l1.set(v.phase === 'paid' ? 'Fare paid' : ''); t.l2.set(''); }
+      t.l2.set(v.phase === 'paid' ? tr('ah.farePaid') : tr('ah.toGo', { d: farAway(v.destination.distanceM) }));
+    } else { t.l1.set(v.phase === 'paid' ? tr('ah.farePaid') : ''); t.l2.set(''); }
     t.l3.set('');
-    t.total.set(`Total ${npr(v.total)} · ${v.rides} ${v.rides === 1 ? 'ride' : 'rides'}`);
-    if (v.phase === 'haggle') this.ask(`haggle:${v.destination?.name}:${v.offer?.fixed}`, '“Meter ma jaane ho?”', v.destination ? `To ${bilingual(v.destination.name, v.destination.nameNe)}` : '', 'Meter ma', `Fixed ${npr(v.offer?.fixed ?? 0)}`);
+    t.total.set(tr('ah.total', { amount: npr(v.total), rides: plural(v.rides, 'ah.ride.one', 'ah.ride.other') }));
+    if (v.phase === 'haggle') this.ask(`haggle:${v.destination?.name}:${v.offer?.fixed}`, tr('ah.haggle'), v.destination ? tr('ah.to', { place: bilingual(v.destination.name, v.destination.nameNe) }) : '', tr('ah.meterMa'), tr('ah.fixedFare', { amount: npr(v.offer?.fixed ?? 0) }));
   }
 
   private momo(v: Extract<ActivityView, { kind: 'momo' }>): void {
     const t = this.t;
-    t.tag.set('Momo'); t.badge.set(v.phase === 'deliver' ? heatWord(v.heat) : '');
+    t.tag.set(tr('ah.momo')); t.badge.set(v.phase === 'deliver' ? heatText(v.heat) : '');
     this.show(this.heat, v.phase !== 'done'); this.show(this.strip, false); this.show(this.bigRow, false);
-    this.heat.dataset.heat = heatWord(v.heat).toLowerCase();
+    this.heat.dataset.heat = heatWord(v.heat);
     this.heat.setAttribute('aria-valuenow', String(Math.round(v.heat * 100)));
     this.heatFill.style.transform = `scaleX(${Math.max(0, Math.min(1, v.heat)).toFixed(4)})`;
-    if (v.phase === 'pickup') { t.l1.set(v.noPlaces ? 'Waiting for the map to load…' : v.restaurant ? `Collect the order at ${v.restaurant}` : 'No momo pasal within reach'); t.l2.set('Six minutes from the box to the door.'); }
-    else if (v.phase === 'deliver') { t.l1.set(v.destination ? bilingual(v.destination.name, v.destination.nameNe) : ''); t.l2.set(`${v.destination ? farAway(v.destination.distanceM) : ''} · ${mmss(v.secondsLeft)} of heat left`); }
-    else { t.l1.set('Momo aayo! Dhanyabad!'); t.l2.set(v.tip && v.tip > 0 ? `Tip ${npr(v.tip)}` : 'Cold, no tip'); }
+    if (v.phase === 'pickup') { t.l1.set(v.noPlaces ? tr('ah.mapLoading') : v.restaurant ? tr('ah.collect', { place: v.restaurant }) : tr('ah.noPasal')); t.l2.set(tr('ah.sixMinutes')); }
+    else if (v.phase === 'deliver') { t.l1.set(v.destination ? bilingual(v.destination.name, v.destination.nameNe) : ''); t.l2.set(tr('ah.heatLeft', { d: v.destination ? farAway(v.destination.distanceM) : '', time: mmss(v.secondsLeft) })); }
+    else { t.l1.set(tr('ah.momoAayo')); t.l2.set(v.tip && v.tip > 0 ? tr('ah.tip', { amount: npr(v.tip) }) : tr('ah.coldNoTip')); }
     t.l3.set('');
-    t.total.set(`Earned ${npr(v.total)} · ${v.deliveries} ${v.deliveries === 1 ? 'delivery' : 'deliveries'}`);
+    t.total.set(tr('ah.earned', { amount: npr(v.total), deliveries: plural(v.deliveries, 'ah.delivery.one', 'ah.delivery.other') }));
   }
 
   private bus(v: Extract<ActivityView, { kind: 'bus' }>): void {
     const t = this.t, s = routeStrip(v);
-    t.tag.set(v.route.ref ? `Route ${v.route.ref}` : 'Bus'); t.badge.set(`${v.onboard} on board`);
+    t.tag.set(v.route.ref ? tr('ah.route', { ref: v.route.ref }) : tr('ah.bus')); t.badge.set(tr('ah.onBoard', { n: v.onboard }));
     this.show(this.heat, false); this.show(this.strip, true); this.show(this.bigRow, false);
     const key = JSON.stringify(s.stops);
     if (key !== this.stripKey) {
@@ -134,22 +135,22 @@ export class ActivityHud {
     this.stripFill.style.transform = `scaleX(${s.progress.toFixed(4)})`;
     t.l1.set(bilingual(s.title, s.titleNe));
     t.l2.set(`${s.nextLabel}: ${bilingual(s.next.name, s.next.nameNe)}`);
-    t.l3.set(v.phase === 'done' ? 'Route complete' : v.phase === 'dwell' ? 'Boarding…' : `${farAway(v.distanceM)} · stop ${s.position}`);
+    t.l3.set(v.phase === 'done' ? tr('ah.routeDone') : v.phase === 'dwell' ? tr('ah.boarding') : tr('ah.stopOf', { d: farAway(v.distanceM), pos: s.position }));
     t.total.set('');
   }
 
   private ride(v: Extract<ActivityView, { kind: 'ride' }>): void {
     const t = this.t;
-    t.tag.set('Ride share'); t.badge.set(v.streak > 0 ? `Streak ${v.streak}` : '');
+    t.tag.set(tr('ah.rideShare')); t.badge.set(v.streak > 0 ? tr('ah.streak', { n: v.streak }) : '');
     this.show(this.heat, false); this.show(this.strip, false); this.show(this.bigRow, v.phase === 'rate');
     if (v.phase === 'rate') { t.big.set(stars(v.rating ?? 0)); t.bigLabel.set(''); }
     if (v.phase === 'request') {
-      t.l1.set(v.noPlaces ? 'Waiting for the map to load…' : v.pickup ? '' : 'Looking for a request…'); t.l2.set(''); t.l3.set('');
-      if (v.pickup) this.ask(`ride:${v.pickup.name}:${v.drop?.name}`, 'Ride request', `${bilingual(v.pickup.name, v.pickup.nameNe)} → ${v.drop ? bilingual(v.drop.name, v.drop.nameNe) : ''}`, 'Accept', 'Decline');
-    } else if (v.phase === 'pickup') { t.l1.set(`Pick up at ${v.pickup ? bilingual(v.pickup.name, v.pickup.nameNe) : ''}`); t.l2.set(v.pickup ? `${farAway(v.pickup.distanceM)} away` : ''); t.l3.set(v.drop ? `Then to ${bilingual(v.drop.name, v.drop.nameNe)}` : ''); }
-    else if (v.phase === 'drive') { t.l1.set(`Drop at ${v.drop ? bilingual(v.drop.name, v.drop.nameNe) : ''}`); t.l2.set(v.drop ? `${farAway(v.drop.distanceM)} to go` : ''); t.l3.set(''); }
-    else { t.l1.set('Ride done'); t.l2.set(`Rated ${v.rating ?? 0} of 5`); t.l3.set(''); }
-    t.total.set(`${v.rides} ${v.rides === 1 ? 'ride' : 'rides'} · ${v.streak} in a row rated 4 or more`);
+      t.l1.set(v.noPlaces ? tr('ah.mapLoading') : v.pickup ? '' : tr('ah.looking')); t.l2.set(''); t.l3.set('');
+      if (v.pickup) this.ask(`ride:${v.pickup.name}:${v.drop?.name}`, tr('ah.rideRequest'), `${bilingual(v.pickup.name, v.pickup.nameNe)} → ${v.drop ? bilingual(v.drop.name, v.drop.nameNe) : ''}`, tr('ah.accept'), tr('ah.decline'));
+    } else if (v.phase === 'pickup') { t.l1.set(tr('ah.pickUp', { place: v.pickup ? bilingual(v.pickup.name, v.pickup.nameNe) : '' })); t.l2.set(v.pickup ? tr('ah.away', { d: farAway(v.pickup.distanceM) }) : ''); t.l3.set(v.drop ? tr('ah.thenTo', { place: bilingual(v.drop.name, v.drop.nameNe) }) : ''); }
+    else if (v.phase === 'drive') { t.l1.set(tr('ah.dropAt', { place: v.drop ? bilingual(v.drop.name, v.drop.nameNe) : '' })); t.l2.set(v.drop ? tr('ah.toGo', { d: farAway(v.drop.distanceM) }) : ''); t.l3.set(''); }
+    else { t.l1.set(tr('ah.rideDone')); t.l2.set(tr('ah.rated', { n: v.rating ?? 0 })); t.l3.set(''); }
+    t.total.set(tr('ah.rideTotal', { rides: plural(v.rides, 'ah.ride.one', 'ah.ride.other'), n: v.streak }));
   }
 
   /** Fill the choice card once per question (a changed key), not every frame. */

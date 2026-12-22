@@ -33,6 +33,14 @@ The core view is the Walk in Asan: the median draw calls of the frames of the wa
 time of `texImage*`, `texSubImage*`, `texStorage*`, `bufferData`, `bufferSubData` and `generateMipmap` in each frame.
 The allocation is the growth of the JS heap from one frame to the next, over the frames in which no collection ran.
 
+## One draw a card (`?cards=kit` to compare)
+
+The pigeons, the boats and the aircraft are built by the paper kit with three material groups a card (face, side and
+back): three draws in the camera pass and three in the shadow pass. By default (owner decision 1 of #210, on since
+#523) `paper/flatten.ts` prints each of their cards on one shared sheet, so a card is one draw in each pass. Add
+`?cards=kit` to the address to keep the kit's three groups, for example to compare the look or the draw calls of the two
+(`?cards=one` is the default and changes nothing). The setting is read once, when the page loads.
+
 ## Why CI does not fail a frame-time regression
 
 The hosted runners (`ubuntu-latest`) have no GPU. Chromium draws with SwiftShader there, so a frame takes 10 to 50 times
