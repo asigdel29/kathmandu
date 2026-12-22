@@ -17,6 +17,8 @@ export interface FrameSpec {
   what: string;
   /** A shape check, not a look: its hard metrics are notes (the key-only frame has black shadows by construction). */
   diagnostic?: boolean;
+  /** Its own limit for the comparison with main (tools/look/diff.ts DEFAULT_LIMIT otherwise). */
+  diffLimit?: { mad: number; overPct: number };
 }
 
 export const SIZE = '1920x1080';

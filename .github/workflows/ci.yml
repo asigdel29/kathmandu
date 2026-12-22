@@ -175,7 +175,7 @@ jobs:
     name: ci / look
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    permissions: { contents: read, pull-requests: write }
+    permissions: { contents: read, pull-requests: write, actions: read }
     env:
       # The world bucket is public; empty falls back to the URL recorded in docs/contracts.md section 10.
       WORLD_BASE_URL: ${{ vars.WORLD_BASE_URL }}
@@ -207,6 +207,13 @@ jobs:
           key: look-chromium-${{ runner.os }}-${{ hashFiles('tools/look/pins.json') }}
       - if: steps.changed.outputs.run == 'true'
         run: bun run look -- --setup
+      - name: the frames of main to compare with
+        # The newest `look-baseline` artifact of a push to main (docs/runbooks/look.md, "Comparing with main"). With the
+        # `paper` label on the pull request (read now, so a re-run after labelling sees it) a changed frame only warns.
+        if: steps.changed.outputs.run == 'true' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/look/baseline.sh look-baseline ${{ github.event.pull_request.number }}
       - id: gate
         if: steps.changed.outputs.run == 'true'
         run: bun run look
@@ -216,9 +223,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && steps.changed.outputs.run == 'true'
         with:
-          name: look-frames-${{ github.run_id }}
+          name: look-frames-${{ github.run_id }}-${{ github.run_attempt }}
           path: frames/
           if-no-files-found: warn
+      - name: keep the frames of main as the baseline
+        # Only a gate that passed on main becomes the baseline the pull requests are compared with.
+        if: success() && steps.changed.outputs.run == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: look-baseline
+          path: |
+            frames/*.png
+            !frames/*.diff.png
+          retention-days: 90
+          if-no-files-found: error
       - name: comment the report on the pull request
         # Needs no secret: the job's own token. A fork's read-only token only skips this step.
         if: always() && github.event_name == 'pull_request' && steps.changed.outputs.run == 'true' && hashFiles('frames/summary.md') != ''

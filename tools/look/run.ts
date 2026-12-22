@@ -12,7 +12,9 @@
  *   bun run look -- --setup          install the browser the capture uses, then exit
  *
  * Environment: WORLD_BASE_URL (default: docs/contracts.md section 10), LOOK_BREAK=exposure (a test flag that blows the
- * exposure out, to show the gate fails), LOOK_CHROME_ARGS (extra browser flags; software GL is set when CI is).
+ * exposure out, to show the gate fails), LOOK_CHROME_ARGS (extra browser flags; software GL is set when CI is),
+ * LOOK_BASELINE (a folder with the frames of `main`: each frame is compared with it, tools/look/diff.ts; a frame past its
+ * limit FAILS), LOOK_ACCEPT=1 (the pull request has the `paper` label: a changed frame WARNs instead).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,6 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BREAKS, FRAMES, SIZE, groupByPage, shotArg, withQuery } from './frames.ts';
 import { missing, overall, summaryTable, valuesTable, verdict, type Check, type KnownGaps, type Row, type Verdict } from './gates.ts';
+import { compareFrames, diffTable, type Comparison } from './diff.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const KNOWN = JSON.parse(readFileSync(join(HERE, 'known.json'), 'utf8')) as Record<string, KnownGaps>;
@@ -106,10 +109,17 @@ for (const f of frames) {
   if (captureFailed.has(f.name)) row.verdict = { ...row.verdict, result: 'FAIL', fail: [...row.verdict.fail, captureFailed.get(f.name)!] };
 }
 
-const result = overall(rows);
-const head = `look gate: ${result}${brk ? ` (LOOK_BREAK=${brk})` : ''}, ${rows.length} frame(s) at ${SIZE}, profiles storybook/dusk/night\nhard metrics (a WARN here fails): lumaP5, lumaP50, lumaP95, clipPct, satMean, greenPct, shadowWarmth, highlightWarmth\n`;
-const report = [head, summaryTable(rows), '', valuesTable(rows), '', ...tables.map((t) => `${t}\n`)].join('\n');
+// Each frame against the same frame of main (the baseline the CI job downloads); without one, a warning, never a silent pass.
+const accept = process.env.LOOK_ACCEPT === '1';
+const baselineDir = process.env.LOOK_BASELINE?.trim() || opt('--baseline');
+const cmp: Comparison = baselineDir ? compareFrames(OUT, baselineDir, frames.map((f) => f.name), { accept, limits: Object.fromEntries(frames.filter((f) => f.diffLimit).map((f) => [f.name, f.diffLimit!])) }) : { baseline: false, rows: [], result: 'WARN' };
+if (!cmp.baseline) console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : ''}look: no baseline: the frames are not compared with main${baselineDir ? ` (${baselineDir} has no frames)` : ''}`);
+const measured = overall(rows);
+const result = measured === 'FAIL' || cmp.result === 'FAIL' ? 'FAIL' : measured === 'WARN' || cmp.result === 'WARN' ? 'WARN' : 'PASS';
+const cmpHead = !cmp.baseline ? 'no baseline' : cmp.result === 'FAIL' ? 'FAIL: a frame changed past its limit (add the `paper` label to accept the new frames)' : cmp.rows.some((r) => r.status === 'accepted') ? 'changed, accepted with the `paper` label' : cmp.result === 'PASS' ? 'no frame changed past its limit' : 'see the table';
+const head = `look gate: ${result}${brk ? ` (LOOK_BREAK=${brk})` : ''}, ${rows.length} frame(s) at ${SIZE}, profiles storybook/dusk/night\nhard metrics (a WARN here fails): lumaP5, lumaP50, lumaP95, clipPct, satMean, greenPct, shadowWarmth, highlightWarmth\ncompared with main: ${cmpHead}\n`;
+const report = [head, summaryTable(rows), '', diffTable(cmp), '', valuesTable(rows), '', ...tables.map((t) => `${t}\n`)].join('\n');
 writeFileSync(join(OUT, 'report.txt'), report);
-writeFileSync(join(OUT, 'summary.md'), `**look gate: ${result}**${brk ? ` (LOOK_BREAK=${brk}, expected to fail)` : ''}, ${rows.length} frames at ${SIZE}\n\n${summaryTable(rows)}\n\n<details><summary>key numbers</summary>\n\n${valuesTable(rows)}\n\n</details>\n`);
-console.log(`\n${head}\n${summaryTable(rows)}\n\nframes and report: ${OUT}`);
+writeFileSync(join(OUT, 'summary.md'), `**look gate: ${result}**${brk ? ` (LOOK_BREAK=${brk}, expected to fail)` : ''}, ${rows.length} frames at ${SIZE}\n\n${summaryTable(rows)}\n\n**Compared with main: ${cmpHead}**\n\n${diffTable(cmp)}\n\n<details><summary>key numbers</summary>\n\n${valuesTable(rows)}\n\n</details>\n`);
+console.log(`\n${head}\n${summaryTable(rows)}\n\n${diffTable(cmp)}\n\nframes and report: ${OUT}`);
 process.exit(result === 'FAIL' ? 1 : 0);
