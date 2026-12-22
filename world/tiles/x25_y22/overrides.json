@@ -1,0 +1,10 @@
+{
+  "buildings": {
+    "a445721614": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Uttar Baahini Boarding School"},
+    "a445721620": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Uttar Baahini Boarding School"},
+    "a445721626": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Uttar Baahini Boarding School"},
+    "a445721628": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Uttar Baahini Boarding School"},
+    "a1053152598": {"style": "institutional", "name": "Namgyal Higher Secondary School"},
+    "a582363634": {"style": "rcc_plaster_white", "name": "Tech Care Infosys"}
+  }
+}
