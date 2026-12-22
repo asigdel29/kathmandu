@@ -59,15 +59,15 @@ describe('parseSave properties', () => {
   }, BUDGET_MS);
 
   it('gives null or a valid save for any JSON value, and does not throw', () => {
-    let saves = 0;
+    // a random value is almost never a whole save, so this property checks the refusals; the mutant property below
+    // reaches both outcomes
     const run = forAll({ seed: 0x5a7e02 }, (r) => {
       // a random object with the save's own keys half the time, so some of them come close to a save
       const v = jsonValue(r, 3, FIELDS);
       if (v && typeof v === 'object' && !Array.isArray(v) && bool(r)) (v as Record<string, unknown>).version = 1;
       return JSON.stringify(v) ?? 'null';
-    }, (raw) => { if (readsSafely(raw)) saves++; });
+    }, readsSafely);
     expect(run.cases).toBe(1000);
-    expect(saves).toBeGreaterThanOrEqual(0);
   }, BUDGET_MS);
 
   it('gives null or a valid save for any text, and does not throw', () => {
