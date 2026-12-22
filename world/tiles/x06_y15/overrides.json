@@ -1,0 +1,23 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a412967812": {"style": "temple_brick", "levels": 1, "roof": "pitched", "name": "Ganesh Temple"},
+    "a443189832": {"style": "institutional"},
+    "a443189834": {"style": "institutional"},
+    "a443189836": {"style": "institutional"},
+    "a443189842": {"style": "institutional"},
+    "a448920548": {"style": "institutional"},
+    "a448920550": {"style": "institutional"},
+    "a448920552": {"style": "institutional"},
+    "a448920554": {"style": "institutional"},
+    "a452132616": {"style": "institutional"},
+    "a686386046": {"style": "institutional"},
+    "a686386050": {"style": "institutional"},
+    "a686386054": {"style": "institutional"},
+    "a688652278": {"style": "institutional"},
+    "a2564394118": {"style": "institutional"},
+    "a2564394130": {"style": "institutional"},
+    "a2564394136": {"style": "institutional"},
+    "a2971368360": {"style": "institutional"}
+  }
+}
