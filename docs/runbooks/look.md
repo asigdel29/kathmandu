@@ -78,6 +78,43 @@ uv run --with numpy --with pillow python $PAPER_KIT/scripts/measure.py apps/game
 Profiles: `storybook` (day), `dusk` (golden hour and dusk), `night`. The gates are a floor, not proof: look at every
 frame at 100 % and at a 3x crop against the spec's BANNED line (`docs/contracts.md` section 7).
 
+## Frame diff (stored references)
+
+The ranges above pass a frame that moved a shadow or lost a print. So `bun run look` also compares every gate frame
+with a stored reference of the same platform (`tools/look/diff.ts`):
+
+- The references are in `tools/look/reference/<platform>/<frame>.png`, at 480x270 (1/4 of the capture). The CI runner
+  is `linux-swiftshader`. A local run without GL flags is `darwin-default` or `linux-default`; `LOOK_REF_PLATFORM` sets
+  another name. Only `linux-swiftshader` is committed: the frames of another renderer differ from it.
+- Both frames are averaged over 4x4 pixel blocks, then compared pixel by pixel with the YIQ colour delta (0 to 1).
+  A pixel over 0.1 is "changed". The block average removes the noise of a software renderer (single pixels, edge
+  steps); a moved shadow or a lost print covers whole blocks.
+- Limits, the same for every frame (`DIFF_LIMIT`): at most 0.1 % changed pixels (about 130 of 129,600: a block of
+  45x45 px at full size) and a mean luma difference of at most 0.004 (one grey level over the whole frame).
+- A frame over a limit fails the job. With the `paper` label on the pull request, it warns: the review accepts the
+  new frames. A frame without a reference warns `no baseline`; it does not pass in silence.
+- The report (job summary and the PR comment) has a table per frame: the result, the changed share, the mean luma
+  difference. The artifact `look-diff-<run id>` holds `diff/<frame>.png` (reference, frame, change in red) and
+  `reference/<platform>/<frame>.png` (the frames of this run at reference size).
+
+Measured noise on the CI runner: 0. Two runs of one commit, and three runs of three commits that did not change the
+look (21 Dec 2026, six frames each), gave the same PNG bytes: 0 changed pixels, mean 0.0000 on every frame. SwiftShader
+renders the fixed clock the same way every time. The limits are there for a runner whose processor makes the software
+renderer round differently.
+
+### Refreshing the references
+
+Refresh them in the pull request that changes the look on purpose, after its `ci / look` run:
+
+```sh
+bun run look:refs -- --run <run id>        # the run id is in the report; needs gh, logged in
+git add tools/look/reference/linux-swiftshader && git commit -m "test(look): refresh the reference frames"
+```
+
+`--from <dir>` takes the files from a folder instead (a `frames/` folder or an artifact downloaded by hand). The next
+run compares with the new references and passes. The pull request diff shows the old and the new frames: look at both.
+Locally, `bun run look -- --update` stores the frames of the run as the references of the local platform.
+
 ## Tuning
 
 - Moods (key, fill, sky, shadow tint, lit panes, lamp pools, lens and grade per mood) and the schedule that blends

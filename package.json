@@ -15,6 +15,7 @@
     "preview": "bun --cwd apps/game vite preview --port 4173",
     "perf": "bun apps/game/perf/perf.ts",
     "look": "bun tools/look/run.ts",
+    "look:refs": "bun tools/look/refs.ts",
     "e2e": "bun apps/game/e2e/fixture-world.ts && bunx playwright test -c apps/game/playwright.config.ts"
   },
   "devDependencies": {
