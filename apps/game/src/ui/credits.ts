@@ -31,11 +31,12 @@ export const CREDITS: readonly CreditSection[] = [
     ],
   },
   {
-    title: 'Sound',
+    title: 'Assets',
     credits: [
       { what: 'Car horn (Freesound)', who: 'DeVern', licence: 'CC0 1.0', url: 'https://freesound.org/people/DeVern/sounds/349922/' },
     ],
-    note: 'The game makes every other sound in code. The game draws every prop, vehicle and person in code.',
+    note: 'The game makes every other sound in code. The game draws every prop, vehicle and person in code. '
+      + 'New assets come only from CC0 sources (Poly Haven, Kenney, Quaternius, ambientCG) or from CC BY assets credited here.',
   },
   {
     title: 'Code',
