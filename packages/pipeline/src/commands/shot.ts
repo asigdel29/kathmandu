@@ -83,7 +83,7 @@ const controlsCard = (open: boolean): string => `[role="dialog"][aria-label="Con
  */
 async function closeControlsCard(page: Page): Promise<void> {
   try {
-    await page.locator(controlsCard(true)).waitFor({ state: 'attached', timeout: 5000 });
+    await page.locator(controlsCard(true)).waitFor({ state: 'attached', timeout: 60000 });
   } catch {
     return;
   }

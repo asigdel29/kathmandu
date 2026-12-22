@@ -10,28 +10,32 @@
     "parts": [
       {
         "kit": "pagoda", "at": [0, 0], "yawDeg": -73, "scale": 1, "seedOffset": 0,
-        "ground": "fit", "fitTo": "low",
+        "ground": "fit", "fitTo": "high",
         "params": { "width": 8.4, "depth": 8.4, "tiers": 2, "storeyHeight": 5.2, "taper": 0.65, "shrink": 0.55, "overhang": 1.9, "gilt": true, "body": "brick", "finial": 2.6,
           "podium": { "levels": 3, "rise": 0.24, "grow": 0.5 } }
       },
-      { "kit": "lion", "at": [6.75, 0.5], "yawDeg": -73, "scale": 1, "seedOffset": 1, "ground": "fit", "fitTo": "low", "params": { "height": 1.2 } },
-      { "kit": "lion", "at": [5.87, 3.36], "yawDeg": -73, "scale": 1, "seedOffset": 2, "ground": "fit", "fitTo": "low", "params": { "height": 1.2 } },
+      { "kit": "lion", "at": [6.75, 0.5], "yawDeg": -73, "scale": 1, "seedOffset": 1, "ground": "fit", "fitTo": "high", "params": { "height": 1.2 } },
+      { "kit": "lion", "at": [5.87, 3.36], "yawDeg": -73, "scale": 1, "seedOffset": 2, "ground": "fit", "fitTo": "high", "params": { "height": 1.2 } },
       {
-        "kit": "stupa", "at": [10.04, 3.07], "yawDeg": -73, "scale": 1, "seedOffset": 3, "ground": "fit", "fitTo": "low",
+        "kit": "stupa", "at": [10.04, 3.07], "yawDeg": -73, "scale": 1, "seedOffset": 3, "ground": "fit", "fitTo": "high",
         "params": { "radius": 1.1, "domeHeight": 1.0, "harmika": 0.45, "spireSteps": 5, "spireHeight": 1.0, "drumHeight": 0.4, "flags": 0,
           "plinth": { "halfWidth": 1.5, "levels": 1, "rise": 0.3 } }
       },
-      { "kit": "column", "at": [12.0, -3.5], "yawDeg": -73, "scale": 1, "seedOffset": 4, "ground": "fit", "fitTo": "low", "params": { "height": 4.5, "gilt": true } },
-      { "kit": "column", "at": [9.0, 8.0], "yawDeg": -73, "scale": 1, "seedOffset": 5, "ground": "fit", "fitTo": "low", "params": { "height": 4.5, "gilt": true } },
+      { "kit": "column", "at": [12.0, -3.5], "yawDeg": -73, "scale": 1, "seedOffset": 4, "ground": "fit", "fitTo": "high", "params": { "height": 4.5, "gilt": true } },
+      { "kit": "column", "at": [9.0, 8.0], "yawDeg": -73, "scale": 1, "seedOffset": 5, "ground": "fit", "fitTo": "high", "params": { "height": 4.5, "gilt": true } },
       {
-        "kit": "stupa", "at": [-8.5, -3.0], "yawDeg": -73, "scale": 0.6, "seedOffset": 6, "ground": "fit", "fitTo": "low",
+        "kit": "stupa", "at": [-8.5, -3.0], "yawDeg": -73, "scale": 0.6, "seedOffset": 6, "ground": "fit", "fitTo": "high",
         "params": { "radius": 0.6, "domeHeight": 0.6, "harmika": 0.35, "spireSteps": 5, "spireHeight": 0.9, "drumHeight": 0.3, "flags": 0,
           "plinth": { "halfWidth": 0.8, "levels": 1, "rise": 0.3 } }
       },
       {
-        "kit": "stupa", "at": [-2.0, 9.5], "yawDeg": -73, "scale": 0.6, "seedOffset": 7, "ground": "fit", "fitTo": "low",
+        "kit": "stupa", "at": [-2.0, 9.5], "yawDeg": -73, "scale": 0.6, "seedOffset": 7, "ground": "fit", "fitTo": "high",
         "params": { "radius": 0.6, "domeHeight": 0.6, "harmika": 0.35, "spireSteps": 5, "spireHeight": 0.9, "drumHeight": 0.3, "flags": 0,
           "plinth": { "halfWidth": 0.8, "levels": 1, "rise": 0.3 } }
+      },
+      {
+        "kit": "plinth", "at": [6.41, 1.96], "yawDeg": 0, "scale": 1, "seedOffset": 8, "ground": "fit", "fitTo": "high",
+        "params": { "steps": 2, "width": 1.6, "run": 0.5, "rise": 0.15, "headingDeg": 287, "parapet": 0 }
       }
     ]
   }

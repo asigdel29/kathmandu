@@ -16,7 +16,7 @@ Sizes in metres. The hero frame has its origin at the anchor, the middle of the 
 | Two front pavilions | `facade`, 2 storeys of 5.0, and a `pagoda` roof | 10.2 and 10 by 11.5, either side of the entrance | 10.79, 13.4 to the roof top |
 | Porch | `facade`, 1 storey of 4.5, arcade, and a `pagoda` roof | 7.7 by 11.8, in front of the entrance | 5.29, 7.0 to the roof top |
 | End pavilions | `facade`, 2 storeys of 5.5, and a `pagoda` roof | 9.9 and 9.7 by 10, at the west and east ends | 11.79, 13.4 to the roof top |
-| Front stair | `plinth`, `fit: "ground"`, rise 0.16, 0.3 m treads, 6 m wide | from the plaza to the terrace edge in front of the porch, climbing north | about 30 steps |
+| Front stair | `plinth`, 39 steps, rise 0.21, 0.3 m treads, 6 m wide | from the plaza card to the terrace edge in front of the porch, climbing north, 11.7 m long | 8.19 |
 
 ## From the references
 
@@ -33,7 +33,8 @@ Sizes in metres. The hero frame has its origin at the anchor, the middle of the 
 
 - The anchor is the point in `world/heroes/heroes.json` (27.6898, 85.3374), which is on the main hall, 21 m north of its south wall.
 - The site is on a rise: the game draws it as card layers 8 m apart. The smooth ground under the building is 5.5 m under the anchor at its lowest and 0.36 m over it at its highest; the visible card tops under it are 2.16 m over the anchor (the middle) and 5.84 m under it (the front and the ends), and down to 13.4 m under it at the corners of the footprint. A per-part fit follows the smooth ground and would sink the middle 1.8 m into the upper card. The recipe stands everything on a `terrace` instead: the lid is 0.12 m over the upper card top, and the walls reach 16.1 m down, past the lowest card under the footprint. The lid is a stone plinth up to 8 m high at the front.
-- The front stair (`fit: "ground"`) climbs from the plaza to the terrace edge in front of the porch. The hero walks up it onto the lid and down again (see the PR).
+- The front stair climbs from the plaza to the terrace edge in front of the porch. The plaza in front of the terrace is drawn as the card 5.84 m under the anchor ground (world y 16.00), while the smooth ground there is 2.5 to 3.2 m higher. The stair stands on that card: its foot is at 5.91 under the anchor (0.07 m into the card) and 39 steps of 0.21 m reach the lid. Measured with horizontal rays from 1 m beside each flank and in front of the foot (49 rays): every ray meets the stair at the drawn ground, so nothing floats. Its upper east corner runs into the upper card, as the terrace does.
+- The hero walks up the stair from the plaza onto the lid and down again (see the PR). The walk follows the smooth ground, which is over the lower treads, until the treads rise past it about 6 m up from the foot (a game limit).
 - The tile build removes the OpenStreetMap outline 1174359050, whose middle is on the footprint. A vertical ray scan over the footprint (1 m grid) hits the hero's parts and the terrace lid, and bare ground at a few points on the edge; no tile building stands on the site.
 
 ## Not built

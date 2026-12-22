@@ -316,20 +316,20 @@
       {
         "kit": "plinth",
         "at": [
-          -5.4,
-          52.08
+          -7.15,
+          63.65
         ],
         "yawDeg": 0,
         "scale": 1,
         "seedOffset": 20,
+        "baseY": -5.91,
         "params": {
-          "steps": 20,
+          "steps": 39,
           "width": 6,
           "run": 0.3,
-          "rise": 0.16,
+          "rise": 0.21,
           "headingDeg": 8.6,
-          "parapet": 0,
-          "fit": "ground"
+          "parapet": 0
         }
       }
     ]
