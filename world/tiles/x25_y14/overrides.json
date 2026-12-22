@@ -1,0 +1,7 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a433040162": {"style": "temple_brick", "name": "\u092d\u0917\u0935\u093e\u0928 \u0936\u093f\u0935 \u092e\u0928\u094d\u0926\u093f\u0930 \u0927\u0930\u094d\u092e\u092a\u0941\u0930"},
+    "a433475552": {"remove": true}
+  }
+}
