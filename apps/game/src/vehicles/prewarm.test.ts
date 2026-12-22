@@ -4,6 +4,7 @@ import { VehicleTunings, VehicleType } from '@ktm/schema';
 import vehiclesJson from '../../../../world/vehicles.json';
 import { installCanvas } from '../paper/buildings/testing.ts';
 import { paperTextures, type PaperTextures } from '../paper/lib/paperkit-3d.js';
+import { onPrint } from '../paper/lib/paperkit-2d.js';
 import { hasVehicleTemplate, instantiateVariant, prepareVehicle, prewarmVehicles, vehiclesPreparing } from './paperVehicle.ts';
 
 const tunings = VehicleTunings.parse(vehiclesJson).vehicles;
@@ -41,16 +42,19 @@ describe('vehicle cards printed where there is no print worker', () => {
   }, 120_000);
 
   it('are printed once for a vehicle asked for twice while it prints', async () => {
-    const paper = fresh();
-    let slices = 0;
-    const pace = () => { slices++; return Promise.resolve(); };
-    const a = prepareVehicle('scooter', 0, paper, tunings.scooter, pace), b = prepareVehicle('scooter', 0, paper, tunings.scooter, pace);
-    await vehiclesPreparing(paper);
-    await Promise.all([a, b]);
-    const once = slices;
-    slices = 0;
-    await prepareVehicle('scooter', 0, fresh(), tunings.scooter, pace);
-    expect(once).toBe(slices);
+    let cards = 0;
+    onPrint(() => { cards++; });
+    try {
+      const paper = fresh();
+      const a = prepareVehicle('scooter', 0, paper, tunings.scooter), b = prepareVehicle('scooter', 0, paper, tunings.scooter);
+      await vehiclesPreparing(paper);
+      await Promise.all([a, b]);
+      const once = cards;
+      cards = 0;
+      await prepareVehicle('scooter', 0, fresh(), tunings.scooter);
+      expect(once).toBeGreaterThan(0);
+      expect(once).toBe(cards);
+    } finally { onPrint(null); }
   }, 120_000);
 
   it('are prewarmed one vehicle after another, each in slices', async () => {
