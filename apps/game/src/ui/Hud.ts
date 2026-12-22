@@ -3,6 +3,7 @@ import { localToLonLat, tileId, tileIndexAt } from '@ktm/geo';
 import { formatDistance } from '../map/waypoint.ts';
 import { Card, h, pressable } from './Cards.ts';
 import { arrowIcon, cloudIcon, pauseIcon, skyIcon, skyPhase, soundIcon, type SkyPhase } from './icons.ts';
+import type { Prompt } from './controls.ts';
 import type { Place } from './places.ts';
 
 const UPDATE_INTERVAL_S = 0.25;
@@ -56,6 +57,10 @@ export class Hud {
   private readonly speedNum = h('span', { class: 'num' });
   private readonly extra = h('span', { class: 'extra' });
   private readonly speed = h('div', { class: 'tag speed', hidden: '' }, this.speedNum, h('span', { class: 'unit', text: 'km/h' }), this.extra);
+  private readonly promptKey = h('span', { class: 'key' });
+  private readonly promptText = h('span', { class: 'what' });
+  private readonly promptTag = h('div', { class: 'tag reach', hidden: '' }, this.promptKey, this.promptText);
+  private promptNow = '';
   private readonly placeTag = h('div', { class: 'tag place', 'aria-live': 'polite' }, h('span', { class: 'hole' }), this.dev, this.latin);
   private phase: SkyPhase | undefined;
   private muted: boolean | undefined;
@@ -69,6 +74,7 @@ export class Hud {
       h('div', { class: 'hud-tl' }, this.placeTag),
       h('div', { class: 'hud-tr' }, clock, this.pauseBtn, this.soundBtn, this.skyBtn),
       h('div', { class: 'hud-br' }, this.speed),
+      h('div', { class: 'hud-bc' }, this.promptTag),
       this.debugEl,
     );
     this.skyBtn.innerHTML = cloudIcon();
@@ -85,6 +91,18 @@ export class Hud {
     if (this.extra.textContent !== text) this.extra.textContent = text;
     const hide = text === '';
     if (this.extra.hidden !== hide) this.extra.hidden = hide; // an attribute written with its own value is still a DOM write
+  }
+
+  /**
+   * The prompt for the action in reach ("E Enter taxi"); undefined hides it. Call it every frame: it shows in the frame the
+   * action comes in reach and goes in the frame it leaves, and it never animates (a repeated action). It writes only on a change.
+   */
+  setPrompt(p: Prompt | undefined): void {
+    const key = p ? `${p.control}|${p.text}` : '';
+    if (key === this.promptNow) return;
+    this.promptNow = key;
+    if (p) { this.promptKey.textContent = p.control; this.promptText.textContent = p.text; }
+    this.promptTag.hidden = !p;
   }
 
   /** The name tag. Changes in place, instantly. */

@@ -119,3 +119,39 @@ describe('Input.analog (a stick, a trigger: the same path as the keys)', () => {
     expect(input.driveAxes().throttle).toBe(1);
   });
 });
+describe('Input.lastDevice (the device the prompts name)', () => {
+  let win: EventTarget;
+  let input: Input;
+  const event = (type: string, o: Record<string, unknown>): Event => {
+    const e = new Event(type);
+    Object.assign(e, { repeat: false, ctrlKey: false, metaKey: false, altKey: false });
+    for (const [k, v] of Object.entries(o)) Object.defineProperty(e, k, { value: v });
+    return e;
+  };
+  beforeEach(() => {
+    win = new EventTarget();
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', new EventTarget());
+    input = new Input({ addEventListener() {} } as unknown as HTMLElement);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('starts on the keys with a fine pointer, and a key of the keyboard keeps it there', () => {
+    expect(input.lastDevice).toBe('key');
+    input.lastDevice = 'pad';
+    win.dispatchEvent(event('keydown', { code: 'KeyW', isTrusted: true }));
+    expect(input.lastDevice).toBe('key');
+  });
+  it('a key event the pad or the touch layout sends (not trusted) leaves the device as it is', () => {
+    input.lastDevice = 'pad';
+    win.dispatchEvent(event('keydown', { code: 'KeyE', isTrusted: false }));
+    expect(input.lastDevice).toBe('pad');
+    expect(input.interactPressed).toBe(true);
+  });
+  it('a finger on the screen is touch, a mouse press is the keys again', () => {
+    win.dispatchEvent(event('pointerdown', { pointerType: 'touch' }));
+    expect(input.lastDevice).toBe('touch');
+    win.dispatchEvent(event('pointerdown', { pointerType: 'mouse' }));
+    expect(input.lastDevice).toBe('key');
+  });
+});

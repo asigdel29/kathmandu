@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { latency } from '../perf/latency.ts';
+import type { Device } from '../ui/controls.ts';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
 export const TRACKED = new Set(['KeyG', 'KeyB', 'KeyT', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyQ', 'KeyR', 'KeyV', 'PageUp', 'PageDown', 'Home', 'Backspace', ...DIGITS]);
@@ -29,6 +30,11 @@ export class Input {
    * reads the state, so a stick lands in the frame it is read in. Unset until the controls' code has loaded.
    */
   poll: (() => void) | undefined;
+  /**
+   * The device the player used last, for the prompts: a key of the keyboard or a mouse press is `key`, a finger is `touch`;
+   * the gamepad's reader sets `pad` (its buttons arrive as key events the page sends, which are not trusted, so they leave this as it is).
+   */
+  lastDevice: Device = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'key';
   private axes: DriveAxes = { throttle: 0, steer: 0, handbrake: false };
   private down = new Set<string>();
   private pressed = new Set<string>();
@@ -39,6 +45,7 @@ export class Input {
   constructor(private canvas: HTMLElement) {
     window.addEventListener('keydown', (e) => {
       const t0 = performance.now();
+      if (e.isTrusted) this.lastDevice = 'key';
       if (!TRACKED.has(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space' || e.code === 'Backspace' || e.code.startsWith('Arrow') || e.code.startsWith('Page') || e.code === 'Home') e.preventDefault();
       if (!e.repeat && !this.down.has(e.code)) this.pressed.add(e.code);
@@ -46,6 +53,7 @@ export class Input {
       latency.input('key', e.timeStamp, t0);
     });
     window.addEventListener('keyup', (e) => { const t0 = performance.now(); this.down.delete(e.code); latency.input('key', e.timeStamp, t0); });
+    window.addEventListener('pointerdown', (e) => { this.lastDevice = e.pointerType === 'touch' ? 'touch' : 'key'; }, { capture: true, passive: true });
     window.addEventListener('blur', () => { this.down.clear(); });
     canvas.addEventListener('click', () => { if (this.lockEnabled && !this.locked) void canvas.requestPointerLock(); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.canvas; });

@@ -33,6 +33,7 @@ import { Character, seatKind } from './player/Character.ts';
 import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
+import { actionPrompt } from './ui/controls.ts';
 import { PaperMenus } from './ui/Menus.ts';
 import { CameraUi } from './ui/CameraUi.ts';
 import { ExploreHud } from './ui/ExploreHud.ts';
@@ -104,6 +105,8 @@ interface KtmDebug {
   cameraMode?: string;
   /** walk, drive, sail or fly; the height above the ground while flying, m. */
   mode: string; altitude: number;
+  /** On foot with a vehicle in reach of the interact key (`ENTER_RADIUS_M`): the prompt shows exactly then. */
+  nearVehicle?: boolean;
   /** The running Drive activity's kind (none when there is none). */
   activity?: string;
   /** Live aircraft: the feed, the planes in range and the tags on screen. */
@@ -1430,8 +1433,14 @@ async function main(): Promise<void> {
     // The camera: the director places it in Explore and during a hand-off; on foot, driving, sailing or flying the chase camera does.
     const gestures = exploreInput.drain();
     const menuOpen = (mapScreen?.isOpen ?? false) || (missions?.listOpen ?? false) || (exploreUi?.anyOpen ?? false);
-    const nearVehicle = !car && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
+    const inReach = car ? undefined : nearestWithin(player.position, vehicles, ENTER_RADIUS_M);
+    const nearVehicle = inReach !== undefined;
     const placed = director.update(cdt, input, gestures, { eTurns: !car && !rider && !nearVehicle, menuOpen });
+    // The prompt for the action in reach, in this frame: the same check as the interact key's, with the control of the device used last.
+    debug.nearVehicle = nearVehicle;
+    hud.setPrompt(busy || menuOpen || director.flying ? undefined : actionPrompt({
+      mode: exploring ? 'explore' : car ? 'drive' : sailing ? 'sail' : flight ? 'fly' : 'walk', near: rider ? undefined : inReach?.type,
+    }, input.lastDevice));
     if (!placed) {
       if (held) { follow.dist = held.dist; follow.update(cdt, held.at, input, lookAt, headingNow); }
       else follow.update(cdt, focus, input, lookAt, headingNow);

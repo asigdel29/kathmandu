@@ -63,6 +63,7 @@ export function installControls(input: Input, context: () => ControlsContext): v
     input.analog.x = unit((pad?.moveX ?? 0) + (stick?.x ?? 0));
     input.analog.y = unit((pad?.moveY ?? 0) + (stick?.y ?? 0));
     input.analog.throttle = pad?.throttle ?? 0;
+    if (pad && (pad.keys.length > 0 || pad.moveX !== 0 || pad.moveY !== 0 || pad.lookX !== 0 || pad.lookY !== 0 || pad.throttle !== 0)) input.lastDevice = 'pad';
     if (pad) {
       input.lookDelta.x += pad.lookX * PAD_LOOK_PX_PER_S * dt;
       input.lookDelta.y += pad.lookY * PAD_LOOK_PX_PER_S * dt;
