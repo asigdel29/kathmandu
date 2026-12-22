@@ -1,0 +1,43 @@
+{
+  "slug": "mahabouddha",
+  "name": "Mahabouddha",
+  "nameNe": "महाबौद्ध",
+  "tier": "C",
+  "lat": 27.6689987,
+  "lon": 85.3270828,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x16_y12",
+  "footprint": [
+    [
+      85.3271336,
+      27.6689107
+    ],
+    [
+      85.3272322,
+      27.6690282
+    ],
+    [
+      85.3271207,
+      27.6691016
+    ],
+    [
+      85.3270221,
+      27.6689841
+    ],
+    [
+      85.3271336,
+      27.6689107
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Mahabouddha_Temple",
+    "https://www.lonelyplanet.com/nepal/around-the-kathmandu-valley/patan/attractions/mahabouddha-temple/a/poi-sig/1432438/357120",
+    "https://www.collegesidekick.com/study-docs/16975162",
+    "http://visitlalitpur.blogspot.com/2011/01/5-mahabuddha-temple.html",
+    "https://www.outlooktraveller.com/explore/features/a-pilgrimage-in-search-of-beauty",
+    "https://commons.wikimedia.org/wiki/File:Mahaboudha_(9651389724).jpg",
+    "https://www.openstreetmap.org/node/564129617",
+    "https://www.openstreetmap.org/way/439041647"
+  ]
+}
