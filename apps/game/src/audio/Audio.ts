@@ -4,10 +4,10 @@ import { FeltPianoPlayer, feltBuffer, scheduleFeltNote, scheduleWarmBell } from 
 import { prepareFelt } from './felt.ts';
 import { FLAP_PRESETS, hashSeed, PaperSound } from '../paper/lib/paper-sound.js';
 import { degreeToMidi, ScoreSequencer } from './bhupali.ts';
-import { Rumble, playWings } from './graphs.ts';
+import { Rumble, playKnock, playWings } from './graphs.ts';
 import { BELL_RANGE_M, LifeTimer } from './life.ts';
 import { newLog, renderStems, type AudioLog, type StemResult } from './offline.ts';
-import { FLAP_FALLOFF_M, FLAP_SPACING_JITTER_S, FLAP_SPACING_S, FlapPlanner, FootfallTracker, footSurface, panFor, rumbleLevel, type Gesture } from './paperSfx.ts';
+import { ActionSounds, type ActionSound, FLAP_FALLOFF_M, FLAP_SPACING_JITTER_S, FLAP_SPACING_S, FlapPlanner, FootfallTracker, footSurface, panFor, rumbleLevel, type Gesture } from './paperSfx.ts';
 import { nearestSource } from './temples.ts';
 
 export { TEMPLE_STYLE, TempleSources, templeCentroids, nearestSource } from './temples.ts';
@@ -46,6 +46,8 @@ export interface PaperGesture { key: string; up: boolean; x: number; z: number; 
 export interface AudioState {
   started: boolean; muted: boolean; loaded: number; night: number;
   flaps: number; steps: number; notes: number; bells: number; wings: number; rumble: number;
+  /** Card knocks spoken (doors and crashes), crashes heard, and the strength of the last crash (0 to 1). */
+  knocks: number; impacts: number; impact: number;
 }
 
 /**
@@ -64,6 +66,7 @@ export class GameAudio {
   record = false;
   readonly log: AudioLog = newLog();
   private planner = new FlapPlanner((f) => { this.speakFlap(f); });
+  private actions = new ActionSounds((s) => { this.speakAction(s); });
   private feet = new FootfallTracker();
   private life = new LifeTimer();
   private seq = new ScoreSequencer(SCORE_SEED);
@@ -82,7 +85,7 @@ export class GameAudio {
   private musicT0 = 0;
   private pumpTimer?: ReturnType<typeof setInterval>;
   private starting?: Promise<void>;
-  private _state: AudioState = { started: false, muted: false, loaded: 0, night: 0, flaps: 0, steps: 0, notes: 0, bells: 0, wings: 0, rumble: 0 };
+  private _state: AudioState = { started: false, muted: false, loaded: 0, night: 0, flaps: 0, steps: 0, notes: 0, bells: 0, wings: 0, rumble: 0, knocks: 0, impacts: 0, impact: 0 };
 
   constructor(private base = '/audio/') {}
 
@@ -174,10 +177,10 @@ export class GameAudio {
   restart(listener?: { x: number; z: number; yaw: number }): void {
     this.t = 0; this.lastT = 0; this.nightAt = -Infinity; this.rumbleAt = -Infinity; this.rumbleSet = { speed: -1, at: -Infinity };
     this.pending.length = 0;
-    this.planner.reset(); this.feet.reset();
+    this.planner.reset(); this.feet.reset(); this.actions.reset();
     this.life = new LifeTimer();
     this.stepCount = 0;
-    const l = this.log; l.events.length = 0; l.rumble.length = 0; l.bells.length = 0; l.wings.length = 0; l.night.length = 0;
+    const l = this.log; l.events.length = 0; l.rumble.length = 0; l.bells.length = 0; l.wings.length = 0; l.knocks.length = 0; l.night.length = 0;
     if (listener) this.listener = { ...listener };
   }
 
@@ -188,6 +191,27 @@ export class GameAudio {
       at: this.t + (g.delay ?? 0),
       g: { size: g.size, up: g.up, pan: panFor(this.listener.x, this.listener.z, this.listener.yaw, g.x, g.z), distance: d, key: g.key, seed: hashSeed('tile', g.key) },
     });
+  }
+
+  /** E at a vehicle: a flap and a soft knock (one per press; none for a second press within 0.6 s). */
+  door(kind: 'enter' | 'exit'): void { this.actions.door(kind); }
+
+  /** The driven vehicle hit something: a card knock whose level follows the strength (0 to 1); bumps that follow do not stack. */
+  impact(strength: number): void { this.actions.impact(strength); }
+
+  private speakAction(a: ActionSound): void {
+    const s = this._state, ctx = this.sfx.ctx;
+    s.knocks++;
+    if (a.kind === 'impact') { s.impacts++; s.impact = a.strength; }
+    else {
+      const flap = { size: 0.3, up: a.kind === 'enter', pan: 0, distance: 0, seed: a.seed, key: `door-${a.kind}` };
+      this.push(this.log.events, { t: a.t, kind: 'flap', ...flap });
+      if (this.live) this.sfx.flap(flap);
+    }
+    // the knock lands a moment after the flap of a door (the door shuts after it swings), at once for a crash
+    const delay = a.kind === 'impact' ? 0 : 0.09;
+    this.push(this.log.knocks, { t: a.t + delay, seed: a.seed, strength: a.strength, pan: 0 });
+    if (this.live && ctx) playKnock(ctx, this.sfx.chain.bus, { seed: a.seed, strength: a.strength, pan: 0, when: ctx.currentTime + 0.01 + delay });
   }
 
   private push<T>(arr: T[], v: T): void { if (this.record && arr.length < LOG_CAP) arr.push(v); }
@@ -219,6 +243,7 @@ export class GameAudio {
       if (due.length > 0) { this.pending = this.pending.filter((p) => p.at > f.t); for (const p of due) this.planner.add(p.g); }
     }
     this.planner.flush(f.t);
+    this.actions.flush(f.t);
 
     // footsteps, one per half turn of the gait phase, on the surface under him
     if (f.foot) for (const foot of this.feet.update(f.foot.phase, f.foot.walking && !f.driving)) this.step(foot, footSurface(f.zone, f.foot.onBuilt));
