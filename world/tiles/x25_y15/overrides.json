@@ -1,0 +1,15 @@
+{
+  "buildings": {
+    "a440591112": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Everest Public School"},
+    "a418853390": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Pragati Secondary School"},
+    "a433040080": {"style": "institutional", "name": "Agriculture Development Bank Training Center"},
+    "a433040078": {"style": "institutional"},
+    "a433040524": {"style": "institutional"},
+    "a433040388": {"style": "institutional"},
+    "a433040446": {"style": "institutional"},
+    "a433040414": {"style": "institutional"},
+    "a433040094": {"style": "institutional"},
+    "a1111678952": {"style": "institutional", "name": "Bal Bikash Primary School"},
+    "a1111678950": {"style": "institutional"}
+  }
+}
