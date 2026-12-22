@@ -1,6 +1,6 @@
-# x25_y11 - सिर्जनानगर (Sirjananagar)
+# x25_y11 - सिर्जनानगर (Srijana nagar)
 
-- The partition names the tile सिर्जनानगर (Sirjananagar), and the tile has no place point. The Sirjananagar neighbourhood node is north-east of the tile, in x26_y12.
+- The partition names the tile सिर्जनानगर (Srijana nagar), and the tile has no place point. The Srijana nagar neighbourhood node is north-east of the tile, in x26_y12.
 - A reverse geocode puts the centre and the two north corners in Suryabinayak ward 5, Chundevi. The south-west corner is in ward 4 and the south-east corner in ward 7.
 - The tertiary road F100 crosses the east half. It runs from the north-east at (800, 84) south to (623, 459), then on as an unclassified road to the south edge.
 - The data has 511 buildings and 6,583 m of vehicle road, of which 3,578 m are residential lanes. Farmland of about 204,300 m² lies around (365, 575).
