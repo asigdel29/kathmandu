@@ -29,6 +29,24 @@ done. Target look: `docs/paper-spec.md`; method for the look: `docs/runbooks/loo
    region of paving or ghats, plus an optional `river` polyline), or `none`. Its outline is the footprint in `hero.json`;
    do not draw a second one.
    The terrace stands on the ring as `hero.json` gives it. The ring can start on any edge.
+5. Every ensemble part stands at the anchor height (the terrace lid on a terrace site) unless it sets `ground: "fit"`.
+   On a sloping site a part at the anchor height sinks into the rising side and floats over the falling side. A fitted
+   part stands on the ground under its own plan (the hull of its cards at its base; the terrain, or the terrace lid
+   where the plan is on it):
+
+   | Part field | Effect |
+   |---|---|
+   | `ground` | `anchor` (the default when absent) or `fit` |
+   | `fitTo` | with `fit`: `low`, the lowest ground under the plan (the default; it floats nowhere and sinks by the slope across it), `mid` (half way), or `high`, the highest ground (it sinks nowhere) |
+   | `baseY` | metres added to the height the part stands at (over the anchor, or over the fitted ground), for a part set into its ground on purpose; not on a stair with `params.fit: "ground"` |
+
+   Where a fitted part stands over its lowest ground, a stone skirt on its plan reaches from its base to 0.3 m into
+   the ground there, so no gap shows under it. Its lid is a walk surface; where the part crosses a terrace edge with its
+   base on the terrace lid, the skirt has no lid card (it would lie in the lid's plane). Use `high` for a building and
+   `low` or `mid` for a stair stand that the hero walks into from the ground. A stair with `params.fit: "ground"` is already fitted and
+   takes neither field. The fit follows the smooth heightfield, as the printed page does. On a hill drawn as 8 m card
+   layers (`paper/page/contour.ts`), probe the visible step tops in the game as well. In the README, give the slope
+   under each fitted part (the lowest and highest ground) and the level you chose.
 
 ## 2. Write the recipe
 
