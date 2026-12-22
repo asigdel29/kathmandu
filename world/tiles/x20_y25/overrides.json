@@ -1,0 +1,14 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a439254662": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Shree Ganesh Madhyamik Bidhyalaya"},
+    "a439254654": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a440236052": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a440236056": {"style": "institutional", "levels": 4, "roof": "pitched"},
+    "a440236062": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a440236040": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a683829954": {"style": "institutional", "name": "Budhanilakantha swasthi chowki"},
+    "a682889570": {"style": "institutional", "name": "Ward 2 office"},
+    "a440236046": {"levels": 5, "roof": "pitched"}
+  }
+}
