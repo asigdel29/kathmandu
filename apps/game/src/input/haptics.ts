@@ -1,5 +1,6 @@
 /**
- * Haptics: a short pulse in the hand for a crash, for getting in and out of a ride, and for a fare paid or a delivery made.
+ * Haptics: a short pulse in the hand for a crash, for a landing (a vehicle or the walker coming down after a jump, a drop or
+ * a ramp), for getting in and out of a ride, and for a fare paid or a delivery made.
  * A gamepad gets a dual rumble through its `vibrationActuator`; a phone gets `navigator.vibrate`. A browser with neither
  * gets nothing, and nothing throws. Reduced motion and the switch in the pause menu turn every pulse off.
  *
@@ -7,8 +8,8 @@
  * `HapticSense` (the game's state each frame to events), and `Haptics` (the pulse to the device).
  */
 
-/** What the player can feel. `impact`: the speed the crash took away, m/s. */
-export type HapticEvent = { kind: 'crash'; impact: number } | { kind: 'door' } | { kind: 'reward' };
+/** What the player can feel. `impact`: the speed the crash took away, or the speed down just before the ground, m/s. */
+export type HapticEvent = { kind: 'crash'; impact: number } | { kind: 'land'; impact: number } | { kind: 'door' } | { kind: 'reward' };
 
 /** One pulse: its length and the two motors of a pad (0..1; `strong` is the low, heavy motor, `weak` the high, light one). */
 export interface Pulse { durationMs: number; strong: number; weak: number }
@@ -32,10 +33,24 @@ export function crashPulse(impact: number): Pulse {
   return { durationMs: Math.round(60 + 140 * s), strong: round2(s), weak: round2(Math.min(1, 0.4 + 0.6 * s)) };
 }
 
+/** The speed down at the ground (m/s) under which a landing is not felt: a kerb, a step, a hop on the spot (about 0.8 m of fall). */
+export const LAND_MIN_MS = 4;
+/** The speed down at the ground that gives a landing full strength, m/s (a fall of about 7 m). */
+export const LAND_FULL_MS = 12;
+/** The least strength of a landing that is felt. */
+const LAND_MIN_STRENGTH = 0.2;
+
+/** The pulse of a landing: a thud on the heavy motor, stronger and longer with the speed down, up to 160 ms. */
+export function landPulse(impact: number): Pulse {
+  const s = Math.max(LAND_MIN_STRENGTH, Math.min(1, (impact - LAND_MIN_MS) / (LAND_FULL_MS - LAND_MIN_MS)));
+  return { durationMs: Math.round(50 + 110 * s), strong: round2(s), weak: round2(0.15 + 0.45 * s) };
+}
+
 /** Event in, pulse out. */
 export function planPulse(e: HapticEvent): Pulse {
   switch (e.kind) {
     case 'crash': return crashPulse(e.impact);
+    case 'land': return landPulse(e.impact);
     case 'door': return DOOR_PULSE;
     case 'reward': return REWARD_PULSE;
   }
@@ -59,6 +74,16 @@ export const CRASH_DECEL = 20;
 export const CRASH_HOLD_S = 0.5;
 /** The frame lengths a crash is measured over, s: the physics runs at most 15 steps of 1/60 s in one frame. */
 const MIN_DT = 1 / 60, MAX_DT = 0.25;
+/**
+ * The least gain of upward speed per second that is the ground stopping a fall, m/s². A fall only loses upward speed (at g);
+ * a road that levels out at the foot of a hill turns the speed down round at well under it; the springs of a vehicle take a
+ * fall at several times it.
+ */
+export const LAND_DECEL = 20;
+/** A speed down under this (m/s) is no fall: the body stands, or rolls down a gentle slope. */
+const LAND_REST_MS = 1;
+/** After a landing, the time no other landing is felt, s: the springs bounce the body up and down again. */
+export const LAND_HOLD_S = 0.5;
 
 /** The game's state that haptics reads, once a frame. */
 export interface HapticMoment {
@@ -70,6 +95,8 @@ export interface HapticMoment {
   ride?: unknown;
   /** Fares paid, deliveries made and rides done in the running activity. */
   paid?: number | undefined;
+  /** The vertical speed of the walker or of the driven vehicle, m/s, up positive; undefined where there is none. */
+  vy?: number | undefined;
 }
 
 const isRide = (mode: string): boolean => mode === 'drive' || mode === 'sail' || mode === 'fly';
@@ -89,11 +116,17 @@ export class HapticSense {
   private ride: unknown;
   private paid: number | undefined;
   private hold = 0;
+  /** The last vertical speed read, m/s, and the fastest speed down since the body last stood (the fall), m/s (negative). */
+  private vy: number | undefined;
+  private fall = 0;
+  private landHold = 0;
+  /** A landing found in the last read: it is felt in this read unless a crash comes with it (then the crash alone is felt). */
+  private landing: HapticEvent | undefined;
 
   /** `dt`: the length of the frame, s. */
   read(m: HapticMoment, dt: number): HapticEvent[] {
     const out = this.read1(m, dt);
-    if (this.settle > 0) { this.settle--; return []; }
+    if (this.settle > 0) { this.settle--; this.landing = undefined; return []; }
     return out;
   }
 
@@ -111,12 +144,42 @@ export class HapticSense {
         this.hold = CRASH_HOLD_S;
       }
     }
+    this.feelLanding(m, dt, out);
     if (m.paid !== undefined && this.paid !== undefined && m.paid > this.paid) out.push({ kind: 'reward' });
     this.mode = m.mode;
     this.speed = driving ? m.speed : undefined;
     this.ride = driving ? m.ride : undefined;
     this.paid = m.paid;
     return out;
+  }
+
+  /**
+   * A landing: a fall (a speed down of `LAND_MIN_MS` or more) that the ground stops, a sudden gain of upward speed. Read on
+   * foot and in the same vehicle only: a door, a new vehicle or the map camera starts the fall over. It is felt a read late,
+   * so that a crash in the same moment (a ramp into a wall) is felt alone; a landing while a crash is felt is part of it.
+   */
+  private feelLanding(m: HapticMoment, dt: number, out: HapticEvent[]): void {
+    const crash = out.some((e) => e.kind === 'crash');
+    if (this.landing && !crash && this.hold === 0) out.push(this.landing);
+    this.landing = undefined;
+    this.landHold = Math.max(0, this.landHold - dt);
+    const vy = m.vy;
+    const same = this.mode === m.mode && (m.mode === 'walk' || (m.mode === 'drive' && this.ride === m.ride));
+    if (vy === undefined || !Number.isFinite(vy) || !same || this.vy === undefined) {
+      this.vy = vy !== undefined && Number.isFinite(vy) && (m.mode === 'walk' || m.mode === 'drive') ? vy : undefined;
+      this.fall = 0;
+      return;
+    }
+    const was = this.vy;
+    this.vy = vy;
+    this.fall = Math.min(this.fall, vy);
+    const step = Math.min(MAX_DT, Math.max(MIN_DT, dt));
+    if (vy > was && (vy - was) / step >= LAND_DECEL && this.fall <= -LAND_MIN_MS) {
+      if (this.landHold === 0 && !crash && this.hold === 0) this.landing = { kind: 'land', impact: -this.fall };
+      this.landHold = LAND_HOLD_S;
+      this.fall = 0;
+    }
+    if (vy > -LAND_REST_MS) this.fall = 0;
   }
 }
 
