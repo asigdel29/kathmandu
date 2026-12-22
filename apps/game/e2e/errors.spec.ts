@@ -40,7 +40,7 @@ test('a lost drawing context shows the card, and a reload resumes at the saved p
 
   await page.evaluate(() => (window as unknown as KtmWindow).__ktm!.look.renderer.getContext().getExtension('WEBGL_lose_context')!.loseContext());
   const card = page.locator('#picture-stopped');
-  await expect(card).toBeVisible();
+  await expect(card).toBeVisible({ timeout: 20_000 }); // its code loads when the context is lost
   await expect(card).toContainText('The picture stopped. Reload to continue.');
   // the game was saved before the card showed
   const saved = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY)) ?? 'null') as Save | null;
