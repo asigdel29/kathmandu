@@ -54,6 +54,7 @@ import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
 import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
 import { LightWalk, ProgramWarmer, shadowStandIns, type WarmRenderer } from './render/programWarm.ts';
+import type { TextureUploader } from './render/uploadBudget.ts';
 import { tileWork } from './world/tileWork.ts';
 import { prints } from './paper/prints/service.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
@@ -364,7 +365,11 @@ async function main(): Promise<void> {
     // linked in the background, then read for the first time a few ms per frame, so the first draw is neither
     return done.then(() => Promise.all([warmer.warm(o), warmer.warm(shadows)]), () => undefined).then(() => undefined);
   };
-  const precompile = (o: THREE.Object3D): Promise<void> => compileInScene(o);
+  // Its textures are sent to the GPU before it is shown too, at most a millisecond of uploads a frame (#210), not all in its first frame.
+  // The uploader is fetched after the first frame (the core JS stays as it is); until then the textures go with the first draw, under the loading screen.
+  let uploads: TextureUploader | undefined;
+  defer('uploads', 0, () => import('./render/uploadBudget.ts').then((m) => { uploads = new m.TextureUploader((t) => renderer.initTexture(t)); uploads.eager = loading; }));
+  const precompile = (o: THREE.Object3D): Promise<void> => (uploads ? Promise.all([compileInScene(o), uploads.warm(o)]).then(() => undefined) : compileInScene(o));
   // The blur of the Walk lens is a 60-tap shader whose link holds a frame for the better part of 100 ms: it is linked before the lens first
   // draws it (a mode switch), and again whenever the frame's size gives it a new tap count.
   const linkBlur = (): Promise<void> => { const b = look.blurStandIn(); return compileInScene(b.object, b.target, false); }; // a full-screen pass is drawn alone, with no lights: its program is keyed on that
@@ -1374,6 +1379,7 @@ async function main(): Promise<void> {
   for (const href of (document.querySelector('meta[name="ktm-start-chunks"]')?.getAttribute('content') ?? '').split(' ').filter(Boolean)) {
     const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; l.crossOrigin = ''; l.dataset.start = ''; document.head.append(l);
   }
+  if (uploads) uploads.eager = loading;
   warmer.eager = loading; // behind the loading screen no frame is running to spare the reads from: they are made at once, until the hand-off
   prints.enabled = printsInWorker;
   if (!boot) handOff(); // no loading screen: the world is up with the first frame
@@ -2006,7 +2012,7 @@ async function main(): Promise<void> {
     stage(6, 'calm');
     // the hand-off: what stood behind the screen stands in front of it
     loading = false; streamer.standing = false; if (street) street.props.standing = false;
-    loader.priority = 'auto'; warmer.eager = false; dyn.reset(); stagePace.task = false; behindTheScreen.on = false;
+    loader.priority = 'auto'; warmer.eager = false; if (uploads) uploads.eager = false; dyn.reset(); stagePace.task = false; behindTheScreen.on = false;
     window.__ktmStart = { tiles: startIds, at: performance.now() };
     performance.mark('ktm:handoff');
     openControlsCard();
@@ -2020,7 +2026,7 @@ async function main(): Promise<void> {
   if (boot) {
     void settleAndHandOff(boot).catch(async (e: unknown) => {
       console.warn('loading:', e);
-      loading = false; streamer.standing = false; if (street) street.props.standing = false; loader.priority = 'auto'; warmer.eager = false; stagePace.task = false; behindTheScreen.on = false;
+      loading = false; streamer.standing = false; if (street) street.props.standing = false; loader.priority = 'auto'; warmer.eager = false; if (uploads) uploads.eager = false; stagePace.task = false; behindTheScreen.on = false;
       openControlsCard(); await boot.handOff(); window.__ktmLoaded = true; handOff(); releaseRest();
     });
   }
