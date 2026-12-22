@@ -1,0 +1,7 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a456343680": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Bhimdhunga secondary school"},
+    "a456343678": {"style": "institutional", "levels": 1, "roof": "pitched"}
+  }
+}
