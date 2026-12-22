@@ -62,3 +62,59 @@ describe('approach', () => {
     expect(approach(1, 0, 100, 1)).toBe(0);
   });
 });
+
+describe('a parked vehicle far from the lens', () => {
+  it('is drawn in full near the lens, as one mesh without a shadow far from it, not at all at a few pixels, in full while driven', async () => {
+    const THREE = await import('three');
+    const { installCanvas } = await import('../paper/buildings/testing.ts');
+    const { paperTextures } = await import('../paper/lib/paperkit-3d.js');
+    const { DynamicCull } = await import('../render/dynamicCull.ts');
+    const { SHADOW_DISTANCE_M } = await import('../paper/look.ts');
+    const { VehicleTunings } = await import('@ktm/schema');
+    const { Vehicle } = await import('./Vehicle.ts');
+    const tunings = VehicleTunings.parse((await import('../../../../world/vehicles.json')).default).vehicles;
+    installCanvas();
+    const paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as never, { size: 64 });
+    const draws = (root: import('three').Object3D) => {
+      let camera = 0, shadow = 0;
+      const walk = (o: import('three').Object3D) => { if (!o.visible) return; const m = o as import('three').Mesh; if (m.isMesh) { camera++; if (m.castShadow) shadow++; } o.children.forEach(walk); };
+      walk(root);
+      return { camera, shadow };
+    };
+    const scene = new THREE.Scene();
+    const cull = new DynamicCull();
+    const c = new THREE.PerspectiveCamera(70, 1.6, 0.5, 5000);
+    c.position.set(0, 50, 60); c.lookAt(0, 0, 0); c.updateMatrixWorld(true);
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+    const sun = new THREE.Vector3(0.1, 1, 0.1);
+    for (const type of ['taxi', 'motorbike', 'bus'] as const) {
+      const v = new Vehicle(scene, type, tunings[type], new THREE.Vector3(0, 0, 0), 0.3, paper);
+      cull.add(v.group, 8, 4);
+      const at = (d: number, focal = 1000) => { v.detail({ x: 0, y: 0, z: d, focalPx: focal }, cull); scene.updateMatrixWorld(); cull.update(frustum, sun); return draws(v.group); };
+      const full = at(5);
+      expect(full.camera, type).toBeGreaterThan(2);
+      expect(full.shadow, type).toBe(full.camera);
+      // 100 m off with a 500 px focal length: a few dozen pixels, one mesh, still within the shadow distance
+      const far = at(100, 500);
+      expect(far.camera, type).toBe(1);
+      expect(far.shadow, type).toBe(1);
+      // past the shadow distance: no shadow
+      expect(at(SHADOW_DISTANCE_M * 1.2), type).toEqual({ camera: 1, shadow: 0 });
+      // under a couple of pixels: not drawn, and the cull steps over it
+      expect(at(1e5).camera, type).toBe(0);
+      expect(cull.isHidden(v.group), type).toBe(true);
+      // close again: in full, with its shadow
+      expect(at(5), type).toEqual(full);
+      // driven, it is drawn in full however small it is
+      v.occupied = true;
+      expect(at(1e5), type).toEqual(full);
+      v.occupied = false;
+      // without a cull it hides itself
+      v.detail({ x: 0, y: 0, z: 1e5, focalPx: 1000 });
+      expect(v.group.visible, type).toBe(false);
+      v.detail({ x: 0, y: 0, z: 5, focalPx: 1000 });
+      expect(v.group.visible, type).toBe(true);
+      v.dispose();
+    }
+  }, 120_000);
+});
