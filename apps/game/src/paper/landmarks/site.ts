@@ -10,7 +10,7 @@ import { paperMaterial } from '../lib/paperkit-3d.js';
 import { rng } from '../lib/paperkit-2d.js';
 import { printedCanvas, printSig } from '../prints/replay.ts';
 import { prism } from './common.ts';
-import { cleanRing, insideRing, prismRing, ringBounds, type Pt } from './geometry.ts';
+import { cleanRing, foldRing, insideRing, ringBounds, type Pt } from './geometry.ts';
 import { INK, pavingLid, stoneWall } from './prints.ts';
 import type { KitContext, Landmark } from './types.ts';
 
@@ -23,11 +23,12 @@ export interface SiteOptions extends KitContext {
 
 /** The terrace of a site: the tube and its lid on `ring`, and the lid as the walk surface over the same ring. */
 export function terrace(ring: readonly Pt[], o: SiteOptions): Landmark {
-  const r = cleanRing(ring, 1.2), h = o.height + o.below;
+  // wound and started the way the fold keeps the plan (an L-shaped ring from some corners would come out mirrored)
+  const r = foldRing(cleanRing(ring, 1.2)), h = o.height + o.below;
   const x = r.reduce((s, p) => s + p[0], 0) / r.length, z = r.reduce((s, p) => s + p[1], 0) / r.length;
   const g = prism({ ...o, seed: o.seed + 5000 }, { ring: r, h, roof: 'flat', wall: (L) => stoneWall(L, h, o.accents[1]), lid: () => pavingLid(o.accents[0]), seedOffset: 1, ppu: 40, effects: 0 });
   // the fold lays the first edge of its ring along +x: turn the tube back so that it stands on the ring as the footprint gives it
-  const [a0, a1] = prismRing(r) as [Pt, Pt];
+  const [a0, a1] = r as [Pt, Pt];
   g.rotation.y = -Math.atan2(a1[1] - a0[1], a1[0] - a0[0]);
   g.position.set(x, -o.below, z); g.name = 'site-terrace';
   const grp = new THREE.Group(); grp.add(g); grp.name = 'site';

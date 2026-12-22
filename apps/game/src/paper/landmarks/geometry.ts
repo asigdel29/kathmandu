@@ -23,6 +23,22 @@ export function prismRing(ring: readonly Pt[]): Pt[] {
   return signedArea(ring) > 0 ? ring.slice().reverse() : ring.slice();
 }
 
+/**
+ * `prismRing`, started on a vertex the fold keeps. `prismFold` lays the first edge along +x and mirrors the plan across
+ * it when the mean of the vertices lies in front of that edge. A wound ring that is not convex can have its mean in
+ * front of its first edge, and the fold would draw it mirrored. This keeps the start when the fold draws it as given
+ * and otherwise starts at the next vertex whose edge has the mean behind it.
+ */
+export function foldRing(ring: readonly Pt[]): Pt[] {
+  const r = prismRing(ring), n = r.length, [mx, mz] = vertexMean(r);
+  const keeps = (i: number) => {
+    const [ax, az] = r[i]!, [bx, bz] = r[(i + 1) % n]!;
+    return (bx - ax) * (mz - az) - (bz - az) * (mx - ax) <= 1e-9;
+  };
+  for (let k = 0; k < n; k++) if (keeps(k)) return k ? [...r.slice(k), ...r.slice(0, k)] : r;
+  return r;
+}
+
 /** A regular polygon with `n` sides, circumradius `r`, first vertex at angle `rot` (rad) from +x toward +z. */
 export function ngon(n: number, r: number, rot = 0): Pt[] {
   return Array.from({ length: n }, (_, i) => { const a = rot + (i / n) * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r] as Pt; });

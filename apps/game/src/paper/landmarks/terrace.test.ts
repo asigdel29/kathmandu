@@ -62,6 +62,33 @@ describe('terrace site', () => {
       expect(m.uncovered).toBeLessThan(0.2);
     }
   });
+  it('stands its walls on the edges of an irregular ring whatever corner the ring starts at', () => {
+    /** An L-shaped yard: the south-east wing is deeper than the west one, so a north-south mirror leaves the ring at once. */
+    const yard: Pt[] = [[-10, -4], [20, -4], [20, 8], [6, 8], [6, 2], [-10, 2]];
+    const starts = yard.map((_, i) => [...yard.slice(i), ...yard.slice(0, i)]);
+    for (const ring of [...starts, ...starts.map((s) => s.slice().reverse())]) {
+      const lm = terrace(ring, { ...kit(), ...site });
+      lm.group.updateMatrixWorld(true);
+      let off = 0, walls = 0;
+      lm.group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const p = m.geometry.getAttribute('position'), cs: THREE.Vector3[] = [];
+        for (let i = 0; i < p.count; i++) cs.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld));
+        const ys = cs.map((c) => c.y);
+        if (Math.max(...ys) - Math.min(...ys) < 1) return; // the lid: the walls stand 3 m high
+        walls++;
+        for (const c of cs) off = Math.max(off, toOutline(yard, c.x, c.z));
+      });
+      expect(walls, JSON.stringify(ring[0])).toBe(yard.length);
+      expect(off, `walls off the yard's edges when it starts at ${JSON.stringify(ring[0])}`).toBeLessThan(0.05);
+      const m = misfit(yard, lm.group);
+      expect(m.outside).toBeLessThan(0.2);
+      expect(m.uncovered).toBeLessThan(0.2);
+      expect(lm.heightAt!(18, 6)).toBe(1); // the walk surface is the ring as given
+      expect(lm.heightAt!(0, 6)).toBeNull();
+    }
+  });
   it('is drawn on its ring when no edge lies along an axis, and its walk surface is the same ring', () => {
     const turned = rotateRing(court, 11.5);
     const lm = terrace(turned, { ...kit(), ...site });
