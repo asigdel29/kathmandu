@@ -97,10 +97,12 @@ with a stored reference of the same platform (`tools/look/diff.ts`):
   difference. The artifact `look-diff-<run id>` holds `diff/<frame>.png` (reference, frame, change in red) and
   `reference/<platform>/<frame>.png` (the frames of this run at reference size).
 
-Measured noise on the CI runner: 0. Two runs of one commit, and three runs of three commits that did not change the
-look (21 Dec 2026, six frames each), gave the same PNG bytes: 0 changed pixels, mean 0.0000 on every frame. SwiftShader
-renders the fixed clock the same way every time. The limits are there for a runner whose processor makes the software
-renderer round differently.
+Measured noise on the CI runner: 0. Two `ci / look` runs of the same frames (22 Dec 2026: the run that made the
+references, then the next run on the same look) gave the same reference PNG bytes: 0.00 % changed and mean 0.0000 on
+all six frames. The full-size frames of three earlier runs that did not change the look were byte-equal too. SwiftShader
+renders the fixed clock the same way every time. The limits leave room for a runner whose processor makes the software
+renderer round differently. Turning the shadow pass off fails every frame in CI: 1.55 % changed on the test card,
+20.7 to 63.0 % on the five world frames.
 
 ### Refreshing the references
 
