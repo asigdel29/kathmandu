@@ -1,0 +1,11 @@
+{
+  "buildings": {
+    "a439397864": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Jyoti Secondary School"},
+    "a439406624": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Jyoti Secondary School"},
+    "a2714308024": {"style": "institutional", "name": "Modern Boarding Secondary School"},
+    "a2714308026": {"style": "institutional", "name": "Modern Boarding Secondary School"},
+    "a2714308028": {"style": "institutional", "name": "Modern Boarding Secondary School"},
+    "a2714308030": {"style": "institutional", "name": "Modern Boarding Secondary School"},
+    "a2714308032": {"style": "institutional", "name": "Modern Boarding Secondary School"}
+  }
+}

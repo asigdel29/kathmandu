@@ -1,0 +1,11 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2845145684": { "style": "tin_shed", "levels": 1 },
+    "a2845145692": { "style": "tin_shed", "levels": 1 },
+    "a2845145694": { "style": "tin_shed", "levels": 1 },
+    "a2845146352": { "style": "tin_shed", "levels": 1 },
+    "a3126127476": { "style": "tin_shed", "levels": 1 },
+    "a3126127478": { "style": "tin_shed", "levels": 1 }
+  }
+}

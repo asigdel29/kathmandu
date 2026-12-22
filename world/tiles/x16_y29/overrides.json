@@ -1,0 +1,21 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a1411844968": {"style": "tin_shed", "levels": 1},
+    "a2845142386": {"style": "tin_shed", "levels": 1},
+    "a2845143512": {"style": "tin_shed", "levels": 1},
+    "a2845143516": {"style": "tin_shed", "levels": 1},
+    "a2845145676": {"style": "tin_shed", "levels": 1},
+    "a2845145680": {"style": "tin_shed", "levels": 1},
+    "a2845146354": {"style": "tin_shed", "levels": 1},
+    "a2845146356": {"style": "tin_shed", "levels": 1},
+    "a2845146358": {"style": "tin_shed", "levels": 1},
+    "a3126115486": {"style": "tin_shed", "levels": 1},
+    "a3126115488": {"style": "tin_shed", "levels": 1},
+    "a3126115490": {"style": "tin_shed", "levels": 1},
+    "a3126115492": {"style": "tin_shed", "levels": 1},
+    "a3126115494": {"style": "tin_shed", "levels": 1},
+    "a3126115496": {"style": "tin_shed", "levels": 1},
+    "a3126115498": {"style": "tin_shed", "levels": 1}
+  }
+}

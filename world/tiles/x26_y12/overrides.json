@@ -1,0 +1,22 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a440498594": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440498596": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440498598": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440498612": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Lotus International School"},
+    "a440498614": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440498616": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440498600": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440498618": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440498630": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Unique International School"},
+    "a440498604": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Manoram Boarding School"},
+    "a440498624": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440498608": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a440498610": {"style": "institutional", "levels": 3, "roof": "flat", "name": "St. John English School"},
+    "a440498628": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a440498622": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Dreamland Montessori"},
+    "a685593612": {"style": "institutional", "name": "Suryabinayak Municipality Office"},
+    "a620683256": {"style": "institutional", "name": "Sadak bibhag office"}
+  }
+}
