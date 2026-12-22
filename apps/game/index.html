@@ -38,6 +38,17 @@ html,body{margin:0;height:100%;background:#d9cbb0;overflow:hidden}
   window.__ktmManifest = { base: base, p: fetch(base + 'manifest.json', { cache: 'no-cache' }) };
 })();
 </script>
+<script>
+// The error trap, before any of the game's scripts: errors and rejections are queued until the reporting code (a late
+// part) attaches; the game notes what it catches itself through it too (apps/game/src/boot/errorTrap.ts).
+(function () {
+  var q = [], seen = new WeakSet(), sink = function (k, r, w) { if (q.length < 20) q.push([k, r, w]); };
+  var note = function (k, r, w) { if (r && typeof r === 'object') { if (seen.has(r)) return; seen.add(r); } sink(k, r, w); };
+  window.__ktmTrap = { note: note, attach: function (f) { sink = f; q.splice(0).forEach(function (a) { f(a[0], a[1], a[2]); }); } };
+  addEventListener('error', function (e) { if (e instanceof ErrorEvent) note('error', e.error || e.message); });
+  addEventListener('unhandledrejection', function (e) { note('rejection', e.reason); });
+})();
+</script>
 <link rel="stylesheet" href="/src/style.css"/></head>
 <body><div id="boot" role="progressbar" aria-label="Loading Kathmandu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <div class="stage">
