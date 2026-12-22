@@ -1,0 +1,12 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a446550076": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Elvid's Academy"},
+    "a446550080": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Mother Ganga Day Care and Pre school"},
+    "a446550082": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a446551128": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Nava Suryodaya English School"},
+    "a619741918": {"style": "institutional", "name": "Sunguthi newa English school"},
+    "a619740608": {"style": "institutional", "name": "Sunakothi Health Post"},
+    "a2443150982": {"style": "institutional", "name": "Ward 27"}
+  }
+}

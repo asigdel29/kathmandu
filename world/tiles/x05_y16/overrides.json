@@ -1,0 +1,24 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a449276166": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Shree Krishna Secondary School"},
+    "a449276174": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a2971387230": {"style": "tin_shed", "levels": 1},
+    "a2971387232": {"style": "tin_shed", "levels": 1},
+    "a2971387234": {"style": "tin_shed", "levels": 1},
+    "a2971387236": {"style": "tin_shed", "levels": 1},
+    "a2971387238": {"style": "tin_shed", "levels": 1},
+    "a2971387240": {"style": "tin_shed", "levels": 1},
+    "a2971387242": {"style": "tin_shed", "levels": 1},
+    "a2971387244": {"style": "tin_shed", "levels": 1},
+    "a2971387246": {"style": "tin_shed", "levels": 1},
+    "a2971387258": {"style": "tin_shed", "levels": 1},
+    "a2971387260": {"style": "tin_shed", "levels": 1},
+    "a2971387262": {"style": "tin_shed", "levels": 1},
+    "a2971387264": {"style": "tin_shed", "levels": 1},
+    "a2971387266": {"style": "tin_shed", "levels": 1},
+    "a2971387268": {"style": "tin_shed", "levels": 1},
+    "a2971387270": {"style": "tin_shed", "levels": 1},
+    "a2380676192": {"remove": true}
+  }
+}
