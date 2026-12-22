@@ -133,8 +133,8 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
     for (const [k, v] of Object.entries(lm.stats)) stats[seedTag ? `${seedTag}.${k}` : k] = (stats[seedTag ? `${seedTag}.${k}` : k] ?? 0) + v;
     if (lm.heightAt) {
       const c = Math.cos(yawDeg * DEG), sn = Math.sin(yawDeg * DEG), h = lm.heightAt;
-      // world -> local: rotate by +yaw about the piece's origin
-      walk.push((px, pz) => { const dx = (px - x) / scale, dz = (pz - z) / scale, v = h(dx * c - dz * sn, dx * sn + dz * c); return v === null ? null : y + v * scale; });
+      // hero frame -> the piece's frame: the inverse of the turn `place` gives it (rotation.y = -yaw), as the solids below are its forward
+      walk.push((px, pz) => { const dx = (px - x) / scale, dz = (pz - z) / scale, v = h(dx * c + dz * sn, -dx * sn + dz * c); return v === null ? null : y + v * scale; });
     }
     const cy = Math.cos(-yawDeg * DEG), sy = Math.sin(-yawDeg * DEG);
     for (const sol of lm.solids ?? []) solids.push({ ring: sol.ring.map(([px, pz]) => { const lx = px * scale, lz = pz * scale; return [x + lx * cy + lz * sy, z - lx * sy + lz * cy] as Pt; }), height: y + sol.height * scale });

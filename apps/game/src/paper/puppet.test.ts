@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import * as kit3d from './lib/paperkit-3d.js';
 import { paperTextures, type PaperTextures } from './lib/paperkit-3d.js';
 import { SPECS } from './figures.ts';
 import { advanceGait, legAngle, newGait, strideLength } from './gait.ts';
@@ -28,7 +29,7 @@ describe('paper puppets', () => {
 
   it('builds the hero from 10-20 named cards, standing on the ground, 1.7 m tall', () => {
     const p = createPuppet('hero', paper);
-    const names = cardNames(p.group);
+    const names = p.cardNames();
     expect(names.length).toBeGreaterThanOrEqual(10);
     expect(names.length).toBeLessThanOrEqual(20);
     expect(new Set(names).size).toBe(names.length);
@@ -73,7 +74,7 @@ describe('paper puppets', () => {
     for (const kind of ['kurta', 'jeans', 'sari'] as PuppetKind[]) {
       const p = createPuppet(kind, paper, { bust: true });
       expect(puppetClips(p).map((c) => `${c.a} / ${c.b} at ${c.at}`), kind).toEqual([]);
-      expect(cardNames(p.group).some((n) => /leg|bag/.test(n))).toBe(false);
+      expect(p.cardNames().some((n) => /leg|bag/.test(n))).toBe(false);
     }
   });
 
@@ -134,6 +135,49 @@ describe('paper puppets', () => {
     expect(a.height).not.toBe(c.height);
     expect(Math.abs(a.height / (1.7 * SPECS.kurta.scale) - 1)).toBeLessThanOrEqual(0.04);
   });
+});
+
+describe('a figure is drawn hinge by hinge', () => {
+  /** Every vertex of the drawn figure in the world, sorted: the same set whatever the meshes it is split into. */
+  const vertices = (g: THREE.Object3D): number[] => {
+    g.updateMatrixWorld(true);
+    const out: string[] = [], v = new THREE.Vector3();
+    g.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const pos = m.geometry.getAttribute('position'), idx = m.geometry.index;
+      const n = idx ? idx.count : pos.count;
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m.matrixWorld); out.push(`${v.x.toFixed(5)},${v.y.toFixed(5)},${v.z.toFixed(5)}`); }
+    });
+    return out.sort().map((s) => Number(s.split(',')[0]) + 31 * Number(s.split(',')[1]) + 977 * Number(s.split(',')[2]));
+  };
+
+  it('is one mesh for the body and one for each limb: five for a figure, three for a bust', () => {
+    for (const kind of KINDS) {
+      const p = createPuppet(kind, paper);
+      expect(cardNames(p.group).sort(), kind).toEqual(['arm-0 sheet', 'arm-1 sheet', 'swing-0 sheet', 'swing-1 sheet', 'upper sheet']);
+      expect(p.cardNames().length, kind).toBeGreaterThanOrEqual(10);
+    }
+    expect(cardNames(createPuppet('kurta', paper, { bust: true }).group).sort()).toEqual(['arm-0 sheet', 'arm-1 sheet', 'upper sheet']);
+  }, 60_000);
+
+  it('moves its limbs as the figure card by card does: the same triangles in a stride, in a jump and seated', () => {
+    const p = createPuppet('hero', paper, { seed: 5 });
+    const spy = vi.spyOn(kit3d, 'cardClips');
+    const poses: (() => void)[] = [() => p.poseAt(0.7, 1), () => p.setAir(0.6), () => { p.setAir(0); p.setSeat('bike'); }, () => { p.setSeat(null); p.setWave(1, 0.4); }];
+    for (const pose of poses) {
+      pose();
+      spy.mockClear();
+      p.clips();
+      // the clip check read the figure card by card, in the pose the drawn figure stands in
+      const read = spy.mock.calls[0]![0] as THREE.Object3D;
+      expect(read).not.toBe(p.group);
+      const a = vertices(p.group), b = vertices(read);
+      expect(a.length).toBe(b.length);
+      for (let i = 0; i < a.length; i++) expect(a[i]!).toBeCloseTo(b[i]!, 3);
+    }
+    spy.mockRestore();
+  }, 60_000);
 });
 
 describe('a puppet poses only when asked', () => {

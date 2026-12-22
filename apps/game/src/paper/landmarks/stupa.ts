@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { crossCard, makeCard } from '../lib/paperkit-3d.js';
 import { countMeshes, prism } from './common.ts';
-import { ngon, rectRing, type Pt } from './geometry.ts';
+import { ngon, rectRing, steppedSurfaceAt, type BaseLevel, type Pt } from './geometry.ts';
 import { finialOutline } from './pagoda.ts';
 import { domeSlice, drumWall, flagStrip, giltLid, harmikaEyes, floorLid, plinthWall, ppu, ringWall, finialPrint, umbrellaPrint, washLid } from './prints.ts';
 import type { KitContext, Landmark } from './types.ts';
@@ -32,6 +32,8 @@ export function stupa(radius: number, o: StupaOptions): Landmark {
 
   // the plinth: stepped squares, whitewashed walls over a paved lid (the dome's own terrace)
   const levels = o.plinth ? o.plinth.levels : 0;
+  /** The plinth squares as the walk reads them: the pilgrim's round is on their lids. */
+  const squares: BaseLevel[] = [];
   for (let i = 0; i < levels; i++) {
     const hw = o.plinth!.halfWidth * (1 - i * 0.17), rise = o.plinth!.rise;
     const p = prism({ ...o, seed: o.seed + 10 + i * 17 }, {
@@ -39,6 +41,7 @@ export function stupa(radius: number, o: StupaOptions): Landmark {
       lid: () => floorLid(o.accents[0]), seedOffset: 1,
     });
     p.position.y = y; p.name = `plinth-${i}`; group.add(p); y += rise + t;
+    squares.push({ halfW: hw, halfD: hw, top: y });
   }
 
   // the drum under the dome: a sixteen-sided tube, niches printed
@@ -110,5 +113,5 @@ export function stupa(radius: number, o: StupaOptions): Landmark {
   }
   if (nFlags) group.add(flagGroup);
 
-  return { group, height, stats: { dome: 1, slices, harmikaFaces: 4, spireSteps: steps, plinthLevels: levels, cards: countMeshes(group) }, solids: [{ ring: ngon(14, radius * 0.96), height: Math.max(domeTop, harmika.position.y + hmH) }] };
+  return { group, height, stats: { dome: 1, slices, harmikaFaces: 4, spireSteps: steps, plinthLevels: levels, cards: countMeshes(group) }, solids: [{ ring: ngon(14, radius * 0.96), height: Math.max(domeTop, harmika.position.y + hmH) }], ...(levels > 0 ? { heightAt: (x: number, z: number) => steppedSurfaceAt(squares, x, z) } : {}) };
 }

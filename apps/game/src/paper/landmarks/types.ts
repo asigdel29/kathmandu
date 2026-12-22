@@ -35,7 +35,7 @@ export interface Landmark {
   height: number;
   /** Named parts for tests and tools: kind -> count (e.g. roofFlats). */
   stats: Record<string, number>;
-  /** Walk surface of the piece, if it carries one (a stair or plinth): height of the top at a point in the piece's frame, else null. */
+  /** Walk surface of the piece, if it carries one (a stair, a podium, a stupa plinth): height of the top at a point in the piece's frame, else null. */
   heightAt?: (x: number, z: number) => number | null;
   /** Solid volumes the walk must stop at: a convex ring in the piece's frame and the height it stands to over the piece's base. */
   solids?: Solid[];

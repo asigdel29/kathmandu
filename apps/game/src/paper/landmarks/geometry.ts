@@ -114,6 +114,18 @@ export function stairHeightAt(steps: number, width: number, run: number, rise: n
   return (Math.min(steps - 1, Math.floor(-z / run)) + 1) * rise;
 }
 
+/** One level of a stepped base (a podium, a stupa plinth): a rectangle about the base's own middle and the height of its lid. */
+export interface BaseLevel { halfW: number; halfD: number; top: number }
+/**
+ * The walk surface of a stepped base at local (x, z): the lid of the highest level under the point (an edge counts as on the
+ * level), null off the base. The walker stands on a level through this; without it he stands on the paving inside the base.
+ */
+export function steppedSurfaceAt(levels: readonly BaseLevel[], x: number, z: number): number | null {
+  let best: number | null = null;
+  for (const l of levels) if (Math.abs(x) <= l.halfW && Math.abs(z) <= l.halfD && (best === null || l.top > best)) best = l.top;
+  return best;
+}
+
 /** Mulberry32: the seeded random every variant choice uses (the kit's `rng` lives in the vendored JS and needs no canvas, but tests of pure plans use this). */
 export function seeded(seed: number): () => number {
   let a = seed >>> 0;
