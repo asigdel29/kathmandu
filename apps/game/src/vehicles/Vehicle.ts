@@ -126,6 +126,11 @@ export class Vehicle {
     this.group.position.set(p.x, p.y, p.z);
     this.group.quaternion.set(r.x, r.y, r.z, r.w);
     if (this.level !== 'full') return; // drawn far (or not at all), it stands still: its wheels and its roll are below a pixel or two
+    this.pose(body, dt);
+  }
+
+  /** Set the wheels, the lean and the roll from the body; `dt` eases the lean and the roll (0 leaves them as they are). */
+  private pose(body: VehicleBody, dt: number): void {
     this.rig.wheels.forEach((w, i) => {
       const ray = this.rays[i] ?? i;
       const wheel = body.wheel(ray);
@@ -171,6 +176,8 @@ export class Vehicle {
       }
       if (level !== 'off') setLevel(this.rig, lod, level);
       if (level === 'far') this.roll = 0;
+      // Back in full, its hinges take the body's pose now: syncVisual left them as they were while it was far.
+      if (level === 'full' && this.body) this.pose(this.body, 0);
     }
     const shadow = castsShadow(this.shadow, distance);
     if (shadow !== this.shadow) { this.shadow = shadow; setShadow(lod, shadow); }

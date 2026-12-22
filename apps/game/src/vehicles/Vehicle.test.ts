@@ -118,3 +118,41 @@ describe('a parked vehicle far from the lens', () => {
     }
   }, 120_000);
 });
+
+describe('a vehicle with a body back in full', () => {
+  it('stands in the pose of its body in the frame it comes back, not in the pose it had when it went far', async () => {
+    const THREE = await import('three');
+    const { installCanvas } = await import('../paper/buildings/testing.ts');
+    const { paperTextures } = await import('../paper/lib/paperkit-3d.js');
+    const { VehicleTunings } = await import('@ktm/schema');
+    const { Vehicle } = await import('./Vehicle.ts');
+    const tunings = VehicleTunings.parse((await import('../../../../world/vehicles.json')).default).vehicles;
+    installCanvas();
+    const paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as never, { size: 64 });
+    const v = new Vehicle(new THREE.Scene(), 'taxi', tunings.taxi, new THREE.Vector3(0, 0, 0), 0, paper);
+    const wheel = { suspension: 0.3, steering: 0, rotation: 0 };
+    const body = { translation: () => ({ x: 0, y: 1, z: 0 }), rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }), wheel: () => wheel, steerAngle: 0, speedMs: 0, dispose: () => {} };
+    (v as unknown as { body: unknown }).body = body;
+    const rig = (v as unknown as { rig: import('./paperVehicle.ts').VehicleRig }).rig;
+    const w = rig.wheels[0]!;
+    const near = { x: 0, y: 0, z: 5, focalPx: 1000 }, far = { x: 0, y: 0, z: 100, focalPx: 500 };
+    v.syncVisual();
+    v.detail(far);
+    // far, it rolls on and steers: its hinges are left alone
+    wheel.rotation = 2; wheel.steering = 0.3; wheel.suspension = 0.2;
+    v.syncVisual();
+    const stale = w.spin.rotation.x;
+    v.detail(near);
+    expect(w.spin.rotation.x).not.toBe(stale);
+    expect(w.spin.rotation.x).toBeCloseTo(2 * w.spinScale);
+    expect(w.pivot.rotation.y).toBeCloseTo(0.3);
+    // entered while far: posed as it comes back in full
+    v.detail(far);
+    wheel.rotation = 5;
+    v.syncVisual();
+    v.occupied = true;
+    v.detail(far);
+    expect(w.spin.rotation.x).toBeCloseTo(5 * w.spinScale);
+    v.dispose();
+  }, 120_000);
+});

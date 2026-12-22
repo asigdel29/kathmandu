@@ -107,7 +107,8 @@ does not draw it again. Without an `eye` every vehicle is drawn in full.
 
 A parked vehicle, or one the player left standing (`Vehicle.detail`, called by `main.ts` each frame with the same lens),
 follows the same levels and the same shadow rule; the dynamic cull hides it when off. The vehicle being driven is always
-drawn in full. Drawn far, a vehicle with a physics body follows it but its wheels and roll are not posed.
+drawn in full. Drawn far, a vehicle with a physics body follows it but its wheels and roll are not posed. Back in full,
+they take the body's pose in the same frame, before it is drawn.
 
 ## Tests
 
