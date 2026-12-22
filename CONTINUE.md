@@ -24,7 +24,7 @@ State on 2026-12-05.
 
 | Issue | Work | Size |
 |---|---|---|
-| #208 | Curate the remaining 1,277 content tiles | about 30 min per tile |
+| #208 | Curate the remaining 1,277 content tiles (polish, not needed for v1) | about 30 min per tile |
 | #209 | Build the remaining 41 landmarks as paper recipes | 1-3 h per landmark |
 | #210 | G9j: 2 ms main-thread frame time (two owner decisions first) | 2-3 days |
 | #211 | G13: gamepad and touch controls | 1-2 days |
@@ -38,6 +38,10 @@ Open PRs at the stop (check with `gh pr list`):
 
 Suggested order: land the open PRs; #212 (so merges go live without hand work); #210 and #211; tiles and
 landmarks in parallel, centre first (#208 lists them by row, row 17-18 is the old core); #213 last.
+
+v1 scope: an uncurated tile counts as done for v1. It builds from open data with pipeline defaults, and curation
+(#208) is polish that can land after the release. v1 needs the open PRs landed, the landmarks of #209, #210-#213
+and the feel issues #361-#374.
 
 ## 3. Set-up
 
