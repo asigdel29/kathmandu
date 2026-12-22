@@ -3,12 +3,12 @@ import { gaps, lateArrivals, longestIn, longTasksAfter, medianValley, report, va
 
 const budgets: Budgets = {
   target: {
-    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, paintMs: 100, loadedS: 2, repeatS: 0.5, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 50, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
-    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, paintMs: 100, loadedS: 2, repeatS: 0.5, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 50, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150 },
+    desktop: { firstFrameS: 1.5, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 59, worstFrameMs: 33, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, paintMs: 100, loadedS: 2, repeatS: 0.5, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 50, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150, routeMs: 4 },
+    phone: { firstFrameS: 3, bytesBeforeFirstFrameKb: 600, coreJsKb: 250, fps: 30, worstFrameMs: 100, longTasks: 0, heapMb: 250, switchMs: 100, switchLongTaskMs: 50, tileDraws: 3, lateS: 1, paintMs: 100, loadedS: 2, repeatS: 0.5, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 50, mainP95Ms: 2, inputP95Ms: 2, handlerP95Ms: 0.5, drawsPerFrame: 150, routeMs: 4 },
   },
   limit: {
-    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, paintMs: 400, loadedS: 10, repeatS: 4, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 500, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
-    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, paintMs: 400, loadedS: 10, repeatS: 4, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 500, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900 },
+    desktop: { firstFrameS: 4, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 35, worstFrameMs: 3000, longTasks: 120, heapMb: 250, switchMs: 3000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, paintMs: 400, loadedS: 10, repeatS: 4, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 500, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900, routeMs: 4 },
+    phone: { firstFrameS: 20, bytesBeforeFirstFrameKb: 10000, coreJsKb: 2100, fps: 10, worstFrameMs: 8000, longTasks: 300, heapMb: 250, switchMs: 8000, switchLongTaskMs: 100, tileDraws: 4, lateS: 3, paintMs: 400, loadedS: 10, repeatS: 4, afterTiles: 0, afterModules: 0, afterWorstFrameMs: 500, mainP95Ms: 8, inputP95Ms: 4, handlerP95Ms: 1, drawsPerFrame: 900, routeMs: 4 },
   },
 };
 
@@ -22,7 +22,7 @@ const run = (over: Partial<ValleyResult> = {}): ValleyResult => ({
   inputKeyP50: 0.1, inputKeyP95: 0.3, inputKeyP99: 0.5, inputKeyMax: 1, inputDragP50: 0.1, inputDragP95: 0.3, inputDragP99: 0.5, inputDragMax: 1, inputWheelP50: 0.1, inputWheelP95: 0.3, inputWheelP99: 0.5, inputWheelMax: 1,
   handlerKeyP50: 0.01, handlerKeyP95: 0.05, handlerKeyP99: 0.1, handlerKeyMax: 0.2, handlerDragP50: 0.01, handlerDragP95: 0.05, handlerDragP99: 0.1, handlerDragMax: 0.2, handlerWheelP50: 0.01, handlerWheelP95: 0.05, handlerWheelP99: 0.1, handlerWheelMax: 0.2,
   paintMs: 60, htmlMs: 12, handoffS: 1.8, loadedS: 2.1, bytesToLoaded: 7 * 1048576, startTiles: 11, afterStartTiles: 0, afterOtherTiles: 12, afterModules: 0, afterLateParts: 0, afterWorstFrameMs: 40, afterFramesOver50: 0, afterLongTasks: 0,
-  repeatPaintMs: 40, repeatLoadedS: 0.4, repeatBytes: 20 * 1024, ...over,
+  repeatPaintMs: 40, repeatLoadedS: 0.4, repeatBytes: 20 * 1024, routeMs: 1.2, routeNodes: 7752, ...over,
 });
 
 it('passes a run inside every limit and reports the targets it does not meet', () => {
@@ -50,6 +50,13 @@ it('holds the slower of Explore and Walk to the main-thread limit and the slowes
   expect(violations(run({ hardware: false, mainWalkP95: 90, inputKeyP95: 40, drawsPerFrame: 1800 }), budgets)).toEqual([]);
   // but a handler that does real work is a regression on any machine: the check holds it on the CI runner too
   expect(violations(run({ hardware: false, handlerKeyP95: 2 }), budgets).map((c) => c.name)).toEqual(['input handler p95']);
+});
+
+it('holds a route search over the loaded tiles to its limit on any machine, and passes a run without the route code', () => {
+  expect(violations(run({ routeMs: 4.5 }), budgets).map((c) => c.name)).toEqual(['route search']);
+  expect(violations(run({ hardware: false, routeMs: 4.5 }), budgets).map((c) => c.name)).toEqual(['route search']);
+  expect(violations(run({ routeMs: -1 }), budgets)).toEqual([]);
+  expect(valleyTable(run())).toContain('1.20 ms over 7752 nav nodes');
 });
 
 it('names each figure that is past its limit, and holds the frame rate from below', () => {

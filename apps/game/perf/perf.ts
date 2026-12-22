@@ -648,6 +648,9 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await walkInputs(page);
     await page.keyboard.up('w');
     await mark(page, 'walk1');
+    // A route search over the tiles loaded round the walk (docs: the route to the waypoint): the median of 7, each after a fresh pack of the graph.
+    const routeBench = await page.evaluate(() => { const k = (window as unknown as { __ktm: { graph: unknown; player: { position: { x: number; z: number } }; route?: { bench(g: unknown, p: { x: number; z: number }, runs: number): { medianMs: number; nodes: number } | undefined } } }).__ktm; return k.route?.bench(k.graph, k.player.position, 7) ?? null; });
+    if (routeBench) console.log(`${profile} route search: ${JSON.stringify(routeBench)}`);
     const toExplore = await timedSwitch(page, 'explore'); switches.push(toExplore);
     await sleep(VALLEY.rest);
     const toDrive = await timedSwitch(page, 'drive'); switches.push(toDrive);
@@ -816,6 +819,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       afterStartTiles: firstVisit.startTilesAdded, afterOtherTiles: firstVisit.otherTilesAdded, afterModules: firstVisit.modules, afterLateParts: firstVisit.lateParts,
       afterWorstFrameMs: firstVisit.worstFrameMs, afterFramesOver50: firstVisit.framesOver50, afterLongTasks: firstVisit.longTasks,
       repeatPaintMs: repeat.paintMs, repeatLoadedS: repeat.loadedS, repeatBytes: repeat.bytes,
+      routeMs: routeBench?.medianMs ?? -1, routeNodes: routeBench?.nodes ?? 0,
       bytesBeforeFirstFrame: all.bytes, coreJsBeforeFirstFrame: js.bytes, worldBeforeFirstFrame: world.bytes, requestsBeforeFirstFrame: all.requests,
       exploreFps: ex.fps, walkFps: wk.fps, worstFrameMs: gap.worstMs, slowFrames: gap.slow,
       longTasks: lt.count, longTaskWorstMs: lt.worstMs, longTaskMs: lt.totalMs,
