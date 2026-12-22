@@ -1,0 +1,19 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a446551942": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shree Bal Kumari School"},
+    "a446551940": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a446551944": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a446551938": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a446551946": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a446551948": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a446553758": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Williams Public English School"},
+    "a446553756": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a452568794": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Suryodaya School"},
+    "a452568792": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a452568802": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a452568804": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a452568806": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a457551228": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Nawa Kshitiz Montessori"}
+  }
+}

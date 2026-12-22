@@ -1,0 +1,23 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a430237316": {"style": "institutional", "levels": 4, "roof": "pitched", "name": "Shree Nepal Rastriya Nirman Higher Secondary School"},
+    "a430237460": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shree Nepal Rastriya Nirman Higher Secondary School"},
+    "a430237384": {"style": "institutional"},
+    "a430237494": {"style": "institutional"},
+    "a1295446020": {"style": "institutional"},
+    "a1295446022": {"style": "institutional"},
+    "a447037412": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Sikshalaya Nepal"},
+    "a1313319802": {"style": "institutional", "name": "Kids Liberty Montessori"},
+    "a416967036": {"style": "tin_shed", "levels": 1},
+    "a416967100": {"style": "tin_shed", "levels": 1},
+    "a416967268": {"style": "tin_shed", "levels": 1},
+    "a416967336": {"style": "tin_shed", "levels": 1},
+    "a416967420": {"style": "tin_shed", "levels": 1},
+    "a416967424": {"style": "tin_shed", "levels": 1},
+    "a416967458": {"style": "tin_shed", "levels": 1},
+    "a416967512": {"style": "tin_shed", "levels": 1},
+    "a416967548": {"style": "tin_shed", "levels": 1},
+    "a416967576": {"style": "tin_shed", "levels": 1}
+  }
+}

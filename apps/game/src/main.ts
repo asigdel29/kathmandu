@@ -17,9 +17,11 @@ import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
+import type { Trap } from './boot/errorTrap.ts';
 import { Input, type DriveAxes } from './input/Input.ts';
 import type { MapScreen } from './map/MapScreen.ts';
 import type { Minimap } from './map/Minimap.ts';
+import type { RouteTracker } from './map/route.ts';
 import { headingFromDirection, type XZ } from './map/projection.ts';
 import { Waypoint } from './map/waypoint.ts';
 import type { DebugMission } from './missions/debug.ts';
@@ -31,7 +33,7 @@ import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
 import { footLiftAt } from './player/footLift.ts';
-import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
+import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave, writeSave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
@@ -193,6 +195,9 @@ const idleGap = (): Promise<void> => new Promise<void>((r) => { if ('requestIdle
 function saveStorage(): SaveStorage {
   try { return window.localStorage; } catch { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; }
 }
+
+/** Errors are caught from the first moment (the trap of index.html, boot/errorTrap.ts) and reported by a late part. */
+const trap = (window as unknown as { __ktmTrap?: Trap }).__ktmTrap;
 
 async function main(): Promise<void> {
   const baseConfig = readConfig(location.search, import.meta.env.VITE_WORLD_BASE_URL ?? '/world/');
@@ -682,13 +687,18 @@ async function main(): Promise<void> {
   const waypoint = new Waypoint();
   let minimap: Minimap | undefined;
   let mapScreen: MapScreen | undefined;
+  let route: RouteTracker | undefined;
   const installMaps = async (): Promise<void> => {
     const kit = await loadMaps();
+    route = new kit.RouteTracker();
     minimap = new kit.Minimap(document.body);
     mapScreen = new kit.MapScreen(document.body, manifest, await loadHeroesJson(), (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); }, (p) => { drive?.driveHere(p); });
     input.carry.delete('KeyM');
-    expose({ minimap, mapScreen });
+    expose({ minimap, mapScreen, route });
   };
+  // The reporting code, the lost-context watcher (it saves, then the paper card asks for a reload, which resumes here) and the card ride in the maps chunk.
+  const installErrors = async (): Promise<void> => { (await loadUi()).installErrors(trap, () => ({ mode: debug.mode, x: focus.x, z: focus.z }), renderer.domElement, () => writeSave(storage, snapshot())); };
+  if (!lean) await installErrors(); else defer('errors', 3, installErrors);
   if (lean) input.carry.add('KeyM');
   if (!lean) await installMaps(); else defer('maps', 2, installMaps);
 
@@ -1066,6 +1076,65 @@ async function main(): Promise<void> {
     player.teleport(at.x, groundY(at.x, at.z) + CAPSULE_LIFT_M, at.z);
     startFlight(g, yaw, R.FLIGHT_VIEW.glider);
   };
+
+  // ---- Explore <-> Walk -----------------------------------------------------------------------------------------
+  // Ahead of the rides: a link that starts a ride runs `doAction` before the frame loop, and it needs these made by then.
+  let modeBusy = false;
+  let queuedMode: 'walk' | 'explore' | undefined;
+  const showMode = (m: 'explore' | 'walk') => { cameraUi.setMode(m); menus.setCameraMode(m); };
+  /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
+  const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
+  /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
+  const toWalk = async (): Promise<void> => {
+    if (director.mode !== 'explore') return;
+    if (modeBusy || director.flying) { queuedMode = 'walk'; return; }
+    modeBusy = true;
+    try {
+      const v = { ...director.view };
+      // the full-detail ring under the view comes first: he must have ground to land on
+      ringLv = 0;
+      await streamer.update(new THREE.Vector3(v.x, 0, v.z), lean ? 'nearest' : true, 0);
+      // The tile under the view is in; the tiles within reach of the spot he is set down on (the street he snaps to may be across a tile edge) follow before he is placed.
+      if (lean) await streamer.around(v.x, v.z, WALK_REACH_M);
+      await heroes.update(streamer.loaded());
+      await ensureHero(); // he is made by now unless the first step on foot comes within a moment of the first frame
+      if (director.mode !== 'explore' || director.flying) return;
+      const gy0 = groundY(v.x, v.z);
+      // he stands on the nearest street or path when the point under the centre is inside a block
+      const nearTiles = [...streamer.loaded().values()].filter((t) => t.lod === 0 && t.nav).map((t) => ({ origin: tileOrigin(t.id), nodes: t.nav!.nodes, edges: t.nav!.edges }));
+      const at = snapToStreet(v.x, v.z, nearTiles, v.heading);
+      const gy = at.moved > 0 ? groundY(at.x, at.z) : gy0;
+      player.teleport(at.x, gy + CAPSULE_LIFT_M, at.z);
+      player.heading = Math.PI - (at.heading * Math.PI) / 180; // faces the way the camera looks, turned to the lane when he was moved onto one
+      player.mesh.visible = true; player.setActive(true);
+      input.lockEnabled = true; exploreInput.cancel();
+      showMode('walk');
+      director.beginWalk({ x: at.x, y: gy + 0.9, z: at.z, heading: at.heading });
+    } finally { modeBusy = false; }
+  };
+  /**
+   * Explore -> Walk (Drive, Sail and Fly all start with the hero on the ground). With `landed` it waits for the camera's hand-off to
+   * land; without, only until the hero stands on the ground (the camera is still on its way to him).
+   */
+  const ensureWalk = async (landed = true): Promise<void> => {
+    if (director.mode !== 'explore') return;
+    await toWalk();
+    for (let i = 0; i < 250 && (director.mode === 'explore' || modeBusy || (landed && director.flying)); i++) {
+      await new Promise<void>((r) => setTimeout(r, 40));
+      if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk();
+    }
+  };
+  /** Exit: the camera moves back out to the map camera over the same spot and heading. */
+  const toExplore = (): void => {
+    if (director.mode !== 'walk') return;
+    if (director.flying) { queuedMode = 'explore'; return; }
+    if (sailing || flight) { say(flight ? 'say.stepOutFirst' : 'say.ashoreFirst', { k: keymap.capOf('KeyE') }); return; }
+    if (driving) exit(driving);
+    input.lockEnabled = false; input.releasePointer();
+    showMode('explore');
+    director.beginExplore(() => { if (director.mode === 'explore') heroAway(); });
+  };
+
   const doAction = async (a: Action): Promise<void> => {
     if (busy) return;
     busy = true;
@@ -1226,7 +1295,7 @@ async function main(): Promise<void> {
     later.length = 0;
     const run = async (part: (typeof parts)[number]): Promise<void> => {
       await nextTask();
-      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); }
+      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); trap?.note('late', e, part.name); }
     };
     // what shows comes first, all of it at once; what is heavy on this thread and nothing the player looks for (the creatures' cards, the hero's model) after it
     const firstDone = Promise.all(parts.filter((p) => p.prio < HEAVY_PRIO).map(run));
@@ -1265,7 +1334,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { impacts, prints, life, follow, director, farField: farField.field ?? farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper: street?.weatherPaper, strings: street?.strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
+  window.__ktm = { impacts, prints, life, follow, director, farField: farField.field ?? farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, route, waypoint, missionMarkers, hud, menus, weather, weatherPaper: street?.weatherPaper, strings: street?.strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
@@ -1608,14 +1677,18 @@ async function main(): Promise<void> {
     const yaw = car ? car.yaw : rideYaw() ?? player.heading;
     const headingDeg = director.mode === 'explore' ? director.view.heading : headingFromDirection(Math.sin(yaw), Math.cos(yaw));
     const info = waypoint.update(focus.x, focus.z);
-    hud.setWaypoint(info && { distance: info.distance, relDeg: relativeBearing(info.bearing, headingFromDirection(camDir.x, camDir.z)) });
+    // The route to the waypoint, else the mission's or the job's target (map/route.ts; it searches only when it must).
+    const jobs = drive?.markers() ?? [];
+    route?.follow(graph, focus, waypoint.target, missionMarkers, jobs, car !== null, wallNow);
+    const g = info && (route?.guide(focus) ?? info);
+    hud.setWaypoint(g && { distance: g.distance, relDeg: relativeBearing(g.bearing, headingFromDirection(camDir.x, camDir.z)) });
     minimapAcc += frameDt;
     if (minimapAcc >= MINIMAP_INTERVAL_S) {
       minimapAcc = 0;
-      minimap?.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: [...missionMarkers, ...(drive?.markers() ?? [])], waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
+      minimap?.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: [...missionMarkers, ...jobs], waypoint: waypoint.target, route: route?.ahead(focus), tone: toneFor(clock.time, sunNow()) });
     }
     const mapOpen = mapScreen?.isOpen ?? false;
-    if (mapScreen && mapOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: [...missionMarkers, ...(drive?.markers() ?? [])], waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
+    if (mapScreen && mapOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: [...missionMarkers, ...jobs], waypoint: waypoint.target, route: route?.ahead(focus), tone: toneFor(clock.time, sunNow()) });
     debug.mapOpen = mapOpen;
     document.body.classList.toggle('map-open', mapOpen);
     debug.waypoint = waypoint.target ?? null;
@@ -1686,63 +1759,6 @@ async function main(): Promise<void> {
     look.render(simTime, lensFocus);
     latency.submits++;
     street?.roadNames.update(camera, lensFocus, innerWidth, innerHeight);
-  };
-
-  // ---- Explore <-> Walk -----------------------------------------------------------------------------------------
-  let modeBusy = false;
-  let queuedMode: 'walk' | 'explore' | undefined;
-  const showMode = (m: 'explore' | 'walk') => { cameraUi.setMode(m); menus.setCameraMode(m); };
-  /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
-  const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
-  /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
-  const toWalk = async (): Promise<void> => {
-    if (director.mode !== 'explore') return;
-    if (modeBusy || director.flying) { queuedMode = 'walk'; return; }
-    modeBusy = true;
-    try {
-      const v = { ...director.view };
-      // the full-detail ring under the view comes first: he must have ground to land on
-      ringLv = 0;
-      await streamer.update(new THREE.Vector3(v.x, 0, v.z), lean ? 'nearest' : true, 0);
-      // The tile under the view is in; the tiles within reach of the spot he is set down on (the street he snaps to may be across a tile edge) follow before he is placed.
-      if (lean) await streamer.around(v.x, v.z, WALK_REACH_M);
-      await heroes.update(streamer.loaded());
-      await ensureHero(); // he is made by now unless the first step on foot comes within a moment of the first frame
-      if (director.mode !== 'explore' || director.flying) return;
-      const gy0 = groundY(v.x, v.z);
-      // he stands on the nearest street or path when the point under the centre is inside a block
-      const nearTiles = [...streamer.loaded().values()].filter((t) => t.lod === 0 && t.nav).map((t) => ({ origin: tileOrigin(t.id), nodes: t.nav!.nodes, edges: t.nav!.edges }));
-      const at = snapToStreet(v.x, v.z, nearTiles, v.heading);
-      const gy = at.moved > 0 ? groundY(at.x, at.z) : gy0;
-      player.teleport(at.x, gy + CAPSULE_LIFT_M, at.z);
-      player.heading = Math.PI - (at.heading * Math.PI) / 180; // faces the way the camera looks, turned to the lane when he was moved onto one
-      player.mesh.visible = true; player.setActive(true);
-      input.lockEnabled = true; exploreInput.cancel();
-      showMode('walk');
-      director.beginWalk({ x: at.x, y: gy + 0.9, z: at.z, heading: at.heading });
-    } finally { modeBusy = false; }
-  };
-  /**
-   * Explore -> Walk (Drive, Sail and Fly all start with the hero on the ground). With `landed` it waits for the camera's hand-off to
-   * land; without, only until the hero stands on the ground (the camera is still on its way to him).
-   */
-  const ensureWalk = async (landed = true): Promise<void> => {
-    if (director.mode !== 'explore') return;
-    await toWalk();
-    for (let i = 0; i < 250 && (director.mode === 'explore' || modeBusy || (landed && director.flying)); i++) {
-      await new Promise<void>((r) => setTimeout(r, 40));
-      if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk();
-    }
-  };
-  /** Exit: the camera moves back out to the map camera over the same spot and heading. */
-  const toExplore = (): void => {
-    if (director.mode !== 'walk') return;
-    if (director.flying) { queuedMode = 'explore'; return; }
-    if (sailing || flight) { say(flight ? 'say.stepOutFirst' : 'say.ashoreFirst', { k: keymap.capOf('KeyE') }); return; }
-    if (driving) exit(driving);
-    input.lockEnabled = false; input.releasePointer();
-    showMode('explore');
-    director.beginExplore(() => { if (director.mode === 'explore') heroAway(); });
   };
 
   // ---- the capture hook (window.__papercraft): restart(); step(T) on a fixed clock -------------------------------
@@ -1906,7 +1922,8 @@ async function main(): Promise<void> {
     if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
   };
   // The main thread's time for each frame that draws: from the start of the animation callback to its end.
-  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); frameLoop(now); latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
+  // A frame that throws is logged and reported, and the next frame comes as usual: one broken part does not stop the picture.
+  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); try { frameLoop(now); } catch (e) { trap?.note('error', e, 'frame'); setTimeout(() => { throw e; }); } latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
 
   // ---- the hand-off: the loading screen goes once the start is in --------------------------------------------------
   /**

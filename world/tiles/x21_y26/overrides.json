@@ -1,0 +1,18 @@
+{
+  "buildings": {
+    "a440236036": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Budhanilakantha Model Community Academy"},
+    "a440236038": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Budhanilakantha Model Community Academy"},
+    "a440236048": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Budhanilakantha Model Community Academy"},
+    "a440236054": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Budhanilakantha Model Community Academy"},
+    "a440236058": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Budhanilakantha Model Community Academy"},
+    "a684244808": {"style": "institutional", "name": "Budhanilakantha Model Community Academy"},
+    "a684244818": {"style": "institutional", "name": "Budhanilakantha Model Community Academy"},
+    "a684421214": {"style": "institutional", "name": "Budhanilakantha Model Community Academy"},
+    "a440236034": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Mother's Castle School"},
+    "a440236064": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Mother's Castle School"},
+    "a684713904": {"style": "institutional", "name": "Snowland Ranag Light of Education School"},
+    "a684713908": {"style": "institutional", "name": "Snowland Ranag Light of Education School"},
+    "a684713914": {"style": "institutional", "name": "Snowland Ranag Light of Education School"},
+    "a440495046": {"style": "institutional", "name": "Chapali Bhadrakali upa swastha choki"}
+  }
+}
