@@ -1,0 +1,7 @@
+{
+  "buildings": {
+    "a448767270": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Chalnakhel Lower Secondary School"},
+    "a2788959622": {"style": "tin_shed", "levels": 1},
+    "a2788959624": {"style": "tin_shed", "levels": 1}
+  }
+}

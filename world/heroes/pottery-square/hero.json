@@ -1,0 +1,29 @@
+{
+  "slug": "pottery-square",
+  "name": "Pottery Square",
+  "nameNe": "कुम्हाले टोल",
+  "tier": "C",
+  "lat": 27.6699,
+  "lon": 85.4277,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x29_y12",
+  "footprint": [
+    [85.4276594, 27.6699561],
+    [85.4279029, 27.6699561],
+    [85.4279434, 27.6698819],
+    [85.4278572, 27.6698367],
+    [85.4278065, 27.6698367],
+    [85.4276594, 27.669947],
+    [85.4276594, 27.6699561]
+  ],
+  "references": [
+    "https://www.openstreetmap.org/node/12287948902",
+    "https://commons.wikimedia.org/wiki/File:Jetha_Ganesh,_Bhaktapur.jpg",
+    "https://commons.wikimedia.org/wiki/File:Pottery_Square,_Bhaktapur_-_panoramio.jpg",
+    "https://commons.wikimedia.org/wiki/File:Kwachhe_Tol,_Bhaktapur_44800,_Nepal_-_panoramio_(1).jpg",
+    "https://commons.wikimedia.org/wiki/File:Pottery_Square,_Bhaktapur_(40575529640).jpg",
+    "https://commons.wikimedia.org/wiki/File:La_place_des_potiers_(Bhaktapur,_N%C3%A9pal)_(8561125976).jpg",
+    "https://www.flickr.com/photos/asienman/54135790060/"
+  ]
+}

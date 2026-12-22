@@ -1,0 +1,26 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a413803348": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a413803388": {"style": "institutional", "levels": 6, "roof": "flat"},
+    "a413803400": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a413803490": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440498606": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a440822824": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440822826": {"style": "institutional", "levels": 6, "roof": "flat"},
+    "a440822828": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a440822832": {"style": "institutional", "levels": 4, "roof": "pitched", "name": "Shankhar international English Medium School"},
+    "a440822948": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440822950": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a440822952": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a689062578": {"style": "institutional", "name": "Janakpur Engineering College"},
+    "a2458525442": {"style": "institutional", "name": "Mid valley SS/College"},
+    "a413803474": {"style": "temple_brick", "name": "Dakshin Barahi Temple"},
+    "a413803256": {"style": "tin_shed", "levels": 1},
+    "a413803324": {"style": "tin_shed", "levels": 1},
+    "a686377174": {"style": "tin_shed", "levels": 1},
+    "a2458502408": {"style": "tin_shed", "levels": 1},
+    "a2714342162": {"style": "tin_shed", "levels": 1},
+    "a2739316074": {"style": "tin_shed", "levels": 1}
+  }
+}

@@ -42,6 +42,9 @@ export class ActivitySystem {
 
   get active(): ActivityId | null { return this.id; }
 
+  /** Fares paid, deliveries made and rides done since the last stop(): it goes up by one at each. */
+  get paid(): number { const t = this.totals; return t.taxi.rides + t.momo.deliveries + t.ride.rides; }
+
   start(id: ActivityId, at: { x: number; z: number }): void {
     this.id = id;
     this.run = undefined;

@@ -1,0 +1,9 @@
+{
+  "buildings": {
+    "a451024146": {"style": "institutional", "levels": 3, "roof": "flat", "name": "People's Centroid Academy"},
+    "a451024150": {"style": "institutional", "levels": 4, "roof": "flat", "name": "People's Centroid Academy"},
+    "a451024152": {"style": "institutional", "levels": 3, "roof": "flat", "name": "People's Centroid Academy"},
+    "a451024156": {"style": "institutional", "levels": 1, "roof": "flat", "name": "People's Centroid Academy"},
+    "a683682934": {"style": "rcc_plaster_white", "name": "Treff 3000"}
+  }
+}

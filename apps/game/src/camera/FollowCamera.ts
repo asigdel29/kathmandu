@@ -43,6 +43,27 @@ export const FAR_M = 600;
 
 const DEG = Math.PI / 180;
 
+/** Trauma 1 falls to nothing in this long (s): a crash shakes the view for about half a second. */
+export const SHAKE_DECAY_S = 0.5;
+/** The most the shake moves the camera, m (at trauma 1). */
+export const SHAKE_MAX_OFFSET_M = 0.25;
+/** The most the shake turns the camera, degrees (at trauma 1). */
+export const SHAKE_MAX_ANGLE_DEG = 1.2;
+/** How fast the shake's noise changes, Hz. */
+const SHAKE_HZ = 17;
+
+/** Seeded smooth noise, -1 to 1: one channel `k` of the seed at time `t` (s). The same seed and time give the same value. */
+export function shakeNoise(seed: number, k: number, t: number): number {
+  const x = t * SHAKE_HZ, i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
+  return hash01(seed, k, i) * (1 - u) + hash01(seed, k, i + 1) * u;
+}
+function hash01(seed: number, k: number, i: number): number {
+  let h = Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(k + 1, 0x85ebca77) ^ Math.imul(i | 0, 0xc2b2ae3d);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); h ^= h >>> 16;
+  return ((h >>> 0) / 4294967295) * 2 - 1;
+}
+const _right = new THREE.Vector3(), _up = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+
 /** Camera position for a look-at point: yaw is the direction from the look-at point to the camera (x = sin, z = cos). */
 export function dioramaPosition(look: THREE.Vector3, yaw: number, pitchDeg: number, dist: number, out = new THREE.Vector3()): THREE.Vector3 {
   const p = pitchDeg * DEG, cp = Math.cos(p);
@@ -104,6 +125,16 @@ export class FollowCamera {
    * it trails the walker. The lead moves the look-at point only; it never delays the player's own turn, tilt or zoom.
    */
   leadScale = 1;
+  /**
+   * Camera shake, 0 to 1: an impact adds to it (`addTrauma`) and it decays to zero in SHAKE_DECAY_S. The camera moves by trauma
+   * squared times SHAKE_MAX_OFFSET_M and turns by trauma squared times SHAKE_MAX_ANGLE_DEG; the look-at point does not move.
+   */
+  trauma = 0;
+  /** The share of the shake that is applied, 0 to 1: reduced motion and `?shake=0` set it to 0, and the camera is then as with no trauma. */
+  shakeScale = 1;
+  /** The seed of the shake's noise: the same seed and the same steps give the same shake, so a capture repeats. */
+  shakeSeed = 1;
+  private shakeT = 0;
   /** The followed point of the last update, for the velocity. */
   private readonly last = new THREE.Vector3();
   /** The eased horizontal velocity of the followed point, m/s: the direction and the size of the lead. */
@@ -130,6 +161,14 @@ export class FollowCamera {
     this.mode = mode;
     if (mode === 'foot' && headingYaw !== undefined) this.yaw = headingYaw + Math.PI;
   }
+
+  /** An impact: add `amount` (0 to 1, the crash's strength) to the trauma, which stays at most 1. */
+  addTrauma(amount: number): void {
+    if (Number.isFinite(amount) && amount > 0) this.trauma = Math.min(1, this.trauma + amount);
+  }
+
+  /** No trauma, and the shake's noise from its start (the capture hook's restart: a run repeats). */
+  resetShake(): void { this.trauma = 0; this.shakeT = 0; }
 
   /** Jump to the goal on the next update (a restart, a teleport). */
   snap(): void { this.first = true; }
@@ -162,6 +201,29 @@ export class FollowCamera {
     const g = this.groundAt?.(cam.position.x, cam.position.z);
     if (g !== undefined && Number.isFinite(g) && cam.position.y < g + MIN_CAMERA_ABOVE_GROUND_M) cam.position.y = g + MIN_CAMERA_ABOVE_GROUND_M;
     cam.lookAt(this.look);
+    this.shake(dt);
+  }
+
+  /** After the camera is placed: offset and turn it by the trauma's noise (nothing in a held world), then let the trauma decay. */
+  private shake(dt: number): void {
+    if (dt <= 0 || this.trauma <= 0) return;
+    this.shakeT += dt;
+    const s = this.trauma * this.trauma * this.shakeScale;
+    this.trauma = Math.max(0, this.trauma - dt / SHAKE_DECAY_S);
+    if (s <= 0) return;
+    const cam = this.camera, seed = this.shakeSeed, t = this.shakeT;
+    // a move across the view (right and up), and a turn in pitch, yaw and roll; each held to its limit as a whole
+    let x = shakeNoise(seed, 0, t), y = shakeNoise(seed, 1, t);
+    const m = Math.hypot(x, y);
+    if (m > 1) { x /= m; y /= m; }
+    _right.set(1, 0, 0).applyQuaternion(cam.quaternion);
+    _up.set(0, 1, 0).applyQuaternion(cam.quaternion);
+    cam.position.addScaledVector(_right, x * SHAKE_MAX_OFFSET_M * s).addScaledVector(_up, y * SHAKE_MAX_OFFSET_M * s);
+    let p = shakeNoise(seed, 2, t), w = shakeNoise(seed, 3, t), r = shakeNoise(seed, 4, t);
+    const n = Math.hypot(p, w, r);
+    if (n > 1) { p /= n; w /= n; r /= n; }
+    const a = SHAKE_MAX_ANGLE_DEG * DEG * s;
+    cam.quaternion.multiply(_q.setFromEuler(_e.set(p * a, w * a, r * a)));
   }
 
   /** Reads the horizontal velocity of the followed point from its move since the last update, eased; a snap starts it from rest. */

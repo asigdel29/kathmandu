@@ -1,0 +1,31 @@
+{
+  "slug": "seto-machhindranath",
+  "name": "Seto Machhindranath",
+  "nameNe": "सेतो मच्छिन्द्रनाथ",
+  "tier": "B",
+  "lat": 27.7066737,
+  "lon": 85.3102176,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x14_y17",
+  "footprint": [
+    [85.3101188, 27.7067943],
+    [85.3102304, 27.7067701],
+    [85.3103522, 27.7067323],
+    [85.310408, 27.7066775],
+    [85.3103725, 27.7065967],
+    [85.3103167, 27.7065778],
+    [85.3102203, 27.7065608],
+    [85.3101229, 27.7066138],
+    [85.3101036, 27.7067359],
+    [85.3101188, 27.7067943]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Jana_bahal",
+    "https://goi-intachinnepal.intach.org/seto-machindranath-kathmandu",
+    "https://www.indembkathmandu.gov.in/storage/images/tabs/9685959.pdf",
+    "https://commons.wikimedia.org/wiki/Category:Seto_Machindranath_Temple",
+    "https://www.openstreetmap.org/way/111984917",
+    "https://www.openstreetmap.org/way/1547755132"
+  ]
+}
