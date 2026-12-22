@@ -7,8 +7,13 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SHADOW_DISTANCE_M } from '../paper/look.ts';
 import { setRoll, type VehicleRig } from './paperVehicle.ts';
+
+/**
+ * The shadow distance of the look (`SHADOW_DISTANCE_M` in paper/look.ts; a test holds them equal), m. It is not imported:
+ * an import of look.ts from the vehicles' chunk splits the look out of the start's chunks into one more file.
+ */
+export const VEHICLE_SHADOW_M = 150;
 
 /** How a vehicle is drawn: in full, as one mesh standing still, or not at all. */
 export type LodLevel = 'full' | 'far' | 'off';
@@ -34,7 +39,7 @@ export function nextLevel(level: LodLevel, px: number): LodLevel {
 
 /** Whether a vehicle `distance` metres from the lens throws a shadow, given whether it threw one last frame. */
 export function castsShadow(casting: boolean, distance: number): boolean {
-  return distance < (casting ? SHADOW_DISTANCE_M * SHADOW_SLACK : SHADOW_DISTANCE_M);
+  return distance < (casting ? VEHICLE_SHADOW_M * SHADOW_SLACK : VEHICLE_SHADOW_M);
 }
 
 /** The focal length of a lens in pixels: what a metre at a metre's distance spans on a screen `heightPx` tall. */

@@ -6,7 +6,7 @@ import { installCanvas } from '../paper/buildings/testing.ts';
 import { paperTextures, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { SHADOW_DISTANCE_M } from '../paper/look.ts';
 import { driverClone, instantiateVariant, setRoll, setWheels } from './paperVehicle.ts';
-import { FAR_PX, FULL_PX, HIDE_PX, SHOW_PX, attachLod, castsShadow, focalPx, nextLevel, projectedPx, setLevel, setShadow, type LodLevel } from './vehicleLod.ts';
+import { FAR_PX, FULL_PX, HIDE_PX, SHOW_PX, attachLod, castsShadow, focalPx, nextLevel, projectedPx, setLevel, setShadow, VEHICLE_SHADOW_M, type LodLevel } from './vehicleLod.ts';
 
 const tunings = VehicleTunings.parse(vehiclesJson).vehicles;
 const fresh = (): PaperTextures => paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, { size: 64 });
@@ -86,6 +86,10 @@ describe('the level of detail of a traffic vehicle', () => {
     expect(castsShadow(true, SHADOW_DISTANCE_M * 1.2)).toBe(false);
     expect(castsShadow(false, SHADOW_DISTANCE_M + 1)).toBe(false);
     expect(castsShadow(false, SHADOW_DISTANCE_M - 1)).toBe(true);
+  });
+
+  it('keeps its shadow distance equal to the look\'s', () => {
+    expect(VEHICLE_SHADOW_M).toBe(SHADOW_DISTANCE_M);
   });
 });
 
