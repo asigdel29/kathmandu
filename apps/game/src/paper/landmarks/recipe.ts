@@ -8,6 +8,7 @@ import type { EnsemblePart, PaperRecipe } from '@ktm/schema';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
 import { lion, column } from './ensemble.ts';
 import { facade } from './facade.ts';
+import { baseRing, fitGround, planSamples, skirt, withSkirt, SKIRT_EMBED_M, SKIRT_MIN_M } from './ground.ts';
 import { countMeshes } from './common.ts';
 import type { Pt } from './geometry.ts';
 import { pagoda } from './pagoda.ts';
@@ -114,6 +115,7 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
   const solids: Solid[] = [];
   const walk: ((x: number, z: number) => number | null)[] = [];
   let height = 0, baseY = 0;
+  let siteLid: ((x: number, z: number) => number | null) | undefined;
 
   // the ground it stands on, from the hero's own footprint
   const s = recipe.site;
@@ -123,7 +125,7 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
     const lm = site(ctx.footprint.map(sc), { ...kit, kind: s.kind, height: s.height, below: s.below, paving: s.paving, river: (s.river as Pt[] | undefined)?.map(sc), riverHalfWidth: s.riverHalfWidth === undefined ? undefined : s.riverHalfWidth * k, heightAt: ctx.heightAt });
     if (lm) {
       group.add(lm.group); stats.site = 1; Object.assign(stats, { siteCards: countMeshes(lm.group) });
-      if (s.kind === 'terrace') { baseY = s.height; if (lm.heightAt) walk.push(lm.heightAt); }
+      if (s.kind === 'terrace') { baseY = s.height; if (lm.heightAt) { walk.push(lm.heightAt); siteLid = lm.heightAt; } }
     }
   }
 
@@ -141,6 +143,8 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
   };
 
   if (recipe.kit === 'ensemble') {
+    // the ground a fitted part stands on: the terrace lid where the site has one, else the terrain
+    const groundAt = (x: number, z: number) => { const g = ctx.heightAt?.(x, z) ?? 0, l = siteLid?.(x, z) ?? null; return l === null ? g : Math.max(g, l); };
     recipe.params.parts.forEach((part, i) => {
       const c = { ...kit, seed: kit.seed + part.seedOffset + i * 977 };
       if (part.kit === 'plinth' && part.params.fit === 'ground') {
@@ -148,8 +152,18 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
         add(plinth(f.steps, { ...c, width: part.params.width, run: part.params.run, rise: part.params.rise, headingDeg: part.params.headingDeg, parapet: part.params.parapet }), f.foot[0], f.foot[1], 0, 1, f.footY, `plinth${i}`);
         return;
       }
-      const lm = buildPart(part, c, part.kit === 'plinth' || part.kit === 'lion' || part.kit === 'column' ? 1 : S);
-      add(lm, part.at[0], part.at[1], part.yawDeg, part.scale, part.kit === 'plinth' ? 0 : baseY, `${part.kit}${i}`);
+      let lm = buildPart(part, c, part.kit === 'plinth' || part.kit === 'lion' || part.kit === 'column' ? 1 : S);
+      let y = (part.kit === 'plinth' ? 0 : baseY) + (part.baseY ?? 0);
+      if (part.ground === 'fit') {
+        // the plan the part stands on, in the hero frame (the turn and scale `place` gives it), and the ground under it
+        const ring = baseRing(lm.group), cy = Math.cos(-part.yawDeg * DEG), sy = Math.sin(-part.yawDeg * DEG);
+        const inHero = ring.map(([px, pz]): Pt => { const lx = px * part.scale, lz = pz * part.scale; return [part.at[0] + lx * cy + lz * sy, part.at[1] - lx * sy + lz * cy]; });
+        const f = fitGround(planSamples(inHero), groundAt, part.fitTo ?? 'low');
+        y = f.y + (part.baseY ?? 0);
+        // over the lowest ground: a skirt from the base into the ground closes the gap
+        if (y - f.low > SKIRT_MIN_M) lm = withSkirt(lm, skirt(c, ring, (y - f.low + SKIRT_EMBED_M) / part.scale));
+      }
+      add(lm, part.at[0], part.at[1], part.yawDeg, part.scale, y, `${part.kit}${i}`);
     });
   } else {
     const lm = buildPart(recipe, kit, S);

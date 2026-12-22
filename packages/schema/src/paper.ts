@@ -119,9 +119,29 @@ export const FacadeParams = z.object({
 }).strict();
 export type FacadeParams = z.infer<typeof FacadeParams>;
 
+/**
+ * How an ensemble part meets the ground. Absent or `anchor`: the part stands at the anchor height (the terrace lid on a
+ * terrace site), as every part did before. `fit`: the kit samples the ground under the part's own plan (the terrain, or
+ * the terrace lid where the plan is on it) and stands the part on the level `fitTo` picks: `low`, the lowest point (it
+ * floats nowhere and sinks into the rising side), `mid`, half way, or `high`, the highest point (it sinks nowhere). Where
+ * the part stands over the ground, a stone skirt on its plan reaches down into the ground at the lowest point, so no
+ * gap shows under it.
+ */
+export const PartGround = z.enum(['anchor', 'fit']);
+export const PartFitTo = z.enum(['low', 'mid', 'high']);
+
 /** What stands on a square or terrace: the pieces of an ensemble, each placed in the hero's frame. */
 const Placed = <K extends string, P extends z.ZodTypeAny>(kit: K, params: P) =>
-  z.object({ kit: z.literal(kit), at: XZ, yawDeg: z.number().default(0), scale: z.number().positive().default(1), seedOffset: z.number().int().default(0), params }).strict();
+  z.object({
+    kit: z.literal(kit), at: XZ, yawDeg: z.number().default(0), scale: z.number().positive().default(1), seedOffset: z.number().int().default(0),
+    /** `anchor` when absent (see `PartGround`). */
+    ground: PartGround.optional(),
+    /** With `ground: "fit"`: the ground level the part stands on; `low` when absent. */
+    fitTo: PartFitTo.optional(),
+    /** Metres added to the height the part stands at (over the anchor, or over the fitted ground): a part set into or raised over its ground on purpose. */
+    baseY: z.number().min(-20).max(20).optional(),
+    params,
+  }).strict();
 
 export const EnsemblePart = z.discriminatedUnion('kit', [
   Placed('pagoda', PagodaParams),
@@ -137,6 +157,12 @@ export type EnsemblePart = z.infer<typeof EnsemblePart>;
 /** The parts of an ensemble; a facade's portico and pavilions must fit its bays (checked here: a part is a plain object in the union). */
 export const EnsembleParams = z.object({ parts: z.array(EnsemblePart).min(1).max(24) }).strict().superRefine((v, ctx) => {
   v.parts.forEach((part, i) => {
+    if (part.fitTo !== undefined && part.ground !== 'fit') ctx.addIssue({ code: 'custom', path: ['parts', i, 'fitTo'], message: 'fitTo needs ground: "fit"' });
+    if (part.kit === 'plinth' && part.params.fit === 'ground') {
+      // the stair is already fitted: its landing is `at` and its foot is on the terrain
+      if (part.ground === 'fit') ctx.addIssue({ code: 'custom', path: ['parts', i, 'ground'], message: 'a stair with params.fit "ground" is already fitted to the ground' });
+      if (part.baseY !== undefined) ctx.addIssue({ code: 'custom', path: ['parts', i, 'baseY'], message: 'a stair with params.fit "ground" ends on its landing: no baseY' });
+    }
     if (part.kit !== 'facade') return;
     const p = part.params, mid = p.portico?.bays ?? 0, ends = 2 * (p.pavilions?.bays ?? 0);
     if (mid && (p.bays - mid) % 2 !== 0) ctx.addIssue({ code: 'custom', path: ['parts', i, 'params', 'portico', 'bays'], message: `a portico of ${mid} bays cannot stand on the middle of ${p.bays} bays` });
