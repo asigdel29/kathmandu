@@ -208,6 +208,7 @@ jobs:
       - if: steps.changed.outputs.run == 'true'
         run: bun run look -- --setup
       - id: gate
+        name: capture, measure and compare the frames
         if: steps.changed.outputs.run == 'true'
         # A pull request with the `paper` label changes the look on purpose: a frame diff over its limit warns, and the
         # review accepts the new frames. The labels are read now, not from the event, so a rerun after labelling counts.
