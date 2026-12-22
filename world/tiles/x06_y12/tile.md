@@ -21,6 +21,6 @@ Data notes: the zone stays `hills` with the default storeys. The industrial bloc
 
 ## Mission hooks
 
-- Hill climb: drive the unclassified road from (367, 229) down to the south edge at (61, 800).
+- Hill climb: drive the unclassified road from (367, 229) up to the south edge at (61, 800). It climbs 97 m, from 1,490 m to 1,587 m.
 - Mill delivery: carry a load from the industrial block at (121, 496) to the houses at (509, 19).
 - Field walk: walk from (262, 307) through the farmland to (277, 608).
