@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a859163250": {"style": "temple_brick", "levels": 2, "name": "Nawa Durga temple"},
+    "a859429968": {"style": "institutional", "levels": 2},
+    "a684615412": {"style": "institutional", "levels": 2},
+    "a859407544": {"style": "rcc_plaster_white", "levels": 2, "name": "Valley View resort"},
+    "a29882307": {"style": "rcc_plaster_white", "levels": 2, "name": "Green View Khaja Ghar"}
+  }
+}
