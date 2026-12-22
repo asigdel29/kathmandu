@@ -189,9 +189,8 @@ function saveStorage(): SaveStorage {
   try { return window.localStorage; } catch { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; }
 }
 
-/** Errors are caught from the first moment (the trap of index.html, boot/errorTrap.ts) and reported by a late part: the mode and the tile come from the running game. */
-const errorAt: { mode: string; tile: string | null } = { mode: 'loading', tile: null };
-const trap: Trap = (window as unknown as { __ktmTrap?: Trap }).__ktmTrap ?? { note: () => {}, attach: () => {} };
+/** Errors are caught from the first moment (the trap of index.html, boot/errorTrap.ts) and reported by a late part. */
+const trap = (window as unknown as { __ktmTrap?: Trap }).__ktmTrap;
 
 async function main(): Promise<void> {
   const baseConfig = readConfig(location.search, import.meta.env.VITE_WORLD_BASE_URL ?? '/world/');
@@ -277,7 +276,6 @@ async function main(): Promise<void> {
   // main thread over the valley route). A development build and `?shaderErrors` keep the check; a player's build does without.
   renderer.debug.checkShaderErrors = import.meta.env.DEV || new URLSearchParams(location.search).has('shaderErrors');
   document.body.appendChild(renderer.domElement);
-  let saveNow = (): void => {};
   const gate = new DrawGate();
   addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
   // Anything the player does on a held screen (a key, a press, a drag, the wheel) ticks the interface at once and draws again briefly.
@@ -674,14 +672,8 @@ async function main(): Promise<void> {
     input.carry.delete('KeyM');
     expose({ minimap, mapScreen });
   };
-  const installErrors = async (): Promise<void> => {
-    const m = await loadUi(); // the reporting code rides in the landmarks-and-maps chunk: no script of its own to fetch
-    const sink = m.errorSink(() => ({ build: m.buildOf(), ...errorAt }));
-    (window as unknown as { __ktmErrors: typeof sink }).__ktmErrors = sink;
-    trap.attach(sink.note as (kind: string, reason: unknown, where?: string) => void);
-    // A lost drawing context (a phone takes the memory back): save, then the paper card asks for a reload, which resumes here.
-    m.watchContext(renderer.domElement, () => saveNow(), sink.note);
-  };
+  // The reporting code, the lost-context watcher (it saves, then the paper card asks for a reload, which resumes here) and the card ride in the maps chunk.
+  const installErrors = async (): Promise<void> => { (await loadUi()).installErrors(trap, () => ({ mode: debug.mode, x: focus.x, z: focus.z }), renderer.domElement, () => writeSave(storage, snapshot())); };
   if (!lean) await installErrors(); else defer('errors', 3, installErrors);
   if (lean) input.carry.add('KeyM');
   if (!lean) await installMaps(); else defer('maps', 2, installMaps);
@@ -1214,7 +1206,7 @@ async function main(): Promise<void> {
     later.length = 0;
     const run = async (part: (typeof parts)[number]): Promise<void> => {
       await nextTask();
-      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); trap.note('late', e, part.name); }
+      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); trap?.note('late', e, part.name); }
     };
     // what shows comes first, all of it at once; what is heavy on this thread and nothing the player looks for (the creatures' cards, the hero's model) after it
     const firstDone = Promise.all(parts.filter((p) => p.prio < HEAVY_PRIO).map(run));
@@ -1328,7 +1320,6 @@ async function main(): Promise<void> {
     return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
-  saveNow = () => writeSave(storage, snapshot());
   // First load: the controls card rises once and stays until dismissed (Esc, Enter, the button or the first move key); the save remembers it. Behind the loading screen it waits for the hand-off.
   const openControlsCard = (): void => { if (!controlsSeen && !config.test && !document.body.classList.contains('capture')) menus.openControls('first-time'); };
   if (!boot) openControlsCard();
@@ -1572,8 +1563,7 @@ async function main(): Promise<void> {
     latency.lap('debug, hero state');
     audio.syncTemples(streamer.loaded().values());
     const ti = tileIndexAt(focus.x, focus.z);
-    errorAt.tile = inGrid(ti.i, ti.j) ? tileId(ti.i, ti.j) : null; errorAt.mode = debug.mode;
-    const zone = errorAt.tile ? manifest.tiles[errorAt.tile as TileId]?.zone : undefined;
+    const zone = inGrid(ti.i, ti.j) ? manifest.tiles[tileId(ti.i, ti.j)]?.zone : undefined;
     camera.getWorldDirection(camDir);
     audio.update({
       t: simTime, position: focus, yaw: Math.atan2(camDir.x, camDir.z), zone, driving: car !== null, speedMs: speed, temples: audio.temples, horn: input.hornPressed, night: nightAmount(clock.time, sunNow()),
@@ -1892,7 +1882,7 @@ async function main(): Promise<void> {
   };
   // The main thread's time for each frame that draws: from the start of the animation callback to its end.
   // A frame that throws is logged and reported, and the next frame comes as usual: one broken part does not stop the picture.
-  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); try { frameLoop(now); } catch (e) { trap.note('error', e, 'frame'); setTimeout(() => { throw e; }, 0); } latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
+  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); try { frameLoop(now); } catch (e) { trap?.note('error', e, 'frame'); setTimeout(() => { throw e; }); } latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
 
   // ---- the hand-off: the loading screen goes once the start is in --------------------------------------------------
   /**

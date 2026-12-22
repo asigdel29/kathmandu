@@ -10,7 +10,7 @@ export * from './mapKit.ts';
 export * from './controlsKit.ts';
 export * from '../missions/runtime.ts';
 export { default as heroesJson } from '../../../../world/heroes/heroes.json';
-export { buildOf, errorSink, watchContext } from '../boot/errors.ts';
+export { installErrors } from '../boot/errors.ts';
 // last, so the modules above keep their order in the build and the chunks of the first frame stay byte for byte the same
 import { mountCredits } from '../ui/CreditsCard.ts';
 

@@ -4,6 +4,9 @@
  * (`functions/api/report.ts`) at most once a minute. A report holds the message, the stack, the
  * build id, the mode and the tile: no position history and no personal data. A failed send does nothing.
  */
+import { inGrid, tileId, tileIndexAt } from '@ktm/geo';
+import type { Note, Trap } from './errorTrap.ts';
+
 
 /** Errors kept in the log (the newest; `window.__ktmErrors`). */
 export const ERROR_LOG_SIZE = 20;
@@ -79,6 +82,21 @@ export class Reporter {
 
 /** The page's post: a small JSON body that outlives the page if it is closed. */
 export const postReport = (body: string): Promise<unknown> => fetch(REPORT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true });
+
+/**
+ * The late part's install: the sink takes over from the trap of index.html (`window.__ktmErrors` for the tests), with
+ * the mode and the tile of the moment, and the canvas is watched for a lost drawing context (`onLost` saves the game).
+ */
+export function installErrors(trap: Trap | undefined, at: () => { mode: string; x: number; z: number }, canvas: HTMLCanvasElement, onLost: () => void): ErrorSink {
+  const sink = errorSink(() => {
+    const a = at(); const t = tileIndexAt(a.x, a.z);
+    return { build: buildOf(), mode: a.mode, tile: inGrid(t.i, t.j) ? tileId(t.i, t.j) : null };
+  });
+  (window as unknown as { __ktmErrors: ErrorSink }).__ktmErrors = sink;
+  trap?.attach(sink.note as Note);
+  watchContext(canvas, onLost, sink.note);
+  return sink;
+}
 
 export interface ErrorSink {
   log: ErrorLog;
