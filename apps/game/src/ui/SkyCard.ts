@@ -2,6 +2,7 @@ import type { WeatherMode } from '../weather/types.ts';
 import { WEATHER_MODES } from '../weather/types.ts';
 import { Card, h, pressable } from './Cards.ts';
 import type { Trigger } from './motion.ts';
+import { t } from './strings.late.ts';
 
 /** What the sky card asks of the game. */
 export interface SkyHandlers {
@@ -20,7 +21,6 @@ export interface SkyState {
   tihar: boolean;
 }
 
-const TITLE: Record<WeatherMode, string> = { live: 'Live', clear: 'Clear', overcast: 'Overcast', rain: 'Rain', mist: 'Mist' };
 const heading = (dev: string, latin: string) => h('h2', {}, h('span', { class: 'dev', lang: 'ne', text: dev }), h('span', { class: 'latin', text: latin }));
 const sheet = (cls: string) => h('div', { class: `sheet ${cls}` });
 
@@ -31,10 +31,10 @@ const sheet = (cls: string) => h('div', { class: `sheet ${cls}` });
  */
 export class SkyCard {
   readonly card: Card;
-  private readonly live = h('button', { class: 'btn', type: 'button' }, h('span', { text: 'Live clock' }));
-  private readonly play = h('button', { class: 'btn', type: 'button' }, h('span', { text: 'Play day' }));
+  private readonly live = h('button', { class: 'btn', type: 'button' }, h('span', { text: t('sky.liveClock') }));
+  private readonly play = h('button', { class: 'btn', type: 'button' }, h('span', { text: t('sky.playDay') }));
   private readonly modes = new Map<WeatherMode, HTMLButtonElement>();
-  private readonly air = h('button', { class: 'btn', type: 'button' }, h('span', { text: 'Preview clear air' }));
+  private readonly air = h('button', { class: 'btn', type: 'button' }, h('span', { text: t('sky.clearAir') }));
   private readonly status = h('p', { class: 'line' });
   private readonly note = h('p', { class: 'foot' });
   private key = '';
@@ -43,7 +43,7 @@ export class SkyCard {
   constructor(root: HTMLElement, private handlers: SkyHandlers) {
     const weatherGrid = h('div', { class: 'sky-grid' });
     for (const m of WEATHER_MODES) {
-      const b = h('button', { class: 'btn', type: 'button' }, h('span', { text: TITLE[m] }));
+      const b = h('button', { class: 'btn', type: 'button' }, h('span', { text: t(`weather.${m}`) }));
       this.modes.set(m, b);
       pressable(b, () => handlers.onWeather(m));
       weatherGrid.append(b);
@@ -51,11 +51,11 @@ export class SkyCard {
     const hinge = h('div', { class: 'stack sky' }, sheet('back2'), sheet('back1'),
       h('div', { class: 'sheet front' }, heading('आकाश', 'Sky'),
         this.status,
-        h('div', { class: 'sky-label', text: 'Clock' }), h('div', { class: 'sky-grid two' }, this.live, this.play),
-        h('div', { class: 'sky-label', text: 'Weather' }), weatherGrid,
-        h('div', { class: 'sky-label', text: 'Air' }), h('div', { class: 'sky-grid one' }, this.air),
+        h('div', { class: 'sky-label', text: t('sky.clock') }), h('div', { class: 'sky-grid two' }, this.live, this.play),
+        h('div', { class: 'sky-label', text: t('sky.weather') }), weatherGrid,
+        h('div', { class: 'sky-label', text: t('sky.air') }), h('div', { class: 'sky-grid one' }, this.air),
         this.note));
-    this.card = new Card(h('div', { class: 'center', role: 'dialog', 'aria-label': 'Sky' }, hinge), hinge, 'top');
+    this.card = new Card(h('div', { class: 'center', role: 'dialog', 'aria-label': t('sky.aria') }, hinge), hinge, 'top');
     pressable(this.live, () => handlers.onLiveClock());
     pressable(this.play, () => handlers.onPlayDay());
     pressable(this.air, () => handlers.onClearAir(!this.clearAir));
@@ -81,6 +81,6 @@ export class SkyCard {
     for (const [m, b] of this.modes) press(b, s.weatherMode === m);
     press(this.air, s.clearAir);
     this.status.textContent = s.status;
-    this.note.textContent = `${s.tihar ? 'Tihar lights are on. ' : ''}Weather and air: Open-Meteo.com (CC BY 4.0).`;
+    this.note.textContent = s.tihar ? `${t('sky.tihar')} ${t('sky.source')}` : t('sky.source');
   }
 }

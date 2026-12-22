@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityView } from '../activities/types.ts';
-import { bilingual, heatWord, mmss, npr, routeStrip, stars } from './format.ts';
+import { bilingual, heatText, heatWord, mmss, npr, routeStrip, stars } from './format.ts';
 
 type Bus = Extract<ActivityView, { kind: 'bus' }>;
 const bus = (next: number, phase: Bus['phase'] = 'drive', n = 8): Bus => ({ kind: 'bus', phase, route: { id: 'r1', ref: '5', name: 'Ratna Park - Budhanilkantha', nameNe: 'रत्नपार्क' }, stops: Array.from({ length: n }, (_, i) => ({ name: `Stop ${i}`, nameNe: `स्टप ${i}` })), next, onboard: 3, distanceM: 420 });
@@ -10,7 +10,8 @@ describe('display text', () => {
     expect(npr(1234.4)).toBe('NPR 1,234'); expect(npr(0)).toBe('NPR 0');
     expect(stars(4)).toBe('★★★★☆'); expect(stars(9)).toBe('★★★★★'); expect(stars(0)).toBe('☆☆☆☆☆');
     expect(mmss(360)).toBe('6:00'); expect(mmss(59.2)).toBe('1:00'); expect(mmss(-4)).toBe('0:00');
-    expect([1, 0.7, 0.5, 0.2, 0].map(heatWord)).toEqual(['Hot', 'Hot', 'Warm', 'Cooling', 'Cold']);
+    expect([1, 0.7, 0.5, 0.2, 0].map(heatWord)).toEqual(['hot', 'hot', 'warm', 'cooling', 'cold']);
+    expect([1, 0.5, 0.2, 0].map(heatText)).toEqual(['Hot', 'Warm', 'Cooling', 'Cold']);
   });
   it('writes names in Latin then Devanagari', () => {
     expect(bilingual('Thamel', 'ठमेल')).toBe('Thamel · ठमेल');

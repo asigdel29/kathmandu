@@ -1,0 +1,16 @@
+{
+  "buildings": {
+    "a446553752": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Williams Public English School"},
+    "a446553754": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Williams Public English School"},
+    "a449754470": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Goma Academy"},
+    "a449754520": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Montessori International Pre-School"},
+    "a449754474": {"style": "institutional", "levels": 3, "name": "Somang Academy"},
+    "a449754488": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Somang Academy"},
+    "a449754506": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Somang Academy"},
+    "a449754516": {"style": "institutional", "name": "Somang Academy"},
+    "a449754524": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Somang Academy"},
+    "a2444040916": {"style": "institutional", "name": "KISC"},
+    "a619728764": {"style": "institutional", "name": "Nepal Telecom"},
+    "a619730190": {"style": "rcc_plaster_white", "name": "Big Mart"}
+  }
+}

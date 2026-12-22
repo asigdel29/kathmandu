@@ -1,0 +1,8 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a450886494": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shri Jalpa Secondary School"},
+    "a450886516": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Shri Jalpa Secondary School"},
+    "a450886520": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Shri Jalpa Secondary School"}
+  }
+}

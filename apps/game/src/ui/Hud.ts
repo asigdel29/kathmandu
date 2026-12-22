@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { localToLonLat, tileId, tileIndexAt } from '@ktm/geo';
-import { formatDistance } from '../map/waypoint.ts';
+import { distance, num, t } from './strings.ts';
 import { Card, h, pressable } from './Cards.ts';
 import { arrowIcon, cloudIcon, pauseIcon, skyIcon, skyPhase, soundIcon, type SkyPhase } from './icons.ts';
 import type { Place } from './places.ts';
@@ -13,10 +13,11 @@ export function formatClock(timeOfDay: number): string {
 }
 
 /** The air temperature as the tag shows it: whole degrees Celsius. */
-export function formatTemp(c: number): string { return `${Math.round(c) || 0}°C`; }
+export function formatTemp(c: number): string { return `${num(Math.round(c) || 0)}°C`; }
 
-export function formatSpeed(kmh: number): string { return `${Math.round(Math.abs(kmh))} km/h`; }
+export function formatSpeed(kmh: number): string { return `${num(Math.round(Math.abs(kmh)))} ${t('hud.kmh')}`; }
 
+/** The `?debug` line's traffic count (for developers: not translated). */
 export function formatTraffic(n: number): string { return `${n} ${n === 1 ? 'vehicle' : 'vehicles'}`; }
 
 /** Waypoint arrow rotation: the target's bearing relative to where the camera looks, degrees in [-180, 180). */
@@ -49,13 +50,13 @@ export class Hud {
   private readonly sky = h('span', { class: 'sky' });
   private readonly temp = h('span', { class: 'temp', hidden: '' });
   private readonly mode = h('span', { class: 'mode', hidden: '' });
-  private readonly skyBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Sky and weather', title: 'Sky and weather' });
+  private readonly skyBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': t('hud.sky'), title: t('hud.sky') });
   private sun: { sunrise: number; sunset: number } | undefined;
-  private readonly pauseBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Pause (P)', title: 'Pause (P)' });
-  private readonly soundBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Sound (N)', title: 'Sound (N)' });
+  private readonly pauseBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': t('hud.pause', { k: 'P' }), title: t('hud.pause', { k: 'P' }) });
+  private readonly soundBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': t('hud.sound', { k: 'N' }), title: t('hud.sound', { k: 'N' }) });
   private readonly speedNum = h('span', { class: 'num' });
   private readonly extra = h('span', { class: 'extra' });
-  private readonly speed = h('div', { class: 'tag speed', hidden: '' }, this.speedNum, h('span', { class: 'unit', text: 'km/h' }), this.extra);
+  private readonly speed = h('div', { class: 'tag speed', hidden: '' }, this.speedNum, h('span', { class: 'unit', text: t('hud.kmh') }), this.extra);
   private readonly placeTag = h('div', { class: 'tag place', 'aria-live': 'polite' }, h('span', { class: 'hole' }), this.dev, this.latin);
   private phase: SkyPhase | undefined;
   private muted: boolean | undefined;
@@ -64,7 +65,7 @@ export class Hud {
   private tone = '';
 
   constructor(private el: HTMLElement, handlers: HudHandlers = { onPause() {}, onSound() {} }) {
-    const clock = h('div', { class: 'tag clock', 'aria-label': 'Game time' }, this.sky, this.time, this.temp, this.mode);
+    const clock = h('div', { class: 'tag clock', 'aria-label': t('hud.time') }, this.sky, this.time, this.temp, this.mode);
     el.append(
       h('div', { class: 'hud-tl' }, this.placeTag),
       h('div', { class: 'hud-tr' }, clock, this.pauseBtn, this.soundBtn, this.skyBtn),
@@ -100,9 +101,9 @@ export class Hud {
   /** The day's sunrise and sunset (the sky icon follows them), the air temperature (undefined hides it) and whether the clock is live or playing. */
   setSky(info: { sun?: { sunrise: number; sunset: number }; tempC?: number; live?: boolean }): void {
     this.sun = info.sun;
-    const t = info.tempC === undefined ? '' : formatTemp(info.tempC);
-    if (this.temp.textContent !== t) { this.temp.textContent = t; this.temp.hidden = t === ''; }
-    const m = info.live === undefined ? '' : info.live ? 'live' : 'play';
+    const temp = info.tempC === undefined ? '' : formatTemp(info.tempC);
+    if (this.temp.textContent !== temp) { this.temp.textContent = temp; this.temp.hidden = temp === ''; }
+    const m = info.live === undefined ? '' : t(info.live ? 'hud.live' : 'hud.play');
     if (this.mode.textContent !== m) { this.mode.textContent = m; this.mode.hidden = m === ''; }
   }
 
@@ -136,8 +137,8 @@ export class Hud {
     const w = this.wp;
     w.card.set(true);
     if (!(Math.abs(info.relDeg - w.deg) < 0.5)) { w.deg = info.relDeg; w.arrow.style.transform = `rotate(${info.relDeg.toFixed(1)}deg)`; }
-    const t = `waypoint ${formatDistance(info.distance)}`;
-    if (w.text.textContent !== t) w.text.textContent = t;
+    const text = t('hud.waypoint', { d: distance(info.distance) });
+    if (w.text.textContent !== text) w.text.textContent = text;
   }
 
   /** speedKmh is shown while driving; leave it undefined on foot. trafficCount is shown while traffic is on. */
@@ -159,6 +160,6 @@ export class Hud {
     const tone = toneFor(timeOfDay, this.sun);
     if (tone !== this.tone) { this.tone = tone; document.documentElement.dataset.tone = tone; }
     if (speedKmh === undefined) { if (!this.speed.hidden) this.speed.hidden = true; }
-    else { if (this.speed.hidden) this.speed.hidden = false; const n = String(Math.round(Math.abs(speedKmh))); if (this.speedNum.textContent !== n) this.speedNum.textContent = n; }
+    else { if (this.speed.hidden) this.speed.hidden = false; const n = num(Math.round(Math.abs(speedKmh))); if (this.speedNum.textContent !== n) this.speedNum.textContent = n; }
   }
 }

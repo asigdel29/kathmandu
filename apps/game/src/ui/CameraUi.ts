@@ -1,4 +1,5 @@
 import { h, pressable } from './Cards.ts';
+import { t } from './strings.ts';
 
 /** What the camera cluster asks of the game. */
 export interface CameraUiHandlers { onWalk(): void; onExit(): void; onHome(): void; onNorth(): void }
@@ -7,7 +8,7 @@ export interface CameraUiHandlers { onWalk(): void; onExit(): void; onHome(): vo
 export const needleRotation = (headingDeg: number): number => Math.round(-headingDeg * 10) / 10 + 0;
 
 export const modeLabel = (mode: 'explore' | 'walk'): { text: string; cap: string; aria: string } =>
-  mode === 'explore' ? { text: 'Walk', cap: 'V', aria: 'Walk here (V)' } : { text: 'Exit', cap: 'V', aria: 'Back to the map camera (V)' };
+  mode === 'explore' ? { text: t('cam.walk'), cap: 'V', aria: t('cam.walkAria', { k: 'V' }) } : { text: t('cam.exit'), cap: 'V', aria: t('cam.exitAria', { k: 'V' }) };
 
 const NEEDLE = '<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><path d="M24 5 30 25 24 22 18 25Z" fill="#8E3F2D" stroke="#3B2A1F" stroke-width=".8" stroke-linejoin="round"/><path d="M24 43 18 25 24 28 30 25Z" fill="#D9CBB0" stroke="#3B2A1F" stroke-width=".8" stroke-linejoin="round"/><circle cx="24" cy="25" r="2" fill="#EFE3C9" stroke="#3B2A1F" stroke-width=".7"/></svg>';
 const HOME = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M3 12 12 4l9 8h-2.5v8h-4.5v-5h-4v5H5.5v-8Z" fill="#B0533A" stroke="#3B2A1F" stroke-width=".8" stroke-linejoin="round"/></svg>';
@@ -22,8 +23,8 @@ export class CameraUi {
   private mode: 'explore' | 'walk' | undefined;
   private deg = NaN;
   private readonly needle = h('span', { class: 'needle', html: NEEDLE });
-  private readonly compass = h('button', { class: 'btn compass', type: 'button', 'aria-label': 'Face north (N)', title: 'Face north (N)' }, this.needle, h('span', { class: 'n', text: 'N' }));
-  private readonly home = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Home view (Home)', title: 'Home view (Home)', html: HOME });
+  private readonly compass = h('button', { class: 'btn compass', type: 'button', 'aria-label': t('cam.north', { k: 'N' }), title: t('cam.north', { k: 'N' }) }, this.needle, h('span', { class: 'n', text: 'N' }));
+  private readonly home = h('button', { class: 'btn icon', type: 'button', 'aria-label': t('cam.home', { k: 'Home' }), title: t('cam.home', { k: 'Home' }), html: HOME });
   private readonly modeBtn = h('button', { class: 'btn primary', type: 'button' });
 
   constructor(parent: HTMLElement, private handlers: CameraUiHandlers) {
