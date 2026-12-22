@@ -1,0 +1,12 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2846422100": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2846422110": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2846093700": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2394241840": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2394236920": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2394241842": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2845963254": {"style": "tin_shed", "levels": 1, "name": "Poly House"}
+  }
+}
