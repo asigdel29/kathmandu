@@ -1,7 +1,7 @@
 # x23_y26 - नागी गुम्बा (Nagigumba)
 
 - The partition names the tile नागी गुम्बा (Nagigumba). That neighbourhood point is 1,342 m north of the centre, 939 m past the north edge, in x23_y28.
-- A reverse geocode puts the tile in Budhanilkantha Municipality. The centre and three corners are in ward 13, the north-west corner in ward 2.
+- The tile spans two municipalities. A reverse geocode puts the centre and the north-west corner in Budhanilkantha ward 2, and the south-west corner in ward 13. The two east corners are in Gokarneshwar ward 3.
 - 27DR030 is a tertiary road of 1,408 m. It falls 133 m from the north edge at (679, 0) to the west edge at (0, 569).
 - The data has 14 buildings, and 11 of them stand in the north-east quarter. The tile has 2,234 m of vehicle road and 1,208 m of path and footway.
 - The live map draws Rapalta cottage and hotel around (537, 532), with a cafe, three shelters and a camp site. KTM viewpoint is at (396, 588).
