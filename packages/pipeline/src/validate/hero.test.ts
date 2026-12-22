@@ -30,6 +30,14 @@ describe('validatePaperHero', () => {
     const dir = world({ 'heroes/temple/hero.json': HERO, 'heroes/temple/paper.json': { ...RECIPE, plinth: { steps: 5, width: 3, rise: 0.4 } } });
     expect(validatePaperHero(dir, 'temple').errors.join(' ')).toMatch(/plinth\.rise/);
   });
+  it('accepts an ensemble part fitted to the ground and names a fitTo without the fit', () => {
+    const part = { kit: 'pagoda', at: [4, 2], params: { width: 6, tiers: 2, storeyHeight: 3 } };
+    const ens = (extra: Record<string, unknown>) => ({ version: 1, kit: 'ensemble', seed: 2, params: { parts: [{ ...part, ...extra }] } });
+    expect(validatePaperHero(world({ 'heroes/temple/hero.json': HERO, 'heroes/temple/paper.json': ens({ ground: 'fit', fitTo: 'high', baseY: -0.2 }) }), 'temple').ok).toBe(true);
+    const r = validatePaperHero(world({ 'heroes/temple/hero.json': HERO, 'heroes/temple/paper.json': ens({ fitTo: 'high' }) }), 'temple');
+    expect(r.ok).toBe(false);
+    expect(r.errors[0]).toMatch(/params\.parts\.0\.fitTo/);
+  });
   it('reports invalid JSON, a missing hero.json and a slug that differs from the folder', () => {
     expect(validatePaperHero(world({ 'heroes/temple/hero.json': HERO, 'heroes/temple/paper.json': '{nope' }), 'temple').errors[0]).toMatch(/^paper\.json:/);
     expect(validatePaperHero(world({ 'heroes/temple/paper.json': RECIPE }), 'temple').errors).toContain('hero.json: missing');
