@@ -409,16 +409,39 @@ export function neutralTooth(size = 256, seed = 17) {
 // That pair of lip and shadow is what makes a print read as layered paper instead of a flat vector fill. Raster
 // based: a part can be anything you can draw (P.layer, or drawnPiece with layered parts).
 // ---------------------------------------------------------------------------------------------------------------
+// Game addition: a layer's scratch work is bounded. A layer covers a small part of its card (a stripe, a window, a
+// rivet row), yet the dozen draws that make its bands and its cut edge on scratch canvases each ran over the whole
+// card. Now they are clipped to the box around the pixels the layer covers, grown by the farthest any pass shifts them;
+// outside it those pictures are transparent either way, so the print is the same to the bit (paperkit-2d.test.ts pins
+// it). A scratch canvas remembers the box it was drawn in (`_ink`) and only that box is cleared for its next use.
 const _scr = [];
-function scratch(i, W, H) {
+function scratch(i, W, H, box = null) {
   let c = _scr[i];
-  if (!c) c = _scr[i] = makeCanvas(W, H);
-  else if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  if (!c) { c = _scr[i] = makeCanvas(W, H); c._ink = null; }
+  else if (c.width !== W || c.height !== H) { c.width = W; c.height = H; c._ink = null; }
   const x = c.getContext('2d', { willReadFrequently: true });
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
   x.shadowColor = 'rgba(0,0,0,0)'; x.shadowBlur = 0; x.shadowOffsetX = 0; x.shadowOffsetY = 0;
-  x.clearRect(0, 0, W, H);
+  const d = c._ink;
+  if (d === undefined) x.clearRect(0, 0, W, H);                // drawn anywhere
+  else if (d) x.clearRect(d.x, d.y, d.w, d.h);                 // drawn in its box only (null: clean)
+  c._ink = box === null ? undefined : box;                     // what the caller draws: in `box`, or anywhere
   return c;
+}
+/** The box (device pixels) of the pixels of M that are not transparent, or null when none is. */
+function inkBox(M, W, H) {
+  const px = new Uint32Array(M.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data.buffer);
+  let y0 = 0, y1 = H - 1, x0 = W, x1 = -1;
+  const rowInk = (y) => { for (let i = y * W, e = i + W; i < e; i++) if (px[i]) return true; return false; };
+  while (y0 < H && !rowInk(y0)) y0++;
+  if (y0 === H) return null;
+  while (y1 > y0 && !rowInk(y1)) y1--;
+  for (let y = y0; y <= y1; y++) {
+    const row = y * W;
+    for (let x = 0; x < x0; x++) if (px[row + x]) { x0 = x; break; }
+    for (let x = W - 1; x > x1; x--) if (px[row + x]) { x1 = x; break; }
+  }
+  return { x0, y0, x1, y1 };
 }
 let _felt = null;
 /** A tileable mottle of soft light and dark blotches plus short fibres (alpha only): each layer gets its own patch. */
@@ -446,16 +469,34 @@ function appliquePart(g, M, W, H, o, r) {
   // gets its own lip and shadow: they come from the layer's alpha, not from its colour
   const ll = Math.hypot(o.light[0], o.light[1]) || 1, lx = o.light[0] / ll, ly = -o.light[1] / ll; // toward the light, y down
   const d = o.depth;
-  if (o.felt > 0) {                 // optional mottle of its own (a different patch of the felt for every layer)
-    const mg = M.getContext('2d'), pat = mg.createPattern(feltPattern(), 'repeat');
-    if (pat.setTransform) pat.setTransform(new DOMMatrix().translateSelf(Math.floor(r() * 256), Math.floor(r() * 256)));
+  const pat = o.felt > 0 ? M.getContext('2d').createPattern(feltPattern(), 'repeat') : null;
+  if (pat && pat.setTransform) pat.setTransform(new DOMMatrix().translateSelf(Math.floor(r() * 256), Math.floor(r() * 256)));
+  // the box of the part's pixels, grown by the farthest a pass shifts the part (and a margin, so that a shifted,
+  // filtered read near the box's edge sees transparent pixels, as it did on the whole card)
+  const ink = inkBox(M, W, H);
+  if (!ink) { M._ink = null; return; } // nothing drawn: nothing to lay on the card
+  const reach = Math.max(o.shade > 0 ? d * 1.8 * o.shade : 0, o.lip > 0 ? d * 0.9 * o.lip : 0, o.rim > 0 ? d * 1.15 * o.rim : 0);
+  const pad = Math.ceil(reach) + 3;
+  const x = Math.max(0, ink.x0 - pad), y = Math.max(0, ink.y0 - pad);
+  const w = Math.min(W, ink.x1 + 1 + pad) - x, h = Math.min(H, ink.y1 + 1 + pad) - y;
+  const box = { x, y, w, h };
+  M._ink = box;
+  if (pat) {                        // optional mottle of its own (a different patch of the felt for every layer)
+    const mg = M.getContext('2d');
     mg.save(); mg.setTransform(1, 0, 0, 1, 0, 0); mg.globalCompositeOperation = 'source-atop'; mg.globalAlpha = Math.min(1, o.felt);
-    mg.fillStyle = pat; mg.fillRect(0, 0, W, H); mg.restore();
+    mg.fillStyle = pat; mg.fillRect(x, y, w, h); mg.restore();
   }
+  // every pass works within the box: the scratch pictures are card-sized as before and every draw on them is the draw
+  // it always was, clipped to the box (a whole-pixel rectangle, so inside it nothing changes); what lies outside the box
+  // was transparent before every pass and stays so. The card itself is never clipped (its own clip, the card's outline,
+  // is soft-edged, and a second one would round its edge differently): the passes are laid on it whole.
+  const inBox = (cg) => { cg.save(); cg.beginPath(); cg.rect(x, y, w, h); cg.clip(); };
   const band = (dx, dy, color) => { // the part minus itself shifted by (dx, dy) = its edges facing (-dx, -dy), tinted
-    const E = scratch(1, W, H), eg = E.getContext('2d');
+    const E = scratch(1, W, H, box), eg = E.getContext('2d');
+    inBox(eg);
     eg.drawImage(M, 0, 0); eg.globalCompositeOperation = 'destination-out'; eg.drawImage(M, dx, dy);
-    eg.globalCompositeOperation = 'source-in'; eg.fillStyle = color; eg.fillRect(0, 0, W, H);
+    eg.globalCompositeOperation = 'source-in'; eg.fillStyle = color; eg.fillRect(x, y, w, h);
+    eg.restore();
     return E;
   };
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -463,22 +504,26 @@ function appliquePart(g, M, W, H, o, r) {
   g.globalAlpha = o.alpha; g.drawImage(M, 0, 0);
   g.shadowColor = 'rgba(0,0,0,0)'; g.shadowBlur = 0; g.shadowOffsetX = 0; g.shadowOffsetY = 0;
   if (o.shade > 0) {                // a soft darker band on the edges away from the light (two steps instead of a blur)
-    const w = d * 1.8 * o.shade;
-    g.globalAlpha = o.alpha * 0.16; g.drawImage(band(lx * w, ly * w, o.shadeColor), 0, 0);
-    g.globalAlpha = o.alpha * 0.2; g.drawImage(band(lx * w * 0.45, ly * w * 0.45, o.shadeColor), 0, 0);
+    const s = d * 1.8 * o.shade;
+    g.globalAlpha = o.alpha * 0.16; g.drawImage(band(lx * s, ly * s, o.shadeColor), 0, 0);
+    g.globalAlpha = o.alpha * 0.2; g.drawImage(band(lx * s * 0.45, ly * s * 0.45, o.shadeColor), 0, 0);
   }
   if (o.rim > 0) {                  // an even pale cut edge all round (the paper core of a big layer)
-    const w = d * 1.15 * o.rim, R = scratch(1, W, H), rg = R.getContext('2d');
+    const s = d * 1.15 * o.rim, R = scratch(1, W, H, box), rg = R.getContext('2d');
+    inBox(rg);
     rg.drawImage(M, 0, 0); rg.globalCompositeOperation = 'destination-in';
-    for (let k = 0; k < 4; k++) rg.drawImage(M, Math.cos(k * Math.PI / 2 + Math.PI / 4) * w, Math.sin(k * Math.PI / 2 + Math.PI / 4) * w);
-    const E = scratch(2, W, H), eg = E.getContext('2d');
+    for (let k = 0; k < 4; k++) rg.drawImage(M, Math.cos(k * Math.PI / 2 + Math.PI / 4) * s, Math.sin(k * Math.PI / 2 + Math.PI / 4) * s);
+    rg.restore();
+    const E = scratch(2, W, H, box), eg = E.getContext('2d');
+    inBox(eg);
     eg.drawImage(M, 0, 0); eg.globalCompositeOperation = 'destination-out'; eg.drawImage(R, 0, 0);
-    eg.globalCompositeOperation = 'source-in'; eg.fillStyle = o.rimColor; eg.fillRect(0, 0, W, H);
+    eg.globalCompositeOperation = 'source-in'; eg.fillStyle = o.rimColor; eg.fillRect(x, y, w, h);
+    eg.restore();
     g.globalAlpha = o.alpha * 0.85; g.drawImage(E, 0, 0);
   }
   if (o.lip > 0) {                  // a thin pale lip on the edges facing the light
-    const w = d * 0.9 * o.lip;
-    g.globalAlpha = o.alpha * 0.5; g.drawImage(band(-lx * w, -ly * w, o.lipColor), 0, 0);
+    const s = d * 0.9 * o.lip;
+    g.globalAlpha = o.alpha * 0.5; g.drawImage(band(-lx * s, -ly * s, o.lipColor), 0, 0);
   }
   g.restore();
 }
