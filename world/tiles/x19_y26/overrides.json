@@ -1,0 +1,8 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a440495062": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Shree Ram Lower Secondary School"},
+    "a419078002": {"style": "institutional", "levels": 2, "name": "Valley Public Kindergarten"},
+    "a1044810966": {"remove": true}
+  }
+}
