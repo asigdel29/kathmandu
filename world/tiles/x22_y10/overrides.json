@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a450250228": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Sirutar Lower Secondary School"},
+    "a450250232": {"style": "institutional", "levels": 5, "roof": "flat", "name": "Blue Bird English School"},
+    "a450250234": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a450251314": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Sirutar English School"},
+    "a450251316": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Upayagi Primary school"}
+  }
+}
