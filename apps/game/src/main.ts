@@ -646,6 +646,9 @@ async function main(): Promise<void> {
   scene.matrixAutoUpdate = false;
   const cull = new GroupCull();
   const dynamicCull = new DynamicCull();
+  /** The lens, for the traffic's level of detail: a vehicle a few pixels long is drawn as one mesh, or not at all. */
+  const lens = { x: 0, y: 0, z: 0, focalPx: 1 };
+  const trafficEye = () => { lens.x = camera.position.x; lens.y = camera.position.y; lens.z = camera.position.z; lens.focalPx = innerHeight / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); return lens; }; // as focalPx in vehicles/vehicleLod.ts, which is in the late chunk
   streamer.onPlace = (g) => { freezeStatic(g); cull.add(g); };
   streamer.onRemove = (g) => cull.remove(g);
   const toLight = new THREE.Vector3();
@@ -764,7 +767,7 @@ async function main(): Promise<void> {
   const makeTraffic = () => {
     if (!config.traffic) return;
     const K = driveKit!;
-    traffic = new K.Traffic(scene, physics, graph, K.tunings.vehicles, { ...K.rushHour(() => clock.time), max: quality.maxTraffic, paper: look.paper, cull: dynamicCull, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } });
+    traffic = new K.Traffic(scene, physics, graph, K.tunings.vehicles, { ...K.rushHour(() => clock.time), max: quality.maxTraffic, paper: look.paper, cull: dynamicCull, eye: trafficEye, groundY: (x, z) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : h - BASE_ELEVATION_M; } });
     traffic.update(0, start);
     expose({ traffic });
   };
