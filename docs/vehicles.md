@@ -91,7 +91,7 @@ found again by name after a clone (`userData` functions do not survive one).
   `setRoll`, its wheels by spin and steer, and a seated driver is cloned into its seat node. Drivers are busts of the
   kurta, jeans or sari kinds chosen by car id; a motorbike carries a full rider seated on the bike.
 
-## Level of detail (traffic)
+## Level of detail (traffic and parked vehicles)
 
 `vehicles/vehicleLod.ts`, driven by `Traffic` from the lens `main.ts` passes in (`eye`: its place and focal length in
 pixels). The level is set by the vehicle's length on screen, with overlapping bands so a vehicle on a line does not flicker:
@@ -105,9 +105,16 @@ pixels). The level is set by the vehicle's length on screen, with overlapping ba
 A traffic vehicle more than `SHADOW_DISTANCE_M` (150 m, with 10 % slack) from the lens throws no shadow, so the shadow pass
 does not draw it again. Without an `eye` every vehicle is drawn in full.
 
-Drawn far, the walk of the scene's matrices steps over the branches only the vehicle in full draws (its body's cards and its
-wheels: `VehicleLod.branches`, each given a no-op `updateMatrixWorld`); it walks the root, the far mesh, `tilt` and the seat
-with its driver. Back in full the branches are walked again and their matrices worked out afresh at the next walk.
+A parked vehicle, or one the player left standing (`Vehicle.detail`, called by `main.ts` each frame with the same lens),
+follows the same levels and the same shadow rule; the dynamic cull hides it when off. The vehicle being driven is always
+drawn in full. Drawn far, a vehicle with a physics body follows it but its wheels and roll are not posed. Back in full,
+they take the body's pose in the same frame, before it is drawn.
+
+Drawn far, traffic or parked, the walk of the scene's matrices steps over the branches only the vehicle in full draws (its
+body's cards and its wheels: `VehicleLod.branches`, each given a no-op `updateMatrixWorld`); it walks the root, the far
+mesh, `tilt` and the seat with its driver. Back in full the branches are walked again and their matrices worked out afresh
+at the next walk. Nothing reads the matrices of these cards while they are hidden: physics, the seat and the camera follow
+the body, the root and the seat.
 
 ## Tests
 
