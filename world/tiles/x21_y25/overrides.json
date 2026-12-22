@@ -1,0 +1,11 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a451304828": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a451304830": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a451304832": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Jeevan Jyoti School"},
+    "a451305226": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a451305228": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a451305230": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Jana Uddar Secondary School"}
+  }
+}
