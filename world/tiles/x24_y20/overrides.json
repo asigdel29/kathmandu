@@ -1,0 +1,8 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a447000892": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a423509590": {"style": "institutional", "name": "Jaya Multiple Campus"},
+    "a1296104160": {"style": "institutional", "name": "school"}
+  }
+}
