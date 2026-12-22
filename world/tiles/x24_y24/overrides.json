@@ -1,0 +1,9 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a451036206": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shuntakhan Secondary School"},
+    "a451036204": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a451036208": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a451036210": {"style": "institutional", "levels": 2, "roof": "flat"}
+  }
+}
