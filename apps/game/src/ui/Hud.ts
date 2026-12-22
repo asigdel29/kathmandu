@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { localToLonLat, tileId, tileIndexAt } from '@ktm/geo';
+import { keymap } from '../input/keymap.ts';
 import { distance, num, t } from './strings.ts';
 import { Card, h, pressable } from './Cards.ts';
 import { arrowIcon, cloudIcon, pauseIcon, skyIcon, skyPhase, soundIcon, type SkyPhase } from './icons.ts';
@@ -76,6 +77,11 @@ export class Hud {
     pressable(this.skyBtn, () => handlers.onSky?.());
     pressable(this.pauseBtn, handlers.onPause);
     pressable(this.soundBtn, handlers.onSound);
+    const titles = (): void => {
+      for (const [b, key, code] of [[this.pauseBtn, 'hud.pause', 'KeyP'], [this.soundBtn, 'hud.sound', 'KeyN']] as const) { const s = t(key, { k: keymap.capOf(code) }); b.title = s; b.setAttribute('aria-label', s); }
+    };
+    titles();
+    keymap.onChange(titles);
     this.setMuted(false);
     this.setPaused(false);
     this.placeTag.hidden = true;

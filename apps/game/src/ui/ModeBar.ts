@@ -1,5 +1,6 @@
 import { MODES, type Mode } from '../activities/types.ts';
 import { h } from './Cards.ts';
+import { keymap } from '../input/keymap.ts';
 import { t, type Key } from './strings.ts';
 import { TooltipTiming } from './timing.ts';
 
@@ -15,11 +16,11 @@ export interface ModeBarOptions {
 }
 
 /** Each tab's tooltip and the key that opens it. */
-const TIPS: Record<Mode, { key: Key; cap?: string }> = {
+const TIPS: Record<Mode, { key: Key; code?: string }> = {
   walk: { key: 'tip.walk' },
-  drive: { key: 'tip.drive', cap: 'G' },
-  sail: { key: 'tip.sail', cap: 'B' },
-  fly: { key: 'tip.fly', cap: 'T' },
+  drive: { key: 'tip.drive', code: 'KeyG' },
+  sail: { key: 'tip.sail', code: 'KeyB' },
+  fly: { key: 'tip.fly', code: 'KeyT' },
 };
 
 /**
@@ -100,7 +101,8 @@ export class ModeBar {
     clearTimeout(this.timer);
     const { delayMs, instant } = this.timing.enter(id, performance.now());
     const open = () => {
-      this.tip.textContent = t(TIPS[id].key, { k: TIPS[id].cap ?? '' });
+      const tip = TIPS[id];
+      this.tip.textContent = t(tip.key, { k: tip.code ? keymap.capOf(tip.code) : '' });
       const bar = this.root.getBoundingClientRect(), r = b.getBoundingClientRect();
       this.tip.style.left = `${r.left - bar.left + r.width / 2}px`;
       this.tip.dataset.instant = String(instant);
