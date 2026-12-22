@@ -13,6 +13,7 @@ export const MESSAGE_MAX = 500;
 /** One report per page load in this time, ms. */
 export const REPORT_EVERY_MS = 60_000;
 export const REPORT_URL = '/api/report';
+export const STOPPED_TEXT = 'The picture stopped. Reload to continue.';
 
 declare const __KTM_BUILD__: string | undefined;
 /** The build id the bundler wrote in (empty in development). */
@@ -26,12 +27,10 @@ export interface Report { kind: ErrorKind; message: string; stack: string; build
 /** `s` cut to at most `max` UTF-8 bytes, never in the middle of a character. */
 function cutBytes(s: string, max: number): string {
   const enc = new TextEncoder();
-  if (enc.encode(s).length <= max) return s;
-  let lo = 0; let hi = Math.min(s.length, max);
-  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (enc.encode(s.slice(0, mid)).length <= max) lo = mid; else hi = mid - 1; }
-  // do not split a surrogate pair
-  const c = s.charCodeAt(lo - 1);
-  return s.slice(0, c >= 0xd800 && c <= 0xdbff ? lo - 1 : lo);
+  let out = s.slice(0, max);
+  while (enc.encode(out).length > max) out = out.slice(0, -1);
+  const c = out.charCodeAt(out.length - 1);
+  return c >= 0xd800 && c <= 0xdbff ? out.slice(0, -1) : out; // half a surrogate pair
 }
 
 export function buildReport(e: ErrorEntry, ctx: ReportContext): Report {
@@ -125,32 +124,9 @@ export function watchContext(canvas: HTMLCanvasElement, onLost: () => void, pare
     if (state.lost) return;
     state.lost = true;
     try { onLost(); } catch { /* the card shows anyway */ }
-    showStoppedCard(parent);
+    // the card's code is its own small chunk: the first frame does not carry it
+    import('./stoppedCard.ts').then((m) => m.showStoppedCard(parent), () => { parent.append(STOPPED_TEXT); });
   }, false);
   canvas.addEventListener('webglcontextrestored', () => { document.getElementById('picture-stopped')?.setAttribute('data-restored', 'true'); }, false);
   return state;
-}
-
-/** The paper card over a stopped picture, in the same sheets as the pause card (`ui/paperUi.css`). */
-export function showStoppedCard(parent: HTMLElement): HTMLElement {
-  const old = document.getElementById('picture-stopped');
-  if (old) return old;
-  const el = (tag: string, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
-  const outer = el('div', 'center card'); outer.id = 'picture-stopped';
-  outer.setAttribute('role', 'alertdialog'); outer.setAttribute('aria-label', 'The picture stopped');
-  outer.dataset.open = 'true'; outer.dataset.hinge = 'top'; outer.dataset.motion = 'instant';
-  outer.style.zIndex = '40'; // over every other card and the HUD: nothing behind it moves any more
-  const stack = el('div', 'stack pause hinge');
-  const front = el('div', 'sheet front');
-  const h2 = el('h2'); const dev = el('span', 'dev', 'चित्र रोकियो'); dev.lang = 'ne'; h2.append(dev, el('span', 'latin', 'The picture stopped'));
-  const line = el('p', 'line', 'The picture stopped. Reload to continue.');
-  const reload = el('button', 'btn primary') as HTMLButtonElement; reload.type = 'button'; reload.append(el('span', '', 'Reload'));
-  reload.addEventListener('click', () => location.reload());
-  const menu = el('div', 'menu'); menu.append(reload);
-  front.append(h2, line, menu);
-  stack.append(el('div', 'sheet back2'), el('div', 'sheet back1'), front);
-  outer.append(stack);
-  parent.append(outer);
-  reload.focus();
-  return outer;
 }
