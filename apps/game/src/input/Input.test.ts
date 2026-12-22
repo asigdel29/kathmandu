@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { Input } from './Input.ts';
+import { KeyMap } from './keymap.ts';
 
 /** A key press as the window delivers it. */
 function press(win: EventTarget, code: string): void {
@@ -117,5 +118,26 @@ describe('Input.analog (a stick, a trigger: the same path as the keys)', () => {
     input.autodrive = true;
     input.analog.throttle = -1;
     expect(input.driveAxes().throttle).toBe(1);
+  });
+});
+
+describe('Input with a remapped key', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it('a remapped action answers to the new key and not to the old key', () => {
+    const win = new EventTarget();
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', new EventTarget());
+    const keys = new KeyMap();
+    const input = new Input({ addEventListener() {} } as unknown as HTMLElement, keys);
+    expect(keys.set('jump', 'KeyK')).toBe(true);
+    press(win, 'Space');
+    expect(input.jumpPressed).toBe(false);
+    press(win, 'KeyK');
+    expect(input.jumpPressed).toBe(true);
+    expect(input.jumpHeld).toBe(true);
+    const up = new Event('keyup') as Event & { code: string };
+    up.code = 'KeyK';
+    win.dispatchEvent(up);
+    expect(input.jumpHeld).toBe(false);
   });
 });

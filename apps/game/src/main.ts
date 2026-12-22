@@ -38,6 +38,8 @@ import { CameraUi } from './ui/CameraUi.ts';
 import { ExploreHud } from './ui/ExploreHud.ts';
 import { ModeBar } from './ui/ModeBar.ts';
 import { buildPlaceIndex } from './ui/places.ts';
+import { keymap } from './input/keymap.ts';
+import { motionNow, onSettings, startSettings } from './state/settings.ts';
 import { LANG_KEY, pickLang, t as tr, useLang, type Key, type Vars } from './ui/strings.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import type { Vehicle } from './vehicles/Vehicle.ts';
@@ -227,7 +229,9 @@ async function main(): Promise<void> {
   const storage = saveStorage();
   // The interface language: the URL, the player's setting, then the browser. Nepali's table is its own chunk, asked for now and
   // waited for just before the interface is built.
-  const langReady = useLang(pickLang({ search: location.search, stored: storage.getItem(LANG_KEY), languages: navigator.languages })).catch((e: unknown) => { console.warn('language', e); });
+  // The player's settings (their own entry, not the save): text size, motion, keys and language, on the page before the interface.
+  const settings = startSettings(storage);
+  const langReady = useLang(pickLang({ search: location.search, stored: settings.lang ?? storage.getItem(LANG_KEY), languages: navigator.languages })).catch((e: unknown) => { console.warn('language', e); });
   const resume = loadResume(storage, location.search);
   // The camera opens in Explore (the free camera over the valley) unless the URL names a spawn, a vehicle, a hero or a
   // mission, or asks for `mode=walk`, or the save was left in a vehicle: then it opens on foot, as those links always did.
@@ -433,9 +437,11 @@ async function main(): Promise<void> {
   if (config.cameraLag !== undefined) follow.lagS = config.cameraLag;
   // The lead of the camera in a ride is motion the player did not ask for: reduced motion turns it off, and follows the setting when it changes.
   const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
-  const setLead = (): void => { follow.leadScale = calm?.matches ? 0 : config.cameraLead ?? 1; };
+  // The settings card's "Camera lead" wins over the system once the player has chosen.
+  const setLead = (): void => { follow.leadScale = motionNow().lead ? config.cameraLead ?? 1 : 0; };
   setLead();
   calm?.addEventListener('change', setLead);
+  onSettings(setLead);
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
   const farField = new FarGate(async () => new (await import('./world/FarField.ts')).FarField(scene, config.worldBase, manifest));
@@ -1542,7 +1548,7 @@ async function main(): Promise<void> {
     const riderMs = sailing ? sailing.sim.speed : fp ? fp.speed : undefined;
     if (riderMs !== undefined) { debug.speed = riderMs; debug.speedKmh = msToKmh(riderMs); }
     if (flight?.kind === 'glider' && flight.sim.landed) {
-      if (landedFor === 0) say('say.landed', { k: 'E' });
+      if (landedFor === 0) say('say.landed', { k: keymap.capOf('KeyE') });
       landedFor += frameDt;
       if (landedFor > 4) endFlight();
     }
@@ -1705,7 +1711,7 @@ async function main(): Promise<void> {
   const toExplore = (): void => {
     if (director.mode !== 'walk') return;
     if (director.flying) { queuedMode = 'explore'; return; }
-    if (sailing || flight) { say(flight ? 'say.stepOutFirst' : 'say.ashoreFirst', { k: 'E' }); return; }
+    if (sailing || flight) { say(flight ? 'say.stepOutFirst' : 'say.ashoreFirst', { k: keymap.capOf('KeyE') }); return; }
     if (driving) exit(driving);
     input.lockEnabled = false; input.releasePointer();
     showMode('explore');

@@ -8,15 +8,15 @@
 /* a short window: the list scrolls inside the card, and the heading and the close button stay in view */
 .cr-body { max-height: calc(88vh - 190px); overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; }
 .stack.credits .line { margin-bottom: 6px; }
-.cr-label { font: 700 10.5px/1 var(--serif); letter-spacing: .18em; text-transform: uppercase; color: var(--brick); margin: 14px 0 6px; }
+.cr-label { font: 700 calc(10.5px * var(--ui-text, 1))/1 var(--serif); letter-spacing: .18em; text-transform: uppercase; color: var(--brick); margin: 14px 0 6px; }
 .cr-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
-.cr-list li { font: 14px/1.4 var(--serif); }
+.cr-list li { font: calc(14px * var(--ui-text, 1))/1.4 var(--serif); }
 .cr-list .what { font-weight: 700; }
 .cr-list a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; pointer-events: auto; }
 .cr-list a:focus-visible, .cr-body:focus-visible, .stack.credits .btn:focus-visible { outline: 2px solid var(--brick); outline-offset: 2px; }
-.cr-note { margin: 5px 0 0; font: italic 13px/1.4 var(--serif); }
+.cr-note { margin: 5px 0 0; font: italic calc(13px * var(--ui-text, 1))/1.4 var(--serif); }
 .stack.credits .foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; }
 .stack.credits .foot .btn { min-width: 150px; }
 /* the pause menu steps aside while the credits lie over it */
 body.credits-open [aria-label='Paused'] { visibility: hidden; }
-@media (max-width: 600px) { .cr-list li { font-size: 13px; } }
+@media (max-width: 600px) { .cr-list li { font-size: calc(13px * var(--ui-text, 1)); } }
