@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { doorDipMs, IMPACT_FULL_LOSS_MS, IMPACT_MIN_LOSS_MS, ImpactBus, ImpactDetector, impactStrength } from './impact.ts';
+import { doorDipMs, IMPACT_FULL_LOSS_MS, IMPACT_MIN_LOSS_MS, ImpactDetector, impactStrength } from './impact.ts';
+import { ImpactBus } from './impactBus.ts';
 
 const STEP = 1 / 60;
 
