@@ -1,0 +1,11 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a441505880": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Dhapakhel English School"},
+    "a441505956": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Dhapakhel English School"},
+    "a444708416": {"style": "institutional", "levels": 5, "roof": "flat", "name": "Dhapakhel English School"},
+    "a441505954": {"style": "institutional", "levels": 3, "roof": "flat", "name": "New Modern English Academy"},
+    "a441506048": {"style": "institutional", "levels": 3, "roof": "flat", "name": "New Modern English Academy"},
+    "a450886496": {"style": "institutional", "levels": 1, "roof": "flat", "name": "New Modern English Academy"}
+  }
+}
