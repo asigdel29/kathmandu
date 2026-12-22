@@ -39,6 +39,8 @@ The tile build removes the gompa building (way 206085866). No other building has
 
 The hero walks from the kora path north of the court onto the lid and to the porch between the lions. The ground at the north edge of the court is level with the lid, so no stair is needed. The steps that go down east from the court (way 311127890) are not built: the layer card there is up to 4 m above the ground model, and a fitted stair would be inside it.
 
+On the lid the game draws the hero too high. It adds the foot lift (the printed layer top minus the ground model) to his height on the lid as well, and the ground model is under the lid here. In front of the porch the lift is 1.56 m. This is in the game code, not in the recipe.
+
 ## Anchor
 
 The anchor is the middle of the gompa (OpenStreetMap way 206085866), 27.7424137, 85.3642172. The point in `world/heroes/heroes.json` (27.7427, 85.3637) is about 60 m to the west-north-west, on the garden west of the gompa. The tile does not change. That file is outside the paths of this card; it should move to the new point.
