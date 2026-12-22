@@ -1,7 +1,7 @@
 /**
- * What the game does when something goes wrong after the start: a lost drawing context shows a paper card (the game is
- * saved first, so a reload resumes at the same place), and an error or an unhandled rejection is kept in a small log and
- * sent as one short report (`functions/api/report.ts`) at most once a minute. A report holds the message, the stack, the
+ * The reporting side of the error handling, a late part (`boot/errorTrap.ts` catches the errors from the first moment
+ * and hands them over): an error or an unhandled rejection is kept in a small log and sent as one short report
+ * (`functions/api/report.ts`) at most once a minute. A report holds the message, the stack, the
  * build id, the mode and the tile: no position history and no personal data. A failed send does nothing.
  */
 
@@ -80,22 +80,18 @@ export class Reporter {
 /** The page's post: a small JSON body that outlives the page if it is closed. */
 export const postReport = (body: string): Promise<unknown> => fetch(REPORT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true });
 
-export interface ErrorWatch {
+export interface ErrorSink {
   log: ErrorLog;
   reporter: Reporter;
-  /** Log and report something the game caught itself (a late part that failed; `where` names it). */
+  /** Logs and reports one error (boot/errorTrap.ts passes every error to it). */
   note(kind: ErrorKind, reason: unknown, where?: string): void;
-  /** `note`, then throw it again in a task of its own, so the console and the tests see it, without a second entry. */
-  rethrow(reason: unknown, where?: string): void;
 }
 
-/** Listens for `error` and `unhandledrejection` on the window; `context` gives the mode and the tile at the moment of the error. */
-export function watchErrors(win: Window, context: () => ReportContext, post: (body: string) => unknown = postReport): ErrorWatch {
+/** The reporting side: `context` gives the mode and the tile at the moment of the error. */
+export function errorSink(context: () => ReportContext, post: (body: string) => unknown = postReport): ErrorSink {
   const log = new ErrorLog();
   const reporter = new Reporter(post);
-  const noted = new WeakSet<object>();
   const note = (kind: ErrorKind, reason: unknown, where?: string): void => {
-    if (reason && typeof reason === 'object') { if (noted.has(reason)) return; noted.add(reason); }
     const d = describeError(reason);
     const entry: ErrorEntry = { kind, message: where ? `${where}: ${d.message}` : d.message, stack: d.stack, at: Date.now() };
     log.push(entry);
@@ -103,30 +99,45 @@ export function watchErrors(win: Window, context: () => ReportContext, post: (bo
     try { ctx = context(); } catch { ctx = { mode: 'unknown' }; }
     reporter.send(buildReport(entry, ctx));
   };
-  win.addEventListener('error', (e) => {
-    // a resource that failed to load (an image, a script tag) is an Event without an error; the module loader reports those itself
-    if (!(e instanceof ErrorEvent)) return;
-    note('error', e.error ?? e.message);
-  });
-  win.addEventListener('unhandledrejection', (e) => note('rejection', e.reason));
-  const rethrow = (reason: unknown, where?: string): void => { note('error', reason, where); setTimeout(() => { throw reason; }, 0); };
-  return { log, reporter, note, rethrow };
+  return { log, reporter, note };
 }
 
 /**
- * Watches the canvas for a lost drawing context. `onLost` runs first (the game saves), then the card shows: "The picture
- * stopped. Reload to continue." A restored context keeps the card: the game's buffers are gone, and a reload is the safe way back.
+ * A lost drawing context: `onLost` runs first (the game saves), then the paper card shows (its code loads now). A restored
+ * context keeps the card: the game's GPU buffers are gone, and a reload is the safe way back.
  */
-export function watchContext(canvas: HTMLCanvasElement, onLost: () => void, parent: HTMLElement = document.body): { readonly lost: boolean } {
-  const state = { lost: false };
+export function watchContext(canvas: HTMLCanvasElement, onLost: () => void, note: (kind: ErrorKind, reason: unknown) => void): void {
+  let lost = false;
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
-    if (state.lost) return;
-    state.lost = true;
+    if (lost) return;
+    lost = true;
     try { onLost(); } catch { /* the card shows anyway */ }
-    // the card's code is its own small chunk: the first frame does not carry it
-    import('./stoppedCard.ts').then((m) => m.showStoppedCard(parent), () => { parent.append(STOPPED_TEXT); });
-  }, false);
-  canvas.addEventListener('webglcontextrestored', () => { document.getElementById('picture-stopped')?.setAttribute('data-restored', 'true'); }, false);
-  return state;
+    note('context', 'the drawing context was lost');
+    showStoppedCard(document.body);
+  });
+}
+
+/** The paper card over a stopped picture, in the same sheets as the pause card (`ui/paperUi.css`). */
+export function showStoppedCard(parent: HTMLElement): HTMLElement {
+  const old = document.getElementById('picture-stopped');
+  if (old) return old;
+  const el = (tag: string, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+  const outer = el('div', 'center card'); outer.id = 'picture-stopped';
+  outer.setAttribute('role', 'alertdialog'); outer.setAttribute('aria-label', 'The picture stopped');
+  outer.dataset.open = 'true'; outer.dataset.hinge = 'top'; outer.dataset.motion = 'instant';
+  outer.style.zIndex = '40'; // over every other card and the HUD: nothing behind it moves any more
+  const stack = el('div', 'stack pause hinge');
+  const front = el('div', 'sheet front');
+  const h2 = el('h2'); const dev = el('span', 'dev', 'चित्र रोकियो'); dev.lang = 'ne'; h2.append(dev, el('span', 'latin', 'The picture stopped'));
+  const line = el('p', 'line', STOPPED_TEXT);
+  const reload = el('button', 'btn primary') as HTMLButtonElement; reload.type = 'button'; reload.append(el('span', '', 'Reload'));
+  reload.addEventListener('click', () => location.reload());
+  const menu = el('div', 'menu'); menu.append(reload);
+  front.append(h2, line, menu);
+  stack.append(el('div', 'sheet back2'), el('div', 'sheet back1'), front);
+  outer.append(stack);
+  parent.append(outer);
+  reload.focus();
+  return outer;
 }

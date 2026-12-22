@@ -17,7 +17,7 @@ import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
-import { buildOf, watchContext, watchErrors } from './boot/errors.ts';
+import type { Trap } from './boot/errorTrap.ts';
 import { Input, type DriveAxes } from './input/Input.ts';
 import type { MapScreen } from './map/MapScreen.ts';
 import type { Minimap } from './map/Minimap.ts';
@@ -189,10 +189,9 @@ function saveStorage(): SaveStorage {
   try { return window.localStorage; } catch { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; }
 }
 
-/** Errors after the start are kept and reported (boot/errors.ts): the mode and the tile come from the running game. */
+/** Errors are caught from the first moment (the trap of index.html, boot/errorTrap.ts) and reported by a late part: the mode and the tile come from the running game. */
 const errorAt: { mode: string; tile: string | null } = { mode: 'loading', tile: null };
-const errors = watchErrors(window, () => ({ build: buildOf(), ...errorAt }));
-(window as unknown as { __ktmErrors: typeof errors }).__ktmErrors = errors;
+const trap: Trap = (window as unknown as { __ktmTrap?: Trap }).__ktmTrap ?? { note: () => {}, attach: () => {} };
 
 async function main(): Promise<void> {
   const baseConfig = readConfig(location.search, import.meta.env.VITE_WORLD_BASE_URL ?? '/world/');
@@ -278,9 +277,7 @@ async function main(): Promise<void> {
   // main thread over the valley route). A development build and `?shaderErrors` keep the check; a player's build does without.
   renderer.debug.checkShaderErrors = import.meta.env.DEV || new URLSearchParams(location.search).has('shaderErrors');
   document.body.appendChild(renderer.domElement);
-  // A lost drawing context (a phone takes the memory back): save, then the paper card asks for a reload, which resumes here.
   let saveNow = (): void => {};
-  watchContext(renderer.domElement, () => { saveNow(); errors.note('context', 'the drawing context was lost'); });
   const gate = new DrawGate();
   addEventListener('resize', () => { look.setSize(innerWidth, innerHeight); gate.poke(performance.now(), REDRAW_MS); }); // a resize clears the canvas
   // Anything the player does on a held screen (a key, a press, a drag, the wheel) ticks the interface at once and draws again briefly.
@@ -677,6 +674,15 @@ async function main(): Promise<void> {
     input.carry.delete('KeyM');
     expose({ minimap, mapScreen });
   };
+  const installErrors = async (): Promise<void> => {
+    const m = await loadUi(); // the reporting code rides in the landmarks-and-maps chunk: no script of its own to fetch
+    const sink = m.errorSink(() => ({ build: m.buildOf(), ...errorAt }));
+    (window as unknown as { __ktmErrors: typeof sink }).__ktmErrors = sink;
+    trap.attach(sink.note as (kind: string, reason: unknown, where?: string) => void);
+    // A lost drawing context (a phone takes the memory back): save, then the paper card asks for a reload, which resumes here.
+    m.watchContext(renderer.domElement, () => saveNow(), sink.note);
+  };
+  if (!lean) await installErrors(); else defer('errors', 3, installErrors);
   if (lean) input.carry.add('KeyM');
   if (!lean) await installMaps(); else defer('maps', 2, installMaps);
 
@@ -1208,7 +1214,7 @@ async function main(): Promise<void> {
     later.length = 0;
     const run = async (part: (typeof parts)[number]): Promise<void> => {
       await nextTask();
-      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); errors.note('late', e, part.name); }
+      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); trap.note('late', e, part.name); }
     };
     // what shows comes first, all of it at once; what is heavy on this thread and nothing the player looks for (the creatures' cards, the hero's model) after it
     const firstDone = Promise.all(parts.filter((p) => p.prio < HEAVY_PRIO).map(run));
@@ -1886,7 +1892,7 @@ async function main(): Promise<void> {
   };
   // The main thread's time for each frame that draws: from the start of the animation callback to its end.
   // A frame that throws is logged and reported, and the next frame comes as usual: one broken part does not stop the picture.
-  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); try { frameLoop(now); } catch (e) { errors.rethrow(e, 'frame'); } latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
+  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); try { frameLoop(now); } catch (e) { trap.note('error', e, 'frame'); setTimeout(() => { throw e; }, 0); } latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
 
   // ---- the hand-off: the loading screen goes once the start is in --------------------------------------------------
   /**
