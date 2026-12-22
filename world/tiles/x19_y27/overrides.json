@@ -1,0 +1,9 @@
+{
+  "buildings": {
+    "a419072632": {"name": "Namkha Khyung Dzong Rigzin Choling Monastery"},
+    "a452100036": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Shanti Primary English School"},
+    "a452100040": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Shanti Primary English School"},
+    "a452100044": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Shanti Primary English School"},
+    "a452100048": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Shanti Primary English School"}
+  }
+}
