@@ -1,0 +1,9 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a451037536": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Samudayik Swasthya Bhawan"},
+    "a451037868": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Jana Jagrati Secondary School"},
+    "a451037876": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a859407540": {"style": "temple_brick", "name": "Krishna Mandir"}
+  }
+}
