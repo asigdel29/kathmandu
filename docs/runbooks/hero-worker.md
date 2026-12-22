@@ -35,7 +35,9 @@ done. Target look: `docs/paper-spec.md`; method for the look: `docs/runbooks/loo
    and not on the 12.5 m terrain grid), prints no contour card on it or within 18.75 m of its edge, does
    not print the tile's own water there, and floats the boats at the same level. Take the elevation from the terrain:
    at or a little under the lowest ground on the outline (`streamer.heightAt`), so no stretch of shore lies under the
-   water. The hero wades on the cut ground: the water is no walk surface.
+   water. The hero wades on the cut ground: the water is no walk surface. An islet is `islands: [{ "ring", "height" }]`
+   in `site.water`: a stone-rimmed tube from under the water to `height` m over it with a planted top (keep the ring
+   convex; it is no walk surface either).
 5. Every ensemble part stands at the anchor height (the terrace lid on a terrace site) unless it sets `ground: "fit"`.
    On a sloping site a part at the anchor height sinks into the rising side and floats over the falling side. A fitted
    part stands on the ground under its own plan (the hull of its cards at its base; the terrain, or the terrace lid

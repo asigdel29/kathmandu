@@ -14,7 +14,8 @@ import { PALETTE } from '../palette.ts';
 import { printedCanvas, printSig } from '../prints/replay.ts';
 import { cleanRing, ringBounds, type Pt } from './geometry.ts';
 import { INK } from './prints.ts';
-import type { KitContext, Landmark } from './types.ts';
+import { terrace } from './site.ts';
+import type { KitContext, Landmark, Paint } from './types.ts';
 
 /** How far the shore band reaches under the water surface, m (the game cuts the ground WATER_BED_M, 0.5 m, under it). */
 export const WATER_SHORE_M = 1.2;
@@ -57,11 +58,23 @@ function shorePrint(o: KitContext): HTMLCanvasElement {
   }) as HTMLCanvasElement;
 }
 
+/** An island's top seen from above: a planted mound (dark crowns over grass), a few marigold petals. */
+function islandLid(accent: string): Paint {
+  return (P) => {
+    P.fill(lerpHex(INK.moss, '#7E8E58', 0.4));
+    const { x0, y0, x1, y1 } = P.box, R = Math.max(0.6, Math.min(2.4, Math.min(P.box.w, P.box.h) / 6));
+    P.layer((g) => { for (let i = 0; i < 16; i++) { g.beginPath(); g.arc(x0 + (0.15 + 0.7 * P.r()) * (x1 - x0), y0 + (0.15 + 0.7 * P.r()) * (y1 - y0), R * (0.6 + 0.6 * P.r()), 0, Math.PI * 2); g.fill(); } }, lerpHex(INK.moss, '#2F4A2A', 0.5), { depth: 0.4, shadow: 0.5, lip: 0.5 });
+    P.layer((g) => { for (let i = 0; i < 10; i++) { g.beginPath(); g.arc(x0 + P.r() * (x1 - x0), y0 + P.r() * (y1 - y0), 0.1, 0, Math.PI * 2); g.fill(); } }, accent, { depth: 0.2 });
+    P.felt(0.2);
+  };
+}
+
 /**
- * A level sheet of water on `ring` (any simple outline, concave too) at `level` m over the anchor, with its shore band.
+ * A level sheet of water on `ring` (any simple outline, concave too) at `level` m over the anchor, with its shore band,
+ * and its islands: each a stone-rimmed tube from under the water to `height` m over it, planted on top.
  * In the hero's frame: the group stands at y = 0 of the anchor.
  */
-export function waterSheet(ring: readonly Pt[], level: number, o: KitContext): Landmark {
+export function waterSheet(ring: readonly Pt[], level: number, o: KitContext, islands: readonly { ring: readonly Pt[]; height: number }[] = []): Landmark {
   const r = cleanRing(ring, 0.5), b = ringBounds(r), W = b.x1 - b.x0, D = b.z1 - b.z0;
   const ppm = Math.min(8, 2048 / Math.max(W, D)), cw = Math.max(2, Math.ceil(W * ppm)), ch = Math.max(2, Math.ceil(D * ppm));
   const tex = new THREE.CanvasTexture(waterPrint(r, o, ppm, b, cw, ch)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -100,5 +113,12 @@ export function waterSheet(ring: readonly Pt[], level: number, o: KitContext): L
   const shore = new THREE.Mesh(sg, paperMaterial({ map: stex, side: THREE.DoubleSide })); shore.name = 'water-shore'; shore.userData.noCollide = true;
 
   const grp = new THREE.Group(); grp.add(sheet, shore); grp.name = 'site-water';
-  return { group: grp, height: Math.max(0, level), stats: { water: 1 } };
+  const stats: Record<string, number> = { water: 1 };
+  islands.forEach((isl, i) => {
+    const t = terrace(isl.ring, { ...o, seed: o.seed + 7200 + i, kind: 'terrace', height: level + isl.height, below: WATER_SHORE_M / 2 - level, lid: islandLid(o.accents[0]) });
+    t.group.name = 'water-island'; t.group.traverse((m) => { m.userData.noCollide = true; });
+    grp.add(t.group);
+  });
+  if (islands.length) stats.waterIslands = islands.length;
+  return { group: grp, height: Math.max(0, level, ...islands.map((i) => level + i.height)), stats };
 }

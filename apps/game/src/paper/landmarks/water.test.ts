@@ -46,6 +46,19 @@ describe('waterSheet', () => {
     for (let i = 0; i < n.count; i++) expect(n.getY(i)).toBeCloseTo(1, 6);
     expect(sheet.userData.noCollide).toBe(true);
   });
+  it('stands islands out of the water: a stone rim from under the water to their top, and a lid at the top', () => {
+    const islet: Pt[] = [[-30, -10], [-20, -10], [-20, 0], [-30, 0]];
+    const lm = waterSheet(LAKE, -2.5, kit(), [{ ring: islet, height: 0.6 }]);
+    const isl = lm.group.getObjectByName('water-island')!;
+    expect(isl).toBeTruthy();
+    const v = verts(isl), ys = v.map((p) => p.y), xs = v.map((p) => p.x), zs = v.map((p) => p.z);
+    expect(Math.max(...ys)).toBeCloseTo(-2.5 + 0.6, 1);
+    expect(Math.min(...ys)).toBeLessThan(-2.5 - 0.3);
+    expect(Math.min(...xs)).toBeGreaterThan(-30.3); expect(Math.max(...xs)).toBeLessThan(-19.7);
+    expect(Math.min(...zs)).toBeGreaterThan(-10.3); expect(Math.max(...zs)).toBeLessThan(0.3);
+    expect(lm.stats.waterIslands).toBe(1);
+    expect('waterIslands' in waterSheet(LAKE, -2.5, kit()).stats).toBe(false);
+  });
   it('closes its edge with a shore band from the level down into the ground', () => {
     const lm = waterSheet(LAKE, -2.5, kit());
     const shore = lm.group.getObjectByName('water-shore')!;
@@ -66,6 +79,9 @@ describe('a recipe with site water', () => {
     expect(h.stats.water).toBe(1);
     // the water is no walk surface: the hero wades on the ground the terrain cut leaves under it
     expect(h.heightAt(-20, 10)).toBeNull();
+    // islands come from the recipe
+    const withIslet = buildPaperHero(recipe({ kind: 'none', water: { elevation: 1391.5, islands: [{ ring: [[-30, -10], [-20, -10], [-20, 0], [-30, 0]], height: 0.6 }] } }), { paper, footprint: LAKE, heightAt: sloping, anchorHeight: 1394 });
+    expect(withIslet.stats.waterIslands).toBe(1);
   });
   it('takes its own outline when it names one, and lies beside a printed page', () => {
     const own: Pt[] = [[-10, -10], [10, -10], [10, 10], [-10, 10]];

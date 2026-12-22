@@ -64,6 +64,22 @@ describe('site water', () => {
       expect(PaperRecipe.safeParse(withSite({ water })).success, JSON.stringify(water)).toBe(false);
     }
   });
+  it('lets a lake stand with no parts, and nothing else', () => {
+    const lake = { version: 1, kit: 'ensemble', seed: 3, site: { kind: 'none', water: { elevation: 1391 } }, params: { parts: [] } };
+    expect(PaperRecipe.safeParse(lake).success).toBe(true);
+    const dry = PaperRecipe.safeParse({ ...lake, site: { kind: 'page' } });
+    expect(dry.success).toBe(false);
+    expect(dry.error?.issues[0]?.path.join('.')).toBe('params.parts');
+  });
+  it('takes islands standing out of the water, and leaves them out when not given', () => {
+    const islet = { ring: [[30, -60], [40, -60], [40, -50], [30, -50]], height: 0.6 };
+    const r = PaperRecipe.parse(withSite({ water: { elevation: 1391, islands: [islet] } }));
+    expect(r.site.water?.islands).toEqual([islet]);
+    expect('islands' in PaperRecipe.parse(withSite({ water: { elevation: 1391 } })).site.water!).toBe(false);
+    for (const bad of [{ ...islet, height: 9 }, { ...islet, height: -1 }, { ring: [[0, 0], [1, 1]], height: 0.5 }, { ...islet, tree: true }, { ring: islet.ring }]) {
+      expect(PaperRecipe.safeParse(withSite({ water: { elevation: 1391, islands: [bad] } })).success, JSON.stringify(bad)).toBe(false);
+    }
+  });
 });
 
 describe('the heroes in world/heroes', () => {

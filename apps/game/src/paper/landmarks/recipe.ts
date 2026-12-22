@@ -134,7 +134,7 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
   // standing water: a level sheet on its own outline or the footprint, at its elevation over the anchor ground (surveyed: never scaled)
   const waterRing = (s.water?.ring as Pt[] | undefined) ?? ctx.footprint;
   if (s.water && ctx.anchorHeight !== undefined && waterRing && waterRing.length >= 3) {
-    const lm = waterSheet(waterRing, s.water.elevation - ctx.anchorHeight, kit);
+    const lm = waterSheet(waterRing, s.water.elevation - ctx.anchorHeight, kit, (s.water.islands ?? []) as { ring: Pt[]; height: number }[]);
     group.add(lm.group); Object.assign(stats, lm.stats);
   }
 
