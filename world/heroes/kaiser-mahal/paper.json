@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1895,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": [
+    "#E8902B",
+    "#3F7DB3"
+  ],
+  "site": {
+    "kind": "page",
+    "height": 0,
+    "below": 6,
+    "riverHalfWidth": 9
+  },
+  "params": {
+    "parts": [
+      {
+        "kit": "facade",
+        "at": [
+          -2.45,
+          -22.74
+        ],
+        "yawDeg": 180,
+        "scale": 1,
+        "seedOffset": 0,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 53.86,
+          "depth": 8.98,
+          "bays": 14,
+          "storeys": 3,
+          "storeyHeight": 4.6,
+          "plaster": "white",
+          "arcade": true
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          -21.8,
+          -0.14
+        ],
+        "yawDeg": 90,
+        "scale": 1,
+        "seedOffset": 1,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 36.79,
+          "depth": 15.15,
+          "bays": 10,
+          "storeys": 3,
+          "storeyHeight": 4.4,
+          "plaster": "white",
+          "arcade": true
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          -21.8,
+          36.3
+        ],
+        "yawDeg": 90,
+        "scale": 1,
+        "seedOffset": 4,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 36.07,
+          "depth": 15.15,
+          "bays": 9,
+          "storeys": 3,
+          "storeyHeight": 4.5,
+          "plaster": "white",
+          "arcade": true
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          19.32,
+          -0.14
+        ],
+        "yawDeg": 270,
+        "scale": 1,
+        "seedOffset": 2,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 36.79,
+          "depth": 10.31,
+          "bays": 9,
+          "storeys": 3,
+          "storeyHeight": 4.4,
+          "plaster": "white",
+          "arcade": true,
+          "portico": {
+            "bays": 3,
+            "projection": 3,
+            "rise": 1.5,
+            "pediment": true
+          }
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          5.27,
+          25.4
+        ],
+        "yawDeg": 0,
+        "scale": 1,
+        "seedOffset": 3,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 38.41,
+          "depth": 14.28,
+          "bays": 10,
+          "storeys": 3,
+          "storeyHeight": 4.6,
+          "plaster": "white",
+          "arcade": true
+        }
+      }
+    ]
+  }
+}

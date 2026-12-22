@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1983,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": [
+    "#E8902B",
+    "#3F7DB3"
+  ],
+  "site": {
+    "kind": "page",
+    "height": 1,
+    "below": 6,
+    "paving": "#9E9385",
+    "riverHalfWidth": 9
+  },
+  "params": {
+    "parts": [
+      {
+        "kit": "facade",
+        "at": [
+          -24.25,
+          22.86
+        ],
+        "yawDeg": 4.0,
+        "scale": 1,
+        "seedOffset": 0,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 61.6,
+          "depth": 36.0,
+          "bays": 14,
+          "storeys": 1,
+          "storeyHeight": 4.2,
+          "plaster": "white",
+          "arcade": true
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          -63.06,
+          20.15
+        ],
+        "yawDeg": 4.0,
+        "scale": 1,
+        "seedOffset": 1,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 17.0,
+          "depth": 23.0,
+          "bays": 4,
+          "storeys": 1,
+          "storeyHeight": 3.9,
+          "plaster": "white",
+          "arcade": true
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          32.84,
+          -1.61
+        ],
+        "yawDeg": 4.0,
+        "scale": 1,
+        "seedOffset": 2,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 39.3,
+          "depth": 22.6,
+          "bays": 9,
+          "storeys": 2,
+          "storeyHeight": 3.4,
+          "plaster": "white",
+          "arcade": false
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          35.31,
+          18.36
+        ],
+        "yawDeg": 4.0,
+        "scale": 1,
+        "seedOffset": 3,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 32.0,
+          "depth": 15.5,
+          "bays": 8,
+          "storeys": 2,
+          "storeyHeight": 3.2,
+          "plaster": "white",
+          "arcade": true
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          28.9,
+          37.61
+        ],
+        "yawDeg": 4.0,
+        "scale": 1,
+        "seedOffset": 4,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 31.3,
+          "depth": 9.2,
+          "bays": 7,
+          "storeys": 1,
+          "storeyHeight": 3.0,
+          "plaster": "brick",
+          "arcade": false
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          0.99,
+          -34.92
+        ],
+        "yawDeg": 4.0,
+        "scale": 1,
+        "seedOffset": 5,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 50.7,
+          "depth": 3.0,
+          "bays": 12,
+          "storeys": 1,
+          "storeyHeight": 3.6,
+          "plaster": "white",
+          "arcade": true
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          1.98,
+          -46.27
+        ],
+        "yawDeg": 4.0,
+        "scale": 1,
+        "seedOffset": 6,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 50.7,
+          "depth": 3.0,
+          "bays": 12,
+          "storeys": 1,
+          "storeyHeight": 3.6,
+          "plaster": "white",
+          "arcade": true
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          62.76,
+          -30.2
+        ],
+        "yawDeg": 4.0,
+        "scale": 1,
+        "seedOffset": 7,
+        "ground": "fit",
+        "fitTo": "high",
+        "params": {
+          "length": 50.6,
+          "depth": 3.0,
+          "bays": 12,
+          "storeys": 1,
+          "storeyHeight": 3.6,
+          "plaster": "white",
+          "arcade": true
+        }
+      }
+    ]
+  }
+}

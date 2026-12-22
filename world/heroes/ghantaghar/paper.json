@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1894,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "terrace", "height": 0.42, "below": 1.5, "riverHalfWidth": 9 },
+  "params": {
+    "parts": [
+      {
+        "kit": "facade", "at": [0, 0], "yawDeg": 15, "scale": 1, "seedOffset": 0,
+        "params": { "length": 6, "depth": 6, "bays": 3, "storeys": 3, "storeyHeight": 4.2, "plaster": "white", "arcade": true }
+      },
+      {
+        "kit": "facade", "at": [0, 0], "yawDeg": 15, "scale": 1, "seedOffset": 10, "baseY": 13.3,
+        "params": { "length": 5.4, "depth": 5.4, "bays": 3, "storeys": 1, "storeyHeight": 4.4, "plaster": "white", "arcade": false }
+      },
+      {
+        "kit": "stupa", "at": [0, 0], "yawDeg": 15, "scale": 1, "seedOffset": 20, "baseY": 18.4,
+        "params": { "radius": 1.0, "domeHeight": 0.3, "harmika": 0.3, "spireSteps": 3, "spireHeight": 0.3, "drumHeight": 0, "lotus": false, "flags": 0, "plinth": { "halfWidth": 3.0, "levels": 1, "rise": 0.9 } }
+      },
+      {
+        "kit": "facade", "at": [0, 0], "yawDeg": 15, "scale": 1, "seedOffset": 30, "baseY": 19.3,
+        "params": { "length": 4.4, "depth": 4.4, "bays": 3, "storeys": 1, "storeyHeight": 3.2, "plaster": "white", "arcade": true }
+      },
+      {
+        "kit": "stupa", "at": [0, 0], "yawDeg": 15, "scale": 1, "seedOffset": 40, "baseY": 19.3,
+        "params": { "radius": 3.8, "domeHeight": 0.3, "harmika": 0.3, "spireSteps": 3, "spireHeight": 0.3, "drumHeight": 0.35, "lotus": false, "flags": 0, "plinth": { "halfWidth": 2.0, "levels": 1, "rise": 3.9 } }
+      },
+      {
+        "kit": "stupa", "at": [0, 0], "yawDeg": 15, "scale": 1, "seedOffset": 50, "baseY": 19.3,
+        "params": { "radius": 2.1, "domeHeight": 2.2, "harmika": 0.5, "spireSteps": 5, "spireHeight": 1.6, "drumHeight": 0.9, "lotus": false, "flags": 0, "plinth": { "halfWidth": 1.9, "levels": 1, "rise": 4.25 } }
+      },
+      {
+        "kit": "plinth", "at": [0, 5.75], "yawDeg": 0, "scale": 1, "seedOffset": 60,
+        "params": { "steps": 4, "width": 2.4, "run": 0.4, "rise": 0.16, "headingDeg": 0, "parapet": 0, "fit": "ground" }
+      }
+    ]
+  }
+}
