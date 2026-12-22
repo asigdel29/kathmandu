@@ -30,6 +30,7 @@ import { ACTIVITIES } from './activities/types.ts';
 import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
+import { footLiftAt } from './player/footLift.ts';
 import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
@@ -1421,7 +1422,13 @@ async function main(): Promise<void> {
     latency.lap('people');
     const car: Vehicle | null = driving;
     // The printed contour step under the player's feet (the physics surface stays smooth).
-    player.footLiftTarget = car ? 0 : streamer.stepOffsetAt(player.position.x, player.position.z);
+    // On a landmark walk surface (terrace lid, podium, plinth, stair) the feet go on that surface instead (eased in Character).
+    if (car) player.footLiftTarget = 0;
+    else {
+      const px = player.position.x, pz = player.position.z, h = streamer.heightAt(px, pz);
+      const step = streamer.stepOffsetAt(px, pz);
+      player.footLiftTarget = h === undefined ? step : footLiftAt({ smooth: h - BASE_ELEVATION_M, step, surface: heroes.surfaceAt(px, pz) });
+    }
     const rider = ridePos();
     if (car) focus.copy(car.group.position); else if (rider) focus.copy(rider); else focus.copy(player.position).setY(player.position.y + player.footLift);
     if (!rider && !car) lastFoot.copy(player.position);
