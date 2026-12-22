@@ -1,0 +1,17 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2104911114": {"style": "institutional", "name": "Shubhakamana Academy"},
+    "a684683088": {"style": "institutional", "name": "Healthclinik of Kevin Rohan Memorial Eco Foundation"},
+    "a1035016476": {"style": "institutional", "name": "Kevin Rohan Memorial Eco Foundation (library building)"},
+    "a1035016478": {"name": "Leelas Eco Café"},
+    "a1035099080": {"style": "tin_shed", "levels": 1, "name": "Recycling facility"},
+    "a1054659308": {"style": "tin_shed", "levels": 1},
+    "a490528192": {"style": "tin_shed"},
+    "a684683104": {"levels": 1},
+    "a1035016468": {"levels": 1},
+    "a1035099106": {"levels": 1},
+    "a1049221776": {"levels": 1},
+    "a1049221780": {"levels": 1}
+  }
+}
