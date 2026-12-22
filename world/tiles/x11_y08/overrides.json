@@ -1,0 +1,13 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a448767268": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Chalnakhel Lower Secondary School"},
+    "a448768702": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Asian Star International Academy"},
+    "a448768704": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a448768706": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a2528777286": {"style": "tin_shed", "levels": 1},
+    "a2788959630": {"style": "tin_shed", "levels": 1},
+    "a488995920": {"remove": true},
+    "a2708737162": {"remove": true}
+  }
+}

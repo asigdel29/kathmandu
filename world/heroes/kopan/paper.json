@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 7213,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": { "kind": "terrace", "height": 0.4, "below": 8.6, "riverHalfWidth": 9 },
+  "params": {
+    "parts": [
+      {
+        "kit": "facade", "at": [0, 0], "yawDeg": -102.4, "scale": 1, "seedOffset": 0,
+        "params": { "length": 19.8, "depth": 30.4, "bays": 5, "storeys": 3, "storeyHeight": 3.8, "plaster": "white", "arcade": false,
+          "portico": { "bays": 3, "projection": 2, "rise": 1, "pediment": false } }
+      },
+      {
+        "kit": "facade", "at": [-3.91, 0.86], "yawDeg": -102.4, "scale": 1, "seedOffset": 5,
+        "params": { "length": 17, "depth": 20, "bays": 4, "storeys": 4, "storeyHeight": 3.8, "plaster": "brick", "arcade": false }
+      },
+      {
+        "kit": "facade", "at": [-6.84, 1.5], "yawDeg": -102.4, "scale": 1, "seedOffset": 9,
+        "params": { "length": 7, "depth": 7, "bays": 3, "storeys": 4, "storeyHeight": 4.4, "plaster": "white", "arcade": false }
+      },
+      { "kit": "lion", "at": [17.03, -7.32], "yawDeg": -102.4, "scale": 1, "seedOffset": 13, "params": { "height": 1.4 } },
+      { "kit": "lion", "at": [18.53, -0.48], "yawDeg": -102.4, "scale": 1, "seedOffset": 17, "params": { "height": 1.4 } }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a442739508": {"style": "institutional", "name": "Vidya Byayam English High School"},
+    "a442739510": {"style": "institutional"},
+    "a442746254": {"style": "institutional", "name": "Shree Gokarneshwor Mahadev Secondary School"},
+    "a447000886": {"style": "institutional", "name": "Gokarneshwor Light Academy"},
+    "a447000896": {"style": "institutional"},
+    "a859439336": {"style": "temple_brick", "name": "Jageswori Temple"}
+  }
+}

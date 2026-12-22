@@ -1,0 +1,32 @@
+{
+  "slug": "kirtipur-bagh-bhairav",
+  "name": "Kirtipur Bagh Bhairab",
+  "nameNe": "किर्तिपुर बाघ भैरव",
+  "tier": "B",
+  "lat": 27.679476,
+  "lon": 85.2764945,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x10_y13",
+  "footprint": [
+    [85.2764545, 27.6795754],
+    [85.2766714, 27.6795169],
+    [85.2765677, 27.6792096],
+    [85.2763442, 27.6792829],
+    [85.2764545, 27.6795754]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Bagh_Bhairab_Temple",
+    "https://sannidhi.net/sannidhi/bagh-bhairab-kirtipur-nepal",
+    "https://nepalpin.com/kirtipur/bagh-bhairab-temple",
+    "https://blog.karmanepal.org/posts/the-tiger-god-of-kirtipur-uncovering-the-legend-of-bagh-bhairab",
+    "https://luxuryretreatsnepal.com/guides/kirtipur-guide",
+    "https://commons.wikimedia.org/wiki/Category:Bagh_Bhairab_Temple",
+    "https://commons.wikimedia.org/wiki/File:Bagh_Bhairab_Kritipur_IMG_8037_03.jpg",
+    "https://commons.wikimedia.org/wiki/File:Bagh_Bhairab_Temple,_Kirtipur_01.jpg",
+    "https://commons.wikimedia.org/wiki/File:Bagh_Bhairab_Temple,_Kirtipur_03.jpg",
+    "https://www.openstreetmap.org/way/317754748",
+    "https://www.openstreetmap.org/way/317754743",
+    "https://www.openstreetmap.org/way/320166748"
+  ]
+}

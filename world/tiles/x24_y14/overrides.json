@@ -1,0 +1,32 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a440531516": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a440531528": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a440591114": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a440591118": {"style": "institutional", "levels": 3, "roof": "pitched"},
+    "a440591120": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440591122": {"style": "institutional", "levels": 2, "roof": "pitched"},
+    "a440591128": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a440591134": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a440591146": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a440591152": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440591162": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440591164": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a440591166": {"style": "institutional", "levels": 2, "roof": "pitched"},
+    "a440591168": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a440591170": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a440591172": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440591176": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440591180": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a440591184": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a440591188": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a440591190": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440591194": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a440591368": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a441189456": {"style": "institutional", "levels": 5, "roof": "flat", "name": "Vinayak shiksha Niketan School"},
+    "a684153222": {"style": "institutional", "name": "Thimi Police Station"},
+    "a686312236": {"style": "institutional", "name": "Thimi Ilaka hulak karyalaya"},
+    "a1019080916": {"style": "temple_brick", "name": "Siddhi Ganesh Temple"}
+  }
+}

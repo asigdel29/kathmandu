@@ -1,0 +1,12 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a416259830": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Shri Ananda Bhairab Secondary School"},
+    "a416259902": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a416259950": {"style": "institutional", "levels": 2, "roof": "pitched"},
+    "a1295184254": {"style": "institutional", "levels": 1},
+    "a416259444": {"levels": 1, "roof": "pitched"},
+    "a416967136": {"remove": true},
+    "a416967352": {"remove": true}
+  }
+}

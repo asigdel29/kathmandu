@@ -1,0 +1,36 @@
+{
+  "slug": "kopan",
+  "name": "Kopan Monastery",
+  "nameNe": "कोपन गुम्बा",
+  "tier": "B",
+  "lat": 27.7424137,
+  "lon": 85.3642172,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x21_y22",
+  "footprint": [
+    [85.3640451, 27.7424719],
+    [85.3643462, 27.7425303],
+    [85.3645651, 27.7425624],
+    [85.3645985, 27.7424363],
+    [85.3645987, 27.7423988],
+    [85.3645815, 27.7423773],
+    [85.3644155, 27.7423466],
+    [85.3640883, 27.7422974],
+    [85.3640451, 27.7424719]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Kopan_Monastery",
+    "https://fpmt.org/mandala/archives/older/mandala-issues-for-1997/may/kopan-monastery-the-new-gompa-loved-lived-in-and-full-of-dharma/",
+    "https://kopanmonastery.com/visitor-guide/things-to-do/stupas-and-gardens",
+    "https://www.altitudehimalaya.com/blog/kopan-monastery",
+    "https://commons.wikimedia.org/wiki/Category:Kopan_Monastery",
+    "https://commons.wikimedia.org/wiki/File:Kopan_Monastery_Main_Gompa.jpg",
+    "https://commons.wikimedia.org/wiki/File:Kopan_03.JPG",
+    "https://commons.wikimedia.org/wiki/File:Kopan_04.JPG",
+    "https://www.openstreetmap.org/way/206085866",
+    "https://www.openstreetmap.org/way/1416492637",
+    "https://www.openstreetmap.org/way/311542211",
+    "https://www.openstreetmap.org/way/311127890"
+  ]
+}
