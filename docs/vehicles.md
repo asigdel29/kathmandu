@@ -110,6 +110,12 @@ follows the same levels and the same shadow rule; the dynamic cull hides it when
 drawn in full. Drawn far, a vehicle with a physics body follows it but its wheels and roll are not posed. Back in full,
 they take the body's pose in the same frame, before it is drawn.
 
+Drawn far, traffic or parked, the walk of the scene's matrices steps over the branches only the vehicle in full draws (its
+body's cards and its wheels: `VehicleLod.branches`, each given a no-op `updateMatrixWorld`); it walks the root, the far
+mesh, `tilt` and the seat with its driver. Back in full the branches are walked again and their matrices worked out afresh
+at the next walk. Nothing reads the matrices of these cards while they are hidden: physics, the seat and the camera follow
+the body, the root and the seat.
+
 ## Tests
 
 - `vehicleSpec.test.ts`: the spec is plain data and deterministic; both variants occur; one accent per vehicle; the
