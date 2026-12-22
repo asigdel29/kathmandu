@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1585,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": [
+    "#E8902B",
+    "#8E3F2D"
+  ],
+  "site": {
+    "kind": "page",
+    "height": 1,
+    "below": 6,
+    "riverHalfWidth": 9
+  },
+  "params": {
+    "parts": [
+      {
+        "kit": "shikhara",
+        "at": [
+          5.79,
+          0.04
+        ],
+        "yawDeg": -53.4,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "width": 6.95,
+          "height": 11.6,
+          "layers": 14,
+          "cornerTowers": 4,
+          "gilt": true,
+          "podium": {
+            "levels": 3,
+            "rise": 0.2,
+            "grow": 0.4
+          },
+          "storeys": {
+            "count": 1,
+            "height": 3.6
+          }
+        }
+      },
+      {
+        "kit": "shikhara",
+        "at": [
+          4.15,
+          -8.65
+        ],
+        "yawDeg": -53.4,
+        "scale": 1,
+        "seedOffset": 1,
+        "params": {
+          "width": 1.9,
+          "height": 3.2,
+          "layers": 8,
+          "cornerTowers": 0,
+          "gilt": true,
+          "podium": {
+            "levels": 1,
+            "rise": 0.2,
+            "grow": 0.4
+          }
+        }
+      }
+    ]
+  }
+}
