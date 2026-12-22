@@ -1,0 +1,16 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a443613816": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Mount View English School"},
+    "a443618966": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a443618968": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Mahendra Shanti School"},
+    "a443618974": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a2740570146": {"style": "temple_brick", "name": "Radhe Radhe Temple"},
+    "a1640352246": {"style": "rcc_unfinished"},
+    "a1640352254": {"style": "rcc_plaster_white", "name": "Krish meat shop"},
+    "a1049185008": {"style": "rcc_plaster_white"},
+    "a1049185000": {"style": "rcc_plaster_white"},
+    "a1035103250": {"style": "rcc_plaster_white"},
+    "a1035006986": {"style": "rcc_plaster_white"}
+  }
+}
