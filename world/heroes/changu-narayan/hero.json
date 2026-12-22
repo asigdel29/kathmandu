@@ -1,0 +1,28 @@
+{
+  "slug": "changu-narayan",
+  "name": "Changu Narayan",
+  "nameNe": "चाँगुनारायण",
+  "tier": "B",
+  "lat": 27.7162565,
+  "lon": 85.4277447,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x29_y18",
+  "footprint": [
+    [85.4277912, 27.7164512],
+    [85.4277474, 27.7163025],
+    [85.4279585, 27.7162531],
+    [85.4280022, 27.7164019],
+    [85.4277912, 27.7164512]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Changu_Narayan_Temple",
+    "https://whc.unesco.org/en/list/121",
+    "https://commons.wikimedia.org/wiki/Category:Changu_Narayan_Temple",
+    "https://commons.wikimedia.org/wiki/File:Nepal_-_Changu_Narayan_(3566057331).jpg",
+    "https://commons.wikimedia.org/wiki/File:Changu_Narayan-Garuda_Narayana-64-west-2013-gje.jpg",
+    "https://www.openstreetmap.org/way/186264410",
+    "https://www.openstreetmap.org/way/699320456",
+    "https://www.openstreetmap.org/node/6502174565"
+  ]
+}
