@@ -1,0 +1,20 @@
+{
+  "slug": "ghantaghar",
+  "name": "Ghantaghar",
+  "nameNe": "घण्टाघर",
+  "tier": "B",
+  "lat": 27.7075085,
+  "lon": 85.3168184,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x15_y17",
+  "footprint": [[85.3167985, 27.7074576], [85.3167804, 27.7074665], [85.3167666, 27.7074802], [85.3167589, 27.7074973], [85.3167581, 27.7075157], [85.3167644, 27.7075332], [85.316777, 27.7075478], [85.3167944, 27.7075579], [85.3168131, 27.7075621], [85.3168324, 27.7075608], [85.3168502, 27.7075543], [85.3168649, 27.7075431], [85.3168748, 27.7075284], [85.316879, 27.7075117], [85.3168771, 27.7074947], [85.3168693, 27.7074791], [85.3168563, 27.7074664], [85.3168395, 27.707458], [85.316819, 27.7074546], [85.3167985, 27.7074576]],
+  "references": [
+    "https://en.wikipedia.org/wiki/Ghanta_Ghar_(Kathmandu)",
+    "https://kathmandupost.com/valley/2019/04/21/time-is-ticking",
+    "https://myrepublica.nagariknetwork.com/news/ghantaghar-stands-neglected-after-decades-of-glory",
+    "https://www.atlasobscura.com/places/ghantaghar",
+    "https://www.openstreetmap.org/way/194744621",
+    "https://commons.wikimedia.org/wiki/File:Ghanta_Ghar_2018.jpg"
+  ]
+}
