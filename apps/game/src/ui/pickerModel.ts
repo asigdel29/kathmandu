@@ -1,5 +1,6 @@
 import type { VehicleType } from '@ktm/schema';
 import { ACTIVITIES, VEHICLE_CHOICES, type ActivityId } from '../activities/types.ts';
+import { lang, t, type Key } from './strings.late.ts';
 
 export interface DriveStart { x: number; z: number; label?: string }
 export interface DriveChoice { vehicle: VehicleType; activity: ActivityId; start?: DriveStart }
@@ -40,7 +41,7 @@ export class PickerModel {
   hint(): string | undefined {
     const preferred = ACTIVITIES.find((a) => a.id === this.activity)?.preferred;
     if (!preferred || preferred === this.vehicle) return undefined;
-    const name = VEHICLE_CHOICES.find((v) => v.type === preferred)!.label;
-    return `${ACTIVITIES.find((a) => a.id === this.activity)!.label} suits a ${name.toLowerCase()} best.`;
+    const name = t(`veh.${preferred}` as Key);
+    return t('dp.suits', { activity: t(`act.${this.activity}`), vehicle: lang() === 'en' ? name.toLowerCase() : name });
   }
 }

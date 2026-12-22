@@ -1,4 +1,5 @@
 import { arrived, describe, dist, placeInBand, type Run, type ToastSink } from './common.ts';
+import { t as tr } from '../ui/strings.late.ts';
 import { rng, seedOf } from './rng.ts';
 import type { ActivityActor, ActivityTick, ActivityView, MarkerTarget, WorldPlace } from './types.ts';
 
@@ -67,7 +68,7 @@ export class RideShareRun implements Run {
       case 'pickup':
         if (this.pickup && arrived(t, this.pickup, PICKUP_RADIUS_M)) {
           this.phase = 'drive'; this.elapsed = 0; this.speeding = false;
-          this.toasts.push('Passenger on board', this.drop?.name);
+          this.toasts.push(tr('toast.onBoard'), this.drop?.name);
         }
         break;
       case 'drive':
@@ -88,7 +89,7 @@ export class RideShareRun implements Run {
     this.session.rides++;
     this.session.streak = this.rating >= 4 ? this.session.streak + 1 : 0;
     this.phase = 'rate'; this.timer = RATING_SHOWN_S;
-    this.toasts.push('Ride done', `${'★'.repeat(this.rating)}${'☆'.repeat(5 - this.rating)}`, 'narrative');
+    this.toasts.push(tr('ah.rideDone'), `${'★'.repeat(this.rating)}${'☆'.repeat(5 - this.rating)}`, 'narrative');
   }
 
   choose(option: number): void {

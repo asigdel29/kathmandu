@@ -147,7 +147,7 @@ function buildPigeonTemplate(paper: PaperTextures): THREE.Group {
 /** The printed template of the pigeon (built once per paper). */
 export function pigeonTemplateOf(paper: PaperTextures): THREE.Group {
   let template = pigeonTemplates.get(paper);
-  if (!template) { template = buildPigeonTemplate(paper); oneDrawPerCard(template, paper); pigeonTemplates.set(paper, template); } // `?cards=one` only (owner decision 1 of #210)
+  if (!template) { template = buildPigeonTemplate(paper); oneDrawPerCard(template, paper); pigeonTemplates.set(paper, template); } // one draw a card unless `?cards=kit` (owner decision 1 of #210, #523)
   return template;
 }
 

@@ -1,5 +1,6 @@
 import type { Mission } from '@ktm/schema';
 import { formatClock } from '../ui/Hud.ts';
+import { distance } from '../ui/strings.ts';
 import { inWindow, MissionFsm, type MissionEvent, type MissionTick } from './fsm.ts';
 
 /** Where a marker goes: the current step's target, and a dimmer preview of the next one. */
@@ -17,9 +18,7 @@ export type HudView =
 export interface ListRow { key: string; index: number; title: string; type: string; active: boolean }
 export interface ListView { rows: ListRow[]; footer: string }
 
-export function formatDistance(m: number): string {
-  return m < 999.5 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
-}
+export function formatDistance(m: number): string { return distance(m); }
 
 /** Countdown text: rounds up, so the display reaches 0:00 only when the time is gone. */
 export function formatDuration(s: number): string {

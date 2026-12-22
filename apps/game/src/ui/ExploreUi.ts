@@ -4,6 +4,7 @@ import { Card, h, pressable } from './Cards.ts';
 import { nextIcon, pauseIcon, prevIcon, stampIcon, stopIcon } from './icons.ts';
 import { ExploreHud } from './ExploreHud.ts';
 import type { Trigger } from './motion.ts';
+import { num, t, type Key, type Vars } from './strings.late.ts';
 
 /** What the paper cards ask of the game. */
 export interface ExploreUiHandlers {
@@ -27,7 +28,8 @@ export type IndexState = 'loading' | 'ready' | 'missing';
 const heading = (dev: string, latin: string) => h('h2', {}, h('span', { class: 'dev', lang: 'ne', text: dev }), h('span', { class: 'latin', text: latin }));
 const sheet = (cls: string) => h('div', { class: `sheet ${cls}` });
 const cap = (text: string) => h('kbd', { class: 'key', text });
-const KIND: Record<string, string> = { landmark: 'landmark', place: 'place', historic: 'historic', tourism: 'sight', worship: 'temple', amenity: 'public', food: 'food', shop: 'shop' };
+const KINDS = new Set(['landmark', 'place', 'historic', 'tourism', 'worship', 'amenity', 'food', 'shop']);
+const kindText = (kind: string): string => (KINDS.has(kind) ? t(`kind.${kind}` as Key) : kind);
 
 /** Keys the cards listen for; none of them is used by a camera mode. */
 export const EXPLORE_KEYS = { search: 'Slash', landmarks: 'KeyL', photo: 'KeyC', prev: 'Comma', next: 'Period', pause: 'Space', close: 'Escape' } as const;
@@ -49,7 +51,7 @@ export class ExploreUi {
   private get counter(): HTMLButtonElement { return this.buttons.counter; }
   // search
   readonly search: Card;
-  private readonly input = h('input', { class: 'ex-input', type: 'text', placeholder: 'A place, ठाउँ', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Search places', role: 'combobox', 'aria-expanded': 'false' });
+  private readonly input = h('input', { class: 'ex-input', type: 'text', placeholder: t('ex.placeholder'), autocomplete: 'off', spellcheck: 'false', 'aria-label': t('ex.searchAria'), role: 'combobox', 'aria-expanded': 'false' });
   private readonly results = h('div', { class: 'rows ex-results', role: 'listbox' });
   private readonly searchNote = h('p', { class: 'foot ex-note' });
   private shown: Entry[] = [];
@@ -80,8 +82,8 @@ export class ExploreUi {
     // ---- search
     const searchHinge = h('div', { class: 'stack ex-search' }, sheet('back2'), sheet('back1'),
       h('div', { class: 'sheet front' }, heading('खोज', 'Search'), this.input, this.results, this.searchNote,
-        h('div', { class: 'ex-keys' }, cap('↑'), cap('↓'), h('span', { text: 'choose' }), cap('Enter'), h('span', { text: 'go' }), cap('Esc'), h('span', { text: 'close' }))));
-    this.search = new Card(h('div', { class: 'center ex-top', role: 'dialog', 'aria-label': 'Search places' }, searchHinge), searchHinge, 'top');
+        h('div', { class: 'ex-keys' }, cap('↑'), cap('↓'), h('span', { text: t('ex.choose') }), cap('Enter'), h('span', { text: t('ex.go') }), cap('Esc'), h('span', { text: t('ex.close') }))));
+    this.search = new Card(h('div', { class: 'center ex-top', role: 'dialog', 'aria-label': t('ex.searchAria') }, searchHinge), searchHinge, 'top');
     this.input.addEventListener('input', () => this.render());
     this.input.addEventListener('keydown', (e) => this.onInputKey(e));
     this.input.addEventListener('keyup', (e) => e.stopPropagation());
@@ -90,16 +92,16 @@ export class ExploreUi {
     const rows = h('div', { class: 'rows ex-landmarks' });
     for (const s of stops.filter((x) => x.tour)) {
       const row = h('button', { class: 'row ex-lm', type: 'button', 'data-slug': s.slug, 'data-visited': 'false' },
-        h('span', { class: 'stamp', html: '' }), h('span', { class: 'what' }, h('b', { class: 'latin-name', text: s.name }), h('i', { class: 'dev-name', lang: 'ne', text: s.nameNe })), h('span', { class: 'type', text: `Tier ${s.tier}` }));
+        h('span', { class: 'stamp', html: '' }), h('span', { class: 'what' }, h('b', { class: 'latin-name', text: s.name }), h('i', { class: 'dev-name', lang: 'ne', text: s.nameNe })), h('span', { class: 'type', text: t('ex.tier', { n: s.tier }) }));
       pressable(row, () => { this.closeAll('pointer'); this.handlers.go({ name: s.name, nameNe: s.nameNe, kind: 'landmark', x: s.x, z: s.z, slug: s.slug }); });
       this.lmRows.set(s.slug, row);
       rows.append(row);
     }
-    const start = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Start the tour' }));
+    const start = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: t('ex.startTour') }));
     pressable(start, () => { this.landmarks.set(false, 'pointer'); this.handlers.tourStart(); });
     const lmHinge = h('div', { class: 'stack ex-lmstack' }, sheet('back2'), sheet('back1'),
-      h('div', { class: 'sheet front' }, heading('स्थलचिह्न', 'Landmarks'), this.lmLine, rows, h('div', { class: 'foot ex-foot' }, start, h('span', { class: 'ex-keys' }, cap('L'), h('span', { text: 'closes' })))));
-    this.landmarks = new Card(h('div', { class: 'center', role: 'dialog', 'aria-label': 'Landmarks' }, lmHinge), lmHinge, 'top');
+      h('div', { class: 'sheet front' }, heading('स्थलचिह्न', 'Landmarks'), this.lmLine, rows, h('div', { class: 'foot ex-foot' }, start, h('span', { class: 'ex-keys' }, cap('L'), h('span', { text: t('ex.closes') })))));
+    this.landmarks = new Card(h('div', { class: 'center', role: 'dialog', 'aria-label': t('ex.landmarks') }, lmHinge), lmHinge, 'top');
 
     // ---- tour caption
     const c = this.capEls;
@@ -109,24 +111,24 @@ export class ExploreUi {
       if (keycap) b.append(h('kbd', { class: 'key', text: keycap }));
       return b;
     };
-    c.pause.setAttribute('aria-label', 'Pause the tour (Space)');
+    c.pause.setAttribute('aria-label', t('ex.pauseTour', { k: 'Space' }));
     pressable(c.pause, () => this.handlers.tourPause());
     const capHinge = h('div', { class: 'stack ex-caption' }, sheet('back1'),
-      h('div', { class: 'sheet front' }, h('span', { class: 'hole' }), h('div', { class: 'ex-head' }, h('span', { class: 'ex-tag', text: 'Tour' }), c.count), c.dev, c.latin, c.fact,
-        h('div', { class: 'ex-controls' }, mk('icon', prevIcon(), 'Previous landmark (,)', () => this.handlers.tourPrev()), c.pause, mk('icon', nextIcon(), 'Next landmark (.)', () => this.handlers.tourNext()),
-          mk('ex-end', stopIcon(), 'End the tour (Esc)', () => this.handlers.tourEnd()))));
-    capHinge.querySelector('.ex-end')?.append(h('span', { text: 'End' }));
-    this.caption = new Card(h('div', { class: 'bottom ex-bottom', role: 'region', 'aria-label': 'Tour' }, capHinge), capHinge, 'bottom');
+      h('div', { class: 'sheet front' }, h('span', { class: 'hole' }), h('div', { class: 'ex-head' }, h('span', { class: 'ex-tag', text: t('ex.tour') }), c.count), c.dev, c.latin, c.fact,
+        h('div', { class: 'ex-controls' }, mk('icon', prevIcon(), t('ex.prev', { k: ',' }), () => this.handlers.tourPrev()), c.pause, mk('icon', nextIcon(), t('ex.next', { k: '.' }), () => this.handlers.tourNext()),
+          mk('ex-end', stopIcon(), t('ex.end', { k: 'Esc' }), () => this.handlers.tourEnd()))));
+    capHinge.querySelector('.ex-end')?.append(h('span', { text: t('ex.endShort') }));
+    this.caption = new Card(h('div', { class: 'bottom ex-bottom', role: 'region', 'aria-label': t('ex.tour') }, capHinge), capHinge, 'bottom');
 
     // ---- photo panel
-    const save = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Save photo' }));
-    const copy = h('button', { class: 'btn', type: 'button' }, h('span', { text: 'Copy link' }));
-    const done = h('button', { class: 'btn', type: 'button' }, h('span', { text: 'Done' }), cap('Esc'));
+    const save = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: t('ex.savePhoto') }));
+    const copy = h('button', { class: 'btn', type: 'button' }, h('span', { text: t('ex.copyLink') }));
+    const done = h('button', { class: 'btn', type: 'button' }, h('span', { text: t('ex.done') }), cap('Esc'));
     pressable(save, () => this.handlers.save());
     pressable(copy, () => this.handlers.copyLink());
     pressable(done, () => this.handlers.photo(false));
     const photoHinge = h('div', { class: 'tag ex-photo' }, h('span', { class: 'hole' }), h('div', { class: 'ex-photo-row' }, save, copy, done), this.photoNote);
-    this.photo = new Card(h('div', { id: 'photo-ui', class: 'bottom ex-bottom', role: 'toolbar', 'aria-label': 'Photo mode' }, photoHinge), photoHinge, 'bottom');
+    this.photo = new Card(h('div', { id: 'photo-ui', class: 'bottom ex-bottom', role: 'toolbar', 'aria-label': t('ex.photoMode') }, photoHinge), photoHinge, 'bottom');
 
     root.append(this.search.outer, this.landmarks.outer, this.caption.outer, this.photo.outer);
     window.addEventListener('keydown', (e: KeyboardEvent) => this.onKey(e), true);
@@ -140,18 +142,19 @@ export class ExploreUi {
 
   /** The counter tag and the Landmarks card's line and stamps. */
   setProgress(visited: ReadonlySet<string>, total: number): void {
-    const n = `${visited.size}/${total}`;
+    const n = `${num(visited.size)}/${num(total)}`;
     const el = this.counter.querySelector('.n')!;
     if (el.textContent !== n) el.textContent = n;
-    this.counter.setAttribute('aria-label', `Landmarks, ${n} visited (L)`);
-    const line = visited.size === 0 ? `${total} landmarks to find. Walk up to one, or start the tour.` : visited.size >= total ? `All ${total} visited.` : `${visited.size} of ${total} visited.`;
+    this.counter.setAttribute('aria-label', t('ex.counterAria', { n, k: 'L' }));
+    const line = visited.size === 0 ? t('ex.toFind', { n: total }) : visited.size >= total ? t('ex.allVisited', { n: total }) : t('ex.someVisited', { a: visited.size, n: total });
     if (this.lmLine.textContent !== line) this.lmLine.textContent = line;
     for (const [slug, row] of this.lmRows) {
       const on = visited.has(slug);
       if (row.dataset.visited === String(on)) continue;
       row.dataset.visited = String(on);
       row.querySelector('.stamp')!.innerHTML = on ? stampIcon() : '';
-      row.setAttribute('aria-label', `${row.querySelector('.latin-name')!.textContent}${on ? ', visited' : ''}`);
+      const name = row.querySelector('.latin-name')!.textContent ?? '';
+      row.setAttribute('aria-label', on ? t('ex.visited', { name }) : name);
     }
   }
 
@@ -163,7 +166,7 @@ export class ExploreUi {
     const key = `${stop.slug}|${index}|${total}`;
     if (key !== this.capKey) {
       this.capKey = key;
-      this.capEls.count.textContent = `${index + 1} / ${total}`;
+      this.capEls.count.textContent = `${num(index + 1)} / ${num(total)}`;
       this.capEls.dev.textContent = stop.nameNe;
       this.capEls.latin.textContent = stop.name;
       this.capEls.fact.textContent = stop.fact;
@@ -172,7 +175,7 @@ export class ExploreUi {
       this.capPaused = paused;
       this.capEls.pause.innerHTML = pauseIcon(paused);
       this.capEls.pause.setAttribute('aria-pressed', String(paused));
-      this.capEls.pause.title = paused ? 'Resume the tour (Space)' : 'Pause the tour (Space)';
+      this.capEls.pause.title = t(paused ? 'ex.resumeTour' : 'ex.pauseTour', { k: 'Space' });
     }
     if (!this.caption.isOpen) {
       // the first caption of a session is a first-time moment: it rises once; later ones follow how they were asked for
@@ -186,12 +189,12 @@ export class ExploreUi {
     this.photoOn = on;
     document.body.classList.toggle('photo', on);
     if (!on) this.photoNote.textContent = '';
-    else this.photoNote.textContent = 'Drag to turn · wheel to zoom · WASD to move';
+    else this.photoNote.textContent = t('ex.photoNote');
     this.photo.set(on, via);
   }
 
   /** A line under the photo buttons ("Saved kathmandu-boudhanath-1630.png", "Link copied"). */
-  say(text: string): void { this.photoNote.textContent = text; }
+  say(key: Key, vars?: Vars): void { this.photoNote.textContent = t(key, vars); }
 
   get photoActive(): boolean { return this.photoOn; }
   get anyOpen(): boolean { return this.search.isOpen || this.landmarks.isOpen; }
@@ -231,16 +234,16 @@ export class ExploreUi {
     this.results.replaceChildren(...this.shown.map((e, i) => {
       const row = h('div', { class: 'ex-hit', role: 'option', 'aria-selected': String(i === this.sel), 'data-sel': String(i === this.sel) },
         h('span', { class: 'what' }, h('b', { class: 'latin-name', text: e.name }), e.nameNe ? h('i', { class: 'dev-name', lang: 'ne', text: e.nameNe }) : null),
-        h('span', { class: 'type', text: KIND[e.kind] ?? e.kind }));
-      const go = h('button', { class: 'btn ex-go', type: 'button', 'aria-label': `Go to ${e.name}` }, h('span', { text: 'Go' }));
+        h('span', { class: 'type', text: kindText(e.kind) }));
+      const go = h('button', { class: 'btn ex-go', type: 'button', 'aria-label': t('ex.goTo', { name: e.name }) }, h('span', { text: t('ex.goBtn') }));
       pressable(go, () => this.choose(e));
       row.append(go);
       row.addEventListener('pointermove', () => { if (this.sel !== i) { this.sel = i; this.mark(); } });
       return row;
     }));
     this.input.setAttribute('aria-expanded', String(this.shown.length > 0));
-    const note = q.trim() === '' ? (this.indexState === 'loading' ? 'Landmarks now; the rest of the places are on their way.' : this.indexState === 'missing' ? 'Landmarks only: the place index is not available.' : 'Type the start of a name, in English or नेपाली.')
-      : this.shown.length === 0 ? `Nothing begins with “${q.trim()}”.` : '';
+    const note = q.trim() === '' ? t(this.indexState === 'loading' ? 'ex.indexLoading' : this.indexState === 'missing' ? 'ex.indexMissing' : 'ex.typeHint')
+      : this.shown.length === 0 ? t('ex.nothing', { q: q.trim() }) : '';
     if (this.searchNote.textContent !== note) this.searchNote.textContent = note;
   }
 

@@ -185,27 +185,32 @@ describe('sheetsOf', () => {
   });
 });
 
-describe('oneDrawPerCard (the setting ?cards=one, owner decision 1 of #210)', () => {
-  it('is on only with cards=one in the address', () => {
-    expect(cardsSetting('')).toBe(false);
+describe('oneDrawPerCard (one draw a card, on by default; ?cards=kit opts out, owner decision 1 of #210, #523)', () => {
+  it('is on by default and with cards=one, off only with cards=kit', () => {
+    expect(cardsSetting('')).toBe(true);
+    expect(cardsSetting('?t=12:00&weather=clear')).toBe(true);
     expect(cardsSetting('?cards=one&t=12:00')).toBe(true);
     expect(cardsSetting('?cards=kit')).toBe(false);
+    expect(cardsSetting('?t=12:00&cards=kit')).toBe(false);
   });
 
-  it('leaves the cards as the kit prints them while the setting is off (the default)', () => {
-    expect(CARD_DRAWS.one).toBe(false);
+  it('is on when this module loads without a page (the default)', () => {
+    expect(CARD_DRAWS.one).toBe(true);
+  });
+
+  it('leaves the cards as the kit prints them with ?cards=kit', () => {
     const { root } = construction();
     const before = draws(root);
-    oneDrawPerCard(root, paper);
+    CARD_DRAWS.one = false;
+    try { oneDrawPerCard(root, paper); } finally { CARD_DRAWS.one = true; }
     expect(draws(root)).toBe(before);
     expect(before).toBe(9); // three cards, three material groups each
     expect(flatMaterialOf(root)).toBeUndefined();
   });
 
-  it('draws each card once, every card on one sheet, with the setting on, and keeps the hinges and names', () => {
+  it('draws each card once, every card on one sheet, by default, and keeps the hinges and names', () => {
     const { root, wheel } = construction();
-    CARD_DRAWS.one = true;
-    try { oneDrawPerCard(root, paper); } finally { CARD_DRAWS.one = false; }
+    oneDrawPerCard(root, paper);
     expect(draws(root)).toBe(3);
     const mats = new Set(meshes(root).map((m) => m.material));
     expect(mats.size).toBe(1);
