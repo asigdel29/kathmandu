@@ -211,6 +211,9 @@ async function main(): Promise<void> {
   /** What the loading screen waits for beyond the tiles (each is in when it settles). */
   const startWaits: Promise<unknown>[] = [];
   const startWait = <T>(p: Promise<T>, name = 'wait'): Promise<T> => { startWaits.push(p.catch(() => undefined).then(() => { performance.mark(`ktm:in:${name}`); })); return p; };
+  /** The world is in front of the player: the loading screen has handed off (or there was none and the first frame is out). What waits for it is printed in idle moments of play. */
+  let handOff = (): void => {};
+  const handedOff = new Promise<void>((r) => { handOff = r; });
   /** Lets the rest of the tile ring start (what the first view does not show waits for the hand-off). */
   let releaseRest = (): void => {};
   /** The tiles of the start set, for the page's measures (`window.__ktmStart`). */
@@ -702,8 +705,9 @@ async function main(): Promise<void> {
   if (!lean) await look.buildings.prewarm(); // every print painted under the loading screen: no baking hitch later while the camera moves
   performance.mark('ktm:prewarm');
   // A player's first frame does not wait for the vehicle cards: they are built one per idle moment once the world is up.
-  // A test or a capture run builds them first, as before.
-  if (config.traffic && !lean) await driveKit!.prewarmVehicles(look.paper, driveKit!.tunings.vehicles); // every vehicle card, so no baking hitch later while the camera moves
+  // A test or a capture run builds them first, as before, so the traffic it sets out prints nothing on the spot; with no
+  // print worker on, they are printed a slice of the main thread at a time (the page keeps answering).
+  if (config.traffic && !lean) await driveKit!.prewarmVehicles(look.paper, driveKit!.tunings.vehicles);
   performance.mark('ktm:vehicles');
   // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
   await heroes.update(streamer.loaded());
@@ -1150,6 +1154,14 @@ async function main(): Promise<void> {
   const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 1500 }); else setTimeout(r, 250); });
   /** The pace of the work that is not in the way of a frame: an idle moment, or, behind the loading screen (no frame matters there), the next task. */
   const pace = boot ? nextTask : idle;
+  /** A player's cards of every other vehicle: once the world is up, one vehicle per idle moment. */
+  let prewarmed = false;
+  const prewarmRest = (): void => {
+    if (prewarmed || !config.traffic || !driveKit) return;
+    prewarmed = true;
+    const K = driveKit;
+    void handedOff.then(() => K.prewarmVehicles(look.paper, K.tunings.vehicles, undefined, idle)).catch((e: unknown) => console.warn('vehicles:', e));
+  };
   let buildingsWarm: Promise<unknown> = Promise.resolve();
   let streetPaper: Promise<void> | undefined;
   const prepareStreetPaper = (): Promise<void> => (streetPaper ??= startWait((async (): Promise<void> => {
@@ -1157,7 +1169,8 @@ async function main(): Promise<void> {
     const kit = await loadHeroKit();
     for (const k of K.FIGURE_KINDS) void startWait(kit.preparePuppet(k, look.paper), `puppet-${k}`);
     if (!boot) await buildingsWarm; // behind the loading screen the buildings' prints are already ahead in the workers' queue: the vehicles' ask follows at once
-    if (config.traffic) await K.prewarmVehicles(look.paper, K.tunings.vehicles, undefined, pace);
+    // the loading screen waits for the cards of the vehicles the traffic and the parked vehicles near the start asked for, not for every vehicle's
+    if (config.traffic) { await K.vehiclesPreparing(look.paper); prewarmRest(); }
   })(), 'street-paper'));
   const installDrive = async (): Promise<void> => {
     driveKit ??= await loadDrive();
@@ -1264,6 +1277,7 @@ async function main(): Promise<void> {
   }
   warmer.eager = loading; // behind the loading screen no frame is running to spare the reads from: they are made at once, until the hand-off
   prints.enabled = printsInWorker;
+  if (!boot) handOff(); // no loading screen: the world is up with the first frame
   // A player's ring of tiles is let go once the late parts' code has arrived (or after a moment): the code first, so every part is in within a second.
   if (lean) {
     void Promise.race([Promise.all(prefetchLate()), new Promise((r) => setTimeout(r, TILES_WAIT_MS))]).then(() => {
@@ -1935,6 +1949,7 @@ async function main(): Promise<void> {
     await screen.handOff();
     performance.mark('ktm:loaded');
     window.__ktmLoaded = true;
+    handOff();
     keepFetched(); // what this visit fetched before the cache's worker took charge is kept for the next one
     releaseRest(); // the rest of the ring streams in, as it does for a camera that moves
   };
@@ -1942,7 +1957,7 @@ async function main(): Promise<void> {
     void settleAndHandOff(boot).catch(async (e: unknown) => {
       console.warn('loading:', e);
       loading = false; streamer.standing = false; if (street) street.props.standing = false; loader.priority = 'auto'; warmer.eager = false; stagePace.task = false; behindTheScreen.on = false;
-      openControlsCard(); await boot.handOff(); window.__ktmLoaded = true; releaseRest();
+      openControlsCard(); await boot.handOff(); window.__ktmLoaded = true; handOff(); releaseRest();
     });
   }
 }

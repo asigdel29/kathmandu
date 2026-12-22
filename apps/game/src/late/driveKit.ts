@@ -11,7 +11,7 @@ import { VehicleTunings } from '@ktm/schema';
 import vehiclesJson from '../../../../world/vehicles.json';
 
 export { Vehicle } from '../vehicles/Vehicle.ts';
-export { prepareVehicleType, prewarmVehicles } from '../vehicles/paperVehicle.ts';
+export { prepareVehicleType, prewarmVehicles, vehiclesPreparing } from '../vehicles/paperVehicle.ts';
 export { Traffic, VEHICLE_HEIGHT_M, VEHICLE_REACH_M } from '../traffic/Traffic.ts';
 export { Pedestrians } from '../people/Pedestrians.ts';
 export { PuppetBatch } from '../people/PuppetBatch.ts';

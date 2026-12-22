@@ -152,7 +152,7 @@ export function replayPrints<T>(records: readonly PrintRecord[], fn: () => T, ma
     used[at] = true; records[at]!.taken = true; cursor = at + 1; stats.hit++;
     const rec = records[at]!;
     const ready = rec.canvas && make === mainCanvas;
-    return { canvas: ready ? rec.canvas! : paint(rec.image!, make), box: rec.box, pxPerUnit: rec.pxPerUnit, mean: rec.mean, glow: rec.glow ? (ready && rec.glowCanvas ? rec.glowCanvas : paint(rec.glow, make)) : null };
+    return { canvas: ready ? rec.canvas! : paint(rec.image!, make), box: rec.box, pxPerUnit: rec.pxPerUnit, mean: rec.mean, glow: ready && rec.glowCanvas ? rec.glowCanvas : rec.glow ? paint(rec.glow, make) : null };
   });
   setDrawingHook((draw, opts, trace) => {
     const sig = drawingSig(opts);
