@@ -1,0 +1,10 @@
+{
+  "buildings": {
+    "a451036410": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Nava Suntakhan Academy"},
+    "a451036406": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a451036408": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a451037344": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Shree Gram Sudhar Lower Secondary School"},
+    "a451037342": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a451036826": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Baluwa Upa Swasthya Chowki"}
+  }
+}

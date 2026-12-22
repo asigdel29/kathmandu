@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
   clampDist, clampPitch, DIORAMA_FOV_DEG, dioramaPosition, FollowCamera, MIN_CAMERA_ABOVE_GROUND_M, headingOfYaw, ISO_PITCH_DEG, PITCH_MAX_DEG, PITCH_MIN_DEG,
-  SPRING_LAG_S, springStep, topEdgeBelowHorizonDeg, yawOfHeading,
+  SHAKE_DECAY_S, SHAKE_MAX_ANGLE_DEG, SHAKE_MAX_OFFSET_M, SPRING_LAG_S, springStep, topEdgeBelowHorizonDeg, yawOfHeading,
 } from './FollowCamera.ts';
 import { WALK_MIN_TILT_DEG, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG, WALK_MAX_DIST_M, WALK_MIN_DIST_M } from './view.ts';
 import type { Input } from '../input/Input.ts';
@@ -111,5 +111,85 @@ describe('the chase camera above the ground', () => {
     h.pitch = 38; h.dist = 14;
     g.update(0, new THREE.Vector3(), still()); h.update(0, new THREE.Vector3(), still());
     expect(g.camera.position.y).toBeCloseTo(h.camera.position.y, 9);
+  });
+});
+
+describe('camera shake on a crash (trauma)', () => {
+  const STEP = 1 / 60;
+  const at = new THREE.Vector3(5, 0, -3);
+  /** Two cameras on the same follow, one given trauma: what the shake alone does to the camera. */
+  const pair = (seed = 7) => {
+    const a = new FollowCamera(new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 600), 'follow');
+    const b = new FollowCamera(new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 600), 'follow');
+    a.shakeSeed = seed; b.shakeSeed = seed;
+    a.update(0, at, still()); b.update(0, at, still());
+    return { calm: a, shaken: b };
+  };
+  const step = (f: FollowCamera) => { f.update(STEP, at, still()); f.camera.updateMatrixWorld(true); };
+  const angleDeg = (a: THREE.Camera, b: THREE.Camera) => (a.quaternion.angleTo(b.quaternion) * 180) / Math.PI;
+
+  it('trauma 1 moves the camera by no more than the stated limits, and the offset is zero after 1 s', () => {
+    const { calm, shaken } = pair();
+    shaken.addTrauma(1);
+    let most = 0, mostAngle = 0;
+    for (let i = 0; i < 60; i++) {
+      step(calm); step(shaken);
+      const d = shaken.camera.position.distanceTo(calm.camera.position), ang = angleDeg(shaken.camera, calm.camera);
+      most = Math.max(most, d); mostAngle = Math.max(mostAngle, ang);
+      expect(d).toBeLessThanOrEqual(SHAKE_MAX_OFFSET_M + 1e-9);
+      expect(ang).toBeLessThanOrEqual(SHAKE_MAX_ANGLE_DEG + 1e-6);
+    }
+    expect(most, 'it does shake').toBeGreaterThan(0.3 * SHAKE_MAX_OFFSET_M);
+    expect(mostAngle).toBeGreaterThan(0.2 * SHAKE_MAX_ANGLE_DEG);
+    expect(shaken.trauma).toBe(0);
+    expect(shaken.camera.position.distanceTo(calm.camera.position)).toBe(0);
+    expect(shaken.camera.quaternion.toArray()).toEqual(calm.camera.quaternion.toArray());
+  });
+  it('decays to zero in about half a second, and adds up to at most 1', () => {
+    expect(SHAKE_DECAY_S).toBeGreaterThanOrEqual(0.4);
+    expect(SHAKE_DECAY_S).toBeLessThanOrEqual(0.6);
+    const { shaken } = pair();
+    shaken.addTrauma(0.7); shaken.addTrauma(0.7);
+    expect(shaken.trauma).toBe(1);
+    for (let i = 0; i < Math.round(0.25 / STEP); i++) step(shaken);
+    expect(shaken.trauma).toBeGreaterThan(0);
+    expect(shaken.trauma).toBeLessThan(0.75);
+    for (let i = 0; i < Math.round(0.3 / STEP); i++) step(shaken);
+    expect(shaken.trauma).toBe(0);
+  });
+  it('with reduced motion (shakeScale 0) the camera matrix is the same with trauma 0 and trauma 1', () => {
+    const { calm, shaken } = pair();
+    calm.shakeScale = 0; shaken.shakeScale = 0;
+    shaken.addTrauma(1);
+    for (let i = 0; i < 40; i++) {
+      step(calm); step(shaken);
+      expect(shaken.camera.matrixWorld.equals(calm.camera.matrixWorld), `step ${i}`).toBe(true);
+    }
+  });
+  it('the same seed and the same steps give the same offsets; another seed gives others', () => {
+    const run = (seed: number) => {
+      const { shaken } = pair(seed);
+      shaken.addTrauma(1);
+      const out: number[] = [];
+      for (let i = 0; i < 30; i++) { step(shaken); out.push(...shaken.camera.position.toArray(), ...shaken.camera.quaternion.toArray()); }
+      return out;
+    };
+    expect(run(7)).toEqual(run(7));
+    expect(run(8)).not.toEqual(run(7));
+  });
+  it('does not move the look-at point the lens focuses on', () => {
+    const { calm, shaken } = pair();
+    shaken.addTrauma(1);
+    for (let i = 0; i < 30; i++) {
+      step(calm); step(shaken);
+      expect(shaken.look.toArray()).toEqual(calm.look.toArray());
+    }
+  });
+  it('a held world (dt 0) does not shake and does not use up the trauma', () => {
+    const { calm, shaken } = pair();
+    shaken.addTrauma(1);
+    calm.update(0, at, still()); shaken.update(0, at, still());
+    expect(shaken.trauma).toBe(1);
+    expect(shaken.camera.position.toArray()).toEqual(calm.camera.position.toArray());
   });
 });
