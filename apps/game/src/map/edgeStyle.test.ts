@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgeStyle } from './edgeStyle.ts';
+import { edgeStyle, outerWidth } from './edgeStyle.ts';
 
 describe('edgeStyle', () => {
   it('draws foot classes as dotted paths', () => {
@@ -10,14 +10,16 @@ describe('edgeStyle', () => {
     }
   });
 
-  it('draws everything else as solid ink roads, wider for major classes, main roads in brick', () => {
+  it('draws everything else as solid ink roads, wider for major classes, main roads in brick inside an ink casing', () => {
     const p = edgeStyle('primary'); const t = edgeStyle('tertiary'); const r = edgeStyle('residential');
     for (const s of [p, t, r, edgeStyle('unknown_class')]) { expect(s.kind).toBe('road'); expect(s.dash).toEqual([]); }
-    expect(p.color).toBe('#8E3F2D');
-    expect(t.color).toBe('#5A3A28');
-    expect(r.color).toBe('#5A3A28');
-    expect(edgeStyle('unknown_class').color).toBe('#5A3A28');
-    expect(p.width).toBeGreaterThan(t.width);
-    expect(t.width).toBeGreaterThan(r.width);
+    expect(p.color).toBe('#B0533A');
+    expect(p.casing).toEqual({ color: '#2E2520', width: 10 });
+    expect(p.casing!.width).toBeGreaterThan(p.width);
+    expect(t.color).toBe('#3B2A1F');
+    expect(r.color).toBe('#3B2A1F');
+    expect(edgeStyle('unknown_class').color).toBe('#3B2A1F');
+    expect(outerWidth(p)).toBeGreaterThan(outerWidth(t));
+    expect(outerWidth(t)).toBeGreaterThan(outerWidth(r));
   });
 });
