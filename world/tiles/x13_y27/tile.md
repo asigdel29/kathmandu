@@ -1,6 +1,6 @@
 # x13_y27 - धर्मस्थली (Dharmasthali)
 
-- The partition names the tile धर्मस्थली (Dharmasthali). No place label with that name is in the tile or beside it.
+- The partition names the tile धर्मस्थली (Dharmasthali). No place label with that name is in the tile or beside it. The suburb point धर्मस्थली is 1,278 m south of the centre and 873 m past the south edge, in x13_y25.
 - A reverse geocode puts the centre and the two east corners in Tarakeshwar Municipality, ward 2. The two west corners are in ward 3.
 - The data has 120 buildings: 56 in the south-west quarter, 35 in the south-east, 18 in the north-east and 11 in the north-west.
 - The data has 5,230 m of vehicle road: 2,753 m service, 1,939 m residential, 539 m tertiary and 368 m track.
