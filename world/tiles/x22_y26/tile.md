@@ -20,6 +20,6 @@ Data notes: the zone stays `suburb` with the default storeys. All 106 footprints
 
 ## Mission hooks
 
-- Taxi fare: drive the tertiary road from the west edge at (0, 188) to (500, 280), then down 27DR030 to (800, 569).
+- Taxi fare: drive the tertiary road from the west edge at (0, 188) to (500, 280), then up 27DR030 to (800, 569). 27DR030 climbs 163 m, from 1,453 m to 1,616 m.
 - Hike: walk from the houses at (63, 143) through the farmland at (215, 345) into the wood at (412, 575).
 - Delivery: carry a load from the largest building at (61, 352) to (159, 224) on the tertiary road.
