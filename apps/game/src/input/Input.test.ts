@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { Input } from './Input.ts';
 import { KeyMap } from './keymap.ts';
+import { STEER_RESPONSE, THROTTLE_RESPONSE } from '../vehicles/driveMath.ts';
 
 /** A key press as the window delivers it. */
 function press(win: EventTarget, code: string): void {
@@ -95,13 +96,18 @@ describe('Input.analog (a stick, a trigger: the same path as the keys)', () => {
     expect(input.moveVector(new THREE.PerspectiveCamera()).lengthSq()).toBe(0);
   });
 
-  it('steers and drives a vehicle in proportion, in the same call that reads the keys', () => {
+  it('steers and drives a vehicle through the response curves, in the same call that reads the keys', () => {
     input.analog.x = 0.5;
     input.analog.throttle = -0.25;
     const a = input.driveAxes();
-    expect(a.steer).toBeCloseTo(-0.5, 6); // + is left
-    expect(a.throttle).toBeCloseTo(-0.25, 6);
+    expect(a.steer).toBeCloseTo(-(0.5 ** STEER_RESPONSE), 6); // + is left; finer near the centre
+    expect(a.throttle).toBeCloseTo(-(0.25 ** THROTTLE_RESPONSE), 6);
     expect(a.handbrake).toBe(false);
+    input.analog.x = 1;
+    input.analog.throttle = 1;
+    const full = input.driveAxes();
+    expect(full.steer).toBe(-1); // full travel is full travel
+    expect(full.throttle).toBe(1);
   });
 
   it('adds to the keys and never passes full travel', () => {

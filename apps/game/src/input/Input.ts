@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { latency } from '../perf/latency.ts';
 import { keymap as gameKeys, type KeyMap } from './keymap.ts';
+import { responseCurve, STEER_RESPONSE, THROTTLE_RESPONSE } from '../vehicles/driveMath.ts';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
 export const TRACKED = new Set(['KeyG', 'KeyB', 'KeyT', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyQ', 'KeyR', 'KeyV', 'PageUp', 'PageDown', 'Home', 'Backspace', ...DIGITS]);
@@ -129,11 +130,11 @@ export class Input {
     return this.out.lengthSq() > 0 ? this.out.normalize() : this.out;
   }
 
-  /** Vehicle controls: W/S throttle (S brakes, then reverses), A/D steer (+ = left), Space handbrake; the analog throttle and stick add to the keys. */
+  /** Vehicle controls: W/S throttle (S brakes, then reverses), A/D steer (+ = left), Space handbrake; the analog throttle and stick add to the keys, through their response curves (`driveMath.ts`). */
   driveAxes(): DriveAxes {
     const a = this.axes;
-    a.throttle = this.autodrive ? 1 : unit((this.down.has('KeyW') || this.down.has('ArrowUp') ? 1 : 0) - (this.down.has('KeyS') || this.down.has('ArrowDown') ? 1 : 0) + this.analog.throttle);
-    a.steer = unit((this.down.has('KeyA') || this.down.has('ArrowLeft') ? 1 : 0) - (this.down.has('KeyD') || this.down.has('ArrowRight') ? 1 : 0) - this.analog.x);
+    a.throttle = this.autodrive ? 1 : unit((this.down.has('KeyW') || this.down.has('ArrowUp') ? 1 : 0) - (this.down.has('KeyS') || this.down.has('ArrowDown') ? 1 : 0) + responseCurve(this.analog.throttle, THROTTLE_RESPONSE));
+    a.steer = unit((this.down.has('KeyA') || this.down.has('ArrowLeft') ? 1 : 0) - (this.down.has('KeyD') || this.down.has('ArrowRight') ? 1 : 0) - responseCurve(this.analog.x, STEER_RESPONSE));
     a.handbrake = !this.autodrive && this.down.has('Space');
     return a;
   }
