@@ -4,7 +4,7 @@ import { approach, kmhToMs, msToKmh, steerLimit } from './Vehicle.ts';
 
 const tuning: VehicleTuning = {
   wheels: 4, maxSpeedKmh: 90, width: 1.7, length: 4, height: 1.5, massKg: 1100,
-  engineForce: 4500, brakeForce: 60, handbrakeForce: 120, maxSteerDeg: 32,
+  engineForce: 4500, torqueCurve: [[0, 1], [1, 0]], coast: 0.2, drag: 0.4, brakeForce: 60, handbrakeForce: 120, maxSteerDeg: 32,
   steerFadeStartKmh: 60, steerFadeEndKmh: 120, wheelRadius: 0.32, suspensionRestLength: 0.3,
   suspensionStiffness: 30, suspensionCompression: 4.4, suspensionRelaxation: 2.3, frictionSlip: 2.5, leanMaxDeg: 0,
 };
