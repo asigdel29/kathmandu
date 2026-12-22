@@ -104,7 +104,7 @@ export class PaperLook {
     r.setPixelRatio(this.basePixelRatio);
     const [w, h] = opts.size ?? [innerWidth, innerHeight];
     r.setSize(w, h);
-    r.shadowMap.enabled = true;
+    r.shadowMap.enabled = false;
     r.shadowMap.type = THREE.BasicShadowMap; // the soft-shadow patch replaces the basic path
     this.renderer = r;
     scene.background = new THREE.Color(PALETTE.hazeDay);
