@@ -1,0 +1,14 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a452070210": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Adarsha Shila Yubak Higher Secondary School"},
+    "a452070212": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a452070214": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a452070216": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a452082140": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Bungmati Foundation Nepal"},
+    "a490531452": {"levels": 4, "name": "Dish Media Network Ltd"},
+    "a2495356464": {"remove": true},
+    "a2495356482": {"remove": true},
+    "a2495356496": {"remove": true}
+  }
+}
