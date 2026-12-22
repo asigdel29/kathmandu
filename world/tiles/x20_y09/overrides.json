@@ -1,0 +1,18 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a441503846": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a448533562": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a448533568": {"style": "institutional"},
+    "a448533576": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a448533580": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a448533656": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a448533700": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a448533702": {"style": "institutional"},
+    "a448533704": {"style": "institutional"},
+    "a448533706": {"style": "institutional", "levels": 3, "roof": "flat"},
+    "a448533712": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a448533540": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Community Health Promotion Centre"},
+    "a441503672": {"name": "Tara Gas Depo"}
+  }
+}
