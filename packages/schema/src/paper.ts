@@ -171,6 +171,20 @@ export const EnsembleParams = z.object({ parts: z.array(EnsemblePart).min(1).max
 });
 export type EnsembleParams = z.infer<typeof EnsembleParams>;
 
+/**
+ * Standing water on a hero site (a lake, a pond, a tank). The kit draws one flat sheet of water at `elevation` on `ring`
+ * with a shore band round its edge, and the game cuts the terrain under the ring down to just under the sheet (and
+ * prints no contour card on it), so the water lies level whatever the ground model under it does. The water is
+ * surveyed: `scale` does not shrink it.
+ */
+export const SiteWater = z.object({
+  /** The water surface in metres above sea level, as the world's terrain gives heights (`streamer.heightAt`). */
+  elevation: z.number().min(1000).max(3000),
+  /** The water's outline in the hero's frame (metres, x east, z south); the hero.json footprint when absent. */
+  ring: z.array(XZ).min(3).max(64).optional(),
+}).strict();
+export type SiteWater = z.infer<typeof SiteWater>;
+
 /** The ground the landmark stands on, printed from the hero's footprint ring. */
 export const SiteParams = z.object({
   /** `terrace`: stone plinth walls on the footprint (a flat lid `height` m over the anchor, walls reaching `below` m under it);
@@ -183,6 +197,8 @@ export const SiteParams = z.object({
   /** Ghats and water: a polyline (in the hero's frame) drawn as a stepped stone edge with a wash of river beside it. */
   river: z.array(XZ).min(2).max(12).optional(),
   riverHalfWidth: z.number().min(2).max(40).default(9),
+  /** A lake or a tank: a level sheet of water on `ring` (the footprint when absent). Absent: no water. */
+  water: SiteWater.optional(),
 }).strict();
 export type SiteParams = z.infer<typeof SiteParams>;
 

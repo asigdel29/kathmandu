@@ -8,6 +8,18 @@ import type { ManifestHero } from '@ktm/schema';
 
 export type HeightFn = (worldX: number, worldZ: number) => number | undefined;
 
+/** A point of the hero's frame (x east, z south, before its rotation) in world metres: the turn the page under the hero is laid with. */
+export function frameToWorld(hero: Pick<ManifestHero, 'lat' | 'lon' | 'rotationDeg'>): (x: number, z: number) => [number, number] {
+  const a = lonLatToLocal(hero.lon, hero.lat), t = -hero.rotationDeg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+  return (x, z) => [a.x + x * c + z * s, a.z - x * s + z * c];
+}
+
+/** The ground at the hero's anchor, m above sea level (BASE_ELEVATION_M where no tile holds it): what the hero group stands on. */
+export function anchorHeight(hero: Pick<ManifestHero, 'lat' | 'lon'>, heightAt: HeightFn): number {
+  const a = lonLatToLocal(hero.lon, hero.lat);
+  return heightAt(a.x, a.z) ?? BASE_ELEVATION_M;
+}
+
 /** The ground height over the anchor at a point of the hero's frame (x east, z south, before its rotation): what a printed page on the terrain follows. */
 export function frameHeightAt(hero: Pick<ManifestHero, 'lat' | 'lon' | 'rotationDeg'>, heightAt: HeightFn): (x: number, z: number) => number {
   const a = lonLatToLocal(hero.lon, hero.lat), y0 = heightAt(a.x, a.z) ?? BASE_ELEVATION_M, t = -hero.rotationDeg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);

@@ -3,11 +3,16 @@ import * as THREE from 'three';
 import type { Nav } from '@ktm/schema';
 import { HEIGHTMAP_N } from '@ktm/geo';
 import { buildRoadMarkings } from '../../world/roadMarkings.ts';
-import { layerOf, markingTris, trianglesXZ } from './geometry.ts';
+import { dropTriangles, layerOf, markingTris, trianglesXZ } from './geometry.ts';
 
 const area = (t: ArrayLike<number>, i: number) => (t[i + 2]! - t[i]!) * (t[i + 5]! - t[i + 1]!) - (t[i + 4]! - t[i]!) * (t[i + 3]! - t[i + 1]!);
 
 describe('page geometry', () => {
+  it('drops the triangles whose middle a predicate takes, and gives the list back as it was when it takes none', () => {
+    const t = Float32Array.from([0, 0, 2, 0, 0, 2, 10, 10, 12, 10, 10, 12, 20, 20, 22, 20, 20, 22]);
+    expect(Array.from(dropTriangles(t, (x) => x > 5 && x < 15))).toEqual([0, 0, 2, 0, 0, 2, 20, 20, 22, 20, 20, 22]);
+    expect(dropTriangles(t, () => false)).toBe(t);
+  });
   it('reads a model file\'s triangles in tile-local metres, through the node transform, wound one way', () => {
     // a quantised strip (int16, normalised) under a node that scales by 400 and moves by (400, 0, 400), as the pipeline writes
     const g = new THREE.BufferGeometry();

@@ -10,7 +10,7 @@ import type { PaperTextures } from '../lib/paperkit-3d.js';
 import { type Relief } from './contour.ts';
 import { computeRelief } from './relief.ts';
 import { coverTexturesSliced } from './cover.ts';
-import { markingTris, layerOf, trianglesXZ } from './geometry.ts';
+import { dropTriangles, markingTris, layerOf, trianglesXZ } from './geometry.ts';
 import { drawMasks, type MaskImage, type MaskInputs } from './masks.ts';
 import { createPageMaterial } from './pageMaterial.ts';
 
@@ -31,6 +31,8 @@ export interface PageInput {
   paper: PaperTextures;
   /** Tile-local metres (x, z) where the ground is flat by decree (an airfield): no contour hill is printed there. */
   flat?: (x: number, z: number) => boolean;
+  /** Tile-local metres (x, z) where a hero draws its own water: the tile's water triangles with their middle there are not printed. */
+  heroWater?: (x: number, z: number) => boolean;
   /** Called between the phases of the build once a few milliseconds are spent (the loader gives it a frame back); default: build in one go. */
   pause?: () => Promise<void>;
 }
@@ -115,7 +117,7 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
     asphalt: trianglesXZ(inp.roads, (m) => layerOf(m) === 'asphalt'),
     dirt: trianglesXZ(inp.roads, (m) => layerOf(m) === 'unpaved' || layerOf(m) === 'path'),
     marks: Float32Array.from(marks),
-    water: trianglesXZ(inp.water, () => true),
+    water: inp.heroWater ? dropTriangles(trianglesXZ(inp.water, () => true), inp.heroWater) : trianglesXZ(inp.water, () => true),
     roofs: trianglesXZ(inp.buildings, (m) => layerOf(m) === 'roofs'),
   };
   // water edges are seen close up: a tile with water draws mask 2 at the roads' resolution, else at the footprints' (a blur only)
