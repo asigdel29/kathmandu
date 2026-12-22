@@ -1,0 +1,7 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a455866156": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a455866158": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Shree Indra Primary School"}
+  }
+}
