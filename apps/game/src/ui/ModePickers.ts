@@ -2,6 +2,7 @@ import { BOAT_CHOICES } from '../modes/modes.ts';
 import { PickerState, pickerRows, type Action, type PickerMode, type XZ } from '../modes/pickers.ts';
 import { Card, h, pressable } from './Cards.ts';
 import type { Trigger } from './motion.ts';
+import { lang, t, type Key, type Vars } from './strings.late.ts';
 
 export interface ModePickersOptions {
   /** The mode-bar tab a picker opens from (a popover scales from its trigger). */
@@ -37,7 +38,7 @@ export class ModePickers {
       const body = h('div', { class: 'rows' });
       const hinge = h('div', { class: 'sheet front picker-sheet' }, h('span', { class: 'hole' }),
         h('h2', {}, h('span', { class: 'dev', lang: 'ne', text: TITLES[m].dev }), h('span', { class: 'latin', text: TITLES[m].latin })), body);
-      const outer = h('div', { class: `picker picker-${m}`, role: 'menu', 'aria-label': TITLES[m].latin }, hinge);
+      const outer = h('div', { class: `picker picker-${m}`, role: 'menu', 'aria-label': lang() === 'ne' ? TITLES[m].dev : TITLES[m].latin }, hinge);
       const card = new Card(outer, hinge, 'top');
       parent.append(outer);
       this.cards.set(m, { card, body });
@@ -95,9 +96,9 @@ export class ModePickers {
     const rows = pickerRows(mode, this.o.position(), this.state.boat);
     body.textContent = '';
     if (mode === 'sail') {
-      const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Boat' });
+      const seg = h('div', { class: 'seg', role: 'group', 'aria-label': t('pk.boat') });
       for (const c of BOAT_CHOICES) {
-        const b = h('button', { class: `btn seg-btn${c.kind === this.state.boat ? ' on' : ''}`, type: 'button', 'aria-pressed': String(c.kind === this.state.boat) }, h('span', { text: c.label }));
+        const b = h('button', { class: `btn seg-btn${c.kind === this.state.boat ? ' on' : ''}`, type: 'button', 'aria-pressed': String(c.kind === this.state.boat) }, h('span', { text: t(`boat.${c.kind}`) }));
         pressable(b, () => { this.state.setBoat(c.kind); this.fill('sail'); });
         seg.append(b);
       }
@@ -123,8 +124,8 @@ export class ModePickers {
   }
 
   /** A short line ("No water here"), instant, on its own timer; `update` is called once a frame with the frame's time. */
-  say(text: string): void {
-    this.notice.text.textContent = text;
+  say(key: Key, vars?: Vars): void {
+    this.notice.text.textContent = t(key, vars);
     this.notice.left = NOTICE_S;
     this.notice.card.set(true, 'key');
   }
