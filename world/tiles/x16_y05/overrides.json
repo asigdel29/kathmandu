@@ -1,0 +1,25 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a449754472": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Don Bosco Technical College"},
+    "a449754478": {"style": "institutional", "levels": 5, "roof": "flat"},
+    "a449754494": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Bal Ankur Secondary School"},
+    "a449754510": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a452561350": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Balodaya Primary School"},
+    "a452561366": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Ekta School"},
+    "a452561372": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a452561370": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Kalyan School"},
+    "a687020194": {"remove": true},
+    "a687079766": {"remove": true},
+    "a687079768": {"remove": true},
+    "a687079770": {"remove": true},
+    "a687079772": {"remove": true},
+    "a687079776": {"remove": true},
+    "a687079782": {"remove": true},
+    "a687079784": {"remove": true},
+    "a687079788": {"remove": true},
+    "a687079792": {"remove": true},
+    "a687079798": {"remove": true},
+    "a687079806": {"remove": true}
+  }
+}
