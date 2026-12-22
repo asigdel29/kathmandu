@@ -1,0 +1,9 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a421713796": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Kathmandu Medical College"},
+    "a414564504": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a414564520": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a686358992": {"style": "institutional", "name": "Shree Himalaya Basic School"}
+  }
+}
