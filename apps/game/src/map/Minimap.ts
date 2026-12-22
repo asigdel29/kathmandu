@@ -1,7 +1,7 @@
 import type { NavGraph } from '../traffic/NavGraph.ts';
 import { arrowPath, cardSheet, cutPiece, diamondPath, fibreFringe, markerPath, palette, pathOf, type MapPalette, type Tone } from '../ui/mapPaper.ts';
 import { tornRing } from '../ui/paperEdge.ts';
-import { edgeStyle, type EdgeStyle } from './edgeStyle.ts';
+import { edgeStyle, outerWidth, type EdgeStyle } from './edgeStyle.ts';
 import { NearEdges } from './nearEdges.ts';
 import { MINIMAP_CSS_PX, MINIMAP_PX, MINIMAP_RADIUS_M, minimapView, worldToMap, type MapView, type XZ } from './projection.ts';
 
@@ -158,14 +158,16 @@ export class Minimap {
     }
     ctx.lineCap = 'round';
     // Paths first so roads draw over them.
-    const order = [...this.batches.keys()].sort((p, q) => (p.kind === q.kind ? p.width - q.width : p.kind === 'path' ? -1 : 1));
+    const order = [...this.batches.keys()].sort((p, q) => (p.kind === q.kind ? outerWidth(p) - outerWidth(q) : p.kind === 'path' ? -1 : 1));
     for (const st of order) {
       const b = this.batches.get(st)!;
       if (b.length === 0) continue;
       ctx.beginPath();
       for (let i = 0; i < b.length; i += 4) { ctx.moveTo(b[i]!, b[i + 1]!); ctx.lineTo(b[i + 2]!, b[i + 3]!); }
-      ctx.setLineDash(st.dash); ctx.strokeStyle = st.color; ctx.lineWidth = st.width;
+      ctx.setLineDash(st.dash);
       ctx.globalAlpha = st.kind === 'path' ? 0.85 : 0.92;
+      if (st.casing) { ctx.strokeStyle = st.casing.color; ctx.lineWidth = st.casing.width; ctx.stroke(); }
+      ctx.strokeStyle = st.color; ctx.lineWidth = st.width;
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
