@@ -16,7 +16,7 @@ const instanced = (scene: THREE.Object3D) => scene.children.filter((c): c is THR
 const settle = () => new Promise<void>((r) => setTimeout(r, 0));
 
 describe('PuppetBatch', () => {
-  it('draws the figures of a kind with one instanced mesh per card, whatever the number of figures', async () => {
+  it('draws the figures of a kind with one instanced mesh for each hinge, whatever the number of figures', async () => {
     const scene = new THREE.Scene();
     const batch = new PuppetBatch(scene, 8);
     const pool = new FigurePool(scene, 8, paper, batch);
@@ -26,7 +26,7 @@ describe('PuppetBatch', () => {
     pool.update(1 / 60, people, { x: 0, z: 0 });
     batch.sync();
     const meshes = instanced(scene);
-    expect(meshes.length).toBeGreaterThan(8);
+    expect(meshes.length).toBe(5); // the body and four limbs: the cards on one hinge are one mesh
     expect(new Set(meshes.map((m) => m.count))).toEqual(new Set([3]));
     expect(meshes.every((m) => m.visible)).toBe(true);
     // the figures stand outside the scene: the renderer visits their cards no more
@@ -154,7 +154,7 @@ describe('PuppetBatch: a figure out of view', () => {
     expect(seen.still.some((x) => x !== seen.first)).toBe(true);
     expect(unseen.drawn).toBe(1);
     // the stride went on unseen: the figure stands as the one that was watched all the way
-    expect(unseen.cards.length).toBeGreaterThan(8);
+    expect(unseen.cards.length).toBe(5); // a figure is five meshes: the body and one for each limb
     for (let c = 0; c < unseen.cards.length; c++) for (let k = 0; k < 16; k++) expect(unseen.cards[c]![k]!).toBeCloseTo(seen.cards[c]![k]!, 9);
   });
 
