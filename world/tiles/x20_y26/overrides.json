@@ -1,0 +1,8 @@
+{
+  "buildings": {
+    "a440236060": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Dhurba Tara Boarding High School"},
+    "a440495074": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Blooming Flower Montessori School"},
+    "a440495094": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Standford English Boarding School"},
+    "a419079984": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Three Star Academy"}
+  }
+}
