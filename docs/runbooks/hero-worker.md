@@ -41,7 +41,8 @@ done. Target look: `docs/paper-spec.md`; method for the look: `docs/runbooks/loo
    | `baseY` | metres added to the height the part stands at (over the anchor, or over the fitted ground), for a part set into its ground on purpose; not on a stair with `params.fit: "ground"` |
 
    Where a fitted part stands over its lowest ground, a stone skirt on its plan reaches from its base to 0.3 m into
-   the ground there, so no gap shows under it. Its lid is a walk surface. Use `high` for a building and
+   the ground there, so no gap shows under it. Its lid is a walk surface; where the part crosses a terrace edge with its
+   base on the terrace lid, the skirt has no lid card (it would lie in the lid's plane). Use `high` for a building and
    `low` or `mid` for a stair stand that the hero walks into from the ground. A stair with `params.fit: "ground"` is already fitted and
    takes neither field. The fit follows the smooth heightfield, as the printed page does. On a hill drawn as 8 m card
    layers (`paper/page/contour.ts`), probe the visible step tops in the game as well. In the README, give the slope

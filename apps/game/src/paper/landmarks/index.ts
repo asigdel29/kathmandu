@@ -11,6 +11,6 @@ export { plasterInk, type Plaster } from './prints.ts';
 export { lion, column } from './ensemble.ts';
 export { site, terrace, printedPage, riverBandAt, type SiteOptions } from './site.ts';
 export { buildPaperHero, type BuildContext, type PaperHero } from './recipe.ts';
-export { baseRing, planSamples, fitGround, skirt, SKIRT_EMBED_M, type FitTo, type GroundFit } from './ground.ts';
+export { baseRing, planSamples, fitGround, skirt, SKIRT_EMBED_M, MAX_SAMPLES, type FitTo, type GroundFit } from './ground.ts';
 export * from './geometry.ts';
 export type { KitContext, Landmark } from './types.ts';

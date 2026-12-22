@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PaperRecipe } from '@ktm/schema';
-import { buildPaperHero, convexHull, insideRing, type Pt } from './index.ts';
+import { buildPaperHero, convexHull, insideRing, planSamples, MAX_SAMPLES, type Pt } from './index.ts';
 import { fakePaper } from './testkit.ts';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
 
@@ -100,6 +100,32 @@ describe('a part with ground: "fit" on a sloping site', () => {
     const hero = buildPaperHero(recipeOf([{ ...PAGODA, ground: 'fit' }], { kind: 'terrace', height: 6, below: 4 }), { paper, footprint: ring, heightAt: slope });
     // children[0] is the site
     expect(hero.group.children[1]!.position.y).toBeCloseTo(6, 6);
+  });
+
+  it('across a terrace edge with its base on the lid, lays its skirt with no card in the plane of the terrace lid', () => {
+    const ring: Pt[] = [[0, -20], [40, -20], [40, 10], [0, 10]];
+    // the pagoda stands over the west edge of a 3 m terrace: the lid is the highest ground under it, the terrain falls away to the west
+    const hero = buildPaperHero(recipeOf([{ ...PAGODA, at: [1, 0], yawDeg: 0, ground: 'fit', fitTo: 'high' }], { kind: 'terrace', height: 3, below: 4 }), { paper, footprint: ring, heightAt: slope });
+    hero.group.updateMatrixWorld(true);
+    const placed = hero.group.children[1]!, sk = placed.getObjectByName('skirt')!;
+    expect(placed.position.y).toBeCloseTo(3, 6);
+    expect(sk).toBeDefined();
+    const box = new THREE.Box3();
+    sk.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      box.setFromObject(m);
+      // a lying card at the lid (thin in y, about y = 3) would z-fight with the terrace lid
+      expect(box.max.y - box.min.y < 0.2 && Math.abs((box.max.y + box.min.y) / 2 - 3) < 0.1, m.name).toBe(false);
+    });
+    // the skirt still reaches down to the falling ground
+    expect(new THREE.Box3().setFromObject(sk).min.y).toBeLessThan(slope(-3, 0));
+  });
+
+  it('takes at most MAX_SAMPLES ground samples under a large plan with many vertices', () => {
+    const ring: Pt[] = Array.from({ length: 200 }, (_, k) => [300 * Math.cos(k * Math.PI / 100), 180 * Math.sin(k * Math.PI / 100)] as Pt);
+    expect(planSamples(ring).length).toBeLessThanOrEqual(MAX_SAMPLES);
+    expect(planSamples([[0, 0], [400, 0], [400, 1], [0, 1]]).length).toBeLessThanOrEqual(MAX_SAMPLES);
   });
 });
 

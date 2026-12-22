@@ -158,10 +158,12 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
         // the plan the part stands on, in the hero frame (the turn and scale `place` gives it), and the ground under it
         const ring = baseRing(lm.group), cy = Math.cos(-part.yawDeg * DEG), sy = Math.sin(-part.yawDeg * DEG);
         const inHero = ring.map(([px, pz]): Pt => { const lx = px * part.scale, lz = pz * part.scale; return [part.at[0] + lx * cy + lz * sy, part.at[1] - lx * sy + lz * cy]; });
-        const f = fitGround(planSamples(inHero), groundAt, part.fitTo ?? 'low');
+        const samples = planSamples(inHero), f = fitGround(samples, groundAt, part.fitTo ?? 'low');
         y = f.y + (part.baseY ?? 0);
-        // over the lowest ground: a skirt from the base into the ground closes the gap
-        if (y - f.low > SKIRT_MIN_M) lm = withSkirt(lm, skirt(c, ring, (y - f.low + SKIRT_EMBED_M) / part.scale));
+        // over the lowest ground: a skirt from the base into the ground closes the gap. A part across a terrace edge with
+        // its base on the lid gets no skirt lid: it would lie in the plane of the terrace lid.
+        const lid = siteLid, onLid = lid !== undefined && samples.some(([px, pz]) => { const l = lid(px, pz); return l !== null && Math.abs(l - y) < 0.02; });
+        if (y - f.low > SKIRT_MIN_M) lm = withSkirt(lm, skirt(c, ring, (y - f.low + SKIRT_EMBED_M) / part.scale, { lid: !onLid }));
       }
       add(lm, part.at[0], part.at[1], part.yawDeg, part.scale, y, `${part.kit}${i}`);
     });

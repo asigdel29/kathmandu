@@ -18,8 +18,8 @@ export const SKIRT_EMBED_M = 0.3;
 export const SKIRT_MIN_M = 0.05;
 /** Cards at most this high over a piece's base are its base. */
 const BASE_BAND_M = 0.25;
-/** At most this many ground samples under one part. */
-const MAX_SAMPLES = 600;
+/** At most this many ground samples under one part (with a plan of fewer vertices). */
+export const MAX_SAMPLES = 600;
 
 /**
  * The plan a piece stands on, in its own frame: the convex hull of its card corners at or under its base (y = 0, the
@@ -43,8 +43,9 @@ export function planSamples(ring: readonly Pt[], step = 1): Pt[] {
   const b = ringBounds(ring), area = Math.max(1e-6, (b.x1 - b.x0) * (b.z1 - b.z0));
   let perim = 0;
   ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]!; perim += Math.hypot(q[0] - p[0], q[1] - p[1]); });
-  // the grid and the outline share the budget: the step grows until both fit
-  const s = Math.max(step, perim / (MAX_SAMPLES / 2), Math.sqrt(area / (MAX_SAMPLES / 2)));
+  // the vertices come first; the grid and the outline share the rest of the budget: the step grows until both fit
+  const share = Math.max(1, (MAX_SAMPLES - ring.length) / 2);
+  const s = Math.max(step, perim / share, Math.sqrt(area / share));
   const out: Pt[] = ring.map((p) => [p[0], p[1]]);
   ring.forEach((p, i) => {
     const q = ring[(i + 1) % ring.length]!, L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.floor(L / s);
@@ -66,8 +67,10 @@ export function fitGround(samples: readonly Pt[], groundAt: (x: number, z: numbe
 /**
  * A stone skirt on a piece's plan: a paper tube of stone walls from the piece's base (y = 0) down `depth` m, with a
  * paved lid at the base that is its walk surface. A plan too small to fold stands on its oriented box, at least 1 m a side.
+ * `lid: false` leaves the lid card out and keeps the walk surface: where the base lies on a terrace lid, a second paved
+ * card in the same plane would z-fight with it.
  */
-export function skirt(o: KitContext, ring: readonly Pt[], depth: number): Landmark {
+export function skirt(o: KitContext, ring: readonly Pt[], depth: number, opts: { lid?: boolean } = {}): Landmark {
   let r = cleanRing(convexHull(ring), 0.5);
   if (r.length < 3) {
     const b = orientedBox(ring), w = Math.max(1, b.w) / 2, d = Math.max(1, b.d) / 2, a = b.angleDeg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
@@ -75,7 +78,7 @@ export function skirt(o: KitContext, ring: readonly Pt[], depth: number): Landma
   }
   r = foldRing(r);
   const [x, z] = vertexMean(r);
-  const g = prism({ ...o, seed: o.seed + 6000 }, { ring: r, h: depth, roof: 'flat', wall: (L) => stoneWall(L, depth, o.accents[1]), lid: () => pavingLid(o.accents[0]), seedOffset: 1, ppu: 24, effects: 0 });
+  const g = prism({ ...o, seed: o.seed + 6000 }, { ring: r, h: depth, roof: opts.lid === false ? 'none' : 'flat', wall: (L) => stoneWall(L, depth, o.accents[1]), lid: () => pavingLid(o.accents[0]), seedOffset: 1, ppu: 24, effects: 0 });
   // as the terrace: the fold lays the first edge along +x, turned back onto the plan
   const [a0, a1] = r as [Pt, Pt];
   g.rotation.y = -Math.atan2(a1[1] - a0[1], a1[0] - a0[0]);
