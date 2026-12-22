@@ -1,0 +1,21 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a368781148": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Saipal Day Room"},
+    "a368781150": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Hiunchuli Day Room"},
+    "a440495066": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Fusion Academy"},
+    "a440495082": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a455509104": {"style": "institutional", "levels": 2, "name": "Hiunchuli"},
+    "a455509106": {"style": "institutional", "levels": 3, "name": "Hiunchuli"},
+    "a455509110": {"style": "institutional", "levels": 2, "name": "Saipal"},
+    "a455509112": {"style": "institutional", "levels": 3, "name": "Saipal"},
+    "a455524892": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Pumori"},
+    "a455524900": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Gaurishankar - Vyasrishi"},
+    "a455524902": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Pumori"},
+    "a455524912": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Gaurishankar - Vyasrishi"},
+    "a455524916": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Gaurishankar - Vyasrishi"},
+    "a455524920": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Pumori"},
+    "a455524924": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Gaurishankar - Vyasrishi"},
+    "a455524928": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Gaurishankar - Vyasrishi"}
+  }
+}
