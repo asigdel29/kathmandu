@@ -1,0 +1,46 @@
+{
+  "slug": "chobhar-gorge",
+  "name": "Chobhar Gorge",
+  "nameNe": "चोभार",
+  "tier": "C",
+  "lat": 27.6582612,
+  "lon": 85.2932425,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x12_y10",
+  "footprint": [
+    [
+      85.292918,
+      27.6582056
+    ],
+    [
+      85.2930512,
+      27.6584754
+    ],
+    [
+      85.293319,
+      27.6583845
+    ],
+    [
+      85.293174,
+      27.6581001
+    ],
+    [
+      85.292918,
+      27.6582056
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Jal_Binayak_Temple",
+    "https://heritage.kirtipurmun.gov.np/jal-binayak/",
+    "https://www.aroundtrail.com/sacred-sites/jal-binayak",
+    "https://honeyguideapps.com/blog/jal-binayak-temple",
+    "https://nepaltraveller.com/sidetrack/jal-binayak-temple-a-divine-sanctuary",
+    "https://nepaltraveller.com/sidetrack/jal-binayak-temple-chobhar-history-and-travel-guide",
+    "https://ktmguide.com/listing/jal-binayak-temple",
+    "https://en.wikipedia.org/wiki/Taudaha_Lake",
+    "https://www.openstreetmap.org/way/136446703",
+    "https://www.openstreetmap.org/way/1559324575",
+    "https://www.openstreetmap.org/way/342753225"
+  ]
+}

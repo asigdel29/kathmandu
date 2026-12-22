@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 1602,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": [
+    "#E8902B",
+    "#8E3F2D"
+  ],
+  "site": {
+    "kind": "terrace",
+    "height": 0.04,
+    "below": 0.9
+  },
+  "params": {
+    "parts": [
+      {
+        "kit": "pagoda",
+        "at": [
+          -15.28,
+          -7.46
+        ],
+        "yawDeg": 26.03,
+        "scale": 1,
+        "seedOffset": 0,
+        "params": {
+          "width": 6.6,
+          "depth": 8.2,
+          "tiers": 3,
+          "storeyHeight": 3.2,
+          "taper": 0.78,
+          "shrink": 0.82,
+          "overhang": 1.5,
+          "gilt": false,
+          "body": "brick",
+          "finial": 2.2,
+          "podium": {
+            "levels": 2,
+            "rise": 0.2,
+            "grow": 0.85
+          }
+        }
+      },
+      {
+        "kit": "facade",
+        "at": [
+          -3.18,
+          0.69
+        ],
+        "yawDeg": 116.03,
+        "scale": 1,
+        "seedOffset": 1,
+        "params": {
+          "length": 31.4,
+          "depth": 6.4,
+          "bays": 11,
+          "storeys": 2,
+          "storeyHeight": 3.0,
+          "plaster": "white",
+          "arcade": true
+        }
+      }
+    ]
+  }
+}
