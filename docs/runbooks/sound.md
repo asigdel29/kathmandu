@@ -13,6 +13,8 @@ paper UI's control calls the same `GameAudio.toggleMute()`).
 | Footsteps | `paperSfx.ts` (`FootfallTracker`, `footSurface`) | one per half turn of the gait phase while walking on the ground; page (soft) and brick core (a little firmer) differ slightly |
 | Driving rumble | `graphs.ts` (`Rumble`), `rumbleLevel` | follows speed, silent at rest |
 | Score | `bhupali.ts` (`ScoreSequencer`) | felt piano, Bhupali only (Sa Re Ga Pa Dha, any octave), phrases that come home on Sa, Ga or Pa, rests between them and a long rest (>= 14 s) now and then; 60 bpm by day, 46 at night and 0.68 x the velocity |
+| Enter and exit | `paperSfx.ts` (`ActionSounds`, `synthKnock`), `Audio.ts` (`door`) | E at a vehicle: one small flap and a soft card knock after it; the player's actions have their own flap planner, so a second press within 0.6 s is silent |
+| Crash knock | `vehicles/impact.ts` (`ImpactDetector`), `Audio.ts` (`impact`) | a loss of more than 2 m/s of the driven vehicle's speed in one physics step is one impact (strength 1 at 15 m/s); one card knock whose level follows the strength (`knockLevel`, at most 0.2, above a flap); the bounces after it do not stack (0.4 s settle, and the planner's 0.6 s) |
 | Bells and pigeon wings | `life.ts`, `temples.ts` | rare, only within `BELL_RANGE_M` of a temple or shrine |
 
 ## Levels
@@ -33,4 +35,4 @@ uv run --with playwright --with numpy --with pillow python $PAPER_KIT/scripts/ca
 ```
 
 Use `t=20:30` and tile `x15_y18` for the night score. Tests: `bhupali.test.ts` (only Bhupali degrees, rests, night is
-slower and quieter), `paperSfx.test.ts` (flap spacing, warmth, footfalls, rumble), `life.test.ts`, `temples.test.ts`.
+slower and quieter), `paperSfx.test.ts` (flap spacing, warmth, footfalls, rumble, the door and crash sounds, the knock), `vehicles/impact.test.ts` (the impact rule), `e2e/crash.spec.ts` (a crash into a wall is one impact, and the offline render has the knock), `life.test.ts`, `temples.test.ts`.

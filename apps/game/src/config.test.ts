@@ -61,3 +61,9 @@ it('parses the exposure test flag (a positive scale up to 8)', () => {
   expect(readConfig('?exposure=99', '/world/').exposureScale).toBeUndefined();
   expect(readConfig('?exposure=big', '/world/').exposureScale).toBeUndefined();
 });
+
+it('reads the camera shake switch: on unless `shake=0`', () => {
+  expect(readConfig('', '/world/').shake).toBe(true);
+  expect(readConfig('?shake=0', '/world/').shake).toBe(false);
+  expect(readConfig('?shake=1', '/world/').shake).toBe(true);
+});

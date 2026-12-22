@@ -1,0 +1,28 @@
+{
+  "slug": "mahankal",
+  "name": "Mahankal",
+  "nameNe": "महाङ्काल",
+  "tier": "C",
+  "lat": 27.7254374,
+  "lon": 85.3583024,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x20_y20",
+  "footprint": [
+    [85.3582669, 27.7255007],
+    [85.3583988, 27.7255007],
+    [85.3584242, 27.7254908],
+    [85.3582801, 27.7253922],
+    [85.3582669, 27.7253922],
+    [85.3582669, 27.7255007]
+  ],
+  "references": [
+    "https://www.openstreetmap.org/node/4924701487",
+    "https://www.openstreetmap.org/way/32132990",
+    "https://www.openstreetmap.org/way/1093143116",
+    "https://www.openstreetmap.org/way/1093143117",
+    "https://gorkhapatraonline.com/news/167652",
+    "https://risingnepaldaily.com/news/66711",
+    "https://www.dakshyakhabar.com/news/IGZbm04S-2024-07-17"
+  ]
+}

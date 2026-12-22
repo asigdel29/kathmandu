@@ -1,0 +1,27 @@
+{
+  "slug": "rudrayani",
+  "name": "Rudrayani (Khokana)",
+  "nameNe": "रुद्रायणी, खोकना",
+  "tier": "C",
+  "lat": 27.6357817,
+  "lon": 85.2980983,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x13_y07",
+  "footprint": [
+    [85.2980445, 27.6359166],
+    [85.2982831, 27.6359166],
+    [85.2982831, 27.6357232],
+    [85.2980445, 27.6357232],
+    [85.2980445, 27.6359166]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Khokana",
+    "https://saarang.com.np/story/rudrayani-temple/",
+    "https://myrepublica.nagariknetwork.com/index.php/news/khokana-living-museum-of-nepal",
+    "https://www.tobunken.go.jp/japanese/publication/pdf/Nepal_NRICPT_2015_settlement.pdf",
+    "https://www.jstage.jst.go.jp/article/urpr/13/0/13_189/_pdf/-char/en",
+    "https://www.openstreetmap.org/node/4344434602",
+    "https://www.openstreetmap.org/way/628215429"
+  ]
+}
