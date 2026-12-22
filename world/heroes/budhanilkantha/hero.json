@@ -1,0 +1,31 @@
+{
+  "slug": "budhanilkantha",
+  "name": "Budhanilkantha",
+  "nameNe": "बुढानिलकण्ठ",
+  "tier": "B",
+  "lat": 27.778174,
+  "lon": 85.3623418,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x21_y27",
+  "footprint": [
+    [85.3622858, 27.7783069],
+    [85.3624792, 27.7782229],
+    [85.3623881, 27.7780563],
+    [85.3621946, 27.7781403],
+    [85.3622858, 27.7783069]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Budhanilkantha_Temple",
+    "https://visitbudhanilkantha.com/about/introduction",
+    "https://sacredsites.com/asia/nepal/budhanilkantha.html",
+    "https://www.lonelyplanet.com/points-of-interest/reclining-statue-of-vishnu/1433443",
+    "https://ntb.gov.np/en/budhanilkantha",
+    "https://commons.wikimedia.org/wiki/File:Budhanilkantha_Narayan_Murti_(2023)_-_IMG_03.jpg",
+    "https://commons.wikimedia.org/wiki/File:Budhanilkantha_temple,_kathmandu_Pano.jpg",
+    "https://www.openstreetmap.org/way/686731982",
+    "https://www.openstreetmap.org/way/1336906576",
+    "https://www.openstreetmap.org/way/1336906575",
+    "https://www.openstreetmap.org/way/1336906574"
+  ]
+}
