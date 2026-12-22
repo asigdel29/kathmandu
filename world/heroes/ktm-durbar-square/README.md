@@ -17,8 +17,8 @@ is no model file. The sources are in `hero.json` `references`.
 
 Roof pitch: Gutschow gives 30 degrees as the usual slope of a temple roof; the Virginia Tech thesis measures 20-25 degrees
 per tier on photographs. The Taleju photo on Commons gives about 23-25 degrees. The kit builds each roof 0.42 of its storey
-high; the overhangs are set so that the lower roofs are 25-30 degrees (the planner computes the pitch from the eave edge
-to the wall of the next storey).
+high. The overhangs are set so that the lower roofs are 25-30 degrees. The pitch is measured from the eave edge to the
+wall of the next storey.
 
 ## Parts
 
