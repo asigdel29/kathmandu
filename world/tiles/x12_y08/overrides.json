@@ -1,0 +1,18 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2528779182": {"style": "tin_shed", "levels": 1},
+    "a2528779192": {"style": "rcc_plaster_white"},
+    "a488734184": {"remove": true},
+    "a488740132": {"remove": true},
+    "a488993080": {"remove": true},
+    "a2189319734": {"remove": true},
+    "a2189319736": {"remove": true},
+    "a2189322624": {"remove": true},
+    "a2497666132": {"remove": true},
+    "a2708702754": {"remove": true},
+    "a2708702764": {"remove": true},
+    "a2708702790": {"remove": true},
+    "a2708702796": {"remove": true}
+  }
+}
