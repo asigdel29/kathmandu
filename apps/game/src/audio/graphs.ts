@@ -3,7 +3,7 @@
  * engine builds them on its context; the offline render builds the same graphs on an OfflineAudioContext, so a
  * capture's paper stem is made of the same parts as the page.
  */
-import { RUMBLE_GAIN, rumbleCutoff, rumbleLevel, rumbleSource, synthWings, WINGS_LEVEL } from './paperSfx.ts';
+import { RUMBLE_GAIN, rumbleCutoff, rumbleLevel, rumbleSource, synthKnock, synthWings, WINGS_LEVEL } from './paperSfx.ts';
 
 /** A looping bed of lumpy low-passed noise whose loudness and corner follow the speed; at rest it is silent. */
 export class Rumble {
@@ -47,6 +47,18 @@ export function playWings(ctx: BaseAudioContext, dest: AudioNode, o: { seed: num
   }
   const src = ctx.createBufferSource(); src.buffer = buf;
   const g = ctx.createGain(); g.gain.value = WINGS_LEVEL * o.gain;
+  const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)) * 0.5;
+  src.connect(g); g.connect(p); p.connect(dest);
+  src.start(Math.max(0, o.when));
+}
+
+/** A card knock (a door, a crash) at `when` (context seconds), its level following the strength, into `dest`. */
+export function playKnock(ctx: BaseAudioContext, dest: AudioNode, o: { seed: number; strength: number; pan: number; when: number }): void {
+  const { buf: pcm, level } = synthKnock({ strength: o.strength, seed: o.seed, sr: ctx.sampleRate });
+  const buf = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
+  buf.getChannelData(0).set(pcm);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = level;
   const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)) * 0.5;
   src.connect(g); g.connect(p); p.connect(dest);
   src.start(Math.max(0, o.when));

@@ -42,6 +42,7 @@ import { buildPlaceIndex } from './ui/places.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import type { Vehicle } from './vehicles/Vehicle.ts';
 import { msToKmh } from './vehicles/driveMath.ts';
+import { ImpactBus } from './vehicles/impact.ts';
 import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
 import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
@@ -105,6 +106,8 @@ interface KtmDebug {
   cameraMode?: string;
   /** walk, drive, sail or fly; the height above the ground while flying, m. */
   mode: string; altitude: number;
+  /** Crashes of the driven vehicle so far (impact events) and the strength of the last one, 0 to 1. */
+  impacts?: number; impact?: number;
   /** The running Drive activity's kind (none when there is none). */
   activity?: string;
   /** Live aircraft: the feed, the planes in range and the tags on screen. */
@@ -642,6 +645,9 @@ async function main(): Promise<void> {
   audio.armOnGesture();
   debug.audio = audio.state;
   streamer.onGesture = (g) => { audio.gesture(g); };
+  /** The impact event of a crash of the driven vehicle: the sound listens here, and so can the camera and the haptics (`__ktm.impacts`). */
+  const impacts = new ImpactBus();
+  impacts.on((e) => { audio.impact(e.strength); debug.impacts = impacts.count; debug.impact = e.strength; });
   // Tiles and landmarks never move once they stand: their matrices are worked out once, and each is hidden as a whole while it (and the
   // shadow it throws) is out of view, so the renderer's passes do not visit its thousand meshes one by one.
   scene.matrixAutoUpdate = false;
@@ -851,13 +857,14 @@ async function main(): Promise<void> {
   };
 
   let driving: Vehicle | null = null;
-  /** Everything is in place to sit in `v`: it has its body. */
-  const enter = (v: Vehicle) => {
+  /** Everything is in place to sit in `v`: it has its body. `felt`: the player pressed E, so the door sounds and the body dips (not when the game seats him). */
+  const enter = (v: Vehicle, felt = false) => {
     driving = v; v.occupied = true;
     player.setActive(false);
     // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
     player.setDriving(v.seatFrame, driveKit!.seatOffset(v.type), seatKind(v.type));
     follow.setMode('drive');
+    if (felt) { v.dip('enter'); audio.door('enter'); }
   };
   /** A vehicle gets its physics body: the physics chunk is loaded first if it has not been (a moment the first time, none when the walk up to the vehicle preloaded it). */
   const embody = async (v: Vehicle): Promise<void> => {
@@ -871,9 +878,9 @@ async function main(): Promise<void> {
   const enterWhenReady = async (v: Vehicle): Promise<void> => {
     if (entering) return;
     entering = true;
-    try { await embody(v); if (!driving && !v.occupied && vehicles.includes(v)) enter(v); } finally { entering = false; }
+    try { await embody(v); if (!driving && !v.occupied && vehicles.includes(v)) enter(v, true); } finally { entering = false; }
   };
-  const exit = (v: Vehicle) => {
+  const exit = (v: Vehicle, felt = false) => {
     const p = v.exitPoint();
     v.occupied = false; driving = null;
     player.setDriving(null);
@@ -881,6 +888,7 @@ async function main(): Promise<void> {
     player.heading = v.yaw;
     player.setActive(true);
     follow.setMode('foot', v.yaw);
+    if (felt) { v.dip('exit'); audio.door('exit'); }
   };
   // ---- Sail and Fly: the other ways to get about ---------------------------------------------------------------
   // Their code (the boats, the pigeon and the glider, the water they row on, the perches) is the rides chunk: it loads after the
@@ -1060,6 +1068,8 @@ async function main(): Promise<void> {
   };
 
   let startCar: Vehicle | null = null;
+  /** Where the start vehicle stood with its body: the capture hook's restart puts it back there. */
+  let startCarPose: ReturnType<Vehicle['pose0']> | undefined;
   if (startVehicle) {
     const K = driveKit!;
     await K.prepareVehicleType(startVehicle, look.paper, K.tunings.vehicles[startVehicle]);
@@ -1067,6 +1077,7 @@ async function main(): Promise<void> {
     vehicles.push(v);
     startCar = v;
     await embody(v);
+    startCarPose = v.pose0();
     enter(v);
   }
 
@@ -1238,7 +1249,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { prints, life, follow, director, farField: farField.field ?? farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper: street?.weatherPaper, strings: street?.strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
+  window.__ktm = { impacts, prints, life, follow, director, farField: farField.field ?? farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper: street?.weatherPaper, strings: street?.strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
@@ -1357,10 +1368,10 @@ async function main(): Promise<void> {
         ? fixedSteps(acc, frameDt, STEP, Math.ceil(AUTODRIVE_MAX_FRAME_S / STEP), AUTODRIVE_MAX_FRAME_S)
         : fixedSteps(acc, frameDt, STEP, MAX_STEPS));
       if (steps > 0 && input.interactPressed && !busy && !exploring) {
-        if (driving) exit(driving);
+        if (driving) exit(driving, true);
         else if (sailing) endSail();
         else if (flight) endFlight();
-        else { const v = nearestWithin(player.position, vehicles, ENTER_RADIUS_M); if (v) { if (v.hasBody) enter(v); else if (!entering) void enterWhenReady(v); } }
+        else { const v = nearestWithin(player.position, vehicles, ENTER_RADIUS_M); if (v) { if (v.hasBody) enter(v, true); else if (!entering) void enterWhenReady(v); } }
       }
       for (let i = 0; i < steps; i++) {
         if (autodriveLeft > 0) { autodriveLeft -= STEP; input.autodrive = autodriveLeft > 0; }
@@ -1371,6 +1382,10 @@ async function main(): Promise<void> {
         if (sailing) sailing.update(STEP, axes);
         if (flight) stepFlight(STEP, axes);
         physics.step(STEP);
+        // a crash of the driven vehicle: a sudden loss of speed between two steps is one impact event (the sound, the camera and the haptics read it)
+        const driven: Vehicle | null = driving;
+        const hit = driven ? driven.impactAfterStep(STEP) : 0;
+        if (hit > 0 && driven) impacts.emit({ strength: hit, x: driven.group.position.x, z: driven.group.position.z, t: simTime });
       }
       latency.lap('walker and physics steps');
       for (let i = vehicles.length - 1; i >= 0; i--) {
@@ -1717,6 +1732,7 @@ async function main(): Promise<void> {
   // ---- the capture hook (window.__papercraft): restart(); step(T) on a fixed clock -------------------------------
   const restart = () => {
     simTime = 0; acc = 0; held = null;
+    autodriveLeft = config.autodrive ? AUTODRIVE_S : 0; input.autodrive = autodriveLeft > 0; // a scripted drive starts over too
     // a run that starts in a vehicle starts in it again: the driver sits back down once the world is reset
     const reseat = driving !== null && driving === startCar;
     leaveAll(true);
@@ -1738,7 +1754,7 @@ async function main(): Promise<void> {
     audio.record = true; // the hook drives the fixed clock: the sound engine logs what it decides, for the offline mix
     audio.restart({ x: startPos.x, z: startPos.z, yaw: startHeading });
     streamer.rearm(startPos);
-    if (reseat && startCar) enter(startCar);
+    if (reseat && startCar) { if (startCarPose) startCar.place(startCarPose); enter(startCar); }
     // the camera is back in the mode the page opened in
     if (exploreStart) { heroAway(); showMode('explore'); director.setView(exploreStart); }
     else { player.mesh.visible = true; player.setActive(driving === null); input.lockEnabled = true; showMode('walk'); director.setMode('walk'); follow.snap(); }
