@@ -1,0 +1,30 @@
+{
+  "buildings": {
+    "a684617200": {
+      "remove": true
+    },
+    "a2069071332": {
+      "remove": true
+    },
+    "a2069552418": {
+      "remove": true
+    },
+    "a2071705898": {
+      "remove": true
+    },
+    "a2085966850": {
+      "style": "institutional",
+      "name": "Sammunat Academy"
+    },
+    "a2085956702": {
+      "style": "institutional",
+      "name": "Dhulikhel Clinic Center"
+    },
+    "a555560868": {
+      "style": "tin_shed"
+    },
+    "a684086814": {
+      "style": "tin_shed"
+    }
+  }
+}
