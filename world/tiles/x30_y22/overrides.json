@@ -1,0 +1,21 @@
+{
+  "buildings": {
+    "a686029348": {
+      "remove": true
+    },
+    "a450120056": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a450120060": {
+      "style": "institutional"
+    },
+    "a450120064": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched",
+      "name": "Gagalphedi Harsa Lower Secondary School"
+    }
+  }
+}

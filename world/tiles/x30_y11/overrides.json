@@ -1,0 +1,31 @@
+{
+  "buildings": {
+    "a1258470924": {
+      "remove": true
+    },
+    "a2305774814": {
+      "remove": true
+    },
+    "a2305774816": {
+      "remove": true
+    },
+    "a2305774818": {
+      "remove": true
+    },
+    "a2305774820": {
+      "remove": true
+    },
+    "a2305774822": {
+      "remove": true
+    },
+    "a452781382": {
+      "style": "institutional"
+    },
+    "a689220678": {
+      "style": "tin_shed"
+    },
+    "a686966494": {
+      "style": "temple_brick"
+    }
+  }
+}
