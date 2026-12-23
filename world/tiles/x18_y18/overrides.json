@@ -54,7 +54,6 @@
     "a442762318": { "style": "institutional", "name": "Venus Health Care & Research Centre" },
     "a442762656": { "style": "institutional" },
     "a475234164": { "levels": 2 },
-    "a475312330": { "remove": true },
     "a475315704": { "levels": 2 },
     "a475315716": { "style": "temple_brick", "levels": 3, "roof": "pitched", "name": "नागी गोम्बा" },
     "a475362048": { "levels": 2 },
@@ -83,5 +82,5 @@
     "a713909434": { "style": "institutional", "name": "Xavier International College" }
   },
   "roads": {},
-  "notes": "Chabahil-Bhandarkhal quarter, east of the Ring Road. Default four storeys for the RCC infill. Schools, colleges and the clinic are tagged by building type that the style picker does not know, so they are set to the institutional style; the small footprints that hold a temple, vihara or gomba POI are styled as brick temples with pitched roofs. Six footprints are removed: three under 8 m2 slivers and three drawn across living-street or residential roads. Footprints on steep ground get extra storeys so the uphill wall stays above the ground."
+  "notes": "Chabahil-Bhandarkhal quarter, east of the Ring Road. Default four storeys for the RCC infill. Schools, colleges and the clinic are tagged by building type that the style picker does not know, so they are set to the institutional style; the small footprints that hold a temple, vihara or gomba POI are styled as brick temples with pitched roofs. Five footprints are removed: three under 8 m2 slivers and two drawn across living-street or residential roads. Footprints on steep ground get extra storeys so the uphill wall stays above the ground."
 }

@@ -19,7 +19,7 @@ Data notes: the default storey count is raised to four because the surrounding b
 - a413679244 — Chhakku Bakku Bhagawati Temple — small pitched-roof temple on the east side
 - a452673066 — Durga Devi Mandir — small temple on Ganga Devi Marg, styled as brick
 - n2027887755 — राधा कृष्ण मन्दिर (Radha Krishna Mandir) — temple in the north-west, marked with a shrine prop
-- n2027847563 — थापा गाउँ मन्दिर (Thapa Gaun Mandir) — temple beside Bhaktithapa Road, marked with a shrine prop
+- n2027847563 — थापा गाउँ मन्दिर (Thapa Gaun Mandir) — temple beside Bhaktithapa Road, marked with a shrine prop nearby at (461, 448)
 - n2027886569 — Chirayu National Hospital and Medical Institute (as mapped) — hospital point in the north-west
 - n7786124691 — नेचर केयर अस्पताल (Nature Care Hospital) — hospital point in the south-east
 

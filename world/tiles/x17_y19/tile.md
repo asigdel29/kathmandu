@@ -13,7 +13,7 @@ Data notes: the zone stays `suburb` with the default raised to four storeys to m
 
 - n1144695418 — Bhatbhateni Temple — Hindu temple that gave the area its name, drawn as a roadside shrine prop
 - n1898593305 — आरोग्य आश्रम (Arogya Ashram) — hospital point on Thirbam Sadak, not rendered
-- n1907893659 — Ganesh Mandir — small Hindu shrine in the north-east, drawn as a shrine prop
+- n1907893659 — Ganesh Mandir — small Hindu shrine in the north-east, drawn as a shrine prop nearby at (753, 297)
 - n1962367533 — Dakshinkali Mai ko Mandir — Hindu shrine in the south-east, drawn as a shrine prop
 - n1962367579 — श्री राधा कृष्ण देवस्थान (Shree Radha Krishna Devasthan) — Hindu shrine near the south edge, drawn as a shrine prop
 - n1962367594 — भीमसेन मन्दिर (Bhimsen Mandir) — Hindu shrine next to the stupa, drawn as a shrine prop

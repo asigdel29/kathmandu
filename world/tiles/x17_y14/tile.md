@@ -14,7 +14,7 @@ Data notes: the default storey count is raised to four because the blocks are vi
 - n1933467831 — यन्तापाउ गणेश (Yantapau Ganesh) — Ganesh temple in the south-east, inside a small building styled as a brick temple
 - n1936280991 — Jyapu Niwas — attraction mapped as a point in the south-east
 - n1936281019 — श्री संख विनायक मन्दिर (Shree Sankha Binayak Mandir) — Binayak temple in the east, inside a small building styled as a brick temple
-- n2131315032 — मन्दिर (Mandir) — small Hindu temple in the north, marked with a shrine prop
+- n2131315032 — मन्दिर (Mandir) — small Hindu temple in the north, marked with a shrine prop nearby at (299, 31)
 - n4928295406 — चन्द्र् विनायक मन्दिर (Chandra Binayak Mandir) — Binayak temple in the middle of the tile, inside a small building styled as a brick temple
 - n4928295407 — Temple — small temple in the north-west, marked with a shrine prop
 - n4928295413 — मंदिर (Mandir) — small Hindu temple on the west edge, marked with a shrine prop
