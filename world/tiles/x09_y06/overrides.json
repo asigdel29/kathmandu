@@ -1,0 +1,29 @@
+{
+  "buildings": {
+    "a1911548702": {
+      "remove": true
+    },
+    "a448872654": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a448872658": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a448872666": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a1909829992": {
+      "style": "temple_brick",
+      "name": "Stupa"
+    },
+    "a1911556244": {
+      "style": "temple_brick"
+    }
+  }
+}
