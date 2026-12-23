@@ -6,7 +6,7 @@
 - Mahankal Marg is the one carrying traffic: it crosses the tile from the east edge to the west edge, with a second secondary road cutting the north-west corner. Everything else is a residential lane or a service alley.
 - Sensory detail: traffic horns on Mahankal Marg, and behind the lane walls the sound of the gompas at prayer.
 
-Data notes: zone stays suburb with a default of four storeys. The four gompas, the two hotels, the party hall and the clinic are styled by id; tagged schools are institutional; the shop row east of Bero Khyentse Gompa is three storeys. One 130 m² footprint lying inside a larger one is removed.
+Data notes: zone stays suburb with a default of four storeys. The four gompas, the two hotels, the party hall and the clinic are styled by id; tagged schools are institutional; the shop row east of Bero Khyentse Gompa is three storeys.
 
 ## POIs
 

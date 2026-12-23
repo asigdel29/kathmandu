@@ -6,7 +6,7 @@
 - Across the river to the south the pattern changes to sparse detached houses on wide streets, a few larger sheds and open ground, with the Manohara Riverside Park along the bank.
 - Small schools, kindergartens and a polyclinic are scattered through the lanes; most are one to five storeys of plain RCC with flat roofs.
 
-Data notes: the zone stays `suburb` and the default is raised to four storeys to match the visible density. The five towers are pinned at 17 storeys in `rcc_plaster_white`. Schools and kindergartens are `institutional`, the two Ganesh temples are `temple_brick` with pitched roofs, and the trading office at the west edge is `commercial_glass`. Three footprints are removed: a duplicate of the trading office, a zero-area footprint and a one-square-metre footprint. Signs and awnings stand on the facades along the secondary road and the 6 m tertiary road; taxis start on the secondary road and walkers on the long footway and the pedestrian lane in the west.
+Data notes: the zone stays `suburb` and the default is raised to four storeys to match the visible density. The five towers are pinned at 17 storeys in `rcc_plaster_white`. Schools and kindergartens are `institutional`, the two Ganesh temples are `temple_brick` with pitched roofs, and the trading office at the west edge is `commercial_glass`. Two footprints are removed: a zero-area footprint and a one-square-metre footprint. Signs and awnings stand on the facades along the secondary road and the 6 m tertiary road; taxis start on the secondary road and walkers on the long footway and the pedestrian lane in the west.
 
 ## POIs
 

@@ -6,7 +6,7 @@
 - Worship is small-scale and local: a stone Bhairab shrine (Kaushaltar's Kushal Bhairab), and several Ganesh and Saraswati shrines tucked between houses rather than standing in squares.
 - Sensory detail: with several schools and Montessoris in the tile, the lanes fill with uniforms at the start and end of the school day.
 
-Data notes: the zone stays suburb and every building keeps its tagged storeys or the suburb default of three. Schools, the college, the hospital and the two ward offices are styled institutional; the supermarket, bank and cafe are styled commercial; the factory, cold store and car wash are tin sheds. Three worship buildings (one unnamed, plus Saraswati Mandir and Ganesh Mandir) are styled temple brick with pitched roofs. Five footprints are removed: three slivers under 10 m2 and two small buildings drawn across a pedestrian way near Big Mart.
+Data notes: the zone stays suburb and every building keeps its tagged storeys or the suburb default of three. Schools, the college, the hospital and the two ward offices are styled institutional; the supermarket, bank and cafe are styled commercial; the factory, cold store and car wash are tin sheds. Three worship buildings (one unnamed, plus Saraswati Mandir and Ganesh Mandir) are styled temple brick with pitched roofs. Three slivers under 10 m2 are removed.
 
 ## POIs
 

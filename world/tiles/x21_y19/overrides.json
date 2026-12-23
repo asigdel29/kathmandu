@@ -25,9 +25,7 @@
     "a442713788": { "roof": "pitched" },
     "a442713790": { "roof": "pitched" },
     "a442713792": { "roof": "pitched" },
-    "a442713794": { "roof": "pitched" },
-    "a1823767954": { "remove": true }
-  },
+    "a442713794": { "roof": "pitched" }},
   "roads": {},
-  "notes": "Boudha: the Boudhanath Stupa (hero, tile centre-west) with a ring of three- to five-storey shops, guesthouses and Tibetan monasteries around it. The stupa's own footprint is not built; the Boudhanath landmark stands there. Gompas without a tagged building take the temple style on the nearest footprint, one small footprint that clips a lane is removed."
+  "notes": "Boudha: the Boudhanath Stupa (hero, tile centre-west) with a ring of three- to five-storey shops, guesthouses and Tibetan monasteries around it. The stupa's own footprint is not built; the Boudhanath landmark stands there. Gompas without a tagged building take the temple style on the nearest footprint."
 }

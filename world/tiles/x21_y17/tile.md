@@ -7,7 +7,7 @@
 - A secondary road, 9 m wide, follows the east side of the airfield. The houses of Nayabasti stand east of it.
 - Sensory detail: the roar of a jet on its take-off run, then the quiet of the lanes behind the road.
 
-Data notes: the zone stays `airport`. The 44 footprints outside the airfield are houses, so they have house styles and three storeys. The buildings inside the airfield keep the zone default. No footprint is removed: none crosses a road in the shots. The signs and awnings stand on the secondary road. Taxis start on the secondary road. Walkers start on the lanes east of the road, not on the airfield.
+Data notes: the zone is `suburb`, because most footprints are outside the mapped aerodrome. The footprints outside the airfield are houses with house styles and three storeys. The 37 footprints inside it are institutional, two storeys. No footprint is removed: none crosses a road in the shots. The signs and awnings stand on the secondary road. Taxis start on the secondary road. Walkers start on the lanes east of the road, not on the airfield.
 
 ## POIs
 
