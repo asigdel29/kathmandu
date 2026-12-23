@@ -7,7 +7,7 @@
 - Guhyeshwari (गुह्येश्वरी) temple is mapped in the north-west with no building outline; Balaju has a Newar yogini temple of this name, described as the original of the Guhyeshwari temples.
 - Sensory detail: motorbikes and buses on the highway against the quiet of the wooded slope beside it.
 
-Data notes: the zone stays `suburb` with the default storeys. Eight footprints with a lane or road drawn through more than a fifth of their area are removed. Mapped schools and the clinic are `institutional` at their mapped storeys (gabled where the map says so); the NR College block is `institutional`; the Merobato research hub is a two-storey `commercial_glass` block; the small processing unit is a one-storey `tin_shed`. The temple has no footprint and is marked with a shrine prop. Taxi spawns sit in the left lane of the highway; pedestrian spawns are on the lanes; signs and awnings are on the frontage of the highway and Nepaltar Marg.
+Data notes: the zone stays `suburb` with the default storeys. Six footprints with a lane or road drawn through more than a fifth of their area are removed. Mapped schools and the clinic are `institutional` at their mapped storeys (gabled where the map says so); the NR College block is `institutional`; the Merobato research hub is a two-storey `commercial_glass` block; the small processing unit is a one-storey `tin_shed`. The temple has no footprint and is marked with a shrine prop. Taxi spawns sit in the left lane of the highway; pedestrian spawns are on the lanes; signs and awnings are on the frontage of the highway and Nepaltar Marg.
 
 ## POIs
 

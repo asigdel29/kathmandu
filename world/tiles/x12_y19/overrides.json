@@ -935,9 +935,6 @@
     "a1807294730": {
       "levels": 2
     },
-    "a1807294742": {
-      "remove": true
-    },
     "a1807294752": {
       "remove": true
     },
@@ -1069,5 +1066,5 @@
     }
   },
   "roads": {},
-  "notes": "Housing south of Swayambhu hill between the Ring Road and the Bishnumati side. Default storeys stay at 3. Footprints under 22 m2 are set to one storey and those under 40 m2 to two, where the data gives no storey count. Eight footprints whose centres sit inside a road surface are removed. The Ajima Hall building, the college, the kindergarten and the schools are styled institutional; two office buildings on the north-east side are styled commercial."
+  "notes": "Housing south of Swayambhu hill between the Ring Road and the Bishnumati side. Default storeys stay at 3. Footprints under 22 m2 are set to one storey and those under 40 m2 to two, where the data gives no storey count. Seven footprints whose centres sit inside a road surface are removed. The Ajima Hall building, the college, the kindergarten and the schools are styled institutional; two office buildings on the north-east side are styled commercial."
 }
