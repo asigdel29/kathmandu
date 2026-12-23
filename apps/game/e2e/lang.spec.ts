@@ -24,7 +24,9 @@ test('in Nepali the controls card, the pause menu and a toast are written in Dev
   await ready(page);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ne');
 
-  // The controls card is up on a first visit: its rows and its button are Nepali; the key caps stay keys.
+  // The controls card, from the pause menu: its rows and its button are Nepali; the key caps stay keys.
+  await page.keyboard.press('Escape');
+  await page.locator('[data-card="pause"]').getByRole('button', { name: /नियन्त्रण/ }).click();
   const controls = page.locator('[data-card="controls"]');
   await expect(controls).toHaveAttribute('data-open', 'true');
   await expect(controls.locator('.what').first()).toHaveText(DEVANAGARI);
@@ -33,8 +35,7 @@ test('in Nepali the controls card, the pause menu and a toast are written in Dev
   await page.keyboard.press('Escape');
   await expect(controls).toHaveAttribute('data-open', 'false');
 
-  // The pause menu.
-  await page.keyboard.press('Escape');
+  // The pause menu, back under the card.
   const pause = page.locator('[data-card="pause"]');
   await expect(pause).toHaveAttribute('data-open', 'true');
   await expect(pause).toHaveAttribute('aria-label', 'विराम');

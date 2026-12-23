@@ -83,15 +83,12 @@ function putWall(page: Page): Promise<void> {
 
 const peak = (page: Page) => page.evaluate(() => (window as unknown as { __peak: number }).__peak);
 
-/** Start in the taxi with the pad, and put the controls card away. */
+/** Start in the taxi with the pad. */
 async function start(page: Page): Promise<void> {
   await page.goto(START);
   await ready(page);
   await page.evaluate(() => { window.dispatchEvent(new Event('gamepadconnected')); });
   expect(await page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.driving)).toBe('taxi');
-  await expect(page.locator('[aria-label="Controls"]')).toHaveAttribute('data-open', 'true');
-  await tap(page, 9); // Start is Escape: the controls card goes away
-  await expect(page.locator('[aria-label="Controls"]')).toHaveAttribute('data-open', 'false');
   expect(await rumbles(page), 'a start in the taxi is no door').toEqual([]);
 }
 

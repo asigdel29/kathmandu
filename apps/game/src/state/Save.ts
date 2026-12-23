@@ -9,24 +9,29 @@
  * - `t` keeps the saved time unused;
  * - `vehicle` keeps the saved vehicle unused.
  * Entries that fail to parse, carry another version or hold malformed fields are ignored and cleared.
- * `controlsSeen` (optional) records that the first-load controls card was dismissed; a value that is not `true` counts as unseen.
+ * `controlsSeen` (optional) records that the player has seen the controls (the first-run steps are done); a value that is not
+ * `true` counts as unseen. `firstStep` (optional) is the step still to do; without it and `controlsSeen`, the steps start at the first.
  */
 import { isVehicleType, type VehicleKind as VehicleType } from '@ktm/schema/vehicle-types';
 
 export const SAVE_KEY = 'ktm.save.v1';
 export const SAVE_INTERVAL_MS = 5000;
 
+/** A first-run step (`ui/firstSteps.ts`). */
+export type FirstStep = 'move' | 'look' | 'enter';
 export interface SaveData {
   version: 1; x: number; y: number; z: number; heading: number; timeOfDay: number; vehicle: VehicleType | null; savedAt: number;
-  /** The first-load controls card has been dismissed; it is not shown again (`reset=1` forgets it). */
+  /** The first-run steps are done (older entries: the first-load controls card was dismissed); they are not shown again (`reset=1` forgets it). */
   controlsSeen?: boolean;
+  /** The first-run step still to do, once the first is done. */
+  firstStep?: FirstStep;
   /** The clock was in play mode (a played day or a `?t=` start): its time is restored. A live clock follows Kathmandu's real time and is not saved. */
   playing?: boolean;
   /** Landmark slugs visited (the tour counter); progress, not position, so a link never clears it. Absent in older entries. */
   visited?: string[];
 }
 export interface SaveStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
-export interface Resume { position?: { x: number; y: number; z: number; heading: number }; timeOfDay?: number; vehicle?: VehicleType; controlsSeen?: boolean; visited?: string[] }
+export interface Resume { position?: { x: number; y: number; z: number; heading: number }; timeOfDay?: number; vehicle?: VehicleType; controlsSeen?: boolean; firstStep?: FirstStep; visited?: string[] }
 export interface VisibilityTarget {
   addEventListener(type: 'visibilitychange', fn: () => void): void;
   removeEventListener(type: 'visibilitychange', fn: () => void): void;
@@ -53,7 +58,7 @@ export function parseSave(raw: string | null): SaveData | null {
   }
   const n = o as Record<(typeof NUMBER_FIELDS)[number], number>;
   const visited = Array.isArray(o.visited) && o.visited.every((s) => typeof s === 'string') ? (o.visited as string[]) : undefined;
-  return { version: 1, x: n.x, y: n.y, z: n.z, heading: n.heading, timeOfDay: n.timeOfDay, vehicle, savedAt: n.savedAt, ...(o.controlsSeen === true ? { controlsSeen: true } : {}), ...(o.playing === true ? { playing: true } : {}), ...(visited ? { visited } : {}) };
+  return { version: 1, x: n.x, y: n.y, z: n.z, heading: n.heading, timeOfDay: n.timeOfDay, vehicle, savedAt: n.savedAt, ...(o.controlsSeen === true ? { controlsSeen: true } : {}), ...(o.firstStep === 'look' || o.firstStep === 'enter' ? { firstStep: o.firstStep } : {}), ...(o.playing === true ? { playing: true } : {}), ...(visited ? { visited } : {}) };
 }
 
 /** Writes the entry; storage errors (quota, private mode) are swallowed. */
@@ -62,14 +67,15 @@ export function writeSave(storage: SaveStorage, d: SaveData): void {
 }
 
 /**
- * Remembers that the controls card was dismissed. An existing entry keeps its place and time; on a first visit
- * (nothing stored yet) the entry is made from `snapshot()`. Storage errors and a snapshot that is not ready are swallowed.
+ * Remembers the first-run step still to do (undefined: all are done). An existing entry keeps its place and time; on a first
+ * visit (nothing stored yet) the entry is made from `snapshot()`. Storage errors and a snapshot that is not ready are swallowed.
  */
-export function rememberControlsSeen(storage: SaveStorage, snapshot: () => SaveData): void {
+export function rememberFirstStep(storage: SaveStorage, snapshot: () => SaveData, step: FirstStep | undefined): void {
   let base: SaveData | null = null;
   try { base = parseSave(storage.getItem(SAVE_KEY)); } catch { /* storage unavailable */ }
   if (!base) { try { base = snapshot(); } catch { return; } }
-  writeSave(storage, { ...base, controlsSeen: true });
+  const { firstStep: _old, ...rest } = base;
+  writeSave(storage, step ? { ...rest, firstStep: step } : { ...rest, controlsSeen: true });
 }
 
 function clear(storage: SaveStorage): void {
@@ -92,6 +98,7 @@ export function loadResume(storage: SaveStorage, search: string): Resume {
   }
   if (!q.has('t') && save.playing) out.timeOfDay = save.timeOfDay;
   if (save.controlsSeen) out.controlsSeen = true;
+  if (save.firstStep) out.firstStep = save.firstStep;
   if (save.visited) out.visited = save.visited;
   return out;
 }

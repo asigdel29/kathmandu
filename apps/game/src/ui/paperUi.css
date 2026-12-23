@@ -92,8 +92,19 @@
 .tag.speed .extra { font: italic 600 calc(14px * var(--ui-text, 1))/1 var(--serif); margin-left: 4px; }
 .hud-debug { display: none; }
 /* the prompt for the action in reach, bottom centre: it comes and goes in place, nothing moves (a repeated action) */
-.hud-bc { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); margin-bottom: var(--safe-b, 0px); }
+.hud-bc { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); margin-bottom: var(--safe-b, 0px); display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .tag.reach { display: flex; align-items: center; gap: 10px; padding: 7px 14px 8px 9px; white-space: nowrap; font: 600 calc(12px * var(--ui-text, 1))/1 var(--serif); letter-spacing: .12em; text-transform: uppercase; transform: rotate(.3deg); transition: none; }
+.tag.step { display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(420px, 86vw); box-sizing: border-box; padding: 7px 14px 8px 12px; font: 600 calc(14px * var(--ui-text, 1))/1.3 var(--serif); transition: none; }
+.tag.step .count { color: var(--brick); font-size: calc(11px * var(--ui-text, 1)); letter-spacing: .08em; }
+.tag.step .key { white-space: nowrap; }
+/* what rises from the bottom edge stands above the step tag (two lines of it) */
+body:has(.tag.step:not([hidden])) :is(#toasts, .notice-wrap) { margin-bottom: calc(60px * var(--ui-text, 1)); }
+@media (pointer: coarse) { .hud-bc { bottom: calc(46% + 8px); } }
+/* a narrow window with a mouse: the step's column stands above the minimap, and what rises from the bottom above the column */
+@media (pointer: fine) and (max-width: 860px) and (min-height: 500px) {
+  body:has(.tag.step:not([hidden])) .hud-bc { bottom: 224px; }
+  body:has(.tag.step:not([hidden])) :is(#toasts, .notice-wrap) { bottom: calc(224px + 104px * var(--ui-text, 1)); margin-bottom: 0; }
+}
 
 /* Road names: type along the road, upright, on a strip of the interface's card stock; they come and go in place (no motion). */
 #road-names { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }

@@ -6,7 +6,7 @@
  * - a key press is a repeated action: 0 ms, nothing animates;
  * - a pointer press gets a short hinge tilt (a few degrees, ease-out, no overshoot);
  * - a system event that happens now and then (a mission ending) gets a slightly longer tilt;
- * - a first-time moment (the controls card on first load) gets the paper rise, once, with one overshoot.
+ * - a first-time moment (the first mission banner) gets the paper rise, once, with one overshoot.
  * Reduced motion keeps opacity and drops the movement.
  */
 export type Trigger = 'key' | 'pointer' | 'system' | 'first-time';

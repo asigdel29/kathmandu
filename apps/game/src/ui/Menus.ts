@@ -1,7 +1,7 @@
 import type { HudView, ListView } from '../missions/MissionSystem.ts';
 import { Card, h, pressable } from './Cards.ts';
 import { keymap } from '../input/keymap.ts';
-import { CONTROLS, EXPLORE_CONTROLS, MOVE_CODES } from './controls.ts';
+import { CONTROLS, EXPLORE_CONTROLS } from './controls.ts';
 import { markerIcon, soundIcon } from './icons.ts';
 import type { MissionCards } from './MissionCards.ts';
 import type { Trigger } from './motion.ts';
@@ -13,8 +13,6 @@ export interface MenuHandlers {
   /** Toggle the game clock's pause (the pause menu follows `paused`). */
   onTogglePause(): void;
   onToggleSound(): void;
-  /** The controls card was dismissed: remember it. */
-  onControlsSeen(): void;
 }
 
 export interface MenuState {
@@ -34,8 +32,8 @@ export const TERRAIN_CREDIT = 'Terrain: Mapzen/AWS Terrain Tiles. Map data: Open
 /**
  * The paper cards: the pause menu and the controls card, plus the mission cards once missions have loaded
  * (`attachMissions`). All of them are `Card`s, so each opens by the motion its trigger earns (motion.ts): keys are
- * instant, a pointer press tilts the card on its hinge, the first-load controls card and the first mission banner
- * rise once. State comes in through `sync()` every frame; a card only touches the DOM when something changed.
+ * instant, a pointer press tilts the card on its hinge, the first mission banner rises once. State comes in through
+ * `sync()` every frame; a card only touches the DOM when something changed.
  */
 export class PaperMenus {
   private pointerNext: Trigger | null = null;
@@ -47,8 +45,6 @@ export class PaperMenus {
   private soundMuted: boolean | undefined;
 
   private readonly controls: Card;
-  private controlsFirst = false;
-  private controlsOpenedFromPause = false;
   private readonly walkGrid: HTMLElement;
   private readonly exploreGrid: HTMLElement;
 
@@ -66,7 +62,7 @@ export class PaperMenus {
       h('div', { class: 'sheet front' }, heading('विराम', 'Paused'), this.pauseLine, h('div', { class: 'menu' }, resume, controlsBtn, this.soundBtn), h('div', { class: 'foot credit' }, h('span', { text: TERRAIN_CREDIT }))));
     this.pause = new Card(h('div', { class: 'center', role: 'dialog', 'aria-label': t('pause.title'), 'data-card': 'pause' }, pauseHinge), pauseHinge, 'top');
     pressable(resume, () => { this.pointerNext = 'pointer'; handlers.onTogglePause(); });
-    pressable(controlsBtn, () => this.openControls('pointer', true));
+    pressable(controlsBtn, () => this.openControls('pointer'));
     pressable(this.soundBtn, () => handlers.onToggleSound());
 
     // Controls card (bottom centre, standing up from its lower crease): one grid per camera mode, the active one shown.
@@ -105,25 +101,15 @@ export class PaperMenus {
 
   get controlsOpen(): boolean { return this.controls.isOpen; }
 
-  /** Show the controls card: on first load it rises once (`first`); from the pause menu it tilts in. */
-  openControls(trigger: Trigger, fromPause = false): void {
-    this.controlsFirst = trigger === 'first-time';
-    this.controlsOpenedFromPause = fromPause;
-    this.controls.set(true, trigger);
-  }
+  /** Show the controls card over the pause menu. */
+  openControls(trigger: Trigger): void { this.controls.set(true, trigger); }
 
-  private dismissControls(trigger: Trigger): void {
-    if (!this.controls.isOpen) return;
-    this.controls.set(false, trigger);
-    this.controlsFirst = false;
-    this.handlers.onControlsSeen();
-  }
+  private dismissControls(trigger: Trigger): void { this.controls.set(false, trigger); }
 
   private onKey(e: KeyboardEvent): void {
     if (e.repeat) return;
     if (this.controls.isOpen) {
-      if (e.code === 'Escape' || e.code === 'Enter') { this.dismissControls('key'); e.preventDefault(); return; }
-      if (this.controlsFirst && MOVE_CODES.has(e.code)) this.dismissControls('key');
+      if (e.code === 'Escape' || e.code === 'Enter') { this.dismissControls('key'); e.preventDefault(); }
       return;
     }
     if (e.code === 'Escape') this.handlers.onTogglePause();
@@ -135,8 +121,7 @@ export class PaperMenus {
     this.pointerNext = null;
 
     // Pause menu: shown while paused, except while the controls card (opened from it) is up.
-    if (!s.paused) this.controlsOpenedFromPause = false;
-    const pauseShown = s.paused && !s.listOpen && !(this.controls.isOpen && this.controlsOpenedFromPause);
+    const pauseShown = s.paused && !s.listOpen && !this.controls.isOpen;
     if (s.muted !== this.soundMuted) {
       this.soundMuted = s.muted;
       this.soundBtn.innerHTML = '';
