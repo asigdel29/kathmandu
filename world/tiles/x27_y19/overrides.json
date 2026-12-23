@@ -1,3 +1,5 @@
 {
-  "buildings": {}
+  "buildings": {
+    "a2784668214": { "levels": 1, "style": "tin_shed", "roof": "flat" }
+  }
 }
