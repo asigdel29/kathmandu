@@ -201,3 +201,13 @@ describe('the live clock is not restored', () => {
     expect(parseSave(JSON.stringify({ ...save, playing: 'yes' }))?.playing).toBeUndefined();
   });
 });
+
+describe('the time a first-run step has been on show', () => {
+  it('is restored with the step, and a new step starts without it', () => {
+    const s = stored({ firstStep: 'look', stepTime: 90 });
+    expect(loadResume(s, '').stepTime).toBe(90);
+    rememberFirstStep(s, () => save, 'enter');
+    expect(loadResume(s, '').stepTime).toBeUndefined();
+    expect(parseSave(JSON.stringify({ ...save, stepTime: -1 }))).toEqual(save);
+  });
+});

@@ -38,10 +38,23 @@ const covering = (page: Page, selectors: string[]) => page.evaluate((list) => {
   const boxes = list.flatMap((s) => [...document.querySelectorAll(s)].map((el) => ({ s, r: el.getBoundingClientRect() }))).filter((b) => b.r.width > 0 && b.r.height > 0);
   return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.r.left < b.r.right && b.r.left < a.r.right && a.r.top < b.r.bottom && b.r.top < a.r.bottom).map((b) => `${a.s} / ${b.s}`));
 }, selectors);
-const toast = (page: Page) => page.evaluate(() => { (window as unknown as KtmWindow).__ktm!.drive!.toaster.show({ id: 1, tone: 'plain', text: 'A toast to measure' }); });
+const toast = (page: Page, text = 'A toast to measure') => page.evaluate((words) => { (window as unknown as KtmWindow).__ktm!.drive!.toaster.show({ id: 1, tone: 'plain', text: words }); }, text);
 
-test.describe('phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+/** The phone, upright and on its side: where the stick thumb goes down and where the look finger drags. */
+const PHONES = [
+  { viewport: { width: 390, height: 844 }, stick: { x: 90, y: 700 }, look: { x: 300, y: 420 } },
+  { viewport: { width: 844, height: 390 }, stick: { x: 90, y: 320 }, look: { x: 500, y: 200 } },
+];
+/** What the step tag must never cover. */
+const AROUND = ['#touch .touch-btn', '#touch .touch-stick-hint', '#minimap', '#modebar', '#mission .tag.idle', '.hud-cam .btn', '#layers-btn', '.hud-tl .tag', '.hud-tr .tag', '.hud-tr .btn'];
+/** The tag stays clear of the middle of the screen, where the walker stands. */
+const overWalker = (page: Page) => page.evaluate(() => {
+  const r = document.querySelector('#hud .tag.step')!.getBoundingClientRect();
+  return r.left < innerWidth / 2 + 30 && r.right > innerWidth / 2 - 30 && r.top < innerHeight / 2 + 40 && r.bottom > innerHeight / 2 - 40;
+});
+
+for (const phone of PHONES) test.describe(`phone ${phone.viewport.width}x${phone.viewport.height}`, () => {
+  test.use({ viewport: phone.viewport, hasTouch: true, isMobile: true });
 
   test('a first visit does move, look and enter by touch, and no step names a key', async ({ page }) => {
     const errors: Error[] = [];
@@ -61,21 +74,23 @@ test.describe('phone', () => {
     await noKey();
     const from = await page.evaluate(() => { const p = (window as unknown as KtmWindow).__ktm!.player.position; return { x: p.x, y: p.y, z: p.z }; });
 
-    await finger('touchStart', 90, 700);
-    await finger('touchMove', 90, 670);
+    await finger('touchStart', phone.stick.x, phone.stick.y);
+    await finger('touchMove', phone.stick.x, phone.stick.y - 30);
     await expect(step(page)).toContainText('2/3', { timeout: 30_000 });
     await finger('touchEnd');
     await noKey();
     expect((await saved(page))?.firstStep).toBe('look');
 
-    await finger('touchStart', 300, 420);
-    await finger('touchMove', 180, 420);
+    await finger('touchStart', phone.look.x, phone.look.y);
+    await finger('touchMove', phone.look.x - 120, phone.look.y);
     await finger('touchEnd');
     await expect(step(page)).toContainText('3/3', { timeout: 20_000 });
     await noKey();
-    await toast(page);
-    expect(await covering(page, ['#hud .tag.step', '#toasts .toast', '#touch .touch-btn', '#touch .touch-stick-hint', '#minimap'])).not.toContainEqual(expect.stringContaining('.tag.step'));
-    expect(await covering(page, ['#hud .tag.step', '#toasts .toast'])).toEqual([]);
+    await toast(page, 'A toast long enough to take a second line on a phone screen, as a fare does');
+    await expect(page.locator('#toasts .toast')).toBeVisible();
+    const hit = await covering(page, ['#hud .tag.step', '#toasts .toast', ...AROUND]);
+    expect(hit.filter((pair) => pair.includes('.tag.step'))).toEqual([]);
+    expect(await overWalker(page), 'the tag is over the walker').toBe(false);
 
     await page.evaluate((p) => { (window as unknown as KtmWindow).__ktm!.player.teleport(p.x, p.y, p.z); }, from); // back beside the taxi
     await expect(touch).toHaveAttribute('data-door', 'enter');
@@ -98,6 +113,7 @@ test('a save that has seen the controls shows no step', async ({ page }) => {
   await page.keyboard.down('w');
   await page.waitForTimeout(500);
   await page.keyboard.up('w');
+  await expect(step(page), 'the tag is on the page').toBeAttached();
   await expect(step(page)).toBeHidden();
 });
 

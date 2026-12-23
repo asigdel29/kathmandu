@@ -1259,12 +1259,12 @@ async function main(): Promise<void> {
     const kit = await loadUi();
     kit.installControls(input, readControlsMoment);
     promptTag = new kit.ActionPromptTag(document.getElementById('hud')!);
-    // above the prompt, in its column
-    stepTag = new kit.FirstStepTag(promptTag.el.parentElement!, config.test ? undefined : firstStep, (next) => {
+    // near the top centre (ui/paperUi.css), clear of the walker and the thumbs
+    stepTag = new kit.FirstStepTag(document.getElementById('hud')!, config.test ? undefined : firstStep, (next) => {
       firstStep = next;
       controlsSeen ||= next === undefined;
       rememberFirstStep(storage, snapshot, next);
-    });
+    }, resume.stepTime);
   };
   if (!lean) await installControls(); else defer('controls', 2, installControls);
   // Sail and Fly: before the first frame for a ride a link asks for, else just after it.
@@ -1429,7 +1429,7 @@ async function main(): Promise<void> {
   const snapshot = (): SaveData => {
     const car: Vehicle | null = driving;
     const p = car ? car.group.position : sailing || flight ? lastFoot : player.position;
-    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : firstStep && firstStep !== 'move' ? { firstStep } : {}), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
+    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : { ...(firstStep && firstStep !== 'move' ? { firstStep } : {}), ...(stepTag?.shownS ? { stepTime: Math.round(stepTag.shownS) } : {}) }), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
 
@@ -1577,7 +1577,7 @@ async function main(): Promise<void> {
       mode: exploring ? 'explore' : car ? 'drive' : sailing ? 'sail' : flight ? 'fly' : 'walk',
       x: exploring ? director.view.x : player.position.x, z: exploring ? director.view.z : player.position.z,
       heading: director.view.heading, dist: director.view.dist, near: nearVehicle,
-    }, input.lastDevice);
+    }, input.lastDevice, frameDt);
     latency.lap('camera');
     // V walks from the map camera and returns to it; the hand-off is a move, never a cut.
     if (input.wasPressed('KeyV')) {

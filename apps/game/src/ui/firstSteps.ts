@@ -19,6 +19,8 @@ const MOVED_SHARE = 0.05;
 const TURNED_DEG = 15;
 /** A frame that carries the player farther than this is a jump (a teleport, a hand-off), not a move. */
 const JUMP_M = 3;
+/** A step on show this long in play, over all visits, seconds, is not wanted: the tag goes for good. */
+export const STEP_LIMIT_S = 180;
 
 /** The step after `step` when the player did `done`; any other action changes nothing. Undefined: all steps are done. */
 export function advanceStep(step: FirstStep | undefined, done: FirstStep): FirstStep | undefined {
@@ -68,19 +70,30 @@ export class FirstStepTag {
   private moved = 0;
   private turned = 0;
   private seen: unknown[] = [];
+  private shown: number;
 
   /** `step`: the one still to do (undefined: none). `done` hears each step as it changes, for the save. */
-  constructor(parent: HTMLElement, private step: FirstStep | undefined, private readonly done: (next: FirstStep | undefined) => void) {
+  constructor(parent: HTMLElement, private step: FirstStep | undefined, private readonly done: (next: FirstStep | undefined) => void, shownS = 0) {
+    this.shown = shownS;
     parent.prepend(this.el);
     // a key the player changed prints at once
     keymap.onChange(() => { this.seen = []; });
   }
 
-  /** The moment (undefined: the world takes no input now, e.g. a menu is open) and the device the player used last. */
-  show(m: StepMoment | undefined, device: Device): void {
+  /** How long the step on show has been on the screen in play, seconds (for the save). */
+  get shownS(): number { return this.shown; }
+
+  /** The moment (undefined: the world takes no input now, e.g. a menu is open), the device the player used last and the frame's time. */
+  show(m: StepMoment | undefined, device: Device, dt: number): void {
     if (this.step && m) this.watch(m);
     else this.last = undefined;
-    const at = this.step && (m?.mode === 'walk' || m?.mode === 'explore') ? m : undefined;
+    const onFoot = m?.mode === 'walk' || m?.mode === 'explore';
+    // a frame longer than a second is a stall, not play
+    if (this.step && onFoot && (this.shown += Math.min(dt, 1)) >= STEP_LIMIT_S) {
+      this.step = undefined;
+      this.done(undefined);
+    }
+    const at = this.step && onFoot ? m : undefined;
     const next = [at && this.step, at?.mode, at?.near, device, lang()];
     if (next.every((v, i) => v === this.seen[i])) return;
     this.seen = next;
@@ -117,7 +130,7 @@ export class FirstStepTag {
     const next = advanceStep(this.step, action);
     if (next === this.step) return;
     this.step = next;
-    this.moved = this.turned = 0;
+    this.moved = this.turned = this.shown = 0;
     this.done(next);
   }
 }

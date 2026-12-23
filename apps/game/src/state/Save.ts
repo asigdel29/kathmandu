@@ -25,13 +25,15 @@ export interface SaveData {
   controlsSeen?: boolean;
   /** The first-run step still to do, once the first is done. */
   firstStep?: FirstStep;
+  /** How long that step has been on show, seconds (the tag goes for good after a limit). */
+  stepTime?: number;
   /** The clock was in play mode (a played day or a `?t=` start): its time is restored. A live clock follows Kathmandu's real time and is not saved. */
   playing?: boolean;
   /** Landmark slugs visited (the tour counter); progress, not position, so a link never clears it. Absent in older entries. */
   visited?: string[];
 }
 export interface SaveStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
-export interface Resume { position?: { x: number; y: number; z: number; heading: number }; timeOfDay?: number; vehicle?: VehicleType; controlsSeen?: boolean; firstStep?: FirstStep; visited?: string[] }
+export interface Resume { position?: { x: number; y: number; z: number; heading: number }; timeOfDay?: number; vehicle?: VehicleType; controlsSeen?: boolean; firstStep?: FirstStep; stepTime?: number; visited?: string[] }
 export interface VisibilityTarget {
   addEventListener(type: 'visibilitychange', fn: () => void): void;
   removeEventListener(type: 'visibilitychange', fn: () => void): void;
@@ -58,7 +60,7 @@ export function parseSave(raw: string | null): SaveData | null {
   }
   const n = o as Record<(typeof NUMBER_FIELDS)[number], number>;
   const visited = Array.isArray(o.visited) && o.visited.every((s) => typeof s === 'string') ? (o.visited as string[]) : undefined;
-  return { version: 1, x: n.x, y: n.y, z: n.z, heading: n.heading, timeOfDay: n.timeOfDay, vehicle, savedAt: n.savedAt, ...(o.controlsSeen === true ? { controlsSeen: true } : {}), ...(o.firstStep === 'look' || o.firstStep === 'enter' ? { firstStep: o.firstStep } : {}), ...(o.playing === true ? { playing: true } : {}), ...(visited ? { visited } : {}) };
+  return { version: 1, x: n.x, y: n.y, z: n.z, heading: n.heading, timeOfDay: n.timeOfDay, vehicle, savedAt: n.savedAt, ...(o.controlsSeen === true ? { controlsSeen: true } : {}), ...(o.firstStep === 'look' || o.firstStep === 'enter' ? { firstStep: o.firstStep } : {}), ...(typeof o.stepTime === 'number' && o.stepTime > 0 && Number.isFinite(o.stepTime) ? { stepTime: o.stepTime } : {}), ...(o.playing === true ? { playing: true } : {}), ...(visited ? { visited } : {}) };
 }
 
 /** Writes the entry; storage errors (quota, private mode) are swallowed. */
@@ -74,7 +76,7 @@ export function rememberFirstStep(storage: SaveStorage, snapshot: () => SaveData
   let base: SaveData | null = null;
   try { base = parseSave(storage.getItem(SAVE_KEY)); } catch { /* storage unavailable */ }
   if (!base) { try { base = snapshot(); } catch { return; } }
-  const { firstStep: _old, ...rest } = base;
+  const { firstStep: _old, stepTime: _time, ...rest } = base;
   writeSave(storage, step ? { ...rest, firstStep: step } : { ...rest, controlsSeen: true });
 }
 
@@ -99,6 +101,7 @@ export function loadResume(storage: SaveStorage, search: string): Resume {
   if (!q.has('t') && save.playing) out.timeOfDay = save.timeOfDay;
   if (save.controlsSeen) out.controlsSeen = true;
   if (save.firstStep) out.firstStep = save.firstStep;
+  if (save.stepTime) out.stepTime = save.stepTime;
   if (save.visited) out.visited = save.visited;
   return out;
 }
