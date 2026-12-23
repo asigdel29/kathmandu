@@ -195,9 +195,13 @@ const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new M
 /** An idle moment, for what can wait for one. */
 const idleGap = (): Promise<void> => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 120 }); else setTimeout(r, 40); });
 
-/** localStorage, or an inert stand-in where the browser denies access to it. */
+/** localStorage, in which what the browser denies (the whole of it, or one call) reads as empty and writes nothing. */
 function saveStorage(): SaveStorage {
-  try { return window.localStorage; } catch { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; }
+  return {
+    getItem: (k) => { try { return window.localStorage.getItem(k); } catch { return null; } },
+    setItem: (k, v) => { try { window.localStorage.setItem(k, v); } catch { /* denied or full */ } },
+    removeItem: (k) => { try { window.localStorage.removeItem(k); } catch { /* denied */ } },
+  };
 }
 
 /** Errors are caught from the first moment (the trap of index.html, boot/errorTrap.ts) and reported by a late part. */

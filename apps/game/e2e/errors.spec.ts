@@ -91,3 +91,16 @@ test('an error in a late part leaves the game running and sends one report', asy
   expect(await page.evaluate(() => (window as unknown as KtmWindow).__ktm!.clock.time), 'the clock runs').not.toBe(t0);
   await expect(page.locator('#picture-stopped')).toHaveCount(0);
 });
+
+test('a storage in which every method throws does not stop the game', async ({ page }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (e) => { errors.push(e); });
+  await page.addInitScript(() => {
+    const no = (): never => { throw new DOMException('denied', 'SecurityError'); };
+    for (const name of ['getItem', 'setItem', 'removeItem', 'clear', 'key'] as const) Object.defineProperty(Storage.prototype, name, { value: no });
+  });
+  await page.goto('/?traffic=0');
+  await ready(page);
+  await page.waitForTimeout(2000); // the late parts have read their settings
+  expect(errors.map((e) => e.message), 'page errors').toEqual([]);
+});
