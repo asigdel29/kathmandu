@@ -1,0 +1,34 @@
+{
+  "buildings": {
+    "a684996740": {
+      "remove": true
+    },
+    "a2377598354": {
+      "style": "institutional"
+    },
+    "a423782642": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a423781924": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a447007152": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a447007154": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a1146982118": {
+      "style": "institutional",
+      "name": "Shankharapur Polytechnic Institute"
+    },
+    "a423781880": {
+      "style": "temple_brick",
+      "name": "Shingini Temple"
+    }
+  }
+}
