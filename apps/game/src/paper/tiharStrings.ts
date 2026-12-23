@@ -12,6 +12,8 @@ import { glowingPaper } from './materials.ts';
 import { bakeRiseCurves, CURVE_SECONDS, flapAt, type RiseCurves } from './buildings/rise.ts';
 import { buildStringArrays, stringPairs, type Pole } from '../weather/strings.ts';
 import { PRACTICALS } from './palette.ts';
+import { propBaseY } from '../world/propPlacement.ts';
+import type { LoadedTile } from '../world/TileLoader.ts';
 
 /** Poles the cords tie to. */
 const POLE_TYPES = new Set(['powerpole', 'streetlight']);
@@ -50,10 +52,11 @@ export class TiharStrings {
     for (const e of this.entries.values()) { if (on) this.build(e); else this.fold(e); }
   }
 
-  addTile(tile: { id: TileId; props?: { props: { type: string; x: number; y: number; z: number }[] }; meta: { zone?: string } }): void {
+  /** Take the tile's poles, at the height their cards stand, and hang its cords between them. */
+  addTile(tile: Pick<LoadedTile, 'id' | 'props' | 'meta' | 'page'>): void {
     if (!tile.props || !isCoreZone(tile.meta.zone) || this.entries.has(tile.id)) return;
     const o = tileOrigin(tile.id);
-    const poles = tile.props.props.filter((p) => POLE_TYPES.has(p.type)).map((p) => ({ x: o.x + p.x, y: p.y, z: o.z + p.z }));
+    const poles = tile.props.props.filter((p) => POLE_TYPES.has(p.type)).map((p) => ({ x: o.x + p.x, y: propBaseY(tile.page, p.type, p.x, p.y, p.z), z: o.z + p.z }));
     const e: Entry = { id: tile.id, poles, zone: tile.meta.zone, start: this.time + STRING_LAG_S };
     this.entries.set(tile.id, e);
     if (this.enabled) this.build(e);

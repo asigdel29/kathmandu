@@ -14,7 +14,7 @@ meet, this contract wins for anything the player operates more than a few times 
    `ease-out` alone (too weak). Hover and colour: `ease`. Constant motion (meters, progress): `linear`.
 3. **Durations.** Buttons 100-160 ms; tooltips and small popovers 125-200 ms; dropdowns and pickers 150-250 ms;
    cards and drawers 200-300 ms (the only things allowed to reach 300). Nothing in the interface is longer than 300 ms
-   except first-time narrative moments (a tour caption, "Fare paid", the controls card on first load), which may
+   except first-time narrative moments (a tour caption, "Fare paid"), which may
    take the paper rise (<= 600 ms) once.
 4. **Physics.** Enter from `scale(0.95)` + `opacity: 0`, never `scale(0)`. Pressables get `transform: scale(0.97)`
    on `:active` (100-160 ms). Popovers scale from their trigger (`transform-origin` at the trigger); modals stay

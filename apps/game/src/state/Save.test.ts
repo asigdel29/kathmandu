@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadResume, parseSave, rememberControlsSeen, SAVE_KEY, type SaveData, type SaveStorage, serialiseSave, startAutosave, writeSave } from './Save.ts';
+import { loadResume, parseSave, rememberFirstStep, SAVE_KEY, type SaveData, type SaveStorage, serialiseSave, startAutosave, writeSave } from './Save.ts';
 
 class FakeStorage implements SaveStorage {
   readonly map = new Map<string, string>();
@@ -156,27 +156,29 @@ describe('the controls-card flag', () => {
     expect(loadResume(s, '?tile=x14_y17&t=06:00&vehicle=taxi').controlsSeen).toBe(true);
     expect(loadResume(stored(), '').controlsSeen).toBeUndefined();
   });
-  it('reset=1 forgets it, so the card shows again', () => {
+  it('reset=1 forgets it, so the first steps show again', () => {
     const s = stored({ controlsSeen: true });
     expect(loadResume(s, '?reset=1')).toEqual({});
     expect(loadResume(s, '').controlsSeen).toBeUndefined();
   });
-  it('rememberControlsSeen keeps the stored position and sets the flag', () => {
-    const s = stored();
-    rememberControlsSeen(s, () => ({ ...save, x: 999 }));
+  it('rememberFirstStep done keeps the stored position, sets the flag and drops the step', () => {
+    const s = stored({ firstStep: 'enter' });
+    rememberFirstStep(s, () => ({ ...save, x: 999 }), undefined);
     expect(parseSave(s.getItem(SAVE_KEY))).toEqual({ ...save, controlsSeen: true });
   });
-  it('rememberControlsSeen writes a fresh entry from the snapshot on a first visit', () => {
+  it('rememberFirstStep keeps the next step, and a load restores it', () => {
     const s = new FakeStorage();
-    rememberControlsSeen(s, () => ({ ...save, x: 5 }));
-    expect(loadResume(s, '').controlsSeen).toBe(true);
+    rememberFirstStep(s, () => ({ ...save, x: 5 }), 'look');
+    expect(loadResume(s, '').firstStep).toBe('look');
+    expect(loadResume(s, '').controlsSeen).toBeUndefined();
     expect(parseSave(s.getItem(SAVE_KEY))?.x).toBe(5);
+    expect(parseSave(JSON.stringify({ ...save, firstStep: 'swim' }))).toEqual(save);
   });
-  it('rememberControlsSeen survives a storage that throws or a snapshot that is not ready', () => {
+  it('rememberFirstStep survives a storage that throws or a snapshot that is not ready', () => {
     const bad: SaveStorage = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('quota'); }, removeItem: () => { throw new Error('denied'); } };
-    expect(() => rememberControlsSeen(bad, () => save)).not.toThrow();
+    expect(() => rememberFirstStep(bad, () => save, undefined)).not.toThrow();
     const s = new FakeStorage();
-    expect(() => rememberControlsSeen(s, () => { throw new Error('not ready'); })).not.toThrow();
+    expect(() => rememberFirstStep(s, () => { throw new Error('not ready'); }, 'look')).not.toThrow();
     expect(s.map.has(SAVE_KEY)).toBe(false);
   });
   it('autosave snapshots that carry the flag keep it', () => {
@@ -197,5 +199,15 @@ describe('the live clock is not restored', () => {
     expect(loadResume(live, '').position).toBeDefined();
     expect(loadResume(stored(), '').timeOfDay).toBe(7.75);
     expect(parseSave(JSON.stringify({ ...save, playing: 'yes' }))?.playing).toBeUndefined();
+  });
+});
+
+describe('the time a first-run step has been on show', () => {
+  it('is restored with the step, and a new step starts without it', () => {
+    const s = stored({ firstStep: 'look', stepTime: 90 });
+    expect(loadResume(s, '').stepTime).toBe(90);
+    rememberFirstStep(s, () => save, 'enter');
+    expect(loadResume(s, '').stepTime).toBeUndefined();
+    expect(parseSave(JSON.stringify({ ...save, stepTime: -1 }))).toEqual(save);
   });
 });

@@ -29,7 +29,6 @@ test('the prompt shows in the frame the taxi comes in reach and goes when the wa
   }, null, { timeout: READY_MS });
   const hud = await page.locator('#hud').textContent();
   expect(hud?.startsWith('error:') ? hud : '', 'hud reports an error').toBe('');
-  await page.keyboard.press('Escape'); // the first-load controls card
 
   const prompt = page.locator('#hud .tag.reach');
   // in the taxi: the prompt is to step out, with the key the player used

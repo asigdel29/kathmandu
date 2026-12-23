@@ -1,11 +1,22 @@
 import * as THREE from 'three';
 import type { Prop } from '@ktm/schema';
+import type { TilePage } from '../paper/index.ts';
 
 export { assignVariants, hash2, KIND_META, RENDERED, TREE_SPECIES, TREE_VARIANTS_PER_SPECIES, TWIN_WIDTHS, type PropType } from '../paper/props/meta.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const qYaw = new THREE.Quaternion();
 const pos = new THREE.Vector3(), scl = new THREE.Vector3();
+
+/** Only free props sit on the page. Walls, roofs and utility spans have their own anchors. */
+const ON_GROUND = new Set<string>([
+  'shrine', 'prayer_flags', 'streetlight', 'tree', 'billboard', 'parked_bike', 'vendor_cart', 'rubbish_pile', 'puddle',
+] satisfies Prop['type'][]);
+
+/** The height of a prop's foot at tile-local (x, z): its height above the smooth ground, kept above the printed step. */
+export function propBaseY(page: Pick<TilePage, 'stepOffset'> | undefined, type: string, x: number, y: number, z: number): number {
+  return page && ON_GROUND.has(type) ? y + page.stepOffset(x, z) : y;
+}
 
 /**
  * Instance matrix of a prop in a tile whose origin is `origin`. Pieces face +Z; `rotY` is the heading (local +Z ends up

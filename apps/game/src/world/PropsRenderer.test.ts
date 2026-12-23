@@ -1,0 +1,129 @@
+/** Check prop feet and attachments against the triangles of a printed hill. */
+import * as THREE from 'three';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { BASE_ELEVATION_M, HEIGHTMAP_N, heightAt, tileOrigin } from '@ktm/geo';
+import type { Prop } from '@ktm/schema';
+import { installCanvas } from '../paper/buildings/testing.ts';
+import { buildPage, PaperMaterials, type TilePage } from '../paper/index.ts';
+import { paperTextures } from '../paper/lib/paperkit-3d.js';
+import { planProps } from '../paper/props/plan.ts';
+import { TiharStrings } from '../paper/tiharStrings.ts';
+import { CORD_HEIGHT_M } from '../weather/strings.ts';
+import { LAMP_HEAD_HEIGHT_M } from './lighting.ts';
+import { PropsRenderer } from './PropsRenderer.ts';
+import type { LoadedTile } from './TileLoader.ts';
+
+const id = 'x14_y17';
+const origin = tileOrigin(id);
+// A 32 m rise over 100 m between two flat areas. Each triangle lies on the same plane as its cell.
+const height = Float32Array.from({ length: HEIGHTMAP_N ** 2 }, (_, i) =>
+  BASE_ELEVATION_M + 5 + 4 * Math.min(8, Math.max(0, i % HEIGHTMAP_N - 16)));
+let mats: PaperMaterials;
+let hill: TilePage;
+let smooth: TilePage;
+
+beforeAll(async () => {
+  installCanvas();
+  vi.stubGlobal('document', { createElement: () => new OffscreenCanvas(1, 1) });
+  const paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, { size: 64 });
+  mats = new PaperMaterials(paper);
+  const input = { id, lod: 0 as const, zone: 'old-core', height, neighbour: () => undefined, tints: new Float32Array(height.length * 3), paper };
+  hill = await buildPage(input);
+  smooth = await buildPage({ ...input, flat: () => true });
+});
+
+afterAll(() => {
+  hill.dispose();
+  smooth.dispose();
+  vi.unstubAllGlobals();
+});
+
+/** Use the tile elevation, not the printed surface, for the input props. */
+function prop(type: Prop['type'], x: number, lift = 0): Prop {
+  const z = 317;
+  return { type, x, z, y: heightAt(height, x, z) - BASE_ELEVATION_M + lift, rotY: 0, scale: 1 };
+}
+
+/** A full-detail tile with no other scene content. */
+function tileFor(props: Prop[]): LoadedTile {
+  return {
+    id, lod: 0, height, page: hill, props: { props }, group: new THREE.Group(), waterTris: new Float32Array(),
+    meta: { zone: 'old-core' } as LoadedTile['meta'],
+  };
+}
+
+/** Read the top face directly from the mesh, independent of its height lookup. */
+function ground(page: TilePage, p: Prop): number {
+  const ray = new THREE.Raycaster(new THREE.Vector3(p.x, 100, p.z), new THREE.Vector3(0, -1, 0));
+  return ray.intersectObject(page.group)[0]!.point.y;
+}
+
+/** Read the foot of a visible card from its instance matrix. */
+function footY(scene: THREE.Scene, type: string): number {
+  const mesh = scene.children.find((o) => o.visible && o.name.startsWith(`props:${type}:`));
+  if (!(mesh instanceof THREE.InstancedMesh)) throw new Error(`No visible ${type}`);
+  const matrix = new THREE.Matrix4();
+  mesh.getMatrixAt(0, matrix);
+  return new THREE.Vector3().setFromMatrixPosition(matrix).y;
+}
+
+it('raises a shrine and lowers a lamp onto different steps, then reuses the plan on a smooth page', () => {
+  const shrine = prop('shrine', 250);
+  const lamp = { ...prop('streetlight', 293.75), scale: 1.25 };
+  const props = [shrine, lamp];
+  const tile = { ...tileFor(props), propPlan: planProps(props) };
+  const scene = new THREE.Scene();
+  const renderer = new PropsRenderer(scene, mats);
+  renderer.standing = true;
+  const shrineY = ground(hill, shrine);
+  const lampY = ground(hill, lamp);
+  expect(shrineY - shrine.y).toBeGreaterThan(2.9);
+  expect(lampY - lamp.y).toBeLessThan(-2.9);
+
+  renderer.addTile(tile);
+  renderer.update(0, new THREE.Vector3(origin.x + shrine.x, shrineY, origin.z + shrine.z));
+  expect(footY(scene, 'shrine')).toBeCloseTo(shrineY);
+  expect(footY(scene, 'planter')).toBeCloseTo(shrineY);
+  expect(footY(scene, 'streetlight')).toBeCloseTo(lampY);
+  expect([...renderer.sites('shrine')][0]!.y).toBeCloseTo(shrineY);
+  expect([...renderer.lamps()][0]!.y).toBeCloseTo(lampY + LAMP_HEAD_HEIGHT_M * lamp.scale);
+
+  renderer.removeTile(id);
+  renderer.addTile({ ...tile, page: smooth });
+  expect(footY(scene, 'shrine')).toBeCloseTo(ground(smooth, shrine));
+  expect(footY(scene, 'streetlight')).toBeCloseTo(ground(smooth, lamp));
+  expect([...renderer.lamps()]).toHaveLength(1);
+  expect([...tile.propPlan.y.slice(0, 2)]).toEqual([shrine.y, lamp.y]);
+});
+
+it('keeps the authored lift on the hill and leaves the flat valley alone without a precomputed plan', () => {
+  const raised = prop('vendor_cart', 250, 0.4);
+  const valley = prop('tree', 70);
+  const renderer = new PropsRenderer(new THREE.Scene(), mats);
+  renderer.addTile(tileFor([raised, valley]));
+  expect([...renderer.sites('vendor_cart')][0]!.y).toBeCloseTo(ground(hill, raised) + 0.4);
+  expect([...renderer.sites('tree')][0]!.y).toBeCloseTo(ground(hill, valley));
+});
+
+it('keeps wall, roof and utility anchors fixed and ties the light cord to the adjusted lamp', () => {
+  const lamp = prop('streetlight', 293.75);
+  const pole = prop('powerpole', 275);
+  const fixed = [
+    prop('sign', 275), prop('awning', 275), prop('shutter', 275), prop('water_tank', 275, 9),
+    pole, prop('transformer', 275),
+  ];
+  const props = [lamp, ...fixed, prop('wires', 275, 7.8)];
+  const tile = tileFor(props);
+  const scene = new THREE.Scene();
+  const renderer = new PropsRenderer(scene, mats);
+  renderer.addTile(tile);
+  expect(ground(hill, pole) - pole.y).toBeGreaterThan(2.9);
+  for (const p of fixed) expect([...renderer.sites(p.type)][0]!.y, p.type).toBe(p.y);
+  expect([...renderer.sites('wires')]).toHaveLength(0);
+
+  const strings = new TiharStrings(scene, mats.paper);
+  strings.addTile(tile);
+  strings.setEnabled(true);
+  const cord = (strings.group.children[0] as THREE.Mesh).geometry.getAttribute('position');
+  expect((cord.getY(0) + cord.getY(1)) / 2).toBeCloseTo(ground(hill, lamp) + CORD_HEIGHT_M);
+});
