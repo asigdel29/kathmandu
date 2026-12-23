@@ -1,6 +1,6 @@
 # x23_y24 - बूढानीलकण्ठ (Budhanilkantha)
 
-- The partition names the tile बूढानीलकण्ठ (Budhanilkantha), as it does the neighbour x22_y24. No place label is in the tile or beside it.
+- The partition names the tile बूढानीलकण्ठ (Budhanilkantha), as it does the neighbour x22_y24. No place label is in the tile or beside it. The town point बूढानीलकण्ठ is 2,982 m west of the centre and 2,557 m past the west edge, in x19_y24.
 - A reverse geocode puts the centre and the two east corners in Gokarneshwar Municipality, ward 3. The two west corners are in Budhanilkantha Municipality, ward 13.
 - This is a wooded hillside. The ground rises from 1,386.1 m at the west edge (0, 525) to 1,607.4 m at the north edge (525, 0).
 - The data has 71 buildings, and 54 of them stand in the north-west quarter. The tile has 1,430 m of vehicle road and 2,733 m of footpath.

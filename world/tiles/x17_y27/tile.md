@@ -7,7 +7,7 @@
 - Chhahare-Tokha Sadak, the only tertiary road, cuts the south-west corner for 175 m. Three furniture shops stand near it on the live map.
 - Sensory detail: the ground rises 152 m, from 1,341 m at (250, 738) to 1,493 m at the north-east corner.
 
-Data notes: the zone stays `suburb` with the default storeys. No building has a roof tag, so no building gets a style or a roof. No footprint is removed. Sapantirtha Vinayak Temple is a worship point with no footprint, so a shrine stands on it. The signs and awnings stand on Chhahare-Tokha Sadak and the unclassified lane w298757711. The taxi spawns are on the longest lanes. The data has no stupa, so there are no prayer flags.
+Data notes: the zone stays `suburb` with the default storeys. The eight Poly House buildings are `building=farm_auxiliary`, which the default style does not read. They are one-storey `tin_shed`, as in x16_y27. No other building has a roof tag, so no other building gets a style or a roof. No footprint is removed. Sapantirtha Vinayak Temple is a worship point with no footprint, so a shrine stands on it. The signs and awnings stand on Chhahare-Tokha Sadak and the unclassified lane w298757711. The taxi spawns are on the longest lanes. The data has no stupa, so there are no prayer flags.
 
 ## POIs
 

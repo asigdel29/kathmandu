@@ -1,0 +1,8 @@
+{
+  "buildings": {
+    "a703820102": {"style": "institutional", "name": "Ward office"},
+    "a423782722": {"style": "rcc_plaster_white", "levels": 3, "name": "Muktinath Bikas Bank"},
+    "a423781900": {"name": "Shree Ganesh Primary School"},
+    "a451188536": {"name": "Junkiri Public School"}
+  }
+}
