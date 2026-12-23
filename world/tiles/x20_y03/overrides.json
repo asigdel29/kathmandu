@@ -1,0 +1,39 @@
+{
+  "buildings": {
+    "a450029658": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a450029662": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a450029672": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a2350858336": {
+      "style": "institutional",
+      "levels": 4,
+      "name": "Moonlight Children's Home"
+    },
+    "a681284176": {
+      "name": "Taukhel Medical"
+    },
+    "a683891750": {
+      "style": "tin_shed"
+    },
+    "a684873340": {
+      "style": "tin_shed"
+    },
+    "a684876118": {
+      "style": "tin_shed"
+    },
+    "a684876120": {
+      "style": "tin_shed"
+    },
+    "a684876128": {
+      "style": "tin_shed"
+    }
+  }
+}

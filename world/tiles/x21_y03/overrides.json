@@ -1,0 +1,77 @@
+{
+  "buildings": {
+    "a440445378": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a450029634": {
+      "style": "institutional",
+      "name": "Godavari Area Post Office"
+    },
+    "a450029636": {
+      "style": "institutional",
+      "levels": 2,
+      "name": "Godavari Sub Health Post"
+    },
+    "a682466342": {
+      "style": "institutional"
+    },
+    "a681181860": {
+      "name": "NIC Asia Bank"
+    },
+    "a682466326": {
+      "style": "tin_shed"
+    },
+    "a683891746": {
+      "style": "tin_shed"
+    },
+    "a683891748": {
+      "style": "tin_shed"
+    },
+    "a684853402": {
+      "style": "tin_shed"
+    },
+    "a684853404": {
+      "style": "tin_shed"
+    },
+    "a684853412": {
+      "style": "tin_shed"
+    },
+    "a684853484": {
+      "style": "tin_shed"
+    },
+    "a684855040": {
+      "style": "tin_shed"
+    },
+    "a684855218": {
+      "style": "tin_shed"
+    },
+    "a684855274": {
+      "style": "tin_shed"
+    },
+    "a684855344": {
+      "style": "tin_shed"
+    },
+    "a684855354": {
+      "style": "tin_shed"
+    },
+    "a684855372": {
+      "style": "tin_shed"
+    },
+    "a684855396": {
+      "style": "tin_shed"
+    },
+    "a684855408": {
+      "style": "tin_shed"
+    },
+    "a684855426": {
+      "style": "tin_shed"
+    },
+    "a684856152": {
+      "style": "tin_shed"
+    },
+    "a684856376": {
+      "style": "tin_shed"
+    }
+  }
+}

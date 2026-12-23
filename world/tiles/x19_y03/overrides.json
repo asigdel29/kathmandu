@@ -1,0 +1,70 @@
+{
+  "buildings": {
+    "a684583962": {
+      "remove": true
+    },
+    "a684583980": {
+      "remove": true
+    },
+    "a684593502": {
+      "remove": true
+    },
+    "a6029833": {
+      "style": "institutional",
+      "levels": 2,
+      "name": "Phulchoki English School"
+    },
+    "a684583866": {
+      "style": "temple_brick",
+      "name": "radhakrishna temple"
+    },
+    "a684876158": {
+      "style": "tin_shed"
+    },
+    "a684880106": {
+      "style": "tin_shed"
+    },
+    "a684880116": {
+      "style": "tin_shed"
+    },
+    "a684880120": {
+      "style": "tin_shed"
+    },
+    "a684880240": {
+      "style": "tin_shed"
+    },
+    "a684880348": {
+      "style": "tin_shed"
+    },
+    "a684880430": {
+      "style": "tin_shed"
+    },
+    "a684880648": {
+      "style": "tin_shed"
+    },
+    "a684880706": {
+      "style": "tin_shed"
+    },
+    "a684880714": {
+      "style": "tin_shed"
+    },
+    "a684880718": {
+      "style": "tin_shed"
+    },
+    "a684880850": {
+      "style": "tin_shed"
+    },
+    "a684880854": {
+      "style": "tin_shed"
+    },
+    "a684880896": {
+      "style": "tin_shed"
+    },
+    "a684883146": {
+      "style": "tin_shed"
+    },
+    "a685181444": {
+      "style": "tin_shed"
+    }
+  }
+}
