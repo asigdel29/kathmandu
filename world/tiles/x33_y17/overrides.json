@@ -1,0 +1,24 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a422303254": {
+      "style": "institutional"
+    },
+    "a422303272": {
+      "style": "institutional"
+    },
+    "a422303304": {
+      "style": "institutional"
+    },
+    "a422303322": {
+      "style": "institutional"
+    },
+    "a441811162": {
+      "style": "institutional"
+    },
+    "a422304450": {
+      "style": "temple_brick",
+      "name": "Shree Manakamana Temple"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "buildings": {
+    "a451034842": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a684689422": {
+      "style": "temple_brick",
+      "name": "Shree Radha Krishna Temple"
+    }
+  }
+}
