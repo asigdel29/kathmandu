@@ -1,0 +1,13 @@
+{
+ "zone": "hills",
+ "buildings": {
+  "a3107214516": {
+   "style": "tin_shed",
+   "name": "Poultry"
+  },
+  "a2102094278": {
+   "style": "tin_shed",
+   "name": "chicken farm"
+  }
+ }
+}
