@@ -1,0 +1,21 @@
+{
+  "buildings": {
+    "a704681014": {
+      "remove": true
+    },
+    "a445175084": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a445175086": {
+      "style": "institutional",
+      "levels": 2
+    },
+    "a714480326": {
+      "style": "tin_shed"
+    },
+    "a714480330": {
+      "style": "tin_shed"
+    }
+  }
+}
