@@ -1,0 +1,20 @@
+{
+  "buildings": {
+    "a681164212": {
+      "remove": true
+    },
+    "a681164502": {
+      "remove": true
+    },
+    "a681164614": {
+      "remove": true
+    },
+    "a441120410": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched",
+      "name": "Roshan English School"
+    }
+  },
+  "zone": "hills"
+}
