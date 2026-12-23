@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { TILE_SIZE_M, tileOrigin, type TileId } from '@ktm/geo';
 import type { Prop } from '@ktm/schema';
 import { planProps, type PropPlan } from '../paper/props/plan.ts';
-import { PANE_GLOW, type PaperMaterials } from '../paper/index.ts';
+import { PANE_GLOW, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import { bakeVariant, RISE_STEPS, type Baked } from '../paper/props/bake.ts';
 import { kindOf, variantSeed, type KindSpec } from '../paper/props/kinds.ts';
 import { prints } from '../paper/prints/service.ts';
 import type { PrintRecord } from '../paper/prints/replay.ts';
 import { applyBillboard, applySway, crossTurn, PROP_TIME, riseCurve, riseDelay } from '../paper/props/sway.ts';
 import type { LoadedTile } from './TileLoader.ts';
-import { hash2, placeMatrix, RENDERED } from './propPlacement.ts';
+import { hash2, placeMatrix, propBaseY, RENDERED } from './propPlacement.ts';
 import { LAMP_HEAD_HEIGHT_M, LAMP_HEAD_REACH_M } from './lighting.ts';
 import { BatchPool, composeSheet, onSheet, packSheets } from './propBatch.ts';
 import type { Lamp } from './StreetLights.ts';
@@ -131,7 +131,7 @@ const LAYOUT_SLICE_MS = 3;
 /** Behind the loading screen a frame lays props out for this long, ms (the thread has nothing else to do). */
 const LOADING_LAYOUT_MS = 10;
 
-interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; plan: PropPlan; /** True while the props are still being laid out a few ms per frame: the slot's cells wait for the rest. */ filling?: boolean }
+interface TileSlot { insts: Inst[]; cells: Map<string, Cell>; origin: { x: number; z: number }; plan: PropPlan; /** The printed ground the props stand on; a set of no tile has none. */ page?: TilePage; /** True while the props are still being laid out a few ms per frame: the slot's cells wait for the rest. */ filling?: boolean }
 
 export interface PropSite { type: string; x: number; y: number; z: number; rotY: number; scale: number }
 
@@ -328,7 +328,7 @@ export class PropsRenderer {
   addTile(tile: LoadedTile): void {
     if (!tile.props || this.slots.has(tile.id)) return;
     // with a budget (a player's run) the table of a tile's props is laid out a few ms per frame; without one (tests, captures) all at once
-    this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props, undefined, tile.propPlan, Number.isFinite(this.budgetMs) ? LAYOUT_SLICE_MS : Infinity));
+    this.slots.set(tile.id, this.add(tile.id, tileOrigin(tile.id), tile.props.props, undefined, tile.propPlan, Number.isFinite(this.budgetMs) ? LAYOUT_SLICE_MS : Infinity, tile.page));
     this.refresh(true, true, this.budgetMs);
     this.hooks?.add(tile);
   }
@@ -339,8 +339,8 @@ export class PropsRenderer {
     this.refresh(true, true);
   }
 
-  /** `plan`: the props dressed and given their variants (made in a worker as the tile loaded); without one it is worked out here. */
-  private add(id: string, o: { x: number; z: number }, list: readonly Prop[], given?: ArrayLike<number>, plan: PropPlan = planProps(list, given), sliceMs = Infinity): TileSlot {
+  /** `plan`: the props dressed and given their variants (made in a worker as the tile loaded); without one it is worked out here. `page`: the ground they stand on. */
+  private add(id: string, o: { x: number; z: number }, list: readonly Prop[], given?: ArrayLike<number>, plan: PropPlan = planProps(list, given), sliceMs = Infinity, page?: TilePage): TileSlot {
     const insts: Inst[] = [];
     const cells = new Map<string, Cell>();
     const lamps: Lamp[] = [];
@@ -355,7 +355,9 @@ export class PropsRenderer {
       const type = plan.types[plan.type[n]!]!;
       if (!kindOf(type)) continue;
       const vi = plan.variant[n]!;
-      const px = plan.x[n]!, py = plan.y[n]!, pz = plan.z[n]!, pRot = plan.rotY[n]!, pScale = plan.scale[n]!;
+      const px = plan.x[n]!, pz = plan.z[n]!, pRot = plan.rotY[n]!, pScale = plan.scale[n]!;
+      // a companion carries its parent's height, so on a hill it takes the step under its own feet
+      const py = n < plan.kept ? propBaseY(page, type, px, plan.y[n]!, pz) : page?.relief.visualY(px, pz) ?? plan.y[n]!;
       // The variant (its paper is baked on first use) is built when the prop's cell first comes within reach, not when the tile arrives: a tile seen from afar costs no baking.
       let baked: Variant | undefined;
       const v = { get variant(): Variant { return (baked ??= renderer.variant(type, vi)!); } };
@@ -377,7 +379,7 @@ export class PropsRenderer {
     return true;
     };
     this.lampsByTile.set(id, lamps);
-    const slot: TileSlot = { insts, cells, origin: o, plan };
+    const slot: TileSlot = { insts, cells, origin: o, plan, page };
     if (!fill()) { slot.filling = true; this.laying.push({ id, slot, fill }); }
     return slot;
   }
@@ -532,7 +534,7 @@ export class PropsRenderer {
   }
 
   /**
-   * Every prop of a type in the loaded tiles (shrines for incense, rooftops for pigeons, carts for dogs). With `near`, only the tiles
+   * Every prop of a type in the loaded tiles, at the height its card stands (shrines for incense, rooftops for pigeons, carts for dogs). With `near`, only the tiles
    * whose square comes within `r` metres of the point are read: a question about the street round the hero does not walk the valley.
    */
   *sites(type: string, near?: { x: number; z: number; r: number }): Iterable<PropSite> {
@@ -541,7 +543,7 @@ export class PropsRenderer {
         // a tile is a square of TILE_SIZE_M from its origin (a set of props that belongs to no tile is always read)
         if (near && map === this.slots && Math.hypot(Math.max(s.origin.x - near.x, 0, near.x - s.origin.x - TILE_SIZE_M), Math.max(s.origin.z - near.z, 0, near.z - s.origin.z - TILE_SIZE_M)) > near.r) continue;
         const p = s.plan, at = typeIndex(p).get(type);
-        if (at) for (const i of at) yield { type, x: s.origin.x + p.x[i]!, y: p.y[i]!, z: s.origin.z + p.z[i]!, rotY: p.rotY[i]!, scale: p.scale[i]! };
+        if (at) for (const i of at) yield { type, x: s.origin.x + p.x[i]!, y: propBaseY(s.page, type, p.x[i]!, p.y[i]!, p.z[i]!), z: s.origin.z + p.z[i]!, rotY: p.rotY[i]!, scale: p.scale[i]! };
       }
     }
   }
