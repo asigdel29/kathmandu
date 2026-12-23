@@ -1,0 +1,61 @@
+{
+ "buildings": {
+  "a684306606": {
+   "remove": true
+  },
+  "a690187172": {
+   "style": "tin_shed"
+  },
+  "a690187182": {
+   "style": "tin_shed"
+  },
+  "a690187186": {
+   "style": "tin_shed"
+  },
+  "a690187206": {
+   "style": "tin_shed"
+  },
+  "a690187262": {
+   "style": "tin_shed"
+  },
+  "a690187268": {
+   "style": "tin_shed"
+  },
+  "a690187276": {
+   "style": "tin_shed"
+  },
+  "a690187298": {
+   "style": "tin_shed"
+  },
+  "a690187304": {
+   "style": "tin_shed"
+  },
+  "a690187338": {
+   "style": "tin_shed"
+  },
+  "a690187346": {
+   "style": "tin_shed"
+  },
+  "a690187354": {
+   "style": "tin_shed"
+  },
+  "a690187362": {
+   "style": "tin_shed"
+  },
+  "a690187368": {
+   "style": "tin_shed"
+  },
+  "a690187398": {
+   "style": "tin_shed"
+  },
+  "a690187404": {
+   "style": "tin_shed"
+  },
+  "a690187416": {
+   "style": "tin_shed"
+  },
+  "a690187424": {
+   "style": "tin_shed"
+  }
+ }
+}
