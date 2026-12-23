@@ -1,5 +1,6 @@
 {
   "buildings": {
     "a2784668214": { "levels": 1, "style": "tin_shed", "roof": "flat" }
-  }
+  },
+  "notes": "Greenhouse a2784668214: OpenStreetMap gives only building=greenhouse. One storey, tin_shed and flat roof are a guess, not data. 20 building=yes footprints lie inside the polygon, which extends past the west edge."
 }
