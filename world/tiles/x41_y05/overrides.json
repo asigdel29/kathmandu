@@ -1,0 +1,56 @@
+{
+  "buildings": {
+    "a2173132306": {
+      "remove": true
+    },
+    "a2173132308": {
+      "remove": true
+    },
+    "a2220007844": {
+      "remove": true
+    },
+    "a460591856": {
+      "style": "tin_shed"
+    },
+    "a460599236": {
+      "style": "tin_shed"
+    },
+    "a460599238": {
+      "style": "tin_shed"
+    },
+    "a460599248": {
+      "style": "tin_shed"
+    },
+    "a2071478748": {
+      "style": "tin_shed"
+    },
+    "a2071478752": {
+      "style": "tin_shed"
+    },
+    "a2071478758": {
+      "style": "tin_shed"
+    },
+    "a2071478762": {
+      "style": "tin_shed"
+    },
+    "a2171456726": {
+      "style": "tin_shed"
+    },
+    "a2175039820": {
+      "style": "tin_shed",
+      "name": "Pravu Furniture Industry"
+    },
+    "a2219207514": {
+      "style": "tin_shed",
+      "name": "Shaan Engineering Works"
+    },
+    "a2209691874": {
+      "style": "institutional",
+      "name": "Shree Sweet Ganesh Saving And Credit Co-Operative Ltd."
+    },
+    "a551733694": {
+      "style": "institutional",
+      "name": "Shree Arniko Namuna Saving And Credit Co-Operative Ltd."
+    }
+  }
+}

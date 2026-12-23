@@ -1,0 +1,10 @@
+{
+  "buildings": {
+    "a2118069646": {
+      "remove": true
+    },
+    "a684094022": {
+      "style": "temple_brick"
+    }
+  }
+}
