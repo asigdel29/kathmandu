@@ -37,7 +37,7 @@ test('the prompt shows in the frame the taxi comes in reach and goes when the wa
   await expect(prompt).toHaveText('EStep out');
   await page.keyboard.press('KeyE'); // leave the taxi
   await expect.poll(() => page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.driving ?? null)).toBeNull();
-  await expect(prompt).toHaveText('EEnter taxi');
+  await expect(prompt).toHaveText('EEnter Taxi');
 
   // Walk straight away from the taxi, then back to it, one fixed frame at a time; after each frame, the prompt and the
   // game's own reach check must agree.
@@ -71,7 +71,7 @@ test('the prompt shows in the frame the taxi comes in reach and goes when the wa
   console.log(`frames: ${frames.length}; distance to the taxi ${frames[0]?.d.toFixed(2)} m, out to ${Math.max(...frames.map((f) => f.d)).toFixed(2)} m, back to ${frames.at(-1)?.d.toFixed(2)} m`);
   expect(frames.some((f) => !f.near), 'the walker left the taxi\'s reach').toBe(true);
   expect(frames.at(-1)?.near, 'the walker came back into reach').toBe(true);
-  expect(frames.at(-1)?.text).toBe('EEnter taxi');
+  expect(frames.at(-1)?.text).toBe('EEnter Taxi');
   for (const [i, f] of frames.entries()) {
     expect(f.shown, `frame ${i} (${f.d.toFixed(2)} m): prompt shown = vehicle in reach`).toBe(f.near);
     if (f.near) expect(f.text).toMatch(/^E(Enter|Ride) /);

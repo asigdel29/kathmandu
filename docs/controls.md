@@ -63,14 +63,14 @@ On a touch screen the minimap is smaller and is above the stick. The speed tag i
 ## The prompt for the action in reach
 
 One HUD tag at the bottom centre names the action that the interact control does now:
-"Enter taxi" (or "Ride motorbike") on foot beside a vehicle, "Step out" in a vehicle or a glider, "Step ashore" in a boat.
+"Enter Taxi" (or "Ride Motorbike") on foot beside a vehicle, "Step out" in a vehicle or a glider, "Step ashore" in a boat.
 
-- The tag shows the control of the device that the player used last: the E key, or the A button of a gamepad.
+- The tag shows the control of the device that the player used last: the E key (or the key that the player set), or the A button of a gamepad.
 - A key of the keyboard or a mouse press sets the keys. A gamepad button or stick sets the gamepad. A finger sets touch.
 - On touch the layout has its own Enter and Exit button, so no tag shows.
 - The game checks the reach (`ENTER_RADIUS_M`, 3 m) once in each frame. The tag uses that check, so it shows in the frame in which a vehicle comes in reach.
 - The tag does not animate. It shows and hides in place.
-- The text comes from `actionPrompt` in `apps/game/src/ui/actionPrompt.ts`.
+- The text comes from the interface text table, in English or Nepali. `actionPrompt` in `apps/game/src/ui/actionPrompt.ts` selects it.
 
 ## The jump on foot
 

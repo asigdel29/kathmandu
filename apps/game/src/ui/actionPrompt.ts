@@ -3,19 +3,16 @@
  * comes with the interface's late chunk (`late/controlsKit.ts`): nothing of the first frame needs it.
  */
 import type { VehicleKind } from '@ktm/schema/vehicle-types';
+import { keymap } from '../input/keymap.ts';
 import { h } from './Cards.ts';
+import { t } from './strings.late.ts';
+
 /** The device the player used last: the keys and the mouse, a gamepad, or a touch screen. */
 export type Device = 'key' | 'pad' | 'touch';
 
-/** The control of the interact action (enter, leave) on each device that has one: the E key, the pad's A button (`padMap.ts`). */
+/** The control of the interact action (enter, leave) on each device that has one: the E key by default, the pad's A button (`padMap.ts`). */
 export const INTERACT_CONTROL = { key: 'E', pad: 'A' } as const;
 
-/** The name a vehicle has in the prompt. */
-const VEHICLE_NAMES: Record<VehicleKind, string> = {
-  tempo: 'Safa tempo', taxi: 'taxi', motorbike: 'motorbike', micro: 'microbus', bus: 'Sajha bus', truck: 'truck', scooter: 'scooter',
-  rickshaw: 'rickshaw', bolero: 'Bolero jeep', police: 'police jeep', localbus: 'local bus', ebus: 'electric bus', delivery: 'delivery scooter',
-  tractor: 'tractor',
-};
 /** The vehicles the player sits astride: he rides them, he does not enter them. */
 const ASTRIDE: ReadonlySet<VehicleKind> = new Set(['motorbike', 'scooter', 'delivery']);
 
@@ -30,11 +27,12 @@ export interface Prompt { control: string; text: string }
  */
 export function actionPrompt(state: PromptState, device: Device): Prompt | undefined {
   if (device === 'touch') return undefined;
-  const control = INTERACT_CONTROL[device];
+  // a remapped key prints right
+  const control = device === 'key' ? keymap.capOf('KeyE', INTERACT_CONTROL.key) : INTERACT_CONTROL.pad;
   switch (state.mode) {
-    case 'walk': return state.near ? { control, text: `${ASTRIDE.has(state.near) ? 'Ride' : 'Enter'} ${VEHICLE_NAMES[state.near]}` } : undefined;
-    case 'drive': case 'fly': return { control, text: 'Step out' };
-    case 'sail': return { control, text: 'Step ashore' };
+    case 'walk': return state.near ? { control, text: t(ASTRIDE.has(state.near) ? 'prompt.ride' : 'prompt.enter', { v: t(`veh.${state.near}`) }) } : undefined;
+    case 'drive': case 'fly': return { control, text: t('prompt.out') };
+    case 'sail': return { control, text: t('prompt.ashore') };
     default: return undefined;
   }
 }

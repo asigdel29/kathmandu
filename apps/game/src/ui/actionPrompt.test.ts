@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { VEHICLE_TYPES } from '@ktm/schema/vehicle-types';
+import { keymap } from '../input/keymap.ts';
 import { PAD_BUTTON, PAD_BUTTON_KEYS } from '../input/padMap.ts';
+import { NE } from './strings.ne.ts';
+import { setTable } from './strings.ts';
 import { actionPrompt, INTERACT_CONTROL } from './actionPrompt.ts';
 import { CONTROLS } from './controls.ts';
 
 describe('the prompt for the action in reach', () => {
   it('on foot beside a vehicle: enter it, with the key or the pad button of the interact action', () => {
-    expect(actionPrompt({ mode: 'walk', near: 'taxi' }, 'key')).toEqual({ control: 'E', text: 'Enter taxi' });
-    expect(actionPrompt({ mode: 'walk', near: 'taxi' }, 'pad')).toEqual({ control: 'A', text: 'Enter taxi' });
+    expect(actionPrompt({ mode: 'walk', near: 'taxi' }, 'key')).toEqual({ control: 'E', text: 'Enter Taxi' });
+    expect(actionPrompt({ mode: 'walk', near: 'taxi' }, 'pad')).toEqual({ control: 'A', text: 'Enter Taxi' });
     expect(actionPrompt({ mode: 'walk', near: 'bus' }, 'key')).toEqual({ control: 'E', text: 'Enter Sajha bus' });
-    expect(actionPrompt({ mode: 'walk', near: 'motorbike' }, 'key')).toEqual({ control: 'E', text: 'Ride motorbike' });
+    expect(actionPrompt({ mode: 'walk', near: 'motorbike' }, 'key')).toEqual({ control: 'E', text: 'Ride Motorbike' });
   });
   it('in a ride: step out of a vehicle or the glider, step ashore from a boat', () => {
     expect(actionPrompt({ mode: 'drive' }, 'key')).toEqual({ control: 'E', text: 'Step out' });
@@ -19,6 +22,18 @@ describe('the prompt for the action in reach', () => {
   it('none: on foot with no vehicle in reach, and in the map camera', () => {
     expect(actionPrompt({ mode: 'walk' }, 'key')).toBeUndefined();
     expect(actionPrompt({ mode: 'explore', near: 'taxi' }, 'key')).toBeUndefined();
+  });
+  it('speaks Nepali when the language is Nepali', () => {
+    setTable('ne', NE);
+    expect(actionPrompt({ mode: 'walk', near: 'taxi' }, 'key')?.text).toBe('ट्याक्सी चढ्नुहोस्');
+    expect(actionPrompt({ mode: 'sail' }, 'key')?.text).toBe('किनारमा ओर्लनुहोस्');
+    setTable('en');
+  });
+  it('names the key the player put the action on', () => {
+    keymap.set('enter', 'KeyI');
+    expect(actionPrompt({ mode: 'drive' }, 'key')?.control).toBe('I');
+    expect(actionPrompt({ mode: 'drive' }, 'pad')?.control).toBe('A');
+    keymap.reset();
   });
   it('on touch the Enter button of the layout is the prompt: no tag', () => {
     expect(actionPrompt({ mode: 'walk', near: 'taxi' }, 'touch')).toBeUndefined();
