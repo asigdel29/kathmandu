@@ -89,6 +89,9 @@ async function start(page: Page): Promise<void> {
   await ready(page);
   await page.evaluate(() => { window.dispatchEvent(new Event('gamepadconnected')); });
   expect(await page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.driving)).toBe('taxi');
+  // the haptics load once a pad is there, and only note the state in their first frames: a fall before that is not felt
+  await expect(page.locator('[data-haptics]')).toBeAttached();
+  await page.evaluate(() => new Promise<void>((done) => { let n = 20; const f = () => { if (--n) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); }));
   expect(await rumbles(page), 'a start in the taxi is no door').toEqual([]);
 }
 
