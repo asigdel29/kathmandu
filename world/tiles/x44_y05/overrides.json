@@ -1,0 +1,36 @@
+{
+  "buildings": {
+    "a2031626406": {
+      "remove": true
+    },
+    "a682961246": {
+      "style": "institutional",
+      "name": "Dhulikhel Hospital OPD Building"
+    },
+    "a460110456": {
+      "style": "institutional",
+      "name": "Pediatrics and Gyn/Obs"
+    },
+    "a460110454": {
+      "name": "Staff Apartments"
+    },
+    "a460110452": {
+      "style": "institutional"
+    },
+    "a460110934": {
+      "style": "institutional"
+    },
+    "a460110936": {
+      "style": "institutional"
+    },
+    "a460110940": {
+      "style": "institutional"
+    },
+    "a460110942": {
+      "style": "institutional"
+    },
+    "a460097444": {
+      "style": "tin_shed"
+    }
+  }
+}
