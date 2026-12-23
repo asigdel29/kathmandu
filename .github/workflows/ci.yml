@@ -86,9 +86,13 @@ jobs:
       - name: build and validate changed tiles
         if: steps.changed.outputs.tiles != '' && env.WORLD_BASE_URL != ''
         run: |
+          # Each command is on its own line and the pipe keeps its failure, so that no tile can fail and pass the step.
+          set -o pipefail
           mkdir -p dist
           for t in ${{ steps.changed.outputs.tiles }}; do
-            bun run pipeline fetch-inputs $t && bun run pipeline build $t && bun run pipeline validate $t | tee -a dist/validate.log
+            bun run pipeline fetch-inputs $t
+            bun run pipeline build $t
+            bun run pipeline validate $t | tee -a dist/validate.log
           done
       - name: mechanical check of changed tiles
         # Errors fail the job; warnings go to the job summary. The features of the 8 neighbours are fetched so that the
