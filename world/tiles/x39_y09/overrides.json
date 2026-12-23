@@ -1,0 +1,721 @@
+{
+  "buildings": {
+    "a476316466": {
+      "remove": true
+    },
+    "a2107639662": {
+      "remove": true
+    },
+    "a2164971756": {
+      "remove": true
+    },
+    "a2164972144": {
+      "remove": true
+    },
+    "a2164972760": {
+      "remove": true
+    },
+    "a2164972762": {
+      "remove": true
+    },
+    "a2164979314": {
+      "remove": true
+    },
+    "a2165378088": {
+      "remove": true
+    },
+    "a2167112452": {
+      "remove": true
+    },
+    "a2168074822": {
+      "remove": true
+    },
+    "a2105538584": {
+      "style": "tin_shed"
+    },
+    "a2106777864": {
+      "style": "tin_shed"
+    },
+    "a2106777936": {
+      "style": "tin_shed"
+    },
+    "a2106777940": {
+      "style": "tin_shed"
+    },
+    "a2106777942": {
+      "style": "tin_shed"
+    },
+    "a2106777944": {
+      "style": "tin_shed"
+    },
+    "a2106777948": {
+      "style": "tin_shed"
+    },
+    "a2106777950": {
+      "style": "tin_shed"
+    },
+    "a2106777952": {
+      "style": "tin_shed"
+    },
+    "a2106777954": {
+      "style": "tin_shed"
+    },
+    "a2106778016": {
+      "style": "tin_shed"
+    },
+    "a2106778018": {
+      "style": "tin_shed"
+    },
+    "a2106778020": {
+      "style": "tin_shed"
+    },
+    "a2106778022": {
+      "style": "tin_shed"
+    },
+    "a2106778024": {
+      "style": "tin_shed"
+    },
+    "a2106778026": {
+      "style": "tin_shed"
+    },
+    "a2106778028": {
+      "style": "tin_shed"
+    },
+    "a2106778030": {
+      "style": "tin_shed"
+    },
+    "a2106778032": {
+      "style": "tin_shed"
+    },
+    "a2121885252": {
+      "style": "tin_shed"
+    },
+    "a2121885254": {
+      "style": "tin_shed"
+    },
+    "a2121885256": {
+      "style": "tin_shed"
+    },
+    "a2121885258": {
+      "style": "tin_shed"
+    },
+    "a2121885260": {
+      "style": "tin_shed"
+    },
+    "a2121885262": {
+      "style": "tin_shed"
+    },
+    "a2121885264": {
+      "style": "tin_shed"
+    },
+    "a2121885266": {
+      "style": "tin_shed"
+    },
+    "a2121885268": {
+      "style": "tin_shed"
+    },
+    "a2121885270": {
+      "style": "tin_shed"
+    },
+    "a2121885272": {
+      "style": "tin_shed"
+    },
+    "a2121885274": {
+      "style": "tin_shed"
+    },
+    "a2121885276": {
+      "style": "tin_shed"
+    },
+    "a2121885278": {
+      "style": "tin_shed"
+    },
+    "a2121885284": {
+      "style": "tin_shed"
+    },
+    "a2121885286": {
+      "style": "tin_shed"
+    },
+    "a2121885288": {
+      "style": "tin_shed"
+    },
+    "a2121885290": {
+      "style": "tin_shed"
+    },
+    "a2121885292": {
+      "style": "tin_shed"
+    },
+    "a2121885294": {
+      "style": "tin_shed"
+    },
+    "a2121885296": {
+      "style": "tin_shed"
+    },
+    "a2121885298": {
+      "style": "tin_shed"
+    },
+    "a2121885302": {
+      "style": "tin_shed"
+    },
+    "a2121885304": {
+      "style": "tin_shed"
+    },
+    "a2121885306": {
+      "style": "tin_shed"
+    },
+    "a2121885308": {
+      "style": "tin_shed"
+    },
+    "a2121885310": {
+      "style": "tin_shed"
+    },
+    "a2121885312": {
+      "style": "tin_shed"
+    },
+    "a2121885314": {
+      "style": "tin_shed"
+    },
+    "a2121885316": {
+      "style": "tin_shed"
+    },
+    "a2121885318": {
+      "style": "tin_shed"
+    },
+    "a2121885320": {
+      "style": "tin_shed"
+    },
+    "a2121885322": {
+      "style": "tin_shed"
+    },
+    "a2121885324": {
+      "style": "tin_shed"
+    },
+    "a2121885326": {
+      "style": "tin_shed"
+    },
+    "a2121885328": {
+      "style": "tin_shed"
+    },
+    "a2121885330": {
+      "style": "tin_shed"
+    },
+    "a2121885332": {
+      "style": "tin_shed"
+    },
+    "a2121885334": {
+      "style": "tin_shed"
+    },
+    "a2121885336": {
+      "style": "tin_shed"
+    },
+    "a2121885338": {
+      "style": "tin_shed"
+    },
+    "a2121885340": {
+      "style": "tin_shed"
+    },
+    "a2121885342": {
+      "style": "tin_shed"
+    },
+    "a2121885344": {
+      "style": "tin_shed"
+    },
+    "a2121885346": {
+      "style": "tin_shed"
+    },
+    "a2121885348": {
+      "style": "tin_shed"
+    },
+    "a2121885350": {
+      "style": "tin_shed"
+    },
+    "a2121885352": {
+      "style": "tin_shed"
+    },
+    "a2121885354": {
+      "style": "tin_shed"
+    },
+    "a2121885356": {
+      "style": "tin_shed"
+    },
+    "a2121885358": {
+      "style": "tin_shed"
+    },
+    "a2121885360": {
+      "style": "tin_shed"
+    },
+    "a2121885362": {
+      "style": "tin_shed"
+    },
+    "a2121885364": {
+      "style": "tin_shed"
+    },
+    "a2121885366": {
+      "style": "tin_shed"
+    },
+    "a2121885368": {
+      "style": "tin_shed"
+    },
+    "a2121885370": {
+      "style": "tin_shed"
+    },
+    "a2121885372": {
+      "style": "tin_shed"
+    },
+    "a2121885374": {
+      "style": "tin_shed"
+    },
+    "a2121885376": {
+      "style": "tin_shed"
+    },
+    "a2121885378": {
+      "style": "tin_shed"
+    },
+    "a2121885380": {
+      "style": "tin_shed"
+    },
+    "a2121885382": {
+      "style": "tin_shed"
+    },
+    "a2121885384": {
+      "style": "tin_shed"
+    },
+    "a2121885386": {
+      "style": "tin_shed"
+    },
+    "a2121885416": {
+      "style": "tin_shed"
+    },
+    "a2121885418": {
+      "style": "tin_shed"
+    },
+    "a2121885420": {
+      "style": "tin_shed"
+    },
+    "a2121885422": {
+      "style": "tin_shed"
+    },
+    "a2121885424": {
+      "style": "tin_shed"
+    },
+    "a2121885426": {
+      "style": "tin_shed"
+    },
+    "a2121885428": {
+      "style": "tin_shed"
+    },
+    "a2121885430": {
+      "style": "tin_shed"
+    },
+    "a2121885432": {
+      "style": "tin_shed"
+    },
+    "a2121885434": {
+      "style": "tin_shed"
+    },
+    "a2121885436": {
+      "style": "tin_shed"
+    },
+    "a2121885438": {
+      "style": "tin_shed"
+    },
+    "a2121885440": {
+      "style": "tin_shed"
+    },
+    "a2121885454": {
+      "style": "tin_shed"
+    },
+    "a2121885456": {
+      "style": "tin_shed"
+    },
+    "a2121885458": {
+      "style": "tin_shed"
+    },
+    "a2121885460": {
+      "style": "tin_shed"
+    },
+    "a2121885462": {
+      "style": "tin_shed"
+    },
+    "a2121885464": {
+      "style": "tin_shed"
+    },
+    "a2121885466": {
+      "style": "tin_shed"
+    },
+    "a2121885468": {
+      "style": "tin_shed"
+    },
+    "a2121885470": {
+      "style": "tin_shed"
+    },
+    "a2121885472": {
+      "style": "tin_shed"
+    },
+    "a2121885474": {
+      "style": "tin_shed"
+    },
+    "a2164965752": {
+      "style": "tin_shed"
+    },
+    "a2164965754": {
+      "style": "tin_shed"
+    },
+    "a2164965756": {
+      "style": "tin_shed"
+    },
+    "a2164965758": {
+      "style": "tin_shed"
+    },
+    "a2164965760": {
+      "style": "tin_shed"
+    },
+    "a2164965762": {
+      "style": "tin_shed"
+    },
+    "a2164965766": {
+      "style": "tin_shed"
+    },
+    "a2164965768": {
+      "style": "tin_shed"
+    },
+    "a2164965770": {
+      "style": "tin_shed"
+    },
+    "a2164965772": {
+      "style": "tin_shed"
+    },
+    "a2164965774": {
+      "style": "tin_shed"
+    },
+    "a2164965776": {
+      "style": "tin_shed"
+    },
+    "a2164965778": {
+      "style": "tin_shed"
+    },
+    "a2164965780": {
+      "style": "tin_shed"
+    },
+    "a2164965782": {
+      "style": "tin_shed"
+    },
+    "a2164965784": {
+      "style": "tin_shed"
+    },
+    "a2164965786": {
+      "style": "tin_shed"
+    },
+    "a2164965788": {
+      "style": "tin_shed"
+    },
+    "a2164965790": {
+      "style": "tin_shed"
+    },
+    "a2164965792": {
+      "style": "tin_shed"
+    },
+    "a2164965794": {
+      "style": "tin_shed"
+    },
+    "a2164966684": {
+      "style": "tin_shed"
+    },
+    "a2164966686": {
+      "style": "tin_shed"
+    },
+    "a2164966688": {
+      "style": "tin_shed"
+    },
+    "a2164966690": {
+      "style": "tin_shed"
+    },
+    "a2164969212": {
+      "style": "tin_shed"
+    },
+    "a2164969214": {
+      "style": "tin_shed"
+    },
+    "a2164969216": {
+      "style": "tin_shed"
+    },
+    "a2164969218": {
+      "style": "tin_shed"
+    },
+    "a2164969220": {
+      "style": "tin_shed"
+    },
+    "a2164969222": {
+      "style": "tin_shed"
+    },
+    "a2164969224": {
+      "style": "tin_shed"
+    },
+    "a2164969226": {
+      "style": "tin_shed"
+    },
+    "a2164969228": {
+      "style": "tin_shed"
+    },
+    "a2164969230": {
+      "style": "tin_shed"
+    },
+    "a2164969232": {
+      "style": "tin_shed"
+    },
+    "a2164969234": {
+      "style": "tin_shed"
+    },
+    "a2164969236": {
+      "style": "tin_shed"
+    },
+    "a2164969238": {
+      "style": "tin_shed"
+    },
+    "a2164969240": {
+      "style": "tin_shed"
+    },
+    "a2164969242": {
+      "style": "tin_shed"
+    },
+    "a2164969244": {
+      "style": "tin_shed"
+    },
+    "a2164969246": {
+      "style": "tin_shed"
+    },
+    "a2164969248": {
+      "style": "tin_shed"
+    },
+    "a2164969250": {
+      "style": "tin_shed"
+    },
+    "a2164969252": {
+      "style": "tin_shed"
+    },
+    "a2164969254": {
+      "style": "tin_shed"
+    },
+    "a2164969256": {
+      "style": "tin_shed"
+    },
+    "a2164969258": {
+      "style": "tin_shed"
+    },
+    "a2164969260": {
+      "style": "tin_shed"
+    },
+    "a2164969262": {
+      "style": "tin_shed"
+    },
+    "a2164969264": {
+      "style": "tin_shed"
+    },
+    "a2164969266": {
+      "style": "tin_shed"
+    },
+    "a2164969268": {
+      "style": "tin_shed"
+    },
+    "a2164969270": {
+      "style": "tin_shed"
+    },
+    "a2164969272": {
+      "style": "tin_shed"
+    },
+    "a2164969274": {
+      "style": "tin_shed"
+    },
+    "a2164969276": {
+      "style": "tin_shed"
+    },
+    "a2164969278": {
+      "style": "tin_shed"
+    },
+    "a2164969280": {
+      "style": "tin_shed"
+    },
+    "a2164969282": {
+      "style": "tin_shed"
+    },
+    "a2164969284": {
+      "style": "tin_shed"
+    },
+    "a2164969286": {
+      "style": "tin_shed"
+    },
+    "a2164969288": {
+      "style": "tin_shed"
+    },
+    "a2164969290": {
+      "style": "tin_shed"
+    },
+    "a2164969292": {
+      "style": "tin_shed"
+    },
+    "a2164969294": {
+      "style": "tin_shed"
+    },
+    "a2164969296": {
+      "style": "tin_shed"
+    },
+    "a2164969298": {
+      "style": "tin_shed"
+    },
+    "a2164969300": {
+      "style": "tin_shed"
+    },
+    "a2164969302": {
+      "style": "tin_shed"
+    },
+    "a2164969304": {
+      "style": "tin_shed"
+    },
+    "a2164969306": {
+      "style": "tin_shed"
+    },
+    "a2164971762": {
+      "style": "tin_shed"
+    },
+    "a2164971764": {
+      "style": "tin_shed"
+    },
+    "a2164971766": {
+      "style": "tin_shed"
+    },
+    "a2164971770": {
+      "style": "tin_shed"
+    },
+    "a2164971772": {
+      "style": "tin_shed"
+    },
+    "a2164971774": {
+      "style": "tin_shed"
+    },
+    "a2164971776": {
+      "style": "tin_shed"
+    },
+    "a2164971778": {
+      "style": "tin_shed"
+    },
+    "a2164971780": {
+      "style": "tin_shed"
+    },
+    "a2164971782": {
+      "style": "tin_shed"
+    },
+    "a2164971784": {
+      "style": "tin_shed"
+    },
+    "a2164971786": {
+      "style": "tin_shed"
+    },
+    "a2164971788": {
+      "style": "tin_shed"
+    },
+    "a2164971790": {
+      "style": "tin_shed"
+    },
+    "a2164971792": {
+      "style": "tin_shed"
+    },
+    "a2164971794": {
+      "style": "tin_shed"
+    },
+    "a2164971796": {
+      "style": "tin_shed"
+    },
+    "a2164971798": {
+      "style": "tin_shed"
+    },
+    "a2164971800": {
+      "style": "tin_shed"
+    },
+    "a2164971802": {
+      "style": "tin_shed"
+    },
+    "a2164971804": {
+      "style": "tin_shed"
+    },
+    "a2164971806": {
+      "style": "tin_shed"
+    },
+    "a2164971808": {
+      "style": "tin_shed"
+    },
+    "a2164971810": {
+      "style": "tin_shed"
+    },
+    "a2164971812": {
+      "style": "tin_shed"
+    },
+    "a2164971814": {
+      "style": "tin_shed"
+    },
+    "a2164971816": {
+      "style": "tin_shed"
+    },
+    "a2164971818": {
+      "style": "tin_shed"
+    },
+    "a2164971820": {
+      "style": "tin_shed"
+    },
+    "a2164971822": {
+      "style": "tin_shed"
+    },
+    "a2164971824": {
+      "style": "tin_shed"
+    },
+    "a2164971826": {
+      "style": "tin_shed"
+    },
+    "a2164971828": {
+      "style": "tin_shed"
+    },
+    "a2164971830": {
+      "style": "tin_shed"
+    },
+    "a2164971832": {
+      "style": "tin_shed"
+    },
+    "a2164971834": {
+      "style": "tin_shed"
+    },
+    "a2164971836": {
+      "style": "tin_shed"
+    },
+    "a2164971838": {
+      "style": "tin_shed"
+    },
+    "a2164971840": {
+      "style": "tin_shed"
+    },
+    "a2164971842": {
+      "style": "tin_shed"
+    },
+    "a2172907954": {
+      "style": "tin_shed"
+    },
+    "a2172907956": {
+      "style": "tin_shed"
+    },
+    "a2172907958": {
+      "style": "tin_shed"
+    },
+    "a2172907960": {
+      "style": "tin_shed"
+    },
+    "a2172907962": {
+      "style": "tin_shed"
+    },
+    "a2172907964": {
+      "style": "tin_shed"
+    },
+    "a476787212": {
+      "style": "tin_shed"
+    },
+    "a476316064": {
+      "style": "temple_brick"
+    }
+  }
+}
