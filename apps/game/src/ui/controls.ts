@@ -37,6 +37,3 @@ export const EXPLORE_CONTROLS: readonly ControlRow[] = [
   { label: 'ctl.pause', keys: [[k('P', 'KeyP')]] },
   { label: 'ctl.missions', keys: [[k('J', 'KeyJ')]] },
 ];
-
-/** Keys that count as "the player has started playing": the first of these dismisses the first-load card. */
-export const MOVE_CODES: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);

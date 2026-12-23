@@ -34,7 +34,7 @@ import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
 import { footLiftAt } from './player/footLift.ts';
-import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave, writeSave } from './state/Save.ts';
+import { loadResume, rememberFirstStep, type SaveData, type SaveStorage, startAutosave, writeSave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
@@ -485,6 +485,8 @@ async function main(): Promise<void> {
   if (slowmo > 1) document.documentElement.style.setProperty('--slow', String(Math.min(slowmo, 20)));
   const placeIndex = buildPlaceIndex(heroPlaces, zonesJson.circles);
   let controlsSeen = resume.controlsSeen === true;
+  /** The first-run step still to do (none once the controls are seen). */
+  let firstStep = controlsSeen ? undefined : resume.firstStep ?? 'move';
   let menus!: PaperMenus;
   /** The sky card: its own small chunk, after the first frame (or at once when the sky button is pressed before that). */
   let sky: SkyCard | undefined;
@@ -506,7 +508,6 @@ async function main(): Promise<void> {
   menus = new PaperMenus(document.getElementById('paper-ui')!, {
     onTogglePause: () => { clock.togglePause(); },
     onToggleSound: () => { audio.toggleMute(); },
-    onControlsSeen: () => { controlsSeen = true; rememberControlsSeen(storage, () => snapshot()); },
   });
   // The mode bar (Walk, Drive, Sail, Fly) is in the first frame's interface: its tabs open what comes after it, and a tab pressed before then is kept.
   const modeBar = new ModeBar(document.getElementById('paper-ui')!);
@@ -1244,6 +1245,8 @@ async function main(): Promise<void> {
   const controlsMoment: ControlsContext = { mode: 'explore', canEnter: false };
   /** The prompt for the action in reach (comes with the controls' code). */
   let promptTag: import('./ui/actionPrompt.ts').ActionPromptTag | undefined;
+  /** The first-run step on show (comes with the controls' code); not in scripted test runs. */
+  let stepTag: import('./ui/firstSteps.ts').FirstStepTag | undefined;
   /** The moment the controls are in: the map camera, on foot (beside a vehicle or not) or a ride. */
   const readControlsMoment = (): ControlsContext => {
     controlsMoment.mode = director.mode === 'explore' ? 'explore' : (debug.mode as Mode);
@@ -1256,6 +1259,12 @@ async function main(): Promise<void> {
     const kit = await loadUi();
     kit.installControls(input, readControlsMoment);
     promptTag = new kit.ActionPromptTag(document.getElementById('hud')!);
+    // near the top centre (ui/paperUi.css), clear of the walker and the thumbs
+    stepTag = new kit.FirstStepTag(document.getElementById('hud')!, config.test ? undefined : firstStep, (next) => {
+      firstStep = next;
+      controlsSeen ||= next === undefined;
+      rememberFirstStep(storage, snapshot, next);
+    }, resume.stepTime);
   };
   if (!lean) await installControls(); else defer('controls', 2, installControls);
   // Sail and Fly: before the first frame for a ride a link asks for, else just after it.
@@ -1420,12 +1429,9 @@ async function main(): Promise<void> {
   const snapshot = (): SaveData => {
     const car: Vehicle | null = driving;
     const p = car ? car.group.position : sailing || flight ? lastFoot : player.position;
-    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : {}), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
+    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : { ...(firstStep && firstStep !== 'move' ? { firstStep } : {}), ...(stepTag?.shownS ? { stepTime: Math.round(stepTag.shownS) } : {}) }), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
-  // First load: the controls card rises once and stays until dismissed (Esc, Enter, the button or the first move key); the save remembers it. Behind the loading screen it waits for the hand-off.
-  const openControlsCard = (): void => { if (!controlsSeen && !config.test && !document.body.classList.contains('capture')) menus.openControls('first-time'); };
-  if (!boot) openControlsCard();
 
   let autodriveLeft = config.autodrive ? AUTODRIVE_S : 0;
   input.autodrive = autodriveLeft > 0;
@@ -1566,6 +1572,12 @@ async function main(): Promise<void> {
       else follow.update(cdt, focus, input, lookAt, headingNow);
       director.syncWalkLens();
     }
+    // The first-run step, from where this frame left the player and the camera; none while the world takes no input.
+    stepTag?.show(busy || menuOpen || director.flying || clock.pausedByPlayer ? undefined : {
+      mode: exploring ? 'explore' : car ? 'drive' : sailing ? 'sail' : flight ? 'fly' : 'walk',
+      x: exploring ? director.view.x : player.position.x, z: exploring ? director.view.z : player.position.z,
+      heading: director.view.heading, dist: director.view.dist, near: nearVehicle,
+    }, input.lastDevice, frameDt);
     latency.lap('camera');
     // V walks from the map camera and returns to it; the hand-off is a move, never a cut.
     if (input.wasPressed('KeyV')) {
@@ -2029,7 +2041,6 @@ async function main(): Promise<void> {
     loader.priority = 'auto'; warmer.eager = false; if (uploads) uploads.eager = false; dyn.reset(); stagePace.task = false; behindTheScreen.on = false;
     window.__ktmStart = { tiles: startIds, at: performance.now() };
     performance.mark('ktm:handoff');
-    openControlsCard();
     await screen.handOff();
     performance.mark('ktm:loaded');
     window.__ktmLoaded = true;
@@ -2041,7 +2052,7 @@ async function main(): Promise<void> {
     void settleAndHandOff(boot).catch(async (e: unknown) => {
       console.warn('loading:', e);
       loading = false; streamer.standing = false; if (street) street.props.standing = false; loader.priority = 'auto'; warmer.eager = false; if (uploads) uploads.eager = false; stagePace.task = false; behindTheScreen.on = false;
-      openControlsCard(); await boot.handOff(); window.__ktmLoaded = true; handOff(); releaseRest();
+      await boot.handOff(); window.__ktmLoaded = true; handOff(); releaseRest();
     });
   }
 }

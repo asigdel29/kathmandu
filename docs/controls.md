@@ -75,6 +75,23 @@ One HUD tag at the bottom centre names the action that the interact control does
 - The tag does not animate. It shows and hides in place.
 - The text comes from the interface text table, in English or Nepali. `actionPrompt` in `apps/game/src/ui/actionPrompt.ts` selects it.
 
+## The first-run steps
+
+A first visit shows three steps, one at a time, as a paper tag near the top centre: move, turn the view, get in a vehicle.
+The code is in `apps/game/src/ui/firstSteps.ts`.
+
+- A step completes when the player does the action. The game reads the result, not the key.
+  The walker moves 1 m or the map view pans. The view turns 15 degrees. The player is in a vehicle or a boat.
+- An action of a different step changes nothing.
+- The tag shows the control of the device that the player used last. On touch, it names no keyboard key.
+- The tag shows on foot and on the map camera. It does not show in a ride, in a pause or in a menu.
+- The tag does not stop the world and does not animate.
+- The tag covers no control and does not cover the walker. It takes the place of the idle missions hint.
+- After 3 minutes on the screen with one step, over all visits, the tag goes away for good (`stepTime` in the save).
+- The save entry keeps the step still to do (`firstStep`). After the last step it keeps `controlsSeen`.
+  A save with `controlsSeen` shows no step.
+- The full controls card is in the pause menu.
+
 ## The jump on foot
 
 `Space`, the right bumper and the touch `Jump` button hold the same key, so the three devices give the same jump.

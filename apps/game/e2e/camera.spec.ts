@@ -14,7 +14,6 @@ async function ready(page: Page): Promise<void> {
   }, null, { timeout: 120_000 });
   const hud = await page.locator('#hud').textContent();
   expect(hud?.startsWith('error:') ? hud : '', 'hud reports an error').toBe('');
-  await page.keyboard.press('Escape'); // the first-load controls card
 }
 const view = (page: Page) => page.evaluate(() => (window as unknown as KtmWindow).__ktm!.director.view);
 const mode = (page: Page) => page.evaluate(() => (window as unknown as KtmWindow).__ktm!.director.mode);

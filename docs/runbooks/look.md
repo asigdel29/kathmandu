@@ -175,12 +175,11 @@ page without that flag, on the same fixed clock:
 
 ```js
 const P = window.__papercraft; P.restart(); P.step(3.2);          // the world, risen
-document.querySelector('.card[data-open=true] .btn.primary').click(); // dismiss the first-load controls card
 ```
 
 URL parameters the UI reads: `?slowmo=N` multiplies every card transition by N (a 5x slow-motion review capture is
 `?slowmo=5`), `?debug` shows the plain-text status line (tile, position, fps, traffic), `?reset=1` clears the save,
-including the "controls card seen" flag, so the first-load card shows again.
+including the "controls seen" flag, so the first-run steps show again.
 
 Deterministic transition frames: a card moves by CSS transition, so freeze it where you want it:
 

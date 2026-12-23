@@ -60,7 +60,6 @@ test('a held Space is the full jump and a tap is a short hop', async ({ page }) 
   }, null, { timeout: READY_MS });
   const hud = await page.locator('#hud').textContent();
   expect(hud?.startsWith('error:') ? hud : '', 'hud reports an error').toBe('');
-  await page.keyboard.press('Escape'); // the first-load controls card
   await page.keyboard.press('KeyE'); // leave the taxi
   await expect.poll(() => page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.driving ?? null)).toBeNull();
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TRACKED } from '../input/Input.ts';
-import { CONTROLS, EXPLORE_CONTROLS, MOVE_CODES } from './controls.ts';
+import { CONTROLS, EXPLORE_CONTROLS } from './controls.ts';
 
 describe('the controls card rows', () => {
   for (const [name, list] of [['Walk', CONTROLS], ['Explore', EXPLORE_CONTROLS]] as const) {
@@ -21,8 +21,5 @@ describe('the controls card rows', () => {
   it('Explore lists pan, turn, zoom, tilt, north, home and walk', () => {
     const codes = new Set(EXPLORE_CONTROLS.flatMap((r) => r.keys.flat()).map((c) => c.code));
     for (const code of ['KeyW', 'ArrowUp', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'PageUp', 'PageDown', 'KeyN', 'Home', 'KeyV']) expect(codes.has(code), code).toBe(true);
-  });
-  it('moving is the WASD and arrow keys', () => {
-    expect([...MOVE_CODES].sort()).toEqual(['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyS', 'KeyW']);
   });
 });
