@@ -19,7 +19,7 @@ Data notes: one unnamed footprint drawn across a service lane (a1000086526) is r
 - n2684758105 — तिबेटियन गुम्बा (Tibetan Gumba) — Buddhist gumba in the south, inside footprint a1149660272
 - n4896913210 — क्रस वे सामुदायिक चर्च (Cross Way community church) — church in the south-east, footprint a441125800
 - n3415419787 — क्रस वे सामुदायिक चर्च (Cross Way community church) — second mapped site at the south-east corner, footprint a668894422
-- n2684819677 — कृया पुत्री घर (Kriya Putri Ghar) — worship site at the east edge with no footprint; shrine prop at the POI
+- n2684819677 — कृया पुत्री घर (Kriya Putri Ghar) — worship site at the east edge with no footprint; shrine prop nearby at (792, 629)
 
 ## Mission hooks
 

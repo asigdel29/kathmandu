@@ -1,7 +1,7 @@
 {
  "zone": "suburb",
  "defaultLevels": 3,
- "notes": "Dense suburb of three-storey concrete houses along the Ring Road. Schools and colleges are flat-roofed institutional blocks (gabled where the map says so); the hospital compound, ward office and Ganesh Mandir are styled; a restaurant outline duplicated inside the Revive Leisure Park compound and a 32 m2 college sliver inside it are removed.",
+ "notes": "Dense suburb of three-storey concrete houses along the Ring Road. Schools and colleges are flat-roofed institutional blocks (gabled where the map says so); the hospital compound, ward office and Ganesh Mandir are styled.",
  "buildings": {
   "a2185804058": {
    "style": "institutional",
@@ -71,15 +71,9 @@
    "style": "institutional",
    "roof": "flat"
   },
-  "a445576482": {
-   "remove": true
-  },
   "a445576484": {
    "style": "institutional",
    "roof": "flat"
-  },
-  "a445576486": {
-   "remove": true
   },
   "a445576488": {
    "style": "institutional",

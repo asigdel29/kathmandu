@@ -4,16 +4,16 @@
 - It is almost entirely housing: about 2,000 mapped footprints packed along narrow residential lanes, mostly three- to four-storey RCC houses with water tanks and rebar on the roofs. The ground rises from the south-east towards the north-west, so lanes follow the slope.
 - Schools are the most visible institutions: about twenty footprints are mapped as school or kindergarten buildings, in clusters at the north-east edge (beside the Manamaiju Road lane), near the centre-north, and in the south.
 - Named lanes include Basantanagar Marga in the south, Lamichhane Tol and Manamaiju Road on the east edge, and Hile Tol Road; the Chhantyal Association Office and Palpasa Cafe stand close together on the east edge.
-- Several houses carry their owners' names on the map (Paudel Niwas, Bhandari Niwas, Gurung Uncle's house), a sign of a neighbourhood built plot by plot by families rather than by developers.
+- Several houses carry their owners' names on the map, a sign of a neighbourhood built plot by plot by families rather than by developers.
 - Sensory detail: motorbikes and school bells on the lanes, water tanks gurgling on the roofs, and shrine bells at the corners.
 
 Data notes: two footprints under 8 m² are removed as slivers, and nine footprints with a residential lane drawn through them (5–11 m of centreline inside each, mostly a row of small houses along one lane in the south-west) are removed. Default storeys are raised to four to match the neighbouring tiles. School buildings are styled institutional with the storey counts from the map data; the Radha-Krishna temple footprint is styled as a small brick temple.
 
 ## POIs
 
-- n4104810307 — शिव मन्दिर (Shiva Mandir) — Hindu temple at the south edge with no footprint; shrine prop at the POI
+- n4104810307 — शिव मन्दिर (Shiva Mandir) — Hindu temple at the south edge with no footprint; shrine prop nearby at (569, 788)
 - n4104811496 — राधा-कृष्ण मन्दिर (Radha-Krishna Mandir) — Hindu temple on Basantanagar Marga; the footprint a1298126644 is styled as a brick temple
-- n9626942238 — भवानी मन्दिर (Bhawani Mandir) — temple at the west edge with no footprint; shrine prop at the POI
+- n9626942238 — भवानी मन्दिर (Bhawani Mandir) — temple at the west edge with no footprint; shrine prop nearby at (5, 600)
 
 ## Mission hooks
 

@@ -15,8 +15,8 @@ Data notes: the tile keeps the suburb zone with a default of four storeys. Schoo
 - n2128610362 — गणेश मन्दिर — Ganesh temple inside a small mapped building; temple brick, pitched roof
 - n2128612807 — Respected Martyars Sukra Raj Sastri — memorial on the east side
 - n3047240296 — नेत्रधाम आँखा सेवा केन्द्र — eye care centre near Kupondole Road
-- n3137938330 — सानो गणेश मन्दिर — small Ganesh shrine west of centre; shrine prop
-- n3365468029 — सानो गणेश मन्दिर — second small Ganesh shrine in the south-west; shrine prop
+- n3137938330 — सानो गणेश मन्दिर — small Ganesh shrine west of centre; shrine prop nearby at (233, 405)
+- n3365468029 — सानो गणेश मन्दिर — second small Ganesh shrine in the south-west; shrine prop nearby at (137, 552)
 - n4976762572 — सरस्वती मन्दिर — Saraswati temple on the east edge, by the campus; shrine prop
 - n5021868149 — नागथान — Nagthan, inside a mapped building
 - n5436200822 — कुमारी मन्दिर — Kumari temple on Kumari Path; shrine prop

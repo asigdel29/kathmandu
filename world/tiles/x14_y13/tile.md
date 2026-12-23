@@ -7,7 +7,7 @@
 - A few tall apartment blocks (up to 14 storeys in the data) stand among the low houses around Sanepa and Kundalini; the Kundalini Hospital compound is in the north-west.
 - Sensory detail: coffee and baking smells and motorbikes on the main road, with small Hindu shrines in the lanes behind.
 
-Data notes: the tile keeps the suburb zone with a default of three storeys. Educational blocks are flat-roofed institutional, gabled schools get pitched roofs, and the Yula Saraswati temple gets temple brick. One exact duplicate footprint and one small footprint drawn onto the Eku Hiti road are removed. Shrine props mark the worship points that are not drawn as buildings (one of them stands in for the memorial at the chowk); signs and awnings line the Pulchowk–Jhamsikhel road; three taxi and nine pedestrian spawns sit on the main roads and the footways.
+Data notes: the tile keeps the suburb zone with a default of three storeys. Educational blocks are flat-roofed institutional, gabled schools get pitched roofs, and the Yula Saraswati temple gets temple brick. One small footprint drawn onto the Eku Hiti road is removed. Shrine props mark the worship points that are not drawn as buildings (one of them stands in for the memorial at the chowk); signs and awnings line the Pulchowk–Jhamsikhel road; three taxi and nine pedestrian spawns sit on the main roads and the footways.
 
 ## POIs
 
@@ -15,12 +15,12 @@ Data notes: the tile keeps the suburb zone with a default of three storeys. Educ
 - a407413558 — Kathmandu Jazz Conservatory — two-storey music school on Jhamsikhel; institutional
 - n1817292801 — शान्त कबिर सत्संघ मन्दिर (Shanta Kabir Satsangh Mandir) — Hindu temple off Bakhundol; shrine prop
 - n1937692255 — श्री त्रिपुरा सुन्दरी माताको मन्दिर (Tripura Sundari Mata Mandir) — Hindu temple in the middle of the tile; shrine prop
-- n1937710527 — Holy Christian Church — church in the west; shrine prop
+- n1937710527 — Holy Christian Church — church in the west; no prop
 - a2186568922 — श्री युला सरस्वती मन्दिर (Yula Saraswati Mandir) — temple building on Damkal-Chakrapath Marg; temple brick, two storeys
 - n9944842978 — चिनमाया पशुपति आश्रम (Chinmaya Pashupati Ashram) — Hindu ashram; shrine prop
 - n5831634585 — कुल देवता (Kul Devata) — household-god shrine near the north edge; shrine prop
 - n2684769427 — महालक्ष्मी मन्दिर (Mahalaxmi Mandir) — temple in the south-east; shrine prop
-- n2684768202 — श्री कार्यशिधि गणेश (Karyashidhi Ganesh) — Ganesh shrine at the south edge; shrine prop
+- n2684768202 — श्री कार्यशिधि गणेश (Karyashidhi Ganesh) — Ganesh shrine at the south edge; shrine prop nearby at (601, 787)
 - n10034241717 — Hiku Hiti — stone water spout in the middle of the tile
 - n10034241718 — Dhobhighat Ikuhiti — stone water spout in the south-west
 - a443649712 — Kundalini Hospital — hospital compound in the north-west; institutional
