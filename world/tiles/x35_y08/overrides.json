@@ -1,0 +1,21 @@
+{
+  "buildings": {
+    "a683282850": {
+      "remove": true
+    },
+    "a683282884": {
+      "remove": true
+    },
+    "a683282922": {
+      "remove": true
+    },
+    "a2141548196": {
+      "style": "institutional",
+      "name": "Banepa Municipality Office ward no14"
+    },
+    "a2141548186": {
+      "style": "temple_brick",
+      "name": "नासिकास्थान देवी मन्दिर"
+    }
+  }
+}
