@@ -13,7 +13,7 @@ Data notes: the zone stays `suburb` with the default storeys. The two school blo
 
 - a449276174 - Shree Krishna Secondary School - two-storey school block at (527, 22); the name is from the live map
 - a2586031198 - Banasthali Children park - park of 282 m² at (71, 746)
-- a685251358 - Thapa Niwas - two-storey house of 92 m² at (6, 230)
+- a685251358 - two-storey house of 92 m² at (6, 230)
 - a2385576460 - the largest footprint, 909 m², at (103, 362)
 - w341132755 - tertiary road of 565 m from the east edge to (256, 447)
 - w1189331423 - trunk road of 252 m from (112, 663) to (330, 788)

@@ -7,7 +7,7 @@
 - Tribhuvan Park (त्रिभुवन पार्क) is mapped as two small park areas on the south-east slope, beside the Rajpath.
 - Sensory detail: the steady traffic of the Rajpath, with farmland and scrub opening out behind the houses.
 
-Data notes: zone stays suburb, default storeys three. One footprint drawn across a residential lane is removed. Two ten-square-metre footprints beside the Rajpath become one-storey sheds. The campus and the health post are styled institutional; the Ganesh Temple (9.7 m²) gets a pitched roof. There are no mapped shops or shrines to place, so the props are taxi stands and pedestrian spawns only.
+Data notes: zone stays suburb, default storeys three. Two ten-square-metre footprints beside the Rajpath become one-storey sheds. The campus and the health post are styled institutional; the Ganesh Temple (9.7 m²) gets a pitched roof. There are no mapped shops or shrines to place, so the props are taxi stands and pedestrian spawns only.
 
 ## POIs
 
