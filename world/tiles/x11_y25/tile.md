@@ -7,11 +7,11 @@
 - Five mapped wood patches cover about 7 % of the tile.
 - Sensory detail: the ground climbs 161 m from the south edge to the north edge.
 
-Data notes: the zone stays `suburb` with the default storeys. The place of worship outline is removed, because it is a grounds outline tagged as a building: as one block it stood mostly below the terrain. A shrine prop stands inside the grounds at (716, 183), 13 m from the nearest lane. The largest footprint that stays covers 501 m². Two footprints touch a concrete lane near (63, 535) and stay, because the lane runs along them, not across them. No footprint is under 6 m². The signs and awnings stand on the tertiary road, and the taxis start there. Walkers start on the paths and the residential lanes.
+Data notes: the zone stays `suburb` with the default storeys. The place of worship outline stays a building, because no map evidence supports its removal. A shrine prop stands outside it at (706, 192). The largest footprint is that outline, of 10,578 m². Two footprints touch a concrete lane near (63, 535) and stay, because the lane runs along them, not across them. No footprint is under 6 m². The signs and awnings stand on the tertiary road, and the taxis start there. Walkers start on the paths and the residential lanes.
 
 ## POIs
 
-- a2870086940 - place of worship grounds, no name in the data - outline of 10,578 m² on the north-east slope, removed as a building; the shrine stands at (716, 183)
+- a2870086940 - place of worship grounds, no name in the data - outline of 10,578 m² on the north-east slope, built as a block; the shrine stands beside it at (706, 192)
 - w340428892 - tertiary road, no name in the data - 385 m, from (503, 568) north to (462, 231)
 - w340428891 - tertiary road, no name in the data - 378 m, from the south-east corner to (503, 568)
 - a689594914 - wood, no name in the data - the largest wood patch, about 17,000 m², at (425, 286)

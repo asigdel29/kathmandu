@@ -11,7 +11,7 @@ Data notes: three footprints under 8 m² are removed as slivers. Default storeys
 
 ## POIs
 
-- n1497177774 — कलंकी मन्दिर (Kalanki Temple) — Hindu temple in the east of the tile; shrine prop
+- n1497177774 — कलंकी मन्दिर (Kalanki Temple) — Hindu temple in the east of the tile; shrine prop nearby at (581, 151)
 - n1885422757 — kalanki Hall — theatre in the west; no styling change
 - n3640853145 — नेपाल न्यासनल अस्पताल (Nepal National Hospital, as mapped) — hospital in the north; nearest large footprint styled institutional
 - n4284551294 — S-Style Dance Institute — attraction on Kalanki Chowk
