@@ -1,0 +1,15 @@
+{
+  "buildings": {
+    "a445735638": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a445735640": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat",
+      "name": "Shree Chandikashwori Secondary School"
+    }
+  }
+}

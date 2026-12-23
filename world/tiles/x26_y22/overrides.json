@@ -1,0 +1,94 @@
+{
+  "buildings": {
+    "a682220444": {
+      "remove": true
+    },
+    "a686506072": {
+      "remove": true
+    },
+    "a445721612": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Gokarna Secondary School"
+    },
+    "a445721616": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a445721618": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a445721624": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a445735230": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a445735232": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Himshrinkhala Academy"
+    },
+    "a445735234": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a445735240": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a445735244": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a445735246": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a445735248": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a445735250": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a445735642": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a582364102": {
+      "style": "temple_brick",
+      "levels": 2,
+      "name": "Ram Krishna Mandir"
+    },
+    "a687495024": {
+      "style": "tin_shed"
+    },
+    "a687495026": {
+      "style": "tin_shed"
+    },
+    "a687495028": {
+      "style": "tin_shed"
+    },
+    "a687495030": {
+      "style": "tin_shed"
+    }
+  }
+}
