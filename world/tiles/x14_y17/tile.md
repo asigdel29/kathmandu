@@ -7,7 +7,7 @@
 - Kel Tole has the Seto Machhindranath (Janma Dyo) bahal: a courtyard with a gilded temple, brass lamps and stone lions.
 - Sensory detail: brass bells, scooter horns and the smell of incense and spices in lanes only a few metres wide.
 
-Data notes: several OSM temples carry a `height` of 0.5–1 m (a plinth height, not a building height); they are overridden with storey counts. Three footprints drawn across roads are removed. The Durbar Square landmarks themselves are modelled separately; this tile only keeps their footprints in brick style.
+Data notes: several OSM temples carry a `height` of 0.5–1 m (a plinth height, not a building height); they are overridden with storey counts. One footprint drawn across a road is removed. The Durbar Square landmarks themselves are modelled separately; this tile only keeps their footprints in brick style.
 
 ## POIs
 

@@ -7,7 +7,7 @@
 - Mandala Street is the pedestrian lane of cafes and restaurants off Paryatan Marg.
 - Sensory detail: scooter horns, shopkeepers calling and music from the bars in lanes lined with shop signs.
 
-Data notes: three footprints that sit across the pedestrian lane at (700, 300) are removed; schools, the banquet hall and the museum are set to institutional or glass styles; OSM footprints in the tile are plain boxes, so the temples are only approximated by storeys and roof type.
+Data notes: schools, the banquet hall and the museum are set to institutional or glass styles; OSM footprints in the tile are plain boxes, so the temples are only approximated by storeys and roof type.
 
 ## POIs
 
