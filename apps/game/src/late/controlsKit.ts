@@ -6,7 +6,7 @@ import touchCss from '../input/touchControls.css?inline';
 import { Gamepads } from '../input/Gamepads.ts';
 import type { HapticMoment } from '../input/haptics.ts';
 import type { Input } from '../input/Input.ts';
-import { KeyLatch, type KeyEmit } from '../input/KeyLatch.ts';
+import { KeyLatch, sendKey } from '../input/KeyLatch.ts';
 import { type ControlsContext, TouchControls } from '../input/TouchControls.ts';
 
 export type { ControlsContext, ControlsMode } from '../input/TouchControls.ts';
@@ -22,11 +22,6 @@ const MAX_LOOK_STEP_S = 0.05;
 
 /** A value held to full travel either way. */
 const unit = (v: number): number => (v < -1 ? -1 : v > 1 ? 1 : v);
-
-/** A key event as the keyboard sends it: the listeners of the game (and of its cards) cannot tell it from a real key. */
-const sendKey: KeyEmit = (type, code) => {
-  document.body.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
-};
 
 /**
  * Put the gamepad and the touch layout on the game's input. They write the state the keyboard and the mouse write (keys as

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { Input } from './Input.ts';
+import { KeyLatch, sendKey } from './KeyLatch.ts';
 import { KeyMap } from './keymap.ts';
+import { readPad } from './padMap.ts';
 import { STEER_RESPONSE, THROTTLE_RESPONSE } from '../vehicles/driveMath.ts';
 
 /** A key press as the window delivers it. */
@@ -160,6 +162,36 @@ describe('Input.lastDevice (the device the prompts name)', () => {
     expect(input.lastDevice).toBe('touch');
     win.dispatchEvent(event('pointerdown', { pointerType: 'mouse' }));
     expect(input.lastDevice).toBe('key');
+  });
+});
+
+describe('the pad and the touch layout with a remapped key', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('their button still does its action, and the key it was moved to does it too', () => {
+    const win = new EventTarget();
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { body: win }));
+    vi.stubGlobal('KeyboardEvent', class extends Event {
+      readonly code: string;
+      readonly repeat = false;
+      constructor(type: string, o: { code: string }) { super(type); this.code = o.code; }
+    });
+    const keys = new KeyMap({ enter: 'KeyI' });
+    const input = new Input({ addEventListener() {} } as unknown as HTMLElement, keys);
+    // the pad's A button, through the same latch the game uses
+    const latch = new KeyLatch(sendKey);
+    const a = { pressed: true, value: 1 };
+    latch.set(readPad({ axes: [], buttons: [a] }, false).keys);
+    expect(input.interactPressed, 'pad').toBe(true);
+    latch.set([]);
+    expect(input.isDown('KeyE')).toBe(false);
+    input.endFrame();
+    // the touch layout's Enter button sends its code straight through `sendKey`
+    sendKey('keydown', 'KeyE');
+    expect(input.interactPressed, 'touch').toBe(true);
+    sendKey('keyup', 'KeyE');
+    expect(input.isDown('KeyE')).toBe(false);
   });
 });
 

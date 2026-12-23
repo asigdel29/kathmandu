@@ -79,8 +79,8 @@
 .ch-buttons { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
 .choice-btn { justify-content: center; gap: 9px; padding: 11px 14px; letter-spacing: .08em; }
 
-/* ---- toasts (bottom centre): one system, mounted once ---- */
-#toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 9; display: flex; flex-direction: column-reverse; align-items: center; gap: 10px; pointer-events: none; }
+/* ---- toasts (bottom centre, above the action prompt): one system, mounted once ---- */
+#toasts { position: fixed; left: 50%; bottom: calc(40px + 44px * var(--ui-text, 1) + var(--safe-b, 0px)); transform: translateX(-50%); z-index: 9; display: flex; flex-direction: column-reverse; align-items: center; gap: 10px; pointer-events: none; }
 .toast-wrap { pointer-events: auto; touch-action: pan-y; cursor: grab; }
 .tag.toast { min-width: 200px; padding: 9px 22px 10px; text-align: center; }
 .toast-text { font: 700 calc(16px * var(--ui-text, 1))/1.25 var(--serif); }

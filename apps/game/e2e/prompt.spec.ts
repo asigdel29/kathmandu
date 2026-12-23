@@ -35,6 +35,12 @@ test('the prompt shows in the frame the taxi comes in reach and goes when the wa
   // in the taxi: the prompt is to step out, with the key the player used
   await expect(prompt).toBeVisible({ timeout: 30_000 });
   await expect(prompt).toHaveText('EStep out');
+  // the toasts stack up from above the prompt, so both can be read
+  expect(await page.evaluate(() => document.querySelector('#toasts')!.getBoundingClientRect().bottom <= document.querySelector('#hud .tag.reach')!.getBoundingClientRect().top), 'toasts are above the prompt').toBe(true);
+  await page.keyboard.press('KeyP'); // paused: the key does nothing, so no prompt
+  await expect(prompt).toBeHidden();
+  await page.keyboard.press('KeyP');
+  await expect(prompt).toBeVisible();
   await page.keyboard.press('KeyE'); // leave the taxi
   await expect.poll(() => page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.driving ?? null)).toBeNull();
   await expect(prompt).toHaveText('EEnter Taxi');

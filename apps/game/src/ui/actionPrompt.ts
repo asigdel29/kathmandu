@@ -5,7 +5,7 @@
 import type { VehicleKind } from '@ktm/schema/vehicle-types';
 import { keymap } from '../input/keymap.ts';
 import { h } from './Cards.ts';
-import { t } from './strings.late.ts';
+import { lang, t } from './strings.late.ts';
 
 /** The device the player used last: the keys and the mouse, a gamepad, or a touch screen. */
 export type Device = 'key' | 'pad' | 'touch';
@@ -38,22 +38,23 @@ export function actionPrompt(state: PromptState, device: Device): Prompt | undef
 }
 /**
  * The tag on the HUD, bottom centre. `show` runs every frame with the moment the game is in: the tag comes in the frame the
- * action comes in reach and goes in the frame it leaves. It never animates (a repeated action) and writes the page only on a change.
+ * action comes in reach and goes in the frame it leaves. It never animates (a repeated action) and builds its text only on a change.
  */
 export class ActionPromptTag {
   private readonly key = h('span', { class: 'key' });
   private readonly what = h('span', { class: 'what' });
   readonly el = h('div', { class: 'tag reach', hidden: '' }, this.key, this.what);
-  private now = '';
+  /** What the tag was last printed from: nothing is built again until one of these changes. */
+  private seen: unknown[] = [];
 
   constructor(hud: HTMLElement) { hud.append(h('div', { class: 'hud-bc' }, this.el)); }
 
   /** The moment (undefined: no prompt now, e.g. a menu is open) and the device the player used last. */
   show(state: PromptState | undefined, device: Device): void {
+    const next = [state?.mode, state?.near, device, keymap.codeOf('enter'), lang()];
+    if (next.every((v, i) => v === this.seen[i])) return;
+    this.seen = next;
     const p = state && actionPrompt(state, device);
-    const k = p ? `${p.control}|${p.text}` : '';
-    if (k === this.now) return;
-    this.now = k;
     if (p) { this.key.textContent = p.control; this.what.textContent = p.text; }
     this.el.hidden = !p;
   }

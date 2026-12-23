@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { latency } from '../perf/latency.ts';
 import { keymap as gameKeys, type KeyMap } from './keymap.ts';
 import { responseCurve, STEER_RESPONSE, THROTTLE_RESPONSE } from '../vehicles/driveMath.ts';
+import type { ControlsKeyEvent } from './KeyLatch.ts';
 import type { Device } from '../ui/actionPrompt.ts';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
@@ -52,14 +53,14 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       const t0 = performance.now();
       if (e.isTrusted) this.lastDevice = 'key';
-      const code = this.keys.logical(e.code);
+      const code = this.codeOf(e);
       if (code === undefined || !TRACKED.has(code) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (code === 'Space' || code === 'Backspace' || code.startsWith('Arrow') || code.startsWith('Page') || code === 'Home' || code !== e.code) e.preventDefault();
       if (!e.repeat && !this.down.has(code)) this.pressed.add(code);
       this.down.add(code);
       latency.input('key', e.timeStamp, t0);
     });
-    window.addEventListener('keyup', (e) => { const t0 = performance.now(); const code = this.keys.logical(e.code); if (code !== undefined) this.down.delete(code); latency.input('key', e.timeStamp, t0); });
+    window.addEventListener('keyup', (e) => { const t0 = performance.now(); const code = this.codeOf(e); if (code !== undefined) this.down.delete(code); latency.input('key', e.timeStamp, t0); });
     window.addEventListener('pointerdown', (e) => { this.lastDevice = e.pointerType === 'touch' ? 'touch' : 'key'; }, { capture: true, passive: true });
     // a binding changed while a key was held: let go of everything, so no action stays down
     this.keys.onChange(() => { this.down.clear(); this.pressed.clear(); });
@@ -76,6 +77,9 @@ export class Input {
       latency.input('drag', e.timeStamp, t0);
     }, { passive: true });
   }
+
+  /** The code the game reads for a key event: a keyboard key goes through the key map, a pad or touch button already names its action. */
+  private codeOf(e: ControlsKeyEvent): string | undefined { return e.fromControls ? e.code : this.keys.logical(e.code); }
 
   /** Whether a click on the canvas locks the mouse (Walk turns the camera with it; Explore drags, so it stays free). */
   lockEnabled = true;

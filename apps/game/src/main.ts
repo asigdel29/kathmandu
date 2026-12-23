@@ -1556,7 +1556,9 @@ async function main(): Promise<void> {
     const placed = director.update(cdt, input, gestures, { eTurns: !car && !rider && !nearVehicle, menuOpen });
     // The prompt for the action in reach, in this frame: the same check as the interact key's, with the control of the device used last.
     debug.nearVehicle = nearVehicle;
-    promptTag?.show(busy || menuOpen || director.flying ? undefined : {
+    // none while the key would do nothing: paused, or a boat with no bank in reach (a few grid lookups a frame).
+    const adrift = sailing !== null && !ridesKit!.findShore(water!, sailing.sim.x, sailing.sim.z, sailing.sim.yaw);
+    promptTag?.show(busy || menuOpen || director.flying || clock.pausedByPlayer || adrift ? undefined : {
       mode: exploring ? 'explore' : car ? 'drive' : sailing ? 'sail' : flight ? 'fly' : 'walk', near: rider ? undefined : inReach?.type,
     }, input.lastDevice);
     if (!placed) {
