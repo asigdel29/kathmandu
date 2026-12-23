@@ -1,0 +1,26 @@
+{
+  "buildings": {
+    "a416411816": {
+      "remove": true
+    },
+    "a416412118": {
+      "remove": true
+    },
+    "a683557282": {
+      "remove": true
+    },
+    "a683998194": {
+      "remove": true
+    },
+    "a452089428": {
+      "style": "institutional"
+    },
+    "a452089438": {
+      "style": "institutional"
+    },
+    "a452089442": {
+      "style": "institutional"
+    }
+  },
+  "zone": "hills"
+}
