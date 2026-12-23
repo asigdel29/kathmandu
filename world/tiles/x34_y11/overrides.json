@@ -1,0 +1,40 @@
+{
+  "buildings": {
+    "a441119120": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "pitched"
+    },
+    "a441119128": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "pitched"
+    },
+    "a441119130": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "pitched",
+      "name": "Tathali Children Home"
+    },
+    "a441119134": {
+      "style": "institutional",
+      "levels": 4,
+      "name": "Devi Higher Secondary School"
+    },
+    "a441119118": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a441119126": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a441119132": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    }
+  }
+}
