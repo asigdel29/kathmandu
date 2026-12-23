@@ -7,7 +7,7 @@
 - The ground is a slope: from about 1,300 m at the north-east corner it climbs about 56 m to a high point in the west near (250, 700).
 - Sensory detail: after the packed roofs of the north-west, the campus opens into green lawns and the Dr. Zakir Hussain rose garden (as mapped), with long low department blocks set back from the lanes.
 
-Data notes: three footprints under 8 m² (a toilet block and two slivers) are removed, and one 6 m² sliver on a road. Campus blocks (named departments, the library, the hostel, the administrative block, schools and every unnamed footprint of 150 m² or more inside the university landuse) are styled institutional with flat roofs; mapped storey counts are kept, otherwise two. The emergency warehouse, the garage and the brick yard become one-storey sheds. The Kuseshwor Mahadev Temple footprint is styled as a one-storey brick temple. Zone stays suburb with three storeys by default.
+Data notes: three footprints under 8 m² (a toilet block and two slivers) are removed. Campus blocks (named departments, the library, the hostel, the administrative block, schools and every unnamed footprint of 150 m² or more inside the university landuse) are styled institutional with flat roofs; mapped storey counts are kept, otherwise two. The emergency warehouse, the garage and the brick yard become one-storey sheds. The Kuseshwor Mahadev Temple footprint is styled as a one-storey brick temple. Zone stays suburb with three storeys by default.
 
 ## POIs
 
