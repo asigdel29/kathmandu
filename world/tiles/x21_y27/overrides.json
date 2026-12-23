@@ -1,0 +1,159 @@
+{
+  "buildings": {
+    "a684289876": {"style": "temple_brick", "name": "Shri Krishna Mandir"},
+    "a440489498": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Balbikash Boarding School"
+    },
+    "a440489544": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Balbikash Boarding School"
+    },
+    "a440489526": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Budhanilakantha Ved Vidya Ashram"
+    },
+    "a440489512": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Himalaya Boarding High School"
+    },
+    "a440489516": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Himalaya Boarding High School"
+    },
+    "a440489530": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched",
+      "name": "Himalaya Boarding High School"
+    },
+    "a440489540": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched",
+      "name": "Himalaya Boarding High School"
+    },
+    "a440495068": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Budhanilakantha Higher Secondary School"
+    },
+    "a440495072": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Budhanilakantha Higher Secondary School"
+    },
+    "a440495076": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched",
+      "name": "Budhanilakantha Higher Secondary School"
+    },
+    "a440495078": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched",
+      "name": "Budhanilakantha Higher Secondary School"
+    },
+    "a440495088": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Budhanilakantha Higher Secondary School"
+    },
+    "a440495092": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched",
+      "name": "Budhanilakantha Higher Secondary School"
+    },
+    "a440495096": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Budhanilakantha Higher Secondary School"
+    },
+    "a440495064": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "St. Xavier English Academy"
+    },
+    "a440495084": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "St. Xavier English Academy"
+    },
+    "a452114722": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Aum School"
+    },
+    "a452114726": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat",
+      "name": "Aum School"
+    },
+    "a452114714": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Himalayan Asahaya Bal Sikshya Sadan"
+    },
+    "a452114716": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "pitched",
+      "name": "Himalayan Asahaya Bal Sikshya Sadan"
+    },
+    "a452114718": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Himalayan Asahaya Bal Sikshya Sadan"
+    },
+    "a364031294": {
+      "style": "institutional",
+      "name": "Budhanilakantha School"
+    },
+    "a364031302": {
+      "style": "institutional",
+      "name": "Budhanilakantha School"
+    },
+    "a368507176": {
+      "style": "institutional",
+      "name": "Budhanilakantha School"
+    },
+    "a368507190": {
+      "style": "institutional",
+      "name": "Budhanilakantha School"
+    },
+    "a692340676": {
+      "style": "institutional",
+      "name": "Budhanilakantha School"
+    },
+    "a488733206": {
+      "style": "rcc_plaster_white",
+      "name": "Sunrise Bank"
+    },
+    "a684124526": {
+      "style": "institutional",
+      "name": "Ward 1 Office"
+    }
+  }
+}

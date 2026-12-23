@@ -1,0 +1,14 @@
+{
+  "buildings": {
+    "a449754484": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Deep Mala English Secondary School"},
+    "a449754512": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Deep Mala English Secondary School"},
+    "a449754490": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a449754496": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Thecho Health Post"},
+    "a684213378": {"style": "institutional", "name": "Don Bosco Technical College"},
+    "a684213420": {"style": "institutional", "name": "Don Bosco Technical College"},
+    "a684213446": {"style": "institutional", "name": "Don Bosco Technical College"},
+    "a684213596": {"style": "institutional", "name": "Don Bosco Technical College"},
+    "a684213576": {"style": "temple_brick", "name": "Char Dham"},
+    "a684213338": {"name": "Lalitpur Christian Assembly"}
+  }
+}

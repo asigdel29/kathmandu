@@ -228,18 +228,18 @@ export function releaseSheets(root: THREE.Object3D): void {
   });
 }
 
-/** `?cards=one` turns the setting on; anything else (and no page at all) leaves it off. */
+/** One draw a card is the default (`?cards=one` says so too); `?cards=kit` keeps the kit's three material groups a card. */
 export function cardsSetting(search: string): boolean {
-  return new URLSearchParams(search).get('cards') === 'one';
+  return new URLSearchParams(search).get('cards') !== 'kit';
 }
 
 /**
- * The setting `?cards=one` (owner decision 1 of #210, off by default): whether the constructions that are still printed as
- * the kit builds them (the pigeons, the boats, the aircraft: three material groups a card, face, side and back, so three
- * draws in each pass) draw each card once. It changes how those cards are printed, so it stays off until the owner has
- * looked. Read from the page's address when this module loads, before any of them is built.
+ * The card draws setting (owner decision 1 of #210, on by default since #523): whether the constructions that are still
+ * printed as the kit builds them (the pigeons, the boats, the aircraft: three material groups a card, face, side and back,
+ * so three draws in each pass) draw each card once. `?cards=kit` opts out and keeps the kit's print, to compare the two.
+ * Read from the page's address when this module loads, before any of them is built; with no page it is on.
  */
-export const CARD_DRAWS = { one: typeof location !== 'undefined' && cardsSetting(location.search) };
+export const CARD_DRAWS = { one: typeof location === 'undefined' || cardsSetting(location.search) };
 
 /**
  * With `CARD_DRAWS.one`, flatten a template's cards in place (`flattenCards`: one sheet, one material, a draw a card; the

@@ -1,0 +1,9 @@
+{
+  "buildings": {
+    "a449010524": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Sangla Bal Kumari Higher Secondary School"},
+    "a449010534": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Sangla Bal Kumari Higher Secondary School"},
+    "a449010550": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Sangla Bal Kumari Higher Secondary School"},
+    "a449402258": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Sangla Primary health post"},
+    "a449208556": {"style": "institutional", "name": "Sangla V.D.C"}
+  }
+}

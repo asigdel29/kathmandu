@@ -247,7 +247,7 @@ export function createBoat(kind: BoatKind, seed: number, paper: PaperTextures): 
   const variant = ((Math.imul(seed | 0, 2654435761) >>> 7) & 1) as 0 | 1;
   const key = `${kind}:${variant}`;
   let t = m.get(key);
-  if (!t) { t = build(kind, variant, paper); oneDrawPerCard(t, paper); m.set(key, t); } // `?cards=one` only (owner decision 1 of #210)
+  if (!t) { t = build(kind, variant, paper); oneDrawPerCard(t, paper); m.set(key, t); } // one draw a card unless `?cards=kit` (owner decision 1 of #210, #523)
   const root = t.clone(true);
   const hullG = root.getObjectByName('hull-roll')!;
   const oars = ['left', 'right'].map((s) => root.getObjectByName(`oar ${s} hinge`)).filter((o): o is THREE.Object3D => !!o);

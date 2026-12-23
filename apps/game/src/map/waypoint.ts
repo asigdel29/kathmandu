@@ -1,3 +1,4 @@
+import { distance } from '../ui/strings.ts';
 import { bearingDeg, type XZ } from './projection.ts';
 
 /** The waypoint is cleared once the player is this close, m. */
@@ -21,6 +22,4 @@ export class Waypoint {
   }
 }
 
-export function formatDistance(m: number): string {
-  return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
-}
+export function formatDistance(m: number): string { return distance(m); }

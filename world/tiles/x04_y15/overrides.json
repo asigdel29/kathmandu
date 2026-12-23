@@ -1,0 +1,15 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a443206416": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Prabhat Higher Secondary School"},
+    "a443206398": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a443206400": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a2571668976": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a448967566": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Study Primary School"},
+    "a448967610": {"style": "institutional", "levels": 4, "roof": "pitched", "name": "West Point High School"},
+    "a448967614": {"style": "institutional", "levels": 6, "roof": "pitched"},
+    "a448967548": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a448967596": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a2563870586": {"style": "institutional", "name": "Chandragiri-03 Ward Office"}
+  }
+}

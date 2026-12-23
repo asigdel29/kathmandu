@@ -201,6 +201,22 @@ const RECORDER = `(() => {
       if (o) C.prototype[m] = function () { P.draws++; if (arguments[0] === 4) P.tris += count[m](arguments) / 3; else if (arguments[0] === 5 || arguments[0] === 6) P.tris += Math.max(0, count[m](arguments) - 2); return o.apply(this, arguments); };
     }
   }
+  // a multi-draw (a batched mesh: every prop of a kind) is one call from this thread; the draws it holds are counted apart (P.subDraws)
+  P.subDraws = 0;
+  const getExt = WebGL2RenderingContext.prototype.getExtension;
+  WebGL2RenderingContext.prototype.getExtension = function (name) {
+    const ext = getExt.call(this, name);
+    if (ext && name === 'WEBGL_multi_draw' && !ext.__counted) {
+      ext.__counted = true;
+      const tri = (mode, n) => (mode === 4 ? n / 3 : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0);
+      const wrap = (m, countsAt, offAt, drawsAt, instAt) => { const o = ext[m]; if (!o) return; ext[m] = function () { const a = arguments, k = a[drawsAt]; P.draws++; P.subDraws += k; for (let i = 0; i < k; i++) P.tris += tri(a[0], a[countsAt][a[offAt] + i]) * (instAt >= 0 ? a[instAt][a[instAt + 1] + i] : 1); return o.apply(this, a); }; };
+      wrap('multiDrawArraysWEBGL', 3, 4, 5, -1);
+      wrap('multiDrawElementsWEBGL', 1, 2, 6, -1);
+      wrap('multiDrawArraysInstancedWEBGL', 3, 4, 7, 5);
+      wrap('multiDrawElementsInstancedWEBGL', 1, 2, 8, 6);
+    }
+    return ext;
+  };
   let seen = 0, seenTris = 0;
   P.upMs = 0;
   // GL calls that stalled the main thread (a buffer or texture upload, a program link): what they were and how long they took.
@@ -657,6 +673,9 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await walkInputs(page);
     await page.keyboard.up('w');
     await mark(page, 'walk1');
+    // A route search over the tiles loaded round the walk (map/route.ts): the median of 7, and the pack of the graph a tile change costs before it.
+    const routeBench = await page.evaluate(() => { const k = (window as unknown as { __ktm: { graph: unknown; player: { position: { x: number; z: number } }; route?: { bench(g: unknown, p: { x: number; z: number }, runs: number): { searchMs: number; packMs: number; nodes: number } | undefined } } }).__ktm; return k.route?.bench(k.graph, k.player.position, 7) ?? null; });
+    if (routeBench) console.log(`${profile} route search: ${JSON.stringify(routeBench)}`);
     const toExplore = await timedSwitch(page, 'explore'); switches.push(toExplore);
     await sleep(VALLEY.rest);
     const toDrive = await timedSwitch(page, 'drive'); switches.push(toDrive);
@@ -825,6 +844,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       afterStartTiles: firstVisit.startTilesAdded, afterOtherTiles: firstVisit.otherTilesAdded, afterModules: firstVisit.modules, afterLateParts: firstVisit.lateParts,
       afterWorstFrameMs: firstVisit.worstFrameMs, afterFramesOver50: firstVisit.framesOver50, afterLongTasks: firstVisit.longTasks,
       repeatPaintMs: repeat.paintMs, repeatLoadedS: repeat.loadedS, repeatBytes: repeat.bytes,
+      routeMs: routeBench?.searchMs ?? -1, routePackMs: routeBench?.packMs ?? -1, routeNodes: routeBench?.nodes ?? 0,
       bytesBeforeFirstFrame: all.bytes, coreJsBeforeFirstFrame: js.bytes, worldBeforeFirstFrame: world.bytes, requestsBeforeFirstFrame: all.requests,
       exploreFps: ex.fps, walkFps: wk.fps, worstFrameMs: gap.worstMs, slowFrames: gap.slow,
       longTasks: lt.count, longTaskWorstMs: lt.worstMs, longTaskMs: lt.totalMs,

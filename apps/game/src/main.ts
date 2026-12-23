@@ -15,11 +15,14 @@ import { GroupCull } from './render/groupCull.ts';
 import { DynamicCull } from './render/dynamicCull.ts';
 import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
+import { shakeOnImpacts } from './camera/impactShake.ts';
 import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
+import type { Trap } from './boot/errorTrap.ts';
 import { Input, type DriveAxes } from './input/Input.ts';
 import type { MapScreen } from './map/MapScreen.ts';
 import type { Minimap } from './map/Minimap.ts';
+import type { RouteTracker } from './map/route.ts';
 import { headingFromDirection, type XZ } from './map/projection.ts';
 import { Waypoint } from './map/waypoint.ts';
 import type { DebugMission } from './missions/debug.ts';
@@ -31,14 +34,18 @@ import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
 import { footLiftAt } from './player/footLift.ts';
-import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave } from './state/Save.ts';
+import { loadResume, rememberControlsSeen, type SaveData, type SaveStorage, startAutosave, writeSave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
 import { CameraUi } from './ui/CameraUi.ts';
 import { ExploreHud } from './ui/ExploreHud.ts';
 import { ModeBar } from './ui/ModeBar.ts';
+import { Layers, loadLayers } from './ui/Layers.ts';
 import { buildPlaceIndex } from './ui/places.ts';
+import { keymap } from './input/keymap.ts';
+import { motionNow, onSettings, startSettings } from './state/settings.ts';
+import { LANG_KEY, pickLang, t as tr, useLang, type Key, type Vars } from './ui/strings.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import type { Vehicle } from './vehicles/Vehicle.ts';
 import { msToKmh } from './vehicles/driveMath.ts';
@@ -47,6 +54,7 @@ import { DrawGate } from './render/drawGate.ts';
 import { CameraWatch } from './render/cameraWatch.ts';
 import { DynamicResolution, dynamicResolutionEnabled } from './render/dynamicResolution.ts';
 import { LightWalk, ProgramWarmer, shadowStandIns, type WarmRenderer } from './render/programWarm.ts';
+import type { TextureUploader } from './render/uploadBudget.ts';
 import { tileWork } from './world/tileWork.ts';
 import { prints } from './paper/prints/service.ts';
 import { createClock, nightAmount } from './world/Clock.ts';
@@ -79,7 +87,7 @@ import type { PerchField, Perch, Sky } from './fly/flight.ts';
 import type { Pigeons } from './fly/Pigeons.ts';
 import { modeOf, type Mode } from './modes/modes.ts';
 import type { Action } from './modes/pickers.ts';
-import { SkyCard } from './ui/SkyCard.ts';
+import type { SkyCard } from './ui/SkyCard.ts';
 import type { WeatherPaper } from './paper/weatherPaper.ts';
 import type { TiharStrings } from './paper/tiharStrings.ts';
 import type { Signage } from './paper/signage/Signage.ts';
@@ -90,7 +98,6 @@ import { WeatherSystem } from './weather/system.ts';
 import { isTihar } from './weather/tihar.ts';
 import { WIND } from './weather/wind.ts';
 import type { AirTraffic, AirDebug } from './air/AirTraffic.ts';
-import { Layers, loadLayers } from './ui/Layers.ts';
 import type { ExploreUi } from './ui/ExploreUi.ts';
 import type { PlaceSearch, Entry } from './explore/search.ts';
 import type { Stop, VisitTracker } from './explore/landmarks.ts';
@@ -106,6 +113,8 @@ interface KtmDebug {
   cameraMode?: string;
   /** walk, drive, sail or fly; the height above the ground while flying, m. */
   mode: string; altitude: number;
+  /** On foot with a vehicle in reach of the interact key (`ENTER_RADIUS_M`): the prompt shows exactly then. */
+  nearVehicle?: boolean;
   /** Crashes of the driven vehicle so far (impact events) and the strength of the last one, 0 to 1. */
   impacts?: number; impact?: number;
   /** The running Drive activity's kind (none when there is none). */
@@ -191,6 +200,9 @@ function saveStorage(): SaveStorage {
   try { return window.localStorage; } catch { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; }
 }
 
+/** Errors are caught from the first moment (the trap of index.html, boot/errorTrap.ts) and reported by a late part. */
+const trap = (window as unknown as { __ktmTrap?: Trap }).__ktmTrap;
+
 async function main(): Promise<void> {
   const baseConfig = readConfig(location.search, import.meta.env.VITE_WORLD_BASE_URL ?? '/world/');
   // Missions (the catalog, the system, the pins and the mission cards) load after the first frame; a `?mission=` debug run
@@ -228,6 +240,11 @@ async function main(): Promise<void> {
   const T0 = performance.now();
   // The last session's position, time and vehicle, except where the URL names them explicitly.
   const storage = saveStorage();
+  // The interface language: the URL, the player's setting, then the browser. Nepali's table is its own chunk, asked for now and
+  // waited for just before the interface is built.
+  // The player's settings (their own entry, not the save): text size, motion, keys and language, on the page before the interface.
+  const settings = startSettings(storage);
+  const langReady = useLang(pickLang({ search: location.search, stored: settings.lang ?? storage.getItem(LANG_KEY), languages: navigator.languages })).catch((e: unknown) => { console.warn('language', e); });
   const resume = loadResume(storage, location.search);
   // The camera opens in Explore (the free camera over the valley) unless the URL names a spawn, a vehicle, a hero or a
   // mission, or asks for `mode=walk`, or the save was left in a vehicle: then it opens on foot, as those links always did.
@@ -350,7 +367,11 @@ async function main(): Promise<void> {
     // linked in the background, then read for the first time a few ms per frame, so the first draw is neither
     return done.then(() => Promise.all([warmer.warm(o), warmer.warm(shadows)]), () => undefined).then(() => undefined);
   };
-  const precompile = (o: THREE.Object3D): Promise<void> => compileInScene(o);
+  // Its textures are sent to the GPU before it is shown too, at most a millisecond of uploads a frame (#210), not all in its first frame.
+  // The uploader is fetched after the first frame (the core JS stays as it is); until then the textures go with the first draw, under the loading screen.
+  let uploads: TextureUploader | undefined;
+  defer('uploads', 0, () => import('./render/uploadBudget.ts').then((m) => { uploads = new m.TextureUploader((t) => renderer.initTexture(t)); uploads.eager = loading; }));
+  const precompile = (o: THREE.Object3D): Promise<void> => (uploads ? Promise.all([compileInScene(o), uploads.warm(o)]).then(() => undefined) : compileInScene(o));
   // The blur of the Walk lens is a 60-tap shader whose link holds a frame for the better part of 100 ms: it is linked before the lens first
   // draws it (a mode switch), and again whenever the frame's size gives it a new tap count.
   const linkBlur = (): Promise<void> => { const b = look.blurStandIn(); return compileInScene(b.object, b.target, false); }; // a full-screen pass is drawn alone, with no lights: its program is keyed on that
@@ -381,7 +402,6 @@ async function main(): Promise<void> {
     debug.air = made.debug;
     expose({ air: made });
   };
-  new Layers(document.body, layers, (s) => { airOn = s.air; air?.setEnabled(s.air); }, storage);
   if (!lean) await installAir(); else defer('air', 6, installAir);
 
   const o = tileOrigin(config.tile);
@@ -433,10 +453,11 @@ async function main(): Promise<void> {
   if (config.cameraLag !== undefined) follow.lagS = config.cameraLag;
   // The lead of the camera in a ride is motion the player did not ask for: reduced motion turns it off, and follows the setting when it changes.
   const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
-  // The crash shake too: reduced motion or `?shake=0` scale it to nothing (an impact then leaves the camera as it was).
-  const setLead = (): void => { follow.leadScale = calm?.matches ? 0 : config.cameraLead ?? 1; follow.shakeScale = calm?.matches || !config.shake ? 0 : 1; };
+  // The settings card's "Camera lead" and "Camera shake" win over the system once the player has chosen; `?shake=0` still turns the crash shake off.
+  const setLead = (): void => { const m = motionNow(); follow.leadScale = m.lead ? config.cameraLead ?? 1 : 0; follow.shakeScale = m.shake && config.shake ? 1 : 0; };
   setLead();
   calm?.addEventListener('change', setLead);
+  onSettings(setLead);
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
   const farField = new FarGate(async () => new (await import('./world/FarField.ts')).FarField(scene, config.worldBase, manifest));
@@ -465,11 +486,22 @@ async function main(): Promise<void> {
   const placeIndex = buildPlaceIndex(heroPlaces, zonesJson.circles);
   let controlsSeen = resume.controlsSeen === true;
   let menus!: PaperMenus;
-  let sky!: SkyCard;
+  /** The sky card: its own small chunk, after the first frame (or at once when the sky button is pressed before that). */
+  let sky: SkyCard | undefined;
+  let skyCard: Promise<SkyCard> | undefined;
+  const loadSkyCard = (): Promise<SkyCard> => (skyCard ??= import('./ui/SkyCard.ts').then(({ SkyCard: Card }) => (sky = new Card(document.getElementById('paper-ui')!, {
+    onLiveClock: () => clock.goLive(Date.now()),
+    onPlayDay: () => clock.playDay(),
+    onWeather: (m) => weather.setMode(m),
+    onClearAir: (on) => weather.setClearAir(on),
+  }))));
+  await langReady;
+  // the layers switch (air traffic), in the player's language
+  new Layers(document.body, layers, (s) => { airOn = s.air; air?.setEnabled(s.air); }, storage);
   const hud = new Hud(document.getElementById('hud')!, {
     onPause: () => { menus.markPointer(); clock.togglePause(); },
     onSound: () => { audio.toggleMute(); },
-    onSky: () => { menus.markPointer(); input.releasePointer(); sky.set(!sky.isOpen, 'pointer'); },
+    onSky: () => { menus.markPointer(); input.releasePointer(); void loadSkyCard().then((c) => c.set(!c.isOpen, 'pointer')); },
   });
   menus = new PaperMenus(document.getElementById('paper-ui')!, {
     onTogglePause: () => { clock.togglePause(); },
@@ -490,13 +522,8 @@ async function main(): Promise<void> {
   cameraUi.setMode(walkStart ? 'walk' : 'explore');
   menus.setCameraMode(walkStart ? 'walk' : 'explore');
   /** Mode-bar notice: a short line low on the screen ("No bank in reach"). */
-  const say = (text: string) => { drive?.pickers.say(text); };
-  sky = new SkyCard(document.getElementById('paper-ui')!, {
-    onLiveClock: () => clock.goLive(Date.now()),
-    onPlayDay: () => clock.playDay(),
-    onWeather: (m) => weather.setMode(m),
-    onClearAir: (on) => weather.setClearAir(on),
-  });
+  const say = (key: Key, vars?: Vars) => { drive?.pickers.say(key, vars); };
+  if (!lean) await loadSkyCard(); else defer('sky card', 3, loadSkyCard);
   // ---- landmarks, the tour, search and Photo mode (explore/, ui/ExploreUi.ts), on the map camera's own fly-to and hash ----
   // They come in a chunk of their own: the first frame has no use for them. Until it is in, the keys that open them are kept and replayed.
   let tracker: VisitTracker | undefined;
@@ -588,21 +615,21 @@ async function main(): Promise<void> {
       save: () => {
         const name = kit.photoFileName(placeLatin || 'Kathmandu', clock.time);
         capturePhoto().toBlob((blob) => {
-          if (!blob) { ui.say('The photo could not be saved.'); return; }
+          if (!blob) { ui.say('say.photoFailed'); return; }
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob); a.download = name;
           document.body.append(a); a.click(); a.remove();
           setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-          ui.say(`Saved ${name}`);
+          ui.say('say.saved', { name });
         }, 'image/png');
       },
       copyLink: () => {
         const url = linkNow();
         history.replaceState(null, '', url.slice(location.origin.length)); // the address bar carries it too
         director.noteHash(location.hash);
-        const done = () => ui.say('Link copied');
-        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => ui.say('The link is in the address bar.'));
-        else ui.say('The link is in the address bar.');
+        const done = () => ui.say('say.linkCopied');
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => ui.say('say.linkInBar'));
+        else ui.say('say.linkInBar');
       },
       releasePointer: () => input.releasePointer(),
     }, exploreHud);
@@ -617,7 +644,7 @@ async function main(): Promise<void> {
     exploreHud.replay();
   };
   const onVisited = (s: Stop): void => {
-    drive?.toaster.show({ id: Date.now(), tone: 'plain', text: s.name, detail: `Landmark ${tracker?.count ?? 0} of ${tracker?.total ?? 0}` });
+    drive?.toaster.show({ id: Date.now(), tone: 'plain', text: s.name, detail: tr('toast.landmark', { a: tracker?.count ?? 0, n: tracker?.total ?? 0 }) });
   };
   if (!lean) await installExplore(); else defer('explore', 1, installExplore);
   // The minimap and full map show the same mission targets as the in-world markers.
@@ -649,6 +676,7 @@ async function main(): Promise<void> {
   /** The impact event of a crash of the driven vehicle: the sound listens here, and so can the camera and the haptics (`__ktm.impacts`). */
   const impacts = new ImpactBus();
   impacts.on((e) => { audio.impact(e.strength); debug.impacts = impacts.count; debug.impact = e.strength; });
+  shakeOnImpacts(impacts, follow); // the chase camera shakes as much as its shakeScale lets it
   // Tiles and landmarks never move once they stand: their matrices are worked out once, and each is hidden as a whole while it (and the
   // shadow it throws) is out of view, so the renderer's passes do not visit its thousand meshes one by one.
   scene.matrixAutoUpdate = false;
@@ -668,13 +696,18 @@ async function main(): Promise<void> {
   const waypoint = new Waypoint();
   let minimap: Minimap | undefined;
   let mapScreen: MapScreen | undefined;
+  let route: RouteTracker | undefined;
   const installMaps = async (): Promise<void> => {
     const kit = await loadMaps();
+    route = new kit.RouteTracker();
     minimap = new kit.Minimap(document.body);
     mapScreen = new kit.MapScreen(document.body, manifest, await loadHeroesJson(), (p) => { if (p) waypoint.set(p.x, p.z); else waypoint.clear(); }, (p) => { drive?.driveHere(p); });
     input.carry.delete('KeyM');
-    expose({ minimap, mapScreen });
+    expose({ minimap, mapScreen, route });
   };
+  // The reporting code, the lost-context watcher (it saves, then the paper card asks for a reload, which resumes here) and the card ride in the maps chunk.
+  const installErrors = async (): Promise<void> => { (await loadUi()).installErrors(trap, () => ({ mode: debug.mode, x: focus.x, z: focus.z }), renderer.domElement, () => writeSave(storage, snapshot())); };
+  if (!lean) await installErrors(); else defer('errors', 3, installErrors);
   if (lean) input.carry.add('KeyM');
   if (!lean) await installMaps(); else defer('maps', 2, installMaps);
 
@@ -973,7 +1006,7 @@ async function main(): Promise<void> {
   const endSail = (force = false): boolean => {
     const s = sailing; if (!s) return true;
     const shore = ridesKit!.findShore(water!, s.sim.x, s.sim.z, s.sim.yaw);
-    if (!shore && !force) { say('No bank in reach: row nearer the shore'); return false; }
+    if (!shore && !force) { say('say.noBank'); return false; }
     const p = shore ?? { x: s.sim.x, z: s.sim.z };
     sailing = null; s.dispose();
     player.setDriving(null);
@@ -1010,7 +1043,7 @@ async function main(): Promise<void> {
     await toLaunch(at);
     const st = R.waterStart(water!, at);
     travel = null;
-    if (!st) { player.setActive(true); enterFoot(lastFoot.x, lastFoot.z, player.heading); say(`No water yet at ${l.name}`); return; }
+    if (!st) { player.setActive(true); enterFoot(lastFoot.x, lastFoot.z, player.heading); say('say.noWater', { place: l.name }); return; }
     const s = new R.SailSession(scene, boat, water!, st, rideSeed++, look.paper, (x, z) => groundY(x, z));
     sailing = s;
     player.setDriving(s.rig.seatFrame, ZERO, 'car');
@@ -1052,6 +1085,65 @@ async function main(): Promise<void> {
     player.teleport(at.x, groundY(at.x, at.z) + CAPSULE_LIFT_M, at.z);
     startFlight(g, yaw, R.FLIGHT_VIEW.glider);
   };
+
+  // ---- Explore <-> Walk -----------------------------------------------------------------------------------------
+  // Ahead of the rides: a link that starts a ride runs `doAction` before the frame loop, and it needs these made by then.
+  let modeBusy = false;
+  let queuedMode: 'walk' | 'explore' | undefined;
+  const showMode = (m: 'explore' | 'walk') => { cameraUi.setMode(m); menus.setCameraMode(m); };
+  /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
+  const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
+  /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
+  const toWalk = async (): Promise<void> => {
+    if (director.mode !== 'explore') return;
+    if (modeBusy || director.flying) { queuedMode = 'walk'; return; }
+    modeBusy = true;
+    try {
+      const v = { ...director.view };
+      // the full-detail ring under the view comes first: he must have ground to land on
+      ringLv = 0;
+      await streamer.update(new THREE.Vector3(v.x, 0, v.z), lean ? 'nearest' : true, 0);
+      // The tile under the view is in; the tiles within reach of the spot he is set down on (the street he snaps to may be across a tile edge) follow before he is placed.
+      if (lean) await streamer.around(v.x, v.z, WALK_REACH_M);
+      await heroes.update(streamer.loaded());
+      await ensureHero(); // he is made by now unless the first step on foot comes within a moment of the first frame
+      if (director.mode !== 'explore' || director.flying) return;
+      const gy0 = groundY(v.x, v.z);
+      // he stands on the nearest street or path when the point under the centre is inside a block
+      const nearTiles = [...streamer.loaded().values()].filter((t) => t.lod === 0 && t.nav).map((t) => ({ origin: tileOrigin(t.id), nodes: t.nav!.nodes, edges: t.nav!.edges }));
+      const at = snapToStreet(v.x, v.z, nearTiles, v.heading);
+      const gy = at.moved > 0 ? groundY(at.x, at.z) : gy0;
+      player.teleport(at.x, gy + CAPSULE_LIFT_M, at.z);
+      player.heading = Math.PI - (at.heading * Math.PI) / 180; // faces the way the camera looks, turned to the lane when he was moved onto one
+      player.mesh.visible = true; player.setActive(true);
+      input.lockEnabled = true; exploreInput.cancel();
+      showMode('walk');
+      director.beginWalk({ x: at.x, y: gy + 0.9, z: at.z, heading: at.heading });
+    } finally { modeBusy = false; }
+  };
+  /**
+   * Explore -> Walk (Drive, Sail and Fly all start with the hero on the ground). With `landed` it waits for the camera's hand-off to
+   * land; without, only until the hero stands on the ground (the camera is still on its way to him).
+   */
+  const ensureWalk = async (landed = true): Promise<void> => {
+    if (director.mode !== 'explore') return;
+    await toWalk();
+    for (let i = 0; i < 250 && (director.mode === 'explore' || modeBusy || (landed && director.flying)); i++) {
+      await new Promise<void>((r) => setTimeout(r, 40));
+      if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk();
+    }
+  };
+  /** Exit: the camera moves back out to the map camera over the same spot and heading. */
+  const toExplore = (): void => {
+    if (director.mode !== 'walk') return;
+    if (director.flying) { queuedMode = 'explore'; return; }
+    if (sailing || flight) { say(flight ? 'say.stepOutFirst' : 'say.ashoreFirst', { k: keymap.capOf('KeyE') }); return; }
+    if (driving) exit(driving);
+    input.lockEnabled = false; input.releasePointer();
+    showMode('explore');
+    director.beginExplore(() => { if (director.mode === 'explore') heroAway(); });
+  };
+
   const doAction = async (a: Action): Promise<void> => {
     if (busy) return;
     busy = true;
@@ -1150,16 +1242,20 @@ async function main(): Promise<void> {
   // The gamepad and the two-thumb touch controls: their code comes with the interface's late chunk. They write the state the keys and
   // the mouse write, at the start of the frame (`Input.poll`), so nothing of them waits a frame.
   const controlsMoment: ControlsContext = { mode: 'explore', canEnter: false };
+  /** The prompt for the action in reach (comes with the controls' code). */
+  let promptTag: import('./ui/actionPrompt.ts').ActionPromptTag | undefined;
   /** The moment the controls are in: the map camera, on foot (beside a vehicle or not) or a ride. */
   const readControlsMoment = (): ControlsContext => {
     controlsMoment.mode = director.mode === 'explore' ? 'explore' : (debug.mode as Mode);
     controlsMoment.canEnter = controlsMoment.mode === 'walk' && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
     controlsMoment.speed = driving?.speedMs; controlsMoment.ride = driving; controlsMoment.paid = drive?.system.paid; // what haptics feels
+    controlsMoment.vy = driving?.vy ?? player.velY;
     return controlsMoment;
   };
   const installControls = async (): Promise<void> => {
     const kit = await loadUi();
     kit.installControls(input, readControlsMoment);
+    promptTag = new kit.ActionPromptTag(document.getElementById('hud')!);
   };
   if (!lean) await installControls(); else defer('controls', 2, installControls);
   // Sail and Fly: before the first frame for a ride a link asks for, else just after it.
@@ -1212,7 +1308,7 @@ async function main(): Promise<void> {
     later.length = 0;
     const run = async (part: (typeof parts)[number]): Promise<void> => {
       await nextTask();
-      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); }
+      try { await part.run(); performance.mark(`ktm:late:${part.name}`); } catch (e) { console.warn(`late part ${part.name} failed:`, e); trap?.note('late', e, part.name); }
     };
     // what shows comes first, all of it at once; what is heavy on this thread and nothing the player looks for (the creatures' cards, the hero's model) after it
     const firstDone = Promise.all(parts.filter((p) => p.prio < HEAVY_PRIO).map(run));
@@ -1251,7 +1347,7 @@ async function main(): Promise<void> {
     if (director.drives) look.follow(yawOfHeading(director.view.heading), exploreTarget(), director.dist);
     else look.follow(follow.yaw, follow.look, 0);
   };
-  window.__ktm = { impacts, prints, life, follow, director, farField: farField.field ?? farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, waypoint, missionMarkers, hud, menus, weather, weatherPaper: street?.weatherPaper, strings: street?.strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
+  window.__ktm = { impacts, prints, life, follow, director, farField: farField.field ?? farField, cameraUi, lookAt, physics, walk, streamer, heroes, player, scene, camera, clock, look, vehicles, graph, traffic, audio, streetLights, peds, missions, markers, minimap, mapScreen, route, waypoint, missionMarkers, hud, menus, weather, weatherPaper: street?.weatherPaper, strings: street?.strings, sky, skyBackdrop, air, drive, explore: { get ui() { return exploreUi; }, get tour() { return tour; }, get tracker() { return tracker; }, get stops() { return stops; }, capturePhoto: () => exploreFns!.capturePhoto(), linkNow: () => exploreFns!.linkNow(), get places() { return places; }, get photoOn() { return photoOn; } } };
   const noGestures = (): Gestures => ({ turnDeg: 0, tiltDeg: 0, zoom: [] });
   if (exploreStart) { director.setView(exploreStart); director.update(0, input, noGestures()); } else { director.setMode('walk'); }
   const initialHash = hashView ? location.hash : '';
@@ -1289,6 +1385,7 @@ async function main(): Promise<void> {
   for (const href of (document.querySelector('meta[name="ktm-start-chunks"]')?.getAttribute('content') ?? '').split(' ').filter(Boolean)) {
     const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; l.crossOrigin = ''; l.dataset.start = ''; document.head.append(l);
   }
+  if (uploads) uploads.eager = loading;
   warmer.eager = loading; // behind the loading screen no frame is running to spare the reads from: they are made at once, until the hand-off
   prints.enabled = printsInWorker;
   if (!boot) handOff(); // no loading screen: the world is up with the first frame
@@ -1454,8 +1551,16 @@ async function main(): Promise<void> {
     // The camera: the director places it in Explore and during a hand-off; on foot, driving, sailing or flying the chase camera does.
     const gestures = exploreInput.drain();
     const menuOpen = (mapScreen?.isOpen ?? false) || (missions?.listOpen ?? false) || (exploreUi?.anyOpen ?? false);
-    const nearVehicle = !car && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
+    const inReach = car ? undefined : nearestWithin(player.position, vehicles, ENTER_RADIUS_M);
+    const nearVehicle = inReach !== undefined;
     const placed = director.update(cdt, input, gestures, { eTurns: !car && !rider && !nearVehicle, menuOpen });
+    // The prompt for the action in reach, in this frame: the same check as the interact key's, with the control of the device used last.
+    debug.nearVehicle = nearVehicle;
+    // none while the key would do nothing: paused, or a boat with no bank in reach (a few grid lookups a frame).
+    const adrift = sailing !== null && !ridesKit!.findShore(water!, sailing.sim.x, sailing.sim.z, sailing.sim.yaw);
+    promptTag?.show(busy || menuOpen || director.flying || clock.pausedByPlayer || adrift ? undefined : {
+      mode: exploring ? 'explore' : car ? 'drive' : sailing ? 'sail' : flight ? 'fly' : 'walk', near: rider ? undefined : inReach?.type,
+    }, input.lastDevice);
     if (!placed) {
       if (held) { follow.dist = held.dist; follow.update(cdt, held.at, input, lookAt, headingNow); }
       else follow.update(cdt, focus, input, lookAt, headingNow);
@@ -1561,11 +1666,11 @@ async function main(): Promise<void> {
     const riderMs = sailing ? sailing.sim.speed : fp ? fp.speed : undefined;
     if (riderMs !== undefined) { debug.speed = riderMs; debug.speedKmh = msToKmh(riderMs); }
     if (flight?.kind === 'glider' && flight.sim.landed) {
-      if (landedFor === 0) say('Landed. E steps out');
+      if (landedFor === 0) say('say.landed', { k: keymap.capOf('KeyE') });
       landedFor += frameDt;
       if (landedFor > 4) endFlight();
     }
-    hud.setExtra(fp ? `${Math.round(fp.y - groundY(fp.x, fp.z))} m up` : '');
+    hud.setExtra(fp ? tr('hud.up', { n: Math.round(fp.y - groundY(fp.x, fp.z)) }) : '');
     debug.trafficCount = traffic?.count ?? 0;
     debug.pedCount = peds?.count ?? 0;
     debug.cameraMode = director.mode;
@@ -1582,10 +1687,10 @@ async function main(): Promise<void> {
     debug.audio = audio.state; debug.temples = audio.temples.length;
     const source = weather.source(wallNow), atState = weather.state(wallNow);
     hud.setSky({ sun: sunNow(), tempC: source === 'offline' ? undefined : atState.tempC, live: clock.mode === 'live' });
-    sky.sync({
+    sky?.sync({
       clockMode: clock.mode, weatherMode: weather.mode, clearAir: weather.clearAir, tihar: street ? street.strings.isOn : (config.tihar ?? isTihar(clock.date)),
-      status: source === 'offline' ? 'Offline: showing a default dusty sky.'
-        : `${source === 'live' ? 'Live' : weather.label(wallNow)} · ${Math.round(atState.tempC)}°C · PM2.5 ${Math.round(atState.pm25)} · AQI ${Math.round(atState.aqi)}`,
+      status: source === 'offline' ? tr('sky.offline')
+        : `${source === 'live' ? tr('weather.live') : weather.label(wallNow)} · ${Math.round(atState.tempC)}°C · PM2.5 ${Math.round(atState.pm25)} · AQI ${Math.round(atState.aqi)}`,
     });
     latency.lap('sound');
     hud.update(dt, focus, clock.time, clock.paused, car ? msToKmh(car.speedMs) : sailing ? msToKmh(sailing.sim.speed) : fp ? msToKmh(fp.speed) : undefined, traffic?.count);
@@ -1594,14 +1699,18 @@ async function main(): Promise<void> {
     const yaw = car ? car.yaw : rideYaw() ?? player.heading;
     const headingDeg = director.mode === 'explore' ? director.view.heading : headingFromDirection(Math.sin(yaw), Math.cos(yaw));
     const info = waypoint.update(focus.x, focus.z);
-    hud.setWaypoint(info && { distance: info.distance, relDeg: relativeBearing(info.bearing, headingFromDirection(camDir.x, camDir.z)) });
+    // The route to the waypoint, else the mission's or the job's target (map/route.ts; it searches only when it must).
+    const jobs = drive?.markers() ?? [];
+    route?.follow(graph, focus, waypoint.target, missionMarkers, jobs, car !== null, wallNow);
+    const g = info && (route?.guide(focus) ?? info);
+    hud.setWaypoint(g && { distance: g.distance, relDeg: relativeBearing(g.bearing, headingFromDirection(camDir.x, camDir.z)) });
     minimapAcc += frameDt;
     if (minimapAcc >= MINIMAP_INTERVAL_S) {
       minimapAcc = 0;
-      minimap?.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: [...missionMarkers, ...(drive?.markers() ?? [])], waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
+      minimap?.draw({ x: focus.x, z: focus.z, headingDeg, graph, traffic: traffic?.sim.cars ?? [], markers: [...missionMarkers, ...jobs], waypoint: waypoint.target, route: route?.ahead(focus), tone: toneFor(clock.time, sunNow()) });
     }
     const mapOpen = mapScreen?.isOpen ?? false;
-    if (mapScreen && mapOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: [...missionMarkers, ...(drive?.markers() ?? [])], waypoint: waypoint.target, tone: toneFor(clock.time, sunNow()) });
+    if (mapScreen && mapOpen) mapScreen.draw({ x: focus.x, z: focus.z, headingDeg, graph, markers: [...missionMarkers, ...jobs], waypoint: waypoint.target, route: route?.ahead(focus), tone: toneFor(clock.time, sunNow()) });
     debug.mapOpen = mapOpen;
     document.body.classList.toggle('map-open', mapOpen);
     debug.waypoint = waypoint.target ?? null;
@@ -1672,63 +1781,6 @@ async function main(): Promise<void> {
     look.render(simTime, lensFocus);
     latency.submits++;
     street?.roadNames.update(camera, lensFocus, innerWidth, innerHeight);
-  };
-
-  // ---- Explore <-> Walk -----------------------------------------------------------------------------------------
-  let modeBusy = false;
-  let queuedMode: 'walk' | 'explore' | undefined;
-  const showMode = (m: 'explore' | 'walk') => { cameraUi.setMode(m); menus.setCameraMode(m); };
-  /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
-  const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
-  /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
-  const toWalk = async (): Promise<void> => {
-    if (director.mode !== 'explore') return;
-    if (modeBusy || director.flying) { queuedMode = 'walk'; return; }
-    modeBusy = true;
-    try {
-      const v = { ...director.view };
-      // the full-detail ring under the view comes first: he must have ground to land on
-      ringLv = 0;
-      await streamer.update(new THREE.Vector3(v.x, 0, v.z), lean ? 'nearest' : true, 0);
-      // The tile under the view is in; the tiles within reach of the spot he is set down on (the street he snaps to may be across a tile edge) follow before he is placed.
-      if (lean) await streamer.around(v.x, v.z, WALK_REACH_M);
-      await heroes.update(streamer.loaded());
-      await ensureHero(); // he is made by now unless the first step on foot comes within a moment of the first frame
-      if (director.mode !== 'explore' || director.flying) return;
-      const gy0 = groundY(v.x, v.z);
-      // he stands on the nearest street or path when the point under the centre is inside a block
-      const nearTiles = [...streamer.loaded().values()].filter((t) => t.lod === 0 && t.nav).map((t) => ({ origin: tileOrigin(t.id), nodes: t.nav!.nodes, edges: t.nav!.edges }));
-      const at = snapToStreet(v.x, v.z, nearTiles, v.heading);
-      const gy = at.moved > 0 ? groundY(at.x, at.z) : gy0;
-      player.teleport(at.x, gy + CAPSULE_LIFT_M, at.z);
-      player.heading = Math.PI - (at.heading * Math.PI) / 180; // faces the way the camera looks, turned to the lane when he was moved onto one
-      player.mesh.visible = true; player.setActive(true);
-      input.lockEnabled = true; exploreInput.cancel();
-      showMode('walk');
-      director.beginWalk({ x: at.x, y: gy + 0.9, z: at.z, heading: at.heading });
-    } finally { modeBusy = false; }
-  };
-  /**
-   * Explore -> Walk (Drive, Sail and Fly all start with the hero on the ground). With `landed` it waits for the camera's hand-off to
-   * land; without, only until the hero stands on the ground (the camera is still on its way to him).
-   */
-  const ensureWalk = async (landed = true): Promise<void> => {
-    if (director.mode !== 'explore') return;
-    await toWalk();
-    for (let i = 0; i < 250 && (director.mode === 'explore' || modeBusy || (landed && director.flying)); i++) {
-      await new Promise<void>((r) => setTimeout(r, 40));
-      if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk();
-    }
-  };
-  /** Exit: the camera moves back out to the map camera over the same spot and heading. */
-  const toExplore = (): void => {
-    if (director.mode !== 'walk') return;
-    if (director.flying) { queuedMode = 'explore'; return; }
-    if (sailing || flight) { say(flight ? 'E steps out first' : 'E steps ashore first'); return; }
-    if (driving) exit(driving);
-    input.lockEnabled = false; input.releasePointer();
-    showMode('explore');
-    director.beginExplore(() => { if (director.mode === 'explore') heroAway(); });
   };
 
   // ---- the capture hook (window.__papercraft): restart(); step(T) on a fixed clock -------------------------------
@@ -1892,7 +1944,8 @@ async function main(): Promise<void> {
     if (cpuMs.tick.length > 4000) { cpuMs.tick.shift(); cpuMs.render.shift(); }
   };
   // The main thread's time for each frame that draws: from the start of the animation callback to its end.
-  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); frameLoop(now); latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
+  // A frame that throws is logged and reported, and the next frame comes as usual: one broken part does not stop the picture.
+  renderer.setAnimationLoop((now: number) => { const t = performance.now(); latency.callbackStart(); try { frameLoop(now); } catch (e) { trap?.note('error', e, 'frame'); setTimeout(() => { throw e; }); } latency.callbackEnd(); latency.frame.push(t, performance.now() - t); });
 
   // ---- the hand-off: the loading screen goes once the start is in --------------------------------------------------
   /**
@@ -1973,7 +2026,7 @@ async function main(): Promise<void> {
     stage(6, 'calm');
     // the hand-off: what stood behind the screen stands in front of it
     loading = false; streamer.standing = false; if (street) street.props.standing = false;
-    loader.priority = 'auto'; warmer.eager = false; dyn.reset(); stagePace.task = false; behindTheScreen.on = false;
+    loader.priority = 'auto'; warmer.eager = false; if (uploads) uploads.eager = false; dyn.reset(); stagePace.task = false; behindTheScreen.on = false;
     window.__ktmStart = { tiles: startIds, at: performance.now() };
     performance.mark('ktm:handoff');
     openControlsCard();
@@ -1987,13 +2040,13 @@ async function main(): Promise<void> {
   if (boot) {
     void settleAndHandOff(boot).catch(async (e: unknown) => {
       console.warn('loading:', e);
-      loading = false; streamer.standing = false; if (street) street.props.standing = false; loader.priority = 'auto'; warmer.eager = false; stagePace.task = false; behindTheScreen.on = false;
+      loading = false; streamer.standing = false; if (street) street.props.standing = false; loader.priority = 'auto'; warmer.eager = false; if (uploads) uploads.eager = false; stagePace.task = false; behindTheScreen.on = false;
       openControlsCard(); await boot.handOff(); window.__ktmLoaded = true; handOff(); releaseRest();
     });
   }
 }
 
 main().catch((e: unknown) => {
-  document.getElementById('hud')!.textContent = `error: ${e instanceof Error ? e.message : String(e)}`;
+  document.getElementById('hud')!.textContent = `error: ${e instanceof Error ? e.message : String(e)}`; // ui-text: debug (the tests read this line)
   throw e;
 });

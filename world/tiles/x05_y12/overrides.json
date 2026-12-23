@@ -1,0 +1,23 @@
+{
+  "buildings": {
+    "a448951362": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Bright Horizon Children's Home School"},
+    "a448951370": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Bright Horizon Children's Home School"},
+    "a448951380": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Bright Horizon Children's Home School"},
+    "a448951416": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Bright Horizon Children's Home School"},
+    "a448951430": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Bright Horizon Children's Home School"},
+    "a448951436": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Bright Horizon Children's Home School"},
+    "a448951456": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Bright Horizon Children's Home School"},
+    "a448951470": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Bright Horizon Children's Home School"},
+    "a448951474": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Bright Horizon Children's Home School"},
+    "a682421846": {"style": "institutional", "levels": 1, "name": "Bright Horizon Children's Home School"},
+    "a682421964": {"style": "institutional", "levels": 1, "name": "Bright Horizon Children's Home School"},
+    "a2557319806": {"style": "institutional", "name": "Bright Horizon Children's Home School"},
+    "a2557319808": {"style": "institutional", "name": "Bright Horizon Children's Home School"},
+    "a2557572704": {"style": "institutional", "name": "Bright Horizon Children's Home School"},
+    "a2557572706": {"style": "institutional", "name": "Bright Horizon Children's Home School"},
+    "a2559705688": {"style": "institutional", "name": "Bright Horizon Children's Home School"},
+    "a683302584": {"style": "institutional", "levels": 3, "roof": "pitched"},
+    "a683302586": {"style": "institutional", "levels": 3, "roof": "pitched"},
+    "a683302588": {"style": "institutional", "levels": 3, "roof": "pitched"}
+  }
+}

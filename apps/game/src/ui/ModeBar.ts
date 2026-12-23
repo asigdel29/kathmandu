@@ -1,5 +1,7 @@
 import { MODES, type Mode } from '../activities/types.ts';
 import { h } from './Cards.ts';
+import { keymap } from '../input/keymap.ts';
+import { t, type Key } from './strings.ts';
 import { TooltipTiming } from './timing.ts';
 
 export interface ModeBarOptions {
@@ -13,11 +15,12 @@ export interface ModeBarOptions {
   onFly(): void;
 }
 
-const TIPS: Record<Mode, string> = {
-  walk: 'Get out and walk',
-  drive: 'Pick a vehicle and an activity (G)',
-  sail: 'Row a dunga or pedal a swan boat (B)',
-  fly: 'Be a pigeon or fly a paraglider (T)',
+/** Each tab's tooltip and the key that opens it. */
+const TIPS: Record<Mode, { key: Key; code?: string }> = {
+  walk: { key: 'tip.walk' },
+  drive: { key: 'tip.drive', code: 'KeyG' },
+  sail: { key: 'tip.sail', code: 'KeyB' },
+  fly: { key: 'tip.fly', code: 'KeyT' },
 };
 
 /**
@@ -42,7 +45,7 @@ export class ModeBar {
    */
   constructor(parent: HTMLElement, opts?: ModeBarOptions) {
     this.opts = opts;
-    this.root = h('div', { class: 'tag modebar', id: 'modebar', role: 'toolbar', 'aria-label': 'Mode' });
+    this.root = h('div', { class: 'tag modebar', id: 'modebar', role: 'toolbar', 'aria-label': t('mode.aria') });
     for (const m of MODES) {
       const b = h('button', { class: 'btn mode-btn', type: 'button', 'data-mode': m.id, 'aria-pressed': 'false' },
         h('span', { class: 'mode-en', text: m.label }), h('span', { class: 'mode-ne', lang: 'ne', text: m.labelNe }));
@@ -98,7 +101,8 @@ export class ModeBar {
     clearTimeout(this.timer);
     const { delayMs, instant } = this.timing.enter(id, performance.now());
     const open = () => {
-      this.tip.textContent = TIPS[id];
+      const tip = TIPS[id];
+      this.tip.textContent = t(tip.key, { k: tip.code ? keymap.capOf(tip.code) : '' });
       const bar = this.root.getBoundingClientRect(), r = b.getBoundingClientRect();
       this.tip.style.left = `${r.left - bar.left + r.width / 2}px`;
       this.tip.dataset.instant = String(instant);

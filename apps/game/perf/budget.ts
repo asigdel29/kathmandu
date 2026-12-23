@@ -73,6 +73,8 @@ export interface ValleyResult extends MainFields, InputFields, HandlerFields {
   uploadP95Ms: number; uploadMaxMs: number;
   /** JS heap a frame allocated, KB (the growth between frames with no collection), Walk and Explore. */
   allocKbWalk: number; allocKbExplore: number;
+  /** The longest route search the loaded tiles allow (to the node furthest from the player), the median of 7, ms; the pack of the graph that the first search after a tile change also pays, ms; and the loaded nav nodes. -1 when the route code was not there. */
+  routeMs: number; routePackMs: number; routeNodes: number;
 }
 
 /**
@@ -130,6 +132,8 @@ export interface Limits {
   uploadP95Ms: number;
   /** JS heap a frame allocates, KB (the more of Walk and Explore). Printed, never held. */
   allocKbPerFrame: number;
+  /** A route search over the loaded tiles, ms. */
+  routeMs: number;
 }
 
 export interface Budgets { /** What each figure means and how it is held (prose, read by people). */ rules?: Record<string, string>; target: Record<Profile, Limits>; limit: Record<Profile, Limits> }
@@ -177,6 +181,7 @@ const checks = (r: ValleyResult, l: Limits): Check[] => {
     c('draw calls in the core view', r.coreDraws ?? 0, l.coreDraws ?? Infinity, 'calls'),
     c('GPU uploads per frame p95', r.uploadP95Ms ?? 0, l.uploadP95Ms ?? Infinity, 'ms'),
     c('heap allocated per frame', Math.max(r.allocKbWalk ?? 0, r.allocKbExplore ?? 0), l.allocKbPerFrame ?? Infinity, 'KB'),
+    c('route search', r.routeMs ?? -1, l.routeMs, 'ms'),
   ];
 };
 
@@ -225,6 +230,7 @@ export function valleyRows(r: ValleyResult): [string, string][] {
     ['draw calls and triangles in the core view (Walk in Asan)', `${(r.coreDraws ?? 0).toFixed(0)} calls, ${((r.coreTris ?? 0) / 1000).toFixed(0)}k triangles`],
     ['GPU uploads per frame (p95 / max)', ms4(r.uploadP95Ms ?? 0, r.uploadMaxMs ?? 0)],
     ['heap allocated per frame (Explore, Walk)', `${(r.allocKbExplore ?? 0).toFixed(1)} KB, ${(r.allocKbWalk ?? 0).toFixed(1)} KB`],
+    ['route search, the longest over the loaded tiles (median of 7)', (r.routeMs ?? -1) < 0 ? 'n/a' : `${r.routeMs.toFixed(2)} ms over ${r.routeNodes} nav nodes (+ ${(r.routePackMs ?? 0).toFixed(2)} ms to pack the graph after a tile change)`],
     ...(['Explore', 'Walk', 'Stream'] as const).map((w): [string, string] => [`main-thread ms per frame, ${w === 'Stream' ? 'streaming' : w} (p50 / p95 / p99 / max)`, ms4(r[`main${w}P50`], r[`main${w}P95`], r[`main${w}P99`], r[`main${w}Max`])]),
     ['frames over 16.7 ms on the main thread (Explore, Walk)', `${r.mainOver17Explore}, ${r.mainOver17Walk}`],
     ['longest gap between frames (Explore, Walk)', `${r.gapExploreMax.toFixed(0)} ms, ${r.gapWalkMax.toFixed(0)} ms`],

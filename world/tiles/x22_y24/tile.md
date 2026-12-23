@@ -1,6 +1,6 @@
 # x22_y24 - बूढानीलकण्ठ (Budhanilkantha)
 
-- The partition names the tile बूढानीलकण्ठ (Budhanilkantha). No place label with that name is in the tile or beside it.
+- The partition names the tile बूढानीलकण्ठ (Budhanilkantha). No place label with that name is in the tile or beside it. The town point बूढानीलकण्ठ is 2,191 m west of the centre and 1,757 m past the west edge, in x19_y24.
 - A reverse geocode puts the centre and all four corners in Budhanilkantha Municipality, ward 13.
 - The data has 132 buildings: 75 in the south-west quarter, 45 in the north-east, 11 in the south-east and 1 in the north-west.
 - The data has 4,436 m of vehicle road: 2,706 m unclassified and 1,668 m residential. There is no tertiary or larger road.

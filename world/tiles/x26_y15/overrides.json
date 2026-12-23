@@ -1,0 +1,13 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a419331222": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Saraswati English School"},
+    "a442433242": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a419331870": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Binayak Saraswoti Lower Secondary School"},
+    "a433475584": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a421713814": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Ganesh Primary School"},
+    "a421713826": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a421714234": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a1397732880": {"remove": true}
+  }
+}

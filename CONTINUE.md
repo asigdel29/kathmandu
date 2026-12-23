@@ -48,7 +48,8 @@ and the feel issues #361-#374.
 ```
 git clone https://github.com/asigdel29/kathmandu && cd kathmandu
 bun install --frozen-lockfile
-export WORLD_BASE_URL=https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/
+export WORLD_BASE_URL=https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/      # pipeline
+export VITE_WORLD_BASE_URL=$WORLD_BASE_URL                                     # dev server and app build
 bun run typecheck && bun run test
 bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basantapur
 ```
@@ -57,7 +58,8 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
 - Shots: `bun run pipeline shot <id> --views iso,street --base http://localhost:5173` (Playwright Chromium).
 - Trailer (60 s, Durbar Square to Swayambhunath at sunset): `bun run trailer -- --base http://localhost:5173`
   (`tools/trailer/README.md`). The video goes to `dist/trailer/`; it is not committed.
-- The dev server reads the world from `WORLD_BASE_URL`. To view local builds, link them:
+- The dev server reads the world from `VITE_WORLD_BASE_URL` (default `/world/`; without it or the link below the
+  manifest is a 404). The pipeline reads `WORLD_BASE_URL`. To view local builds, link them:
   `ln -s ../../../dist apps/game/public/world`. Remove the link again before `bun run build:app`, or the whole
   `dist/` goes into the app bundle.
 - Uploads to R2 need `wrangler` logged in to the account that owns the bucket, or `CLOUDFLARE_API_TOKEN` and
@@ -89,6 +91,7 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
 - A landmark: `docs/runbooks/hero-worker.md` and `docs/paper-spec.md`.
 - Review a PR: `docs/runbooks/dot-review.md` (the checks and the frames; section 8 is for tile PRs).
 - Look gate and frames: `docs/runbooks/look.md`. Sound: `docs/runbooks/sound.md`.
+- Browser smoke for a release (Chromium, WebKit, Firefox): `bun run smoke`. Results go to `docs/perf.md`.
 - Land reviewed PRs: `tools/ops/land-prs.sh <n> [<n> ...]` (updates the branch, reruns a flaky check once,
   squash-merges).
 - Publish the world after tile or pipeline merges: `tools/ops/rebuild-world.sh 3` until #212 moves it to CI.

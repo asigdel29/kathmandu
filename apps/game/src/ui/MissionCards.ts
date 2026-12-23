@@ -1,8 +1,10 @@
 import type { HudView, ListView } from '../missions/MissionSystem.ts';
 import { Card, h, pressable } from './Cards.ts';
+import { keymap } from '../input/keymap.ts';
 import { markerIcon } from './icons.ts';
 import type { Trigger } from './motion.ts';
 import { cap, heading, sheet } from './parts.ts';
+import { t } from './strings.late.ts';
 
 /** What the mission cards ask of the game and of the menus they sit beside. */
 export interface MissionCardsHandlers {
@@ -24,7 +26,8 @@ export class MissionCards {
   private readonly promptEls = { title: h('span', { class: 'm-title' }), count: h('span', { class: 'm-count' }), time: h('span', { class: 'm-time' }), line: h('div', { class: 'm-line' }), pips: h('div', { class: 'm-pips' }) };
   private promptKey = '';
   private pipCount = -1;
-  private readonly idle = h('div', { class: 'tag idle' }, cap('J'), h('span', { text: 'missions' }));
+  private readonly idleCap = cap(keymap.capOf('KeyJ'));
+  private readonly idle = h('div', { class: 'tag idle' }, this.idleCap, h('span', { text: t('mis.idle') }));
 
   private readonly banner: Card;
   private readonly bannerEls = { tone: h('div', { class: 'b-tone' }), title: h('div', { class: 'b-title' }), detail: h('div', { class: 'b-detail' }) };
@@ -50,8 +53,9 @@ export class MissionCards {
 
     // Mission list (J). It goes first in the root, under the pause and controls cards.
     const listHinge = h('div', { class: 'stack list' }, sheet('back2'), sheet('back1'), h('div', { class: 'sheet front' }, heading('मिशन', 'Missions'), this.listBody, this.listFoot));
-    this.list = new Card(h('div', { id: 'missions', class: 'center', role: 'dialog', 'aria-label': 'Missions' }, listHinge), listHinge, 'top');
+    this.list = new Card(h('div', { id: 'missions', class: 'center', role: 'dialog', 'aria-label': t('mis.aria') }, listHinge), listHinge, 'top');
     root.prepend(this.list.outer);
+    keymap.onChange(() => { this.idleCap.textContent = keymap.capOf('KeyJ'); });
   }
 
   /** Bring the cards in line with the game; `via` is what triggered this change (motion.ts). */
@@ -69,7 +73,7 @@ export class MissionCards {
       const key = `${m.tone}|${m.title}|${m.detail}`;
       if (key !== this.bannerKey) {
         this.bannerKey = key;
-        this.bannerEls.tone.textContent = m.tone === 'done' ? 'Mission complete' : 'Mission failed';
+        this.bannerEls.tone.textContent = t(m.tone === 'done' ? 'mis.complete' : 'mis.failed');
         this.bannerEls.title.textContent = m.title;
         this.bannerEls.detail.textContent = m.detail;
         this.banner.outer.dataset.tone = m.tone;
@@ -104,7 +108,7 @@ export class MissionCards {
   private buildList(v: ListView): void {
     this.listBody.replaceChildren(...v.rows.map((r) => {
       const btn = h('button', { class: `row${r.active ? ' active' : ''}`, type: 'button', 'aria-pressed': String(r.active) },
-        cap(r.key), h('span', { class: 'what', text: r.title }), h('span', { class: 'type', text: r.type }), r.active ? h('span', { class: 'flag', 'aria-label': 'active', html: markerIcon() }) : null);
+        cap(r.key), h('span', { class: 'what', text: r.title }), h('span', { class: 'type', text: r.type }), r.active ? h('span', { class: 'flag', 'aria-label': t('mis.active'), html: markerIcon() }) : null);
       pressable(btn, () => { this.handlers.markPointer(); this.handlers.onAccept(r.index); });
       return btn;
     }));
