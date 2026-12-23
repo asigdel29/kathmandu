@@ -113,6 +113,8 @@ interface KtmDebug {
   cameraMode?: string;
   /** walk, drive, sail or fly; the height above the ground while flying, m. */
   mode: string; altitude: number;
+  /** On foot with a vehicle in reach of the interact key (`ENTER_RADIUS_M`): the prompt shows exactly then. */
+  nearVehicle?: boolean;
   /** Crashes of the driven vehicle so far (impact events) and the strength of the last one, 0 to 1. */
   impacts?: number; impact?: number;
   /** The running Drive activity's kind (none when there is none). */
@@ -1240,6 +1242,8 @@ async function main(): Promise<void> {
   // The gamepad and the two-thumb touch controls: their code comes with the interface's late chunk. They write the state the keys and
   // the mouse write, at the start of the frame (`Input.poll`), so nothing of them waits a frame.
   const controlsMoment: ControlsContext = { mode: 'explore', canEnter: false };
+  /** The prompt for the action in reach (comes with the controls' code). */
+  let promptTag: import('./ui/actionPrompt.ts').ActionPromptTag | undefined;
   /** The moment the controls are in: the map camera, on foot (beside a vehicle or not) or a ride. */
   const readControlsMoment = (): ControlsContext => {
     controlsMoment.mode = director.mode === 'explore' ? 'explore' : (debug.mode as Mode);
@@ -1251,6 +1255,7 @@ async function main(): Promise<void> {
   const installControls = async (): Promise<void> => {
     const kit = await loadUi();
     kit.installControls(input, readControlsMoment);
+    promptTag = new kit.ActionPromptTag(document.getElementById('hud')!);
   };
   if (!lean) await installControls(); else defer('controls', 2, installControls);
   // Sail and Fly: before the first frame for a ride a link asks for, else just after it.
@@ -1546,8 +1551,16 @@ async function main(): Promise<void> {
     // The camera: the director places it in Explore and during a hand-off; on foot, driving, sailing or flying the chase camera does.
     const gestures = exploreInput.drain();
     const menuOpen = (mapScreen?.isOpen ?? false) || (missions?.listOpen ?? false) || (exploreUi?.anyOpen ?? false);
-    const nearVehicle = !car && nearestWithin(player.position, vehicles, ENTER_RADIUS_M) !== undefined;
+    const inReach = car ? undefined : nearestWithin(player.position, vehicles, ENTER_RADIUS_M);
+    const nearVehicle = inReach !== undefined;
     const placed = director.update(cdt, input, gestures, { eTurns: !car && !rider && !nearVehicle, menuOpen });
+    // The prompt for the action in reach, in this frame: the same check as the interact key's, with the control of the device used last.
+    debug.nearVehicle = nearVehicle;
+    // none while the key would do nothing: paused, or a boat with no bank in reach (a few grid lookups a frame).
+    const adrift = sailing !== null && !ridesKit!.findShore(water!, sailing.sim.x, sailing.sim.z, sailing.sim.yaw);
+    promptTag?.show(busy || menuOpen || director.flying || clock.pausedByPlayer || adrift ? undefined : {
+      mode: exploring ? 'explore' : car ? 'drive' : sailing ? 'sail' : flight ? 'fly' : 'walk', near: rider ? undefined : inReach?.type,
+    }, input.lastDevice);
     if (!placed) {
       if (held) { follow.dist = held.dist; follow.update(cdt, held.at, input, lookAt, headingNow); }
       else follow.update(cdt, focus, input, lookAt, headingNow);

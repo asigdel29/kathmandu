@@ -6,6 +6,16 @@
 /** Sends one key event to the page. */
 export type KeyEmit = (type: 'keydown' | 'keyup', code: string) => void;
 
+/** A key event of the pad or the touch layout: its code names the action, so the player's key map does not apply to it. */
+export type ControlsKeyEvent = KeyboardEvent & { fromControls?: boolean };
+
+/** A key event as the keyboard sends it: the listeners of the game (and of its cards) read it as a key, `Input` as its action. */
+export const sendKey: KeyEmit = (type, code) => {
+  const e: ControlsKeyEvent = new KeyboardEvent(type, { code, bubbles: true, cancelable: true });
+  e.fromControls = true;
+  document.body.dispatchEvent(e);
+};
+
 export class KeyLatch {
   /** The keys this latch holds down now. */
   private readonly held = new Set<string>();

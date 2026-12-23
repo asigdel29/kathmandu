@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { latency } from '../perf/latency.ts';
 import { keymap as gameKeys, type KeyMap } from './keymap.ts';
 import { responseCurve, STEER_RESPONSE, THROTTLE_RESPONSE } from '../vehicles/driveMath.ts';
+import type { ControlsKeyEvent } from './KeyLatch.ts';
+import type { Device } from '../ui/actionPrompt.ts';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
 export const TRACKED = new Set(['KeyG', 'KeyB', 'KeyT', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyQ', 'KeyR', 'KeyV', 'PageUp', 'PageDown', 'Home', 'Backspace', ...DIGITS]);
@@ -31,6 +33,11 @@ export class Input {
    * reads the state, so a stick lands in the frame it is read in. Unset until the controls' code has loaded.
    */
   poll: (() => void) | undefined;
+  /**
+   * The device the player used last, for the prompts: a key of the keyboard or a mouse press is `key`, a finger is `touch`;
+   * the gamepad's reader sets `pad` (its buttons arrive as key events the page sends, which are not trusted, so they leave this as it is).
+   */
+  lastDevice: Device = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'key';
   private axes: DriveAxes = { throttle: 0, steer: 0, handbrake: false };
   private down = new Set<string>();
   private pressed = new Set<string>();
@@ -45,14 +52,16 @@ export class Input {
   constructor(private canvas: HTMLElement, readonly keys: KeyMap = gameKeys) {
     window.addEventListener('keydown', (e) => {
       const t0 = performance.now();
-      const code = this.keys.logical(e.code);
+      if (e.isTrusted) this.lastDevice = 'key';
+      const code = this.codeOf(e);
       if (code === undefined || !TRACKED.has(code) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (code === 'Space' || code === 'Backspace' || code.startsWith('Arrow') || code.startsWith('Page') || code === 'Home' || code !== e.code) e.preventDefault();
       if (!e.repeat && !this.down.has(code)) this.pressed.add(code);
       this.down.add(code);
       latency.input('key', e.timeStamp, t0);
     });
-    window.addEventListener('keyup', (e) => { const t0 = performance.now(); const code = this.keys.logical(e.code); if (code !== undefined) this.down.delete(code); latency.input('key', e.timeStamp, t0); });
+    window.addEventListener('keyup', (e) => { const t0 = performance.now(); const code = this.codeOf(e); if (code !== undefined) this.down.delete(code); latency.input('key', e.timeStamp, t0); });
+    window.addEventListener('pointerdown', (e) => { this.lastDevice = e.pointerType === 'touch' ? 'touch' : 'key'; }, { capture: true, passive: true });
     // a binding changed while a key was held: let go of everything, so no action stays down
     this.keys.onChange(() => { this.down.clear(); this.pressed.clear(); });
     window.addEventListener('blur', () => { this.down.clear(); });
@@ -68,6 +77,9 @@ export class Input {
       latency.input('drag', e.timeStamp, t0);
     }, { passive: true });
   }
+
+  /** The code the game reads for a key event: a keyboard key goes through the key map, a pad or touch button already names its action. */
+  private codeOf(e: ControlsKeyEvent): string | undefined { return e.fromControls ? e.code : this.keys.logical(e.code); }
 
   /** Whether a click on the canvas locks the mouse (Walk turns the camera with it; Explore drags, so it stays free). */
   lockEnabled = true;

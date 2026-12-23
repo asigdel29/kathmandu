@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { Input } from './Input.ts';
+import { KeyLatch, sendKey } from './KeyLatch.ts';
 import { KeyMap } from './keymap.ts';
+import { readPad } from './padMap.ts';
 import { STEER_RESPONSE, THROTTLE_RESPONSE } from '../vehicles/driveMath.ts';
 
 /** A key press as the window delivers it. */
@@ -124,6 +126,72 @@ describe('Input.analog (a stick, a trigger: the same path as the keys)', () => {
     input.autodrive = true;
     input.analog.throttle = -1;
     expect(input.driveAxes().throttle).toBe(1);
+  });
+});
+describe('Input.lastDevice (the device the prompts name)', () => {
+  let win: EventTarget;
+  let input: Input;
+  const event = (type: string, o: Record<string, unknown>): Event => {
+    const e = new Event(type);
+    Object.assign(e, { repeat: false, ctrlKey: false, metaKey: false, altKey: false });
+    for (const [k, v] of Object.entries(o)) Object.defineProperty(e, k, { value: v });
+    return e;
+  };
+  beforeEach(() => {
+    win = new EventTarget();
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', new EventTarget());
+    input = new Input({ addEventListener() {} } as unknown as HTMLElement);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('starts on the keys with a fine pointer, and a key of the keyboard keeps it there', () => {
+    expect(input.lastDevice).toBe('key');
+    input.lastDevice = 'pad';
+    win.dispatchEvent(event('keydown', { code: 'KeyW', isTrusted: true }));
+    expect(input.lastDevice).toBe('key');
+  });
+  it('a key event the pad or the touch layout sends (not trusted) leaves the device as it is', () => {
+    input.lastDevice = 'pad';
+    win.dispatchEvent(event('keydown', { code: 'KeyE', isTrusted: false }));
+    expect(input.lastDevice).toBe('pad');
+    expect(input.interactPressed).toBe(true);
+  });
+  it('a finger on the screen is touch, a mouse press is the keys again', () => {
+    win.dispatchEvent(event('pointerdown', { pointerType: 'touch' }));
+    expect(input.lastDevice).toBe('touch');
+    win.dispatchEvent(event('pointerdown', { pointerType: 'mouse' }));
+    expect(input.lastDevice).toBe('key');
+  });
+});
+
+describe('the pad and the touch layout with a remapped key', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('their button still does its action, and the key it was moved to does it too', () => {
+    const win = new EventTarget();
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { body: win }));
+    vi.stubGlobal('KeyboardEvent', class extends Event {
+      readonly code: string;
+      readonly repeat = false;
+      constructor(type: string, o: { code: string }) { super(type); this.code = o.code; }
+    });
+    const keys = new KeyMap({ enter: 'KeyI' });
+    const input = new Input({ addEventListener() {} } as unknown as HTMLElement, keys);
+    // the pad's A button, through the same latch the game uses
+    const latch = new KeyLatch(sendKey);
+    const a = { pressed: true, value: 1 };
+    latch.set(readPad({ axes: [], buttons: [a] }, false).keys);
+    expect(input.interactPressed, 'pad').toBe(true);
+    latch.set([]);
+    expect(input.isDown('KeyE')).toBe(false);
+    input.endFrame();
+    // the touch layout's Enter button sends its code straight through `sendKey`
+    sendKey('keydown', 'KeyE');
+    expect(input.interactPressed, 'touch').toBe(true);
+    sendKey('keyup', 'KeyE');
+    expect(input.isDown('KeyE')).toBe(false);
   });
 });
 

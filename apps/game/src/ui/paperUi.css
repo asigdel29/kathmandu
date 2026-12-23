@@ -91,6 +91,9 @@
 .tag.speed .unit { font: 600 calc(11px * var(--ui-text, 1))/1 var(--serif); letter-spacing: .16em; text-transform: uppercase; }
 .tag.speed .extra { font: italic 600 calc(14px * var(--ui-text, 1))/1 var(--serif); margin-left: 4px; }
 .hud-debug { display: none; }
+/* the prompt for the action in reach, bottom centre: it comes and goes in place, nothing moves (a repeated action) */
+.hud-bc { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); margin-bottom: var(--safe-b, 0px); }
+.tag.reach { display: flex; align-items: center; gap: 10px; padding: 7px 14px 8px 9px; white-space: nowrap; font: 600 calc(12px * var(--ui-text, 1))/1 var(--serif); letter-spacing: .12em; text-transform: uppercase; transform: rotate(.3deg); transition: none; }
 
 /* Road names: type along the road, upright, on a strip of the interface's card stock; they come and go in place (no motion). */
 #road-names { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }

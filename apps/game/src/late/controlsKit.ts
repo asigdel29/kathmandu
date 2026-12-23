@@ -6,10 +6,11 @@ import touchCss from '../input/touchControls.css?inline';
 import { Gamepads } from '../input/Gamepads.ts';
 import type { HapticMoment } from '../input/haptics.ts';
 import type { Input } from '../input/Input.ts';
-import { KeyLatch, type KeyEmit } from '../input/KeyLatch.ts';
+import { KeyLatch, sendKey } from '../input/KeyLatch.ts';
 import { type ControlsContext, TouchControls } from '../input/TouchControls.ts';
 
 export type { ControlsContext, ControlsMode } from '../input/TouchControls.ts';
+export { ActionPromptTag } from '../ui/actionPrompt.ts';
 
 // the stylesheet comes inside the chunk's own file: one request, and nothing waits on a second
 document.head.append(Object.assign(document.createElement('style'), { textContent: touchCss }));
@@ -21,11 +22,6 @@ const MAX_LOOK_STEP_S = 0.05;
 
 /** A value held to full travel either way. */
 const unit = (v: number): number => (v < -1 ? -1 : v > 1 ? 1 : v);
-
-/** A key event as the keyboard sends it: the listeners of the game (and of its cards) cannot tell it from a real key. */
-const sendKey: KeyEmit = (type, code) => {
-  document.body.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
-};
 
 /**
  * Put the gamepad and the touch layout on the game's input. They write the state the keyboard and the mouse write (keys as
@@ -69,6 +65,7 @@ export function installControls(input: Input, context: () => ControlsContext): v
     input.analog.x = unit((pad?.moveX ?? 0) + (stick?.x ?? 0));
     input.analog.y = unit((pad?.moveY ?? 0) + (stick?.y ?? 0));
     input.analog.throttle = pad?.throttle ?? 0;
+    if (pad && (pad.keys.length > 0 || pad.moveX !== 0 || pad.moveY !== 0 || pad.lookX !== 0 || pad.lookY !== 0 || pad.throttle !== 0)) input.lastDevice = 'pad';
     if (pad) {
       input.lookDelta.x += pad.lookX * PAD_LOOK_PX_PER_S * dt;
       input.lookDelta.y += pad.lookY * PAD_LOOK_PX_PER_S * dt;

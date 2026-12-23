@@ -31,3 +31,5 @@
 }
 @media (prefers-reduced-motion: reduce) { .air-tag { transition: none; } }
 body.map-open #air-tags, body.map-open .air-health { visibility: hidden; }
+/* capture frames (?capture) hold no overlay; a feed that fails while the game loads must not print on one */
+body.capture .air-health { display: none; }
