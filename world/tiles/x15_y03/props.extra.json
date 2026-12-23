@@ -1,0 +1,14 @@
+{ "props": [
+  {"type":"taxi_spawn","x":384.28,"y":120.63,"z":543.46,"rotY":-2.71,"scale":1},
+  {"type":"taxi_spawn","x":25.66,"y":101.52,"z":203.15,"rotY":-2.47,"scale":1},
+  {"type":"taxi_spawn","x":40.83,"y":139.62,"z":663.62,"rotY":-1.51,"scale":1},
+  {"type":"ped_spawn","x":268.53,"y":96.31,"z":390.7,"rotY":2.37,"scale":1},
+  {"type":"ped_spawn","x":766.62,"y":94.63,"z":648.21,"rotY":-0.27,"scale":1},
+  {"type":"ped_spawn","x":663.18,"y":113.53,"z":25.03,"rotY":2.46,"scale":1},
+  {"type":"ped_spawn","x":40.26,"y":145.41,"z":762.11,"rotY":0.43,"scale":1},
+  {"type":"ped_spawn","x":189.77,"y":73.53,"z":27.28,"rotY":1.25,"scale":1},
+  {"type":"ped_spawn","x":471.31,"y":110.89,"z":760.68,"rotY":0,"scale":1},
+  {"type":"ped_spawn","x":709.66,"y":81.62,"z":334.15,"rotY":0.7,"scale":1},
+  {"type":"ped_spawn","x":462.81,"y":73.73,"z":207.08,"rotY":1.5,"scale":1},
+  {"type":"shrine","x":123.4,"y":148.34,"z":713.5,"rotY":0,"scale":1}
+] }
