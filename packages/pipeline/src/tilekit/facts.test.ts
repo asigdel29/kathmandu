@@ -105,6 +105,10 @@ describe('terrain', () => {
 });
 
 describe('removal candidates', () => {
+  it('does not list a footprint with a local name or a point of interest', () => {
+    const features = [...fixtureFeatures(), building('a200005', 400, 395, 10, 10, { 'name:ne': 'पाटी' }), building('a200006', 500, 395, 10, 10, { poi: true })];
+    expect(tileFacts(input({ features })).removals.map((r) => r.id)).toEqual(['a200004']);
+  });
   it('retains the snapshot counts but never recommends a footprint a landmark already replaces', () => {
     const heroes = [{ slug: 'fixture', ring: [[490, 430], [510, 430], [510, 450], [490, 450]] as [number, number][] }];
     const facts = tileFacts(input({ heroes }));
@@ -143,6 +147,13 @@ describe('removal candidates', () => {
 });
 
 describe('suggested spawns', () => {
+  it('keeps the starts out of a building that stands across the tile edge', () => {
+    // The tile to the west has a hall whose east end reaches 300 m into this tile, over the street and the footway.
+    const neighbours = [{ id: 'x09_y10', features: [building('a400001', 780, 280, 320, 140)] }];
+    const { taxi, ped } = tileFacts(input({ neighbours })).spawns;
+    expect([...taxi, ...ped].length).toBeGreaterThan(0);
+    expect([...taxi, ...ped].filter((p) => p.x < 300 && p.z > 280 && p.z < 420)).toEqual([]);
+  });
   it('does not suggest spawns with a fictitious height when there is no build', () => {
     const f = tileFacts(input({ height: undefined }));
     expect(f.spawns).toEqual({ taxi: [], ped: [] });

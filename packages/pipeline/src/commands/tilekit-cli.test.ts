@@ -55,7 +55,10 @@ it('writes a useful summary even on failure and quotes only current, valid build
   rmSync(body);
   const heightPath = join(dist, 'height.f32');
   const height = readFileSync(heightPath);
-  writeFileSync(heightPath, new Uint8Array(flatHeight(1321).buffer));
+  // One sample away from every prop: the prop rules still pass, so only the comparison with the inputs can tell.
+  const stale = flatHeight();
+  stale[2 * 65 + 2] = stale[2 * 65 + 2]! + 1;
+  writeFileSync(heightPath, new Uint8Array(stale.buffer));
   expect(cli('tile-pr', FIXTURE_ID).status).toBe(1);
   writeFileSync(heightPath, height);
   writeFileSync(join(tile, 'overrides.json'), '{"defaultLevels": 4}');
@@ -64,7 +67,11 @@ it('writes a useful summary even on failure and quotes only current, valid build
   rmSync(join(dist, 'roads.glb'));
   expect(cli('tile-pr', FIXTURE_ID).status).toBe(1);
   expect(existsSync(body)).toBe(false);
+  // The build is current and valid, so only the failed check stands in the way.
   writeFileSync(join(tile, 'tile.md'), 'Missing sections');
+  expect(cli('build', FIXTURE_ID).status).toBe(0);
+  expect(cli('tile-pr', FIXTURE_ID).status).toBe(1);
+  expect(existsSync(body)).toBe(false);
   const checked = cli('check', FIXTURE_ID, '--summary', 'summary.md', '--json');
   expect(checked.status).toBe(1);
   expect(JSON.parse(checked.stdout)).toMatchObject({ ok: false });

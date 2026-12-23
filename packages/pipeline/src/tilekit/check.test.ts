@@ -436,3 +436,22 @@ describe('overlap at full precision', () => {
     expect(result.findings.filter((f) => f.rule === 'overrides.remove')).toHaveLength(1);
   });
 });
+
+describe('removal limits', () => {
+  const removal = (feature: TileFeature): CheckResult => checkTile(fixtureInput({
+    features: [...fixtureFeatures(), feature],
+    ...withOverrides({ buildings: { [feature.id]: { remove: true } } }),
+  }));
+
+  it('does not accept a quarter of a kiosk when the overlap is under 3 m2', () => {
+    // 4 m by 2 m, 0.6 m into the 6 m carriageway: 2.4 m2, which is 30% of it.
+    const result = removal(building('a200010', 400, 402.4, 4, 2));
+    expect(found(result, 'overrides.remove', 'info')).toEqual([]);
+    expect(found(result, 'overrides.remove', 'warning')[0]?.message).toMatch(/borderline/);
+  });
+  it('rejects one override that names two footprints', () => {
+    const two = [[0, 0], [20, 0]].map(([dx, dz]) => building('a200011', 600 + dx!, 500 + dz!, 2, 2).geometry.coordinates);
+    const result = removal({ ...building('a200011', 600, 500, 2, 2), geometry: { type: 'MultiPolygon', coordinates: two } });
+    expect(found(result, 'overrides.remove', 'error')[0]?.message).toMatch(/expected one footprint, found 2/);
+  });
+});
