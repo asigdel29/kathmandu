@@ -121,6 +121,14 @@ function orient(ring: XZ[], positive: boolean): XZ[] {
   return (a > 0) === positive ? open : open.reverse();
 }
 
+/** The height of the drawn roof at a point inside the footprint: the eaves height when flat, the slope when pitched. */
+export function roofSurfaceY(outer: XZ[], roof: RoofKind, top: number, point: XZ): number {
+  return roof === 'pitched' ? roofH(gable(minAreaOBB(openRing(outer)), top), point) : top;
+}
+
+/** How far a building starts below the lowest ground under its outline, so that no gap shows on a slope. */
+export const BUILDING_SINK_M = 0.3;
+
 /** Outer ring oriented to positive XZ shoelace; holes negative, so the same wall formula faces courtyards. */
 export function extrudeBuilding(b: BuildingInput, walls: MeshBuilder, roofs: MeshBuilder): void {
   const rings = b.rings.map((r, i) => orient(r, i === 0)).filter((r) => r.length >= 3);

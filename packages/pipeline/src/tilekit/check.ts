@@ -1,10 +1,14 @@
 // The mechanical review of one curated tile: overrides, props, the airport rule and tile.md, checked against the tile's features and terrain.
-import { BASE_ELEVATION_M, TILE_SIZE_M, heightAt } from '@ktm/geo';
+import { BASE_ELEVATION_M, HEIGHTMAP_N, TILE_SIZE_M, heightAt } from '@ktm/geo';
 import { Overrides, PropsFile, type Prop } from '@ktm/schema';
+import { BUILDING_SINK_M, buildingHeight, roofKind, roofSurfaceY } from '../build/buildings.ts';
 import { meshHeightAt } from '../build/flatten.ts';
-import { aerodromeOf, clearance, footprintsOf, inTile, pointOf, roadLinesOf, tag, tileOffset, type Footprint, type RoadLine, type TileFeature } from './features.ts';
-import { lineCrossesRing, lineDistance, pointInPolygon, pointInRing, type Polygon, type XZ } from './geometry.ts';
+import { parseLevels } from '../buildings/merge.ts';
+import { defaultLevels, type Zone } from '../style/style.ts';
+import { aerodromeOf, clearance, footprintsOf, inTile, pointOf, polygonsOf, roadLinesOf, surrounding, tag, tileOffset, type Footprint, type Neighbour, type RoadLine, type TileFeature } from './features.ts';
+import { lineDistance, pointInPolygon, type Polygon, type XZ } from './geometry.ts';
 import { bannedWords, citedIds, countClaims, hookCoordinates, longSentences, parseTileNotes, type CountClaim, type CountKind } from './notes.ts';
+import { reviewRemoval } from './removal.ts';
 import { ROUNDING_M, RULES } from './rules.ts';
 
 /** One result line of the check. An `error` fails the tile; a `warning` needs a look; an `info` records a decision. */
@@ -17,6 +21,7 @@ export interface Finding {
 
 /** Everything the check reads for one tile, already loaded. A missing file is `undefined`. */
 export interface CheckInput {
+  /** The tile whose local frame all rules use. */
   id: string;
   /** Text of world/tiles/<id>/overrides.json. */
   overridesText: string | undefined;
@@ -26,13 +31,15 @@ export interface CheckInput {
   notesText: string | undefined;
   /** The tile's features (data/features/<id>.geojsonl). */
   features: TileFeature[] | undefined;
-  /** The features of the neighbour tiles that are present; `removed` lists the buildings their overrides remove. */
-  neighbours: { id: string; features: TileFeature[]; removed?: readonly string[] }[];
+  /** Nearby buildings, roads and terrain that can affect the tile boundary. */
+  neighbours: Neighbour[];
+  /** Missing feature files limit the review near a tile edge. */
+  missingNeighbours?: string[];
   /** Landmark outlines on the tile, tile-local: the build draws no building whose centre is inside one. */
-  heroes?: { slug: string; ring: XZ[] }[];
+  heroes?: Neighbour['heroes'];
   /** The 65 x 65 terrain heights, metres above sea level. */
   height: Float32Array | undefined;
-  /** True when `height` is the built height.f32 (flattened under roads), false for the raw terrain input. */
+  /** True for a built height.f32, false for a surface reconstructed from the inputs. */
   heightIsBuilt: boolean;
   /** The zone the build gives the tile when overrides.json sets none. */
   defaultZone: string;
@@ -52,8 +59,6 @@ const OFF_GROUND: ReadonlySet<string> = new Set(['water_tank', 'rebar', 'rooftop
 const FACADE: ReadonlySet<string> = new Set(['sign', 'awning', 'shutter']);
 /** A facade prop within this distance of a wall belongs to that building, in metres. */
 const FACADE_REACH_M = 3;
-/** Road tags that mean a building stands over the road, so the footprint is not a data error. */
-const PASSAGE_TAGS = ['covered', 'tunnel', 'layer'] as const;
 /** Zones where a glass facade fits. */
 const GLASS_ZONES: ReadonlySet<string> = new Set(['commercial', 'old-core']);
 
@@ -79,18 +84,26 @@ const listed = (items: readonly string[], most = 8): string => items.slice(0, mo
 
 /** The state shared by the rule groups of one run. */
 interface Context {
+  /** The original files and surfaces for this review. */
   input: CheckInput;
+  /** The combined report in rule order. */
   findings: Finding[];
+  /** Unmodified local features for checks against the snapshot. */
   features: TileFeature[];
+  /** Local override targets by feature id. */
   byId: Map<string, TileFeature>;
   /** Parsed overrides; empty when the file is absent or does not follow the schema. */
   overrides: Overrides;
+  /** The effective zone after any override. */
   zone: string;
   /** Footprints of the tile that the overrides keep. */
   own: Footprint[];
   /** Footprints of the tile and its neighbours that the overrides keep, in the frame of the tile. */
   all: Footprint[];
+  /** Roads of this tile and its neighbours in the tile frame. */
   roads: RoadLine[];
+  /** Only the length in this tile counts towards the spawn requirement. */
+  vehicleM: number;
 }
 
 /** Check one tile. Pure: reads only `input`. */
@@ -106,22 +119,22 @@ export function checkTile(input: CheckInput): CheckResult {
     findings.push({ level: 'error', rule: 'files', message: `no features file data/features/${input.id}.geojsonl; run: bun run pipeline fetch-inputs ${input.id}` });
     return done();
   }
+  if (input.missingNeighbours?.length) {
+    findings.push({ level: 'warning', rule: 'files', message: `no features for neighbours ${input.missingNeighbours.join(', ')}; edge checks are incomplete; run: bun run pipeline check ${input.id} --fetch-neighbours` });
+  }
   const features = input.features;
   const overrides = readOverrides(input, findings);
   const removedBuildings = new Set(Object.entries(overrides.buildings).filter(([, o]) => o.remove).map(([id]) => id));
-  const removedRoads = new Set(Object.entries(overrides.roads).filter(([, o]) => o.remove).map(([id]) => id));
-  const heroes = input.heroes ?? [];
-  const own = footprintsOf(features, input.id, 0, 0, removedBuildings).filter((fp) => !heroes.some((h) => pointInRing(fp.centre, h.ring)));
-  const all = [...own];
-  for (const n of input.neighbours) {
-    const { dx, dz } = tileOffset(n.id, input.id);
-    all.push(...footprintsOf(n.features, n.id, dx, dz, new Set(n.removed ?? [])));
-  }
+  const own = footprintsOf(features, input.id, 0, 0, removedBuildings, input.heroes);
+  const localRoads = roadLinesOf(features, overrides.roads);
+  const around = surrounding(input.id, input.neighbours);
   const ctx: Context = {
-    input, findings, features, overrides, own, all,
+    input, findings, features, overrides, own,
+    all: [...own, ...around.buildings],
     byId: new Map(features.map((f) => [f.id, f])),
     zone: overrides.zone ?? input.defaultZone,
-    roads: roadLinesOf(features, removedRoads),
+    roads: [...localRoads, ...around.roads],
+    vehicleM: localRoads.reduce((sum, r) => sum + (r.vehicle ? r.lengthM : 0), 0),
   };
   checkOverrides(ctx);
   checkProps(ctx);
@@ -174,38 +187,20 @@ function checkOverrides(ctx: Context): void {
   }
 }
 
-/** The rule a removal meets (an info line), or the reason it meets none (an error). */
+/** The evidence for one removal. One override must identify one footprint, as in the partition. */
 function removalFinding(ctx: Context, f: TileFeature): Finding {
   const footprints = footprintsOf([f], ctx.input.id);
-  const areaM2 = footprints.reduce((sum, fp) => sum + fp.areaM2, 0);
-  const head = `remove ${f.id} (${areaM2.toFixed(1)} m2)`;
-  if (areaM2 < RULES.removeUnderM2) return { level: 'info', rule: 'overrides.remove', message: `${head}: under ${RULES.removeUnderM2} m2` };
-  const crossing = ctx.roads.filter((r) => footprints.some((fp) => lineCrossesRing(r.line, fp.polygon[0]!)));
-  const describe = (r: RoadLine): string => `${r.cls} ${r.id}`;
-  const open = crossing.filter((r) => r.vehicle && !PASSAGE_TAGS.some((t) => r.feature.properties[t] !== undefined));
-  if (open[0]) return { level: 'info', rule: 'overrides.remove', message: `${head}: the centreline of ${describe(open[0])} crosses it` };
-  const passage = crossing.find((r) => r.vehicle);
-  if (passage) {
-    const tags = PASSAGE_TAGS.filter((t) => passage.feature.properties[t] !== undefined).map((t) => `${t}=${String(passage.feature.properties[t])}`).join(', ');
-    return { level: 'error', rule: 'overrides.remove', message: `${head}: ${describe(passage)} crosses it but has ${tags}, so the building stands over the road; keep it` };
+  const fp = footprints[0];
+  if (!fp || footprints.length !== 1) {
+    return { level: 'error', rule: 'overrides.remove', message: `remove ${f.id}: expected one footprint, found ${footprints.length}` };
   }
-  const foot = crossing[0];
-  let why = 'no road centreline crosses it';
-  if (foot) why = `only ${describe(foot)} crosses it, and that is not a vehicle road`;
-  else {
-    // A footprint that reaches into the drawn carriageway is the common reason for a removal that the rule does not allow.
-    let deepest = 0;
-    let beside: RoadLine | undefined;
-    for (const r of ctx.roads) {
-      if (!r.vehicle) continue;
-      for (const fp of footprints) for (const p of fp.polygon[0]!) {
-        const into = r.widthM / 2 - lineDistance(p, r.line);
-        if (into > deepest) { deepest = into; beside = r; }
-      }
-    }
-    if (beside) why = `it reaches ${deepest.toFixed(1)} m into the carriageway of ${describe(beside)}, but the centreline does not cross it`;
-  }
-  return { level: 'error', rule: 'overrides.remove', message: `${head}: ${RULES.removeUnderM2} m2 or more and ${why}` };
+  const { level, reason, needsCitation } = reviewRemoval(fp, ctx.roads, ctx.all);
+  const missing = needsCitation && !citedIds(ctx.input.notesText ?? '').includes(f.id);
+  return {
+    level: missing ? 'error' : level,
+    rule: 'overrides.remove',
+    message: `remove ${f.id} (${fp.areaM2.toFixed(1)} m2): ${reason}${missing ? `; tile.md does not cite ${f.id}` : ''}`,
+  };
 }
 
 /** Parse props.extra.json; a schema fault is one error and no prop is checked. */
@@ -220,12 +215,42 @@ function readProps(ctx: Context): Prop[] {
   }
 }
 
+/** Like the build, use the lowest outer vertex on the owning tile, even for a wall that crosses a seam. */
+function facadeBase(input: CheckInput, wall: Footprint): number | undefined {
+  const height = wall.tile === input.id ? input.height : input.neighbours.find((n) => n.id === wall.tile)?.height;
+  if (height?.length !== HEIGHTMAP_N ** 2) return;
+  const { dx, dz } = tileOffset(input.id, wall.tile);
+  let lowest = Infinity;
+  for (const [x, z] of wall.polygon[0]!) lowest = Math.min(lowest, meshHeightAt(height, x + dx, z + dz));
+  return Number.isFinite(lowest) ? lowest - BASE_ELEVATION_M : undefined;
+}
+
+/** The y of the roof the build draws over a point; undefined for a neighbour's building, whose style choices are not loaded. */
+function roofAt(ctx: Context, fp: Footprint, point: XZ): number | undefined {
+  const base = fp.tile === ctx.input.id ? facadeBase(ctx.input, fp) : undefined;
+  if (base === undefined) return;
+  const override = ctx.overrides.buildings[fp.id];
+  const guess = ctx.overrides.defaultLevels === undefined ? parseLevels(fp.feature.properties.levelsGuess) : undefined;
+  const levels = ctx.overrides.defaultLevels ?? defaultLevels(ctx.zone as Zone);
+  const top = base - BUILDING_SINK_M + buildingHeight(fp.feature.properties, override, levels, guess);
+  return roofSurfaceY(fp.polygon[0]!, roofKind(ctx.zone, fp.polygon[0]!, override?.roof), top, point);
+}
+
+/** True when a prop's foot rests on the highest roof drawn under it. Below that roof the prop is inside a building. */
+function onRoof(ctx: Context, p: Prop): boolean {
+  const point: XZ = [p.x, p.z];
+  const roofs = ctx.all.filter((fp) => pointInPolygon(point, fp.polygon)).map((fp) => roofAt(ctx, fp, point));
+  if (!roofs.length || !roofs.every((y) => y !== undefined)) return false;
+  return Math.abs(p.y - Math.max(...roofs)) <= RULES.terrainToleranceM + ROUNDING_M;
+}
+
 /** Position, terrain, footprint, wall and road rules for each prop, then the spawn counts. */
 function checkProps(ctx: Context): void {
   const { findings, input } = ctx;
   const props = readProps(ctx);
-  if (!input.height) findings.push({ level: 'warning', rule: 'props.terrain', message: `no terrain for the tile: prop heights are not checked; run: bun run pipeline build ${input.id}` });
-  else if (!input.heightIsBuilt) findings.push({ level: 'warning', rule: 'props.terrain', message: `no built height.f32: prop heights are checked against the raw terrain, which differs beside roads; run: bun run pipeline build ${input.id}` });
+  const height = input.height?.length === HEIGHTMAP_N ** 2 && input.height.every(Number.isFinite) ? input.height : undefined;
+  if (!height) findings.push({ level: 'error', rule: 'props.terrain', message: `no valid terrain for the tile; run: bun run pipeline build ${input.id}` });
+  else if (!input.heightIsBuilt) findings.push({ level: 'warning', rule: 'props.terrain', message: `missing or stale height.f32: the check reconstructed the surface; run: bun run pipeline build ${input.id}` });
   const vehicleRoads = ctx.roads.filter((r) => r.vehicle);
   const offBand: string[] = [];
   props.forEach((p, k) => {
@@ -236,18 +261,24 @@ function checkProps(ctx: Context): void {
       return;
     }
     if (OFF_GROUND.has(p.type)) return;
+    // Prayer flags are also strung from roofs, where no ground rule applies.
+    if (p.type === 'prayer_flags' && onRoof(ctx, p)) return;
     const c = clearance(xz, ctx.all);
-    if (input.height) {
-      const height = input.height;
-      const ground = (x: number, z: number): number => meshHeightAt(height, x, z) - BASE_ELEVATION_M;
-      let off = Math.min(Math.abs(p.y - ground(p.x, p.z)), Math.abs(p.y - (heightAt(height, p.x, p.z) - BASE_ELEVATION_M)));
-      // A sign or an awning hangs on a facade, and the build stands a building on the lowest ground under its outline.
-      const wall = c.inside ?? c.nearest;
-      if (FACADE.has(p.type) && wall && wall.tile === input.id && c.wallM <= FACADE_REACH_M) {
-        off = Math.min(off, Math.abs(p.y - Math.min(...wall.polygon[0]!.map(([x, z]) => ground(x, z)))));
+    if (height) {
+      const ground = meshHeightAt(height, p.x, p.z) - BASE_ELEVATION_M;
+      let off = Math.abs(p.y - ground);
+      let missing = '';
+      // The game places vehicles and walkers again at their x,z with TileStreamer.heightAt.
+      if (p.type === 'taxi_spawn' || p.type === 'ped_spawn') {
+        off = Math.min(off, Math.abs(p.y - (heightAt(height, p.x, p.z) - BASE_ELEVATION_M)));
+      }
+      if (FACADE.has(p.type) && c.nearest && c.wallM <= FACADE_REACH_M) {
+        const base = facadeBase(input, c.nearest);
+        if (base !== undefined) off = Math.min(off, Math.abs(p.y - base));
+        else missing = `; no valid terrain for the wall in ${c.nearest.tile}`;
       }
       if (off > RULES.terrainToleranceM + ROUNDING_M) {
-        findings.push({ level: 'error', rule: 'props.terrain', message: `${name} has y ${p.y}, ${fmt(off)} m off the terrain (y ${ground(p.x, p.z).toFixed(2)} there; limit ${RULES.terrainToleranceM} m)` });
+        findings.push({ level: 'error', rule: 'props.terrain', message: `${name} has y ${p.y}, ${fmt(off)} m off the terrain (y ${fmt(ground)} there; limit ${RULES.terrainToleranceM} m)${missing}` });
       }
     }
     if (c.inside) {
@@ -275,7 +306,7 @@ function checkProps(ctx: Context): void {
     const [near, far] = RULES.signBandM;
     findings.push({ level: 'warning', rule: 'props.band', message: `${offBand.length} ${offBand.length === 1 ? 'sign or awning' : 'signs or awnings'} outside ${near} to ${far} m in front of a wall: ${listed(offBand)}` });
   }
-  const vehicleM = vehicleRoads.reduce((sum, r) => sum + r.lengthM, 0);
+  const { vehicleM } = ctx;
   const short = vehicleM < RULES.shortRoadM;
   for (const [type, [min, max]] of [['taxi_spawn', RULES.taxiSpawns], ['ped_spawn', RULES.pedSpawns]] as const) {
     const n = props.filter((p) => p.type === type).length;
@@ -290,7 +321,6 @@ function checkAirport(ctx: Context): void {
   const ground: Polygon[] = aerodromeOf(ctx.features);
   if (!ground.length) return;
   const inside = ctx.own.filter((fp) => ground.some((g) => pointInPolygon(fp.centre, g)));
-  if (!inside.length) return;
   const total = ctx.own.length;
   if (ctx.zone === 'airport') {
     if (inside.length * 2 < total) {
@@ -322,8 +352,11 @@ function checkNotes(ctx: Context): void {
   if (notes.facts.length < minFacts || notes.facts.length > maxFacts) {
     findings.push({ level: 'error', rule: 'notes.facts', message: `${plural(notes.facts.length, 'fact bullet')} before the first section, want ${minFacts} to ${maxFacts}` });
   }
-  if (!notes.hasPois) findings.push({ level: 'error', rule: 'notes.section', message: 'no "## POIs" section' });
-  if (!notes.hasHooks) findings.push({ level: 'error', rule: 'notes.section', message: 'no "## Mission hooks" section' });
+  if (!notes.pois.length) findings.push({ level: 'error', rule: 'notes.section', message: 'missing or empty "## POIs" section' });
+  const [minHooks, maxHooks] = RULES.missionHooks;
+  if (notes.hooks.length < minHooks || notes.hooks.length > maxHooks) {
+    findings.push({ level: 'error', rule: 'notes.section', message: `"## Mission hooks" has ${notes.hooks.length} entries, want ${minHooks} to ${maxHooks}` });
+  }
   for (const hook of notes.hooks) {
     const pairs = hookCoordinates(hook);
     if (!pairs.length) findings.push({ level: 'warning', rule: 'notes.hook', message: `mission hook without a tile-local coordinate pair: ${hook.slice(0, 80)}` });
@@ -359,7 +392,7 @@ function countFinding(ctx: Context, claim: CountClaim): Finding | undefined {
   const footprints = hits.filter((f) => f.kind === 'building');
   const grounds = hits.filter((f) => f.kind !== 'building' && f.kind !== 'poi');
   // A point inside a footprint or a ground of the same kind is the same place, so it is not counted twice.
-  const areas = [...footprintsOf(footprints, ctx.input.id).map((fp) => fp.polygon), ...grounds.flatMap((f) => f.geometry.type === 'Polygon' ? [f.geometry.coordinates as Polygon] : f.geometry.type === 'MultiPolygon' ? (f.geometry.coordinates as Polygon[]) : [])];
+  const areas = [...footprintsOf(footprints, ctx.input.id).map((fp) => fp.polygon), ...grounds.flatMap(polygonsOf)];
   const points = hits.filter((f) => f.kind === 'poi').filter((f) => { const p = pointOf(f); return !p || !areas.some((a) => pointInPolygon(p, a)); });
   const counts = [footprints.length, footprints.length + points.length, points.length + grounds.length, footprints.length + points.length + grounds.length];
   const most = Math.max(...counts);
