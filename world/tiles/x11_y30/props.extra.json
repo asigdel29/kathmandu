@@ -1,0 +1,5 @@
+{ "props": [
+  {"type":"ped_spawn","x":130.6,"y":513.68,"z":604.64,"rotY":-2.28,"scale":1},
+  {"type":"ped_spawn","x":29.07,"y":510.1,"z":655.41,"rotY":1.69,"scale":1},
+  {"type":"ped_spawn","x":78.5,"y":513.09,"z":613.49,"rotY":1.97,"scale":1}
+] }
