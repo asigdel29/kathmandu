@@ -158,4 +158,7 @@ What you must verify:
    Compare the storeys, facade styles and signs with the real street.
 7. Make sure that the files changed are only in `world/tiles/<id>/` and that the body of the pull request is complete.
 
+For a batch, do these steps for each tile. One tile that fails holds the batch: correct it, or take it out of the batch.
+The screenshot step of `ci / tiles` stops after 8 minutes, so a batch can miss frames. Make the missing frames locally.
+
 Send the pull request back when an item fails. Merge only when the review passes and CI is green.

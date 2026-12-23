@@ -1,6 +1,7 @@
 # Runbook: curate one tile
 
 Scope: one content tile, one pull request. The allowed paths are `world/tiles/<id>/**` only.
+One pull request can also hold a batch of 20 tiles or fewer. See "Batches" below.
 Read `docs/contracts.md` sections 2, 5, 7 and 9 first. The backlog is issue #208.
 
 The tile kit is part of the pipeline. A fresh clone needs no other script.
@@ -41,6 +42,16 @@ The checks do not replace a map review. Inspect the terrain and the walls of nei
 22. Attach the iso frame and the walk frame to the pull request.
 23. Monitor the checks: `gh pr checks <n> --watch`. Correct each red check.
 24. Stop the game server that you started.
+
+## Batches
+
+Use a batch when many tiles are ready at the same time.
+
+- Curate, check and review each tile of the batch separately, with the same rules as for one tile.
+- Put only tiles that passed their review in the batch. Keep a tile that failed for a later batch.
+- Give the batch the label `tile` and the title `tiles: <first id> to <last id> (<count>)`.
+- The body lists each tile with its name, removals and remaining warnings.
+- Make the iso frame of each tile. Make the walk frame only for a tile with a landmark or a commercial street.
 
 ## Inputs and review output
 
@@ -116,7 +127,8 @@ Missing neighbour features limit the edge checks. Resolve the warning with `--fe
 | `ped_spawn` | The tile has 6 to 10 | Error. Warning when the tile has less than 150 m of vehicle road |
 
 - Check the walls and vehicle roads on both sides of a tile edge. Only local road length affects spawn counts.
-- Put a shrine at each `amenity=place_of_worship` point that has no building. Move it off the road.
+- Put a shrine at each Hindu or Buddhist `amenity=place_of_worship` point that has no building. Move it off the road.
+  Do not put a shrine at a church or a mosque: the model has a bell, a butter lamp and a tika mark.
 - Put signs and awnings along the busiest commercial street.
 - Put prayer flags near stupas.
 - Put the taxi spawn points on the widest road, on the left side of the direction of travel.
