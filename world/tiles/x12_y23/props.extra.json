@@ -1,6 +1,6 @@
 { "props": [
   {"type":"prayer_flags","x":437.79,"y":85.6,"z":698.89,"rotY":0,"scale":1},
-  {"type":"prayer_flags","x":469.73,"y":72.13,"z":698.48,"rotY":0,"scale":1},
+  {"type":"prayer_flags","x":469.73,"y":72.24,"z":698.68,"rotY":0,"scale":1},
   {"type":"taxi_spawn","x":585.57,"y":89.99,"z":775.83,"rotY":-1.71,"scale":1},
   {"type":"taxi_spawn","x":429.76,"y":115.35,"z":740.51,"rotY":-1.88,"scale":1},
   {"type":"taxi_spawn","x":283.39,"y":111.43,"z":673.76,"rotY":-2.08,"scale":1},

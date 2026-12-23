@@ -11,7 +11,7 @@ Data notes: the zone stays `suburb` with the default storeys. The school buildin
 
 ## POIs
 
-- n4488410949 - सिद्धि गणेश मन्दिर (Siddhi Ganesh Mandir) - Hindu temple on Toudol Marga with no footprint; shrine prop at (389, 762)
+- n4488410949 - सिद्धि गणेश मन्दिर (Siddhi Ganesh Mandir) - Hindu temple on Toudol Marga with no footprint; shrine prop at (391, 763)
 - a2372916014 - Kathmandu Valley School - school with two pitches beside it, at (339, 797)
 - a55411890 - रानीबन (Raniban) - the forest that covers the slope above the houses
 
