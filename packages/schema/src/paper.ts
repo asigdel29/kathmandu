@@ -155,7 +155,7 @@ export const EnsemblePart = z.discriminatedUnion('kit', [
 export type EnsemblePart = z.infer<typeof EnsemblePart>;
 
 /** The parts of an ensemble; a facade's portico and pavilions must fit its bays (checked here: a part is a plain object in the union). */
-export const EnsembleParams = z.object({ parts: z.array(EnsemblePart).min(1).max(24) }).strict().superRefine((v, ctx) => {
+export const EnsembleParams = z.object({ parts: z.array(EnsemblePart).max(24) }).strict().superRefine((v, ctx) => {
   v.parts.forEach((part, i) => {
     if (part.fitTo !== undefined && part.ground !== 'fit') ctx.addIssue({ code: 'custom', path: ['parts', i, 'fitTo'], message: 'fitTo needs ground: "fit"' });
     if (part.kit === 'plinth' && part.params.fit === 'ground') {
@@ -171,6 +171,22 @@ export const EnsembleParams = z.object({ parts: z.array(EnsemblePart).min(1).max
 });
 export type EnsembleParams = z.infer<typeof EnsembleParams>;
 
+/**
+ * Standing water on a hero site (a lake, a pond, a tank). The kit draws one flat sheet of water at `elevation` on `ring`
+ * with a shore band round its edge, and the game cuts the terrain under the ring down to just under the sheet (and
+ * prints no contour card on it), so the water lies level whatever the ground model under it does. The water is
+ * surveyed: `scale` does not shrink it.
+ */
+export const SiteWater = z.object({
+  /** The water surface in metres above sea level, as the world's terrain gives heights (`streamer.heightAt`). */
+  elevation: z.number().min(1000).max(3000),
+  /** The water's outline in the hero's frame (metres, x east, z south); the hero.json footprint when absent. */
+  ring: z.array(XZ).min(3).max(64).optional(),
+  /** Islands standing `height` m out of the water: a stone rim and a planted top on `ring` (hero frame; keep it convex). */
+  islands: z.array(z.object({ ring: z.array(XZ).min(3).max(32), height: z.number().min(0.1).max(5) }).strict()).min(1).max(8).optional(),
+}).strict();
+export type SiteWater = z.infer<typeof SiteWater>;
+
 /** The ground the landmark stands on, printed from the hero's footprint ring. */
 export const SiteParams = z.object({
   /** `terrace`: stone plinth walls on the footprint (a flat lid `height` m over the anchor, walls reaching `below` m under it);
@@ -183,6 +199,8 @@ export const SiteParams = z.object({
   /** Ghats and water: a polyline (in the hero's frame) drawn as a stepped stone edge with a wash of river beside it. */
   river: z.array(XZ).min(2).max(12).optional(),
   riverHalfWidth: z.number().min(2).max(40).default(9),
+  /** A lake or a tank: a level sheet of water on `ring` (the footprint when absent). Absent: no water. */
+  water: SiteWater.optional(),
 }).strict();
 export type SiteParams = z.infer<typeof SiteParams>;
 
@@ -203,7 +221,10 @@ export const PaperRecipe = z.discriminatedUnion('kit', [
   z.object({ ...common, kit: z.literal('stupa'), params: StupaParams, plinth: PlinthParams.optional(), plinthAt: XZ.optional() }).strict(),
   z.object({ ...common, kit: z.literal('pagoda'), params: PagodaParams, plinth: PlinthParams.optional(), plinthAt: XZ.optional() }).strict(),
   z.object({ ...common, kit: z.literal('shikhara'), params: ShikharaParams, plinth: PlinthParams.optional(), plinthAt: XZ.optional() }).strict(),
-  z.object({ ...common, kit: z.literal('ensemble'), params: EnsembleParams }).strict(),
+  z.object({ ...common, kit: z.literal('ensemble'), params: EnsembleParams }).strict().superRefine((r, ctx) => {
+    // a lake can be the whole landmark; anything else stands at least one part
+    if (r.params.parts.length === 0 && !r.site.water) ctx.addIssue({ code: 'custom', path: ['params', 'parts'], message: 'an ensemble needs a part (or site water)' });
+  }),
 ]);
 export type PaperRecipe = z.infer<typeof PaperRecipe>;
 export type PaperKit = PaperRecipe['kit'];

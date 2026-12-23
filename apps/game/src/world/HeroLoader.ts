@@ -13,7 +13,7 @@ import { addObjectWalls } from '../physics/meshWalls.ts';
 import { WallBuilder, type WallGrid } from '../physics/walls.ts';
 import type { WalkWorld } from '../physics/walker.ts';
 import { applyHeroTransform, heroModelUrl, heroTransform } from './heroPlace.ts';
-import { frameHeightAt, type HeightFn, type TileHeights } from './heroFrame.ts';
+import { anchorHeight, frameHeightAt, type HeightFn, type TileHeights } from './heroFrame.ts';
 export { applyHeroTransform, HERO_SPAWN_OFFSET_M, heroModelUrl, heroSpawn, heroTransform, type HeroTransform } from './heroPlace.ts';
 export { frameHeightAt, type HeightFn } from './heroFrame.ts';
 
@@ -103,7 +103,7 @@ export class HeroLoader {
       const records = await prints.prepare({ kind: 'hero', slug, recipe, footprint, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles });
       // the tile went away while the cards were being printed: drop them
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { if (records) releasePrints(records); return; }
-      const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt) });
+      const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt), anchorHeight: anchorHeight(hero, this.heightAt) });
       const built = records ? prints.replay(records, build).result : build();
       // A landmark is hundreds of cards, each three draws with its own prints: what is drawn is its cards on a few sheets.
       // The cards stay in the group, hidden, for what reads them (the walk's collision, the walls, the perches).

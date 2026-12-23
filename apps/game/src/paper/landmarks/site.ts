@@ -12,13 +12,15 @@ import { printedCanvas, printSig } from '../prints/replay.ts';
 import { prism } from './common.ts';
 import { cleanRing, foldRing, insideRing, ringBounds, type Pt } from './geometry.ts';
 import { INK, pavingLid, stoneWall } from './prints.ts';
-import type { KitContext, Landmark } from './types.ts';
+import type { KitContext, Landmark, Paint } from './types.ts';
 
 export interface SiteOptions extends KitContext {
   kind: 'terrace' | 'page' | 'none'; height: number; below: number; paving?: string;
   river?: Pt[]; riverHalfWidth?: number;
   /** Ground height over the anchor at a point in the hero's frame (the page follows it). */
   heightAt?: (x: number, z: number) => number;
+  /** The terrace lid's print (paving when absent). */
+  lid?: Paint;
 }
 
 /** The terrace of a site: the tube and its lid on `ring`, and the lid as the walk surface over the same ring. */
@@ -26,7 +28,8 @@ export function terrace(ring: readonly Pt[], o: SiteOptions): Landmark {
   // wound and started the way the fold keeps the plan (an L-shaped ring from some corners would come out mirrored)
   const r = foldRing(cleanRing(ring, 1.2)), h = o.height + o.below;
   const x = r.reduce((s, p) => s + p[0], 0) / r.length, z = r.reduce((s, p) => s + p[1], 0) / r.length;
-  const g = prism({ ...o, seed: o.seed + 5000 }, { ring: r, h, roof: 'flat', wall: (L) => stoneWall(L, h, o.accents[1]), lid: () => pavingLid(o.accents[0]), seedOffset: 1, ppu: 40, effects: 0 });
+  const lid = o.lid;
+  const g = prism({ ...o, seed: o.seed + 5000 }, { ring: r, h, roof: 'flat', wall: (L) => stoneWall(L, h, o.accents[1]), lid: () => lid ?? pavingLid(o.accents[0]), seedOffset: 1, ppu: 40, effects: 0 });
   // the fold lays the first edge of its ring along +x: turn the tube back so that it stands on the ring as the footprint gives it
   const [a0, a1] = r as [Pt, Pt];
   g.rotation.y = -Math.atan2(a1[1] - a0[1], a1[0] - a0[0]);

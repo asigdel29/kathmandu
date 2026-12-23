@@ -10,7 +10,17 @@ import { splitPolylineByGrid, type XZ } from '../geom/split.ts';
 export interface TileCounts { buildings: number; roads: number; pois: number; water: number; green: number; landuse: number }
 export type GradeCounts = Partial<Record<BuildingGrade, number>>;
 export interface TileSummary extends TileCounts { kind: 'content' | 'terrain'; neighborhood: string; priority: number; center: { lon: number; lat: number }; buildingsByGrade: GradeCounts }
-export interface PartitionSummary { generatedAt: string; input: string; buildings: number; buildingsByGrade: GradeCounts; tiles: Record<string, TileSummary> }
+/** Public tile counts and map data. Keep the local source path private. */
+export interface PartitionSummary {
+  /** Time of the partition in UTC. */
+  generatedAt: string;
+  /** Total number of buildings in the valley. */
+  buildings: number;
+  /** Coverage of each building grade across the valley. */
+  buildingsByGrade: GradeCounts;
+  /** Counts and location for each tile with features. */
+  tiles: Record<string, TileSummary>;
+}
 export interface TileFeature { id: string; kind: Kind; geometry: { type: string; coordinates: unknown }; properties: Record<string, string | boolean> }
 
 const CONTENT_MIN_BUILDINGS = 5;
@@ -140,7 +150,7 @@ export async function partition(opts: { input: string; outDir: string }): Promis
     buildings += t.buildings;
     for (const g of BUILDING_GRADES) if (t.buildingsByGrade[g]) buildingsByGrade[g] = (buildingsByGrade[g] ?? 0) + t.buildingsByGrade[g]!;
   }
-  const summary: PartitionSummary = { generatedAt: new Date().toISOString(), input: opts.input, buildings, buildingsByGrade, tiles };
+  const summary: PartitionSummary = { generatedAt: new Date().toISOString(), buildings, buildingsByGrade, tiles };
   writeFileSync(`${opts.outDir}/../partition-summary.json`, JSON.stringify(summary));
   return summary;
 }
