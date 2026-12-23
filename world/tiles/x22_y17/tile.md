@@ -7,7 +7,7 @@
 - Gothatar still keeps some farming and cowsheds; greenhouses stand in a cluster in the north-east and a small pitch lies in the south.
 - Sensory detail: the open sandy airport ground on the west edge against packed rooftops climbing the slope.
 
-Data notes: zone stays suburb and storeys keep the per-building guess. Krishna Mandir is styled as a brick temple with a pitched roof; the Gothatar Health Post and the clinic are institutional with flat roofs; the five greenhouses and the four smallest footprints are single-storey sheds. Four footprints that sit on the centreline of a tertiary road are removed. No building in the tile is mapped with a height.
+Data notes: zone stays suburb and storeys keep the per-building guess. Krishna Mandir is styled as a brick temple with a pitched roof; the Gothatar Health Post and the clinic are institutional with flat roofs; the five greenhouses and the four smallest footprints are single-storey sheds. Three footprints that sit on the centreline of a tertiary road are removed. No building in the tile is mapped with a height.
 
 ## POIs
 

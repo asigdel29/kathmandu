@@ -14,11 +14,10 @@
   "a2310780658": { "style": "tin_shed", "levels": 1 },
   "a2310790470": { "style": "tin_shed", "levels": 1 },
   "a2822914986": { "style": "tin_shed", "levels": 1 },
-  "a2303369242": { "remove": true },
   "a2303324816": { "remove": true },
   "a2310780686": { "remove": true },
   "a2310790480": { "remove": true }
  },
  "roads": {},
- "notes": "Suburb zone kept; storeys are left to the per-building guess (two to four). Four footprints that straddle the centreline of a tertiary road are removed. The five greenhouses and the four smallest footprints are single-storey sheds."
+ "notes": "Suburb zone kept; storeys are left to the per-building guess (two to four). Three footprints that straddle the centreline of a tertiary road are removed. The five greenhouses and the four smallest footprints are single-storey sheds."
 }

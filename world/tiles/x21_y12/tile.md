@@ -12,7 +12,7 @@ Data notes: one footprint centred on a service lane at (489, 653) is removed. Fo
 ## POIs
 
 - n8049295009 — शिवको मूर्ति (Shiva statue) — Hindu worship point at (561, 82), shrine prop placed on it
-- n11118378191 — Bishwanath Mahadev Temple — Hindu worship point at (198, 772) with no building, shrine prop placed on it
+- n11118378191 — Bishwanath Mahadev Temple — Hindu worship point at (198, 772) with no building, shrine prop nearby at (199, 768)
 - n13773431642 — Nepal Yatayat Bus Park — bus station point near the south-west corner at (118, 734)
 - a1632506668 — Ganesh Temple — very small shrine building beside Sagbari Marg at (783, 137), styled as a brick temple
 - a1337723046 — Church — small Christian worship building at (714, 98), one storey with a pitched roof

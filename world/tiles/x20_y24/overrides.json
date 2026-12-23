@@ -2,7 +2,7 @@
   "zone": "suburb",
   "buildings": {
     "a1336859008": {"style": "rcc_plaster_white", "name": "Beeflux"},
-    "a2755392314": {"style": "rcc_plaster_white", "levels": 3, "name": "Aastha house"},
+    "a2755392314": {"style": "rcc_plaster_white", "levels": 3},
     "a414521356": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Anita Milan International Academy"},
     "a451307262": {"style": "institutional", "levels": 3, "roof": "pitched", "name": "Anita Milan International Academy"},
     "a684125466": {"style": "rcc_plaster_white"}
