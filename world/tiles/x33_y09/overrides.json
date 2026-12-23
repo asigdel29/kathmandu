@@ -1,0 +1,13 @@
+{
+  "buildings": {
+    "a683869562": {"remove": true},
+    "a684413650": {"remove": true},
+    "a452557362": {"style": "institutional"},
+    "a452557364": {"style": "institutional"},
+    "a452557366": {"style": "institutional", "name": "Bimal Memorial Vidyapeth"},
+    "a452558700": {"style": "institutional"},
+    "a452558702": {"style": "institutional"},
+    "a452558704": {"style": "institutional"},
+    "a452558706": {"style": "institutional"}
+  }
+}
