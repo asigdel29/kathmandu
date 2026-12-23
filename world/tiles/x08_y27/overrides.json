@@ -1,0 +1,26 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a450574868": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Mahadevsthan Primary School"
+    },
+    "a2143986878": {
+      "remove": true
+    },
+    "a2144025566": {
+      "remove": true
+    },
+    "a2144025568": {
+      "remove": true
+    },
+    "a2144025570": {
+      "remove": true
+    },
+    "a2144025572": {
+      "remove": true
+    }
+  }
+}

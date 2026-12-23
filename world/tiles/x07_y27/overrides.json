@@ -1,0 +1,20 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a683110074": {
+      "style": "institutional",
+      "name": "police station"
+    },
+    "a1033957772": {
+      "style": "institutional",
+      "name": "Shree Mahalaxmi Primary School"
+    },
+    "a687012462": {
+      "style": "tin_shed",
+      "name": "makkai mill"
+    },
+    "a683048034": {
+      "name": "milk collection centre"
+    }
+  }
+}
