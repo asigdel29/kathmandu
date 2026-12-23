@@ -1,6 +1,6 @@
 { "props": [
   {"type": "shrine","x": 160.17,"y": 75.04,"z": 545.21,"rotY": 0.79,"scale": 1},
-  {"type": "shrine","x": 786.09,"y": 33.72,"z": 212.44,"rotY": 0.79,"scale": 1},
+  {"type": "shrine","x": 792.69,"y": 33.35,"z": 203.24,"rotY": 0.79,"scale": 1},
   {"type": "taxi_spawn","x": 738.75,"y": 30.86,"z": 248.61,"rotY": -0.577,"scale": 1},
   {"type": "taxi_spawn","x": 724.36,"y": 29.84,"z": 263.38,"rotY": 2.565,"scale": 1},
   {"type": "taxi_spawn","x": 507.96,"y": 33.99,"z": 583.15,"rotY": -0.358,"scale": 1},
