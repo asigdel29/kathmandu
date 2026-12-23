@@ -49,7 +49,7 @@ export function installControls(input: Input, context: () => ControlsContext): v
   };
   fitPointer();
   coarse.addEventListener('change', fitPointer);
-  // Haptics: a crash, getting in and out of a ride, a fare paid. Its code is a part of its own, asked for only once there is
+  // Haptics: a crash, a landing, getting in and out of a ride, a fare paid. Its code is a part of its own, asked for only once there is
   // something to pulse (a gamepad, or a touch screen): a desktop with a mouse never loads it.
   let feel: ((m: HapticMoment, dt: number, now: number) => void) | undefined;
   let feelAsked = false;

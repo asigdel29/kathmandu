@@ -1,6 +1,7 @@
 /**
  * Haptics end to end: a stub gamepad with a rumble actuator records the pulses the game sends. A wall is stood across the
- * road ahead of the taxi, which is driven into it with the trigger: one crash gives one `playEffect` call. With reduced motion it gives none.
+ * road ahead of the taxi, which is driven into it with the trigger: one crash gives one `playEffect` call. The taxi and then
+ * the walker are lifted and let fall: one landing gives one call. With reduced motion they give none.
  */
 import { expect, type Page, test } from '@playwright/test';
 
@@ -82,8 +83,8 @@ function putWall(page: Page): Promise<void> {
 
 const peak = (page: Page) => page.evaluate(() => (window as unknown as { __peak: number }).__peak);
 
-/** Start with the pad, put the controls card away, stand a wall ahead, and hold the throttle until the taxi has hit it and stands. */
-async function driveIntoWall(page: Page): Promise<void> {
+/** Start in the taxi with the pad, and put the controls card away. */
+async function start(page: Page): Promise<void> {
   await page.goto(START);
   await ready(page);
   await page.evaluate(() => { window.dispatchEvent(new Event('gamepadconnected')); });
@@ -92,6 +93,11 @@ async function driveIntoWall(page: Page): Promise<void> {
   await tap(page, 9); // Start is Escape: the controls card goes away
   await expect(page.locator('[aria-label="Controls"]')).toHaveAttribute('data-open', 'false');
   expect(await rumbles(page), 'a start in the taxi is no door').toEqual([]);
+}
+
+/** Start, stand a wall ahead, and hold the throttle until the taxi has hit it and stands. */
+async function driveIntoWall(page: Page): Promise<void> {
+  await start(page);
   await putWall(page);
   await button(page, 7, 1); // right trigger: throttle
   await expect.poll(() => peak(page), { timeout: 60_000 }).toBeGreaterThan(5);
@@ -127,6 +133,71 @@ test('with reduced motion the same crash gives no rumble', async ({ page }) => {
   await driveIntoWall(page);
   await tap(page, 0); // and getting out
   await expect.poll(() => page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.driving ?? null)).toBeNull();
+  expect(await rumbles(page)).toEqual([]);
+  expect(errors, 'page errors').toEqual([]);
+});
+
+/** How high the taxi and the walker are lifted before they fall, m: about 7.7 m/s down at the ground, a clear landing. */
+const DROP_M = 3;
+
+type Lift = { pose0(): { p: { y: number } }; place(pose: unknown): void; occupied: boolean };
+type Walker = { position: { x: number; y: number; z: number }; teleport(x: number, y: number, z: number): void };
+
+/** Lift the driven taxi `DROP_M` and let it fall on its wheels. */
+const dropTaxi = (page: Page) => page.evaluate((up) => {
+  const k = (window as unknown as { __ktm: { vehicles: Lift[] } }).__ktm;
+  const car = k.vehicles.find((v) => v.occupied)!;
+  const pose = car.pose0();
+  pose.p.y += up;
+  car.place(pose);
+}, DROP_M);
+
+/** Lift the walker `DROP_M` and let him fall. */
+const dropWalker = (page: Page) => page.evaluate((up) => {
+  const p = (window as unknown as { __ktm: { player: Walker } }).__ktm.player;
+  p.teleport(p.position.x, p.position.y + up, p.position.z);
+}, DROP_M);
+
+const driving = (page: Page) => page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.driving ?? null);
+
+test('a landing gives one rumble on the gamepad, in the taxi and on foot', async ({ page }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (e) => { errors.push(e); });
+  await stubPad(page);
+  await start(page);
+  await page.waitForTimeout(500);
+  expect(await rumbles(page), 'the taxi standing gives nothing').toEqual([]);
+  await dropTaxi(page);
+  await expect.poll(async () => (await rumbles(page)).length, { timeout: 30_000 }).toBe(1);
+  await page.waitForTimeout(1500); // the springs bounce: still the same landing
+  let got = await rumbles(page);
+  expect(got, 'one playEffect call for one landing').toHaveLength(1);
+  expect(got[0]!.type).toBe('dual-rumble');
+  expect(got[0]!.params.strongMagnitude).toBeGreaterThan(0);
+  expect(got[0]!.params.duration).toBeGreaterThanOrEqual(50);
+  // out of the taxi (a tick), then the walker falls
+  await tap(page, 0);
+  await expect.poll(() => driving(page)).toBeNull();
+  await expect.poll(async () => (await rumbles(page)).length).toBe(2);
+  await page.waitForTimeout(1000);
+  expect(await rumbles(page), 'getting out is a door, no landing').toHaveLength(2);
+  await dropWalker(page);
+  await expect.poll(async () => (await rumbles(page)).length, { timeout: 30_000 }).toBe(3);
+  await page.waitForTimeout(1000);
+  got = await rumbles(page);
+  expect(got).toHaveLength(3);
+  expect(got[2]!.params.strongMagnitude).toBeGreaterThan(0);
+  expect(errors, 'page errors').toEqual([]);
+});
+
+test('with reduced motion a landing gives no rumble', async ({ page }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (e) => { errors.push(e); });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await stubPad(page);
+  await start(page);
+  await dropTaxi(page);
+  await page.waitForTimeout(2500);
   expect(await rumbles(page)).toEqual([]);
   expect(errors, 'page errors').toEqual([]);
 });
