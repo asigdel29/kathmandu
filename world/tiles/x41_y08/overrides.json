@@ -1,0 +1,42 @@
+{
+  "buildings": {
+    "a2131183286": {
+      "remove": true
+    },
+    "a2131183310": {
+      "remove": true
+    },
+    "a2138103702": {
+      "remove": true
+    },
+    "a2138149726": {
+      "remove": true
+    },
+    "a2138956960": {
+      "remove": true
+    },
+    "a2138956962": {
+      "remove": true
+    },
+    "a2138956970": {
+      "remove": true
+    },
+    "a2138957642": {
+      "remove": true
+    },
+    "a2167981722": {
+      "remove": true
+    },
+    "a2170047766": {
+      "remove": true
+    },
+    "a2137649072": {
+      "style": "temple_brick",
+      "name": "Dhagal Ganesh Temple"
+    },
+    "a2137649074": {
+      "style": "temple_brick",
+      "name": "Dhagal Ganesh Temple"
+    }
+  }
+}
