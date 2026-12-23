@@ -4,11 +4,13 @@
  * `world/tiles/<id>/`. It writes no fact into tile.md and asks no service other than the world host.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { neighbors, parseTileId } from '@ktm/geo';
+import { neighbors } from '@ktm/geo';
+import { Overrides } from '@ktm/schema';
 import { buildTile } from '../build/tile.ts';
 import { PATHS } from '../paths.ts';
+import { tileArgument } from '../tilekit/args.ts';
 import { formatFacts, tileFacts, type PlaceLabel, type TileFacts } from '../tilekit/facts.ts';
-import { defaultZone, readFeatures, readHeight } from '../tilekit/load.ts';
+import { currentBuild, loadCheckInput } from '../tilekit/load.ts';
 import { fetchInputs, fetchSignage, politeFetch } from './fetch-inputs.ts';
 import { requireBaseUrl } from './manifest.ts';
 
@@ -19,6 +21,7 @@ const USAGE = 'usage: bun run pipeline new-tile <tile> [--no-fetch] [--no-build]
 
 /** The arguments of one run. */
 export interface NewTileArgs {
+  /** The only tile that can receive starter files. */
   id: string;
   /** Download inputs and place labels from the world host. */
   fetch: boolean;
@@ -36,7 +39,7 @@ export function parseArgs(args: readonly string[]): NewTileArgs {
     else if (a === '--no-build') out.build = false;
     else if (a === '--no-files') out.files = false;
     else if (a.startsWith('--') || out.id) throw new Error(USAGE);
-    else { parseTileId(a); out.id = a; }
+    else out.id = tileArgument(a);
   }
   if (!out.id) throw new Error(USAGE);
   return out;
@@ -105,6 +108,7 @@ export function writeStarterFiles(dir: string, facts: TileFacts): string[] {
   return written;
 }
 
+/** Prepare the review block, then write facts and optional starters only for a built content tile. */
 export async function run(args: string[]): Promise<void> {
   const a = parseArgs(args);
   const block = [a.id, ...neighbors(a.id)];
@@ -124,27 +128,27 @@ export async function run(args: string[]): Promise<void> {
       console.log(`built ${id}: ${built.meta.kind}, ${built.meta.counts.buildings} buildings, ${built.meta.counts.roadSegments} roads`);
     }
   }
-  const features = readFeatures(a.id);
-  if (!features) throw new Error(`no features file for ${a.id} in ${PATHS.features}; a terrain tile is not curated`);
-  const height = readHeight(`${PATHS.tiles}/${a.id}/height.f32`);
-  const around = neighbors(a.id).flatMap((id) => { const f = readFeatures(id); return f ? [{ id, features: f }] : []; });
+  const input = loadCheckInput(a.id);
+  const meta = currentBuild(input);
+  const { features, neighbours, height, overridesText, heroes } = input;
+  if (!features || !height?.every(Number.isFinite)) throw new Error(`missing features or built terrain for ${a.id}; run: bun run pipeline build ${a.id}`);
   const facts = tileFacts({
     id: a.id,
     features,
-    neighbours: around,
+    neighbours,
+    heroes,
+    overrides: Overrides.parse(JSON.parse(overridesText ?? '{}')),
     height,
-    zone: defaultZone(a.id, readHeight(`${PATHS.terrain}/${a.id}.f32`) ?? height),
+    zone: meta.zone,
     places: await placeLabels(block, baseUrl),
     partitionName: await partitionName(a.id, baseUrl),
   });
-  const out = `${PATHS.tiles}/${a.id}`;
-  mkdirSync(out, { recursive: true });
-  writeFileSync(`${out}/facts.json`, `${JSON.stringify(facts, null, 2)}\n`);
+  writeFileSync(`${PATHS.tiles}/${a.id}/facts.json`, `${JSON.stringify(facts, null, 2)}\n`);
   for (const line of formatFacts(facts)) console.log(line);
-  console.log(`facts: ${out}/facts.json`);
+  console.log(`facts: dist/tiles/${a.id}/facts.json`);
   if (a.files) {
-    const dir = `${PATHS.world}/tiles/${a.id}`;
-    const written = writeStarterFiles(dir, facts);
+    const dir = `world/tiles/${a.id}`;
+    const written = writeStarterFiles(`${PATHS.root}/${dir}`, facts);
     console.log(written.length ? `starter files in ${dir}: ${written.join(', ')}` : `no starter file written: ${dir} has all three`);
   }
 }

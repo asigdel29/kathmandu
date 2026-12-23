@@ -63,9 +63,9 @@ export function hookCoordinates(line: string): XZ[] {
   return [...line.matchAll(COORDINATE_PAIR)].map((m): XZ => [Number(m[1]), Number(m[2])]);
 }
 
-/** Every feature id in a text (`n`, `w`, `r` or `a` and five digits or more), in order, once each. */
+/** Every cited feature id, including the part number of an area that the partition split. */
 export function citedIds(text: string): string[] {
-  return [...new Set([...text.matchAll(/\b[nwra]\d{5,}\b/g)].map((m) => m[0]))];
+  return [...new Set([...text.matchAll(/\b[nwra]\d{5,}(?:#\d+)?\b/g)].map((m) => m[0]))];
 }
 
 /** The kinds of thing that a count in a tile.md can be checked against the features. */

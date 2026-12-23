@@ -9,7 +9,7 @@ import { MeshBuilder } from '../gltf/mesh.ts';
 import { writeGlb } from '../gltf/write.ts';
 import { PATHS } from '../paths.ts';
 import { defaultLevels, pickStyle, styleIndex, zoneAt, type Zone } from '../style/style.ts';
-import { buildingHeight, extrudeBuilding, roofKind, type BuildingInput } from './buildings.ts';
+import { BUILDING_SINK_M, buildingHeight, extrudeBuilding, roofKind, type BuildingInput } from './buildings.ts';
 import { writeLod1 } from './lod1.ts';
 import { flattenUnderRoads, meshHeightAt, type RoadLine } from './flatten.ts';
 import { FACADE_REACH_M, MAX_PROPS_PER_TILE, alongPolyline, facadeProps, pointInRing, roofProps, streetProps, treesInRing, utilityProps, type RoadInfo, type XZ } from './props.ts';
@@ -289,7 +289,7 @@ async function build(id: string, opts: BuildOptions, lod1Only: boolean): Promise
     const guess = overrides.defaultLevels === undefined ? parseLevels(f.properties.levelsGuess) : undefined;
     const height = buildingHeight(f.properties, ov, overrides.defaultLevels ?? defaultLevels(zone), guess);
     let minY = Infinity; for (const [x, z] of outer) minY = Math.min(minY, yAt(x, z));
-    const by = minY - 0.3;
+    const by = minY - BUILDING_SINK_M;
     const roof = roofKind(zone, outer, ov?.roof);
     if (!lod1Only) extrudeBuilding({ rings, baseY: by, height, style: styleIndex(style), roof, roofStyle: styleIndex('tile_roof'), grade: gradeIndex(grade) }, walls, roofs);
     lod1Input.push({ rings, baseY: by, height, style: styleIndex(style), roof, roofStyle: styleIndex('tile_roof') });

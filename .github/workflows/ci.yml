@@ -86,15 +86,19 @@ jobs:
       - name: build and validate changed tiles
         if: steps.changed.outputs.tiles != '' && env.WORLD_BASE_URL != ''
         run: |
+          # Each command is on its own line and the pipe keeps its failure, so that no tile can fail and pass the step.
+          set -o pipefail
           mkdir -p dist
           for t in ${{ steps.changed.outputs.tiles }}; do
-            bun run pipeline fetch-inputs $t && bun run pipeline build $t && bun run pipeline validate $t | tee -a dist/validate.log
+            bun run pipeline fetch-inputs $t
+            bun run pipeline build $t
+            bun run pipeline validate $t | tee -a dist/validate.log
           done
       - name: mechanical check of changed tiles
-        # Errors fail the job; warnings go to the job summary. The features of the 8 neighbours are fetched so that the
-        # footprint rules see them (measured: 11 s for one tile); the neighbours are not built.
+        # Errors fail the job; warnings go to the job summary. The features and terrain of the 8 neighbours are fetched so that the
+        # footprint and prop rules see them; the neighbours are not built.
         if: steps.changed.outputs.tiles != '' && env.WORLD_BASE_URL != ''
-        run: bun run pipeline check ${{ steps.changed.outputs.tiles }} --fetch-neighbours --summary "$GITHUB_STEP_SUMMARY"
+        run: bun run pipeline check --all-changed "${{ steps.changed.outputs.base }}" --fetch-neighbours --summary "$GITHUB_STEP_SUMMARY"
       - name: screenshots
         # Shots are review aids; build and validate above are the gate. The software renderer on the
         # runner can time out on dense tiles, so a failure here does not fail the check.

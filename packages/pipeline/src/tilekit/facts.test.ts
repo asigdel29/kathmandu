@@ -50,6 +50,10 @@ describe('places', () => {
 });
 
 describe('roads', () => {
+  it('sums the lengths of the pieces of a returning way but counts the way only once', () => {
+    const features = [...fixtureFeatures(), road('w100001', 'residential', [[0, 430], [50, 430]], { name: 'Fixture Marg' })];
+    expect(tileFacts(input({ features })).roads.named[0]).toMatchObject({ lengthM: 650, ways: 1 });
+  });
   it('sums the lengths by class and by name, and the vehicle road length', () => {
     const features = [...fixtureFeatures(), road('w100003', 'residential', [[100, 500], [300, 500]], { name: 'Fixture Marg' }), road('w100004', 'secondary', [[0, 700], [800, 700]], { name: 'Ring Road', 'name:ne': 'चक्रपथ' })];
     const f = tileFacts(input({ features }));
@@ -74,7 +78,14 @@ describe('buildings', () => {
       { id: 'a200001', name: 'Fixture School', areaM2: 240, storeys: 3, x: 210, z: 416 },
     ]);
     expect(f.buildings.largest.slice(0, 2).map((b) => b.id)).toEqual(['a200021', 'a200001']);
-    expect(f.buildings.grounds.map((b) => b.id)).toEqual(['a200021']);
+    expect(f.buildings.grounds).toEqual([]);
+    expect(formatFacts(f).join('\n')).not.toMatch(/probably the outline/);
+  });
+  it('lists a possible grounds outline for manual review only when it encloses distinct buildings', () => {
+    const features = [...fixtureFeatures(), building('a200021', 185, 405, 80, 50, { amenity: 'school' })];
+    const facts = tileFacts(input({ features }));
+    expect(facts.buildings.grounds.map((b) => b.id)).toEqual(['a200021']);
+    expect(facts.removals.map((r) => r.id)).not.toContain('a200021');
   });
   it('counts the footprints inside an aerodrome', () => {
     const features = [...fixtureFeatures(), area('a500001', 'landuse', 0, 0, 800, 200, { aeroway: 'aerodrome' }), building('a200010', 100, 50, 40, 30)];
@@ -94,6 +105,20 @@ describe('terrain', () => {
 });
 
 describe('removal candidates', () => {
+  it('does not propose a roof, although the check accepts its removal', () => {
+    const features = [...fixtureFeatures(), building('a200005', 400, 395, 10, 10, { building: 'roof' })];
+    expect(tileFacts(input({ features })).removals.map((r) => r.id)).toEqual(['a200004']);
+  });
+  it('does not list a footprint with a local name or a point of interest', () => {
+    const features = [...fixtureFeatures(), building('a200005', 400, 395, 10, 10, { 'name:ne': 'पाटी' }), building('a200006', 500, 395, 10, 10, { poi: true })];
+    expect(tileFacts(input({ features })).removals.map((r) => r.id)).toEqual(['a200004']);
+  });
+  it('retains the snapshot counts but never recommends a footprint a landmark already replaces', () => {
+    const heroes = [{ slug: 'fixture', ring: [[490, 430], [510, 430], [510, 450], [490, 450]] as [number, number][] }];
+    const facts = tileFacts(input({ heroes }));
+    expect(facts.buildings.count).toBe(4);
+    expect(facts.removals).toEqual([]);
+  });
   it('lists a footprint under 6 m2 and a footprint that a vehicle road centreline crosses, with the rule each meets', () => {
     const features = [...fixtureFeatures(), building('a200005', 400, 395, 10, 10), building('a200006', 400, 295, 10, 10), building('a200007', 450, 402, 10, 10)];
     const f = tileFacts(input({ features }));
@@ -108,9 +133,35 @@ describe('removal candidates', () => {
     const named = [...fixtureFeatures(), building('a200005', 400, 395, 10, 10, { name: 'Gate House' })];
     expect(tileFacts(input({ features: named })).removals.map((r) => r.id)).toEqual(['a200004']);
   });
+  it('suggests the same carriageway removals the check accepts and never a bridge or a named sliver', () => {
+    const features = [
+      ...fixtureFeatures(),
+      building('a200005', 400, 400.4, 10, 10),
+      building('a200006', 450, 395, 10, 10),
+      building('a200007', 500, 350, 2, 2, { name: 'Kiosk' }),
+      road('w100003', 'primary', [[455, 385], [455, 415]], { bridge: 'yes' }),
+    ];
+    const facts = tileFacts(input({ features }));
+    expect(facts.removals.map((r) => r.id)).toEqual(['a200004', 'a200005']);
+    expect(facts.removals[1]!.rule).toMatch(/26%.*residential w100001/);
+    const buildings = Object.fromEntries(facts.removals.map(({ id }) => [id, { remove: true }]));
+    const checked = checkTile(fixtureInput({ features, overridesText: JSON.stringify({ buildings }) }));
+    expect(checked.findings.filter((f) => f.rule === 'overrides.remove').map((f) => f.level)).toEqual(['info', 'info']);
+  });
 });
 
 describe('suggested spawns', () => {
+  it('keeps the starts out of a building that stands across the tile edge', () => {
+    // The tile to the west has a hall whose east end reaches 300 m into this tile, over the street and the footway.
+    const neighbours = [{ id: 'x09_y10', features: [building('a400001', 780, 280, 320, 140)] }];
+    const { taxi, ped } = tileFacts(input({ neighbours })).spawns;
+    expect([...taxi, ...ped].length).toBeGreaterThan(0);
+    expect([...taxi, ...ped].filter((p) => p.x < 300 && p.z > 280 && p.z < 420)).toEqual([]);
+  });
+  it('does not suggest spawns with a fictitious height when there is no build', () => {
+    const f = tileFacts(input({ height: undefined }));
+    expect(f.spawns).toEqual({ taxi: [], ped: [] });
+  });
   it('gives 2-4 taxi starts and 6-10 walker starts that pass the prop rules of the check', () => {
     const f = tileFacts(input());
     expect(f.spawns.taxi.length).toBeGreaterThanOrEqual(2);

@@ -1,7 +1,8 @@
 // The features of one tile (data/features/<id>.geojsonl) as the tile kit reads them: footprints, road lines, points and the aerodrome ground.
 import { TILE_SIZE_M, tileOrigin } from '@ktm/geo';
+import type { Overrides } from '@ktm/schema';
 import { roadSpec } from '../build/roads.ts';
-import { lineLength, pointInPolygon, polygonArea, ringCentre, ringDistance, type Polygon, type XZ } from './geometry.ts';
+import { lineLength, pointInPolygon, pointInRing, polygonArea, ringCentre, ringDistance, type Polygon, type XZ } from './geometry.ts';
 
 /** One line of a features file. Coordinates are tile-local metres. */
 export interface TileFeature {
@@ -23,13 +24,6 @@ export function polygonsOf(f: TileFeature): Polygon[] {
   return [];
 }
 
-/** The polylines of a line feature; empty for an area or a point. */
-export function linesOf(f: TileFeature): XZ[][] {
-  if (f.geometry.type === 'LineString') return [f.geometry.coordinates as XZ[]];
-  if (f.geometry.type === 'MultiLineString') return f.geometry.coordinates as XZ[][];
-  return [];
-}
-
 /** The position of a point feature. */
 export function pointOf(f: TileFeature): XZ | undefined {
   if (f.geometry.type !== 'Point') return undefined;
@@ -45,32 +39,70 @@ export function tag(f: TileFeature, key: string): string | undefined {
 
 /** A building outline placed in the frame of the tile under check. */
 export interface Footprint {
+  /** The feature id a building override must name. */
   id: string;
   /** The tile whose features file holds the building. */
   tile: string;
+  /** The outer wall and any courtyards in the review tile's frame. */
   polygon: Polygon;
   /** Bounding box of the outer ring: min x, min z, max x, max z. */
   box: readonly [number, number, number, number];
+  /** Area inside the walls, excluding courtyards. */
   areaM2: number;
+  /** The point used for landmark and aerodrome membership. */
   centre: XZ;
+  /** Source tags for the removal and fact rules. */
   feature: TileFeature;
 }
 
-/** The footprints of the buildings of a features list, moved by (dx, dz) into another tile's frame. `skip` leaves out removed buildings. */
-export function footprintsOf(features: readonly TileFeature[], tile: string, dx = 0, dz = 0, skip: ReadonlySet<string> = new Set()): Footprint[] {
+/** The bounds used to discard distant buildings and roads before the exact geometry tests. */
+function bounds(points: readonly XZ[]): Footprint['box'] {
+  let minX = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxZ = -Infinity;
+  for (const [x, z] of points) {
+    minX = Math.min(minX, x);
+    minZ = Math.min(minZ, z);
+    maxX = Math.max(maxX, x);
+    maxZ = Math.max(maxZ, z);
+  }
+  return [minX, minZ, maxX, maxZ];
+}
+
+/** The parts of a tile that can affect a prop or a footprint across its boundary. */
+export interface Neighbour {
+  /** The source frame of the features and heights. */
+  id: string;
+  /** Features before the build applies the overrides. */
+  features: TileFeature[];
+  /** Building ids that the build omits. */
+  removed?: readonly string[];
+  /** Road overrides that affect the width and presence of carriageways. */
+  roads?: Overrides['roads'];
+  /** Landmark footprints that replace buildings in the source tile. */
+  heroes?: { slug: string; ring: XZ[] }[];
+  /** The flattened surface the build uses for facade heights. */
+  height?: Float32Array;
+}
+
+/** Test in the owner's tile frame, as the build does before it replaces a footprint with a landmark. */
+export function underLandmark(centre: XZ, heroes: Neighbour['heroes']): boolean {
+  return heroes?.some((h) => pointInRing(centre, h.ring)) ?? false;
+}
+
+/** Footprints in the target frame. Exclude removed buildings and those the build replaces with landmarks. */
+export function footprintsOf(features: readonly TileFeature[], tile: string, dx = 0, dz = 0, skip: ReadonlySet<string> = new Set(), heroes: Neighbour['heroes'] = []): Footprint[] {
   const out: Footprint[] = [];
   for (const f of features) {
     if (f.kind !== 'building' || skip.has(f.id)) continue;
     for (const source of polygonsOf(f)) {
-      const polygon = dx || dz ? source.map((ring) => ring.map(([x, z]): XZ => [x + dx, z + dz])) : source;
-      const outer = polygon[0];
+      const outer = source[0];
       if (!outer || outer.length < 3) continue;
-      let minX = Infinity;
-      let minZ = Infinity;
-      let maxX = -Infinity;
-      let maxZ = -Infinity;
-      for (const [x, z] of outer) { minX = Math.min(minX, x); minZ = Math.min(minZ, z); maxX = Math.max(maxX, x); maxZ = Math.max(maxZ, z); }
-      out.push({ id: f.id, tile, polygon, box: [minX, minZ, maxX, maxZ], areaM2: polygonArea(polygon), centre: ringCentre(outer), feature: f });
+      const centre = ringCentre(outer);
+      if (underLandmark(centre, heroes)) continue;
+      const polygon = dx || dz ? source.map((ring) => ring.map(([x, z]): XZ => [x + dx, z + dz])) : source;
+      out.push({ id: f.id, tile, polygon, box: bounds(polygon[0]!), areaM2: polygonArea(source), centre: [centre[0] + dx, centre[1] + dz], feature: f });
     }
   }
   return out;
@@ -109,6 +141,7 @@ export function clearance(p: XZ, footprints: readonly Footprint[], reach = 30): 
 
 /** One road centreline of the tile. */
 export interface RoadLine {
+  /** The original way id, shared by its pieces across tile edges. */
   id: string;
   /** The `highway` class. */
   cls: string;
@@ -116,23 +149,42 @@ export interface RoadLine {
   vehicle: boolean;
   /** Carriageway width the build draws, in metres. */
   widthM: number;
+  /** Bounds of the centreline before the road widens to a ribbon. */
+  box: Footprint['box'];
+  /** Ordered samples of the centreline in the review tile's frame. */
   line: XZ[];
+  /** Metres in this piece of the way. */
   lengthM: number;
+  /** Source tags, including any evidence of a passage. */
   feature: TileFeature;
 }
 
-/** The road centrelines of a features list. `skip` leaves out removed roads. */
-export function roadLinesOf(features: readonly TileFeature[], skip: ReadonlySet<string> = new Set()): RoadLine[] {
+/** Like the build, draw only LineString roads. The partition gives each piece its own line. */
+export function roadLinesOf(features: readonly TileFeature[], overrides: Overrides['roads'] = {}, dx = 0, dz = 0): RoadLine[] {
   const out: RoadLine[] = [];
   for (const f of features) {
-    if (f.kind !== 'road' || skip.has(f.id)) continue;
+    if (f.kind !== 'road' || f.geometry.type !== 'LineString') continue;
+    const source = f.geometry.coordinates as XZ[];
+    const override = overrides[f.id];
+    if (source.length < 2 || override?.remove) continue;
     const cls = tag(f, 'highway') ?? '';
-    const spec = roadSpec(cls, tag(f, 'surface'));
-    for (const line of linesOf(f)) {
-      if (line.length >= 2) out.push({ id: f.id, cls, vehicle: spec.vehicle, widthM: spec.width, line, lengthM: lineLength(line), feature: f });
-    }
+    const spec = roadSpec(cls, override?.surface ?? tag(f, 'surface'));
+    const line = dx || dz ? source.map(([x, z]): XZ => [x + dx, z + dz]) : source;
+    out.push({ id: f.id, cls, vehicle: spec.vehicle, widthM: override?.width ?? spec.width, line, box: bounds(line), lengthM: lineLength(line), feature: f });
   }
   return out;
+}
+
+/** The same neighbour walls and roads for the starter files and the mechanical review. */
+export function surrounding(id: string, neighbours: readonly Neighbour[]): { buildings: Footprint[]; roads: RoadLine[] } {
+  const buildings: Footprint[] = [];
+  const roads: RoadLine[] = [];
+  for (const n of neighbours) {
+    const { dx, dz } = tileOffset(n.id, id);
+    buildings.push(...footprintsOf(n.features, n.id, dx, dz, new Set(n.removed), n.heroes));
+    roads.push(...roadLinesOf(n.features, n.roads, dx, dz));
+  }
+  return { buildings, roads };
 }
 
 /** The mapped aerodrome ground of a tile (`aeroway=aerodrome` areas), as polygons. */

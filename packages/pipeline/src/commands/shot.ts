@@ -1,13 +1,13 @@
 /**
- * `bun run pipeline shot <tile>`: review frames of a tile from a running game server. One frame for each view, and with
- * `--walk x,z` a walk-mode frame at that tile-local point (`view=street` equals `iso`, so the street-level frame needs a
- * walk point). The first-run Controls card is closed before each capture, and the wait for the tile has a long,
- * configurable limit, because a loaded machine or a software renderer needs minutes.
+ * `bun run pipeline shot <tile>`: an overhead frame in Explore and a street frame in Walk.
+ * `--walk x,z` adds a Walk frame at a specific tile-local point.
  */
-import { mkdirSync } from 'node:fs';
-import { chromium, type Page } from '@playwright/test';
-import { TILE_SIZE_M, parseTileId, tileOrigin } from '@ktm/geo';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { chromium } from '@playwright/test';
+import { TILE_SIZE_M, tileOrigin } from '@ktm/geo';
+import { TileMeta } from '@ktm/schema';
 import { PATHS } from '../paths.ts';
+import { optionValue, tileArgument } from '../tilekit/args.ts';
 
 const USAGE = 'usage: bun run pipeline shot <tile> [--views iso,street] [--walk <x>,<z>] [--base http://localhost:5173] [--t 15:30] [--timeout <seconds>] [--gl swiftshader|metal|...]\n'
   + '  --walk     tile-local metres: adds the frame <tile>-walk.png in walk mode at that point\n'
@@ -16,7 +16,9 @@ const USAGE = 'usage: bun run pipeline shot <tile> [--views iso,street] [--walk 
 
 /** The arguments of one run. */
 export interface ShotArgs {
+  /** The tile to load and the local frame of the walk point. */
   id: string;
+  /** Views to capture before the optional frame at a chosen walk point. */
   views: string[];
   /** Address of the game server. */
   base: string;
@@ -31,68 +33,109 @@ export interface ShotArgs {
 }
 
 /** One frame to capture: its file name part and the page query that shows it. */
-export interface Frame { name: string; query: string }
+export interface Frame {
+  /** The suffix of the image file. */
+  name: string;
+  /** Camera parameters for the game URL. */
+  query: string;
+}
 
 /** Read the command line; throws the usage on an option it does not know or a value it cannot use. */
 export function parseArgs(args: readonly string[]): ShotArgs {
   const out: ShotArgs = { id: '', views: ['iso', 'street'], base: 'http://localhost:5173', clock: '15:30', timeoutMs: 600_000, gl: 'swiftshader' };
   for (let k = 0; k < args.length; k++) {
     const a = args[k]!;
-    const value = args[k + 1];
-    if (a === '--views' && value) { out.views = value.split(',').filter(Boolean); k++; }
-    else if (a === '--base' && value) { out.base = value.replace(/\/+$/, ''); k++; }
-    else if (a === '--t' && value) { out.clock = value; k++; }
-    else if (a === '--gl' && value) { out.gl = value; k++; }
-    else if (a === '--timeout' && Number(value) > 0) { out.timeoutMs = Math.round(Number(value) * 1000); k++; }
-    else if (a === '--walk' && value) {
-      const [x, z] = value.split(',').map(Number);
-      const inside = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v) && v >= 0 && v <= TILE_SIZE_M;
-      if (value.split(',').length !== 2 || !inside(x) || !inside(z)) throw new Error(USAGE);
-      out.walk = { x, z };
-      k++;
+    if (!a.startsWith('--')) {
+      if (out.id) throw new Error(USAGE);
+      out.id = tileArgument(a);
+      continue;
     }
-    else if (a.startsWith('--') || out.id) throw new Error(USAGE);
-    else { parseTileId(a); out.id = a; }
+    const value = optionValue(args[++k], USAGE);
+    if (a === '--views') {
+      out.views = value.split(',');
+      if (out.views.some((v) => v !== 'iso' && v !== 'street')) throw new Error(USAGE);
+    } else if (a === '--base') {
+      if (!URL.canParse(value) || !/^https?:\/\/[^?#]+$/.test(value)) throw new Error(USAGE);
+      out.base = value.replace(/\/+$/, '');
+    } else if (a === '--t' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) out.clock = value;
+    else if (a === '--gl') out.gl = value;
+    else if (a === '--timeout') {
+      out.timeoutMs = Math.round(Number(value) * 1000);
+      if (!Number.isFinite(out.timeoutMs) || out.timeoutMs <= 0) throw new Error(USAGE);
+    } else if (a === '--walk') {
+      const parts = value.split(',');
+      const [x, z] = parts.map(Number);
+      const inside = (v: number | undefined): v is number => v !== undefined && v >= 0 && v < TILE_SIZE_M;
+      if (parts.length !== 2 || parts.some((v) => !v.trim()) || !inside(x) || !inside(z)) throw new Error(USAGE);
+      out.walk = { x, z };
+    } else throw new Error(USAGE);
   }
   if (!out.id) throw new Error(USAGE);
   return out;
 }
 
-/** The frames of a run: one for each view, then the walk frame when a walk point is given. */
+/** Leave the street spawn to the game: it selects the nearest street node and faces along the road. */
 export function frames(a: ShotArgs): Frame[] {
-  const out: Frame[] = a.views.map((view) => ({ name: view, query: `view=${view}` }));
+  const out: Frame[] = a.views.map((name) => ({ name, query: name === 'iso' ? 'mode=explore' : 'mode=walk' }));
   if (a.walk) {
     const o = tileOrigin(a.id);
-    // The game reads `x` and `z` as world metres.
-    out.push({ name: 'walk', query: `mode=walk&x=${Math.round(o.x + a.walk.x)}&z=${Math.round(o.z + a.walk.z)}` });
+    // Rounding world metres can move the camera to the other side of the tile boundary.
+    out.push({ name: 'walk', query: `mode=walk&x=${o.x + a.walk.x}&z=${o.z + a.walk.z}` });
   }
   return out;
 }
 
-/** The page address of one frame. */
+/** Capture mode hides the interface. Keep live weather and aircraft out of the review frames. */
 export function frameUrl(a: ShotArgs, frame: Frame): string {
-  return `${a.base}/?tile=${a.id}&${frame.query}&t=${a.clock}&freeze=1`;
+  const url = `${a.base}/?tile=${a.id}&${frame.query}&t=${a.clock}&freeze=1&capture=1&weather=clear&air=0`;
+  if (frame.name !== 'iso') return url;
+  // At 1,200 m and 54 degrees the near edge fits the frame and the centre tile stays at full detail.
+  const o = tileOrigin(a.id);
+  return `${url}#${o.x + TILE_SIZE_M / 2},${o.z + TILE_SIZE_M / 2},1200,54,0`;
 }
 
-/** The Controls card of the game, open or closed (`apps/game/src/ui/Menus.ts`). */
-const controlsCard = (open: boolean): string => `[role="dialog"][aria-label="Controls"][data-open="${open}"]`;
+/** The part of a loaded tile that identifies the build and its detail level. */
+interface FrameTile {
+  /** Only level zero includes the whole tile. */
+  lod: number;
+  /** A temporary block model cannot stand in for the full tile. */
+  preview?: boolean;
+  /** The metadata the game read with this tile. */
+  meta: Pick<TileMeta, 'id' | 'inputsHash'>;
+}
 
 /**
- * Close the first-run Controls card when it is up. Escape is pressed only while the card is open, because the same key
- * pauses the game when no card is open.
+ * Run in the page. A tile can fail to load without a game error, so readiness alone is not evidence.
+ * Use the fixed clock of the review frames to let the buildings rise even on a slow renderer.
  */
-async function closeControlsCard(page: Page): Promise<void> {
-  try {
-    await page.locator(controlsCard(true)).waitFor({ state: 'attached', timeout: 5000 });
-  } catch {
-    return;
-  }
-  await page.keyboard.press('Escape');
-  await page.locator(controlsCard(false)).waitFor({ state: 'attached', timeout: 5000 }).catch(() => undefined);
+export function renderFrame({ id, name, inputsHash }: { id: string; name: string; inputsHash?: string }): boolean {
+  const message = document.getElementById('hud')?.textContent;
+  if (message?.startsWith('error:')) throw new Error(message);
+  const hook = window.__papercraft;
+  if (!window.__ktmReady || !hook?.ready) return false;
+  hook.restart();
+  hook.step(3.2);
+  const expected = name === 'iso' ? 'explore' : 'walk';
+  const camera = window.__ktmDebug?.cameraMode;
+  if (camera !== expected) throw new Error(`${id}-${name}: expected camera ${expected}, got ${camera}`);
+  const game = window.__ktm as { streamer: { loaded(): ReadonlyMap<string, FrameTile> } };
+  const tile = game?.streamer.loaded().get(id);
+  if (tile?.lod !== 0 || tile.preview || tile.meta.id !== id) throw new Error(`${id}-${name}: full tile not loaded`);
+  if (inputsHash && tile.meta.inputsHash !== inputsHash) throw new Error(`${id}-${name}: not the local build`);
+  // Road names live outside #hud. Keep the signs printed on the buildings.
+  const roadNames = document.getElementById('road-names');
+  if (roadNames) roadNames.hidden = true;
+  const overlays = document.querySelectorAll('#hud, #paper-ui, #minimap, #layers-btn, #road-names, [role="dialog"][data-open="true"]');
+  if ([...overlays].some((el) => el.checkVisibility())) throw new Error(`${id}-${name}: visible overlay`);
+  return true;
 }
 
+/** Save review frames only when the game starts and the requested view is ready. */
 export async function run(args: string[]): Promise<void> {
   const a = parseArgs(args);
+  // CI builds into dist. A separate game server supplied with --base can have its own world.
+  const meta = `${PATHS.tiles}/${a.id}/meta.json`;
+  const inputsHash = existsSync(meta) ? TileMeta.parse(JSON.parse(readFileSync(meta, 'utf8'))).inputsHash : undefined;
   mkdirSync(PATHS.shots, { recursive: true });
   const glArgs = a.gl === 'swiftshader'
     ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
@@ -105,17 +148,11 @@ export async function run(args: string[]): Promise<void> {
     for (const frame of frames(a)) {
       const started = Date.now();
       await page.goto(frameUrl(a, frame), { timeout: a.timeoutMs });
-      await page.waitForFunction(() => {
-        const w = window as unknown as { __ktmReady?: boolean };
-        return w.__ktmReady === true || document.getElementById('hud')?.textContent?.startsWith('error:');
-      }, null, { timeout: a.timeoutMs });
-      await closeControlsCard(page);
-      // The card leaves and the camera settles before the capture.
-      await page.waitForTimeout(2500);
+      await page.waitForFunction(renderFrame, { id: a.id, name: frame.name, inputsHash }, { timeout: a.timeoutMs });
       if (errors.length) throw errors[0];
       const path = `${PATHS.shots}/${a.id}-${frame.name}.png`;
       await page.screenshot({ path, timeout: a.timeoutMs });
-      console.log(`shot: ${path} (${Math.round((Date.now() - started) / 1000)} s)`);
+      console.log(`shot: dist/shots/${a.id}-${frame.name}.png (${Math.round((Date.now() - started) / 1000)} s)`);
     }
   } finally {
     await browser.close();

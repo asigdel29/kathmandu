@@ -113,20 +113,22 @@ CI uses software GL, so its pixels differ slightly from a machine with a GPU; co
 ## 8. Tile pull requests: the mechanical check, then facts and frames
 
 A tile pull request (label `tile`, `world/tiles/<id>/**`) has two parts: a mechanical check and a review by a person.
-`ci / tiles` runs `bun run pipeline check` on each changed tile. An error fails the job. The warnings are in the job summary.
-The check reads the tile folder, the features of the tile and of its 8 neighbours, and the built terrain.
+`ci / tiles` builds and validates changed tiles. It checks the remaining tile folders against the current base of the pull request.
+An error fails the job. The job summary shows the errors and warnings. Without `WORLD_BASE_URL`, the job skips these steps.
+The check reads the tile files, the built terrain and the features of up to 8 neighbours.
+It can reconstruct a neighbour's terrain from the raw heights and road overrides without a full build.
 `docs/runbooks/tile.md` gives each limit.
 
-What the check covers. Do not examine these items by hand:
+What the check measures:
 
 | File | The check finds |
 |---|---|
-| `overrides.json` | An id that is not in the features. A value that the schema does not permit. A removal that meets no rule. `commercial_glass` out of its zones. |
-| `props.extra.json` | A prop out of the tile, off the terrain, in a footprint, too near a wall or too near a vehicle road. Wrong spawn counts. Signs out of the 0.3 m to 0.6 m band. |
+| `overrides.json` | Unknown ids, schema errors, removals without geometric evidence and `commercial_glass` outside its zones. |
+| `props.extra.json` | Tile bounds, terrain heights, wall and vehicle road clearance across seams, spawn counts and the sign and awning band. |
 | Airport tiles | The zone `airport` when most footprints are outside the aerodrome. A building in the aerodrome with no style. |
-| `tile.md` | A wrong heading. Fewer than 3 or more than 6 fact bullets. A missing section. A hook coordinate out of the tile. A cited id that is not in the features. A count that does not agree with the features. A sentence of more than 25 words. A prohibited word. |
+| `tile.md` | The heading, 3 to 6 facts, a non-empty POI section, 2 or 3 hooks, coordinates, ids, selected counts, sentence length and prohibited words. |
 
-The check prints the rule that each removal meets. Run it on your machine to see these lines:
+Read the local report for the area, road id and evidence for each removal:
 
 ```sh
 bun run pipeline fetch-inputs <id> && bun run pipeline build <id>
@@ -134,11 +136,15 @@ bun run pipeline check <id> --fetch-neighbours     # add --json for a script
 bun run pipeline check --all-changed origin/main   # each tile that the branch changes
 ```
 
-What the check does not cover. Use the review time for these items:
+What you must verify:
 
 1. Read each warning in the job summary. Accept a warning only when `tile.md` gives the reason.
-2. For each removal across a road, read the tags of the road on openstreetmap.org. The snapshot does not keep
-   `covered`, `tunnel` or `layer`. A building over a passage stays.
+2. Check every removal on openstreetmap.org, even when the check reports `INFO`.
+   - Read the road and building tags. The snapshot can omit `covered`, `tunnel`, `bridge`, `layer` and `level`.
+   - Keep a building over a passage or on another level. A footway or a corner overlap is not a reason to delete it.
+   - Verify a real sliver for a size warning. Check the actual vehicle carriageway for a road conflict.
+   - For a grounds outline over 3,000 m², verify the enclosed buildings and the map history. Require the source in `tile.md`.
+   - Do not accept a removal on size alone. A large structure can be a real building.
 3. Do a reverse geocode of the tile centre and of the four corners. Compare the municipality and the ward with `tile.md`.
 4. Compare each fact with the map and with `dist/tiles/<id>/facts.json` (`bun run pipeline new-tile <id> --no-files`).
    - A statement has a source: the facts, the map or a named reference.
@@ -146,8 +152,10 @@ What the check does not cover. Use the review time for these items:
    - A legend is written as a legend.
    - A tile with the name of a place outside it says so, with the computed distance.
    - A romanised name comes from the Latin name on the map or from an official source.
-5. Open the iso frame. No building floats or sinks. The roads continue at the tile edges. The landmarks have a style.
-6. Open the walk frame. The street reads as the real street: storeys, facade styles, signs on the commercial side.
+5. Open the iso frame. Compare the terrain and buildings on both sides of each tile edge.
+   No building floats or sinks. The roads continue at the tile edges. The landmarks have a style.
+6. Open the Walk frame from `shot --walk`. CI also captures `<id>-street.png` in Walk at the default street spawn.
+   Compare the storeys, facade styles and signs with the real street.
 7. Make sure that the files changed are only in `world/tiles/<id>/` and that the body of the pull request is complete.
 
 Send the pull request back when an item fails. Merge only when the review passes and CI is green.
