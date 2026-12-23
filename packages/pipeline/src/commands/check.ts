@@ -4,26 +4,28 @@
  * Markdown report to a file (the job summary in CI); `--all-changed` takes the tiles from a git diff.
  */
 import { appendFileSync, existsSync } from 'node:fs';
-import { neighbors, parseTileId } from '@ktm/geo';
+import { neighbors } from '@ktm/geo';
 import { PATHS } from '../paths.ts';
 import { shOut } from '../sh.ts';
+import { optionValue, tileArgument } from '../tilekit/args.ts';
 import { checkTile, formatResult, type CheckResult } from '../tilekit/check.ts';
 import { loadCheckInput } from '../tilekit/load.ts';
-import { fetchFeatures } from './fetch-inputs.ts';
+import { fetchFeatures, fetchTerrain } from './fetch-inputs.ts';
 import { requireBaseUrl } from './manifest.ts';
 
 const USAGE = 'usage: bun run pipeline check [<tile> ...] [--all-changed <base commit>] [--fetch-neighbours] [--json] [--summary <file>]';
 
 /** The arguments of one run. */
 export interface CheckArgs {
+  /** Explicit grid cells in request order, with duplicates removed. */
   tiles: string[];
-  /** Check every tile folder that differs from this commit. */
+  /** Compare tracked tile files with the common ancestor of this revision and HEAD. */
   base?: string;
   /** Print the findings as JSON, not as text. */
   json: boolean;
   /** Append a Markdown report to this file. */
   summary?: string;
-  /** Download the features of neighbour tiles that are not on disk (needs WORLD_BASE_URL). */
+  /** Download missing features and surfaces for edge checks (needs WORLD_BASE_URL). */
   fetchNeighbours: boolean;
 }
 
@@ -34,10 +36,10 @@ export function parseArgs(args: readonly string[]): CheckArgs {
     const a = args[k]!;
     if (a === '--json') out.json = true;
     else if (a === '--fetch-neighbours') out.fetchNeighbours = true;
-    else if (a === '--all-changed' && args[k + 1]) out.base = args[++k]!;
-    else if (a === '--summary' && args[k + 1]) out.summary = args[++k]!;
+    else if (a === '--all-changed') out.base = optionValue(args[++k], USAGE);
+    else if (a === '--summary') out.summary = optionValue(args[++k], USAGE);
     else if (a.startsWith('--')) throw new Error(USAGE);
-    else { parseTileId(a); out.tiles.push(a); }
+    else if (!out.tiles.includes(a)) out.tiles.push(tileArgument(a));
   }
   if (!out.tiles.length && !out.base) throw new Error(USAGE);
   return out;
@@ -78,21 +80,25 @@ export function markdownReport(results: readonly CheckResult[]): string {
   return `${out.join('\n')}\n`;
 }
 
+/** Review the explicit tiles and the surviving tile folders changed since the branch split from its base. */
 export async function run(args: string[]): Promise<void> {
   const a = parseArgs(args);
   const tiles = [...a.tiles];
   if (a.base) {
-    const changed = changedTiles(shOut(['git', 'diff', '--name-only', a.base, '--', 'world/tiles/']).split('\n'));
+    const changed = changedTiles(shOut(['git', 'diff', '--no-renames', '--name-only', '-z', '--merge-base', a.base, '--', 'world/tiles/']).split('\0'));
     // A tile whose folder the change deletes has nothing to check.
-    for (const id of changed) if (!tiles.includes(id) && existsSync(`${PATHS.world}/tiles/${id}`)) tiles.push(id);
+    for (const id of changed) if (!tiles.includes(id) && existsSync(`${PATHS.world}/tiles/${id}`)) tiles.push(tileArgument(id));
   }
-  if (a.fetchNeighbours) {
+  if (a.fetchNeighbours && tiles.length) {
     const baseUrl = requireBaseUrl(process.env.WORLD_BASE_URL);
-    for (const id of new Set(tiles.flatMap((t) => [t, ...neighbors(t)]))) await fetchFeatures(id, baseUrl);
+    for (const id of new Set(tiles.flatMap((t) => [t, ...neighbors(t)]))) {
+      if (await fetchFeatures(id, baseUrl) === 'absent') continue;
+      await fetchTerrain(id, baseUrl);
+    }
   }
   const results = tiles.map((id) => checkTile(loadCheckInput(id)));
   if (a.json) console.log(jsonReport(results));
   else for (const line of checkReport(results)) console.log(line);
-  if (a.summary) appendFileSync(a.summary, markdownReport(results));
+  if (a.summary && results.length) appendFileSync(a.summary, markdownReport(results));
   if (results.some((r) => r.errors)) process.exit(1);
 }

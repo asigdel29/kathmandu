@@ -1,6 +1,6 @@
 // Tests for the plane geometry of the tile kit.
 import { describe, expect, it } from 'vitest';
-import { bearing, lineCrossesRing, lineDistance, lineLength, pointInPolygon, polygonArea, ringCentre, ringDistance, segmentDistance, segmentsCross, type XZ } from './geometry.ts';
+import { bearing, interiorRuns, lineDistance, lineLength, pointInPolygon, polygonArea, ringCentre, ringDistance, segmentDistance, type XZ } from './geometry.ts';
 
 const SQUARE: XZ[] = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]];
 
@@ -17,15 +17,17 @@ describe('distances', () => {
 });
 
 describe('crossings', () => {
-  it('finds a segment crossing and a touch, and rejects parallel segments', () => {
-    expect(segmentsCross([0, 0], [10, 10], [0, 10], [10, 0])).toBe(true);
-    expect(segmentsCross([0, 0], [10, 0], [5, 0], [5, 5])).toBe(true);
-    expect(segmentsCross([0, 0], [10, 0], [0, 1], [10, 1])).toBe(false);
+  it('measures only the centreline in the polygon interior, not the part in a courtyard', () => {
+    const hole: XZ[] = [[4, 4], [6, 4], [6, 6], [4, 6]];
+    expect(interiorRuns([[-5, 5], [15, 5]], [SQUARE, hole]).map(lineLength)).toEqual([4, 4]);
+    expect(interiorRuns([[-5, 5], [5, 5], [5, 8.75]], [SQUARE, hole]).map(lineLength)).toEqual([4, 2.75]);
+    expect(interiorRuns([[3, 2], [7, 2]], [SQUARE]).map(lineLength)).toEqual([4]);
   });
-  it('finds a line through a ring, with or without a vertex inside it', () => {
-    expect(lineCrossesRing([[-5, 5], [15, 5]], SQUARE)).toBe(true);
-    expect(lineCrossesRing([[-5, 5], [5, 5]], SQUARE)).toBe(true);
-    expect(lineCrossesRing([[-5, 15], [15, 15]], SQUARE)).toBe(false);
+  it('does not count contact with an edge or a corner as a crossing', () => {
+    expect(interiorRuns([[-5, 0], [15, 0]], [SQUARE])).toEqual([]);
+    expect(interiorRuns([[-5, 5], [5, -5]], [SQUARE])).toEqual([]);
+    expect(interiorRuns([[-5, 5], [0, 5]], [SQUARE])).toEqual([]);
+    expect(interiorRuns([[0, 0], [0, 0], [10, 10]], [SQUARE])).toEqual([[[0, 0], [10, 10]]]);
   });
 });
 
