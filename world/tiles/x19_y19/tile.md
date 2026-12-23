@@ -7,7 +7,7 @@
 - KL Tower, a roughly ten-storey shopping mall with the FCUBE multiplex, is the tallest and widest block in the tile, on the Chabahil–Boudha–Jorpati road in the south-east.
 - Sensory detail: buses and motorbikes stream along the Ring Road all day, with ambulances threading through the traffic towards the hospitals.
 
-Data notes: the zone stays `suburb` and the tile default is four storeys to match the visible density. School, college, hospital and clinic footprints are restyled `institutional` with the storey counts from the map data; malls, banks and finance offices are `commercial_glass`; KL Tower is set to ten storeys. Khokhali Residence carries a 2.7 m height tag with three levels, so it is set to three levels. Twenty-two footprints with 7–24 m of a lane centreline running through them are removed, and so is one footprint under 8 m². The school block at (478, 470) and the ward office at (383, 479) keep their footprints although a service lane is drawn across them.
+Data notes: the zone stays `suburb` and the tile default is four storeys to match the visible density. School, college, hospital and clinic footprints are restyled `institutional` with the storey counts from the map data; malls, banks and finance offices are `commercial_glass`; KL Tower is set to ten storeys. Building a420646776 carries a 2.7 m height tag with three levels, so it is set to three levels. Twenty footprints with 7–24 m of a lane centreline running through them are removed, and so is one footprint under 8 m². The school block at (478, 470) and the ward office at (383, 479) keep their footprints although a service lane is drawn across them.
 
 ## POIs
 

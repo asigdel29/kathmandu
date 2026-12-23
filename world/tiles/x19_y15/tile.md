@@ -11,8 +11,8 @@ Data notes: two footprints under 8 m² are removed as slivers. The Administrativ
 
 ## POIs
 
-- n3071249788 — करेश्वर मन्दिर (Kareshwor Mandir) — Hindu temple in the north half of the tile; shrine prop at the POI
-- n3071249789 — कात्यायनी मन्दिर (Katyayani Mandir) — small Hindu temple at the north edge of the tile; shrine prop at the POI
+- n3071249788 — करेश्वर मन्दिर (Kareshwor Mandir) — Hindu temple in the north half of the tile; shrine prop nearby at (370, 159)
+- n3071249789 — कात्यायनी मन्दिर (Katyayani Mandir) — small Hindu temple at the north edge of the tile; shrine prop nearby at (60, 13)
 - n8187573014 — कल्याणी मन्दिर (Kalyani Mandir) — Hindu temple; the footprint a1835069104 is styled as a brick temple
 - a384105210 — Administrative Block — long gabled college block on the middle terrace
 - a438716810 — Academic Block — six-storey college building

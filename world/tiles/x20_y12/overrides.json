@@ -2,9 +2,6 @@
   "zone": "suburb",
   "defaultLevels": 4,
   "buildings": {
-    "a2941748798": { "remove": true },
-    "a2941748800": { "remove": true },
-    "a1829288440": { "remove": true },
     "a455789532": { "style": "institutional", "levels": 5, "roof": "flat", "name": "BP Eye Foundation (CHEERS)" },
     "a685402108": { "style": "tin_shed", "levels": 1, "roof": "flat", "name": "Manohara Tarkari Bazar" },
     "a2608017304": { "style": "tin_shed", "levels": 1, "roof": "flat", "name": "मनोहरा तरकारी बजार" },

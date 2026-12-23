@@ -14,7 +14,7 @@ Data notes: tile is rendered as suburb with a default of three storeys; tagged l
 - a416344042 — Dhumbarai Temple — namesake Barahi temple at the south-east corner, brick, pitched roof
 - a2067905420 — Shree Chandreshwar Mahadev Mandir — Mahadev shrine next to the Dhumbarai Temple
 - n2699873400 — तारकेश्वर मन्दिर (Tarakeshwar Temple) — temple on the east side of the tile, shrine prop
-- n3393705294 — हनुमान मन्दिर (Hanuman Temple) — small temple in the middle of the tile, shrine prop
+- n3393705294 — हनुमान मन्दिर (Hanuman Temple) — small temple in the middle of the tile, shrine prop nearby at (502, 470)
 - n7735719985 — लखेपति मन्दिर (Lakhepati Temple) — temple near Lakhepati Marg, shrine prop
 - n9523303867 — राम मन्दिर (Ram Temple) — shrine at the south edge
 - n9523303868 — भासियाको मन्दिर (Bhasiya Temple) — shrine beside the Ram Temple

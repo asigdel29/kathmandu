@@ -8,7 +8,7 @@
   {"type":"ped_spawn","x":477.4,"y":59.74,"z":578.6,"rotY":0,"scale":1},
   {"type":"ped_spawn","x":351,"y":55.99,"z":555.3,"rotY":0,"scale":1},
   {"type":"ped_spawn","x":128.1,"y":52.78,"z":632.8,"rotY":0,"scale":1},
-  {"type":"ped_spawn","x":140.4,"y":53.18,"z":617.1,"rotY":0,"scale":1},
+  {"type":"ped_spawn","x":140.6,"y":53.19,"z":617.1,"rotY":0,"scale":1},
   {"type":"ped_spawn","x":81.8,"y":49.26,"z":782,"rotY":0,"scale":1},
   {"type":"ped_spawn","x":716.8,"y":68.54,"z":245.6,"rotY":0,"scale":1},
   {"type":"ped_spawn","x":479,"y":51.95,"z":736.2,"rotY":0,"scale":1},
@@ -36,5 +36,5 @@
   {"type":"awning","x":104,"y":49.35,"z":737.2,"rotY":0.95,"scale":1.2},
   {"type":"sign","x":339.9,"y":52.63,"z":671.7,"rotY":-0.07,"scale":1},
   {"type":"awning","x":339.9,"y":52.63,"z":671.7,"rotY":-0.07,"scale":1.2},
-  {"type":"prayer_flags","x":771.2,"y":52.78,"z":691.6,"rotY":-1.89,"scale":1}
+  {"type":"prayer_flags","x":769.4,"y":52.84,"z":691,"rotY":-1.89,"scale":1}
 ] }

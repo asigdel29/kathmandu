@@ -12,7 +12,7 @@ Data notes: the zone stays `suburb`. The ten industrial sheds are one-storey `ti
 ## POIs
 
 - n4945492922 - शिव मन्दिर (Shiva Mandir) - Hindu temple with no footprint, drawn as a shrine
-- a418644322 - अनुप घर (Anup Ghar) - named house on Chasundol Road
+- a418644322 - house - on the map on Chasundol Road
 - a2394200194 - industrial shed - the largest of the ten sheds, no name in the data
 
 ## Mission hooks

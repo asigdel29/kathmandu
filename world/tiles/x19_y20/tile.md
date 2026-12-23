@@ -13,7 +13,7 @@ Data notes: the zone stays `suburb` with the default raised to four storeys to m
 - a607432370 — Nama Buddha — small stupa footprint in the middle of the tile, drawn as a brick building with prayer flags beside it
 - a491494200 — Shiva Panchayan Mandir (शिव पञ्चायन मन्दिर) — Hindu temple near the south edge, drawn as a two-storey brick building
 - n6092195498 — श्री माता कुमारी मन्दिर (Shree Mata Kumari Mandir) — temple by the west edge, drawn as a brick building on its footprint
-- n4793298234 — नारायण मन्दिर (Narayan Mandir) — Hindu temple with no footprint, drawn as a roadside shrine prop
+- n4793298234 — नारायण मन्दिर (Narayan Mandir) — Hindu temple with no footprint, drawn as a roadside shrine prop nearby at (186, 377)
 - n1143907504 — Sukedhara Tap — mapped monument beside the Sukedhara stop, drawn as a roadside shrine prop
 - n7001862685 — Sukedhara — bus station at the western junction, not rendered
 - n7001862686 — Dhumbarahi bus stop — bus station at the north-west corner, not rendered
