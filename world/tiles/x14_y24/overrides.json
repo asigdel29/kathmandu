@@ -1,0 +1,15 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2327536198": {"style": "temple_brick", "roof": "pitched", "name": "Omkareshwor Mahadev Temple"},
+    "a440829228": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Gyan Bhumi Secondary School"},
+    "a440829232": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Maha Laxmi English High School"},
+    "a440829242": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Maha Laxmi English High School"},
+    "a440829246": {"style": "institutional", "levels": 5, "roof": "flat", "name": "Gyan Bhumi Secondary School"},
+    "a440829258": {"style": "institutional", "levels": 5, "roof": "flat", "name": "Maha Laxmi English High School"},
+    "a440829264": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Kathmandu Lincoln School"},
+    "a452120314": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Shubhakamana Policlinic"},
+    "a686659144": {"style": "rcc_plaster_white", "name": "Jyoti Bikash Bank Phutung Branch"},
+    "a854329960": {"style": "temple_brick", "roof": "flat", "name": "Gairigaun Stupa"}
+  }
+}

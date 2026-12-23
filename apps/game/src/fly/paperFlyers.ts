@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { cardClips, makeCard, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { D, drawnPiece, mix, shade, type Ctx, type Draw, type Paint, type Pt } from '../paper/kit.ts';
 import { registerGlow } from '../paper/glow.ts';
+import { oneDrawPerCard } from '../paper/flatten.ts';
 import { releasePrints } from '../paper/prints/replay.ts';
 import { prints } from '../paper/prints/service.ts';
 import { PALETTE } from '../paper/palette.ts';
@@ -146,7 +147,7 @@ function buildPigeonTemplate(paper: PaperTextures): THREE.Group {
 /** The printed template of the pigeon (built once per paper). */
 export function pigeonTemplateOf(paper: PaperTextures): THREE.Group {
   let template = pigeonTemplates.get(paper);
-  if (!template) { template = buildPigeonTemplate(paper); pigeonTemplates.set(paper, template); }
+  if (!template) { template = buildPigeonTemplate(paper); oneDrawPerCard(template, paper); pigeonTemplates.set(paper, template); } // one draw a card unless `?cards=kit` (owner decision 1 of #210, #523)
   return template;
 }
 

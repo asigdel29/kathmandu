@@ -5,8 +5,9 @@
  */
 import type { BoatKind } from '../sail/boat.ts';
 import type { FlightKind } from '../fly/FlightSession.ts';
-import { BOAT_CHOICES, FLY_CHOICES, type Mode } from './modes.ts';
+import { BOAT_CHOICES, type Mode } from './modes.ts';
 import { GLIDE_LAUNCHES, SAIL_LAUNCHES, formatLaunchDistance, nearestLaunches } from './launches.ts';
+import { t } from '../ui/strings.late.ts';
 
 export interface XZ { x: number; z: number }
 export type PickerMode = 'sail' | 'fly';
@@ -28,9 +29,9 @@ export function sailRows(from: XZ, boat: BoatKind): Row[] {
 
 /** The pigeon (from here), then the hill launches nearest first. */
 export function flyRows(from: XZ): Row[] {
-  const rows: Row[] = [{ id: 'pigeon', label: FLY_CHOICES[0]!.label, sub: FLY_CHOICES[0]!.detail, action: { kind: 'fly', flight: 'pigeon' } }];
+  const rows: Row[] = [{ id: 'pigeon', label: t('fly.pigeon'), sub: t('fly.pigeon.detail'), action: { kind: 'fly', flight: 'pigeon' } }];
   for (const { launch, distance } of nearestLaunches(GLIDE_LAUNCHES, from)) {
-    rows.push({ id: launch.id, label: `Paraglider · ${launch.name}`, sub: formatLaunchDistance(distance), action: { kind: 'fly', flight: 'glider', launch: launch.id } });
+    rows.push({ id: launch.id, label: t('fly.glider', { place: launch.name }), sub: formatLaunchDistance(distance), action: { kind: 'fly', flight: 'glider', launch: launch.id } });
   }
   return rows;
 }

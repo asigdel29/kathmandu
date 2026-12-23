@@ -1,0 +1,31 @@
+{
+  "slug": "gokarna-mahadev",
+  "name": "Gokarna Mahadev",
+  "nameNe": "गोकर्ण महादेव",
+  "tier": "C",
+  "lat": 27.739343,
+  "lon": 85.3878252,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x24_y22",
+  "footprint": [
+    [85.3877948, 27.7394696],
+    [85.3879673, 27.7394696],
+    [85.3881297, 27.7393973],
+    [85.38815, 27.7392707],
+    [85.3880485, 27.7391983],
+    [85.3877948, 27.7392707],
+    [85.3877948, 27.7394696]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Gokarneshwor_Mahadev_temple",
+    "https://de.wikipedia.org/wiki/Gokarna_Mahadev",
+    "https://commons.wikimedia.org/wiki/Category:Gokarneshwor_Mahadev_temple",
+    "https://commons.wikimedia.org/wiki/File:Gokarneshwor_Temple_2017_101.jpg",
+    "https://commons.wikimedia.org/wiki/File:CGokarnaMahadev.jpg",
+    "https://elibrary.tucl.edu.np/bitstreams/fa55427e-5728-4537-a97e-bb32138c8b58/download",
+    "https://www.openstreetmap.org/way/342842416",
+    "https://www.openstreetmap.org/way/751466758",
+    "https://www.openstreetmap.org/way/343883920"
+  ]
+}

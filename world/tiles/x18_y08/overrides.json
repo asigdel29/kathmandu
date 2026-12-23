@@ -1,0 +1,16 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a452568814": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Kathmandu Hospital"},
+    "a417363546": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Nepal Plastic Surgery Hospital"},
+    "a490036784": {"style": "institutional", "name": "Nepal Cancer Hospital"},
+    "a490041808": {"style": "institutional", "name": "Faith Methodist Church"},
+    "a488740340": {"style": "tin_shed", "levels": 1},
+    "a488740496": {"style": "tin_shed", "levels": 1},
+    "a490015272": {"style": "tin_shed", "levels": 1},
+    "a490015264": {"style": "tin_shed", "levels": 1},
+    "a490193262": {"style": "tin_shed", "levels": 1},
+    "a681991776": {"style": "tin_shed", "levels": 1},
+    "a488739880": {"style": "tin_shed", "levels": 1}
+  }
+}

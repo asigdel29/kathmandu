@@ -20,22 +20,22 @@ This document compares the game with a list of game-quality terms, and it ranks 
 
 | Term | Status | Where | Note |
 |---|---|---|---|
-| Coyote time | Gap | `player/Character.ts` | A jump needs ground contact in the same step. A press 50 ms after an edge does nothing. |
-| Jump buffering | Gap | `player/Character.ts` | A press before the landing is lost. |
+| Coyote time | Have | `player/Character.ts` | A jump starts for 0.1 s after the walker leaves an edge without a jump (`COYOTE_TIME_S`). |
+| Jump buffering | Have | `player/Character.ts` | The walker keeps a jump press for 0.12 s and uses it in the landing step (`JUMP_BUFFER_S`). |
 | Input buffering | Partial | `input/Input.ts` | `carry` and `endFrame(keepPresses)` keep a press until a reader takes it. A timed buffer is absent. |
 | Hitstop | Not for this game | none | The game has no combat. A crash is in the scope of feedback layering. |
 | Impact frame | Not for this game | none | The game has no combat. |
-| Screen shake / trauma | Gap | `camera/FollowCamera.ts` | The camera has no shake. |
-| Camera lead / look-ahead | Gap | `camera/FollowCamera.ts` | The look-at point trails the vehicle by 0.4 s. It does not lead. |
+| Screen shake / trauma | Partial | `camera/FollowCamera.ts` | `addTrauma` shakes the chase camera (trauma squared, at most 0.25 m and 1.2 deg, gone in 0.5 s, seeded noise). Reduced motion and `?shake=0` remove it. The crash impact event (#362) does not feed it yet. |
+| Camera lead / look-ahead | Have | `camera/FollowCamera.ts` | In a ride the look-at point settles ahead along the velocity (`leadDistance`). Reduced motion and `?camlead=0` remove the lead. |
 | Camera damping / smoothing | Have | `camera/FollowCamera.ts` | A critically damped spring follows the player. The input of the player is not damped. |
 | Acceleration curves | Partial | `vehicles/VehicleBody.ts` | Each vehicle has its own force and mass. The force is constant up to the top speed. |
 | Deceleration / friction curves | Partial | `vehicles/VehicleBody.ts`, `player/Character.ts` | The coast brake is 3 % for all vehicles. The walk has one exponential rate. |
 | Air control | Have | `player/Character.ts` | The player steers in the air as on the ground. |
-| Variable jump height | Gap | `player/Character.ts` | The jump has one speed, 5.5 m/s. |
+| Variable jump height | Have | `player/Character.ts` | A released key limits the upward speed to 3 m/s (`JUMP_RELEASE_SPEED`). A tap is a short hop. |
 | Apex hang / gravity modulation | Gap | `player/Character.ts` | The gravity is constant. |
 | Fast fall | Gap | `player/Character.ts` | The gravity is constant. |
 | Corner correction | Partial | `physics/walker.ts` | The walker slides along a wall on one axis. A push round a corner is absent. |
-| Ledge forgiveness | Partial | `physics/walker.ts` | The walker walks down a drop of 0.4 m. A late jump from an edge is absent. |
+| Ledge forgiveness | Have | `physics/walker.ts`, `player/Character.ts` | The walker walks down a drop of 0.4 m. Coyote time permits a late jump from an edge. |
 | Step-up / step offset | Have | `physics/walker.ts` | The walker climbs a step of 0.45 m when a landing is behind it. |
 | Slope handling | Have | `physics/walker.ts` | The walker climbs 50 degrees. The speed does not change with the slope. |
 | Animation cancelling | Not for this game | none | No action locks the player. Enter and exit are instant. |
@@ -48,8 +48,8 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | Procedural animation | Have | `paper/gait.ts`, `paper/puppet.ts` | All limb angles are functions of the distance walked. |
 | Ragdoll / active ragdoll | Not for this game | none | No figure falls. The people wait for moving vehicles. |
 | Juice | Partial | `paper/buildings/rise.ts`, `audio/paperSfx.ts` | The world rises with a spring and a flap sound. The actions of the player get little. |
-| Feedback layering (sound + visual + haptic) | Gap | `main.ts` (`enter`, `exit`) | Enter, exit and a crash have no sound, no motion and no haptic. |
-| Haptics / rumble | Gap | none | The code does not call `navigator.vibrate` or a gamepad actuator. |
+| Feedback layering (sound + visual + haptic) | Partial | `main.ts` (`enter`, `exit`), `input/haptics.ts` | Enter, exit and a crash have no sound and no motion. They have a haptic pulse. |
+| Haptics / rumble | Have | `input/haptics.ts` | A crash, a landing, enter and exit, and a fare paid give a pulse: a gamepad rumble, or `navigator.vibrate` on a phone. |
 | Adaptive triggers | Not for this game | none | The Gamepad API of the browser has no trigger force control. |
 | Aim assist / magnetism | Partial | `main.ts` (`nearestWithin`), `camera/streetSnap.ts` | E takes the nearest vehicle in 3 m. A start in Walk snaps to a street. |
 | Input dead zones / response curves | Partial | `input/padMap.ts` (PR #265) | The sticks have a round dead zone of 0.18. The response is linear. |

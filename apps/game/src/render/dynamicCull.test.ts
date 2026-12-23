@@ -78,3 +78,48 @@ it('keeps a root whose shadow could fall into view', () => {
   cull.update(view(60), new THREE.Vector3(1, 0.2, 0)); // a low sun: a 12 m body throws a long shadow
   expect(c.visible).toBe(true);
 });
+
+it('poses a root before its matrices are worked out when it comes into view, and never while it is hidden', () => {
+  const scene = new THREE.Scene();
+  const c = car(0, -80); scene.add(c);
+  const body = c.children[0]!, card = body.children[0]!;
+  let posed = 0;
+  const cull = new DynamicCull();
+  cull.add(c, 5, 3, () => { posed++; body.position.y = 2; });
+  scene.updateMatrixWorld();
+  cull.update(view(30), HIGH_SUN);
+  cull.update(view(30), HIGH_SUN);
+  expect(c.visible).toBe(false);
+  expect(cull.isHidden(c)).toBe(true);
+  expect(posed).toBe(0);
+  c.position.set(0, 0, 40);
+  scene.updateMatrixWorld();
+  cull.update(view(30), HIGH_SUN);
+  expect(posed).toBe(1);
+  expect(cull.isHidden(c)).toBe(false);
+  expect(card.matrixWorld.elements[13]).toBe(2.5); // the card stands where the pose put its body
+  cull.update(view(30), HIGH_SUN);
+  expect(posed).toBe(1); // in view, its owner poses it each frame
+});
+
+it('hides a root set away (too small on screen to draw) while it is in view, and poses it when it is let back', () => {
+  const scene = new THREE.Scene();
+  const c = car(0, 30); scene.add(c);
+  let posed = 0;
+  const cull = new DynamicCull();
+  cull.add(c, 5, 3, () => { posed++; });
+  scene.updateMatrixWorld();
+  cull.update(view(30), HIGH_SUN);
+  expect(c.visible).toBe(true);
+  cull.setAway(c, true);
+  cull.update(view(30), HIGH_SUN);
+  expect(c.visible).toBe(false);
+  expect(cull.isHidden(c)).toBe(true);
+  expect(cull.hidden).toBe(1);
+  cull.setAway(c, false);
+  cull.update(view(30), HIGH_SUN);
+  expect(c.visible).toBe(true);
+  expect(posed).toBe(1);
+  cull.setAway(car(0, 0), true); // a root the cull does not know: nothing happens
+  expect(cull.count).toBe(1);
+});

@@ -1,0 +1,30 @@
+{
+  "slug": "dattatreya",
+  "name": "Dattatreya",
+  "nameNe": "दत्तात्रय",
+  "tier": "C",
+  "lat": 27.6735523,
+  "lon": 85.435389,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x30_y12",
+  "footprint": [
+    [85.4351861, 27.6736237],
+    [85.4354833, 27.6736237],
+    [85.4354904, 27.6735478],
+    [85.4354833, 27.6734664],
+    [85.4354539, 27.6734157],
+    [85.4352673, 27.6734157],
+    [85.4351861, 27.6734573],
+    [85.4351861, 27.6736237]
+  ],
+  "references": [
+    "https://www.asianart.com/articles/buildings/index.html",
+    "https://commons.wikimedia.org/wiki/File:Dattatreya_Square,_Bhaktapur.jpg",
+    "https://commons.wikimedia.org/wiki/File:Dattatreya_Temple_in_Bhaktapur_Durbar_Square.jpg",
+    "https://www.re-thinkingthefuture.com/case-studies/a14293-dattatreya-temple-bhaktapur-nepal/",
+    "https://www.openstreetmap.org/node/11365112169",
+    "https://www.openstreetmap.org/way/1192828078",
+    "https://www.openstreetmap.org/way/1154516433"
+  ]
+}

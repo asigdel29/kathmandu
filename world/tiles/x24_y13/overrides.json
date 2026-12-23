@@ -1,0 +1,12 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a440531524": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440531526": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440531536": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a440531542": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a441189438": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a686105432": {"style": "institutional", "name": "MTM Ward no. 4 office"},
+    "a2535411822": {"remove": true}
+  }
+}

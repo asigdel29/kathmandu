@@ -1,0 +1,48 @@
+{
+  "slug": "golden-temple",
+  "name": "Golden Temple (Hiranya Varna)",
+  "nameNe": "हिरण्यवर्ण महाविहार",
+  "tier": "C",
+  "lat": 27.6752237,
+  "lon": 85.324602,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x16_y13",
+  "footprint": [
+    [
+      85.3246301,
+      27.6750632
+    ],
+    [
+      85.324422,
+      27.6751925
+    ],
+    [
+      85.3245044,
+      27.6752966
+    ],
+    [
+      85.3245737,
+      27.6753842
+    ],
+    [
+      85.3247819,
+      27.6752549
+    ],
+    [
+      85.3247075,
+      27.6751609
+    ],
+    [
+      85.3246301,
+      27.6750632
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Hiranya_Varna_Mahavihar",
+    "https://rubinmuseum.org/projecthimalayanart/essays/central-shrine-image-of-kwa-baha-hiranyavarna-mahavihar/",
+    "https://www.lonelyplanet.com/points-of-interest/golden-temple-kwa-bahal/1172147",
+    "https://www.ancient-history-sites.com/sites/hiranya-varna-mahavihar",
+    "https://www.openstreetmap.org/relation/4624856"
+  ]
+}

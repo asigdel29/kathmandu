@@ -14,7 +14,10 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<s
   return el;
 }
 
+/** Interface motion is off: the player turned it off in the settings (`data-ui-motion`), or else the system asks for reduced motion. */
 export function reducedMotion(): boolean {
+  const set = typeof document === 'undefined' ? undefined : document.documentElement.dataset.uiMotion;
+  if (set) return set === 'off';
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 

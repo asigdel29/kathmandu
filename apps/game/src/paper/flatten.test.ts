@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { installCanvas } from './buildings/testing.ts';
-import { flatMaterialOf, flattenCards, isPlainCard, sheetsOf, sheetsOfPaced } from './flatten.ts';
+import { CARD_DRAWS, cardsSetting, flatMaterialOf, flattenCards, isPlainCard, oneDrawPerCard, sheetsOf, sheetsOfPaced } from './flatten.ts';
 import { makeCard, paperTextures, type PaperTextures } from './lib/paperkit-3d.js';
 
 let paper: PaperTextures;
@@ -182,5 +182,39 @@ describe('sheetsOf', () => {
     const all = sheetsOf(many(12), paper, 96);
     expect(meshes(paced).length).toBe(meshes(all).length);
     expect(pauses).toBe(meshes(all).length);
+  });
+});
+
+describe('oneDrawPerCard (one draw a card, on by default; ?cards=kit opts out, owner decision 1 of #210, #523)', () => {
+  it('is on by default and with cards=one, off only with cards=kit', () => {
+    expect(cardsSetting('')).toBe(true);
+    expect(cardsSetting('?t=12:00&weather=clear')).toBe(true);
+    expect(cardsSetting('?cards=one&t=12:00')).toBe(true);
+    expect(cardsSetting('?cards=kit')).toBe(false);
+    expect(cardsSetting('?t=12:00&cards=kit')).toBe(false);
+  });
+
+  it('is on when this module loads without a page (the default)', () => {
+    expect(CARD_DRAWS.one).toBe(true);
+  });
+
+  it('leaves the cards as the kit prints them with ?cards=kit', () => {
+    const { root } = construction();
+    const before = draws(root);
+    CARD_DRAWS.one = false;
+    try { oneDrawPerCard(root, paper); } finally { CARD_DRAWS.one = true; }
+    expect(draws(root)).toBe(before);
+    expect(before).toBe(9); // three cards, three material groups each
+    expect(flatMaterialOf(root)).toBeUndefined();
+  });
+
+  it('draws each card once, every card on one sheet, by default, and keeps the hinges and names', () => {
+    const { root, wheel } = construction();
+    oneDrawPerCard(root, paper);
+    expect(draws(root)).toBe(3);
+    const mats = new Set(meshes(root).map((m) => m.material));
+    expect(mats.size).toBe(1);
+    expect(root.getObjectByName('wheel')).toBe(wheel); // a rig that found its parts by name still finds them
+    expect(wheel.parent?.name).toBe('hinge');
   });
 });

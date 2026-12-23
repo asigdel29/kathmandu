@@ -20,6 +20,8 @@ import * as kit3d from '../paper/lib/paperkit-3d.js';
 import { flattenCards, weldFlat } from '../paper/flatten.ts';
 import { forgetGlow, registerGlow } from '../paper/glow.ts';
 import { prints } from '../paper/prints/service.ts';
+import { releasePrints } from '../paper/prints/replay.ts';
+import { printInSlices } from '../paper/prints/slices.ts';
 import { PALETTE } from '../paper/palette.ts';
 import type { Paint, Print } from '../paper/kit.ts';
 import { createPuppet, type PuppetKind, type Seat } from '../paper/puppet.ts';
@@ -493,18 +495,18 @@ function flattenTemplate(template: THREE.Group, paper: PaperTextures): THREE.Gro
   return template;
 }
 
+/** The next task (a macrotask: a frame can come between two). */
+const nextTask = (): Promise<void> => new Promise<void>((r) => setTimeout(r, 0));
+
 /**
- * Build every type's two variants now, one per turn of the event loop. Their printed cards cost 50-250 ms each the first
- * time one is needed; they are printed in the print worker, in parallel, and only assembled here.
+ * Build every type's two variants. Their printed cards cost 50-900 ms a vehicle the first time one is needed. With a print
+ * worker they are all asked for at once (the workers draw them in parallel) and assembled here one per `pace`; without
+ * one they are printed here one vehicle after another, a card per slice of the main thread (`pace` between slices).
  */
-export async function prewarmVehicles(paper: PaperTextures, tunings: Record<string, VehicleTuning>, types: readonly VehicleType[] = VehicleType.options, pace: () => Promise<void> = () => new Promise<void>((r) => setTimeout(r, 0))): Promise<void> {
-  const jobs: Promise<void>[] = [];
-  for (const type of types) {
-    const t = tunings[type];
-    if (!t) continue;
-    for (const variant of [0, 1] as const) jobs.push(prepareVehicle(type, variant, paper, t).then(pace));
-  }
-  await Promise.all(jobs);
+export async function prewarmVehicles(paper: PaperTextures, tunings: Record<string, VehicleTuning>, types: readonly VehicleType[] = VehicleType.options, pace: () => Promise<void> = nextTask): Promise<void> {
+  const list = types.flatMap((type) => (tunings[type] ? ([0, 1] as const).map((variant) => [type, variant] as const) : []));
+  if (prints.available) { await Promise.all(list.map(([type, variant]) => prepareVehicle(type, variant, paper, tunings[type]!, pace).then(pace))); return; }
+  for (const [type, variant] of list) { await prepareVehicle(type, variant, paper, tunings[type]!, pace); await pace(); }
 }
 
 /** Whether the template of a type and variant is built (instantiating it then costs a clone, no printing). */
@@ -512,12 +514,32 @@ export function hasVehicleTemplate(type: VehicleType, variant: VariantIndex, pap
   return cacheOf(templates, paper).has(`${type}:${variant}`);
 }
 
-/** Build a template, its cards printed by the print worker where there is one (else here, as `vehicleTemplate` does). */
-export async function prepareVehicle(type: VehicleType, variant: VariantIndex, paper: PaperTextures, t: VehicleTuning): Promise<void> {
-  if (hasVehicleTemplate(type, variant, paper)) return;
-  const records = await prints.prepare({ kind: 'vehicle', type, variant, tuning: t });
-  if (hasVehicleTemplate(type, variant, paper)) return;
-  flattenTemplate(records ? prints.replay(records, () => vehicleTemplate(type, variant, paper, t)).result : vehicleTemplate(type, variant, paper, t), paper);
+const preparing = new WeakMap<PaperTextures, Map<string, Promise<void>>>();
+
+/** Every vehicle being prepared now (the cards the traffic and the parked vehicles asked for): resolves when they are built. */
+export function vehiclesPreparing(paper: PaperTextures): Promise<void> {
+  return Promise.all([...cacheOf(preparing, paper).values()]).then(() => undefined);
+}
+
+/**
+ * Build a template, its cards printed by the print worker where there is one, else here a card per slice of the main
+ * thread (`pace` between slices); asked for again while it is being prepared, the same preparation is returned.
+ */
+export function prepareVehicle(type: VehicleType, variant: VariantIndex, paper: PaperTextures, t: VehicleTuning, pace: () => Promise<void> = nextTask): Promise<void> {
+  if (hasVehicleTemplate(type, variant, paper)) return Promise.resolve();
+  const m = cacheOf(preparing, paper), key = `${type}:${variant}`;
+  let p = m.get(key);
+  if (!p) {
+    p = (async () => {
+      // the worker's record; else the cards printed here ahead of the build (a build made only to ask for them, and dropped)
+      const records = await prints.prepare({ kind: 'vehicle', type, variant, tuning: t })
+        ?? await printInSlices(() => { forgetGlow(buildTemplate(type, variant, paper, t)); }, pace);
+      if (hasVehicleTemplate(type, variant, paper)) { releasePrints(records); return; }
+      flattenTemplate(prints.replay(records, () => vehicleTemplate(type, variant, paper, t)).result, paper);
+    })().finally(() => m.delete(key));
+    m.set(key, p);
+  }
+  return p;
 }
 
 /** Both variants of a type, so a vehicle of it can be made at once. */
@@ -541,7 +563,16 @@ export function instantiateVariant(type: VehicleType, variant: VariantIndex, pap
 
 /** Roll the body about the axle line (radians; positive lifts the vehicle's left side). */
 export function setRoll(rig: Pick<VehicleRig, 'tilt'>, roll: number): void {
-  rig.tilt.rotation.z = roll;
+  if (rig.tilt.rotation.z !== roll) rig.tilt.rotation.z = roll; // a write turns the angle into a quaternion again: a body that has not rolled is left alone
+}
+
+/** Turn the steered wheels to `steer` and every disc to `spin` (radians, times its own spin scale). A wheel already there is not written. */
+export function setWheels(rig: Pick<VehicleRig, 'wheels'>, steer: number, spin: number): void {
+  for (const w of rig.wheels) {
+    const turn = w.steer ? steer : 0, roll = spin * w.spinScale;
+    if (w.pivot.rotation.y !== turn) w.pivot.rotation.y = turn;
+    if (w.spin.rotation.x !== roll) w.spin.rotation.x = roll;
+  }
 }
 
 /** A seated driver (or rider) puppet, built once per kind and cloned: the bust for cars, the full figure on a bike. */

@@ -22,6 +22,7 @@ import { FlapSpring } from '../paper/lib/paper-motion.js';
 import * as kit3d from '../paper/lib/paperkit-3d.js';
 import { makeCard, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { registerGlow } from '../paper/glow.ts';
+import { oneDrawPerCard } from '../paper/flatten.ts';
 import { PALETTE } from '../paper/palette.ts';
 import type { Paint, Print } from '../paper/kit.ts';
 import type { AircraftClass } from './classify.ts';
@@ -380,6 +381,7 @@ export function planeTemplate(cls: AircraftClass, prefix: string, paper: PaperTe
   if (!t) {
     const lv = liveryFor(prefix);
     t = cls === 'helicopter' ? buildHelicopter(lv, paper) : buildFixedWing(cls, lv, paper);
+    oneDrawPerCard(t.root, paper); // one draw a card unless `?cards=kit` (owner decision 1 of #210, #523)
     registerGlow(t.root);
     markPaper(t.root);
     m.set(key, t);

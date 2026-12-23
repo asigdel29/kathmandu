@@ -1,0 +1,19 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a441504072": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Bhanudaya Primary School"},
+    "a448533558": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Ananta Secondary School"},
+    "a448533560": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a448533564": {"style": "institutional", "levels": 4, "roof": "flat"},
+    "a448533566": {"style": "institutional"},
+    "a448533572": {"style": "institutional", "levels": 6, "roof": "flat", "name": "Genius School An IB World School"},
+    "a448533574": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a448533592": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a448533624": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a448533672": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a448533708": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Mount Olive English Secondary School"},
+    "a448533722": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Nepal Don Bosco School"},
+    "a448533726": {"style": "institutional", "levels": 3},
+    "a2844434062": {"remove": true}
+  }
+}

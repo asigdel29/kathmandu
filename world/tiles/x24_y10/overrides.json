@@ -1,0 +1,21 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a436409304": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Araniko Higher Secondary School"},
+    "a450238298": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a450238302": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Rainbow English School"},
+    "a450238294": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a450230194": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a450230200": {"style": "institutional", "levels": 2, "roof": "flat"},
+    "a450230192": {"style": "institutional", "levels": 1, "roof": "flat"},
+    "a450230198": {"style": "institutional", "levels": 1, "roof": "pitched"},
+    "a683853336": {"style": "institutional", "name": "Suryabinayak Municipality Hospital"},
+    "a2709863358": {"style": "tin_shed", "levels": 1},
+    "a2709863360": {"style": "tin_shed", "levels": 1},
+    "a2709863362": {"style": "tin_shed", "levels": 1},
+    "a2709863364": {"style": "tin_shed", "levels": 1},
+    "a2710293252": {"style": "tin_shed", "levels": 1},
+    "a2710293254": {"style": "tin_shed", "levels": 1},
+    "a2710293256": {"style": "tin_shed", "levels": 1}
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a415688824": {"remove": true},
+    "a415692558": {"style": "tin_shed", "levels": 1},
+    "a415692674": {"style": "tin_shed", "levels": 1},
+    "a415692700": {"style": "tin_shed", "levels": 1},
+    "a415692714": {"style": "tin_shed", "levels": 1},
+    "a416259506": {"style": "institutional", "name": "Bal Gitanjali School"},
+    "a416259680": {"style": "institutional", "levels": 4, "roof": "flat", "name": "Bal Gitanjali School"},
+    "a416259872": {"style": "institutional", "levels": 1, "roof": "pitched", "name": "Bal Gitanjali School"},
+    "a416260102": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Bal Gitanjali School"},
+    "a447037414": {"style": "institutional", "name": "Bal Gitanjali School"},
+    "a995271748": {"style": "temple_brick", "roof": "pitched", "name": "Laxmi Narayan Temple"}
+  }
+}

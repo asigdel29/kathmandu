@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "kit": "ensemble",
+  "seed": 5317,
+  "scale": 1,
+  "yawDeg": 0,
+  "accents": ["#E8902B", "#3F7DB3"],
+  "site": {
+    "kind": "page",
+    "height": 1,
+    "below": 6,
+    "river": [[-1.41, -7.14], [7.4, -2.85], [2.53, 7.13], [-6.28, 2.83], [-1.41, -7.14], [-3.03, -3.82], [5.77, 0.48], [4.15, 3.81], [-4.66, -0.49]],
+    "riverHalfWidth": 2
+  },
+  "params": {
+    "parts": [
+      {
+        "kit": "plinth", "at": [-0.39, 0.81], "yawDeg": 0, "scale": 1, "seedOffset": 0,
+        "params": { "steps": 3, "width": 5, "run": 0.6, "rise": 0.2125, "headingDeg": 26, "parapet": 0, "fit": "none" }
+      }
+    ]
+  }
+}

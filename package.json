@@ -9,13 +9,16 @@
     "typecheck": "tsc -p tsconfig.base.json",
     "pipeline": "bun packages/pipeline/src/cli.ts",
     "heroes": "bun packages/heroes/src/cli.ts",
+    "trailer": "bun tools/trailer/render.ts",
     "dev": "bun --cwd apps/game vite --port 5173 --strictPort",
     "build:app": "bun --cwd apps/game vite build",
     "build:app:dev": "bun --cwd apps/game vite build --mode development",
     "preview": "bun --cwd apps/game vite preview --port 4173",
     "perf": "bun apps/game/perf/perf.ts",
     "look": "bun tools/look/run.ts",
-    "e2e": "bun apps/game/e2e/fixture-world.ts && bunx playwright test -c apps/game/playwright.config.ts"
+    "look:refs": "bun tools/look/refs.ts",
+    "e2e": "bun apps/game/e2e/fixture-world.ts && bunx playwright test -c apps/game/playwright.config.ts",
+    "smoke": "bunx playwright test -c apps/game/playwright.smoke.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

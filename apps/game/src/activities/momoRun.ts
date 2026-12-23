@@ -1,5 +1,6 @@
 import { arrived, describe, dist, placeInBand, type Run, type ToastSink, type XZ } from './common.ts';
 import { HeatBar, momoPay, type MomoConfig } from './momo.ts';
+import { npr, t } from '../ui/strings.late.ts';
 import { rng, seedOf } from './rng.ts';
 import type { ActivityActor, ActivityTick, ActivityView, MarkerTarget, WorldPlace } from './types.ts';
 
@@ -57,14 +58,14 @@ export class MomoRun implements Run {
     this.visited.add(pasal.id);
     this.heat = new HeatBar(this.cfg.heatDrainS);
     this.phase = 'deliver';
-    this.toasts.push('Order liyo!', `For ${this.address.name}`);
+    this.toasts.push(t('toast.orderTaken'), t('toast.for', { place: this.address.name }));
   }
 
   private deliver(): void {
     const pay = momoPay(this.heat.heat, this.cfg);
     this.session.total += pay.total; this.session.deliveries++;
     this.tip = pay.tip;
-    this.toasts.push('Momo aayo! Dhanyabad!', pay.tip > 0 ? `Tip NPR ${pay.tip}` : 'Cold, no tip', 'narrative');
+    this.toasts.push(t('ah.momoAayo'), pay.tip > 0 ? t('ah.tip', { amount: npr(pay.tip) }) : t('ah.coldNoTip'), 'narrative');
     this.phase = 'done'; this.timer = this.cfg.doneS;
   }
 

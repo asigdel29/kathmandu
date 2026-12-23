@@ -60,6 +60,40 @@ In Explore the canvas keeps its own gestures: one finger pans, two fingers zoom,
 
 On a touch screen the minimap is smaller and is above the stick. The speed tag is above the buttons.
 
+## The jump on foot
+
+`Space`, the right bumper and the touch `Jump` button hold the same key, so the three devices give the same jump.
+The code is in `apps/game/src/player/Character.ts`. The times are times of the simulation, in fixed steps of 1/60 s.
+
+- Hold the key for the full jump, about 1.5 m. Tap the key for a short hop, about 0.6 m.
+- Coyote time: a press starts a jump for 0.1 s after the walker leaves an edge.
+- Jump buffer: the walker keeps a press for 0.12 s. A press in the air before a landing starts a jump in the landing step.
+- One jump only: a second press in the air does nothing.
+
+## Haptics
+
+The code is in `apps/game/src/input/haptics.ts`. It loads as a late part of its own (`late/hapticsKit.ts`), only when a
+gamepad is connected or the pointer is coarse. A desktop with a mouse does not load it. The controls part
+(`late/controlsKit.ts`) then gives it the game state once a frame.
+
+| Event | Pulse | Strength (strong, weak motor) |
+|---|---|---|
+| Crash | 60-200 ms, longer for a harder crash | 0.25-1, from the speed lost (full at 14 m/s) |
+| Landing (the taxi or the walker after a jump, a drop or a ramp) | 72-160 ms, longer for a harder landing | 0.2-1, 0.24-0.6, from the speed down at the ground (none under 4 m/s, full at 12 m/s) |
+| Enter or exit a ride | 30 ms | 0, 0.35 |
+| Fare paid, delivery made, ride done | 70 ms | 0.2, 0.6 |
+
+- A crash is a loss of at least 3 m/s in one frame, at 20 m/s² or more. Braking is much less. The bounce in the next 0.5 s is part of the same crash.
+- A gamepad gets `vibrationActuator.playEffect('dual-rumble', ...)`. Without a pad, a touch device gets `navigator.vibrate`.
+  A browser with neither gets nothing.
+- No pulse starts within 80 ms of the last pulse.
+- A landing is a fall that the ground stops: the vertical speed gains 20 m/s² or more. Under 4 m/s down (a kerb, a step,
+  a hop on the spot) it gives no pulse. The springs' bounce after it is the same landing (0.5 s).
+- A landing in the same moment as a crash (a frame either side) plays only the crash pulse.
+- The first frames of the game give no pulse: a start in a vehicle is not a door.
+- Reduced motion turns all pulses off. So does the `Haptics` switch in the pause menu (stored as `ktm.haptics`).
+  The switch shows when the haptics part has loaded.
+
 ## Narrow screens
 
 Below 600 px of width the top cards are in rows, so that no card is on a different card (`apps/game/src/ui/narrowHud.css`).
@@ -67,5 +101,9 @@ All the edge cards obey the safe-area insets of the device.
 
 ## Tests
 
-- `bun run test`: `padMap.test.ts` (dead zones, button table), `virtualStick.test.ts` (stick maths), `KeyLatch.test.ts`, `Input.test.ts` (analog input).
+- `bun run test`: `jumpFeel.test.ts` (coyote time, the jump buffer, the short hop), `padMap.test.ts` (dead zones, button table), `virtualStick.test.ts` (stick maths), `KeyLatch.test.ts`, `Input.test.ts` (analog input).
 - `bun run e2e`: `controls.spec.ts` uses touch events and a mock gamepad to exit a taxi, walk, enter, drive and exit.
+- `bun run e2e`: `jump.spec.ts` compares a held `Space` with a tap.
+- `bun run test`: `haptics.test.ts` (each event's pulse, the 80 ms limit, crash and braking, landings, a browser with no device).
+- `bun run e2e`: `haptics.spec.ts` drives the taxi into a wall with a stub gamepad: one rumble, and none with reduced motion.
+  It also drops the taxi and then the walker 3 m: one rumble for each landing, and none with reduced motion.

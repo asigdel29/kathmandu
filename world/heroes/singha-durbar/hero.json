@@ -1,0 +1,42 @@
+{
+  "slug": "singha-durbar",
+  "name": "Singha Durbar",
+  "nameNe": "सिंहदरबार",
+  "tier": "B",
+  "lat": 27.6980504,
+  "lon": 85.3236606,
+  "rotationDeg": 102.8,
+  "scale": 1,
+  "tile": "x16_y16",
+  "footprint": [
+    [
+      85.3241086,
+      27.6984531
+    ],
+    [
+      85.3238691,
+      27.697515
+    ],
+    [
+      85.3236585,
+      27.6975576
+    ],
+    [
+      85.323898,
+      27.6984956
+    ],
+    [
+      85.3241086,
+      27.6984531
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Singha_Durbar",
+    "https://icomosnepal.org.np/storage/download/2025/01/2182-inventory-of-19th-and-20th-architectural-and-industrial-heritage-of-nepal_1st-revision_icomos-nepal_2020.pdf",
+    "https://nepalitimes.com/the-greatest-building-of-them-all",
+    "https://spacesnepalblog.wordpress.com/2017/11/16/singha-durbar/",
+    "https://www.aroundtrail.com/destinations/singha-durbar",
+    "https://www.openstreetmap.org/way/3148401",
+    "https://commons.wikimedia.org/wiki/Category:Singha_Durbar"
+  ]
+}

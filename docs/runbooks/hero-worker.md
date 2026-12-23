@@ -16,13 +16,37 @@ done. Target look: `docs/paper-spec.md`; method for the look: `docs/runbooks/loo
 | Stupa (Swayambhu, Boudha, Chabahil) | `stupa` | dome of slices, a harmika box with the printed eyes on four faces, a thirteen-step spire as a stepped stack, a printed umbrella, flags |
 | Pagoda (Pashupati, Taleju, Nyatapola) | `pagoda` | stacked prism-fold storeys, one layered-flat roof tier per storey (kraft or gilt), struts and carved-window prints, a printed gilt finial |
 | Shikhara (Krishna Mandir) | `shikhara` | a stepped stack of die-cut layers on a podium, optional arcaded storeys and corner towers |
-| A square or court | `ensemble` | `parts`: any of the above plus `plinth`, `lion` (a card pair), `column`, each placed in the hero frame |
+| A square or court | `ensemble` | `parts`: any of the above plus `facade`, `plinth`, `lion` (a card pair), `column`, each placed in the hero frame |
+| A palace front (Singha Durbar) | `ensemble` with a `facade` part | one long wall of equal bays under one cornice, an arcade on the ground storey, an optional portico with a pediment over the middle bays, optional end pavilions; `plaster` is `white`, `pink` or `brick` |
 
 3. Stairs the hero climbs are `plinth` (thin treads on stepped stringers; the schema rejects a rise over 0.2125 m, an
    eighth of the 1.7 m hero). `plinth.fit: "ground"` lengthens the stair until its foot lands on the terrain.
+   The top tread of a fitted stair is the landing `at`, on ground that rises or falls. Put `at` on the edge of the terrace, not inside it.
+   A `podium` (pagoda, shikhara) and a stupa `plinth` are walk surfaces: the hero stands on the lid of each level.
+   A stair joins a podium when its top tread ends at the edge of a level and at the height of that level.
+   One level is `rise` + 0.06 m high (the lid card). The hero steps 0.45 m: a higher level is a wall that he must jump.
 4. The ground the landmark stands on is `site`: `terrace` (a flat lid over the anchor with stone walls), `page` (a printed
    region of paving or ghats, plus an optional `river` polyline), or `none`. Its outline is the footprint in `hero.json`;
    do not draw a second one.
+   The terrace stands on the ring as `hero.json` gives it. The ring can start on any edge.
+5. Every ensemble part stands at the anchor height (the terrace lid on a terrace site) unless it sets `ground: "fit"`.
+   On a sloping site a part at the anchor height sinks into the rising side and floats over the falling side. A fitted
+   part stands on the ground under its own plan (the hull of its cards at its base; the terrain, or the terrace lid
+   where the plan is on it):
+
+   | Part field | Effect |
+   |---|---|
+   | `ground` | `anchor` (the default when absent) or `fit` |
+   | `fitTo` | with `fit`: `low`, the lowest ground under the plan (the default; it floats nowhere and sinks by the slope across it), `mid` (half way), or `high`, the highest ground (it sinks nowhere) |
+   | `baseY` | metres added to the height the part stands at (over the anchor, or over the fitted ground), for a part set into its ground on purpose; not on a stair with `params.fit: "ground"` |
+
+   Where a fitted part stands over its lowest ground, a stone skirt on its plan reaches from its base to 0.3 m into
+   the ground there, so no gap shows under it. Its lid is a walk surface; where the part crosses a terrace edge with its
+   base on the terrace lid, the skirt has no lid card (it would lie in the lid's plane). Use `high` for a building and
+   `low` or `mid` for a stair stand that the hero walks into from the ground. A stair with `params.fit: "ground"` is already fitted and
+   takes neither field. The fit follows the smooth heightfield, as the printed page does. On a hill drawn as 8 m card
+   layers (`paper/page/contour.ts`), probe the visible step tops in the game as well. In the README, give the slope
+   under each fitted part (the lowest and highest ground) and the level you chose.
 
 ## 2. Write the recipe
 

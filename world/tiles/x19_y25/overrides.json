@@ -1,0 +1,16 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a2660279590": {"style": "institutional", "name": "Euro School"},
+    "a2660279592": {"style": "institutional", "name": "Euro School"},
+    "a2660279594": {"style": "institutional", "name": "Euro School"},
+    "a2660279596": {"style": "institutional", "name": "Euro School"},
+    "a2660279598": {"style": "institutional", "name": "Euro School"},
+    "a419221618": {"style": "institutional", "name": "Naba Gyanbhumi Boarding High School"},
+    "a419921608": {"style": "institutional", "name": "Nepal Disabled Welfare Center"},
+    "a439254622": {"style": "institutional", "levels": 3, "roof": "flat", "name": "National United School"},
+    "a439254638": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Old Ganesh Higher Secondary School"},
+    "a439254656": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Old Ganesh Higher Secondary School"},
+    "a439254660": {"style": "institutional", "levels": 3, "roof": "flat"}
+  }
+}

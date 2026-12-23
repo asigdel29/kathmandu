@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** One kind of puppet, drawn by instancing: an instanced mesh for each of its cards, one instance for each figure standing in the world. */
+/** One kind of puppet, drawn by instancing: an instanced mesh for each of its meshes (the cards on one hinge are one mesh), one instance for each figure standing in the world. */
 interface Variant {
   /** The first figure's meshes in the order they are found: every other figure of the kind has the same cards in the same order, sharing their geometry and materials. */
   cards: THREE.Mesh[];
@@ -30,14 +30,17 @@ export class PuppetBatch {
   private readonly variants = new Map<string, Variant>();
   /** Links the programs of an instanced mesh in the background before it is first drawn. */
   precompile?: (o: THREE.Object3D) => Promise<void>;
+  /** What sets a figure's hinges for the frame, by its root: called for a figure that is about to be drawn, and for no other. */
+  private readonly poses = new WeakMap<THREE.Object3D, () => void>();
   /** Drawn instances in the last sync. */
   drawn = 0;
   private readonly ball = new THREE.Sphere();
 
   constructor(private readonly scene: THREE.Object3D, private readonly capacity: number) {}
 
-  /** A figure of `key` has been given to a person. It is drawn from the next `sync`. */
-  add(key: string, root: THREE.Object3D): void {
+  /** A figure of `key` has been given to a person. It is drawn from the next `sync`. `pose` sets its hinges for the frame: `sync` calls it for the figures it draws. */
+  add(key: string, root: THREE.Object3D, pose?: () => void): void {
+    if (pose) this.poses.set(root, pose);
     let v = this.variants.get(key);
     if (!v) { v = this.make(root); this.variants.set(key, v); }
     if (!v.figures.includes(root)) v.figures.push(root);
@@ -78,12 +81,12 @@ export class PuppetBatch {
   /**
    * Once per frame, after the figures are posed: the figures of a variant that is ready are written into its instances, the rest stand in the
    * scene card by card. With a `frustum` only the figures in view are written (a figure out of view, whose shadow cannot fall into view either,
-   * costs nothing), and a kind with none in view is not drawn at all.
+   * is neither posed nor written), and a kind with none in view is not drawn at all.
    */
   sync(frustum?: THREE.Frustum): void {
     let drawn = 0;
     for (const v of this.variants.values()) {
-      if (!v.ready) { for (const f of v.figures) if (f.parent !== this.scene) this.scene.add(f); for (const m of v.meshes) m.visible = false; continue; }
+      if (!v.ready) { for (const f of v.figures) { if (f.parent !== this.scene) this.scene.add(f); this.poses.get(f)?.(); } for (const m of v.meshes) m.visible = false; continue; }
       let n = 0;
       for (let k = 0; k < v.figures.length && n < this.capacity; k++) {
         const f = v.figures[k]!;
@@ -93,6 +96,7 @@ export class PuppetBatch {
           this.ball.center.copy(f.position).y += HEIGHT_M / 2; this.ball.radius = HEIGHT_M / 2 + SHADOW_REACH_M;
           if (!frustum.intersectsSphere(this.ball)) continue;
         }
+        this.poses.get(f)?.();
         f.updateMatrixWorld(true);
         const cards = _cardsOf(f, v.cards.length);
         for (let i = 0; i < cards.length; i++) (v.meshes[i]!.instanceMatrix.array as Float32Array).set(cards[i]!.matrixWorld.elements, n * 16);

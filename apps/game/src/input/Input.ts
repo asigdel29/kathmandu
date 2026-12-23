@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { latency } from '../perf/latency.ts';
+import { keymap as gameKeys, type KeyMap } from './keymap.ts';
+import { responseCurve, STEER_RESPONSE, THROTTLE_RESPONSE } from '../vehicles/driveMath.ts';
 
 const DIGITS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
 export const TRACKED = new Set(['KeyG', 'KeyB', 'KeyT', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'Space', 'KeyE', 'KeyP', 'KeyM', 'KeyH', 'KeyN', 'KeyJ', 'KeyF', 'KeyQ', 'KeyR', 'KeyV', 'PageUp', 'PageDown', 'Home', 'Backspace', ...DIGITS]);
@@ -36,16 +38,23 @@ export class Input {
   private fwd = new THREE.Vector3();
   private out = new THREE.Vector3();
 
-  constructor(private canvas: HTMLElement) {
+  /**
+   * `keys`: the player's key map. The game reads the codes of the actions (`KeyW`, `Space`, ...) whatever keys they are bound to:
+   * a key pressed is turned into its action's code here, and a key an action has left answers to nothing.
+   */
+  constructor(private canvas: HTMLElement, readonly keys: KeyMap = gameKeys) {
     window.addEventListener('keydown', (e) => {
       const t0 = performance.now();
-      if (!TRACKED.has(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === 'Space' || e.code === 'Backspace' || e.code.startsWith('Arrow') || e.code.startsWith('Page') || e.code === 'Home') e.preventDefault();
-      if (!e.repeat && !this.down.has(e.code)) this.pressed.add(e.code);
-      this.down.add(e.code);
+      const code = this.keys.logical(e.code);
+      if (code === undefined || !TRACKED.has(code) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (code === 'Space' || code === 'Backspace' || code.startsWith('Arrow') || code.startsWith('Page') || code === 'Home' || code !== e.code) e.preventDefault();
+      if (!e.repeat && !this.down.has(code)) this.pressed.add(code);
+      this.down.add(code);
       latency.input('key', e.timeStamp, t0);
     });
-    window.addEventListener('keyup', (e) => { const t0 = performance.now(); this.down.delete(e.code); latency.input('key', e.timeStamp, t0); });
+    window.addEventListener('keyup', (e) => { const t0 = performance.now(); const code = this.keys.logical(e.code); if (code !== undefined) this.down.delete(code); latency.input('key', e.timeStamp, t0); });
+    // a binding changed while a key was held: let go of everything, so no action stays down
+    this.keys.onChange(() => { this.down.clear(); this.pressed.clear(); });
     window.addEventListener('blur', () => { this.down.clear(); });
     canvas.addEventListener('click', () => { if (this.lockEnabled && !this.locked) void canvas.requestPointerLock(); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.canvas; });
@@ -76,6 +85,8 @@ export class Input {
 
   get run(): boolean { return this.down.has('ShiftLeft'); }
   get jumpPressed(): boolean { return this.pressed.has('Space'); }
+  /** The jump key is down now (the keyboard, the pad's bumper and the touch button all hold the same key): a jump is cut short when it is not. */
+  get jumpHeld(): boolean { return this.down.has('Space'); }
   get interactPressed(): boolean { return this.pressed.has('KeyE'); }
   get pausePressed(): boolean { return this.pressed.has('KeyP'); }
   get mapPressed(): boolean { return this.pressed.has('KeyM'); }
@@ -119,11 +130,11 @@ export class Input {
     return this.out.lengthSq() > 0 ? this.out.normalize() : this.out;
   }
 
-  /** Vehicle controls: W/S throttle (S brakes, then reverses), A/D steer (+ = left), Space handbrake; the analog throttle and stick add to the keys. */
+  /** Vehicle controls: W/S throttle (S brakes, then reverses), A/D steer (+ = left), Space handbrake; the analog throttle and stick add to the keys, through their response curves (`driveMath.ts`). */
   driveAxes(): DriveAxes {
     const a = this.axes;
-    a.throttle = this.autodrive ? 1 : unit((this.down.has('KeyW') || this.down.has('ArrowUp') ? 1 : 0) - (this.down.has('KeyS') || this.down.has('ArrowDown') ? 1 : 0) + this.analog.throttle);
-    a.steer = unit((this.down.has('KeyA') || this.down.has('ArrowLeft') ? 1 : 0) - (this.down.has('KeyD') || this.down.has('ArrowRight') ? 1 : 0) - this.analog.x);
+    a.throttle = this.autodrive ? 1 : unit((this.down.has('KeyW') || this.down.has('ArrowUp') ? 1 : 0) - (this.down.has('KeyS') || this.down.has('ArrowDown') ? 1 : 0) + responseCurve(this.analog.throttle, THROTTLE_RESPONSE));
+    a.steer = unit((this.down.has('KeyA') || this.down.has('ArrowLeft') ? 1 : 0) - (this.down.has('KeyD') || this.down.has('ArrowRight') ? 1 : 0) - responseCurve(this.analog.x, STEER_RESPONSE));
     a.handbrake = !this.autodrive && this.down.has('Space');
     return a;
   }

@@ -10,6 +10,7 @@ import { inAerodrome } from '../air/aerodrome.ts';
 import { WallGrid } from '../physics/walls.ts';
 import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';
 import { boundTile, tileSphere } from './tileBounds.ts';
+import { readHeight, readOptional } from './tileRead.ts';
 import { propsPlanner } from './propsPlanner.ts';
 import type { DressOut } from '../paper/buildings/index.ts';
 import type { PropPlan } from '../paper/props/plan.ts';
@@ -118,8 +119,9 @@ export class TileLoader {
     try {
       const r = await fetch(this.url(id, file), this.init);
       if (!r.ok) return undefined;
-      const json: unknown = await r.json();
-      return schema(await schemasOnce()).parse(json); // the schemas' code loads with the first full tile that has such a file
+      const body = await r.text();
+      const s = schema(await schemasOnce()); // the schemas' code loads with the first full tile that has such a file
+      return readOptional(`${id} ${file}`, body, (v) => s.parse(v));
     } catch (e) { console.warn(`tile ${id} ${file}:`, e); return undefined; }
   }
   private async glb(id: TileId, file: string, variant = false): Promise<THREE.Group | undefined> {
@@ -127,11 +129,17 @@ export class TileLoader {
     const buf = await r.arrayBuffer();
     return (await timed(`parse ${file}`, () => this.gltf.parseAsync(buf, ''))).scene;
   }
-  /** A tile's terrain heights, fetched once and kept: neighbours need them to draw the hill outlines across the border. */
+  /** A tile's terrain heights, fetched once and kept: neighbours need them to draw the hill outlines across the border. A file of the wrong length or with a value that is not a number gives none, with a warning. */
   private heightOf(id: TileId): Promise<Float32Array | undefined> {
     let p = this.heights.get(id);
     if (!p) {
-      p = this.manifest.tiles[id] ? fetch(this.url(id, 'height.f32'), this.init).then(async (r) => { if (!r.ok) return undefined; const h = new Float32Array(await r.arrayBuffer()); this.heightsIn.set(id, h); return h; }).catch(() => undefined) : Promise.resolve(undefined);
+      p = this.manifest.tiles[id] ? fetch(this.url(id, 'height.f32'), this.init).then(async (r) => {
+        if (!r.ok) return undefined;
+        const buf = await r.arrayBuffer();
+        let h: Float32Array;
+        try { h = readHeight(buf); } catch (e) { console.warn(`tile ${id}:`, e); return undefined; }
+        this.heightsIn.set(id, h); return h;
+      }).catch(() => undefined) : Promise.resolve(undefined);
       this.heights.set(id, p);
     }
     return p;

@@ -1,0 +1,20 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a448967562": {"style": "institutional", "name": "Chandragiri Vidhya Asharm"},
+    "a448967574": {"style": "institutional"},
+    "a413620788": {"style": "institutional", "name": "Sagarmatha Satellite Earth Station"},
+    "a413620796": {"style": "institutional"},
+    "a686336150": {"style": "institutional"},
+    "a686336192": {"style": "institutional"},
+    "a686386060": {"style": "institutional"},
+    "a688642340": {"style": "institutional"},
+    "a2564226314": {"style": "institutional"},
+    "a2564394140": {"style": "institutional"},
+    "a2564394142": {"style": "institutional"},
+    "a2564394144": {"style": "institutional"},
+    "a2564394146": {"style": "institutional"},
+    "a2971368362": {"style": "institutional"},
+    "a2380662688": {"remove": true}
+  }
+}

@@ -53,6 +53,10 @@ export interface Puppet {
   readonly gait: number;
   /** Advance by `moved` metres really covered; `dt` eases the walking amount toward the speed. */
   step(moved: number, dt: number, speed: number): void;
+  /** The same advance with no hinge set: a figure nobody sees this frame keeps its stride and costs no pose. `pose` sets the hinges when it is seen. */
+  advance(moved: number, dt: number, speed: number): void;
+  /** Set every hinge from the gait as it stands now (after `advance`). */
+  pose(): void;
   /** Fold to a seated pose (hinge rotations, the torso lifted on its hips), or null to stand again. */
   setSeat(seat: Seat | null): void;
   /** 0 on the ground .. 1 at the top of a jump (arms up, legs kicked back). */
@@ -61,8 +65,10 @@ export interface Puppet {
   setWave(amount: number, phase?: number): void;
   /** Pose the limbs at a gait phase and walking amount directly (used by the clip check and the tests). */
   poseAt(phase: number, gait: number): void;
-  /** Card pairs cutting into each other in the pose now (the kit's cardClips). */
+  /** Card pairs cutting into each other in the pose now (the kit's cardClips), read from the figure card by card: the drawn figure's cards are joined by hinge. */
   clips(): { a: string; b: string; kind: string; depth: number }[];
+  /** The names of the cards the figure is built from, in the order they were made. */
+  cardNames(): string[];
 }
 
 /* ------------------------------------------------------------------------------------------------------- */
@@ -120,7 +126,11 @@ export function puppetStride(speed: number, legLen: number, swingGain: number): 
 /* building a template                                                                                        */
 /* ------------------------------------------------------------------------------------------------------- */
 
-interface Template { root: THREE.Group; spec: F.FigureSpec; bust: boolean; upperLift: number }
+interface Template {
+  root: THREE.Group; spec: F.FigureSpec; bust: boolean; upperLift: number;
+  /** The figure card by card, as it was built (a copy taken before the cards were joined): what the clip check reads. Never drawn. */
+  cards?: THREE.Group;
+}
 
 const templates = new WeakMap<PaperTextures, Map<string, Template>>();
 
@@ -235,8 +245,12 @@ export async function preparePuppet(kind: PuppetKind, paper: PaperTextures, bust
   const records = await prints.prepare({ kind: 'puppet', puppet: kind, bust });
   if (hasPuppetTemplate(kind, paper, bust)) { if (records) releasePrints(records); return; }
   if (records) prints.replay(records, () => templateOf(kind, paper, bust)); else templateOf(kind, paper, bust);
-  flattenCards(templateOf(kind, paper, bust).root, paper); // here, ahead of the first figure, so making one costs a clone
+  joinTemplate(templateOf(kind, paper, bust), paper); // here, ahead of the first figure, so making one costs a clone
 }
+
+/** Turn a hinge about x, or about z, to an angle; a hinge already there is not written (each write of an angle works its quaternion out again). */
+function turnX(hinge: THREE.Object3D, angle: number): void { if (hinge.rotation.x !== angle) hinge.rotation.x = angle; }
+function turnZ(hinge: THREE.Object3D, angle: number): void { if (hinge.rotation.z !== angle) hinge.rotation.z = angle; }
 
 /** A cheap deterministic number in [0, 1) from a seed. */
 function unit(seed: number): number {
@@ -246,12 +260,35 @@ function unit(seed: number): number {
   return ((x ^ (x >>> 16)) >>> 0) / 2 ** 32;
 }
 
+/**
+ * Put every card of a template on one sheet and join the cards that hang on the same hinge into one mesh: the torso, the head,
+ * the headgear and the bag never move against each other, nor do the two cards of an arm or of a leg. A figure is then five
+ * draws in a pass (three for a bust), not one for each of its sixteen cards. Done where a figure is made or prepared for the
+ * scene, not where the print worker builds the template. A copy of the cards is kept for the clip check.
+ */
+function joinTemplate(t: Template, paper: PaperTextures): void {
+  t.cards ??= t.root.clone(true);
+  flattenCards(t.root, paper, { joinUnder: (card) => card.parent });
+}
+
 export function createPuppet(kind: PuppetKind, paper: PaperTextures, opts: PuppetOpts = {}): Puppet {
   const bust = opts.bust === true;
   const t = templateOf(kind, paper, bust);
-  // every card of the figure on one sheet, drawn once each (done here, not where the print worker builds the template)
-  flattenCards(t.root, paper);
-  const group = t.root.clone(true);
+  joinTemplate(t, paper);
+  return rig(kind, t, t.root.clone(true), opts, () => rig(kind, t, t.cards!.clone(true), opts));
+}
+
+/** What a puppet holds between frames: a second rig set to the same is in the same pose. */
+interface Pose { phase: number; gait: number; seat: Seat | null; air: number; wave: number; wavePhase: number; stride: number }
+type Rigged = Puppet & { /** Take the pose another rig of the same figure holds. */ take(pose: Pose): void };
+
+/**
+ * A puppet over one copy of a template's hinges. `byCard`: makes the same figure card by card. The clip check poses that one
+ * as this one stands and reads its cards (the drawn figure's cards are joined, so there is nothing to compare in it).
+ */
+function rig(kind: PuppetKind, t: Template, group: THREE.Group, opts: PuppetOpts, byCard?: () => Rigged): Rigged {
+  const bust = t.bust;
+  let cards: Rigged | undefined;
   const s = t.spec;
   const figure = group.getObjectByName('figure')!;
   const rig = group.getObjectByName('rig')!;
@@ -269,7 +306,7 @@ export function createPuppet(kind: PuppetKind, paper: PaperTextures, opts: Puppe
   let wave = 0, wavePhase = 0;
   let stride = puppetStride(1, LEG_LEN, s.swingGain);
 
-  /** Set every hinge from the gait state, the seat and the air amount. */
+  /** Set every hinge from the gait state, the seat and the air amount. A hinge that already stands at its angle is left alone: a write turns the angle into a quaternion again. */
   const apply = (phase: number, gait: number) => {
     const g = seat ? 0 : gait;
     const legR = legAngle(phase, g, stride, LEG_LEN) * (1 - air);
@@ -279,45 +316,58 @@ export function createPuppet(kind: PuppetKind, paper: PaperTextures, opts: Puppe
     const legSeat = seat === 'car' ? SEAT_LEG : seat === 'bike' ? BIKE_LEG : 0;
     const armSeat = seat === 'car' ? SEAT_ARM : seat === 'bike' ? BIKE_ARM : 0;
     if (!bust) {
-      swings[0]!.rotation.x = -legR + legSeat + a * AIR_LEG;
-      swings[1]!.rotation.x = -legL + legSeat + a * AIR_LEG;
-      hips[0]!.rotation.z = seat === 'bike' ? BIKE_SPLAY : 0;
-      hips[1]!.rotation.z = seat === 'bike' ? -BIKE_SPLAY : 0;
+      turnX(swings[0]!, -legR + legSeat + a * AIR_LEG);
+      turnX(swings[1]!, -legL + legSeat + a * AIR_LEG);
+      turnZ(hips[0]!, seat === 'bike' ? BIKE_SPLAY : 0);
+      turnZ(hips[1]!, seat === 'bike' ? -BIKE_SPLAY : 0);
     }
-    arms[0]!.rotation.x = legR * ARM_GAIN + armSeat + a * AIR_ARM;
-    arms[1]!.rotation.x = legL * ARM_GAIN + armSeat + a * AIR_ARM;
+    turnX(arms[0]!, legR * ARM_GAIN + armSeat + a * AIR_ARM);
     // a raised arm replaces the swing of the second arm, in the same hinge (rotation about the shoulder, then a sway in the card's plane)
-    if (wave > 0) { arms[1]!.rotation.x += (WAVE_ARM - arms[1]!.rotation.x) * wave; arms[1]!.rotation.z = ((Math.sin(wavePhase) - 1) / 2) * WAVE_SWAY * wave; } else arms[1]!.rotation.z = 0;
+    const arm1 = legL * ARM_GAIN + armSeat + a * AIR_ARM;
+    turnX(arms[1]!, wave > 0 ? arm1 + (WAVE_ARM - arm1) * wave : arm1);
+    turnZ(arms[1]!, wave > 0 ? ((Math.sin(wavePhase) - 1) / 2) * WAVE_SWAY * wave : 0);
     // seated, the whole figure drops so its hips sit on the seat point; the torso is lifted clear of the legs' plane
     if (seat) {
       rig.position.y = (seat === 'car' ? SEATED_HIP_M : 0) / scale - HIP_Y;
       upper.position.y = t.upperLift;
-      rig.rotation.x = 0;
+      turnX(rig, 0);
     } else {
       rig.position.y = BOB * g * Math.abs(Math.sin(phase)) / scale;
       upper.position.y = 0;
-      rig.rotation.x = LEAN * g;
+      turnX(rig, LEAN * g);
     }
   };
 
-  const puppet: Puppet = {
+  const puppet: Rigged = {
     kind, group, height,
     get phase() { return state.phase; },
     set phase(p: number) { state.phase = p; apply(state.phase, state.gait); },
     get gait() { return state.gait; },
-    step(moved, dt, speed) {
+    step(moved, dt, speed) { puppet.advance(moved, dt, speed); apply(state.phase, state.gait); },
+    advance(moved, dt, speed) {
       const sp = Math.max(0, speed);
       stride = puppetStride(Math.max(sp, 0.6), LEG_LEN, s.swingGain);
       // the stride this step's distance is measured in is the person's own: phase += moved / stride x pi
       if (moved > 0 && Number.isFinite(moved)) state.phase += (moved / stride) * Math.PI;
       advanceGait(state, 0, sp, dt, LEG_LEN);
-      apply(state.phase, state.gait);
     },
+    pose() { apply(state.phase, state.gait); },
     setSeat(next) { seat = next; apply(state.phase, state.gait); },
     setAir(amount) { air = Math.min(1, Math.max(0, amount)); apply(state.phase, state.gait); },
     setWave(amount, phase = 0) { wave = Math.min(1, Math.max(0, amount)); wavePhase = phase; apply(state.phase, state.gait); },
     poseAt(phase, gait) { state.phase = phase; state.gait = gait; apply(phase, gait); },
-    clips() { group.updateMatrixWorld(true); return cardClips(group); },
+    clips() {
+      if (!byCard) { group.updateMatrixWorld(true); return cardClips(group); }
+      cards ??= byCard();
+      cards.take({ phase: state.phase, gait: state.gait, seat, air, wave, wavePhase, stride });
+      return cards.clips();
+    },
+    cardNames() {
+      const names: string[] = [];
+      (byCard ? (cards ??= byCard()).group : group).traverse((o) => { if ((o as THREE.Mesh).isMesh) names.push(o.name); });
+      return names;
+    },
+    take(p) { seat = p.seat; air = p.air; wave = p.wave; wavePhase = p.wavePhase; stride = p.stride; state.phase = p.phase; state.gait = p.gait; apply(p.phase, p.gait); },
   };
   apply(0, 0);
   return puppet;

@@ -1,4 +1,5 @@
 import type { NavGraph } from '../traffic/NavGraph.ts';
+import { t as tr } from '../ui/strings.late.ts';
 import { BusRun, pickRoute } from './busRoute.ts';
 import type { Run } from './common.ts';
 import { MOMO, type MomoConfig } from './momo.ts';
@@ -40,6 +41,9 @@ export class ActivitySystem {
   constructor(private deps: ActivityDeps) {}
 
   get active(): ActivityId | null { return this.id; }
+
+  /** Fares paid, deliveries made and rides done since the last stop(): it goes up by one at each. */
+  get paid(): number { const t = this.totals; return t.taxi.rides + t.momo.deliveries + t.ride.rides; }
 
   start(id: ActivityId, at: { x: number; z: number }): void {
     this.id = id;
@@ -95,7 +99,7 @@ class BusRunAdapter implements Run {
   tick(t: ActivityTick): void {
     this.bus.tick(t);
     if (this.bus.phase !== this.lastPhase) {
-      if (this.bus.phase === 'done') this.toasts.push('Route complete', this.bus.route.name, 'narrative');
+      if (this.bus.phase === 'done') this.toasts.push(tr('ah.routeDone'), this.bus.route.name, 'narrative');
       this.lastPhase = this.bus.phase;
     }
     this.lastNext = this.bus.next;

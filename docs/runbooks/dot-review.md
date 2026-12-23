@@ -109,3 +109,45 @@ CI uses software GL, so its pixels differ slightly from a machine with a GPU; co
 - Making `ci / look` required: only after it has passed three times on main. The orchestrator flips branch protection;
   the job always reports a result (it skips its steps when no game, gate or workflow file changed), so requiring it does
   not block unrelated PRs.
+
+## 8. Tile pull requests: the mechanical check, then facts and frames
+
+A tile pull request (label `tile`, `world/tiles/<id>/**`) has two parts: a mechanical check and a review by a person.
+`ci / tiles` runs `bun run pipeline check` on each changed tile. An error fails the job. The warnings are in the job summary.
+The check reads the tile folder, the features of the tile and of its 8 neighbours, and the built terrain.
+`docs/runbooks/tile.md` gives each limit.
+
+What the check covers. Do not examine these items by hand:
+
+| File | The check finds |
+|---|---|
+| `overrides.json` | An id that is not in the features. A value that the schema does not permit. A removal that meets no rule. `commercial_glass` out of its zones. |
+| `props.extra.json` | A prop out of the tile, off the terrain, in a footprint, too near a wall or too near a vehicle road. Wrong spawn counts. Signs out of the 0.3 m to 0.6 m band. |
+| Airport tiles | The zone `airport` when most footprints are outside the aerodrome. A building in the aerodrome with no style. |
+| `tile.md` | A wrong heading. Fewer than 3 or more than 6 fact bullets. A missing section. A hook coordinate out of the tile. A cited id that is not in the features. A count that does not agree with the features. A sentence of more than 25 words. A prohibited word. |
+
+The check prints the rule that each removal meets. Run it on your machine to see these lines:
+
+```sh
+bun run pipeline fetch-inputs <id> && bun run pipeline build <id>
+bun run pipeline check <id> --fetch-neighbours     # add --json for a script
+bun run pipeline check --all-changed origin/main   # each tile that the branch changes
+```
+
+What the check does not cover. Use the review time for these items:
+
+1. Read each warning in the job summary. Accept a warning only when `tile.md` gives the reason.
+2. For each removal across a road, read the tags of the road on openstreetmap.org. The snapshot does not keep
+   `covered`, `tunnel` or `layer`. A building over a passage stays.
+3. Do a reverse geocode of the tile centre and of the four corners. Compare the municipality and the ward with `tile.md`.
+4. Compare each fact with the map and with `dist/tiles/<id>/facts.json` (`bun run pipeline new-tile <id> --no-files`).
+   - A statement has a source: the facts, the map or a named reference.
+   - A superlative has a computed list behind it.
+   - A legend is written as a legend.
+   - A tile with the name of a place outside it says so, with the computed distance.
+   - A romanised name comes from the Latin name on the map or from an official source.
+5. Open the iso frame. No building floats or sinks. The roads continue at the tile edges. The landmarks have a style.
+6. Open the walk frame. The street reads as the real street: storeys, facade styles, signs on the commercial side.
+7. Make sure that the files changed are only in `world/tiles/<id>/` and that the body of the pull request is complete.
+
+Send the pull request back when an item fails. Merge only when the review passes and CI is green.

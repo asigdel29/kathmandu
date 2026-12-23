@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { VehicleTunings, VehicleType } from '@ktm/schema';
 import vehiclesJson from '../../../../world/vehicles.json';
 import { installCanvas } from '../paper/buildings/testing.ts';
 import { paperTextures, type PaperTextures } from '../paper/lib/paperkit-3d.js';
-import { driverClone, instantiateVariant, setRoll, vehicleTemplate } from './paperVehicle.ts';
+import { driverClone, instantiateVariant, setRoll, setWheels, vehicleTemplate, type WheelRig } from './paperVehicle.ts';
 import { seedAt, variantOf, vehicleSpec, type VariantIndex } from './vehicleSpec.ts';
 
 const tunings = VehicleTunings.parse(vehiclesJson).vehicles;
@@ -134,5 +134,22 @@ describe('paper vehicles', () => {
     const paper = fresh();
     vehicleTemplate('micro', 0, paper, tunings.micro);
     expect(glowCount()).toBeGreaterThan(before);
+  });
+});
+
+describe('a vehicle\'s hinges', () => {
+  it('are written only when their angle changes: a standing vehicle turns no angle into a quaternion', () => {
+    const wheel = (steer: boolean): WheelRig => ({ pivot: new THREE.Object3D(), spin: new THREE.Object3D(), steer, ray: 0, spinScale: 2, drop: 0 });
+    const rig = { tilt: new THREE.Object3D(), wheels: [wheel(true), wheel(false)] };
+    setWheels(rig, 0.2, 1.5); setRoll(rig, 0.03);
+    expect(rig.wheels[0]!.pivot.rotation.y).toBe(0.2);
+    expect(rig.wheels[1]!.pivot.rotation.y).toBe(0); // a wheel that does not steer stays straight
+    expect(rig.wheels[1]!.spin.rotation.x).toBe(3);
+    expect(rig.wheels[0]!.spin.quaternion.x).toBeCloseTo(Math.sin(1.5), 12);
+    const spy = vi.spyOn(THREE.Quaternion.prototype, 'setFromEuler');
+    for (let i = 0; i < 10; i++) { setWheels(rig, 0.2, 1.5); setRoll(rig, 0.03); }
+    const calls = spy.mock.calls.length;
+    spy.mockRestore();
+    expect(calls).toBe(0);
   });
 });

@@ -23,6 +23,22 @@ export function prismRing(ring: readonly Pt[]): Pt[] {
   return signedArea(ring) > 0 ? ring.slice().reverse() : ring.slice();
 }
 
+/**
+ * `prismRing`, started on a vertex the fold keeps. `prismFold` lays the first edge along +x and mirrors the plan across
+ * it when the mean of the vertices lies in front of that edge. A wound ring that is not convex can have its mean in
+ * front of its first edge, and the fold would draw it mirrored. This keeps the start when the fold draws it as given
+ * and otherwise starts at the next vertex whose edge has the mean behind it.
+ */
+export function foldRing(ring: readonly Pt[]): Pt[] {
+  const r = prismRing(ring), n = r.length, [mx, mz] = vertexMean(r);
+  const keeps = (i: number) => {
+    const [ax, az] = r[i]!, [bx, bz] = r[(i + 1) % n]!;
+    return (bx - ax) * (mz - az) - (bz - az) * (mx - ax) <= 1e-9;
+  };
+  for (let k = 0; k < n; k++) if (keeps(k)) return k ? [...r.slice(k), ...r.slice(0, k)] : r;
+  return r;
+}
+
 /** A regular polygon with `n` sides, circumradius `r`, first vertex at angle `rot` (rad) from +x toward +z. */
 export function ngon(n: number, r: number, rot = 0): Pt[] {
   return Array.from({ length: n }, (_, i) => { const a = rot + (i / n) * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r] as Pt; });
@@ -112,6 +128,18 @@ export function stairTreads(steps: number, run: number, rise: number): Tread[] {
 export function stairHeightAt(steps: number, width: number, run: number, rise: number, x: number, z: number): number | null {
   if (Math.abs(x) > width / 2 || z > 0 || z < -steps * run) return null;
   return (Math.min(steps - 1, Math.floor(-z / run)) + 1) * rise;
+}
+
+/** One level of a stepped base (a podium, a stupa plinth): a rectangle about the base's own middle and the height of its lid. */
+export interface BaseLevel { halfW: number; halfD: number; top: number }
+/**
+ * The walk surface of a stepped base at local (x, z): the lid of the highest level under the point (an edge counts as on the
+ * level), null off the base. The walker stands on a level through this; without it he stands on the paving inside the base.
+ */
+export function steppedSurfaceAt(levels: readonly BaseLevel[], x: number, z: number): number | null {
+  let best: number | null = null;
+  for (const l of levels) if (Math.abs(x) <= l.halfW && Math.abs(z) <= l.halfD && (best === null || l.top > best)) best = l.top;
+  return best;
 }
 
 /** Mulberry32: the seeded random every variant choice uses (the kit's `rng` lives in the vendored JS and needs no canvas, but tests of pure plans use this). */

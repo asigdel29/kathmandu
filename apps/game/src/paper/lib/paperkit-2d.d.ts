@@ -35,6 +35,12 @@ export interface PrintOptions {
 }
 export interface PrintResult { canvas: HTMLCanvasElement | OffscreenCanvas; box: { x0: number; y0: number; x1: number; y1: number; w: number; h: number }; pxPerUnit: number; mean: string; glow: HTMLCanvasElement | OffscreenCanvas | null }
 export function printCard(pts: Pt[], opts?: PrintOptions): PrintResult;
+/** Called after every print with its time (ms) and size (px); null removes it. */
+export function onPrint(fn: ((ms: number, w: number, h: number) => void) | null): void;
+/** Game addition, for the tests: off, a layer's passes run over the whole card, as the kit did before it bounded them. */
+export function setLayerBounds(on: boolean): void;
+/** The bounding box of an outline, in its own units. */
+export function bbox(pts: Pt[]): PrintResult['box'];
 export type DrawingOptions = { w?: number; h?: number; res?: number; simplify?: number; name?: string };
 /** Game addition: answer a `fromDrawing` trace from a record instead of tracing (`trace` is the kit's own). null removes the hook. */
 export function setDrawingHook(fn: ((draw: (g: CanvasRenderingContext2D) => void, opts: DrawingOptions, trace: (draw: (g: CanvasRenderingContext2D) => void, opts: DrawingOptions) => Pt[]) => Pt[]) | null): void;

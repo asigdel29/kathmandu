@@ -1,0 +1,10 @@
+{
+  "buildings": {
+    "a406268762": {"style": "temple_brick", "name": "Saraswati temple"},
+    "a477117536": {"style": "temple_brick", "name": "Ram Mandir"},
+    "a488017872": {"style": "temple_brick", "name": "Gram Mukteshwar Mahadev"},
+    "a406268738": {"style": "institutional", "name": "Academic Block B"},
+    "a406268756": {"style": "institutional", "name": "ict center"},
+    "a406639754": {"style": "institutional", "name": "Paropakar Orphanage"}
+  }
+}

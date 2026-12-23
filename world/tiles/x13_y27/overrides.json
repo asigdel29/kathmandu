@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a456674586": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Milan Dharmasthali School"},
+    "a456674588": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Milan Dharmasthali School"},
+    "a456674590": {"style": "institutional", "levels": 1, "roof": "flat", "name": "Milan Dharmasthali School"},
+    "a456674594": {"style": "institutional", "levels": 3, "roof": "flat", "name": "Milan Dharmasthali School"},
+    "a456674598": {"style": "institutional", "levels": 2, "roof": "pitched", "name": "Milan Dharmasthali School"}
+  }
+}

@@ -83,7 +83,7 @@ function ringBox(r: XZ[]): [number, number, number, number] {
 }
 
 /** Heroes whose footprint bbox overlaps the tile, with footprints in tile-local coords. */
-function heroFootprints(worldDir: string, origin: { x: number; z: number }): { slug: string; ring: XZ[] }[] {
+export function heroFootprints(worldDir: string, origin: { x: number; z: number }): { slug: string; ring: XZ[] }[] {
   const dir = `${worldDir}/heroes`;
   if (!existsSync(dir)) return [];
   const out: { slug: string; ring: XZ[] }[] = [];

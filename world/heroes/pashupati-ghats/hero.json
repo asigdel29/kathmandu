@@ -1,0 +1,21 @@
+{
+  "slug": "pashupati-ghats",
+  "name": "Pashupati Ghats",
+  "nameNe": "पशुपति घाट",
+  "tier": "B",
+  "lat": 27.709213,
+  "lon": 85.348397,
+  "rotationDeg": 0,
+  "scale": 1,
+  "tile": "x19_y17",
+  "footprint": [[85.3484358, 27.7096116], [85.3485196, 27.7095935], [85.3483134, 27.7088377], [85.3482296, 27.7088559], [85.3484358, 27.7096116]],
+  "references": [
+    "https://en.wikipedia.org/wiki/Pashupatinath_Temple",
+    "https://commons.wikimedia.org/wiki/File:Arya_ghat_(Cremation_place_for_Hindus)_in_Pashupatinath_-_panoramio.jpg",
+    "https://commons.wikimedia.org/wiki/File:Aaryaghat,_Bagmati_River,_Pashupati.jpg",
+    "https://commons.wikimedia.org/wiki/File:Cremation_at_Bagmati_River_Bank,_Pashupatinath_Temple.jpg",
+    "https://www.openstreetmap.org/way/80913711",
+    "https://www.openstreetmap.org/way/751466756",
+    "https://www.openstreetmap.org/way/751466758"
+  ]
+}

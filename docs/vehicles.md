@@ -91,7 +91,74 @@ found again by name after a clone (`userData` functions do not survive one).
   `setRoll`, its wheels by spin and steer, and a seated driver is cloned into its seat node. Drivers are busts of the
   kurta, jeans or sari kinds chosen by car id; a motorbike carries a full rider seated on the bike.
 
+## Acceleration and coast
+
+Each vehicle in `world/vehicles.json` has three values for the drive along its length:
+
+- `torqueCurve`: the share of `engineForce` at each share of the top speed, as [speed share, force share] points. It starts at [0, 1] (the full force at rest) and ends at [1, 0] (no force at the top speed). The force share never rises. The schema rejects other curves.
+- `coast`: the rolling resistance with the throttle released, as a deceleration in m/s^2.
+- `drag`: the air drag in N per (m/s)^2.
+
+`VehicleBody.controls` gives the driven wheels the engine force from the curve, less the coast and the drag against the motion (`vehicles/driveCurves.ts`). The brakes stop the vehicle. Under 0.3 m/s with the throttle released, a light brake holds it. The body's linear damping (0.05 per second) also slows it. A vehicle tops out where the curve and the resistance meet, between 85 % and 100 % of `maxSpeedKmh`.
+
+The analog throttle and the stick have a response curve: the value to the power 1.6 (throttle) and 1.5 (steering). Full travel and the keys are unchanged.
+
+The ranges below are the gate of `driveCurves.test.ts`. The test runs the same forces on the vehicle's mass at the physics step. The test speed is 40 km/h, or 80 % of the top speed for a vehicle slower than 50 km/h. The coast runs from the test speed down to 5 km/h.
+
+| Type | Test speed | 0 to the test speed | Coast distance |
+|---|---|---|---|
+| motorbike | 40 km/h | 1.5-3 s | 60-100 m |
+| scooter | 40 km/h | 3-5 s | 60-100 m |
+| delivery | 40 km/h | 4-6.5 s | 60-100 m |
+| rickshaw | 22 km/h | 2-4.5 s | 25-50 m |
+| tempo | 36 km/h | 3.5-6.5 s | 55-95 m |
+| taxi | 40 km/h | 2.5-4.5 s | 90-130 m |
+| police | 40 km/h | 3-5 s | 90-130 m |
+| bolero | 40 km/h | 3.5-5.5 s | 90-130 m |
+| micro | 40 km/h | 3-5 s | 90-130 m |
+| ebus | 40 km/h | 5-8 s | 110-160 m |
+| localbus | 40 km/h | 6-9 s | 110-160 m |
+| bus | 40 km/h | 6-9.5 s | 110-160 m |
+| truck | 40 km/h | 6-9.5 s | 110-160 m |
+| tractor | 26 km/h | 3-6 s | 25-50 m |
+
+In the game (Rapier, on the fixture tile): motorbike 2.30 s and 87 m, taxi 3.27 s and 108 m, bus 7.50 s and 134 m. Before the curves these were 1.73 s and 53 m, 2.93 s and 82 m, 4.77 s and 85 m.
+
+## Enter, exit and a crash
+
+- E at a vehicle gives a short paper sound (a flap and a soft knock) and a dip of the body on its springs: down on enter, a little up on exit (`impact.ts`, `doorDipMs`).
+- A loss of more than 2 m/s of horizontal speed between two physics steps of the driven vehicle is a crash. Its strength is 0 at 2 m/s and 1 at 15 m/s (`impactStrength`). Normal brakes lose about 0.15 m/s in a step.
+- The game emits one impact event for each crash (`ImpactBus`, `window.__ktm.impacts`). The sound plays a card knock at that strength. The camera shake and the haptics can listen to the same event.
+- After a crash the body bounces. No second impact counts for 0.4 s.
+
+## Level of detail (traffic and parked vehicles)
+
+`vehicles/vehicleLod.ts`, driven by `Traffic` from the lens `main.ts` passes in (`eye`: its place and focal length in
+pixels). The level is set by the vehicle's length on screen, with overlapping bands so a vehicle on a line does not flicker:
+
+| level | when | drawn | posed |
+|---|---|---|---|
+| full | longer than 96 px (goes far below 80 px) | body sheet, one card per wheel, driver | wheels, steer, roll |
+| far | 2-96 px | body and wheels as they stand, merged into one mesh (same triangles, same sheet), driver: 2 draws | nothing |
+| off | shorter than 2 px (drawn again above 3 px) | nothing: the dynamic cull hides the root (`setAway`) | nothing |
+
+A traffic vehicle more than `SHADOW_DISTANCE_M` (150 m, with 10 % slack) from the lens throws no shadow, so the shadow pass
+does not draw it again. Without an `eye` every vehicle is drawn in full.
+
+A parked vehicle, or one the player left standing (`Vehicle.detail`, called by `main.ts` each frame with the same lens),
+follows the same levels and the same shadow rule; the dynamic cull hides it when off. The vehicle being driven is always
+drawn in full. Drawn far, a vehicle with a physics body follows it but its wheels and roll are not posed. Back in full,
+they take the body's pose in the same frame, before it is drawn.
+
+Drawn far, traffic or parked, the walk of the scene's matrices steps over the branches only the vehicle in full draws (its
+body's cards and its wheels: `VehicleLod.branches`, each given a no-op `updateMatrixWorld`); it walks the root, the far
+mesh, `tilt` and the seat with its driver. Back in full the branches are walked again and their matrices worked out afresh
+at the next walk. Nothing reads the matrices of these cards while they are hidden: physics, the seat and the camera follow
+the body, the root and the seat.
+
 ## Tests
+
+- `driveCurves.test.ts`: the torque curve gives the full force at rest and none at the top speed and never rises; each type is in the ranges of "Acceleration and coast"; the motorbike reaches 40 km/h in less than half the time of the bus; the analog response curves.
 
 - `vehicleSpec.test.ts`: the spec is plain data and deterministic; both variants occur; one accent per vehicle; the
   colours come from the palette.

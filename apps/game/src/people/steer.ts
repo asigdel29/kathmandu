@@ -62,37 +62,41 @@ function segmentAt(path: Path, s: number): number {
   return Math.max(0, lo);
 }
 
-/** Point at arc length s (clamped to the path) and the unit tangent of its segment. */
-export function pointAt(path: Path, s: number): { x: number; z: number; tx: number; tz: number } {
+export interface PathPoint { x: number; z: number; tx: number; tz: number }
+const put = (o: PathPoint, x: number, z: number, tx: number, tz: number): PathPoint => { o.x = x; o.z = z; o.tx = tx; o.tz = tz; return o; };
+
+/** Point at arc length s (clamped to the path) and the unit tangent of its segment. With `out` the answer is written there (no garbage in a frame's loop). */
+export function pointAt(path: Path, s: number, out: PathPoint = { x: 0, z: 0, tx: 1, tz: 0 }): PathPoint {
   const { pts, cum } = path;
-  if (pts.length === 0) return { x: 0, z: 0, tx: 1, tz: 0 };
-  if (pts.length === 1) return { x: pts[0]!.x, z: pts[0]!.z, tx: 1, tz: 0 };
+  if (pts.length === 0) return put(out, 0, 0, 1, 0);
+  if (pts.length === 1) return put(out, pts[0]!.x, pts[0]!.z, 1, 0);
   const c = Math.min(path.length, Math.max(0, s));
   const i = segmentAt(path, c);
   const a = pts[i]!; const b = pts[i + 1]!;
   const len = cum[i + 1]! - cum[i]!;
   const t = len > 0 ? (c - cum[i]!) / len : 0;
-  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: (b.x - a.x) / len, tz: (b.z - a.z) / len };
+  return put(out, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, (b.x - a.x) / len, (b.z - a.z) / len);
 }
 
 /** Closest point of the polyline to p: its arc length and distance. With a hint (a previous s) only nearby segments are searched. */
-export function project(path: Path, p: XZ, hint?: number): { s: number; dist: number } {
+export function project(path: Path, p: XZ, hint?: number, out: { s: number; dist: number } = { s: 0, dist: Infinity }): { s: number; dist: number } {
   const { pts, cum } = path;
-  if (pts.length === 0) return { s: 0, dist: Infinity };
-  if (pts.length === 1) return { s: 0, dist: hyp(p.x - pts[0]!.x, p.z - pts[0]!.z) };
+  out.s = 0; out.dist = Infinity;
+  if (pts.length === 0) return out;
+  if (pts.length === 1) { out.dist = hyp(p.x - pts[0]!.x, p.z - pts[0]!.z); return out; }
   let first = 0; let last = pts.length - 2;
   if (hint !== undefined) {
     first = segmentAt(path, Math.min(path.length, Math.max(0, hint - HINT_WINDOW_M)));
     last = segmentAt(path, Math.min(path.length, Math.max(0, hint + HINT_WINDOW_M)));
   }
-  let best = { s: 0, dist: Infinity };
+  const best = out;
   for (let i = first; i <= last; i++) {
     const a = pts[i]!; const b = pts[i + 1]!;
     const dx = b.x - a.x; const dz = b.z - a.z;
     const l2 = dx * dx + dz * dz;
     const t = l2 > 0 ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)) : 0;
     const d = hyp(a.x + dx * t - p.x, a.z + dz * t - p.z);
-    if (d < best.dist) best = { s: cum[i]! + t * (cum[i + 1]! - cum[i]!), dist: d };
+    if (d < best.dist) { best.s = cum[i]! + t * (cum[i + 1]! - cum[i]!); best.dist = d; }
   }
   return best;
 }
@@ -102,24 +106,26 @@ export function project(path: Path, p: XZ, hint?: number): { s: number; dist: nu
  * (such as the player) to keep away from; stop brakes to a halt. Updates a.x, a.z, a.vx, a.vz and a.s in place.
  */
 const NO_PARAMS: Partial<SteerParams> = {};
+// the step's reads of the path, each into its own object: a crowd's step makes no garbage
+const _proj = { s: 0, dist: 0 }, _target: PathPoint = { x: 0, z: 0, tx: 1, tz: 0 }, _tangent: PathPoint = { x: 0, z: 0, tx: 1, tz: 0 }, _centre: PathPoint = { x: 0, z: 0, tx: 1, tz: 0 };
 export function stepWalker(a: Walker, path: Path, neighbours: readonly XZ[], dt: number, stop = false, p: Partial<SteerParams> = NO_PARAMS): void {
   if (dt <= 0) return;
   const o = p === STEER_DEFAULTS || p === NO_PARAMS ? STEER_DEFAULTS : { ...STEER_DEFAULTS, ...p };
-  const proj = project(path, a, a.s);
+  const proj = project(path, a, a.s, _proj);
   a.s = Math.max(a.s, proj.s);
 
   let dvx = 0; let dvz = 0;
   if (!stop) {
     const remaining = path.length - a.s;
     const speed = a.speed * Math.min(1, Math.max(0, remaining / ARRIVE_M));
-    const target = pointAt(path, a.s + o.lookahead);
+    const target = pointAt(path, a.s + o.lookahead, _target);
     let hx = target.x - a.x; let hz = target.z - a.z;
     const hl = hyp(hx, hz);
-    if (hl > 1e-6) { hx /= hl; hz /= hl; } else { const t = pointAt(path, a.s); hx = t.tx; hz = t.tz; }
+    if (hl > 1e-6) { hx /= hl; hz /= hl; } else { const t = pointAt(path, a.s, _tangent); hx = t.tx; hz = t.tz; }
     dvx = hx * speed; dvz = hz * speed;
     // Back towards the path once drifted off it.
     if (proj.dist > CENTRE_DEADBAND_M) {
-      const c = pointAt(path, proj.s);
+      const c = pointAt(path, proj.s, _centre);
       const k = (CENTRE_GAIN * (proj.dist - CENTRE_DEADBAND_M)) / proj.dist;
       dvx += (c.x - a.x) * k; dvz += (c.z - a.z) * k;
     }
@@ -161,7 +167,7 @@ export function stepWalker(a: Walker, path: Path, neighbours: readonly XZ[], dt:
     nx = n.x + ux * o.minGap; nz = n.z + uz * o.minGap;
   }
   a.x = nx; a.z = nz;
-  a.s = Math.max(a.s, project(path, a, a.s).s);
+  a.s = Math.max(a.s, project(path, a, a.s, _proj).s);
 }
 
 /**

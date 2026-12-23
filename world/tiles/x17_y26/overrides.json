@@ -1,0 +1,16 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a821998910": {"style": "temple_brick", "levels": 1, "roof": "pitched", "name": "Tokha Ganesh"},
+    "a442389370": {"style": "institutional", "levels": 3},
+    "a442389388": {"style": "institutional", "levels": 2},
+    "a442389376": {"style": "institutional", "levels": 3},
+    "a449403818": {"style": "institutional", "levels": 2},
+    "a449403820": {"style": "institutional", "levels": 1},
+    "a449403822": {"style": "institutional", "levels": 1},
+    "a2847966320": {"style": "tin_shed", "levels": 1, "name": "Poly House"},
+    "a2849605966": {"style": "tin_shed", "levels": 1},
+    "a2843449874": {"style": "tin_shed", "levels": 1},
+    "a2394218726": {"style": "tin_shed", "levels": 1}
+  }
+}

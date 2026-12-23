@@ -5,12 +5,12 @@ import { cardSheet, cutPiece, fibreFringe, palette, pathOf, type Tone } from '..
 import { tornRect } from '../ui/paperEdge.ts';
 import { landmarkName } from '../ui/places.ts';
 import { Card, h } from '../ui/Cards.ts';
-import { edgeStyle, type EdgeStyle } from './edgeStyle.ts';
-import { drawDiamond, drawMarker, drawPlayer } from './Minimap.ts';
+import { edgeStyle, outerWidth, type EdgeStyle } from './edgeStyle.ts';
+import { drawDiamond, drawMarker, drawPlayer, drawRoute } from './Minimap.ts';
 import { mapToWorld, panView, worldToMap, zoomViewAt, type MapView, type XZ } from './projection.ts';
 
 export interface HeroInfo { slug: string; name: string; lat: number; lon: number }
-export interface MapScreenState { x: number; z: number; headingDeg: number; graph: NavGraph; markers: Iterable<XZ>; waypoint?: XZ; tone?: Tone }
+export interface MapScreenState { x: number; z: number; headingDeg: number; graph: NavGraph; markers: Iterable<XZ>; waypoint?: XZ; /** The route still ahead, world metres. */ route?: readonly XZ[]; tone?: Tone }
 interface Landmark { name: string; x: number; z: number }
 /** What the map prints beside a landmark: Latin name and, where known, the Devanagari. */
 interface Label { latin: string; dev?: string; x: number; z: number }
@@ -228,14 +228,16 @@ export class MapScreen {
     }
     ctx.lineCap = 'round';
     // Paths first so roads draw over them.
-    const order = [...this.batches.keys()].sort((p, q) => (p.kind === q.kind ? p.width - q.width : p.kind === 'path' ? -1 : 1));
+    const order = [...this.batches.keys()].sort((p, q) => (p.kind === q.kind ? outerWidth(p) - outerWidth(q) : p.kind === 'path' ? -1 : 1));
     for (const st of order) {
       const b = this.batches.get(st)!;
       if (b.length === 0) continue;
       ctx.beginPath();
       for (let i = 0; i < b.length; i += 4) { ctx.moveTo(b[i]!, b[i + 1]!); ctx.lineTo(b[i + 2]!, b[i + 3]!); }
-      ctx.setLineDash(st.dash.map((d) => d * k)); ctx.strokeStyle = st.color; ctx.lineWidth = Math.max(k, st.width * scale);
+      ctx.setLineDash(st.dash.map((d) => d * k));
       ctx.globalAlpha = st.kind === 'path' ? 0.85 : 0.92;
+      if (st.casing) { ctx.strokeStyle = st.casing.color; ctx.lineWidth = Math.max(2 * k, st.casing.width * scale); ctx.stroke(); }
+      ctx.strokeStyle = st.color; ctx.lineWidth = Math.max(k, st.width * scale);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -257,6 +259,8 @@ export class MapScreen {
       }
     }
 
+    // The route over the roads and under the marks, a little wider than a main road at this zoom.
+    if (s.route) drawRoute(ctx, v, s.route, Math.max(3 * k, 5 * scale), pal);
     for (const m of s.markers) { const p = worldToMap(v, m.x, m.z); drawMarker(ctx, p.px, p.py, 6 * k, pal); }
     if (s.waypoint) { const p = worldToMap(v, s.waypoint.x, s.waypoint.z); drawDiamond(ctx, p.px, p.py, 8 * k, pal); }
     const me = worldToMap(v, s.x, s.z);

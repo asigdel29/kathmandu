@@ -24,6 +24,7 @@ import { buildTerminalPieces } from './terminals.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
 import { markPaper } from './paperPlane.ts';
+import { freezeStatic, thaw } from '../render/frozen.ts';
 import { airfieldCentre, foldFootprint, pointInRing, runwayEnds, TIA, type TiaData } from './tia.ts';
 
 type Pt = [number, number];
@@ -100,7 +101,7 @@ const solid = (color: string, accent?: string): Paint => (P: Print) => {
   P.felt(0.22);
 };
 
-interface Riser { group: THREE.Group; fold: (p: number) => void; spring: FlapSpring; delay: number; at: number }
+interface Riser { group: THREE.Group; fold: (p: number) => void; spring: FlapSpring; delay: number; at: number; /** The piece stands and its spring is at rest: its hinges are not set again. */ stood: boolean }
 
 export class Airfield {
   readonly group = new THREE.Group();
@@ -175,6 +176,7 @@ export class Airfield {
 
   /** Put the sheets in the scene, replacing the earlier ones: the main thread only wraps the arrays in geometry. */
   private lay(sheets: readonly Sheet[]): void {
+    this.wake();
     for (const c of [...this.sheets.children]) { (c as THREE.Mesh).geometry.dispose(); this.sheets.remove(c); }
     for (const s of sheets) {
       const g = new THREE.BufferGeometry();
@@ -205,6 +207,7 @@ export class Airfield {
   /** The folded pieces: terminals and the control tower, risen from the player outward. Their cards come from the print worker when it made them. */
   private raise(h: HeightFn, records?: PrintRecord[]): void {
     const build = () => buildTerminalPieces(this.data, this.paper, this.riseFrom);
+    this.wake();
     const pieces = records ? prints.replay(records, build).result : build();
     pieces.forEach(({ node, fp }, i) => {
       const g = new THREE.Group(); g.add(node); g.rotation.y = fp.yaw; g.position.set(fp.centroid[0], 0, fp.centroid[1]);
@@ -213,7 +216,7 @@ export class Airfield {
       markPaper(g);
       this.group.add(g);
       const spring = new FlapSpring({ p: 0, size: 0.6 });
-      this.risers.push({ group: g, fold: (p01) => (node.userData.follow as (p: number) => void)(p01), spring, delay: 0.3 + i * 0.12, at: this.clock });
+      this.risers.push({ group: g, fold: (p01) => (node.userData.follow as (p: number) => void)(p01), spring, delay: 0.3 + i * 0.12, at: this.clock, stood: false });
       (node.userData.follow as (p: number) => void)(0);
     });
   }
@@ -232,15 +235,31 @@ export class Airfield {
   private readonly ball = new THREE.Sphere();
 
   /** Back to flat (the capture hook's restart): the terminals rise again from the player. */
-  rearm(): void { this.clock = 0; for (const r of this.risers) { r.spring.reset(0); r.at = 0; r.fold(0); } }
+  rearm(): void { this.wake(); this.clock = 0; for (const r of this.risers) { r.spring.reset(0); r.at = 0; r.stood = false; r.fold(0); } }
 
   /** Advance the rise by `dt` seconds. */
   update(dt: number): void {
     this.clock += dt;
+    if (this.still) return;
+    let moving = false;
     for (const r of this.risers) {
+      if (r.stood) continue;
       if (this.clock - r.at >= r.delay) r.spring.set(1);
       r.fold(r.spring.step(dt));
+      // a piece that stands at rest is left as it is: a fold sets every hinge of the piece again, with the same angles
+      if (r.spring.atRest && r.spring.target === 1) r.stood = true; else moving = true;
     }
+    // laid and standing: nothing in the airfield moves until the ground changes or the scene restarts, so its matrices are worked out once
+    if (!moving && this.builtFor >= 0) { freezeStatic(this.group); this.still = true; }
+  }
+
+  /** True while the airfield is laid and every terminal stands at rest: its matrices are frozen (render/frozen.ts) and no hinge is set. */
+  private still = false;
+  /** Something of the airfield is about to change (new sheets, new pieces, a restart): its matrices follow again. */
+  private wake(): void {
+    if (!this.still) return;
+    thaw(this.group);
+    this.still = false;
   }
 
   dispose(): void {

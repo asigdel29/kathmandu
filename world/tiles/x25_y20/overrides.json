@@ -1,0 +1,6 @@
+{
+  "buildings": {
+    "a690449650": {"style": "rcc_plaster_white", "levels": 4, "roof": "flat", "name": "Gokarna Forest Resort"},
+    "a683461436": {"style": "tin_shed", "levels": 1, "roof": "pitched"}
+  }
+}

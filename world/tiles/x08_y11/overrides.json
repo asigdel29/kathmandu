@@ -1,0 +1,10 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a387246196": { "style": "tin_shed", "levels": 2, "name": "Sita Ram Gokul Milks" },
+    "a683530200": { "style": "institutional", "name": "armed police force school" },
+    "a683530198": { "style": "institutional", "name": "armed police force school" },
+    "a444277328": { "style": "institutional", "levels": 3, "roof": "flat" },
+    "a452944420": { "style": "institutional", "levels": 2, "roof": "flat", "name": "Champadevi Healthpost" }
+  }
+}

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaperTextures } from './lib/paperkit-3d.js';
 import { bakeCards, type Baked } from './props/bake.ts';
+import { forgetGlow, registerGlow } from './glow.ts';
 
 /** How `flattenCards` joins the cards it flattens. */
 export interface FlattenOptions {
@@ -225,4 +226,29 @@ export function releaseSheets(root: THREE.Object3D): void {
     if (!m || Array.isArray(m) || !m.userData.sheet) return;
     m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose();
   });
+}
+
+/** One draw a card is the default (`?cards=one` says so too); `?cards=kit` keeps the kit's three material groups a card. */
+export function cardsSetting(search: string): boolean {
+  return new URLSearchParams(search).get('cards') !== 'kit';
+}
+
+/**
+ * The card draws setting (owner decision 1 of #210, on by default since #523): whether the constructions that are still
+ * printed as the kit builds them (the pigeons, the boats, the aircraft: three material groups a card, face, side and back,
+ * so three draws in each pass) draw each card once. `?cards=kit` opts out and keeps the kit's print, to compare the two.
+ * Read from the page's address when this module loads, before any of them is built; with no page it is on.
+ */
+export const CARD_DRAWS = { one: typeof location === 'undefined' || cardsSetting(location.search) };
+
+/**
+ * With `CARD_DRAWS.one`, flatten a template's cards in place (`flattenCards`: one sheet, one material, a draw a card; the
+ * hinges, names and the cards' places are kept) and move its lit panes to the sheet's material. Without it, nothing.
+ * `root` must stand at the origin with no parent, before it is cloned.
+ */
+export function oneDrawPerCard(root: THREE.Object3D, paper: PaperTextures): void {
+  if (!CARD_DRAWS.one || flatMaterialOf(root)) return;
+  forgetGlow(root);
+  flattenCards(root, paper);
+  registerGlow(root);
 }

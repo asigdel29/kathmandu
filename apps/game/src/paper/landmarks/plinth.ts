@@ -31,6 +31,7 @@ export function plinth(steps: number, o: PlinthOptions): Landmark {
     riser.position.set(0, y0, z0 - t / 2);
     const tread = makeCard([[-w / 2, 0], [w / 2, 0], [w / 2, run], [-w / 2, run]], { ...lo, paint: treadTop(i % 5 === 4 ? o.accents[0] : null), seed: o.seed + i * 3 + 1, pxPerUnit: ppu(w, run, 28), folds: ['bottom'] });
     tread.rotation.x = -Math.PI / 2; tread.position.set(0, y0 + rise - t / 2, z0);
+    riser.userData.riser = true; tread.userData.tread = true; // named for the tests and tools that measure a stair
     body.add(riser, tread);
   }
 

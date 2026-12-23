@@ -1,0 +1,14 @@
+{
+  "zone": "suburb",
+  "buildings": {
+    "a450559938": {"style": "institutional", "levels": 2, "roof": "flat", "name": "Saraswati Primary School"},
+    "a683538230": {"style": "tin_shed", "levels": 1},
+    "a683538232": {"style": "tin_shed", "levels": 1},
+    "a683538234": {"style": "tin_shed", "levels": 1},
+    "a683538236": {"style": "tin_shed", "levels": 1},
+    "a683538276": {"style": "tin_shed", "levels": 1},
+    "a684765748": {"style": "tin_shed", "levels": 1},
+    "a684763026": {"style": "rcc_unfinished"},
+    "a684765756": {"style": "rcc_unfinished"}
+  }
+}

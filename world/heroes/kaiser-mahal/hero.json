@@ -1,0 +1,48 @@
+{
+  "slug": "kaiser-mahal",
+  "name": "Kaiser Mahal",
+  "nameNe": "कैसर महल",
+  "tier": "C",
+  "lat": 27.7147592,
+  "lon": 85.3143739,
+  "rotationDeg": 2.6,
+  "scale": 1,
+  "tile": "x15_y18",
+  "footprint": [
+    [
+      85.3146452,
+      27.7150038
+    ],
+    [
+      85.3146167,
+      27.7144457
+    ],
+    [
+      85.3142243,
+      27.7144616
+    ],
+    [
+      85.3142143,
+      27.7142648
+    ],
+    [
+      85.3140405,
+      27.7142718
+    ],
+    [
+      85.3140789,
+      27.7150267
+    ],
+    [
+      85.3146452,
+      27.7150038
+    ]
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Kaiser_Mahal",
+    "https://www.openstreetmap.org/relation/1650246",
+    "https://commons.wikimedia.org/wiki/File:Kaiser_Mahal_(palace).JPG",
+    "https://worldofdecay.blogspot.com/2018/03/kaiser-mahal-and-kaisers-library.html",
+    "https://www.remotelands.com/travelogues/one-for-the-books/"
+  ]
+}

@@ -10,6 +10,7 @@ import { cardClips, makeCard, prismFold, type PaperTextures } from '../paper/lib
 import { D, drawnPiece, mix, shade, type Ctx, type Draw, type Paint, type Pt } from '../paper/kit.ts';
 import type { Print } from '../paper/kit.ts';
 import { PALETTE } from '../paper/palette.ts';
+import { oneDrawPerCard } from '../paper/flatten.ts';
 import { BOATS, type BoatKind } from './boat.ts';
 import { oarLift, oarSweep, PEDAL_ROW, DUNGA_ROW } from './rowing.ts';
 
@@ -246,7 +247,7 @@ export function createBoat(kind: BoatKind, seed: number, paper: PaperTextures): 
   const variant = ((Math.imul(seed | 0, 2654435761) >>> 7) & 1) as 0 | 1;
   const key = `${kind}:${variant}`;
   let t = m.get(key);
-  if (!t) { t = build(kind, variant, paper); m.set(key, t); }
+  if (!t) { t = build(kind, variant, paper); oneDrawPerCard(t, paper); m.set(key, t); } // one draw a card unless `?cards=kit` (owner decision 1 of #210, #523)
   const root = t.clone(true);
   const hullG = root.getObjectByName('hull-roll')!;
   const oars = ['left', 'right'].map((s) => root.getObjectByName(`oar ${s} hinge`)).filter((o): o is THREE.Object3D => !!o);

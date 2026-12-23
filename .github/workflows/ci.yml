@@ -90,6 +90,11 @@ jobs:
           for t in ${{ steps.changed.outputs.tiles }}; do
             bun run pipeline fetch-inputs $t && bun run pipeline build $t && bun run pipeline validate $t | tee -a dist/validate.log
           done
+      - name: mechanical check of changed tiles
+        # Errors fail the job; warnings go to the job summary. The features of the 8 neighbours are fetched so that the
+        # footprint rules see them (measured: 11 s for one tile); the neighbours are not built.
+        if: steps.changed.outputs.tiles != '' && env.WORLD_BASE_URL != ''
+        run: bun run pipeline check ${{ steps.changed.outputs.tiles }} --fetch-neighbours --summary "$GITHUB_STEP_SUMMARY"
       - name: screenshots
         # Shots are review aids; build and validate above are the gate. The software renderer on the
         # runner can time out on dense tiles, so a failure here does not fail the check.
@@ -203,8 +208,16 @@ jobs:
       - if: steps.changed.outputs.run == 'true'
         run: bun run look -- --setup
       - id: gate
+        name: capture, measure and compare the frames
         if: steps.changed.outputs.run == 'true'
-        run: bun run look
+        # A pull request with the `paper` label changes the look on purpose: a frame diff over its limit warns, and the
+        # review accepts the new frames. The labels are read now, not from the event, so a rerun after labelling counts.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "$PR" ] && gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name' | grep -qx paper; then export LOOK_PAPER=1; fi
+          bun run look
       - name: report
         if: always() && steps.changed.outputs.run == 'true' && hashFiles('frames/summary.md') != ''
         run: cat frames/summary.md >> $GITHUB_STEP_SUMMARY
@@ -213,6 +226,15 @@ jobs:
         with:
           name: look-frames-${{ github.run_id }}
           path: frames/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        # The diff pictures and this run's frames at reference size (`bun run look:refs -- --run <id>` takes them).
+        if: always() && steps.changed.outputs.run == 'true'
+        with:
+          name: look-diff-${{ github.run_id }}
+          path: |
+            frames/diff/
+            frames/reference/
           if-no-files-found: warn
       - name: comment the report on the pull request
         # Needs no secret: the job's own token. A fork's read-only token only skips this step.
