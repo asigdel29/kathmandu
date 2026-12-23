@@ -11,7 +11,7 @@ Data notes: the zone stays `suburb` with the default raised to four storeys. The
 ## POIs
 
 - a413736704 — Narayanhiti Palace Museum — the former royal palace, drawn as a three-storey institutional building with a pitched roof
-- n1837870771 — गणेश मन्दिर (Ganesh Mandir) — Hindu temple on the east side of the tile, drawn as a roadside shrine prop
+- n1837870771 — गणेश मन्दिर (Ganesh Mandir) — Hindu temple on the east side of the tile, drawn as a roadside shrine prop nearby at (703, 390)
 - n4109727625 — सन्तोषी माता मन्दिर (Santoshi Mata Mandir) — Hindu temple beside Nag Pokhari, drawn as a roadside shrine prop
 - n5009767235 — Nagpokhari — the historic pond, drawn as water
 - n5602334821 — Star Banquet and Party Palace — viewpoint mapped in the north of the tile, not rendered

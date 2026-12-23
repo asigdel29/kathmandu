@@ -3,8 +3,7 @@
 - The tile covers a block of north Kathmandu around Samakhusi and the Town Planning streets, where Tokha Road leaves the Ring Road towards Tokha. It is a dense residential and school district; Samakhusi Marg runs south from here into the Samakhusi tile (x15_y20).
 - About 2,200 footprints are mapped, nearly all multi-storey RCC houses on a regular grid of 4–9 m lanes in the south and a looser mesh of lanes in the north.
 - The Ring Road (mapped as trunk, 14–16 m wide) crosses the tile from west to east at about z = 420–445. Samakhusi Marg (7 m, secondary) runs south from the Ring Road through the Town Planning blocks and carries the banks, hardware shop, cafes and the vegetable market, so it is the street with signs and awnings. Taxis start on both roads.
-- Tokha Road (8 m, secondary) climbs diagonally north-east towards the tile edge at (800, 84).
-- Schools and colleges are everywhere: more than fifty footprints are tagged school, kindergarten or college, among them Gyan Sanskar International School on Tokha Road, Lincoln College and Takshashila Academy. Expect foot traffic at school hours.
+- Tokha Road (8 m, secondary) climbs diagonally north-east towards the tile edge at (800, 84). Schools and colleges are everywhere: more than fifty footprints are tagged school, kindergarten or college, among them Gyan Sanskar International School on Tokha Road, Lincoln College and Takshashila Academy. Expect foot traffic at school hours.
 - Hospitals and clinics line the Ring Road corridor (All Nepal Hospital, Vinayak Hospital, Marie Stopes Nepal).
 - Sensory detail: school bells, shutters rattling up on Samakhusi Marg, and two-wheelers cutting through the lanes.
 
@@ -13,7 +12,7 @@ Data notes: three footprints under 8 m² are removed as slivers. Default storeys
 ## POIs
 
 - n1982425176 — नेपाल इमानुएल चर्च (Nepal Emmanuel Church) — church in the south-west; footprint a394297176 styled as a gabled institutional building
-- n3766695312 — गणेशस्थान (Ganeshsthan) — small Hindu shrine beside a lane in the north-east, no footprint; shrine prop at the POI
+- n3766695312 — गणेशस्थान (Ganeshsthan) — small Hindu shrine beside a lane in the north-east, no footprint; shrine prop nearby at (598, 283)
 - n5358434921 — बिनायक अस्पताल (Vinayak Hospital) — hospital just north of the Ring Road in the west; footprint a1005459354 styled as an institutional building
 - n5433504539 — शिव मन्दिर (Shiva Mandir) — temple point that lies on the service lane north of the Ring Road in the west; shrine prop on the kerb beside it
 - n5961692317 — मरिई स्टोप्स नेपाल (Marie Stopes Nepal) — clinic point beside the Ring Road; footprint a394280750 is untagged, so no change

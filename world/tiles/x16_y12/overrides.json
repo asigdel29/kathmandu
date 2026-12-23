@@ -2,8 +2,6 @@
   "zone": "patan-core",
   "defaultLevels": 4,
   "buildings": {
-    "a655885966": { "remove": true },
-    "a655885968": { "remove": true },
     "a657989584": { "remove": true },
     "a659647654": { "remove": true },
     "a682752210": { "remove": true },
@@ -57,5 +55,5 @@
     "a1034479658": { "levels": 5, "roof": "flat", "style": "institutional" }
   },
   "roads": {},
-  "notes": "Patan Durbar Square, Mangal Bazar, Kumaripati and the Lagankhel edge: dense four-storey Newari brick lanes around the royal square. The Durbar Square temples, the Taleju temple, the Taleju bell house and the bahals get temple brick with pitched roofs and their real storey counts in place of the one-metre height tags; the palace blocks and the Kumari house keep brick with flat roofs; the hospital, the mall, the schools, the bank and shop buildings in the south become flat-roofed institutional or RCC; nine footprints under 5 m2 around the square are removed."
+  "notes": "Patan Durbar Square, Mangal Bazar, Kumaripati and the Lagankhel edge: dense four-storey Newari brick lanes around the royal square. The Durbar Square temples, the Taleju temple, the Taleju bell house and the bahals get temple brick with pitched roofs and their real storey counts in place of the one-metre height tags; the palace blocks and the Kumari house keep brick with flat roofs; the hospital, the mall, the schools, the bank and shop buildings in the south become flat-roofed institutional or RCC; seven footprints under 5 m2 around the square are removed."
 }

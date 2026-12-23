@@ -12,5 +12,5 @@
   {"type":"ped_spawn","x":416.6,"y":6.23,"z":9.23,"rotY":0.96,"scale":1},
   {"type":"ped_spawn","x":221.36,"y":15.6,"z":311.53,"rotY":1.03,"scale":1},
   {"type":"prayer_flags","x":772,"y":0.96,"z":126,"rotY":0.8,"scale":1},
-  {"type":"prayer_flags","x":772,"y":-0.63,"z":150,"rotY":2.3,"scale":1}
+  {"type":"prayer_flags","x":771.2,"y":-0.67,"z":152,"rotY":2.3,"scale":1}
 ] }
