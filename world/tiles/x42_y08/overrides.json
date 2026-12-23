@@ -1,0 +1,14 @@
+{
+  "buildings": {
+    "a2132659230": {
+      "remove": true
+    },
+    "a2136953600": {
+      "remove": true
+    },
+    "a2178028244": {
+      "style": "institutional",
+      "name": "Health Post"
+    }
+  }
+}
