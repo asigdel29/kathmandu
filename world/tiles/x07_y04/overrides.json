@@ -1,0 +1,12 @@
+{
+  "buildings": {
+    "a682677372": {
+      "style": "institutional",
+      "name": "Dolphin Magic School"
+    },
+    "a780302134": {
+      "style": "temple_brick",
+      "name": "Indrayani Temple"
+    }
+  }
+}
