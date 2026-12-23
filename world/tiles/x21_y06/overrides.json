@@ -1,0 +1,19 @@
+{
+  "buildings": {
+    "a458070862": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a458070866": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a458070868": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    }
+  }
+}

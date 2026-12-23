@@ -1,0 +1,17 @@
+{
+  "buildings": {
+    "a413103810": {"style": "institutional"},
+    "a413103818": {"style": "institutional"},
+    "a413103838": {"style": "institutional"},
+    "a413103854": {"style": "institutional"},
+    "a413103866": {"style": "institutional", "name": "St. Xavier's School Godavari"},
+    "a413103906": {"style": "institutional"},
+    "a413103912": {"style": "institutional"},
+    "a413103940": {"style": "institutional"},
+    "a413103948": {"style": "institutional"},
+    "a449009030": {"style": "institutional"},
+    "a611509662": {"style": "temple_brick"},
+    "a8155609": {"style": "tin_shed"},
+    "a611509660": {"style": "tin_shed"}
+  }
+}

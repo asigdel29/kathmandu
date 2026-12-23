@@ -1,0 +1,18 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a683227728": {
+      "remove": true
+    },
+    "a683227832": {
+      "remove": true
+    },
+    "a683625926": {
+      "remove": true
+    },
+    "a2419280370": {
+      "style": "temple_brick",
+      "name": "Muktinath Temple"
+    }
+  }
+}
