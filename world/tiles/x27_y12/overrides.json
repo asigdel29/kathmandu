@@ -1,0 +1,43 @@
+{
+  "buildings": {
+    "a423499260": {
+      "style": "institutional",
+      "levels": 6,
+      "roof": "flat",
+      "name": "Surya Dip Higher Secondary School"
+    },
+    "a440217374": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Shanti Niketan English Residential High School"
+    },
+    "a440222576": {
+      "style": "institutional",
+      "levels": 6,
+      "roof": "flat",
+      "name": "AB Secondary School"
+    },
+    "a440222582": {
+      "style": "institutional",
+      "levels": 5,
+      "roof": "flat"
+    },
+    "a688472486": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "pitched"
+    },
+    "a688472488": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a1813679174": {
+      "style": "institutional"
+    },
+    "a423503194": {
+      "style": "institutional",
+      "name": "Traffick Police Office"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "buildings": {
+    "a421714232": {
+      "remove": true
+    },
+    "a422085760": {
+      "remove": true
+    },
+    "a421713928": {
+      "style": "tin_shed"
+    },
+    "a421714080": {
+      "style": "tin_shed"
+    }
+  }
+}
