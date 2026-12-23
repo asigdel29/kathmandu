@@ -1,0 +1,59 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a1395342040": {
+      "remove": true
+    },
+    "a1395342048": {
+      "remove": true
+    },
+    "a1395342052": {
+      "remove": true
+    },
+    "a683553556": {
+      "style": "institutional"
+    },
+    "a447042132": {
+      "style": "institutional"
+    },
+    "a447042146": {
+      "style": "institutional"
+    },
+    "a447042150": {
+      "style": "institutional"
+    },
+    "a1382971482": {
+      "style": "institutional"
+    },
+    "a372528820": {
+      "style": "temple_brick"
+    },
+    "a1398640912": {
+      "style": "temple_brick"
+    },
+    "a1384752424": {
+      "style": "temple_brick"
+    },
+    "a1395342070": {
+      "style": "temple_brick"
+    },
+    "a1395342126": {
+      "style": "temple_brick"
+    },
+    "a683566866": {
+      "style": "temple_brick"
+    },
+    "a1384490646": {
+      "style": "temple_brick"
+    },
+    "a1384739518": {
+      "style": "temple_brick"
+    },
+    "a1395342036": {
+      "style": "temple_brick"
+    },
+    "a1395342188": {
+      "style": "temple_brick"
+    }
+  }
+}
