@@ -1,0 +1,37 @@
+{
+  "buildings": {
+    "a447009798": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat",
+      "name": "Srijanshil Shikshasadan Secondary School"
+    },
+    "a447009800": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a1596341230": {
+      "style": "tin_shed",
+      "name": "Laekanath Rice Mill"
+    },
+    "a2791349760": {
+      "style": "tin_shed"
+    },
+    "a2791349762": {
+      "style": "tin_shed"
+    },
+    "a2791349764": {
+      "style": "tin_shed"
+    },
+    "a2791349766": {
+      "style": "tin_shed"
+    },
+    "a2791349768": {
+      "style": "tin_shed"
+    },
+    "a2791349770": {
+      "style": "tin_shed"
+    }
+  }
+}
