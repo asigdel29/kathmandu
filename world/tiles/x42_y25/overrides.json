@@ -1,0 +1,14 @@
+{
+  "buildings": {
+    "a683520550": {
+      "remove": true
+    },
+    "a683520724": {
+      "remove": true
+    },
+    "a683520736": {
+      "remove": true
+    }
+  },
+  "zone": "hills"
+}

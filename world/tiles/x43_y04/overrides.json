@@ -1,0 +1,16 @@
+{
+  "buildings": {
+    "a2059374120": {
+      "remove": true
+    },
+    "a2059374122": {
+      "remove": true
+    },
+    "a460110444": {
+      "style": "institutional"
+    },
+    "a526253210": {
+      "style": "institutional"
+    }
+  }
+}
