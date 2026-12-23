@@ -83,8 +83,8 @@ Record the id, reason and source in `tile.md`. Keep the building if the evidence
 | Grounds instead of a building | The area exceeds 3,000 m². Separate buildings inside support a **warning**, not proof. Verify the outline in the map history. |
 
 - Check the road and building tags on openstreetmap.org. The snapshot can omit `covered`, `tunnel`, `bridge`, `layer` and `level`.
-- Keep a building over a passage or on another level. Keep bridges, gates, gatehouses and carports.
-- You can remove a `building=roof` footprint. The build draws it as a solid block. The facts do not suggest this removal.
+- Keep a building over a passage or on another level. Keep roofs, bridges, gates, gatehouses and carports.
+- You can remove a `building=roof` footprint when a road or footway runs inside it. The build draws it as a solid block. The facts do not suggest this removal.
 - A footway, a corner touch or the depth of one corner in a lane does not justify removal.
 - The check joins parts of the same way at tile edges. It excludes courtyards and counts each patch of carriageway once.
 - With no other reason, an area from 6 to less than 12 m² gives a warning. Size alone does not justify removal.

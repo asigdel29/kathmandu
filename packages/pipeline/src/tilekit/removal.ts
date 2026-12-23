@@ -19,7 +19,7 @@ interface Decision {
 }
 
 /** These are structures that can span a road, not obstructions to traffic. */
-const OVER_ROAD = new Set(['bridge', 'gate', 'gatehouse', 'carport']);
+const OVER_ROAD = new Set(['roof', 'bridge', 'gate', 'gatehouse', 'carport']);
 
 /** Positive evidence of a passage or a different level. Explicit negatives and the ground level are ordinary roads. */
 function passage(f: TileFeature): string | undefined {
@@ -108,9 +108,11 @@ function carriageway(road: RoadLine): Polygon[] {
 
 /** The strongest evidence for one footprint. A known passage takes precedence over all geometric shortcuts. */
 export function reviewRemoval(fp: Footprint, roads: readonly RoadLine[], kept: readonly Footprint[]): Decision {
-  // The build draws `building=roof` as a solid block, which closes the road or lane that runs under the real roof.
-  // Remove this exception, and add `roof` to OVER_ROAD, when the build draws open roofs.
-  if (tag(fp.feature, 'building') === 'roof') return { level: 'info', reason: 'building=roof is drawn as a solid block' };
+  // The build draws `building=roof` as a solid block, which closes a road or lane that runs under the real roof.
+  // Remove this exception when the build draws open roofs.
+  if (tag(fp.feature, 'building') === 'roof' && [...nearbyWays(fp, roads)].some((parts) => parts.some((r) => interiorRuns(r.line, fp.polygon).length))) {
+    return { level: 'info', reason: 'building=roof is drawn as a solid block over a road or lane' };
+  }
   const structure = passage(fp.feature);
   if (structure) return { level: 'error', reason: `${structure} can span a road; keep it` };
   let crossing: string | undefined;

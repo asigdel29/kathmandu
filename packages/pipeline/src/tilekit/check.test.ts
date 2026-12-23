@@ -474,6 +474,10 @@ describe('prayer flags on a roof', () => {
   it('rejects flags that float above the roof', () => {
     expect(flags(roof + 1).map((f) => f.rule)).toEqual(['props.terrain', 'props.footprint']);
   });
+  it('rejects flags on a lower roof that are inside a taller building', () => {
+    const tower = building('a200013', 205, 411, 10, 10, { 'building:levels': '6' });
+    expect(flags(roof, { features: [...fixtureFeatures(), tower] }).map((f) => f.rule)).toContain('props.footprint');
+  });
   it('follows the slope of a pitched roof', () => {
     // 12 m deep, ridge in the middle: at the ridge the roof is above the eaves height.
     const change = withOverrides({ zone: 'suburb', buildings: { a200001: { levels: 3, roof: 'pitched' } } });
@@ -482,10 +486,17 @@ describe('prayer flags on a roof', () => {
 });
 
 describe('a roof that the build draws solid', () => {
-  it('can be removed, unlike a structure that spans a road', () => {
-    const roofed = building('a200012', 400, 395, 10, 10, { building: 'roof' });
-    const result = checkTile(fixtureInput({ features: [...fixtureFeatures(), roofed], ...withOverrides({ buildings: { a200012: { remove: true } } }) }));
+  const removeRoof = (lane: [number, number][]): CheckResult => checkTile(fixtureInput({
+    features: [...fixtureFeatures(), building('a200012', 500, 300, 10, 10, { building: 'roof' }), road('w200012', 'footway', lane)],
+    ...withOverrides({ buildings: { a200012: { remove: true } } }),
+  }));
+
+  it('can be removed when a road or footway runs inside it', () => {
+    const result = removeRoof([[505, 290], [505, 320]]);
     expect(found(result, 'overrides.remove', 'info')[0]?.message).toMatch(/solid block/);
     expect(found(result, 'overrides.remove', 'error')).toEqual([]);
+  });
+  it('is kept when no road or footway runs inside it', () => {
+    expect(found(removeRoof([[520, 290], [520, 320]]), 'overrides.remove', 'error')[0]?.message).toMatch(/building=roof can span a road/);
   });
 });
