@@ -3,8 +3,8 @@
   "name": "Taudaha",
   "nameNe": "टौदह",
   "tier": "C",
-  "lat": 27.64877,
-  "lon": 85.28216,
+  "lat": 27.64833,
+  "lon": 85.28249,
   "rotationDeg": 0,
   "scale": 1,
   "tile": "x11_y09",
@@ -96,7 +96,9 @@
     "https://www.openstreetmap.org/relation/18077383",
     "https://www.openstreetmap.org/way/342337212",
     "https://en.wikipedia.org/wiki/Taudaha_Lake",
-    "https://commons.wikimedia.org/wiki/Category:Taudaha_Lake",
-    "https://kvuhp.nepalpicturelibrary.org/resource/taudaha-why-cant-we-let-nature-be-nature"
+    "https://nepjol.info/index.php/jnha/article/view/85385",
+    "https://amarnepal.com/lakes",
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer",
+    "https://commons.wikimedia.org/wiki/Category:Taudaha_Lake"
   ]
 }
