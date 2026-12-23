@@ -77,7 +77,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
       const errors: Error[] = [];
       page.on('pageerror', (e) => { errors.push(e); });
       await load(page);
-      expect(await badTargets(page), 'driving').toEqual([]);
+      await expect.poll(() => badTargets(page), { message: 'driving', timeout: 20_000 }).toEqual([]); // a card is smaller while it rises
       expect(await overlaps(page, HUD), 'driving').toEqual([]);
 
       // the map: opened by the minimap, zoomed with two fingers, closed by its button
@@ -93,7 +93,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
       expect(await overlaps(page, HUD), 'on foot').toEqual([]);
       await page.locator('#mission .tag.idle').tap();
       await expect(page.locator('#missions')).toHaveAttribute('data-open', 'true');
-      expect(await badTargets(page), 'missions').toEqual([]);
+      await expect.poll(() => badTargets(page), { message: 'missions', timeout: 20_000 }).toEqual([]); // a card is smaller while it rises
       await fits(page, '#missions .sheet.front');
       await expect(page.locator('#missions .list-close')).toBeInViewport({ ratio: 1 });
       await page.locator('#missions .list-close').tap();
@@ -102,7 +102,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
       // the Drive picker: the start button is on the screen without a scroll
       await page.locator('.touch-pick').tap();
       await expect(page.locator('#drive-picker')).toHaveAttribute('data-open', 'true');
-      expect(await badTargets(page), 'drive picker').toEqual([]);
+      await expect.poll(() => badTargets(page), { message: 'drive picker', timeout: 20_000 }).toEqual([]); // a card is smaller while it rises
       await fits(page, '#drive-picker .sheet.front');
       await expect(page.locator('#drive-picker .pk-go')).toBeInViewport({ ratio: 1 });
       await page.locator('#drive-picker .pk-close').tap();
@@ -111,7 +111,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
       // pause and settings fit the screen
       await page.locator('.hud-tr button[aria-label^="Pause"]').tap();
       await fits(page, '[data-card="pause"] .sheet.front');
-      expect(await badTargets(page), 'pause').toEqual([]);
+      await expect.poll(() => badTargets(page), { message: 'pause', timeout: 20_000 }).toEqual([]); // a card is smaller while it rises
       // the controls card has no part cut off at the side
       await page.locator('[data-card="pause"] button', { hasText: 'Controls' }).tap();
       const cut = () => page.locator('[data-card="controls"] .sheet.front').evaluate((e) => e.scrollWidth - e.clientWidth);
@@ -119,7 +119,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
       await page.locator('[data-card="controls"] .foot button').tap();
       await page.locator('[data-card="pause"] button', { hasText: 'Settings' }).tap();
       await fits(page, '[data-card="settings"] .sheet.front');
-      expect(await badTargets(page), 'settings').toEqual([]);
+      await expect.poll(() => badTargets(page), { message: 'settings', timeout: 20_000 }).toEqual([]); // a card is smaller while it rises
       await page.locator('[data-card="settings"] .foot button').tap();
       await page.locator('[data-card="pause"] button', { hasText: 'Resume' }).tap();
 
