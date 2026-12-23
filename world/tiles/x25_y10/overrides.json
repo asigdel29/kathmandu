@@ -1,0 +1,143 @@
+{
+  "buildings": {
+    "a683851270": {
+      "style": "tin_shed"
+    },
+    "a683858148": {
+      "style": "tin_shed"
+    },
+    "a683858150": {
+      "style": "tin_shed"
+    },
+    "a683858152": {
+      "style": "tin_shed"
+    },
+    "a683858156": {
+      "style": "tin_shed"
+    },
+    "a683858192": {
+      "style": "tin_shed"
+    },
+    "a683858194": {
+      "style": "tin_shed"
+    },
+    "a683858196": {
+      "style": "tin_shed"
+    },
+    "a683858200": {
+      "style": "tin_shed"
+    },
+    "a683858714": {
+      "style": "tin_shed"
+    },
+    "a683858970": {
+      "style": "tin_shed"
+    },
+    "a683858972": {
+      "style": "tin_shed"
+    },
+    "a683858974": {
+      "style": "tin_shed"
+    },
+    "a683858978": {
+      "style": "tin_shed"
+    },
+    "a683859052": {
+      "style": "tin_shed"
+    },
+    "a683859054": {
+      "style": "tin_shed"
+    },
+    "a2744790032": {
+      "style": "tin_shed"
+    },
+    "a683858968": {
+      "style": "tin_shed"
+    },
+    "a2744736672": {
+      "style": "tin_shed"
+    },
+    "a2744736674": {
+      "style": "tin_shed"
+    },
+    "a2744736676": {
+      "style": "tin_shed"
+    },
+    "a2744738754": {
+      "style": "tin_shed"
+    },
+    "a2744738756": {
+      "style": "tin_shed"
+    },
+    "a2744738758": {
+      "style": "tin_shed"
+    },
+    "a2744738760": {
+      "style": "tin_shed"
+    },
+    "a2744738762": {
+      "style": "tin_shed"
+    },
+    "a2744738764": {
+      "style": "tin_shed"
+    },
+    "a2744789988": {
+      "style": "tin_shed"
+    },
+    "a2744789990": {
+      "style": "tin_shed"
+    },
+    "a2744789992": {
+      "style": "tin_shed"
+    },
+    "a2744789994": {
+      "style": "tin_shed"
+    },
+    "a2744789996": {
+      "style": "tin_shed"
+    },
+    "a2744789998": {
+      "style": "tin_shed"
+    },
+    "a2744790000": {
+      "style": "tin_shed"
+    },
+    "a2744790002": {
+      "style": "tin_shed"
+    },
+    "a2744790004": {
+      "style": "tin_shed"
+    },
+    "a2744790006": {
+      "style": "tin_shed"
+    },
+    "a2744790008": {
+      "style": "tin_shed"
+    },
+    "a2744790016": {
+      "style": "tin_shed"
+    },
+    "a2744790018": {
+      "style": "tin_shed"
+    },
+    "a2744790020": {
+      "style": "tin_shed"
+    },
+    "a2744790022": {
+      "style": "tin_shed"
+    },
+    "a2744790078": {
+      "style": "tin_shed"
+    },
+    "a439397864": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    },
+    "a439406624": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat"
+    }
+  }
+}
