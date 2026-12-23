@@ -1,0 +1,41 @@
+{
+  "buildings": {
+    "a681164480": {
+      "remove": true
+    },
+    "a681169014": {
+      "remove": true
+    },
+    "a685839964": {
+      "remove": true
+    },
+    "a685840050": {
+      "remove": true
+    },
+    "a685840070": {
+      "remove": true
+    },
+    "a441120416": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat"
+    },
+    "a441123932": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a441123942": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "pitched"
+    },
+    "a441123948": {
+      "style": "institutional",
+      "levels": 3
+    },
+    "a681164644": {
+      "style": "institutional"
+    }
+  }
+}
