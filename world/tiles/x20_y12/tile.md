@@ -7,13 +7,13 @@
 - The north holds Manohara Tarkari Bazar (मनोहरा तरकारी बजार), a vegetable market, with two large footprints at the end of Gandnayak Marg.
 - Sensory detail: the Manohara is a low, slow ribbon in the dry months, and the lanes on its slope run down to the water.
 
-Data notes: two footprints that duplicate a neighbour exactly (a2941748798, a2941748800) and one footprint drawn across a service lane (a1829288440) are removed. The two market footprints are styled as single-storey tin sheds; schools, the health post, the ayurvedic dispensary and the eye hospital are styled as institutional blocks with the storeys from OpenStreetMap; shops on the southern road get a sign and an awning. The three temple points have no footprint, so each gets a shrine prop.
+Data notes: the two market footprints are styled as single-storey tin sheds; schools, the health post, the ayurvedic dispensary and the eye hospital are styled as institutional blocks with the storeys from OpenStreetMap; shops on the southern road get a sign and an awning. The three temple points have no footprint, so each gets a shrine prop.
 
 ## POIs
 
 - n4264053777 — भैरव मन्दिर (Bhairav temple) — Hindu shrine in the north-east, near the Tikathali road; shrine prop at the POI
 - n6694544521 — हनुमान मन्दिर (Hanuman temple) — Hindu shrine in the south-west; shrine prop at the POI
-- n8693174234 — बोगाटेश्वर महादेव मन्दिर (Bogateshwar Mahadev temple) — Hindu shrine at the south-west corner by the road junction; shrine prop at the POI
+- n8693174234 — बोगाटेश्वर महादेव मन्दिर (Bogateshwar Mahadev temple) — Hindu shrine at the south-west corner by the road junction; shrine prop nearby at (102, 655)
 - a2608017304 — मनोहरा तरकारी बजार (Manohara Tarkari Bazar) — vegetable market in the north; footprint styled as a tin shed
 - a455789532 — BP Eye Foundation (CHEERS) — five-storey eye, ENT and rehabilitation hospital west of centre; styled as an institutional block
 - a1423978376 — Kakhara school — school in the south; styled as a three-storey institutional block

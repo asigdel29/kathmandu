@@ -13,7 +13,7 @@ Data notes: 35 footprints under 12 m² are removed as slivers. Default storeys a
 
 - n5452484434 — श्री फाईमलचुली करुणेश्वर दुर्गा मन्दिर (Phaimalchuli Karuneshwor Durga Mandir) — Hindu temple at (221, 400); footprint a417447076 is styled as a brick temple
 - n2189421534 — Dhapasi Height Micro Station — bus station point at (203, 377)
-- n4121409191 — Er. Abeey Poudel Flat — mapped as an attraction, on Sai Ram Marga at (372, 440)
+- n4121409191 — flat — mapped as an attraction, on Sai Ram Marga at (372, 440)
 - n10016451848 — इशान बाल तथा महिला अस्पताल (Ishan Child and Women's Hospital) — hospital point at (91, 568)
 - a418865788 — Church — Christian place of worship at (345, 39), styled institutional
 - a417068022 — Navin Church — on Dhapasi Marg at (22, 630), styled institutional

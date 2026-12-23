@@ -80,9 +80,6 @@
     "a2057173192": {
       "remove": true
     },
-    "a2057806936": {
-      "remove": true
-    },
     "a2057806944": {
       "remove": true
     },
@@ -93,8 +90,7 @@
       "remove": true
     },
     "a2328149156": {
-      "style": "rcc_plaster_white",
-      "name": "Jasmin House"
+      "style": "rcc_plaster_white"
     },
     "a361535708": {
       "style": "commercial_glass",
@@ -243,5 +239,5 @@
     }
   },
   "roads": {},
-  "notes": "Dense RCC quarter between the Kathmandu Ring Road and the Araniko Highway, with the Tribhuvan airport boundary across the north-east corner. Tile default raised to four storeys; schools, colleges, clinics, the police station and the kindergarten are restyled institutional (gabled ones keep pitched roofs); two banks are styled commercial_glass. Twenty-one footprints are removed: one under 10 m2 and twenty with 40 % or more of their area inside a mapped lane. Six footprints on slopes of 4.2 to 7.0 m get a fifth storey so the downhill facade still reads above the ground."
+  "notes": "Dense RCC quarter between the Kathmandu Ring Road and the Araniko Highway, with the Tribhuvan airport boundary across the north-east corner. Tile default raised to four storeys; schools, colleges, clinics, the police station and the kindergarten are restyled institutional (gabled ones keep pitched roofs); two banks are styled commercial_glass. Twenty footprints are removed: one under 10 m2 and nineteen with 40 % or more of their area inside a mapped lane. Six footprints on slopes of 4.2 to 7.0 m get a fifth storey so the downhill facade still reads above the ground."
 }

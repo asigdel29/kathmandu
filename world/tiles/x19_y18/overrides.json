@@ -2,7 +2,6 @@
   "zone": "suburb",
   "defaultLevels": 4,
   "buildings": {
-    "a513599784": { "remove": true },
     "a224289116": { "style": "temple_brick", "levels": 3, "name": "Chabahil Stupa (Charumati Stupa)" },
     "a223912886": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Shiva Temple" },
     "a225328658": { "style": "temple_brick", "levels": 2, "roof": "pitched", "name": "Goraknath Temple" },
@@ -39,5 +38,5 @@
     "a2065096726": { "height": 6.5 }
   },
   "roads": {},
-  "notes": "Zone stays suburb: Chabahil is a dense RCC residential and commercial quarter with four to five storey houses along narrow lanes, so the tile default is four storeys. a513599784 is a 0.1 m footprint beside the Shivalinga point at Gaurighat and is removed (its top would sit under the ground). Colleges, clinics and ward offices are set to the institutional style by id because the default picker only knows schools and hospitals. The five Gaurighat shelters on the Bagmati slope (a2065096718-26) are raised from 4 m to 6.5 m so their uphill walls clear the 3 m fall across each footprint."
+  "notes": "Zone stays suburb: Chabahil is a dense RCC residential and commercial quarter with four to five storey houses along narrow lanes, so the tile default is four storeys. Colleges, clinics and ward offices are set to the institutional style by id because the default picker only knows schools and hospitals. The five Gaurighat shelters on the Bagmati slope (a2065096718-26) are raised from 4 m to 6.5 m so their uphill walls clear the 3 m fall across each footprint."
 }

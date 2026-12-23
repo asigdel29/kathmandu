@@ -7,7 +7,7 @@
 - Health care and schooling fill the buildings along the lanes: five clinics and polyclinics, two dental hospitals, 21 school buildings and three college buildings are mapped, with two banks on the Ring Road side.
 - Sensory detail: the Koteshwor–Jadibuti road has been a byword for traffic jams for years, so expect engines idling, bus-stop calls and horns from the junction.
 
-Data notes: the zone stays suburb and the default is four storeys. Schools, colleges, clinics, the police station and the kindergarten are styled institutional (the three gabled ones keep pitched roofs); the two banks are commercial_glass at five storeys. Twenty-one footprints are removed: one under 10 m² and twenty with 40 % or more of their area inside a mapped lane. Six footprints on slopes of 4–7 m get a fifth storey. The ground rises about 24 m across the tile, and every building base sits at its lowest footprint corner, so none floats. Taxi spawns sit on the Ring Road and the Araniko Highway; pedestrian spawns sit on the footways and on Kot Devi Marg and Surya Kot Marg.
+Data notes: the zone stays suburb and the default is four storeys. Schools, colleges, clinics, the police station and the kindergarten are styled institutional (the three gabled ones keep pitched roofs); the two banks are commercial_glass at five storeys. Twenty footprints are removed: one under 10 m² and nineteen with 40 % or more of their area inside a mapped lane. Six footprints on slopes of 4–7 m get a fifth storey. The ground rises about 24 m across the tile, and every building base sits at its lowest footprint corner, so none floats. Taxi spawns sit on the Ring Road and the Araniko Highway; pedestrian spawns sit on the footways and on Kot Devi Marg and Surya Kot Marg.
 
 ## POIs
 
@@ -20,7 +20,7 @@ Data notes: the zone stays suburb and the default is four storeys. Schools, coll
 - a443857508 — Angel Lord Academy High School — one-storey school with a gabled roof on Himali Marg (x 338, z 133)
 - a361535708 — Century Commercial Bank Limited — bank at the north edge (x 501, z 13); styled commercial_glass
 - a1832767614 — Nepal Bank Limited — bank on the Ring Road side (x 500, z 180); styled commercial_glass
-- a2328149156 — Jasmin House — tall block of about 500 m² on the Araniko Highway (x 602, z 624); tagged 20 m high
+- a2328149156 — house — tall block of about 500 m² on the Araniko Highway (x 602, z 624); tagged 20 m high
 
 ## Mission hooks
 
