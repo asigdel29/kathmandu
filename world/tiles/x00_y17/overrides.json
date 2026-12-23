@@ -1,0 +1,19 @@
+{
+  "buildings": {
+    "a683019830": {
+      "remove": true
+    },
+    "a683019832": {
+      "remove": true
+    },
+    "a449276134": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a449276156": {
+      "style": "institutional",
+      "levels": 1
+    }
+  },
+  "zone": "hills"
+}
