@@ -1,7 +1,10 @@
 // The mechanical review of one curated tile: overrides, props, the airport rule and tile.md, checked against the tile's features and terrain.
 import { BASE_ELEVATION_M, HEIGHTMAP_N, TILE_SIZE_M, heightAt } from '@ktm/geo';
 import { Overrides, PropsFile, type Prop } from '@ktm/schema';
+import { BUILDING_SINK_M, buildingHeight, roofKind, roofSurfaceY } from '../build/buildings.ts';
 import { meshHeightAt } from '../build/flatten.ts';
+import { parseLevels } from '../buildings/merge.ts';
+import { defaultLevels, type Zone } from '../style/style.ts';
 import { aerodromeOf, clearance, footprintsOf, inTile, pointOf, polygonsOf, roadLinesOf, surrounding, tag, tileOffset, type Footprint, type Neighbour, type RoadLine, type TileFeature } from './features.ts';
 import { lineDistance, pointInPolygon, type Polygon, type XZ } from './geometry.ts';
 import { bannedWords, citedIds, countClaims, hookCoordinates, longSentences, parseTileNotes, type CountClaim, type CountKind } from './notes.ts';
@@ -222,6 +225,25 @@ function facadeBase(input: CheckInput, wall: Footprint): number | undefined {
   return Number.isFinite(lowest) ? lowest - BASE_ELEVATION_M : undefined;
 }
 
+/** The y of the roof the build draws over a point; undefined for a neighbour's building, whose style choices are not loaded. */
+function roofAt(ctx: Context, fp: Footprint, point: XZ): number | undefined {
+  const base = fp.tile === ctx.input.id ? facadeBase(ctx.input, fp) : undefined;
+  if (base === undefined) return;
+  const override = ctx.overrides.buildings[fp.id];
+  const guess = ctx.overrides.defaultLevels === undefined ? parseLevels(fp.feature.properties.levelsGuess) : undefined;
+  const levels = ctx.overrides.defaultLevels ?? defaultLevels(ctx.zone as Zone);
+  const top = base - BUILDING_SINK_M + buildingHeight(fp.feature.properties, override, levels, guess);
+  return roofSurfaceY(fp.polygon[0]!, roofKind(ctx.zone, fp.polygon[0]!, override?.roof), top, point);
+}
+
+/** True when a prop's foot rests on the highest roof drawn under it. Below that roof the prop is inside a building. */
+function onRoof(ctx: Context, p: Prop): boolean {
+  const point: XZ = [p.x, p.z];
+  const roofs = ctx.all.filter((fp) => pointInPolygon(point, fp.polygon)).map((fp) => roofAt(ctx, fp, point));
+  if (!roofs.length || !roofs.every((y) => y !== undefined)) return false;
+  return Math.abs(p.y - Math.max(...roofs)) <= RULES.terrainToleranceM + ROUNDING_M;
+}
+
 /** Position, terrain, footprint, wall and road rules for each prop, then the spawn counts. */
 function checkProps(ctx: Context): void {
   const { findings, input } = ctx;
@@ -239,6 +261,8 @@ function checkProps(ctx: Context): void {
       return;
     }
     if (OFF_GROUND.has(p.type)) return;
+    // Prayer flags are also strung from roofs, where no ground rule applies.
+    if (p.type === 'prayer_flags' && onRoof(ctx, p)) return;
     const c = clearance(xz, ctx.all);
     if (height) {
       const ground = meshHeightAt(height, p.x, p.z) - BASE_ELEVATION_M;

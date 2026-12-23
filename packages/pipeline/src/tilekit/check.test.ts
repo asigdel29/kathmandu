@@ -154,7 +154,7 @@ describe('removal evidence', () => {
       expect(removal(building('a100010', 400, 404, 4, 2), [closed]).level).toBe('error');
     }
     expect(removal(house, [street(405, { covered: 'no', bridge: 'no', tunnel: 'no', layer: '0' })]).level).toBe('info');
-    for (const type of ['roof', 'gatehouse', 'bridge']) {
+    for (const type of ['gatehouse', 'carport', 'bridge']) {
       expect(removal(building('a100010', 400, 400, 10, 10, { building: type }), [street(405)]).level).toBe('error');
     }
   });
@@ -453,5 +453,39 @@ describe('removal limits', () => {
     const two = [[0, 0], [20, 0]].map(([dx, dz]) => building('a200011', 600 + dx!, 500 + dz!, 2, 2).geometry.coordinates);
     const result = removal({ ...building('a200011', 600, 500, 2, 2), geometry: { type: 'MultiPolygon', coordinates: two } });
     expect(found(result, 'overrides.remove', 'error')[0]?.message).toMatch(/expected one footprint, found 2/);
+  });
+});
+
+describe('prayer flags on a roof', () => {
+  // The fixture school: flat ground at y 20, three storeys, so the roof is drawn at 20 - 0.3 + 3 x 3.1 + 0.6.
+  const roof = FIXTURE_Y - 0.3 + 9.9;
+  const flags = (y: number, change = {}): Finding[] => checkTile(fixtureInput({ ...withProps([...fixtureProps(), prop('prayer_flags', 210, 416, y)]), ...change }))
+    .findings.filter((f) => f.level === 'error' && f.rule.startsWith('props.'));
+
+  it('accepts a foot at the height of the roof under it', () => {
+    expect(flags(roof)).toEqual([]);
+    expect(flags(roof + 0.2)).toEqual([]);
+  });
+  it('rejects flags inside the building, at ground level or below the roof', () => {
+    for (const y of [FIXTURE_Y, roof - 1]) {
+      expect(flags(y).map((f) => f.rule)).toContain('props.footprint');
+    }
+  });
+  it('rejects flags that float above the roof', () => {
+    expect(flags(roof + 1).map((f) => f.rule)).toEqual(['props.terrain', 'props.footprint']);
+  });
+  it('follows the slope of a pitched roof', () => {
+    // 12 m deep, ridge in the middle: at the ridge the roof is above the eaves height.
+    const change = withOverrides({ zone: 'suburb', buildings: { a200001: { levels: 3, roof: 'pitched' } } });
+    expect(flags(roof, change).map((f) => f.rule)).toContain('props.footprint');
+  });
+});
+
+describe('a roof that the build draws solid', () => {
+  it('can be removed, unlike a structure that spans a road', () => {
+    const roofed = building('a200012', 400, 395, 10, 10, { building: 'roof' });
+    const result = checkTile(fixtureInput({ features: [...fixtureFeatures(), roofed], ...withOverrides({ buildings: { a200012: { remove: true } } }) }));
+    expect(found(result, 'overrides.remove', 'info')[0]?.message).toMatch(/solid block/);
+    expect(found(result, 'overrides.remove', 'error')).toEqual([]);
   });
 });

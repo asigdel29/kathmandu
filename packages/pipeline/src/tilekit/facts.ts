@@ -190,7 +190,8 @@ function countBy(features: readonly TileFeature[], key: string): Record<string, 
 function removalFacts(own: readonly Footprint[], roads: readonly RoadLine[], kept: readonly Footprint[]): RemovalFact[] {
   const out: RemovalFact[] = [];
   for (const fp of own) {
-    if (fp.feature.geometry.type !== 'Polygon' || tag(fp.feature, 'name') || tag(fp.feature, 'name:ne') || fp.feature.properties.poi) continue;
+    // The check accepts the removal of a roof, but the facts do not propose it: the real structure is there.
+    if (fp.feature.geometry.type !== 'Polygon' || tag(fp.feature, 'building') === 'roof' || tag(fp.feature, 'name') || tag(fp.feature, 'name:ne') || fp.feature.properties.poi) continue;
     const decision = reviewRemoval(fp, roads, kept);
     if (decision.level !== 'info') continue;
     out.push({ id: fp.id, areaM2: round(fp.areaM2, 1), x: round(fp.centre[0]), z: round(fp.centre[1]), rule: decision.reason });

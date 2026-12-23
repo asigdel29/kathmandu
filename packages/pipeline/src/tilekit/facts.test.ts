@@ -105,6 +105,10 @@ describe('terrain', () => {
 });
 
 describe('removal candidates', () => {
+  it('does not propose a roof, although the check accepts its removal', () => {
+    const features = [...fixtureFeatures(), building('a200005', 400, 395, 10, 10, { building: 'roof' })];
+    expect(tileFacts(input({ features })).removals.map((r) => r.id)).toEqual(['a200004']);
+  });
   it('does not list a footprint with a local name or a point of interest', () => {
     const features = [...fixtureFeatures(), building('a200005', 400, 395, 10, 10, { 'name:ne': 'पाटी' }), building('a200006', 500, 395, 10, 10, { poi: true })];
     expect(tileFacts(input({ features })).removals.map((r) => r.id)).toEqual(['a200004']);
