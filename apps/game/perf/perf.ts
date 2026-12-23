@@ -39,7 +39,7 @@ const args = process.argv.slice(2);
 const opt = (name: string): string | undefined => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
 const flag = (name: string) => args.includes(`--${name}`);
 
-/** The route, in seconds: stand behind the controls card, walk, pause, resume and walk, stand. 60 s in all. */
+/** The route, in seconds: stand on the first view, walk, pause, resume and walk, stand. 60 s in all. */
 export const ROUTE = { card: 5, walk: 20, pause: 10, stand: 5 } as const;
 // The weather, the date and the festival are pinned (and the live feeds are not used for the weather), so a run does not wait on the network or change with the day.
 const PAGE = `/?t=12:00&weather=clear&date=2026-02-01&tihar=0${process.env.PERF_QUERY ? `&${process.env.PERF_QUERY}` : ''}`; // PERF_QUERY=dynres=0 adds a query (the route without the dynamic resolution's resizes)
@@ -342,10 +342,10 @@ async function legacyRoute(url: string): Promise<Result> {
     if (hud.startsWith('error:')) throw new Error(`the game reported ${hud}`);
     const gpu = await gpuName(page);
 
-    // The controls card is up and the world stands behind it.
+    // The first view: the world stands.
     await mark(page, 'card0');
     await sleep(ROUTE.card);
-    // Walk: W held, a short D tap every 3 s so the path bends. The first move key also dismisses the card.
+    // Walk: W held, a short D tap every 3 s so the path bends.
     const walk = async (name: string) => {
       await mark(page, `${name}0`);
       await page.keyboard.down('w');
@@ -592,8 +592,7 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       process.exit(0);
     }
 
-    // The controls card stands in front of the first view: put it away, as a player does, then cross the valley.
-    await page.keyboard.press('Escape');
+    // Let the first view settle, then cross the valley.
     await sleep(1);
     await mark(page, 'explore0');
     // --alloc: the sampling heap profiler, from here to the end of the route: what allocates (the garbage the collector then has to take)
@@ -991,7 +990,6 @@ async function frames(url: string, dir: string): Promise<void> {
     const at = lonLatToLocal(85.3103, 27.7066); // Asan
     await page.goto(`${url}${PAGE}&freeze=1#-6169,-463,300,45,20`); // the clock frozen at 12:00: the sun does not move while the world settles
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000 });
-    await page.keyboard.press('Escape'); // the controls card
     await sleep(Number(opt('settle') ?? 25)); // the ring, the props and the paper rise have all had time to arrive
     mkdirSync(resolve(dir), { recursive: true });
     await page.screenshot({ path: join(resolve(dir), 'explore-core.png') });
@@ -1026,7 +1024,6 @@ async function lod1Frames(url: string, dir: string): Promise<void> {
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000, polling: 20 });
     await page.screenshot({ path: join(out, 'first-frame.png') });
     console.log(`first frame: ${(await tiles()).join(' ')}`);
-    await page.keyboard.press('Escape'); // the controls card
     // the ring of variants: every tile there is, none yet at full detail, caught as it stands
     let ring = false;
     for (let i = 0; i < 400 && !ring; i++) {
@@ -1067,7 +1064,6 @@ async function driveRun(url: string, kind: 'warm' | 'cold', profile: Profile): P
     if (p.net) { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 170, downloadThroughput: (9 * 1024 * 1024) / 8, uploadThroughput: (1.5 * 1024 * 1024) / 8 }); }
     await page.goto(`${url}${DRIVE_PAGE}`, { waitUntil: 'commit' });
     await page.waitForFunction(() => (window as unknown as { __perf?: { ready: number | null } }).__perf?.ready != null, null, { timeout: Number(opt('timeout') ?? 300) * 1000, polling: 100 });
-    await page.keyboard.press('Escape'); // the controls card
     await sleep(Number(opt('settle') ?? 8)); // the first street fills in
     // The hero is set down `m` metres behind the vehicle nearest him, on the line it is parked along (the street), facing it.
     const setDown = (m: number) => page.evaluate((from) => {

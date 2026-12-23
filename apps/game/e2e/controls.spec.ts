@@ -31,7 +31,6 @@ async function ready(page: Page): Promise<void> {
   expect(hud?.startsWith('error:') ? hud : '', 'hud reports an error').toBe('');
 }
 
-const controlsCard = (page: Page) => page.locator('[aria-label="Controls"]');
 const driving = (page: Page) => page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.driving ?? null);
 const speed = (page: Page) => page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.speed ?? 0);
 const walker = (page: Page): Promise<Xz> => page.evaluate(() => {
@@ -70,9 +69,6 @@ test('touch: leave the taxi, walk with the stick, enter, drive and leave', async
   await expect(touch).toHaveAttribute('data-mode', 'drive');
   expect(await driving(page)).toBe('taxi');
   const finger = new Finger(await page.context().newCDPSession(page), 1);
-  // the first-load controls card lies over the game: a finger puts it away with its button
-  await controlsCard(page).getByRole('button', { name: /got it/i }).tap();
-  await expect(controlsCard(page)).toHaveAttribute('data-open', 'false');
   const door = touch.locator('.touch-door');
   const go = touch.locator('.touch-go');
 
@@ -155,11 +151,6 @@ test('gamepad: leave the taxi, walk with the left stick, enter, drive with the t
   // plugging the pad in after the game is up (hot-plug) is what the browser's event reports
   await page.evaluate(() => { window.dispatchEvent(new Event('gamepadconnected')); });
   expect(await driving(page)).toBe('taxi');
-
-  // Start is Escape: it puts the first-load controls card away
-  await expect(controlsCard(page)).toHaveAttribute('data-open', 'true');
-  await tap(9);
-  await expect(controlsCard(page)).toHaveAttribute('data-open', 'false');
 
   await tap(0); // A: leave
   await expect.poll(() => driving(page)).toBeNull();

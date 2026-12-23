@@ -45,7 +45,6 @@ test('Drive from the map camera: the taxi stands on the road and the player has 
   };
   await page.goto('/?tile=x14_y17&traffic=0');
   await page.waitForFunction(() => (window as unknown as KtmWindow).__ktmReady === true, null, { timeout: 120_000 });
-  await page.keyboard.press('Escape'); // the controls card
   await page.waitForFunction(() => Boolean((window as unknown as { __ktm?: Partial<Handle> }).__ktm?.drive), null, { timeout: 60_000 });
   const start = await page.evaluate(async () => {
     const k = (window as unknown as { __ktm: Handle }).__ktm;

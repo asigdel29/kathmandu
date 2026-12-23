@@ -14,7 +14,7 @@ async function ready(page: Page): Promise<void> {
 /** The HUD's cards that are on show, and every pair of them that lies one on the other. */
 const overlaps = (page: Page) => page.evaluate(() => {
   const sel = ['#hud .hud-tl .tag.place', '#hud .ex-counter', '#hud .hud-tr .tag.clock', '#hud .hud-tr > button', '#modebar', '#hud .hud-cam .compass', '#hud .hud-cam .cam-row',
-    '#minimap', '#mission .idle', '#mission .prompt-wrap', '#hud .hud-br .tag.speed', '#layers-btn', '#waypoint'];
+    '#minimap', '#mission .idle', '#mission .prompt-wrap', '#hud .tag.step', '#hud .hud-br .tag.speed', '#layers-btn', '#waypoint'];
   const boxes: { s: string; i: number; l: number; t: number; r: number; b: number }[] = [];
   for (const s of sel) for (const e of document.querySelectorAll<HTMLElement>(s)) {
     const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
@@ -34,7 +34,6 @@ test.describe('at 390x844 with the largest text', () => {
       await page.goto(url);
       await ready(page);
       await expect(page.locator('html')).toHaveAttribute('data-text', '1.5');
-      await page.keyboard.press('Escape'); // the first-load controls card
       const r = await overlaps(page);
       expect(r.count, url).toBeGreaterThan(6);
       expect(r.bad, url).toEqual([]);
@@ -47,7 +46,6 @@ test('the settings card works with the keyboard alone, and a changed key shows o
   page.on('pageerror', (e) => { errors.push(e); });
   await page.goto('/?traffic=0&peds=0&freeze=1&reset=1');
   await ready(page);
-  await page.keyboard.press('Escape'); // the controls card
   await page.keyboard.press('Escape'); // pause
   const pause = page.locator('[data-card="pause"]');
   await expect(pause).toHaveAttribute('data-open', 'true');
