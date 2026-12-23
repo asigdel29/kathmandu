@@ -3,7 +3,6 @@ import polygonClipping from 'polygon-clipping';
 import { sampleAlong } from '../build/props.ts';
 import { ROAD_SAMPLE_M, ribbonEdges } from '../build/roads.ts';
 import { resamplePolyline } from '../geom/resample.ts';
-import { VEHICLE_ROADS } from '../osm/classify.ts';
 import { tag, type Footprint, type RoadLine, type TileFeature } from './features.ts';
 import { interiorRuns, lineLength, polygonArea, ringDistance, type Polygon, type XZ } from './geometry.ts';
 import { RULES } from './rules.ts';
@@ -122,7 +121,7 @@ export function reviewRemoval(fp: Footprint, roads: readonly RoadLine[], kept: r
     const name = `${road.cls} ${road.id}`;
     const runs = parts.flatMap((r) => interiorRuns(r.line, fp.polygon));
     const level = parts.map((r) => passage(r.feature)).find(Boolean);
-    if (!level && !VEHICLE_ROADS.has(road.cls)) {
+    if (!level && !road.vehicle) {
       if (runs.length) foot = name;
       continue;
     }
