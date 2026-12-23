@@ -7,7 +7,7 @@
 - Small Ganesh, Kumari and Kali shrines are scattered across the tile, mostly as map points with no building footprint. Silver City Apartments, tagged at 17 storeys at (764, 638), is the tallest block in the tile.
 - Sensory detail: the busy student streets, with college and consultancy signboards on every facade.
 
-Data notes: a duplicate footprint of the Chaarkhaal compound (tagged as a prison in the map data) is removed. Colleges, schools, hospitals, the National Academy Hall and the compound use the institutional style; banks, Kathmandu Plaza and large offices use the glass commercial style; tagged towers of 9 to 17 storeys keep their levels. Roadside shrines are placed at the temple points.
+Data notes: Colleges, schools, hospitals, the National Academy Hall and the compound use the institutional style; banks, Kathmandu Plaza and large offices use the glass commercial style; tagged towers of 9 to 17 storeys keep their levels. Roadside shrines are placed at the temple points.
 
 ## POIs
 

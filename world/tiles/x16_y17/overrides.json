@@ -2,9 +2,6 @@
   "zone": "suburb",
   "defaultLevels": 4,
   "buildings": {
-    "a5389659": {
-      "remove": true
-    },
     "a389492476": {
       "style": "institutional",
       "roof": "flat"
@@ -188,5 +185,5 @@
     }
   },
   "roads": {},
-  "notes": "Kamalpokhari: dense four-storey RCC blocks with colleges, coaching and consultancy offices along Pashupati Sadak, Putalisadak and Kamaladi. Colleges, schools, hospitals, the National Academy Hall and the Chaarkhaal compound use the institutional style; banks, Kathmandu Plaza and large offices use the glass commercial style; tagged towers (9 to 17 storeys) keep their levels. A duplicate footprint of the Chaarkhaal compound is removed."
+  "notes": "Kamalpokhari: dense four-storey RCC blocks with colleges, coaching and consultancy offices along Pashupati Sadak, Putalisadak and Kamaladi. Colleges, schools, hospitals, the National Academy Hall and the Chaarkhaal compound use the institutional style; banks, Kathmandu Plaza and large offices use the glass commercial style; tagged towers (9 to 17 storeys) keep their levels."
 }

@@ -58,8 +58,7 @@
     },
     "a24586427": {
       "style": "institutional",
-      "roof": "flat",
-      "remove": true
+      "roof": "flat"
     },
     "a24732957": {
       "style": "institutional",
@@ -379,5 +378,5 @@
     }
   },
   "roads": {},
-  "notes": "Babarmahal and the Maitighar and Thapathali edge of Kathmandu: a government and office quarter with ministries, departments and a few mid-rise towers among three-storey RCC lanes. The suburb zone and three-storey default stay. Government, school, college and hospital buildings and the large unlabelled compounds take the institutional style with flat roofs; offices and commercial blocks of five storeys or more take the glass style. Footprints under 8 m2 and one duplicated footprint are removed. Buildings that stand on sloping ground get extra storeys so the uphill wall clears the ground. The Ganesh Mandir POI sits inside a small footprint, styled as a brick temple with a pitched roof; the Hanumansthan and wayside shrine POIs have no footprint and get shrine props."
+  "notes": "Babarmahal and the Maitighar and Thapathali edge of Kathmandu: a government and office quarter with ministries, departments and a few mid-rise towers among three-storey RCC lanes. The suburb zone and three-storey default stay. Government, school, college and hospital buildings and the large unlabelled compounds take the institutional style with flat roofs; offices and commercial blocks of five storeys or more take the glass style. Footprints under 8 m2 are removed. Buildings that stand on sloping ground get extra storeys so the uphill wall clears the ground. The Ganesh Mandir POI sits inside a small footprint, styled as a brick temple with a pitched roof; the Hanumansthan and wayside shrine POIs have no footprint and get shrine props."
 }

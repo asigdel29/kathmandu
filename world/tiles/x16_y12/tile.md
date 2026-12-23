@@ -6,7 +6,7 @@
 - The south and south-west edge of the tile, towards Lagankhel and Thaina-Prayagpokhari Road, turns to concrete blocks: Patan Hospital, Lalitpur Mall, banks, schools and shops along the wider roads.
 - Sensory detail: shopfronts selling metalwork and carved souvenirs, flower sellers setting up in front of the temples, and the echo of footsteps on brick in the lanes.
 
-Data notes: the tile keeps the patan-core zone with a default of four storeys. The temples around the square carry height tags of about one metre, so they are given real storey counts, temple brick and pitched roofs. The palace blocks and the Kumari house keep brick with flat roofs. The hospital, the mall, the schools, the bank and the shop buildings in the south are set to flat-roofed institutional or RCC. Nine footprints under 5 m² around the square are removed. Shrine props are placed at the worship points that are not drawn as buildings (the others sit inside a footprint that is already styled as a temple); the Mahabuddha temple is left to its own landmark card.
+Data notes: the tile keeps the patan-core zone with a default of four storeys. The temples around the square carry height tags of about one metre, so they are given real storey counts, temple brick and pitched roofs. The palace blocks and the Kumari house keep brick with flat roofs. The hospital, the mall, the schools, the bank and the shop buildings in the south are set to flat-roofed institutional or RCC. Seven footprints under 5 m² around the square are removed. Shrine props are placed at the worship points that are not drawn as buildings (the others sit inside a footprint that is already styled as a temple); the Mahabuddha temple is left to its own landmark card.
 
 ## POIs
 
@@ -29,7 +29,7 @@ Data notes: the tile keeps the patan-core zone with a default of four storeys. T
 - n11263757988 — Bishokarma Temple — roadside shrine; shrine prop
 - n9942157417 — शाक्यमुनी बुद्ध (Shakyamuni Buddha) — Buddhist shrine in the east; shrine prop
 - n4364887008 — jyaba bahi (Jestha Barna Mahabihar) — Buddhist shrine on Okubhal road; shrine prop
-- n6547051258 — गणेश मन्दिर (Ganesh Mandir) — Ganesh shrine in the north-west; shrine prop
+- n6547051258 — गणेश मन्दिर (Ganesh Mandir) — Ganesh shrine in the north-west; shrine prop nearby at (189, 79)
 - n3536490703 — Purnachandi Mandir — shrine at the north-west edge; shrine prop
 
 ## Mission hooks

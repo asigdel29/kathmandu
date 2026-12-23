@@ -6,7 +6,7 @@
 - Rudramati Marg is the main tertiary road: it runs along the river on the north side of the tile near (520 to 780, 70 to 110) and carries the taxis. The secondary road Bagmati Corridor Yela Marga enters at the west edge (0, 132).
 - Sensory detail: river-side paths and green strips on the north, then crowded hostel and college lanes with study centres and small shops on the south.
 
-Data notes: three hostel footprints that were mapped twice (relation parts duplicating the way outlines) are removed; schools, colleges, offices and campus buildings use the institutional style; the tile default stays at three storeys.
+Data notes: schools, colleges, offices and campus buildings use the institutional style; the tile default stays at three storeys.
 
 ## POIs
 

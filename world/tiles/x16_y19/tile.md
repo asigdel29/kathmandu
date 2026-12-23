@@ -11,7 +11,7 @@ Data notes: the zone stays `suburb` with the default raised to four storeys to m
 ## POIs
 
 - n1898492938 — श्री स्वेत काली माई मन्दिर (Shree Sweta Kali Mai Mandir) — small Hindu temple, drawn as a two-storey brick building at the east edge
-- n2003952917 — नील सरसवती (Nil Saraswati) — Hindu shrine on Nil Saraswati Marga, drawn as a roadside shrine prop
+- n2003952917 — नील सरसवती (Nil Saraswati) — Hindu shrine on Nil Saraswati Marga, drawn as a roadside shrine prop nearby at (611, 477)
 - n2007688383 — Cell Tower — mapped mast in the middle of the tile, not rendered
 - n4925809505 — सरस्वती मन्दिर (Saraswati Mandir) — shrine a few metres from Nil Saraswati, drawn as a roadside shrine prop
 
