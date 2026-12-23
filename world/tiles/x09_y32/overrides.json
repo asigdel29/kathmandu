@@ -1,0 +1,50 @@
+{
+  "buildings": {
+    "a683227352": {
+      "remove": true
+    },
+    "a683227356": {
+      "remove": true
+    },
+    "a683227436": {
+      "remove": true
+    },
+    "a683227444": {
+      "remove": true
+    },
+    "a683232044": {
+      "remove": true
+    },
+    "a683232054": {
+      "remove": true
+    },
+    "a2132792846": {
+      "remove": true
+    },
+    "a2132873174": {
+      "remove": true
+    },
+    "a2264344124": {
+      "remove": true
+    },
+    "a2265004746": {
+      "remove": true
+    },
+    "a2265009468": {
+      "remove": true
+    },
+    "a683227374": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a393900544": {
+      "style": "temple_brick"
+    },
+    "a2120990206": {
+      "style": "institutional"
+    },
+    "a2120996466": {
+      "style": "institutional"
+    }
+  }
+}
