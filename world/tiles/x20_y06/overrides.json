@@ -1,0 +1,16 @@
+{
+  "buildings": {
+    "a448775140": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "District Pre-Primary Health Post"
+    },
+    "a448775146": {
+      "style": "institutional",
+      "levels": 3,
+      "roof": "flat",
+      "name": "Shree Damaitar Lower Secondary School"
+    }
+  }
+}

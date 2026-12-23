@@ -1,0 +1,67 @@
+{
+  "buildings": {
+    "a692969734": {
+      "remove": true
+    },
+    "a440445370": {
+      "style": "institutional"
+    },
+    "a440445374": {
+      "style": "institutional"
+    },
+    "a440445380": {
+      "style": "institutional"
+    },
+    "a440445384": {
+      "style": "institutional"
+    },
+    "a440445388": {
+      "style": "institutional"
+    },
+    "a440445390": {
+      "style": "institutional"
+    },
+    "a440445394": {
+      "style": "institutional"
+    },
+    "a448507642": {
+      "style": "institutional"
+    },
+    "a448637240": {
+      "style": "institutional"
+    },
+    "a448637258": {
+      "style": "institutional"
+    },
+    "a448637260": {
+      "style": "institutional"
+    },
+    "a448637276": {
+      "style": "institutional"
+    },
+    "a448637280": {
+      "style": "institutional"
+    },
+    "a448637282": {
+      "style": "institutional"
+    },
+    "a450871980": {
+      "style": "institutional"
+    },
+    "a450871982": {
+      "style": "institutional"
+    },
+    "a682466560": {
+      "style": "institutional"
+    },
+    "a685756858": {
+      "style": "temple_brick"
+    },
+    "a999168210": {
+      "style": "tin_shed"
+    },
+    "a999204730": {
+      "style": "tin_shed"
+    }
+  }
+}
