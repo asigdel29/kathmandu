@@ -1,0 +1,44 @@
+{
+  "buildings": {
+    "a692478036": {
+      "remove": true
+    },
+    "a414372022": {
+      "style": "institutional",
+      "levels": 4,
+      "roof": "flat"
+    },
+    "a414372024": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a447037406": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "flat",
+      "name": "Shree Natheswori Primary School"
+    },
+    "a682829766": {
+      "style": "institutional",
+      "name": "Manaslu World Scool"
+    },
+    "a683414208": {
+      "style": "institutional",
+      "name": "Kageshwori Manohara Ward 3 Office"
+    },
+    "a2401977278": {
+      "style": "institutional",
+      "name": "Kageshwori Manohara Youth Club (KMYC-Nepal)"
+    },
+    "a683414144": {
+      "levels": 2
+    },
+    "a683414196": {
+      "levels": 3
+    },
+    "a692478084": {
+      "levels": 3
+    }
+  }
+}
