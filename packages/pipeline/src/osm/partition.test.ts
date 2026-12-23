@@ -5,7 +5,8 @@ import { partition } from './partition.ts';
 const FIX = new URL('../../test/fixtures/mini.geojsonl', import.meta.url).pathname;
 
 it('writes tile-local features per tile and a summary with neighborhood and kind', async () => {
-  const out = mkdtempSync(`${tmpdir()}/ktm-part-`);
+  const dir = mkdtempSync(`${tmpdir()}/ktm-part-`);
+  const out = `${dir}/features`;
   const summary = await partition({ input: FIX, outDir: out });
   const t14 = readFileSync(`${out}/x14_y17.geojsonl`, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const t15 = readFileSync(`${out}/x15_y17.geojsonl`, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -17,6 +18,9 @@ it('writes tile-local features per tile and a summary with neighborhood and kind
   expect(road14.properties.borderEnd).toBe(true);
   expect(summary.tiles['x14_y17']).toMatchObject({ buildings: 1, roads: 1, kind: 'terrain', neighborhood: 'Basantapur' });
   expect(summary.tiles['x15_y17']).toMatchObject({ roads: 1 });
+  const published = JSON.parse(readFileSync(`${dir}/partition-summary.json`, 'utf8'));
+  expect(Object.hasOwn(published, 'input'), 'the public summary must not name the local input').toBe(false);
+  expect(published).toEqual(summary);
 });
 
 it('carries grades into the tile features and counts them per tile and in total', async () => {
