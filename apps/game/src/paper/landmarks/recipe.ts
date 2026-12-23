@@ -16,6 +16,7 @@ import { plinth } from './plinth.ts';
 import { shikhara } from './shikhara.ts';
 import { site } from './site.ts';
 import { stupa } from './stupa.ts';
+import { waterSheet } from './water.ts';
 import type { KitContext, Landmark, Solid } from './types.ts';
 
 export interface BuildContext {
@@ -24,6 +25,8 @@ export interface BuildContext {
   footprint?: Pt[];
   /** Ground height over the anchor at a point in the hero's frame (the printed page follows it). */
   heightAt?: (x: number, z: number) => number;
+  /** The ground at the anchor, m above sea level (what `site.water.elevation` is measured against); no water is drawn without it. */
+  anchorHeight?: number;
 }
 
 export interface PaperHero {
@@ -127,6 +130,12 @@ export function buildPaperHero(recipe: PaperRecipe, ctx: BuildContext): PaperHer
       group.add(lm.group); stats.site = 1; Object.assign(stats, { siteCards: countMeshes(lm.group) });
       if (s.kind === 'terrace') { baseY = s.height; if (lm.heightAt) { walk.push(lm.heightAt); siteLid = lm.heightAt; } }
     }
+  }
+  // standing water: a level sheet on its own outline or the footprint, at its elevation over the anchor ground (surveyed: never scaled)
+  const waterRing = (s.water?.ring as Pt[] | undefined) ?? ctx.footprint;
+  if (s.water && ctx.anchorHeight !== undefined && waterRing && waterRing.length >= 3) {
+    const lm = waterSheet(waterRing, s.water.elevation - ctx.anchorHeight, kit, (s.water.islands ?? []) as { ring: Pt[]; height: number }[]);
+    group.add(lm.group); Object.assign(stats, lm.stats);
   }
 
   const add = (lm: Landmark, x: number, z: number, yawDeg = 0, scale = 1, y = baseY, seedTag?: string) => {

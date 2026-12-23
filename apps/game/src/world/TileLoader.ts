@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { tileGltfLoader } from './tileGltf.ts';
-import { HEIGHTMAP_N, inGrid, parseTileId, tileId, tileOrigin, type TileId } from '@ktm/geo';
+import { HEIGHTMAP_N, inGrid, parseTileId, TILE_SIZE_M, tileId, tileOrigin, type TileId } from '@ktm/geo';
 import type { LabelsFile, Manifest, Nav, Places, PropsFile, ShopsFile, StopsFile, TileMeta, Transit } from '@ktm/schema';
 import { nextFrame } from '../frame.ts';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { waterTriangles } from '../sail/waterTris.ts';
-import { inAerodrome } from '../air/aerodrome.ts';
+import type { TileWater } from './heroWater.ts';
 import { WallGrid } from '../physics/walls.ts';
 import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';
 import { boundTile, tileSphere } from './tileBounds.ts';
@@ -95,6 +95,20 @@ function streetsOf(nav: Nav | undefined, o: { x: number; z: number }): number[] 
   return streets;
 }
 
+/** The world box of the aerodrome fence (air/aerodrome.json; a test holds the two together): the airfield's flat decree reaches the tiles it meets. */
+export const AERODROME_BOX = [-2025.4, -1287.6, -117.9, 2680.3] as const;
+
+/** The grid cells of the heroes with standing water: its decree reaches each and its eight neighbours. */
+export function wetTiles(heroes: Manifest['heroes']): { i: number; j: number }[] {
+  return Object.values(heroes).filter((h) => (h.paper as { site?: { water?: unknown } } | undefined)?.site?.water).map((h) => parseTileId(h.tile));
+}
+
+/** Whether ground flat by decree can lie on a tile: it meets the aerodrome box, or it is a water hero's tile or one next to it. */
+export function decreeReaches(id: TileId, wet: readonly { i: number; j: number }[]): boolean {
+  const o = tileOrigin(id), t = parseTileId(id), [x0, z0, x1, z1] = AERODROME_BOX;
+  return (o.x <= x1 && o.x + TILE_SIZE_M >= x0 && o.z <= z1 && o.z + TILE_SIZE_M >= z0) || wet.some((w) => Math.abs(w.i - t.i) <= 1 && Math.abs(w.j - t.j) <= 1);
+}
+
 export class TileLoader {
   private gltf = tileGltfLoader();
   private heights = new Map<TileId, Promise<Float32Array | undefined>>();
@@ -102,7 +116,18 @@ export class TileLoader {
   private heightsIn = new Map<TileId, Float32Array>();
   /** Page stats of the tiles built so far (the capture hook reads them). */
   readonly pageStats = new Map<TileId, PageStats>();
-  constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials) {}
+  /**
+   * Ground flat by decree (world/groundDecree.ts: the airfield and the heroes' standing water): a chunk of its own,
+   * asked for only by a tile that the aerodrome box or a water hero's tile reaches.
+   */
+  private decree?: Promise<TileWater>;
+  private wet: { i: number; j: number }[];
+  constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials) {
+    this.wet = wetTiles(manifest.heroes ?? {});
+  }
+  private ground(id: TileId): Promise<TileWater> | undefined {
+    return decreeReaches(id, this.wet) ? (this.decree ??= import('./groundDecree.ts').then((k) => k.groundDecree(this.manifest.heroes ?? {}))) : undefined;
+  }
 
   /** The priority the files are asked for with: 'high' while the loading screen waits for them, so they come before anything else the page fetches. */
   priority: RequestPriority = 'auto';
@@ -138,6 +163,8 @@ export class TileLoader {
         const buf = await r.arrayBuffer();
         let h: Float32Array;
         try { h = readHeight(buf); } catch (e) { console.warn(`tile ${id}:`, e); return undefined; }
+        const w = await this.ground(id);
+        if (w) h = w.cut(id, h);
         this.heightsIn.set(id, h); return h;
       }).catch(() => undefined) : Promise.resolve(undefined);
       this.heights.set(id, p);
@@ -168,7 +195,9 @@ export class TileLoader {
     ]);
     if (!height) throw new Error('height.f32: missing');
     const near = new Map<string, Float32Array | undefined>(around.map(([dc, dr], k) => [`${dc},${dr}`, rest[k]]));
-    const tile: LoadedTile = { id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, meta, height, page: undefined as unknown as TilePage, waterTris: waterTriangles(water, o.x, o.z) };
+    const hw = await this.ground(id), wt = waterTriangles(water, o.x, o.z);
+    hw?.dry(id, water);
+    const tile: LoadedTile = { id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, meta, height, page: undefined as unknown as TilePage, waterTris: hw ? hw.boats(wt) : wt };
     // every mesh of the tile is culled by this sphere: none scans its vertices for its own when it is first in view
     const sphere = tileSphere(height);
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
@@ -209,7 +238,7 @@ export class TileLoader {
     tile.page = await stage(() => timed('page', async () => buildPage({
       id, lod: preview ? 1 : lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
-      flat: (x, z) => inAerodrome(o.x + x, o.z + z), pause: () => (stagePace.task ? nextTask() : nextFrame()),
+      flat: hw && ((x, z) => hw.flat(o.x + x, o.z + z)), pause: () => (stagePace.task ? nextTask() : nextFrame()),
     })));
     this.pageStats.set(id, tile.page.stats);
     boundTile(tile.page.group, sphere);

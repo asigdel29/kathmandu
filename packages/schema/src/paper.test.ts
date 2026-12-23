@@ -41,6 +41,47 @@ describe('ensemble part ground', () => {
   });
 });
 
+describe('site water', () => {
+  const withSite = (site: Record<string, unknown>) => ({ ...ensemble(PAGODA), site });
+  it('is absent when a recipe does not name it, on every site default', () => {
+    for (const site of [undefined, { kind: 'page' }, { kind: 'terrace', height: 0.5 }]) {
+      const r = PaperRecipe.parse(site ? withSite(site) : ensemble(PAGODA));
+      expect('water' in r.site, JSON.stringify(site)).toBe(false);
+    }
+  });
+  it('takes a surface elevation, with or without its own outline, on any site kind', () => {
+    const ring = [[0, 0], [30, 0], [30, 20], [0, 20]];
+    for (const site of [{ water: { elevation: 1391.5 } }, { kind: 'none', water: { elevation: 1391.5, ring } }, { kind: 'page', water: { elevation: 1400 } }]) {
+      const r = PaperRecipe.safeParse(withSite(site));
+      expect(r.success, JSON.stringify(site)).toBe(true);
+    }
+    const r = PaperRecipe.parse(withSite({ water: { elevation: 1391.5, ring } }));
+    expect(r.site.water).toEqual({ elevation: 1391.5, ring });
+    expect(PaperRecipe.parse(JSON.parse(JSON.stringify(r)))).toEqual(r);
+  });
+  it('rejects water with no elevation, an outline of two points, an unknown key, an elevation off the valley', () => {
+    for (const water of [{}, { elevation: 1391, ring: [[0, 0], [1, 1]] }, { elevation: 1391, depth: 2 }, { elevation: 12 }, { elevation: 9000 }]) {
+      expect(PaperRecipe.safeParse(withSite({ water })).success, JSON.stringify(water)).toBe(false);
+    }
+  });
+  it('lets a lake stand with no parts, and nothing else', () => {
+    const lake = { version: 1, kit: 'ensemble', seed: 3, site: { kind: 'none', water: { elevation: 1391 } }, params: { parts: [] } };
+    expect(PaperRecipe.safeParse(lake).success).toBe(true);
+    const dry = PaperRecipe.safeParse({ ...lake, site: { kind: 'page' } });
+    expect(dry.success).toBe(false);
+    expect(dry.error?.issues[0]?.path.join('.')).toBe('params.parts');
+  });
+  it('takes islands standing out of the water, and leaves them out when not given', () => {
+    const islet = { ring: [[30, -60], [40, -60], [40, -50], [30, -50]], height: 0.6 };
+    const r = PaperRecipe.parse(withSite({ water: { elevation: 1391, islands: [islet] } }));
+    expect(r.site.water?.islands).toEqual([islet]);
+    expect('islands' in PaperRecipe.parse(withSite({ water: { elevation: 1391 } })).site.water!).toBe(false);
+    for (const bad of [{ ...islet, height: 9 }, { ...islet, height: -1 }, { ring: [[0, 0], [1, 1]], height: 0.5 }, { ...islet, tree: true }, { ring: islet.ring }]) {
+      expect(PaperRecipe.safeParse(withSite({ water: { elevation: 1391, islands: [bad] } })).success, JSON.stringify(bad)).toBe(false);
+    }
+  });
+});
+
 describe('the heroes in world/heroes', () => {
   const dir = fileURLToPath(new URL('../../../world/heroes/', import.meta.url));
   const slugs = readdirSync(dir).filter((s) => existsSync(`${dir}${s}/paper.json`));
@@ -54,6 +95,12 @@ describe('the heroes in world/heroes', () => {
         const asked = raw.params.parts![i]!;
         for (const k of ['ground', 'fitTo', 'baseY'] as const) expect(k in p, `${slug} part ${i} ${k}`).toBe(k in asked);
       });
+    }
+  });
+  it('parse with no site water unless the recipe opts in', () => {
+    for (const slug of slugs) {
+      const raw = JSON.parse(readFileSync(`${dir}${slug}/paper.json`, 'utf8')) as { site?: Record<string, unknown> };
+      expect('water' in PaperRecipe.parse(raw).site, slug).toBe('water' in (raw.site ?? {}));
     }
   });
 });
