@@ -1,10 +1,10 @@
 { "props": [
-  {"type": "shrine", "x": 493.72, "y": 192.99, "z": 325.34, "rotY": 0.785, "scale": 1},
+  {"type": "shrine", "x": 495.52, "y": 193.01, "z": 324.94, "rotY": 0.785, "scale": 1},
   {"type": "shrine", "x": 57.17, "y": 183.84, "z": 509.74, "rotY": 0.785, "scale": 1},
-  {"type": "shrine", "x": 127.33, "y": 173.14, "z": 674.7, "rotY": 0.785, "scale": 1},
+  {"type": "shrine", "x": 125.73, "y": 173.14, "z": 675.5, "rotY": 0.785, "scale": 1},
   {"type": "shrine", "x": 466.93, "y": 187.78, "z": 425.43, "rotY": 0.785, "scale": 1},
-  {"type": "shrine", "x": 131.74, "y": 172.62, "z": 680.77, "rotY": 0.785, "scale": 1},
-  {"type": "shrine", "x": 471.05, "y": 188.11, "z": 393.71, "rotY": 0.785, "scale": 1},
+  {"type": "shrine", "x": 127.54, "y": 172.73, "z": 679.77, "rotY": 0.785, "scale": 1},
+  {"type": "shrine", "x": 467.05, "y": 187.18, "z": 391.31, "rotY": 0.785, "scale": 1},
   {"type": "shrine", "x": 455.22, "y": 184.94, "z": 397.43, "rotY": 0.785, "scale": 1},
   {"type": "prayer_flags", "x": 463, "y": 186.34, "z": 392, "rotY": 0.4, "scale": 1},
   {"type": "taxi_spawn", "x": 723.94, "y": 186.49, "z": 171.98, "rotY": -2.075, "scale": 1},
@@ -15,9 +15,9 @@
   {"type": "ped_spawn", "x": 573.16, "y": 204.28, "z": 102.27, "rotY": 2.656, "scale": 1},
   {"type": "ped_spawn", "x": 533.48, "y": 209.42, "z": 122.2, "rotY": -0.325, "scale": 1},
   {"type": "ped_spawn", "x": 658.55, "y": 182.32, "z": 175.08, "rotY": -1.279, "scale": 1},
-  {"type": "ped_spawn", "x": 357.16, "y": 170.69, "z": 517.27, "rotY": -1.053, "scale": 1},
+  {"type": "ped_spawn", "x": 356.56, "y": 170.4, "z": 516.47, "rotY": -1.053, "scale": 1},
   {"type": "ped_spawn", "x": 249.53, "y": 166.02, "z": 709.21, "rotY": 1.355, "scale": 1},
-  {"type": "ped_spawn", "x": 406.15, "y": 168.81, "z": 740.18, "rotY": 1.342, "scale": 1},
+  {"type": "ped_spawn", "x": 405.55, "y": 168.66, "z": 739.98, "rotY": 1.342, "scale": 1},
   {"type": "ped_spawn", "x": 94.91, "y": 182.92, "z": 485.94, "rotY": 1.277, "scale": 1},
   {"type": "ped_spawn", "x": 492.67, "y": 205.39, "z": 174.43, "rotY": 0.108, "scale": 1}
 ] }

@@ -19,12 +19,6 @@
     "a416059726": {
       "remove": true
     },
-    "a2313218170": {
-      "remove": true
-    },
-    "a2313249594": {
-      "remove": true
-    },
     "a7061859": {
       "levels": 2,
       "roof": "pitched",
@@ -403,5 +397,5 @@
     }
   },
   "roads": {},
-  "notes": "Dense low-rise quarter on the east side of Bhaktapur, kept as suburb with three storeys by default. Small footprints within 55 m of Nawadurga Temple and Dipankar Vihar are styled as Newar brick. Nawadurga Temple is styled by id; the Swastik Guesthouse keeps its tagged six storeys with a pastel finish; the round tower at the east side is set to 12 m. Eight footprints are removed: five slivers under 6 m2, a 11 m2 block inside the temple footprint, and two houses drawn across a footpath at the west edge."
+  "notes": "Dense low-rise quarter on the east side of Bhaktapur, kept as suburb with three storeys by default. Small footprints within 55 m of Nawadurga Temple and Dipankar Vihar are styled as Newar brick. Nawadurga Temple is styled by id; the Swastik Guesthouse keeps its tagged six storeys with a pastel finish; the round tower at the east side is set to 12 m. Six footprints are removed: five slivers under 6 m2 and a 11 m2 block inside the temple footprint."
 }

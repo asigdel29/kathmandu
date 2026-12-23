@@ -1,39 +1,6 @@
 {
   "zone": "bhaktapur-core",
   "buildings": {
-    "a2315383906": {
-      "remove": true
-    },
-    "a2315366834": {
-      "remove": true
-    },
-    "a2315366832": {
-      "remove": true
-    },
-    "a2315475772": {
-      "remove": true
-    },
-    "a2315383936": {
-      "remove": true
-    },
-    "a2315802660": {
-      "remove": true
-    },
-    "a2315802658": {
-      "remove": true
-    },
-    "a2315802656": {
-      "remove": true
-    },
-    "a2315802654": {
-      "remove": true
-    },
-    "a2315794482": {
-      "remove": true
-    },
-    "a2315383896": {
-      "remove": true
-    },
     "a170940682": {
       "height": 30,
       "roof": "pitched",
@@ -120,5 +87,5 @@
       "style": "temple_brick"
     }
   },
-  "notes": "Eleven footprints drawn across the pedestrian lanes at the east edge are removed. Monument footprints get storey counts instead of their plinth heights."
+  "notes": "Monument footprints get storey counts instead of their plinth heights."
 }

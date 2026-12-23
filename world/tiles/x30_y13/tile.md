@@ -6,7 +6,7 @@
 - Two older shrines sit in the west: Nawadurga Temple and the Buddhist Dipankar Vihar, each with a ring of small brick-fronted houses around it.
 - Sensory detail: water standing in the ponds between the houses, and the sound of temple bells over the lanes in the morning.
 
-Data notes: the zone stays suburb and every building keeps three storeys unless tagged; only the Swastik Guesthouse carries its own height (six storeys). Small footprints around Nawadurga and Dipankar Vihar are styled Newar brick. Eight footprints are removed: five slivers under 6 m2, one block inside the Nawadurga footprint, and two houses drawn across a footpath.
+Data notes: the zone stays suburb and every building keeps three storeys unless tagged; only the Swastik Guesthouse carries its own height (six storeys). Small footprints around Nawadurga and Dipankar Vihar are styled Newar brick. Six footprints are removed: five slivers under 6 m2 and one block inside the Nawadurga footprint.
 
 ## POIs
 

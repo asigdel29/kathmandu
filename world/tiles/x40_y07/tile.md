@@ -21,7 +21,7 @@ Data notes: 13 footprints are removed (7 under 8 m² and 6 lying more than half 
 - n10230034876 — कृष्ण मन्दिर (Krishna Mandir) — temple on Dachhutole at (643, 437)
 - n10230034879 — Sir Ganesh Temple — Ganesh shrine on Duchhutole at (341, 437), shrine prop
 - n7296285160 — क्वबाहाः (Kwabaha) — Buddhist site at (760, 658) with prayer flags
-- n10230034868 — बेथशालोम बनेपा चर्च (Bethshalom Banepa Church) — church in the north-west at (232, 206), shrine prop
+- n10230034868 — बेथशालोम बनेपा चर्च (Bethshalom Banepa Church) — church in the north-west at (232, 206), no prop
 - n10230034946 — Merryland Heath Care — hospital node on Teendobato at (340, 732)
 - n10235132747 — Bamel Cinema — cinema node on Poolbazzar at the western edge (11, 551)
 
