@@ -66,6 +66,8 @@ No screen needs a keyboard:
 - Tap the missions tag, or the mission card, to open the mission list. The list has `Abandon` and `Close` buttons.
 - The search card, the landmarks card and the Drive picker each have a `Close` button.
 
+When the window loses focus or the phone turns, each held button and the stick let go.
+
 Each button is 44 px or more on each side. A card that is taller than the screen scrolls. A pinch does not zoom the page.
 
 On a phone on its side (500 px of height or less), the camera buttons lie in one row and the speed tag is in the bottom middle.
@@ -97,7 +99,7 @@ The code is in `apps/game/src/ui/firstSteps.ts`.
 - The tag shows the control of the device that the player used last. On touch, it names no keyboard key.
 - The tag shows on foot and on the map camera. It does not show in a ride, in a pause or in a menu.
 - The tag does not stop the world and does not animate.
-- The tag covers no control and does not cover the walker. It takes the place of the idle missions hint.
+- The tag covers no control and does not cover the walker. With a mouse or a keyboard it takes the place of the idle missions hint. On touch the hint stays, because it opens the mission list.
 - After 3 minutes on the screen with one step, over all visits, the tag goes away for good (`stepTime` in the save).
 - The save entry keeps the step still to do (`firstStep`). After the last step it keeps `controlsSeen`.
   A save with `controlsSeen` shows no step.

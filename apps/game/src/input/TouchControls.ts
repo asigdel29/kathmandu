@@ -98,7 +98,13 @@ export class TouchControls {
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
     parent.append(this.root);
     document.addEventListener('click', this.tapKey);
+    // a finger can leave without an end: the window loses focus, or the phone turns and the control moves from under it
+    window.addEventListener('blur', this.letGo);
+    this.turned.addEventListener('change', this.letGo);
   }
+
+  private readonly turned = matchMedia('(orientation: portrait)');
+  private readonly letGo = (): void => { this.release(); };
 
   /** A part of the page that stands for a key (`data-tap-key`: the minimap, the missions tag, a close button): a tap presses it once. */
   private readonly tapKey = (e: Event): void => {
@@ -111,6 +117,8 @@ export class TouchControls {
   /** Take the layout off the page (the device has a fine pointer now) and let go of what it held. */
   dispose(): void {
     document.removeEventListener('click', this.tapKey);
+    window.removeEventListener('blur', this.letGo);
+    this.turned.removeEventListener('change', this.letGo);
     this.release();
     this.root.remove();
   }

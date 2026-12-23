@@ -47,6 +47,12 @@ async function fits(page: Page, selector: string): Promise<void> {
   expect(box.y + box.height, `${selector} bottom`).toBeLessThanOrEqual(vp.height + 1);
 }
 
+/** Whether the part reaches into the middle of the screen, where the walker stands. */
+const overWalker = (page: Page, selector: string) => page.evaluate((s) => {
+  const r = document.querySelector(s)!.getBoundingClientRect();
+  return r.left < innerWidth / 2 + 30 && r.right > innerWidth / 2 - 30 && r.top < innerHeight / 2 + 40 && r.bottom > innerHeight / 2 - 40;
+}, selector);
+
 /** Two fingers moving apart on the open map draw it at a larger scale: the picture changes and the page does not zoom. */
 async function pinchOpen(page: Page): Promise<void> {
   const vp = page.viewportSize()!;
@@ -71,8 +77,6 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
       const errors: Error[] = [];
       page.on('pageerror', (e) => { errors.push(e); });
       await load(page);
-      const dismiss = page.locator('[data-card="controls"] button');
-      if (await dismiss.isVisible()) await dismiss.tap();
       expect(await badTargets(page), 'driving').toEqual([]);
       expect(await overlaps(page, HUD), 'driving').toEqual([]);
 
@@ -129,6 +133,84 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
       }
       expect(await page.evaluate(() => [scrollX, scrollY, visualViewport!.scale])).toEqual([0, 0, 1]);
       expect(errors, 'page errors').toEqual([]);
+    });
+
+    test('on a first visit, toasts and the step tag cover nothing, and a paused game keeps its map shut', async ({ page }) => {
+      test.setTimeout(420_000);
+      await load(page);
+      await page.locator('.touch-door').tap(); // leave the taxi: the first step shows
+      const step = page.locator('#hud .tag.step');
+      await expect(step).toBeVisible();
+
+      await page.evaluate(() => { (window as unknown as { __ktm: { drive: { toaster: { show(t: object): void } } } }).__ktm.drive.toaster.show({ id: 1, tone: 'plain', text: 'A toast long enough to take a second line on a phone screen, as a fare does' }); });
+      await expect(page.locator('#toasts .toast')).toBeVisible();
+      await page.waitForTimeout(1000); // its rise is over: a tag measured on the way up is not where it rests
+      const around = ['#toasts .toast', '#hud .tag.step', ...HUD];
+      await expect.poll(async () => (await overlaps(page, around)).filter((p) => p.includes('.toast') || p.includes('.tag.step'))).toEqual([]);
+      for (const part of ['#toasts .toast', '#hud .tag.step']) expect(await overWalker(page, part), `${part} is over the walker`).toBe(false);
+
+      // the mission list stays in reach while the steps show
+      await page.locator('#mission .tag.idle').tap();
+      await expect(page.locator('#missions')).toHaveAttribute('data-open', 'true');
+      await page.locator('#missions .list-close').tap();
+
+      // on the map camera the camera buttons leave the step's words clear
+      await page.locator('.touch-view').tap();
+      await expect(page.locator('#touch')).toHaveAttribute('data-mode', 'explore');
+      await expect(step).toBeVisible({ timeout: 30_000 }); // no step while the camera flies up
+      await expect.poll(async () => (await overlaps(page, ['#hud .tag.step', '.hud-cam .btn', ...HUD])).filter((p) => p.includes('.tag.step'))).toEqual([]);
+
+      // paused: a tap where the minimap is does not open the map
+      await page.locator('.hud-tr button[aria-label^="Pause"]').tap();
+      await expect(page.locator('[data-card="pause"]')).toHaveAttribute('data-open', 'true');
+      const box = (await page.locator('#minimap').boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(1000);
+      await expect(page.locator('#map-screen')).toBeHidden();
+    });
+
+    test('no walk or drive control stays on after a lost touch, a blur or a rotation', async ({ page }) => {
+      test.setTimeout(420_000);
+      await page.addInitScript(() => {
+        const held = new Set<string>();
+        (window as unknown as { __held: Set<string> }).__held = held;
+        window.addEventListener('keydown', (e) => held.add(e.code), true);
+        window.addEventListener('keyup', (e) => held.delete(e.code), true);
+      });
+      await load(page);
+      const cdp = await page.context().newCDPSession(page);
+      const finger = (type: 'touchStart' | 'touchMove' | 'touchCancel' | 'touchEnd', x = 0, y = 0) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' || type === 'touchMove' ? [{ x, y, id: 1 }] : [] });
+      const held = () => page.evaluate(() => [...(window as unknown as { __held: Set<string> }).__held]);
+      const touch = page.locator('#touch');
+      const losses: [string, () => Promise<unknown>][] = [
+        ['a lost touch', () => finger('touchCancel')],
+        ['a blur', () => page.evaluate(() => { dispatchEvent(new Event('blur')); })],
+        ['a rotation', () => page.setViewportSize({ width: page.viewportSize()!.height, height: page.viewportSize()!.width })],
+      ];
+      /** Put a finger on the control, take it away in the way named, and see that the control is let go. */
+      const lose = async (x: () => Promise<{ x: number; y: number }>, on: () => Promise<void>, off: () => Promise<void>) => {
+        for (const [name, loss] of losses) {
+          const at = await x();
+          await finger('touchStart', at.x, at.y);
+          await finger('touchMove', at.x, at.y - 30);
+          await on();
+          await loss();
+          await off().catch((e: unknown) => { throw new Error(`still on after ${name}: ${String(e)}`); });
+          await finger('touchEnd').catch(() => {}); // a cancelled touch is over already
+          await page.setViewportSize(viewport);
+        }
+      };
+
+      // driving: the forward button
+      await lose(async () => { const b = (await touch.locator('.touch-go').boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 + 15 }; },
+        () => expect.poll(held).toContain('KeyW'), () => expect.poll(held, { timeout: 5_000 }).not.toContain('KeyW'));
+
+      // on foot: the stick
+      await touch.locator('.touch-door').tap();
+      await expect(touch).toHaveAttribute('data-mode', 'walk');
+      await lose(async () => ({ x: 90, y: page.viewportSize()!.height - 80 }),
+        () => expect(touch).toHaveAttribute('data-stick', 'on'), () => expect(touch).toHaveAttribute('data-stick', 'off', { timeout: 5_000 }));
     });
   });
 }

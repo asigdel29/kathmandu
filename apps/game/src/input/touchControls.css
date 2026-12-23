@@ -51,13 +51,12 @@
 }
 
 /* With thumbs on the lower corners, what stood there moves up: the minimap (smaller) and the waypoint above the stick, the speed tag
-   and the activity card above the buttons, and the notes that rise from the bottom edge above both. The key caps go: there are no keys. */
+   and the activity card above the buttons. The key caps go: there are no keys. */
 @media (pointer: coarse) {
   #minimap { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: scale(.6); transform-origin: 0 100%; }
   #waypoint { bottom: calc(284px + env(safe-area-inset-bottom, 0px)); }
   .hud-br { right: 14px; bottom: 232px; }
   .activity-wrap { bottom: calc(306px + env(safe-area-inset-bottom, 0px)); }
-  #toasts, .notice-wrap { bottom: calc(46% + 8px); }
   .hud-cam .key, .tag.idle .key { display: none; }
 }
 
@@ -77,7 +76,12 @@
   body .center .sheet.front { max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
   body #map-screen .map-close { position: absolute; z-index: 1; right: calc(5vw + 8px + var(--safe-r)); top: calc(5vh + 8px + var(--safe-t)); }
   body #map-screen .map-help { white-space: normal; width: max-content; max-width: 80vw; text-align: center; }
-  body #toasts, body .notice-wrap { bottom: calc(46% + 8px); }
+  /* the notes that rise from the bottom: below the walker and above the speed tag, never in the middle of the screen */
+  body #toasts, body .notice-wrap { bottom: calc(306px + var(--safe-b)); }
+  /* wide enough that a long note takes two lines, not four (from `left: 50%` it would have half the screen) */
+  body #toasts { width: max-content; max-width: calc(100vw - 32px); }
+  /* a map tap under an open card (pause, settings, a list) is not for the map */
+  body:has(.center[data-open='true']) :is(#minimap, #mission .tag) { pointer-events: none; }
   body .drive-wrap, body .picker { --top: calc(140px + 56px * var(--ui-text, 1)); top: var(--top); }
   body .stack.drivepick .sheet.front, body .picker .picker-sheet { max-height: calc(100dvh - var(--top) - 8px - var(--safe-t) - var(--safe-b)); }
   /* the start button stays in reach while the lists scroll under it */
@@ -96,5 +100,10 @@
   body .activity-wrap { right: 50%; bottom: 80px; transform: translateX(50%); }
   body #minimap { bottom: calc(136px + var(--safe-b)); transform: scale(.5); }
   body #waypoint { left: 130px; bottom: 150px; }
+  /* between the stick and the buttons, below the walker */
+  body #toasts, body .notice-wrap { bottom: calc(80px + var(--safe-b)); }
+  body #toasts { max-width: 400px; }
+  /* the camera buttons take the top: the first-run step stands below the mode bar, left of the walker */
+  body .tag.step { left: calc(130px + var(--safe-l)); top: calc(150px + var(--safe-t)); transform: none; max-width: 250px; }
   body .drive-wrap, body .picker { --top: calc(8px + var(--safe-t)); left: auto; right: calc(8px + var(--safe-r)); margin: 0; }
 }
