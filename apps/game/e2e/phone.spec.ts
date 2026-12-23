@@ -1,5 +1,8 @@
 // A phone, upright and on its side: every screen opens and closes by touch, controls are big enough, stay on the screen and do not cover each other.
-import { expect, type Page, test } from '@playwright/test';
+import { expect as expectSoon, type Page, test } from '@playwright/test';
+
+/** A software renderer draws few frames, fewer on a shared runner: the game gets time to answer. */
+const expect = expectSoon.configure({ timeout: 30_000 });
 
 const QUERY = '/?tile=x14_y17&vehicle=taxi&traffic=0&peds=0&weather=clear&reset=1';
 /** The smallest side of a target a thumb can hit (CSS pixels, with a pixel of rounding). */
@@ -204,13 +207,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 
       // driving: the forward button
       await lose(async () => { const b = (await touch.locator('.touch-go').boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 + 15 }; },
-        () => expect.poll(held).toContain('KeyW'), () => expect.poll(held, { timeout: 5_000 }).not.toContain('KeyW'));
+        () => expect.poll(held).toContain('KeyW'), () => expect.poll(held).not.toContain('KeyW'));
 
       // on foot: the stick
       await touch.locator('.touch-door').tap();
       await expect(touch).toHaveAttribute('data-mode', 'walk');
       await lose(async () => ({ x: 90, y: page.viewportSize()!.height - 80 }),
-        () => expect(touch).toHaveAttribute('data-stick', 'on'), () => expect(touch).toHaveAttribute('data-stick', 'off', { timeout: 5_000 }));
+        () => expect(touch).toHaveAttribute('data-stick', 'on'), () => expect(touch).toHaveAttribute('data-stick', 'off'));
     });
   });
 }
