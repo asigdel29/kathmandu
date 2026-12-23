@@ -60,6 +60,17 @@ In Explore the canvas keeps its own gestures: one finger pans, two fingers zoom,
 
 On a touch screen the minimap is smaller and is above the stick. The speed tag is above the buttons.
 
+No screen needs a keyboard:
+
+- Tap the minimap to open the map. One finger pans the map and two fingers zoom it. The `Close` button shuts the map.
+- Tap the missions tag, or the mission card, to open the mission list. The list has `Abandon` and `Close` buttons.
+- The search card, the landmarks card and the Drive picker each have a `Close` button.
+
+Each button is 44 px or more on each side. A card that is taller than the screen scrolls. A pinch does not zoom the page.
+
+On a phone on its side (500 px of height or less), the camera buttons lie in one row and the speed tag is in the bottom middle.
+The pickers use the full height at the right side.
+
 ## The prompt for the action in reach
 
 One HUD tag at the bottom centre names the action that the interact control does now:
@@ -118,6 +129,7 @@ All the edge cards obey the safe-area insets of the device.
 
 - `bun run test`: `jumpFeel.test.ts` (coyote time, the jump buffer, the short hop), `padMap.test.ts` (dead zones, button table), `virtualStick.test.ts` (stick maths), `KeyLatch.test.ts`, `Input.test.ts` (analog input).
 - `bun run e2e`: `controls.spec.ts` uses touch events and a mock gamepad to exit a taxi, walk, enter, drive and exit.
+- `bun run e2e`: `phone.spec.ts` uses each screen by touch at 390x844 and 844x390. It finds small targets and cards that overlap.
 - `bun run e2e`: `jump.spec.ts` compares a held `Space` with a tap.
 - `bun run test`: `haptics.test.ts` (each event's pulse, the 80 ms limit, crash and braking, landings, a browser with no device).
 - `bun run e2e`: `haptics.spec.ts` drives the taxi into a wall with a stub gamepad: one rumble, and none with reduced motion.

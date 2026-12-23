@@ -27,7 +27,7 @@ export class MissionCards {
   private promptKey = '';
   private pipCount = -1;
   private readonly idleCap = cap(keymap.capOf('KeyJ'));
-  private readonly idle = h('div', { class: 'tag idle' }, this.idleCap, h('span', { text: t('mis.idle') }));
+  private readonly idle = h('div', { class: 'tag idle', 'data-tap-key': 'KeyJ' }, this.idleCap, h('span', { text: t('mis.idle') }));
 
   private readonly banner: Card;
   private readonly bannerEls = { tone: h('div', { class: 'b-tone' }), title: h('div', { class: 'b-title' }), detail: h('div', { class: 'b-detail' }) };
@@ -36,6 +36,8 @@ export class MissionCards {
   private readonly list: Card;
   private readonly listBody = h('div', { class: 'rows' });
   private readonly listFoot = h('p', { class: 'foot' });
+  /** Gives up the active mission by touch (the keyboard has Backspace). */
+  private readonly abandon = h('button', { class: 'btn touch-only', type: 'button', 'data-tap-key': 'Backspace' }, h('span', { text: t('mis.abandon') }));
   private listKey = '';
 
   constructor(root: HTMLElement, private handlers: MissionCardsHandlers) {
@@ -43,7 +45,7 @@ export class MissionCards {
     const missionEl = document.getElementById('mission') ?? h('div', { id: 'mission' });
     missionEl.textContent = '';
     const p = this.promptEls;
-    const promptHinge = h('div', { class: 'tag prompt' }, h('div', { class: 'm-head' }, p.title, p.count, p.time), p.line, p.pips);
+    const promptHinge = h('div', { class: 'tag prompt', 'data-tap-key': 'KeyJ' }, h('div', { class: 'm-head' }, p.title, p.count, p.time), p.line, p.pips);
     this.prompt = new Card(h('div', { class: 'prompt-wrap' }, promptHinge), promptHinge, 'top');
     const b = this.bannerEls;
     const bannerHinge = h('div', { class: 'banner-stack' }, sheet('back'), h('div', { class: 'sheet front' }, h('span', { class: 'hole' }), b.tone, b.title, b.detail));
@@ -52,7 +54,8 @@ export class MissionCards {
     if (!missionEl.parentElement) root.append(missionEl);
 
     // Mission list (J). It goes first in the root, under the pause and controls cards.
-    const listHinge = h('div', { class: 'stack list' }, sheet('back2'), sheet('back1'), h('div', { class: 'sheet front' }, heading('मिशन', 'Missions'), this.listBody, this.listFoot));
+    const listHinge = h('div', { class: 'stack list' }, sheet('back2'), sheet('back1'), h('div', { class: 'sheet front' }, heading('मिशन', 'Missions'), this.listBody, this.listFoot,
+      this.abandon, h('button', { class: 'btn primary touch-only list-close', type: 'button', 'data-tap-key': 'KeyJ' }, h('span', { text: t('set.close') }))));
     this.list = new Card(h('div', { id: 'missions', class: 'center', role: 'dialog', 'aria-label': t('mis.aria') }, listHinge), listHinge, 'top');
     root.prepend(this.list.outer);
     keymap.onChange(() => { this.idleCap.textContent = keymap.capOf('KeyJ'); });
@@ -113,5 +116,6 @@ export class MissionCards {
       return btn;
     }));
     this.listFoot.textContent = v.footer;
+    this.abandon.hidden = !v.rows.some((r) => r.active);
   }
 }

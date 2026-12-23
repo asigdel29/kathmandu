@@ -40,11 +40,14 @@ export class DrivePicker {
       b.addEventListener('click', () => { this.model.pickActivity(a.id); this.sync(); });
       this.activityBtns.set(a.id, b); acts.append(b);
     }
+    // a touch screen has no Esc
+    const close = h('button', { class: 'btn touch-only pk-close', type: 'button' }, h('span', { text: t('set.close') }));
+    close.addEventListener('click', () => this.close('pointer'));
     const sheet = (cls: string) => h('div', { class: `sheet ${cls}` });
     const front = h('div', { class: 'sheet front' }, h('span', { class: 'hole' }),
       heading('चलाउनु', 'Drive'),
       this.startLine, h('div', { class: 'pk-label latin', text: t('dp.vehicle') }), veh, h('div', { class: 'pk-label latin', text: t('dp.activity') }), acts, this.hintLine,
-      h('div', { class: 'foot pk-foot' }, this.go, h('span', { class: 'pk-keys', text: t('dp.keys', { k: keymap.capOf('KeyG') }) })));
+      h('div', { class: 'foot pk-foot' }, this.go, close, h('span', { class: 'pk-keys', text: t('dp.keys', { k: keymap.capOf('KeyG') }) })));
     const hinge = h('div', { class: 'stack drivepick' }, sheet('back2'), sheet('back1'), front);
     this.card = new Card(h('div', { id: 'drive-picker', class: 'drive-wrap', role: 'dialog', 'aria-label': t('dp.aria') }, hinge), hinge, 'top');
     parent.appendChild(this.card.outer);

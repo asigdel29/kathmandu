@@ -60,3 +60,41 @@
   #toasts, .notice-wrap { bottom: calc(46% + 8px); }
   .hud-cam .key, .tag.idle .key { display: none; }
 }
+
+/* Every screen by touch: targets of 44px, buttons where only a key worked, panels that fit and scroll, and a page that a pinch
+   does not zoom. The `body` prefix wins over the sheets that load after this one. */
+.touch-only { display: none; }
+@media (pointer: coarse) {
+  html, body { touch-action: pan-x pan-y; overscroll-behavior: none; }
+  body .btn.touch-only { display: flex; justify-content: center; }
+  body .btn.touch-only[hidden] { display: none; }
+  body .btn, body #modebar .mode-btn, body #layers-btn, body .rows .row, body #layers-panel .row { min-height: 44px; }
+  .cr-body a { display: inline-block; min-height: 44px; line-height: 44px; }
+  #minimap, #mission .tag.idle, #mission .tag.prompt { pointer-events: auto; }
+  body #minimap { z-index: 3; }
+  #mission .tag.idle { min-height: 44px; box-sizing: border-box; }
+  .btn > .key, .pk-keys, .ex-keys { display: none; }
+  body .center .sheet.front { max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+  body #map-screen .map-close { position: absolute; z-index: 1; right: calc(5vw + 8px + var(--safe-r)); top: calc(5vh + 8px + var(--safe-t)); }
+  body #map-screen .map-help { white-space: normal; width: max-content; max-width: 80vw; text-align: center; }
+  body #toasts, body .notice-wrap { bottom: calc(46% + 8px); }
+  body .drive-wrap, body .picker { --top: calc(140px + 56px * var(--ui-text, 1)); top: var(--top); }
+  body .stack.drivepick .sheet.front, body .picker .picker-sheet { max-height: calc(100dvh - var(--top) - 8px - var(--safe-t) - var(--safe-b)); }
+  /* the start button stays in reach while the lists scroll under it */
+  body .list-close { position: sticky; bottom: -14px; z-index: 1; }
+  body .stack .foot.pk-foot { position: sticky; bottom: -14px; z-index: 1; margin: 0 -18px -14px; padding: 8px 18px 14px; background: var(--paper), var(--face); }
+}
+
+/* A phone on its side: the thumbs own the lower right, so the camera cluster lies in one row under the top tags, the speed tag
+   and the activity card stand in the bottom middle, and a picker takes the full height beside the mode bar. */
+@media (pointer: coarse) and (max-height: 500px) {
+  body .hud-cam { top: 70px; flex-direction: row; align-items: center; gap: 8px; }
+  body #layers-btn { top: 134px; }
+  body #layers-panel { top: 184px; }
+  body #mission { top: 70px; justify-items: center; padding: 0; }
+  body .hud-br { right: 50%; bottom: 12px; transform: translateX(50%); }
+  body .activity-wrap { right: 50%; bottom: 80px; transform: translateX(50%); }
+  body #minimap { bottom: calc(136px + var(--safe-b)); transform: scale(.5); }
+  body #waypoint { left: 130px; bottom: 150px; }
+  body .drive-wrap, body .picker { --top: calc(8px + var(--safe-t)); left: auto; right: calc(8px + var(--safe-r)); margin: 0; }
+}
