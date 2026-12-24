@@ -76,10 +76,9 @@
   body .center .sheet.front { max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
   body #map-screen .map-close { position: absolute; z-index: 1; right: calc(5vw + 8px + var(--safe-r)); top: calc(5vh + 8px + var(--safe-t)); }
   body #map-screen .map-help { white-space: normal; width: max-content; max-width: 80vw; text-align: center; }
-  /* the notes that rise from the bottom: below the walker and above the speed tag, never in the middle of the screen */
-  body #toasts, body .notice-wrap { bottom: calc(306px + var(--safe-b)); }
-  /* wide enough that a long note takes two lines, not four (from `left: 50%` it would have half the screen) */
-  body #toasts { width: max-content; max-width: calc(100vw - 32px); }
+  /* on a tablet the notes rise from the bottom edge, between the stick and the buttons; a phone has its own row for them, below */
+  body #toasts, body .notice-wrap { bottom: calc(24px + var(--safe-b)); }
+  body #toasts { width: max-content; max-width: calc(100vw - 460px); }
   /* a map tap under an open card (pause, settings, a list) is not for the map */
   body:has(.center[data-open='true']) :is(#minimap, #mission .tag) { pointer-events: none; }
   body .drive-wrap, body .picker { --top: calc(140px + 56px * var(--ui-text, 1)); top: var(--top); }
@@ -109,9 +108,9 @@
   body .drive-wrap, body .picker { --top: calc(8px + var(--safe-t)); left: auto; right: calc(8px + var(--safe-r)); margin: 0; }
 }
 
-/* A short screen (a phone with the browser's bars, or on its side) has no free band for a message: the first-run step and the newest
-   toast take the place name's row, one at a time, and the place name steps aside. The counter joins the clock's row to make room. */
-@media (pointer: coarse) and (max-height: 800px) {
+/* A phone, upright or on its side, has no free band for a message: the first-run step and the oldest toast take the place name's row,
+   one at a time, and the place name steps aside. The counter joins the clock's row to make room. */
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait), (pointer: coarse) and (max-height: 500px) {
   body .tag.clock :is(.temp, .mode, .sky) { display: none; }
   body .hud-tl .ex-counter { padding: 0 8px; gap: 6px; }
   /* two lines of a message end above the mode bar */
@@ -121,12 +120,13 @@
   body .hud-tl .ex-counter { position: fixed; left: calc(10px + var(--safe-l)); top: calc(10px + var(--safe-t)); }
   body #toasts, body .notice-wrap, body .tag.step { left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); top: calc(54px + 10px * var(--ui-text, 1) + var(--safe-t)); bottom: auto; }
   body #toasts, body .tag.step { width: auto; max-width: none; transform: none; }
-  body #toasts .toast-wrap:not(:last-child) { display: none; }
+  /* one toast after the other: a toast that waits is not drawn, and its time does not run (Toaster.tick) */
+  body #toasts .toast-wrap ~ .toast-wrap { display: none; }
   body:is(:has(#toasts .toast), :has(.tag.step:not([hidden]))) .tag.place { visibility: hidden; }
   body:has(#toasts .toast) .tag.step { visibility: hidden; }
 }
 /* on its side the place name, the clock and the buttons share one row: the message's slot ends where the clock begins */
-@media (pointer: coarse) and (max-height: 500px) {
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
   body .hud-tl { left: calc(118px + var(--safe-l)); margin-left: 0; }
   body .hud-tl .tag.place { max-width: calc(100vw - 404px); }
   body .hud-tl .ex-counter { left: calc(18px + var(--safe-l)); }

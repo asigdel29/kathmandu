@@ -44,8 +44,13 @@ export class Toaster {
     for (const l of open.slice(0, Math.max(0, open.length - MAX_VISIBLE))) this.dismiss(l, 0);
   }
 
-  /** The page's clock: ms since the last call, 0 while the page is hidden. */
-  tick(dtMs: number): void { for (const l of [...this.live]) l.timer.tick(dtMs); }
+  /**
+   * The page's clock: ms since the last call, 0 while the page is hidden. A toast that the sheet holds back behind another
+   * (a phone shows one at a time) keeps its time for when it shows.
+   */
+  tick(dtMs: number): void {
+    for (const l of [...this.live]) if (this.live.length < 2 || getComputedStyle(l.card.outer).display !== 'none') l.timer.tick(dtMs);
+  }
 
   private dismiss(l: Live, dx: number): void {
     if (l.closing) return;

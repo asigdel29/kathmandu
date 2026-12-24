@@ -222,7 +222,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 interface ToastWindow { __ktm: { drive: { toaster: { show(t: object): void; tick(ms: number): void } } } }
 
 /** The sizes a phone gives the page, with and without the browser's bars. */
-const SIZES = [[360, 640], [375, 667], [390, 664], [360, 780], [390, 844], [412, 915], [667, 375], [740, 360], [844, 390], [932, 430]] as const;
+const SIZES = [[360, 640], [375, 667], [390, 664], [360, 780], [360, 801], [360, 840], [390, 801], [390, 844], [412, 915], [667, 375], [740, 360], [844, 390], [932, 430]] as const;
+/** Touch screens too large for a phone's rows: they keep the wide layout. */
+const TABLETS = [[768, 1024], [800, 600], [1024, 768], [1280, 800]] as const;
+/** A toast of two lines, a text and its detail, as a ride's end shows. */
+const TOAST_NE = { id: 1, tone: 'narrative', text: 'धेरै महँगो भयो: उनी हिँडेर गए।', detail: 'भाडा तिरियो · रु १२०' };
 /** The longest of the first-run steps in Nepali: the most words a message has to hold. */
 const LONG_NE = 'दृश्य घुमाउन: स्क्रिनको दायाँ भागमा औंला तान्नुहोस्';
 
@@ -230,22 +234,24 @@ test.describe('every phone size', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('the step, a toast, the controls, the map and the walker keep clear of each other', async ({ page }, info) => {
-    test.setTimeout(1_200_000); // thirty layouts on a software renderer
+    test.setTimeout(1_200_000); // some forty layouts on a software renderer
     await page.goto(`${QUERY}&lang=ne`);
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 150_000 });
-    const parts = [...HUD.filter((s) => s !== '.hud-cam'), '.hud-cam .btn', '.ex-counter', '#toasts .toast', '#hud .tag.step'];
+    const parts = [...HUD.filter((s) => s !== '.hud-cam'), '.hud-cam .btn', '.ex-counter', '#toasts .toast', '#hud .tag.step', '#mission .tag.prompt'];
     const bad: string[] = [];
     const measure = async (label: string) => {
       await page.waitForTimeout(1200); // tags that rise have come to rest
-      for (const pair of await overlaps(page, parts)) bad.push(`${label}: ${pair}`);
-      for (const part of ['#toasts .toast', '#hud .tag.step', '#mission .tag.idle']) {
+      // a tablet keeps the wide layout, whose own crowding is not this check's: it holds the toast clear, and the counter off the place name
+      const tablet = TABLETS.some(([w, h]) => w === page.viewportSize()!.width && h === page.viewportSize()!.height);
+      for (const pair of await overlaps(page, parts)) if (!tablet || /toast|tag\.place on \.ex-counter|ex-counter on #hud \.tag\.place/.test(pair)) bad.push(`${label}: ${pair}`);
+      for (const part of ['#toasts .toast', '#hud .tag.step', '#mission .tag.idle', '#mission .tag.prompt']) {
         if (await page.locator(part).first().isVisible() && await overWalker(page, part)) bad.push(`${label}: ${part} on the walker`);
       }
       const shot = page.viewportSize()!;
       await page.screenshot({ path: info.outputPath(`${label.replace(/ /g, '-')}-${shot.width}x${shot.height}.png`), timeout: 120_000 });
     };
-    const sweep = async (mode: 'drive' | 'walk') => {
-      for (const [width, height] of SIZES) {
+    const sweep = async (mode: 'drive' | 'walk' | 'mission', sizes: readonly (readonly [number, number])[] = SIZES) => {
+      for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         if (mode === 'walk') {
           await expect(page.locator('#hud .tag.step')).toBeVisible();
@@ -253,11 +259,12 @@ test.describe('every phone size', () => {
           await measure(`${width}x${height} walk step`);
         }
         // the toast's clock stands still while it is measured: a slow renderer takes longer than a toast stays
-        await page.evaluate((words) => {
+        await page.evaluate((toast) => {
           const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
           toaster.tick = () => {};
-          toaster.show({ id: 1, tone: 'narrative', text: words });
-        }, LONG_NE);
+          toaster.show(toast);
+        }, TOAST_NE);
+        for (const line of ['.toast-text', '.toast-detail']) await expect(page.locator(`#toasts ${line}`), 'the toast has two lines').toBeVisible();
         await measure(`${width}x${height} ${mode} toast`);
         await expect(page.locator('#toasts .toast'), 'the toast was there to be measured').toHaveCount(1);
         await page.evaluate(() => {
@@ -275,6 +282,34 @@ test.describe('every phone size', () => {
     // the step goes for good after three minutes of play, and this sweep can take longer: it is held on show
     await page.locator('#hud .tag.step').evaluate((tag) => { Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
     await sweep('walk');
+    await sweep('walk', TABLETS);
+    await page.evaluate(() => { (window as unknown as { __ktm: { missions: { accept(which: number): boolean } } }).__ktm.missions.accept(0); });
+    await expect(page.locator('#mission .tag.prompt')).toBeVisible();
+    await sweep('mission', TABLETS);
     expect(bad).toEqual([]);
+  });
+
+  test('a second toast waits for the first and then has its full time', async ({ page }) => {
+    test.setTimeout(420_000);
+    await load(page);
+    await page.evaluate(() => {
+      const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
+      const tick = toaster.tick.bind(toaster);
+      toaster.tick = () => {}; // the test keeps the time
+      (window as unknown as { __pass(ms: number): void }).__pass = tick;
+      toaster.show({ id: 1, tone: 'plain', text: 'first' });
+      toaster.show({ id: 2, tone: 'plain', text: 'second' });
+    });
+    const pass = (ms: number) => page.evaluate((t) => { (window as unknown as { __pass(ms: number): void }).__pass(t); }, ms);
+    const toast = (text: string) => page.locator('#toasts .toast', { hasText: text });
+    await expect(toast('first')).toBeVisible();
+    await expect(toast('second')).toBeHidden();
+    await pass(2_900); // past the time of one
+    await expect(toast('first')).toHaveCount(0);
+    await expect(toast('second')).toBeVisible();
+    await pass(2_000);
+    await expect(toast('second'), 'it kept its time while it waited').toBeVisible();
+    await pass(1_000);
+    await expect(toast('second')).toHaveCount(0);
   });
 });

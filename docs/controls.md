@@ -73,9 +73,9 @@ Each button is 44 px or more on each side. A card that is taller than the screen
 On a phone on its side (500 px of height or less), the camera buttons lie in one row and the speed tag is in the bottom middle.
 The missions tag is beside the stick.
 
-On a short screen (800 px of height or less), the step tag and the newest toast use the row of the place name, one at a time.
-The place name does not show at that time. The toast comes first. The counter is in the row of the clock.
-The clock shows the time only.
+On a phone (600 px of width or less when upright, 500 px of height or less on its side), the step tag and the toasts use the row
+of the place name, one at a time. The toast comes first. A second toast waits for the first, and then shows for its full time.
+The place name does not show at that time. The counter is in the row of the clock. The clock shows the time only.
 The pickers use the full height at the right side.
 
 ## The prompt for the action in reach
