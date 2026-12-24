@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRelief, CONTOUR_STEP_M, padHeights, prominence } from './contour.ts';
+import { CONTOUR_STEP_M, reliefFromData, reliefOf as build } from './contour.ts';
 
 const N = 65, CELL = 12.5;
 
@@ -10,8 +10,10 @@ const grid = (f: (x: number, z: number) => number, ox = 0, oz = 0) => {
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) g[r * N + c] = f(ox + c * CELL, oz + r * CELL);
   return g;
 };
-const reliefOf = (h: Float32Array, neighbour: (dc: number, dr: number) => Float32Array | undefined = () => undefined) =>
-  buildRelief(h, N, prominence(padHeights(h, N, neighbour), N), CELL);
+const reliefOf = (h: Float32Array, neighbour: (dc: number, dr: number) => Float32Array | undefined = () => undefined) => {
+  const neighbours = [-1, 0, 1].flatMap((dr) => [-1, 0, 1].map((dc) => (dr || dc ? neighbour(dc, dr) : undefined)));
+  return reliefFromData(h, N, CELL, build({ h, height: h, neighbours, n: N, cellM: CELL }));
+};
 
 describe('contour relief', () => {
   it('builds a synthetic 40 m hill as 5 card layers, every top on a multiple of the step', () => {
@@ -89,15 +91,36 @@ describe('contour relief', () => {
     expect(edge).toBeGreaterThan(0);
   });
 
-  it('has equal page heights on both sides of a tile border, whether or not the neighbour was known', () => {
-    // high ground with a hill on the border, and far west a low hill that gives the western tile a lower lowest step
-    const f = (x: number, z: number) => (x < 150 ? cone(20, 60, 400, 80)(x, z) : 100 + cone(40, 800, 400, 300)(x, z));
-    const west = grid(f), east = grid(f, 800);
-    // the eastern tile is built without its neighbour: not yet loaded, or its heights failed
-    for (const known of [east, undefined]) {
-      const a = reliefOf(west, (dc, dr) => (dc === 1 && dr === 0 ? known : undefined)), b = reliefOf(east);
-      expect(a.hasHill && b.hasHill).toBe(true);
-      for (let r = 0; r < N; r++) expect(a.pageY[r * N + N - 1], `row ${r}`).toBe(b.pageY[r * N]);
+  // high ground with a hill on the border, and far west a low hill that gives the western tile a lower lowest step
+  const across = (x: number, z: number) => (x < 150 ? cone(20, 60, 400, 80)(x, z) : 100 + cone(40, 800, 400, 300)(x, z));
+  const east = (dc: number, dr: number, g: Float32Array) => (dc === 1 && dr === 0 ? g : undefined);
+  const west = (dc: number, dr: number, g: Float32Array) => (dc === -1 && dr === 0 ? g : undefined);
+
+  it('has equal page heights on both sides of a tile border, and no strip of sheet above the steps there', () => {
+    const A = grid(across), B = grid(across, 800);
+    const a = reliefOf(A, (dc, dr) => east(dc, dr, B)), b = reliefOf(B, (dc, dr) => west(dc, dr, A));
+    expect(a.kLo).toBeLessThan(b.kLo);
+    let buried = 0;
+    for (let r = 0; r < N; r++) {
+      const y = a.pageY[r * N + N - 1]!;
+      expect(y, `row ${r}`).toBe(b.pageY[r * N]);
+      if (y === A[r * N + N - 1]) continue;
+      buried++;
+      // between this point and the next the sheet stays under the card too
+      for (let t = 0; t < 1 && r + 1 < N && a.pageY[(r + 1) * N + N - 1] !== A[(r + 1) * N + N - 1]; t += 0.1) {
+        const z = (r + t) * CELL, sheet = y + (a.pageY[(r + 1) * N + N - 1]! - y) * t;
+        expect(sheet, `z ${z}`).toBeLessThan(a.visualY(800, z)!);
+      }
+    }
+    expect(buried).toBeGreaterThan(5);
+  });
+
+  it('differs by at most half a step and the gap while one side is still without its neighbour, which the skirt covers', () => {
+    const A = grid(across), B = grid(across, 800);
+    const full = reliefOf(A, (dc, dr) => east(dc, dr, B)), early = reliefOf(B);
+    for (let r = 0; r < N; r++) {
+      const d = early.pageY[r * N]! - full.pageY[r * N + N - 1]!;
+      expect(Math.abs(d), `row ${r}`).toBeLessThanOrEqual(CONTOUR_STEP_M / 2 + 0.4 + 1e-3);
     }
   });
 });

@@ -9,8 +9,9 @@
  *    least HILL_PROMINENCE_M. The prominence field is linear inside each triangle, its zero line is the hill's outline.
  *  - the step tops sit on global multiples of the step (so neighbouring tiles agree); a point of height h belongs to
  *    the step k = round(h / step), whose card covers every point with h >= step * k - step / 2.
- *  - the page well inside a hill is lowered just below the lowest step top; on the hill's edge, on the tile's border and
- *    outside the hill it is the smooth terrain.
+ *  - the page well inside a hill is lowered under the cards: just below the lowest step top, and never higher than the
+ *    lowest card a point of its height can lie under. On the tile border it goes only that second depth, which needs the
+ *    shared height alone, so both tiles agree. On the hill's edge and outside the hill it is the smooth terrain.
  *  - every top face is a band of the surface between two thresholds; its walls stand on the lower edge (down to the
  *    step below) and on the hill's outline (down to the page).
  */
@@ -24,7 +25,13 @@ export const HALO_CELLS = HILL_WINDOW_CELLS + 1;
 const PAGE_GAP_M = 0.4;
 const EPS = 1e-4;
 
-export interface ReliefOptions { step?: number; prominence?: number; window?: number }
+export interface ReliefOptions {
+  step?: number;
+  prominence?: number;
+  window?: number;
+  /** `prominence` over the tile and one ring of the neighbours' points, (n + 2) x (n + 2): tells whether a border point touches open ground across the border. Without it the outside counts as open. */
+  around?: Float32Array;
+}
 
 /** Heights of a (n x n) tile grid with HALO_CELLS of neighbour terrain around it (NaN where a neighbour is not known). */
 export interface PaddedHeights { size: number; pad: number; data: Float32Array }
@@ -143,7 +150,7 @@ export interface ReliefJob {
   /** The tile's heights as the pipeline has them, and the 8 neighbours' (index (dr + 1) * 3 + (dc + 1)), or undefined where unknown. */
   height: Float32Array;
   neighbours: (Float32Array | undefined)[];
-  /** 1 where the ground is flat by decree (no hill is printed), n x n; absent when nowhere. */
+  /** 1 where the ground is flat by decree (no hill is printed), over the tile and one ring of points around it, (n + 2) x (n + 2); absent when nowhere. */
   flat?: Uint8Array;
   n: number;
   cellM: number;
@@ -151,10 +158,14 @@ export interface ReliefJob {
 
 /** The relief of a tile: prominence of the padded heights, the flat decree, then the cut card layers. Pure; runs in a worker. */
 export function reliefOf(job: ReliefJob): ReliefData {
-  const { n } = job;
-  const psi = prominence(padHeights(job.height, n, (dc, dr) => job.neighbours[(dr + 1) * 3 + (dc + 1)]), n);
-  if (job.flat) for (let i = 0; i < n * n; i++) if (job.flat[i]) psi[i] = 0;
-  const { visualY: _unused, ...data } = buildRelief(job.h, n, psi, job.cellM);
+  const { n } = job, m = n + 2;
+  // one cell more of halo than the prominence needs, so it can also be worked out one ring outside the tile
+  const p = padHeights(job.height, n, (dc, dr) => job.neighbours[(dr + 1) * 3 + (dc + 1)], HALO_CELLS + 1);
+  const around = prominence({ ...p, pad: p.pad - 1 }, m);
+  if (job.flat) for (let i = 0; i < m * m; i++) if (job.flat[i]) around[i] = 0;
+  const psi = new Float32Array(n * n);
+  for (let r = 0; r < n; r++) psi.set(around.subarray((r + 1) * m + 1, (r + 1) * m + 1 + n), r * n);
+  const { visualY: _unused, ...data } = buildRelief(job.h, n, psi, job.cellM, { around });
   void _unused;
   return data;
 }
@@ -190,10 +201,18 @@ export function buildRelief(h: Float32Array, n: number, psiField: Float32Array, 
   const hasHill = kLo !== Infinity;
   const pageY = Float32Array.from(h);
   // The sheet goes down under the hill cards, but not where a hill point touches open ground (else a trench opens between
-  // them), nor on the tile border: the neighbour reaches the same height there from the shared heights alone.
-  const open = (r: number, c: number) => r < 0 || c < 0 || r >= n || c >= n || psi[r * n + c]! < 0;
+  // them). `h - step / 2` is the lowest card that can lie over a point of height h, and it is linear, so the sheet stays
+  // under the cards between two such points as well. A border point goes no lower: both tiles know h, not each other's kLo.
+  const around = opts.around;
+  const open = (r: number, c: number) => (around
+    ? around[(r + 1) * (n + 2) + c + 1]! < thr
+    : r < 0 || c < 0 || r >= n || c >= n || psi[r * n + c]! < 0);
   const buried = (r: number, c: number) => [-1, 0, 1].every((dr) => [-1, 0, 1].every((dc) => !open(r + dr, c + dc)));
-  if (hasHill) for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (buried(r, c)) pageY[r * n + c] = Math.min(h[r * n + c]!, step * kLo - PAGE_GAP_M);
+  if (hasHill) for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    if (!buried(r, c)) continue;
+    const i = r * n + c, under = h[i]! - step / 2 - PAGE_GAP_M;
+    pageY[i] = r === 0 || c === 0 || r === n - 1 || c === n - 1 ? under : Math.min(under, step * kLo - PAGE_GAP_M);
+  }
   const empty: ReliefMesh = { positions: new Float32Array(0), normals: new Float32Array(0), level: new Float32Array(0), kind: new Float32Array(0), wallV: new Float32Array(0), indices: new Uint32Array(0) };
   if (!hasHill) return { hasHill, layers: 0, kLo: 0, kHi: 0, step, pageY, psi, mesh: empty, visualY: () => undefined };
 
