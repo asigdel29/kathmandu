@@ -17,7 +17,7 @@ export { Pedestrians } from '../people/Pedestrians.ts';
 export { PuppetBatch } from '../people/PuppetBatch.ts';
 export { FIGURE_KINDS, FIGURE_POOL_DEFAULT } from '../people/PedFigures.ts';
 export { rushHour } from '../activities/rush.ts';
-export { nearestRoadSpot } from '../activities/roadSpot.ts';
+export { vehicleSpots } from '../vehicles/spots.ts';
 export { DriveUi } from '../activities/Drive.ts';
 export { Markers } from '../missions/Markers.ts';
 export { seatOffset } from '../vehicles/seats.ts';

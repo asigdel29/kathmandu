@@ -407,11 +407,11 @@ async function main(): Promise<void> {
   const vehicleRadius = (v: Vehicle): number => Math.hypot(v.tuning.width, v.tuning.length) / 2;
   /** The vehicles he drove last and started in, while he is not in them. */
   const ownVehicles = (): Vehicle[] => [...new Set([lastDriven, startCar])].flatMap((v) => (v && !v.occupied && vehicles.includes(v) ? [v] : []));
-  /** The road spot nearest `from`, ring by ring round it, that `fits`. */
-  const clearRoadSpot = (from: { x: number; z: number }, fits: (s: { x: number; z: number }) => boolean) => {
+  /** The road spot nearest `from`, ring by ring round it, where this type has room and `fits`. */
+  const clearRoadSpot = (type: Vehicle['type'], from: { x: number; z: number }, fits: (s: { x: number; z: number }) => boolean) => {
     for (let ring = 0; driveKit && ring <= 120; ring += 15) {
       for (let a = 0; a < 8; a++) {
-        const spot = driveKit.nearestRoadSpot(graph, { x: from.x + ring * Math.cos(a * Math.PI / 4), z: from.z + ring * Math.sin(a * Math.PI / 4) });
+        const spot = vehicleSpots().near(type, { x: from.x + ring * Math.cos(a * Math.PI / 4), z: from.z + ring * Math.sin(a * Math.PI / 4) });
         if (spot && fits(spot)) return spot;
       }
     }
@@ -436,7 +436,7 @@ async function main(): Promise<void> {
             const p = v.group.position, r = vehicleRadius(v);
             // Left behind out of sight: it is put down on the nearest road the walls leave clear.
             if (Math.hypot(p.x - from.x, p.z - from.z) < OUT_OF_SIGHT_M || !touches(p.x, p.z, r)) continue;
-            const spot = clearRoadSpot(p, (s) => !touches(s.x, s.z, r));
+            const spot = clearRoadSpot(v.type, p, (s) => !touches(s.x, s.z, r));
             if (spot) v.park({ x: spot.x, y: groundY(spot.x, spot.z), z: spot.z }, spot.yaw);
           }
         },
@@ -958,6 +958,9 @@ async function main(): Promise<void> {
   };
 
   let driving: Vehicle | null = null;
+  let spots: ReturnType<DriveKit['vehicleSpots']> | undefined;
+  /** Where vehicles are put down (`vehicles/spots.ts`), made once the driving code is in. */
+  const vehicleSpots = () => (spots ??= driveKit!.vehicleSpots(graph, walk, groundY, driveKit!.tunings.vehicles));
   /** Everything is in place to sit in `v`: it has its body. `felt`: the player pressed E, so the door sounds and the body dips (not when the game seats him). */
   const enter = (v: Vehicle, felt = false) => {
     driving = v; lastDriven = v; v.occupied = true;
@@ -1232,7 +1235,10 @@ async function main(): Promise<void> {
   if (startVehicle) {
     const K = driveKit!;
     await K.prepareVehicleType(startVehicle, look.paper, K.tunings.vehicles[startVehicle]);
-    const v = new K.Vehicle(scene, startVehicle, K.tunings.vehicles[startVehicle], new THREE.Vector3(start.x, groundY(start.x, start.z), start.z), yawTowards(start, lookAt), look.paper);
+    // A link or a saved game can name a place inside a wall.
+    const size = K.tunings.vehicles[startVehicle];
+    const at = vehicleSpots().named(startVehicle, { x: start.x, z: start.z, yaw: yawTowards(start, lookAt) });
+    const v = new K.Vehicle(scene, startVehicle, size, new THREE.Vector3(at.x, groundY(at.x, at.z), at.z), at.yaw, look.paper);
     vehicles.push(v);
     startCar = v;
     await embody(v);
@@ -1266,7 +1272,7 @@ async function main(): Promise<void> {
         // A pin on the map can be far from the streamed tiles: load them first, then find the road.
         const to = at ?? { x: focusPoint().x, z: focusPoint().z };
         if (at) { await streamer.update(new THREE.Vector3(at.x, 0, at.z), true); graph.sync(navTiles()); }
-        const spot = K.nearestRoadSpot(graph, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
+        let spot = vehicleSpots().near(type, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
         // Already in this vehicle and no new start: carry on from where the car stands.
         if (driving && driving.type === type && !at) return { x: driving.group.position.x, z: driving.group.position.z };
         await K.prepareVehicleType(type, look.paper, K.tunings.vehicles[type]); // its cards, printed in the print worker
@@ -1281,6 +1287,7 @@ async function main(): Promise<void> {
           vehicles.splice(vehicles.indexOf(old), 1);
           if (old === startCar) startCar = null;
         }
+        spot = vehicleSpots().near(type, to) ?? spot; // a landmark that arrived during the waits can have closed it
         const v = new K.Vehicle(scene, type, K.tunings.vehicles[type], new THREE.Vector3(spot.x, groundY(spot.x, spot.z), spot.z), spot.yaw, look.paper);
         vehicles.push(v);
         v.attach(physics);
@@ -1557,6 +1564,7 @@ async function main(): Promise<void> {
         const driven: Vehicle | null = driving;
         const hit = driven ? driven.impactAfterStep(STEP) : 0;
         if (hit > 0 && driven) impacts.emit({ strength: hit, x: driven.group.position.x, z: driven.group.position.z, t: simTime });
+        if (driven?.hasBody && vehicleSpots().recover(STEP, driven, axes.handbrake ? 0 : axes.throttle)) follow.snap();
       }
       latency.lap('walker and physics steps');
       for (let i = vehicles.length - 1; i >= 0; i--) {
