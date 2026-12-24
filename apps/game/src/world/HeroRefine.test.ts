@@ -1,0 +1,43 @@
+/** Checks that a landmark is printed coarse first, sharpened where the player is, and swapped without a moment with no sheets. */
+// @vitest-environment node
+import { ImageData } from '@napi-rs/canvas';
+import * as THREE from 'three';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { localToLonLat } from '@ktm/geo';
+import { Manifest } from '@ktm/schema';
+import boudhanath from '../../../../world/heroes/boudhanath/paper.json';
+import { installCanvas } from '../paper/buildings/testing.ts';
+import { paperTextures, type PaperTextures } from '../paper/lib/paperkit-3d.js';
+import { prints } from '../paper/prints/service.ts';
+import { prepaint, recordPrints } from '../paper/prints/replay.ts';
+import { runJob } from '../paper/prints/run.ts';
+import { HeroLoader } from './HeroLoader.ts';
+
+let paper: PaperTextures;
+beforeAll(() => {
+  installCanvas();
+  vi.stubGlobal('ImageData', ImageData);
+  vi.stubGlobal('document', { createElement: () => new OffscreenCanvas(300, 150) });
+  paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, { size: 64 });
+});
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe('the memory budget of the paper landmarks', () => {
+  it('prints at the floor, then sharpens near the player', async () => {
+    const asked: unknown[] = [];
+    vi.spyOn(prints, 'prepare').mockImplementation((job) => {
+      asked.push((job as { detail?: unknown }).detail);
+      const { records } = recordPrints(() => runJob(job, paper));
+      records.forEach(prepaint); // as the service hands them over
+      return Promise.resolve(records);
+    });
+    const manifest = Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes: { one: { tile: 'x12_y18', ...localToLonLat(0, 0), rotationDeg: 0, scale: 1, paper: boudhanath } } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper, focus: () => ({ x: 0, z: 0 }), budget: 600e6 });
+    await loader.update(new Map([['x12_y18', {}]]));
+    const group = loader.groups().get('one')!, floor = group.children[0]!;
+    expect(asked).toEqual([0.125]);
+    await vi.waitFor(() => expect(group.children[0]).not.toBe(floor), { timeout: 30_000, interval: 5 });
+    expect(Math.max(...(asked[1] as number[]))).toBe(1);
+    expect([group.children.length, floor.parent]).toEqual([2, null]);
+  }, 60_000);
+});

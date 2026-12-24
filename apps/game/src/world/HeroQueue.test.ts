@@ -172,6 +172,25 @@ describe('the paper landmarks queue', () => {
     expect([touches(0, 0, 0.5), touches(15, 1.8, 0.5), touches(-15, 0, 0.5)]).toEqual([false, true, true]);
   });
 
+  it('shuts nobody in: a court with no way out counts as its walls, one with a gate does not', () => {
+    const court = (gate: boolean) => {
+      const group = new THREE.Group();
+      for (const [x, z, w, d] of [[0, -10, 21, 1], [-10, 0, 1, 21], [10, 0, 1, 21], ...(gate ? [[-6, 10, 9, 1], [6, 10, 9, 1]] : [[0, 10, 21, 1]])] as [number, number, number, number][]) {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d)); wall.position.set(x, 1.5, z); group.add(wall);
+      }
+      return heroReach(group, { solids: [], heightAt: () => null })(0, 0, 0.5);
+    };
+    expect([court(false), court(true)]).toEqual([true, false]);
+  });
+
+  it('asks for the player\'s things to be moved while the walls wait for them', async () => {
+    const waiting = vi.fn();
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', Manifest.parse({ ...manifest, heroes: { one: at(900) } }), () => 1400, { paper: fakePaper(), bodies: () => [{ x: 900, z: 0, r: 2 }], waiting });
+    await loader.update(loaded);
+    expect(waiting.mock.calls[0]![0](900, 0, 2)).toBe(true);
+    await loader.update(new Map()); // the tile leaves: the wait ends
+  }, 30_000);
+
   it('gives no walls to a landmark whose tile left while they waited', async () => {
     const walker = { x: 900, z: 0, r: 0.5 };
     const { loader, given } = appearing(() => [walker]);

@@ -5,6 +5,7 @@ import { buildPaperHero } from '../landmarks/recipe.ts';
 import { kindOf, variantSeed } from '../props/kinds.ts';
 import { vehicleTemplate } from '../../vehicles/paperVehicle.ts';
 import { buildTerminalPieces } from '../../air/terminals.ts';
+import { setPrintDetail } from '../lib/paperkit-2d.js';
 import { anchorHeight, frameHeightAt, heightFnOf } from '../../world/heroFrame.ts';
 import { buildPuppetTemplate } from '../puppet.ts';
 import { buildCreature, buildStreetFlyers } from '../props/animals.ts';
@@ -18,7 +19,8 @@ export function runJob(j: PrintJob, paper: PaperTextures): void {
     case 'vehicle': vehicleTemplate(j.type, j.variant, paper, j.tuning); return;
     case 'hero': {
       const ground = j.frame && j.tiles ? heightFnOf(j.tiles) : undefined;
-      buildPaperHero(j.recipe, { paper, footprint: j.footprint, heightAt: j.frame && ground ? frameHeightAt(j.frame, ground) : () => 0, anchorHeight: j.frame && ground ? anchorHeight(j.frame, ground) : undefined });
+      setPrintDetail(j.detail ?? null);
+      try { buildPaperHero(j.recipe, { paper, footprint: j.footprint, heightAt: j.frame && ground ? frameHeightAt(j.frame, ground) : () => 0, anchorHeight: j.frame && ground ? anchorHeight(j.frame, ground) : undefined }); } finally { setPrintDetail(null); }
       return;
     }
     case 'prop': { const k = kindOf(j.type); k?.build({ paper, seed: variantSeed(j.type, j.index), variant: j.index }); return; }

@@ -6,6 +6,8 @@ import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { nextFrame, paceByFrame } from '../frame.ts';
 import { freeSheetsAfterUpload, releaseSheets, sheetsOfPaced, stripPrints } from '../paper/flatten.ts';
 import { buildPaperHero, insideRing, type PaperHero } from '../paper/landmarks/index.ts';
+import { setPrintDetail } from '../paper/lib/paperkit-2d.js';
+import { detailBytes, FLOOR_DETAIL, planDetail, type DetailCard } from './heroDetail.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
 import { poolSize } from '../boot/width.ts';
@@ -18,6 +20,34 @@ import { anchorHeight, frameHeightAt, type HeightFn, type TileHeights } from './
 export { applyHeroTransform, HERO_SPAWN_OFFSET_M, heroModelUrl, heroSpawn, heroTransform, type HeroTransform } from './heroPlace.ts';
 export { frameHeightAt, type HeightFn } from './heroFrame.ts';
 
+/** One printed card of a hero before it is placed: its centre, its reach and the bytes of its texture at full density. */
+type LocalCard = { at: THREE.Vector3; r: number; full: number };
+
+/** The cards that print the records' pictures, in the order of the prints (a print no card shows takes no room). */
+function cardsOf(root: THREE.Object3D, records: readonly PrintRecord[], detail: number | readonly number[]): LocalCard[] {
+  const nth = new Map<unknown, number>(), cards: LocalCard[] = [];
+  for (const r of records) {
+    if (r.outline || r.sig.startsWith('canvas:')) continue;
+    if (r.canvas) nth.set(r.canvas, cards.length);
+    cards.push({ at: new THREE.Vector3(), r: 0, full: 0 });
+  }
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3(), size = new THREE.Vector3();
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of ([] as THREE.Material[]).concat(mesh.material)) {
+      const image = (m as THREE.MeshLambertMaterial).map?.image as HTMLCanvasElement | undefined, i = nth.get(image);
+      if (i === undefined || cards[i]!.full) continue;
+      const k = typeof detail === 'number' ? detail : detail[i] ?? 1;
+      box.setFromObject(mesh).getCenter(cards[i]!.at);
+      cards[i]!.r = box.getSize(size).length() / 2;
+      cards[i]!.full = (image!.width * image!.height) / (k * k) * BYTES_PER_PIXEL;
+    }
+  });
+  return cards;
+}
+
 /** How far from a hero's anchor the terrain it stands on is taken (m): its stairs and terraces reach a few hundred metres at most. */
 const HERO_GROUND_M = 250;
 /** A paper hero whose ground (its footprint) is this near the player (m) is part of the start: `update` settles when these stand, and the far ones follow. */
@@ -26,6 +56,10 @@ export const NEAR_HERO_M = HERO_SPAWN_OFFSET_M; // a `?hero=` start stands this 
 export const SOON_HERO_M = 350;
 /** How often a hero whose walls wait is looked at again (ms). */
 const WALLS_RETRY_MS = 500;
+/** How often the densities of the landmarks' cards are planned again (ms), and the change that is worth a new print: this share, and these bytes. */
+const REFINE_MS = 1000, REFINE_SHARE = 0.1, REFINE_BYTES = 2e6;
+/** What a print's pixel costs on its sheet: four bytes, a third more for the mips, and the room the shelves leave empty. */
+const BYTES_PER_PIXEL = 4 * (4 / 3) * 1.4;
 /** Heroes whose cards are printed at once: each holds its pictures until it is built, and the workers have other work. */
 const PRINTS_AHEAD = 4;
 /** Something that stands on the ground and would be trapped or thrown by walls appearing through it: a circle around it (m). */
@@ -35,14 +69,52 @@ const WALLS_MARGIN_M = 1;
 /** A mesh flatter than this is paving a body stands on, not something that closes on it (m). */
 const FLAT_M = 0.3;
 
+/** A triangle of a hero, seen from above. */
+type Face = [THREE.Vector2, THREE.Vector2, THREE.Vector2];
+/** A face that starts lower than this over the hero's ground stops a walker; a lintel over a door does not (m). */
+const HEAD_M = 1.8;
+/** The side of a square of the plan on which the way out of a hero is sought (m). */
+const WAY_M = 0.5;
+
+/** The sides of an outline. */
+const sides = (ring: readonly THREE.Vector2[]): [THREE.Vector2, THREE.Vector2][] => ring.map((a, i) => [a, ring[(i + 1) % ring.length]!]);
+
+/** Whether a point lies where a walker could not get out of `box` past the walls `edges`: a court with no way in. */
+function enclosed(box: THREE.Box2, edges: [THREE.Vector2, THREE.Vector2][]): (x: number, z: number) => boolean {
+  if (box.isEmpty()) return () => false;
+  const x0 = box.min.x - 2 * WAY_M, z0 = box.min.y - 2 * WAY_M;
+  const w = Math.ceil((box.max.x - x0) / WAY_M) + 3, h = Math.ceil((box.max.y - z0) / WAY_M) + 3;
+  const cells = new Uint8Array(w * h); // 0 free and not reached, 1 wall, 2 reached from outside
+  const p = new THREE.Vector2();
+  for (const [a, b] of edges) {
+    for (let i = 0, n = Math.ceil(a.distanceTo(b) / (WAY_M / 2)); i <= n; i++) {
+      p.lerpVectors(a, b, n ? i / n : 0);
+      cells[Math.floor((p.y - z0) / WAY_M) * w + Math.floor((p.x - x0) / WAY_M)] = 1;
+    }
+  }
+  const open = [0];
+  cells[0] = 2;
+  while (open.length) {
+    const at = open.pop()!, x = at % w;
+    for (const to of [x > 0 ? at - 1 : -1, x < w - 1 ? at + 1 : -1, at - w, at + w]) {
+      if (to >= 0 && to < cells.length && cells[to] === 0) { cells[to] = 2; open.push(to); }
+    }
+  }
+  return (x, z) => {
+    const i = Math.floor((x - x0) / WAY_M), j = Math.floor((z - z0) / WAY_M);
+    return i >= 0 && i < w && j >= 0 && j < h && cells[j * w + i] === 0;
+  };
+}
+
 /**
  * Where the walls of a placed hero would be: whether a circle on the ground touches one of its standing faces or solids,
- * or lies under a terrace. Flat paving is ground, not a wall.
+ * lies under a terrace, or stands where they would shut him in. Flat paving is ground, not a wall.
  */
 export function heroReach(group: THREE.Object3D, built: Pick<PaperHero, 'solids' | 'heightAt'>): (x: number, z: number, r: number) => boolean {
   group.updateMatrixWorld(true);
   const toHero = group.matrixWorld.clone().invert(), m = new THREE.Matrix4(), v = new THREE.Vector3(), box = new THREE.Box2(), p = new THREE.Vector2();
-  const faces: [THREE.Vector2, THREE.Vector2, THREE.Vector2][] = []; // the collision triangles that stand up, seen from above
+  const faces: Face[] = [], low: Face[] = []; // the collision triangles that stand up, seen from above; those low enough to stop a walker
+  let shut: ((x: number, z: number) => boolean) | undefined;
   group.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -52,7 +124,9 @@ export function heroReach(group: THREE.Object3D, built: Pick<PaperHero, 'solids'
     for (let i = 0, n = index?.count ?? pos.count; i + 2 < n; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, index ? index.getX(i + k) : i + k).applyMatrix4(m)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
       if (Math.max(a.y, b.y, c.y) - Math.min(a.y, b.y, c.y) < FLAT_M) continue;
-      faces.push([new THREE.Vector2(a.x, a.z), new THREE.Vector2(b.x, b.z), new THREE.Vector2(c.x, c.z)]);
+      const face: Face = [new THREE.Vector2(a.x, a.z), new THREE.Vector2(b.x, b.z), new THREE.Vector2(c.x, c.z)];
+      faces.push(face);
+      if (Math.min(a.y, b.y, c.y) < HEAD_M) low.push(face);
     }
   });
   for (const f of faces) for (const q of f) box.expandByPoint(q);
@@ -65,6 +139,8 @@ export function heroReach(group: THREE.Object3D, built: Pick<PaperHero, 'solids'
     const q = new THREE.Vector2(v.x, v.z), reach = r + WALLS_MARGIN_M;
     if ((built.heightAt(q.x, q.y) ?? 0) > FLAT_M) return true;
     if (box.distanceToPoint(q) > reach) return false;
+    shut ??= enclosed(box, [...low.flatMap(sides), ...built.solids.flatMap((s) => sides(s.ring.map((c) => new THREE.Vector2(...c))))]);
+    if (shut(q.x, q.y)) return true;
     return built.solids.some((s) => insideRing(s.ring, q.x, q.y) || s.ring.some((a, i) => nearEdge(q, new THREE.Vector2(...a), new THREE.Vector2(...s.ring[(i + 1) % s.ring.length]!), reach)))
       || faces.some(([a, b, c]) => nearEdge(q, a, b, reach) || nearEdge(q, b, c, reach) || nearEdge(q, c, a, reach));
   };
@@ -111,13 +187,16 @@ export class HeroLoader {
    * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
    * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
    */
-  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** What the player stands or sits in, once placed: a hero that appears through it gets its walls and surfaces after it has left. */ bodies?: () => Standing[]; /** Take away the parked vehicles the walls would go through: nobody moves them. */ clear?: (touches: (x: number, z: number, r: number) => boolean) => void; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean; /** Link a hero's programs and send its textures to the GPU before it is shown, a little a frame. */ precompile?: (o: THREE.Object3D) => Promise<void> } = {}) {
+  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** What the player stands or sits in, once placed: a hero that appears through it gets its walls and surfaces after it has left. */ bodies?: () => Standing[]; /** Take away the parked vehicles the walls would go through: nobody moves them. */ clear?: (touches: (x: number, z: number, r: number) => boolean) => void; /** The walls wait: the player's own things may be moved out of their way. */ waiting?: (touches: (x: number, z: number, r: number) => boolean) => void; /** The most bytes of texture the paper heroes may hold: they are printed coarse and sharpened near the player. Absent: full. */ budget?: number; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean; /** Link a hero's programs and send its textures to the GPU before it is shown, a little a frame. */ precompile?: (o: THREE.Object3D) => Promise<void> } = {}) {
     this.up = !opts.later;
+    if (opts.budget) setInterval(() => void this.refine(), REFINE_MS);
     void opts.later?.then(() => { this.up = true; void this.drain(); });
   }
   private built = new Map<string, PaperHero>();
   /** Placed heroes whose walls, colliders and walk surface wait for a body to get out of the way. */
   private unclosed = new Set<string>();
+  /** The cards of the placed paper heroes and the density each is printed at (kept only under a budget). */
+  private detail = new Map<string, { cards: DetailCard[]; detail: number[] }>();
   /** The prints asked for ahead of their build: the workers draw the cards of several heroes side by side while this thread builds one. */
   private printing = new Map<string, Promise<PrintRecord[] | undefined>>();
 
@@ -150,7 +229,7 @@ export class HeroLoader {
   /** Take a placed hero out of the scene, the physics and the walk. */
   private remove(slug: string, group: THREE.Group): void {
     this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`);
-    this.built.delete(slug); this.unclosed.delete(slug); this.placed.delete(slug);
+    this.built.delete(slug); this.unclosed.delete(slug); this.placed.delete(slug); this.detail.delete(slug);
     disposeGroup(group);
   }
 
@@ -258,7 +337,7 @@ export class HeroLoader {
   }
 
   /** The cards of a queued hero, printed in the print worker where there is one; asked for once. */
-  private print(slug: string): Promise<PrintRecord[] | undefined> {
+  private print(slug: string, detail: number | number[] | undefined = this.opts.budget ? FLOOR_DETAIL : undefined): Promise<PrintRecord[] | undefined> {
     let printed = this.printing.get(slug);
     if (printed) return printed;
     const hero = this.manifest.heroes[slug]!;
@@ -269,11 +348,80 @@ export class HeroLoader {
       // the worker prints on the same ground the build will stand on, so its cards are taken from the record
       const at = lonLatToLocal(hero.lon, hero.lat);
       const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
-      return prints.prepare({ kind: 'hero', slug, recipe: recipe.data, footprint: hero.footprint as [number, number][] | undefined, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles }, this.opts.worker);
+      return prints.prepare({ kind: 'hero', slug, recipe: recipe.data, footprint: hero.footprint as [number, number][] | undefined, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles, ...(detail === undefined ? {} : { detail }) }, this.opts.worker);
     })().catch((e) => { console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`); return undefined; });
     printed = asked;
     this.printing.set(slug, printed);
     return printed;
+  }
+
+  /** A hero's page and sheets from its printed cards, or undefined if its tile went while they were made (`again`: it stands already). */
+  private async make(slug: string, hero: ManifestHero, paper: PaperTextures, recipe: PaperRecipe, records: PrintRecord[] | undefined, detail: number | number[] | undefined, again = false): Promise<{ built: PaperHero; sheets: THREE.Group; cards: LocalCard[] } | undefined> {
+    const gone = () => !this.loaded.has(hero.tile) || this.placed.has(slug) !== again;
+    if (gone()) { if (records) releasePrints(records); return; }
+    const footprint = hero.footprint as [number, number][] | undefined;
+    const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt), anchorHeight: anchorHeight(hero, this.heightAt) });
+    setPrintDetail(detail ?? null); // for what the record does not answer
+    let built: PaperHero;
+    try { built = records ? prints.replay(records, build).result : build(); } finally { setPrintDetail(null); }
+    const cards = detail === undefined || !records ? [] : cardsOf(built.group, records, detail);
+    // A landmark is hundreds of cards, each three draws with its own prints: what is drawn is its cards on a few sheets.
+    // The cards stay in the group, hidden, for what reads them (the walk's collision, the walls, the perches).
+    const sheets = await sheetsOfPaced(built.group, paper, paceByFrame(8));
+    if (gone()) { releaseSheets(sheets); return; }
+    stripPrints(built.group, paper, sheets);
+    freeSheetsAfterUpload(sheets);
+    return { built, sheets, cards };
+  }
+
+  /** Cards as they stand in the world, from how they stand in their hero. */
+  private placeCards(cards: LocalCard[], group: THREE.Object3D): DetailCard[] {
+    group.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    return cards.map((c) => { v.copy(c.at).applyMatrix4(group.matrixWorld); return { x: v.x, z: v.z, r: c.r, full: c.full }; });
+  }
+
+  /** Print again, one at a time, the landmark whose cards are farthest from the densities planned for where the player is now. */
+  private async refine(): Promise<void> {
+    const focus = this.opts.focus?.();
+    if (!this.opts.budget || !this.opts.paper || !focus || this.building || !this.up || this.queue.size || this.urgent.size) return;
+    const plan = planDetail(this.detail, focus, this.opts.budget);
+    let held = 0, best: { slug: string; detail: number[]; more: number } | undefined;
+    for (const [slug, now] of this.detail) {
+      const detail = plan.get(slug)!, was = detailBytes(now.cards, now.detail), more = detailBytes(now.cards, detail) - was;
+      held += was;
+      if (Math.abs(more) < Math.max(REFINE_BYTES, was * REFINE_SHARE)) continue;
+      // what gives memory back goes first, then what gains the most
+      if (!best || (more < 0 ? best.more >= 0 || more < best.more : best.more >= 0 && more > best.more)) best = { slug, detail, more };
+    }
+    if (!best || (best.more > 0 && held + best.more > this.opts.budget)) return;
+    const { slug, detail } = best, hero = this.manifest.heroes[slug]!, group = this.placed.get(slug)!;
+    this.building = true;
+    try {
+      const recipe = PaperRecipe.parse(hero.paper);
+      const printed = this.print(slug, detail);
+      this.printing.delete(slug);
+      const records = await printed;
+      if (!records) return; // without a worker it stays as it is
+      const made = await this.make(slug, hero, this.opts.paper, recipe, records, detail, true);
+      if (!made) return;
+      made.built.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); // the cards in the scene stand for these
+      made.sheets.userData.noCollide = true;
+      await this.opts.precompile?.(made.sheets).catch(() => undefined);
+      const state = this.detail.get(slug);
+      if (!state || this.placed.get(slug) !== group) { disposeGroup(made.sheets); return; }
+      // the new sheets come in the same frame as the old go: never a frame without
+      const old = group.children[0]!, rest = group.children.slice(1);
+      group.clear();
+      group.add(made.sheets, ...rest);
+      disposeGroup(old);
+      state.detail = detail;
+    } catch (e) {
+      console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      this.building = false;
+      void this.drain();
+    }
   }
 
   /** A hero built from its paper recipe: no fetch, no model file. Its cards are printed in the print worker where there is one. */
@@ -286,19 +434,10 @@ export class HeroLoader {
       const recipe = PaperRecipe.parse(hero.paper); // the manifest is read without the schema's defaults: a recipe takes them here
       const printed = this.print(slug);
       this.printing.delete(slug); // taken: this build releases them
-      const records = await printed;
-      // the tile went away while the cards were being printed: drop them
-      if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { if (records) releasePrints(records); return; }
-      const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt), anchorHeight: anchorHeight(hero, this.heightAt) });
-      const built = records ? prints.replay(records, build).result : build();
-      // A landmark is hundreds of cards, each three draws with its own prints: what is drawn is its cards on a few sheets.
-      // The cards stay in the group, hidden, for what reads them (the walk's collision, the walls, the perches).
-      const sheets = await sheetsOfPaced(built.group, paper, paceByFrame(8));
-      // the tile went away while the sheets were being made
-      if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { releaseSheets(sheets); return; }
+      const made = await this.make(slug, hero, paper, recipe, await printed, this.opts.budget ? FLOOR_DETAIL : undefined);
+      if (!made) return;
+      const { built, sheets, cards } = made;
       sheets.userData.noCollide = true;
-      stripPrints(built.group, paper, sheets);
-      freeSheetsAfterUpload(sheets);
       built.group.visible = false; built.group.userData.noSweep = true;
       const group = new THREE.Group(); group.name = `hero:${slug}`; group.add(sheets, built.group);
       applyHeroTransform(group, heroTransform(hero, this.heightAt));
@@ -307,6 +446,7 @@ export class HeroLoader {
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { releaseSheets(sheets); return; }
       this.scene.add(group);
       this.placed.set(slug, group); this.built.set(slug, built);
+      if (cards.length) this.detail.set(slug, { cards: this.placeCards(cards, group), detail: cards.map(() => FLOOR_DETAIL) });
       this.unclosed.add(slug);
       this.close(slug, group, built.solids, heroReach(group, built));
     } catch (e) {
@@ -322,7 +462,11 @@ export class HeroLoader {
    */
   private close(slug: string, group: THREE.Group, solids: PaperHero['solids'], touches: ReturnType<typeof heroReach>): void {
     if (this.placed.get(slug) !== group) return; // its tile left while the walls waited
-    if (this.opts.bodies?.().some((b) => touches(b.x, b.z, b.r))) { setTimeout(() => this.close(slug, group, solids, touches), WALLS_RETRY_MS); return; }
+    if (this.opts.bodies?.().some((b) => touches(b.x, b.z, b.r))) {
+      this.opts.waiting?.(touches);
+      setTimeout(() => this.close(slug, group, solids, touches), WALLS_RETRY_MS);
+      return;
+    }
     this.unclosed.delete(slug);
     this.opts.clear?.(touches);
     this.opts.physics?.addHero(slug, group, solids);

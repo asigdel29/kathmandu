@@ -105,6 +105,15 @@ export class Vehicle {
     this.impacts.reset();
   }
 
+  /** Put it down somewhere else as a parked model: its body goes, and it gets one again where it now stands when that is near the player. */
+  park(at: { x: number; y: number; z: number }, yaw: number): void {
+    this.body?.dispose();
+    this.body = null;
+    this.group.position.set(at.x, at.y + this.rideHeight, at.z);
+    this.group.quaternion.set(0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2));
+    this.impacts.reset();
+  }
+
   /** The driver gets in or out: the body dips on its springs (down on enter, a little up on exit). Nothing without a body. */
   dip(kind: 'enter' | 'exit'): void {
     this.impacts.reset();

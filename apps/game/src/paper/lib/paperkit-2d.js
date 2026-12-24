@@ -601,6 +601,13 @@ export function onPrint(fn) { _onPrint = fn; }
 // build) instead of drawing it here. Without a hook printCard draws as before. See paper/prints/replay.ts.
 let _printHook = null;
 export function setPrintHook(fn) { _printHook = fn; }
+// Game addition: a landmark is printed coarser where the player is far from it (world/heroDetail.ts). The nth print of a build
+// made under `setPrintDetail` takes the nth density (or the one density), pixel-sized details with it; its signature does not change.
+let _detail = null;
+export function setPrintDetail(detail) {
+  let n = 0;
+  _detail = detail == null ? null : () => (typeof detail === 'number' ? detail : detail[n++] ?? detail[detail.length - 1] ?? 1);
+}
 export function printCard(pts, opts = {}) { return _printHook ? _printHook(pts, opts, printCardNow) : printCardNow(pts, opts); }
 
 function printCardNow(pts, { pxPerUnit = 64, scale = 1, sheet = null, seed = 1, paint = null, maxPx = 2048, bleed = null, tooth = 0.45, effects = 1, holes = null } = {}) {
@@ -609,6 +616,7 @@ function printCardNow(pts, { pxPerUnit = 64, scale = 1, sheet = null, seed = 1, 
   // holes: outlines cut out of the card (a door you walk through, windows, the gaps between rungs or spokes), in shape
   // units and inside the outline; each is cut away at the end and P.rim prints its cut edge like the outline's
   const box = bbox(pts);
+  if (_detail) scale *= _detail();
   // scale: print finer (a 4K frame: 2) with every pixel-sized detail (blurs, minimum widths, the fibre sheet) scaled
   // too, so the card reads the same, only sharper
   const ppu = Math.min(pxPerUnit * scale, maxPx * scale / Math.max(box.w, box.h));
