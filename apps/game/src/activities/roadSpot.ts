@@ -1,6 +1,6 @@
 import { isDrivable, type NavGraph } from '../traffic/NavGraph.ts';
 import { laneCentre, type XZ } from '../traffic/lane.ts';
-import type { WalkWorld } from '../physics/walker.ts';
+import { pushOutOfBox, type WalkWorld } from '../physics/walker.ts';
 
 export interface RoadSpot { x: number; z: number; yaw: number }
 
@@ -13,29 +13,43 @@ const BLOCK_M = 1.5;
 /** Spacing of the other places tried along an edge when the nearest one is not free, m. */
 const ALONG_M = 3;
 
+/** Whether the circle (x, z, r) meets a vehicle whose top is above `yLo`. */
+function vehicleAt(world: Pick<WalkWorld, 'boxes'>, x: number, z: number, r: number, yLo: number): boolean {
+  return (world.boxes?.(x, z, r + 0.5) ?? []).some((b) => yLo < b.top && pushOutOfBox({ x, z }, b, r));
+}
+
+/**
+ * Whether the circle (x, z, r) is free of every wall meeting [yLo, yHi], and with `boxes` of every vehicle. It counts the
+ * walls a street runs through, which let a walker pass but stop a vehicle.
+ */
+export function clear(world: Pick<WalkWorld, 'grids' | 'boxes'>, x: number, z: number, r: number, yLo: number, yHi: number, boxes = true): boolean {
+  for (const g of world.grids.values()) if (!g.full.clear(x, z, r, yLo, yHi)) return false;
+  return !boxes || !vehicleAt(world, x, z, r, yLo);
+}
+
 /**
  * Whether a vehicle of this size can stand at a spot and drive off: the ground it covers is free of walls and of other
  * vehicles, and the `run` metres ahead of it are free of walls. A vehicle ahead does not count, because it moves.
  */
-export function spotFits(world: Pick<WalkWorld, 'inside' | 'clear'>, size: { width: number; length: number; height: number }, groundY: (x: number, z: number) => number, run = RUN_M): (s: RoadSpot) => boolean {
+export function spotFits(world: Pick<WalkWorld, 'inside' | 'grids' | 'boxes'>, size: { width: number; length: number; height: number }, groundY: (x: number, z: number) => number, run = RUN_M): (s: RoadSpot) => boolean {
   const r = size.width / 2 + MARGIN_M, half = size.length / 2;
   return (s) => {
     const y = groundY(s.x, s.z), lo = y + 0.4, hi = y + size.height + 0.5; // over the kerbs
     if (world.inside(s.x, s.z, lo, hi)) return false;
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
     for (let d = -half; d < half + run + r / 2; d += r / 2) {
-      if (!world.clear(s.x + fx * d, s.z + fz * d, r, lo, hi, d <= half)) return false;
+      if (!clear(world, s.x + fx * d, s.z + fz * d, r, lo, hi, d <= half)) return false;
     }
     return true;
   };
 }
 
 /** Whether another vehicle touches a vehicle that stands at `s`, or is just ahead of it or behind it. */
-export function vehicleNear(world: Pick<WalkWorld, 'vehicleAt'>, size: { width: number; length: number; height: number }, groundY: (x: number, z: number) => number, s: RoadSpot): boolean {
+export function vehicleNear(world: Pick<WalkWorld, 'boxes'>, size: { width: number; length: number; height: number }, groundY: (x: number, z: number) => number, s: RoadSpot): boolean {
   const r = size.width / 2 + MARGIN_M, reach = size.length / 2 + BLOCK_M - r;
   const y = groundY(s.x, s.z), fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
   for (let d = -reach; d < reach + r / 2; d += r / 2) {
-    if (world.vehicleAt(s.x + fx * Math.min(d, reach), s.z + fz * Math.min(d, reach), r, y + 0.4)) return true;
+    if (vehicleAt(world, s.x + fx * Math.min(d, reach), s.z + fz * Math.min(d, reach), r, y + 0.4)) return true;
   }
   return false;
 }

@@ -4,7 +4,7 @@ import type { Nav } from '@ktm/schema';
 import { NavGraph } from '../traffic/NavGraph.ts';
 import { WalkWorld } from '../physics/walker.ts';
 import { WallBuilder } from '../physics/walls.ts';
-import { nearestRoadSpot, spotFits } from './roadSpot.ts';
+import { clear, nearestRoadSpot, spotFits } from './roadSpot.ts';
 
 const T: TileId = 'x14_y17';
 const O = tileOrigin(T);
@@ -104,7 +104,7 @@ describe('nearestRoadSpot with room asked for', () => {
     b.segment(O.x + 300, O.z + 396, O.x + 300, O.z + 404, 0, 9);
     const world = new WalkWorld();
     world.set('gate', b.grid().without([O.x + 100, O.z + 400, O.x + 500, O.z + 400]));
-    expect(world.clear(at.x, O.z + 398.5, 1, 0.4, 1.5)).toBe(false);
+    expect(clear(world, at.x, O.z + 398.5, 1, 0.4, 1.5)).toBe(false);
   });
 
   it('stays off another vehicle, and falls back to the nearest spot when nothing is free', () => {

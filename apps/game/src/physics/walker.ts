@@ -27,7 +27,7 @@ export type GroundFn = (x: number, z: number) => number | undefined;
 
 /** The walls and the movers a walker meets: one grid per tile or hero, and the boxes of the vehicles. */
 export class WalkWorld {
-  private grids = new Map<string, WallGrid>();
+  readonly grids = new Map<string, WallGrid>();
   /** The vehicles near a point (parked ones and the traffic's): asked for at each push. */
   boxes?: (x: number, z: number, r: number) => readonly GroundBox[];
 
@@ -40,20 +40,6 @@ export class WalkWorld {
   inside(x: number, z: number, yLo: number, yHi: number): boolean {
     for (const g of this.grids.values()) if (g.inside(x, z, yLo, yHi)) return true;
     return false;
-  }
-
-  /**
-   * Is the circle (x, z, r) free of every wall meeting [yLo, yHi], and with `boxes` of every vehicle? It counts the walls a
-   * street runs through, which let a walker pass but stop a vehicle.
-   */
-  clear(x: number, z: number, r: number, yLo: number, yHi: number, boxes = true): boolean {
-    for (const g of this.grids.values()) if (!g.full.clear(x, z, r, yLo, yHi)) return false;
-    return !boxes || !this.vehicleAt(x, z, r, yLo);
-  }
-
-  /** Does the circle (x, z, r) meet a vehicle whose top is above `yLo`? */
-  vehicleAt(x: number, z: number, r: number, yLo: number): boolean {
-    return (this.boxes?.(x, z, r + 0.5) ?? []).some((b) => yLo < b.top && pushOutOfBox({ x, z }, b, r));
   }
 
   /** Push the circle (x, z, r) out of the walls and boxes that meet the body span [yLo, yHi]; the result is written to `out`. */

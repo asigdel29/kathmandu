@@ -32,7 +32,6 @@ import type { DriveUi } from './activities/Drive.ts';
 import { ACTIVITIES } from './activities/types.ts';
 import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
-import { StuckWatch } from './vehicles/stuck.ts';
 import { Character, seatKind } from './player/Character.ts';
 import { footLiftAt } from './player/footLift.ts';
 import { loadResume, rememberFirstStep, type SaveData, type SaveStorage, startAutosave, writeSave } from './state/Save.ts';
@@ -925,10 +924,9 @@ async function main(): Promise<void> {
   };
 
   let driving: Vehicle | null = null;
-  /** The road spot nearest a point where a vehicle of this type has room to stand and drive off; `heading` is the one it has on the road. */
-  const spotFor = (type: VehicleType, near: { x: number; z: number }, heading?: number) => driveKit!.nearestRoadSpot(graph, near, undefined, driveKit!.spotFits(walk, driveKit!.tunings.vehicles[type], groundY), heading);
-  /** Watches the driven vehicle for a place it cannot get out of. */
-  const stuck = new StuckWatch();
+  let spots: ReturnType<DriveKit['vehicleSpots']> | undefined;
+  /** Where vehicles are put down (`vehicles/spots.ts`), made once the driving code is in. */
+  const vehicleSpots = () => (spots ??= driveKit!.vehicleSpots(graph, walk, groundY, driveKit!.tunings.vehicles));
   /** Everything is in place to sit in `v`: it has its body. `felt`: the player pressed E, so the door sounds and the body dips (not when the game seats him). */
   const enter = (v: Vehicle, felt = false) => {
     driving = v; v.occupied = true;
@@ -1204,10 +1202,9 @@ async function main(): Promise<void> {
   if (startVehicle) {
     const K = driveKit!;
     await K.prepareVehicleType(startVehicle, look.paper, K.tunings.vehicles[startVehicle]);
-    // A link or a saved game can name a place inside a wall: the vehicle keeps its place only when nothing is under it.
-    const named = { x: start.x, z: start.z, yaw: yawTowards(start, lookAt) };
+    // A link or a saved game can name a place inside a wall.
     const size = K.tunings.vehicles[startVehicle];
-    const at = K.spotFits(walk, size, groundY, 0)(named) ? named : K.nearestRoadSpot(graph, named, undefined, K.spotFits(walk, size, groundY)) ?? named;
+    const at = vehicleSpots().named(startVehicle, { x: start.x, z: start.z, yaw: yawTowards(start, lookAt) });
     const v = new K.Vehicle(scene, startVehicle, size, new THREE.Vector3(at.x, groundY(at.x, at.z), at.z), at.yaw, look.paper);
     vehicles.push(v);
     startCar = v;
@@ -1242,7 +1239,7 @@ async function main(): Promise<void> {
         // A pin on the map can be far from the streamed tiles: load them first, then find the road.
         const to = at ?? { x: focusPoint().x, z: focusPoint().z };
         if (at) { await streamer.update(new THREE.Vector3(at.x, 0, at.z), true); graph.sync(navTiles()); }
-        let spot = spotFor(type, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
+        let spot = vehicleSpots().near(type, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
         // Already in this vehicle and no new start: carry on from where the car stands.
         if (driving && driving.type === type && !at) return { x: driving.group.position.x, z: driving.group.position.z };
         await K.prepareVehicleType(type, look.paper, K.tunings.vehicles[type]); // its cards, printed in the print worker
@@ -1257,7 +1254,7 @@ async function main(): Promise<void> {
           vehicles.splice(vehicles.indexOf(old), 1);
           if (old === startCar) startCar = null;
         }
-        spot = spotFor(type, to) ?? spot; // a landmark that arrived during the waits can have closed it
+        spot = vehicleSpots().near(type, to) ?? spot; // a landmark that arrived during the waits can have closed it
         const v = new K.Vehicle(scene, type, K.tunings.vehicles[type], new THREE.Vector3(spot.x, groundY(spot.x, spot.z), spot.z), spot.yaw, look.paper);
         vehicles.push(v);
         v.attach(physics);
@@ -1534,12 +1531,7 @@ async function main(): Promise<void> {
         const driven: Vehicle | null = driving;
         const hit = driven ? driven.impactAfterStep(STEP) : 0;
         if (hit > 0 && driven) impacts.emit({ strength: hit, x: driven.group.position.x, z: driven.group.position.z, t: simTime });
-        // A driven vehicle that lies on its side, or goes neither forward nor back, is stood upright where there is room.
-        const inWay = (v: Vehicle) => driveKit!.vehicleNear(walk, v.tuning, groundY, { x: v.position.x, z: v.position.z, yaw: v.yaw });
-        if (driven?.hasBody && stuck.step(STEP, driven.position, driven.yaw, driven.upY, axes.handbrake ? 0 : axes.throttle, () => inWay(driven))) {
-          const s = spotFor(driven.type, driven.position, driven.yaw);
-          if (s) { driven.standAt(s.x, groundY(s.x, s.z), s.z, s.yaw); follow.snap(); }
-        }
+        if (driven?.hasBody && vehicleSpots().recover(STEP, driven, axes.handbrake ? 0 : axes.throttle)) follow.snap();
       }
       latency.lap('walker and physics steps');
       for (let i = vehicles.length - 1; i >= 0; i--) {
