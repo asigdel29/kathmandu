@@ -9,13 +9,19 @@ export const MAX_OPEN = 12;
 export const TRIES = 6;
 /** The wait before the second try, ms. Each later wait is twice as long. */
 export const FIRST_WAIT_MS = 500;
-/** A request that gets no answer, or no more data, for this long is cut and counts as a failure, ms. A slow one that still gets data is not cut. */
+/**
+ * The longest silence, ms. A request that has an answer is cut, and counts as a failure, when it gets no data for this long.
+ * One that has no answer yet may wait in the browser's own queue, so it is cut only when no tile request at all got anything
+ * for this long.
+ */
 export const STALL_MS = 30_000;
 /** The longest wait that the host's `Retry-After` can ask for, ms. */
 const MAX_AFTER_MS = 60_000;
 /** Tiles that did not come are asked for again after this long, plus up to as much again (the streamer, the far field), ms. */
 export const RETRY_LATER_MS = 30_000;
 
+/** When a tile request last got an answer or data (`Date.now()`). */
+let lastByte = 0;
 /** Requests open now. */
 let open = 0;
 /** Callers that wait for a request to end: files that the loading screen waits for, then the rest, each in the order they came. */
@@ -41,13 +47,20 @@ function retryAfter(r: Response): number {
   return ms > 0 ? Math.min(ms, MAX_AFTER_MS) : 0;
 }
 
-/** One request and the read of its body. It is cut when nothing arrives for STALL_MS. */
+/** One request and the read of its body. It is cut after a silence of STALL_MS (see there for whose silence). */
 async function once<T>(url: string, read: (r: Response) => Promise<T>, init?: RequestInit): Promise<{ status: number; body?: T; after: number }> {
   const cut = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const alive = () => { clearTimeout(timer); timer = setTimeout(() => cut.abort(), STALL_MS); };
+  const cutAfter = (ms: number, fire = () => cut.abort()) => { clearTimeout(timer); timer = setTimeout(fire, ms); };
+  const alive = () => { lastByte = Date.now(); cutAfter(STALL_MS); };
+  // no answer yet: while other requests get data, the line works and this one waits for its place on it
+  const unanswered = () => {
+    // a time in the future means that the clock was set back: it says nothing about the line
+    const now = Date.now(), left = lastByte <= now ? lastByte + STALL_MS - now : 0;
+    if (left > 0) cutAfter(left, unanswered); else cut.abort();
+  };
   try {
-    alive();
+    cutAfter(STALL_MS, unanswered);
     const r = await fetch(url, { ...init, signal: cut.signal });
     alive();
     if (!r.ok) return { status: r.status, after: retryAfter(r) };

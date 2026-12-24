@@ -104,6 +104,40 @@ describe('tileFile', () => {
     expect(calls).toBe(3);
     expect(STALL_MS).toBeGreaterThan(20_000);
   });
+
+  it('does not cut a request that waits in the browser queue while the line is busy', async () => {
+    const waiting: (() => void)[] = [];
+    let sending = 0, calls = 0;
+    // a browser on HTTP/1.1: 6 requests on the line, the rest wait inside fetch; each file takes 40 s, a part every 10 s
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) => new Promise<Response>((answer, fail) => {
+      calls++;
+      const signal = init.signal!;
+      signal.addEventListener('abort', () => fail(new TypeError('aborted')));
+      const send = () => {
+        if (signal.aborted) return;
+        sending++;
+        answer(new Response(new ReadableStream<Uint8Array>({
+          start(c) {
+            let n = 0;
+            const next = () => setTimeout(() => { c.enqueue(new Uint8Array([97])); if (++n < 4) next(); else { c.close(); sending--; waiting.shift()?.(); } }, 10_000);
+            next();
+          },
+        })));
+      };
+      if (sending < 6) send(); else waiting.push(send);
+    }));
+    const all = Array.from({ length: MAX_OPEN }, (_, i) => run(tileFile(`u/${i}`, text)));
+    expect(await Promise.all(all)).toEqual(all.map(() => ({ value: 'aaaa' })));
+    expect(calls).toBe(MAX_OPEN);
+  });
+
+  it('cuts a request with no answer on a dead line after 30 s', async () => {
+    let cutAt: number | undefined;
+    const from = Date.now();
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) => new Promise<Response>((_r, no) => init.signal!.addEventListener('abort', () => { cutAt ??= Date.now() - from; no(new TypeError('aborted')); })));
+    await run(tileFile(URL_, text));
+    expect(cutAt).toBe(STALL_MS);
+  });
 });
 
 /** A model file with nothing in it. */
