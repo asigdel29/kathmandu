@@ -72,6 +72,9 @@ export class WallGrid {
 
   get count(): number { return this.segs.length / STRIDE; }
 
+  /** These walls with none left out for a street: what the rigid-body world collides with. */
+  get full(): WallGrid { return this.outline ?? this; }
+
   /** The index of this grid, to hand to a `WallGrid` built over the same segments elsewhere. */
   parts(): GridParts { return { minX: this.minX, minZ: this.minZ, maxX: this.maxX, maxZ: this.maxZ, cols: this.cols, rows: this.rows, start: this.start, items: this.items }; }
 
