@@ -3,7 +3,7 @@
  * page material with this tile's textures. Roads, river and markings are not meshes: they are drawn into the page.
  */
 import * as THREE from 'three';
-import { BASE_ELEVATION_M, HEIGHTMAP_N, HEIGHT_STEP, heightAt } from '@ktm/geo';
+import { BASE_ELEVATION_M, HEIGHTMAP_N, HEIGHT_STEP } from '@ktm/geo';
 import type { Nav } from '@ktm/schema';
 import { buildRoadMarkings } from '../../world/roadMarkings.ts';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
@@ -44,12 +44,13 @@ export interface TilePage {
   group: THREE.Group;
   relief: Relief;
   stats: PageStats;
-  /** Metres to add to the smooth surface height of the walk (`heightAt`) at tile-local (x, z) to stand on the printed ground there. */
+  /**
+   * Metres from the terrain triangles to `groundY` at tile-local (x, z): what sets the feet of a figure, and a prop's own
+   * height (the pipeline takes it from those triangles), on the printed ground. 0 away from the hills.
+   */
   stepOffset(x: number, z: number): number;
   /** Height of the printed ground at tile-local (x, z): the higher of the step top there and the page sheet, which slopes down at a hill foot. */
   groundY(x: number, z: number): number;
-  /** Metres from the terrain triangles to `groundY`: added to a prop's own height, which the pipeline takes from those triangles. */
-  groundOffset(x: number, z: number): number;
   dispose(): void;
 }
 
@@ -200,9 +201,8 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   const stats: PageStats = { maskMs: drawn.ms, buildMs: performance.now() - t0, hillLayers: relief.layers, roadTris: (masks.asphalt!.length + masks.dirt!.length) / 6, maskPx: px.roads };
   return {
     group, relief, stats,
-    stepOffset: (x, z) => groundY(x, z) - heightAt(h, x, z),
+    stepOffset: (x, z) => groundY(x, z) - onTriangles(h, x, z),
     groundY,
-    groundOffset: (x, z) => groundY(x, z) - onTriangles(h, x, z),
     dispose() {
       page.dispose(); material.dispose();
       for (const t of tex) t.dispose();

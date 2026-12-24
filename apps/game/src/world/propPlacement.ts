@@ -17,10 +17,10 @@ const ON_GROUND = new Set<string>([
 const COMPANIONS = new Set(['planter', 'tuft', 'crates', 'bin']);
 
 /** The height of a prop's foot at tile-local (x, z): its height above the smooth ground, kept above the printed ground. */
-export function propBaseY(page: Pick<TilePage, 'groundY' | 'groundOffset'> | undefined, type: string, x: number, y: number, z: number): number {
+export function propBaseY(page: Pick<TilePage, 'groundY' | 'stepOffset'> | undefined, type: string, x: number, y: number, z: number): number {
   if (!page) return y;
   if (COMPANIONS.has(type)) return page.groundY(x, z);
-  return ON_GROUND.has(type) ? y + page.groundOffset(x, z) : y;
+  return ON_GROUND.has(type) ? y + page.stepOffset(x, z) : y;
 }
 
 /**

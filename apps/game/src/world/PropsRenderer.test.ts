@@ -1,7 +1,7 @@
 /** Check prop feet and attachments against the triangles of a printed hill. */
 import * as THREE from 'three';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { BASE_ELEVATION_M, HEIGHTMAP_N, heightAt, tileOrigin } from '@ktm/geo';
+import { BASE_ELEVATION_M, HEIGHTMAP_N, HEIGHT_STEP, heightAt, tileOrigin } from '@ktm/geo';
 import type { Prop } from '@ktm/schema';
 import { installCanvas } from '../paper/buildings/testing.ts';
 import { buildPage, PaperMaterials, type TilePage } from '../paper/index.ts';
@@ -169,5 +169,14 @@ it('reads the printed ground as the drawn triangles, also where the sheet stands
   const paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, { size: 64 });
   const page = await buildPage({ id, lod: 0, zone: 'old-core', height: mound, neighbour: () => undefined, tints: new Float32Array(mound.length * 3), paper });
   for (let x = 200; x < 350; x += 0.7) expect(page.groundY(x, 317), `x ${x}`).toBeCloseTo(ground(page, { ...prop('tree', 0), x }), 3);
+  page.dispose();
+});
+
+it('leaves a figure on open ground where the walk has it, also in a cell that is not flat', async () => {
+  // 2 m bumps: no hill, and at a cell's centre the bilinear height and the drawn triangles differ
+  const bumps = Float32Array.from({ length: HEIGHTMAP_N ** 2 }, (_, i) => BASE_ELEVATION_M + 2 * ((i % HEIGHTMAP_N) % 2) * (Math.floor(i / HEIGHTMAP_N) % 2));
+  const paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, { size: 64 });
+  const page = await buildPage({ id, lod: 0, zone: 'old-core', height: bumps, neighbour: () => undefined, tints: new Float32Array(bumps.length * 3), paper });
+  expect(page.stepOffset(HEIGHT_STEP / 2, HEIGHT_STEP / 2)).toBeCloseTo(0);
   page.dispose();
 });
