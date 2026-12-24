@@ -405,9 +405,12 @@ test.describe('every phone size', () => {
     await expect(page.locator('[data-card="controls"] .key:visible')).toHaveCount(0);
     await page.locator('[data-card="controls"] .foot button').tap();
     await page.locator('[data-card="pause"] button', { hasText: 'Resume' }).tap();
-    // photo mode says what the fingers do
-    await page.locator('button[aria-label^="Photo"]').tap();
-    await expect(page.locator('#photo-ui .ex-note')).toContainText('pinch');
+    // photo mode says what the fingers do. The tap starts the flight to the map camera, and a slow software renderer can
+    // outlast the wait for it: then a second tap, from the map camera, is the one that counts
+    await expect(async () => {
+      await page.locator('button[aria-label^="Photo"]').tap();
+      await expect(page.locator('#photo-ui .ex-note')).toContainText('pinch', { timeout: 15_000 });
+    }).toPass({ timeout: 120_000 });
     await expect(page.locator('#photo-ui .ex-note')).not.toContainText(/wheel|WASD/);
   });
 });

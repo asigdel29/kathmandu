@@ -1290,6 +1290,7 @@ async function main(): Promise<void> {
   const installControls = async (): Promise<void> => {
     const kit = await loadUi();
     kit.installControls(input, readControlsMoment);
+    menus.touchMoves = kit.touchMoves;
     promptTag = new kit.ActionPromptTag(document.getElementById('hud')!);
     // near the top centre (ui/paperUi.css), clear of the walker and the thumbs
     stepTag = new kit.FirstStepTag(document.getElementById('hud')!, config.test ? undefined : firstStep, (next) => {

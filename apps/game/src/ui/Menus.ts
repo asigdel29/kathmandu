@@ -49,6 +49,8 @@ export class PaperMenus {
   private readonly exploreGrid: HTMLElement;
   /** What the card lists on a touch screen, where there are no keys: the thumbs' moves. Filled when the card opens. */
   private readonly touchGrid = h('div', { class: 'grid touch', hidden: '' });
+  /** The moves of the thumbs, for that card: the first-run steps' own words, so the controls' late chunk brings them. */
+  touchMoves?: () => string[];
 
   /** The controls card lists the keys of the active camera: Explore (the map camera) or Walk. Instant. */
   setCameraMode(mode: 'explore' | 'walk'): void {
@@ -105,11 +107,10 @@ export class PaperMenus {
 
   /** Show the controls card over the pause menu. */
   openControls(trigger: Trigger): void {
-    // the words are the first-run steps' own, in the late chunk that is up by the time a button can be pressed
-    if (matchMedia('(pointer: coarse)').matches) void import('./firstSteps.ts').then(({ touchMoves }) => {
-      this.touchGrid.replaceChildren(...touchMoves().map((text) => h('div', { text })));
+    if (this.touchMoves && matchMedia('(pointer: coarse)').matches) {
+      this.touchGrid.replaceChildren(...this.touchMoves().map((text) => h('div', { text })));
       this.touchGrid.hidden = false;
-    });
+    }
     this.controls.set(true, trigger);
   }
 
