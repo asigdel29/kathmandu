@@ -4,7 +4,7 @@ import { lonLatToLocal } from '@ktm/geo';
 import { PaperRecipe, type Manifest, type ManifestHero } from '@ktm/schema';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { nextFrame, paceByFrame } from '../frame.ts';
-import { releaseSheets, sheetsOfPaced, stripPrints } from '../paper/flatten.ts';
+import { freeSheetsAfterUpload, releaseSheets, sheetsOfPaced, stripPrints } from '../paper/flatten.ts';
 import { buildPaperHero, insideRing, type PaperHero } from '../paper/landmarks/index.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
@@ -133,7 +133,7 @@ export class HeroLoader {
    */
   update(loaded: ReadonlyMap<string, unknown>, at?: Ground): Promise<void> {
     this.loaded = loaded;
-    for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile)) { this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`); this.built.delete(slug); this.unclosed.delete(slug); disposeGroup(g); this.placed.delete(slug); }
+    for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile)) this.remove(slug, g);
     for (const slug of this.queue) if (!loaded.has(this.manifest.heroes[slug]!.tile)) this.finish(slug);
     const focus = this.opts.focus && (at ?? this.opts.focus());
     const waited: Promise<void>[] = [];
@@ -149,6 +149,19 @@ export class HeroLoader {
     this.wake();
     void this.drain();
     return Promise.all(waited).then(() => undefined);
+  }
+
+  /** Take a placed hero out of the scene, the physics and the walk. */
+  private remove(slug: string, group: THREE.Group): void {
+    this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`);
+    this.built.delete(slug); this.unclosed.delete(slug); this.placed.delete(slug);
+    disposeGroup(group);
+  }
+
+  /** The GPU lost the paper heroes' sheets, which only it held: build them again, in the order of any build (nearest first, one at a time). */
+  reprint(): void {
+    for (const [slug, g] of this.placed) if (this.manifest.heroes[slug]!.paper) this.remove(slug, g);
+    void this.update(this.loaded);
   }
 
   /** How far a point is from the ground a hero stands on (m): from its anchor, less the reach of its footprint; 0 or less is on it. */
@@ -292,7 +305,8 @@ export class HeroLoader {
       // the tile went away while the sheets were being made
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { releaseSheets(sheets); return; }
       sheets.userData.noCollide = true;
-      stripPrints(built.group);
+      stripPrints(built.group, paper, sheets);
+      freeSheetsAfterUpload(sheets);
       built.group.visible = false; built.group.userData.noSweep = true;
       const group = new THREE.Group(); group.name = `hero:${slug}`; group.add(sheets, built.group);
       applyHeroTransform(group, heroTransform(hero, this.heightAt));

@@ -56,6 +56,8 @@ export interface BakeOptions {
   tintGlow?: boolean;
   /** The widest the atlas may be, pixels (a shelf wraps there); a print wider than this still gets its own shelf. */
   width?: number;
+  /** The side of the glow atlas against the colour atlas (1): a few lit windows do not need the colour's detail. */
+  glowScale?: number;
 }
 
 /** A canvas of the page, or an offscreen one where there is no page (a test). */
@@ -151,7 +153,12 @@ function flattenOnto(meshes: THREE.Mesh[], local0: THREE.Matrix4[], samples: (Fl
   const g = ctxOf(atlas);
   g.fillStyle = '#d9c8a8'; g.fillRect(0, 0, atlas.width, atlas.height);
   let glowAtlas: AnyCanvas | null = null;
-  if (glowOf.size) { glowAtlas = newCanvas(atlas.width, atlas.height); const gg = ctxOf(glowAtlas); gg.fillStyle = '#000'; gg.fillRect(0, 0, atlas.width, atlas.height); }
+  if (glowOf.size) {
+    const gs = opts.glowScale ?? 1;
+    glowAtlas = newCanvas(Math.max(1, Math.ceil(atlas.width * gs)), Math.max(1, Math.ceil(atlas.height * gs)));
+    const gg = ctxOf(glowAtlas); gg.fillStyle = '#000'; gg.fillRect(0, 0, glowAtlas.width, glowAtlas.height);
+    gg.scale(glowAtlas.width / atlas.width, glowAtlas.height / atlas.height); // drawn in the colour atlas's pixels: the uv are shared
+  }
   for (const [c, r] of canvases) {
     g.drawImage(c, r.x - GUTTER, r.y - GUTTER, r.w + 2 * GUTTER, r.h + 2 * GUTTER); // edge bleed for the mip chain
     g.drawImage(c, r.x, r.y);

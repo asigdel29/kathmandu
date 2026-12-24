@@ -17,6 +17,16 @@ const manifest = Manifest.parse({
 const loaded = new Map([['x12_y18', {}]]);
 
 describe('the paper landmarks queue', () => {
+  it('builds every one again after the GPU lost their sheets', async () => {
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper: fakePaper() });
+    await loader.update(loaded);
+    const before = [...loader.groups().values()];
+    loader.reprint();
+    await vi.waitFor(() => expect(loader.groups().size).toBe(before.length), { timeout: 20_000 });
+    for (const g of loader.groups().values()) expect(before).not.toContain(g);
+    for (const g of before) expect(g.parent).toBeNull();
+  }, 40_000);
+
   it('builds the one beside the player, then, once the game is up, the others nearest first', async () => {
     const scene = new THREE.Scene(), paper = fakePaper();
     let gameUp!: () => void;

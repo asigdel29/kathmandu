@@ -785,6 +785,7 @@ async function main(): Promise<void> {
   performance.mark('ktm:vehicles');
   // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
   // A player's start does not wait here: the loading screen gives them a few seconds, and what is not in by then follows in play.
+  renderer.domElement.addEventListener('webglcontextrestored', () => heroes.reprint());
   if (lean) void heroes.update(streamer.loaded()); else await heroes.update(streamer.loaded());
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
   // The street view then looks down the longest road leaving that node.
