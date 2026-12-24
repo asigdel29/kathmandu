@@ -75,6 +75,7 @@ import type { StreetLife } from './paper/life.ts';
 import { StreetLights } from './world/StreetLights.ts';
 import { TileLoader, createSurfaceMaterials, stagePace } from './world/TileLoader.ts';
 import { behindTheScreen } from './boot/width.ts';
+import { nextFrame } from './frame.ts';
 import { TileStreamer } from './world/TileStreamer.ts';
 import { NavGraph } from './traffic/NavGraph.ts';
 import type { Traffic } from './traffic/Traffic.ts';
@@ -376,7 +377,8 @@ async function main(): Promise<void> {
   let uploads: TextureUploader | undefined;
   /** The landmarks' own uploader, never eager: a landmark is tens of 2048 px sheets, seconds of work if sent in one task. */
   let heroUploads: TextureUploader | undefined;
-  defer('uploads', 0, () => import('./render/uploadBudget.ts').then((m) => { uploads = new m.TextureUploader((t) => renderer.initTexture(t)); uploads.eager = loading; heroUploads = new m.TextureUploader((t) => renderer.initTexture(t)); }));
+  defer('uploads', 0, () => import('./render/uploadBudget.ts').then((m) => { uploads = new m.TextureUploader((t) => renderer.initTexture(t)); uploads.eager = loading; // its frame comes from a timer after 100 ms at most, and the uploader's own fallback (send all that is left) must not beat it
+    heroUploads = new m.TextureUploader((t) => renderer.initTexture(t), { budgetMs: 8, fallbackMs: 60_000, nextFrame: (f) => { void nextFrame().then(f); } }); }));
   const precompile = (o: THREE.Object3D): Promise<void> => (uploads ? Promise.all([compileInScene(o), uploads.warm(o)]).then(() => undefined) : compileInScene(o));
   // The blur of the Walk lens is a 60-tap shader whose link holds a frame for the better part of 100 ms: it is linked before the lens first
   // draws it (a mode switch), and again whenever the frame's size gives it a new tap count.
