@@ -75,4 +75,29 @@ describe('contour relief', () => {
     expect(relA.layers).toBe(5);
     expect(relB.layers).toBe(5);
   });
+
+  it('keeps the terrain height where a hill meets open ground, so no trench opens', () => {
+    const h = grid(cone(40, 400, 400, 300));
+    const rel = reliefOf(h);
+    let edge = 0;
+    for (let r = 1; r < N - 1; r++) for (let c = 1; c < N - 1; c++) {
+      const i = r * N + c;
+      if (rel.psi[i]! < 0 || ![-N - 1, -N, -N + 1, -1, 1, N - 1, N, N + 1].some((d) => rel.psi[i + d]! < 0)) continue;
+      edge++;
+      expect(rel.pageY[i]).toBe(h[i]);
+    }
+    expect(edge).toBeGreaterThan(0);
+  });
+
+  it('has equal page heights on both sides of a tile border, whether or not the neighbour was known', () => {
+    // high ground with a hill on the border, and far west a low hill that gives the western tile a lower lowest step
+    const f = (x: number, z: number) => (x < 150 ? cone(20, 60, 400, 80)(x, z) : 100 + cone(40, 800, 400, 300)(x, z));
+    const west = grid(f), east = grid(f, 800);
+    // the eastern tile is built without its neighbour: not yet loaded, or its heights failed
+    for (const known of [east, undefined]) {
+      const a = reliefOf(west, (dc, dr) => (dc === 1 && dr === 0 ? known : undefined)), b = reliefOf(east);
+      expect(a.hasHill && b.hasHill).toBe(true);
+      for (let r = 0; r < N; r++) expect(a.pageY[r * N + N - 1], `row ${r}`).toBe(b.pageY[r * N]);
+    }
+  });
 });

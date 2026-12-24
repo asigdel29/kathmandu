@@ -9,7 +9,8 @@
  *    least HILL_PROMINENCE_M. The prominence field is linear inside each triangle, its zero line is the hill's outline.
  *  - the step tops sit on global multiples of the step (so neighbouring tiles agree); a point of height h belongs to
  *    the step k = round(h / step), whose card covers every point with h >= step * k - step / 2.
- *  - the page under the hill is lowered just below the lowest step top; outside the hill it is the smooth terrain.
+ *  - the page well inside a hill is lowered just below the lowest step top; on the hill's edge, on the tile's border and
+ *    outside the hill it is the smooth terrain.
  *  - every top face is a band of the surface between two thresholds; its walls stand on the lower edge (down to the
  *    step below) and on the hill's outline (down to the page).
  */
@@ -101,7 +102,7 @@ export interface Relief {
   /** Lowest and highest step index (tops at step * k). */
   kLo: number; kHi: number;
   step: number;
-  /** Page heights (n x n): the heightfield, lowered under the hill. */
+  /** Page heights (n x n): the heightfield, lowered well inside the hill. */
   pageY: Float32Array;
   /** prominence - threshold per vertex (>= 0 on the hill). */
   psi: Float32Array;
@@ -188,7 +189,11 @@ export function buildRelief(h: Float32Array, n: number, psiField: Float32Array, 
   }
   const hasHill = kLo !== Infinity;
   const pageY = Float32Array.from(h);
-  if (hasHill) for (let i = 0; i < n * n; i++) if (psi[i]! >= 0) pageY[i] = Math.min(h[i]!, step * kLo - PAGE_GAP_M);
+  // The sheet goes down under the hill cards, but not where a hill point touches open ground (else a trench opens between
+  // them), nor on the tile border: the neighbour reaches the same height there from the shared heights alone.
+  const open = (r: number, c: number) => r < 0 || c < 0 || r >= n || c >= n || psi[r * n + c]! < 0;
+  const buried = (r: number, c: number) => [-1, 0, 1].every((dr) => [-1, 0, 1].every((dc) => !open(r + dr, c + dc)));
+  if (hasHill) for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (buried(r, c)) pageY[r * n + c] = Math.min(h[r * n + c]!, step * kLo - PAGE_GAP_M);
   const empty: ReliefMesh = { positions: new Float32Array(0), normals: new Float32Array(0), level: new Float32Array(0), kind: new Float32Array(0), wallV: new Float32Array(0), indices: new Uint32Array(0) };
   if (!hasHill) return { hasHill, layers: 0, kLo: 0, kHi: 0, step, pageY, psi, mesh: empty, visualY: () => undefined };
 

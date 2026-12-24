@@ -128,17 +128,17 @@ it('keeps wall, roof and utility anchors fixed and ties the light cord to the ad
   expect((cord.getY(0) + cord.getY(1)) / 2).toBeCloseTo(ground(hill, lamp) + CORD_HEIGHT_M);
 });
 
-it('lowers a prop at a hill foot onto the sheet that slopes down to the lowest step', () => {
-  // past the upper edge of the hill: no step here, but the sheet still slopes down to the page under the hill
+it('leaves no trench at a hill foot: a prop and the walker stand at the terrain height', () => {
+  // past the upper edge of the hill, where the sheet used to slope down to the lowest step
   const cart = prop('vendor_cart', 353);
-  expect(cart.y - ground(hill, cart)).toBeGreaterThan(5);
+  expect(ground(hill, cart)).toBeCloseTo(cart.y);
+  expect(heightAt(height, cart.x, cart.z) - BASE_ELEVATION_M + hill.stepOffset(cart.x, cart.z)).toBeCloseTo(cart.y);
   const scene = new THREE.Scene();
   const renderer = new PropsRenderer(scene, mats);
   renderer.standing = true;
   renderer.addTile(tileFor([cart]));
   renderer.update(0, new THREE.Vector3(origin.x + cart.x, cart.y, origin.z + cart.z));
-  expect(footY(scene, 'vendor_cart')).toBeCloseTo(ground(hill, cart));
-  expect([...renderer.sites('vendor_cart')][0]!.y).toBeCloseTo(ground(hill, cart));
+  expect(footY(scene, 'vendor_cart')).toBeCloseTo(cart.y);
 });
 
 it('stands the companion pieces on the ground under their own feet, not at their parent height', () => {
