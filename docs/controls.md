@@ -71,6 +71,11 @@ When the window loses focus or the phone turns, each held button and the stick l
 Each button is 44 px or more on each side. A card that is taller than the screen scrolls. A pinch does not zoom the page.
 
 On a phone on its side (500 px of height or less), the camera buttons lie in one row and the speed tag is in the bottom middle.
+The missions tag is beside the stick.
+
+On a short screen (800 px of height or less), the step tag and the newest toast use the row of the place name, one at a time.
+The place name does not show at that time. The toast comes first. The counter is in the row of the clock.
+The clock shows the time only.
 The pickers use the full height at the right side.
 
 ## The prompt for the action in reach

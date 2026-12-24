@@ -217,3 +217,61 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     });
   });
 }
+
+/** The game's toasts, as the page has them. */
+interface ToastWindow { __ktm: { drive: { toaster: { show(t: object): void; tick(ms: number): void } } } }
+
+/** The sizes a phone gives the page, with and without the browser's bars. */
+const SIZES = [[360, 640], [375, 667], [390, 664], [360, 780], [390, 844], [412, 915], [667, 375], [740, 360], [844, 390], [932, 430]] as const;
+/** The longest of the first-run steps in Nepali: the most words a message has to hold. */
+const LONG_NE = 'दृश्य घुमाउन: स्क्रिनको दायाँ भागमा औंला तान्नुहोस्';
+
+test.describe('every phone size', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the step, a toast, the controls, the map and the walker keep clear of each other', async ({ page }, info) => {
+    test.setTimeout(1_200_000); // thirty layouts on a software renderer
+    await page.goto(`${QUERY}&lang=ne`);
+    await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 150_000 });
+    const parts = [...HUD.filter((s) => s !== '.hud-cam'), '.hud-cam .btn', '.ex-counter', '#toasts .toast', '#hud .tag.step'];
+    const bad: string[] = [];
+    const measure = async (label: string) => {
+      await page.waitForTimeout(1200); // tags that rise have come to rest
+      for (const pair of await overlaps(page, parts)) bad.push(`${label}: ${pair}`);
+      for (const part of ['#toasts .toast', '#hud .tag.step', '#mission .tag.idle']) {
+        if (await page.locator(part).first().isVisible() && await overWalker(page, part)) bad.push(`${label}: ${part} on the walker`);
+      }
+      const shot = page.viewportSize()!;
+      await page.screenshot({ path: info.outputPath(`${label.replace(/ /g, '-')}-${shot.width}x${shot.height}.png`), timeout: 120_000 });
+    };
+    const sweep = async (mode: 'drive' | 'walk') => {
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        if (mode === 'walk') {
+          await expect(page.locator('#hud .tag.step')).toBeVisible();
+          await page.evaluate((words) => { document.querySelector('#hud .tag.step .what')!.textContent = words; }, LONG_NE);
+          await measure(`${width}x${height} walk step`);
+        }
+        // the toast's clock stands still while it is measured: a slow renderer takes longer than a toast stays
+        await page.evaluate((words) => {
+          const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
+          toaster.tick = () => {};
+          toaster.show({ id: 1, tone: 'narrative', text: words });
+        }, LONG_NE);
+        await measure(`${width}x${height} ${mode} toast`);
+        await expect(page.locator('#toasts .toast'), 'the toast was there to be measured').toHaveCount(1);
+        await page.evaluate(() => {
+          const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
+          delete (toaster as Partial<typeof toaster>).tick;
+          toaster.tick(60_000);
+        });
+        await expect(page.locator('#toasts .toast')).toHaveCount(0);
+      }
+    };
+    await sweep('drive');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.touch-door').tap();
+    await sweep('walk');
+    expect(bad).toEqual([]);
+  });
+});
