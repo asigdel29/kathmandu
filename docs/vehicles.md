@@ -140,7 +140,7 @@ In the game (Rapier, on the fixture tile): motorbike 2.30 s and 87 m, taxi 3.27 
 - The game stands a driven vehicle upright on such a spot after 2 s on its side.
 - An upright vehicle is moved only after Forward and Reverse have both failed, each for 1.5 s (`vehicles/stuck.ts`).
 - A pedal that another vehicle blocks does not count.
-- A move of 1 m or a turn of 10 degrees starts the wait again.
+- A move of 1 m starts the wait again. So does each 10 degrees by which the range of headings grows. Only an upright vehicle counts a turn, and a swing to and fro does not widen the range.
 - The recovery keeps the heading, or uses the lane that runs the same way. There is no button.
 - When the recovery happens again in the same place, the wait is twice as long each time.
 

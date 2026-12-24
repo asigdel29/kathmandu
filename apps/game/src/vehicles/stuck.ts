@@ -2,7 +2,7 @@
 
 /** It has moved when it is this far from where the wait began, m. */
 const MOVED_M = 1;
-/** It has also moved when its heading has turned this much (10 degrees): a leg of a turn in a tight place gains little ground, rad. */
+/** It has also moved when the range of its headings has grown by this much (10 degrees): a leg of a turn in a tight place gains little ground, rad. */
 const TURNED_RAD = Math.PI / 18;
 /** How long it lies on its side before it is helped, s: a roll has time to end. */
 const SIDE_S = 2;
@@ -13,8 +13,13 @@ const MAX_SLOWER = 32;
 
 /** What the driven vehicle has tried since it last moved. */
 export class StuckWatch {
-  /** Where the vehicle last moved to, and its heading there. */
-  private from = { x: Infinity, z: Infinity, yaw: 0 };
+  /** Where the vehicle last moved to. */
+  private from = { x: Infinity, z: Infinity };
+  /**
+   * The heading at the last step; how far it has turned in all; the least and the most of that since the vehicle left a place;
+   * and the width of that range when it last counted as a move. A swing to and fro does not widen the range, a turn does.
+   */
+  private heading = { yaw: 0, turned: 0, min: 0, max: 0, counted: 0 };
   /** Where it was last helped, and how much longer each wait there is now. */
   private helped = { x: Infinity, z: Infinity, slower: 1 };
   /** Time on its side, and time with the present pedal, s. */
@@ -30,9 +35,19 @@ export class StuckWatch {
    * after Forward and Reverse have both failed, and a way that another vehicle blocks (`blocked`) does not count.
    */
   step(dt: number, p: { x: number; z: number }, yaw: number, upY: number, throttle: number, blocked: () => boolean): boolean {
-    const turned = Math.abs(Math.atan2(Math.sin(yaw - this.from.yaw), Math.cos(yaw - this.from.yaw)));
-    if (Math.hypot(p.x - this.from.x, p.z - this.from.z) > MOVED_M || turned > TURNED_RAD) {
-      this.from = { x: p.x, z: p.z, yaw };
+    const h = this.heading;
+    // only an upright vehicle turns: on its nose or roof the heading flips or spins without it getting on
+    if (upY >= 0.5) {
+      h.turned += Math.atan2(Math.sin(yaw - h.yaw), Math.cos(yaw - h.yaw));
+      h.min = Math.min(h.min, h.turned);
+      h.max = Math.max(h.max, h.turned);
+    }
+    h.yaw = yaw;
+    const left = Math.hypot(p.x - this.from.x, p.z - this.from.z) > MOVED_M;
+    if (left || h.max - h.min > h.counted + TURNED_RAD) {
+      this.from = { x: p.x, z: p.z };
+      if (left) h.min = h.max = h.turned;
+      h.counted = h.max - h.min;
       this.side = this.held = 0;
       this.shut.clear();
     }

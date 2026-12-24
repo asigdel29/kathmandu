@@ -71,6 +71,21 @@ describe('StuckWatch helps', () => {
     expect(drive([{ pedal: 1, s: 1.6, turn: 4 }, { pedal: -1, s: 1.6, turn: -4 }])).toHaveLength(1);
   });
 
+  it('a vehicle on its roof that spins', () => {
+    expect(drive([{ pedal: 0, s: 2.5, upY: -1, turn: 20 }])[0]).toBeCloseTo(2, 1);
+  });
+
+  it('a vehicle on its nose, whose heading flips', () => {
+    const watch = new StuckWatch(), times: number[] = [];
+    for (let i = 1; i <= 150; i++) if (watch.step(1 / 60, at, i % 2 ? 0 : Math.PI, 0, 0, () => false)) times.push(i / 60);
+    expect(times[0]).toBeCloseTo(2, 1);
+  });
+
+  it('an upright vehicle that swings 15 degrees with each pedal against a wall', () => {
+    const pair: Stretch[] = [{ pedal: 1, s: 0.5, turn: 30 }, { pedal: 1, s: 1.1 }, { pedal: -1, s: 0.5, turn: -30 }, { pedal: -1, s: 1.1 }];
+    expect(drive([...pair, ...pair]).length).toBeGreaterThan(0);
+  });
+
   it('a vehicle on its side, with no pedal down', () => {
     expect(drive([{ pedal: 0, s: 2.5, upY: 0 }])[0]).toBeCloseTo(2, 1);
   });
