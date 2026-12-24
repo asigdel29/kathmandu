@@ -48,13 +48,6 @@ for (const p of PAGES) {
     const readyS = (Date.now() - t0) / 1000;
     const hud = (await page.locator('#hud').textContent()) ?? '';
     if (hud.startsWith('error:')) errors.push(hud);
-    else if (p.landmarksOf) {
-      const slugs = Object.entries((await manifest).heroes ?? {}).filter(([, h]) => h.tile === p.landmarksOf).map(([slug]) => slug);
-      await page.waitForFunction((want) => {
-        const drawn = (window as unknown as ProbeWindow).__ktm?.heroes?.groups();
-        return want.every((slug) => drawn?.has(slug));
-      }, slugs, { timeout: 240_000 }).catch(() => errors.push(`landmarks of ${p.landmarksOf} not drawn: ${slugs.join(', ')}`));
-    }
 
     // One fixed step draws a frame; the frame is read back in the same task, before the browser clears the canvas.
     const probe = await page.evaluate(() => {
@@ -71,6 +64,15 @@ for (const p of PAGES) {
     const stats = frameStats(probe.rgba);
     const verdict = frameVerdict(stats);
     if (verdict) errors.push(verdict);
+
+    // after the frame and the clock are read: the landmarks can take minutes without a GPU, and the game's clock runs on
+    if (p.landmarksOf && !hud.startsWith('error:')) {
+      const slugs = Object.entries((await manifest).heroes ?? {}).filter(([, h]) => h.tile === p.landmarksOf).map(([slug]) => slug);
+      await page.waitForFunction((want) => {
+        const drawn = (window as unknown as ProbeWindow).__ktm?.heroes?.groups();
+        return want.every((slug) => drawn?.has(slug));
+      }, slugs, { timeout: 240_000 }).catch(() => errors.push(`landmarks of ${p.landmarksOf} not drawn: ${slugs.join(', ')}`));
+    }
 
     mkdirSync(OUT, { recursive: true });
     await page.screenshot({ path: new URL(`${browserName}-${p.page}.png`, OUT).pathname });

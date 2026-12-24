@@ -4,7 +4,7 @@
  */
 import type { PrintReply, PrintRequest } from './printWorker.ts';
 import { jobKey, type PrintJob } from './jobs.ts';
-import { nextFrame } from '../../frame.ts';
+import { paceByFrame } from '../../frame.ts';
 import { behindTheScreen, poolSize } from '../../boot/width.ts';
 import { prepaint, replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
 
@@ -126,10 +126,11 @@ class PrintService {
   /** The pictures of a record put on canvases a few at a time, a frame apart: the build that replays them then only assembles. */
   private async warm(records: PrintRecord[]): Promise<void> {
     let t0 = performance.now();
+    const paced = paceByFrame(PREPAINT_SLICE_MS);
     for (const r of records) {
       prepaint(r);
-      const behind = behindTheScreen.on;
-      if (performance.now() - t0 > (behind ? PREPAINT_SLICE_BEHIND_MS : PREPAINT_SLICE_MS)) { await (behind ? nextTask() : nextFrame()); t0 = performance.now(); }
+      if (!behindTheScreen.on) await paced();
+      else if (performance.now() - t0 > PREPAINT_SLICE_BEHIND_MS) { await nextTask(); t0 = performance.now(); }
     }
   }
 

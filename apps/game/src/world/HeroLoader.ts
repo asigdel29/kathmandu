@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { lonLatToLocal } from '@ktm/geo';
 import { PaperRecipe, type Manifest, type ManifestHero } from '@ktm/schema';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
-import { nextFrame } from '../frame.ts';
+import { nextFrame, paceByFrame } from '../frame.ts';
 import { releaseSheets, sheetsOfPaced, stripPrints } from '../paper/flatten.ts';
 import { buildPaperHero, type PaperHero } from '../paper/landmarks/index.ts';
 import { prints } from '../paper/prints/service.ts';
@@ -213,7 +213,7 @@ export class HeroLoader {
       const built = records ? prints.replay(records, build).result : build();
       // A landmark is hundreds of cards, each three draws with its own prints: what is drawn is its cards on a few sheets.
       // The cards stay in the group, hidden, for what reads them (the walk's collision, the walls, the perches).
-      const sheets = await sheetsOfPaced(built.group, paper, nextFrame);
+      const sheets = await sheetsOfPaced(built.group, paper, paceByFrame(8));
       // the tile went away while the sheets were being made
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { releaseSheets(sheets); return; }
       sheets.userData.noCollide = true;
