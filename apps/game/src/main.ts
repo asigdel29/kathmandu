@@ -210,9 +210,6 @@ function saveStorage(): SaveStorage {
 /** Errors are caught from the first moment (the trap of index.html, boot/errorTrap.ts) and reported by a late part. */
 const trap = (window as unknown as { __ktmTrap?: Trap }).__ktmTrap;
 
-/** The radius of the ball that keeps the camera off a wall, m. */
-const CAMERA_BALL_M = 0.3;
-
 async function main(): Promise<void> {
   const baseConfig = readConfig(location.search, import.meta.env.VITE_WORLD_BASE_URL ?? '/world/');
   // Missions (the catalog, the system, the pins and the mission cards) load after the first frame; a `?mission=` debug run
@@ -510,15 +507,9 @@ async function main(): Promise<void> {
   follow.groundAt = (x, z) => groundAtView(x, z);
   /** A held camera target set by the hook's look(), cleared by restart(). */
   let held: { at: THREE.Vector3; dist: number } | null = null;
-  // The camera stays out of buildings: by the physics world while driving, by the walkers' walls on foot. Its code comes with the driving chunk.
-  let arm: NonNullable<FollowCamera['clearArm']> | undefined;
-  follow.clearArm = (cam, target, dt, snap) => {
-    // a held view of the capture hook stands where it was asked to
-    if (held || !driveKit || (follow.mode !== 'drive' && follow.mode !== 'foot')) return;
-    const kit = driveKit;
-    arm ??= kit.cameraArm((a, b) => (follow.mode === 'drive' && physics.physics ? physics.physics.free(a, b, CAMERA_BALL_M) : kit.freeOfWalls(walk, a, b)));
-    arm(cam, target, dt, snap);
-  };
+  // The camera stays out of buildings; the code comes with the driving chunk. A held view of the capture hook stands where it was asked to.
+  let arm: FollowCamera['clearArm'];
+  follow.clearArm = (cam, target, dt, snap) => { if (driveKit && !held) (arm ??= driveKit.followArm(follow, walk, physics))(cam, target, dt, snap); };
   const groundAtView = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? farField.heightAt(x, z) : h - BASE_ELEVATION_M; };
   const director = new CameraDirector(camera, follow, { groundAt: groundAtView });
   director.aspect = innerWidth / innerHeight;

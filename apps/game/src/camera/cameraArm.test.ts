@@ -36,6 +36,15 @@ describe('cameraArm', () => {
     expect(cam.distanceTo(target)).toBeGreaterThan(8); // not down on the vehicle
   });
 
+  it('is not moved in an open place inside walls that do not close', () => {
+    // a landmark's mesh: a wall to one side only, which an even-odd count takes for "inside" all round
+    const walk = new WalkWorld();
+    const b = new WallBuilder();
+    b.segment(20, -30, 20, 30, 0, 30);
+    walk.set('hero', b.grid());
+    expect(settle(cameraArm((a, c) => freeOfWalls(walk, a, c)), 1, true).distanceTo(chase())).toBeLessThan(1e-9);
+  });
+
   it('goes in fast and out slowly', () => {
     let blocked: number = 1;
     const free: FreeShare = () => blocked;

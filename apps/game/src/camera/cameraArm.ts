@@ -3,7 +3,9 @@
  * over a roof when that is not enough. It comes with the driving code, so the first frame does not carry it.
  */
 import * as THREE from 'three';
+import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import type { WalkWorld } from '../physics/walker.ts';
+import type { FollowCamera } from './FollowCamera.ts';
 
 /** The share (0 to 1) of the way from `from` to `to` that is free of solid things. */
 export type FreeShare = (from: THREE.Vector3, to: THREE.Vector3) => number;
@@ -20,17 +22,29 @@ const LIFT_BELOW = 0.7, DOWN_ABOVE = 0.9;
 const LIFT_RAD = 1.5;
 /** Time constants, s: in and up fast, so that nothing is in the way for long; out and down slowly, so that each house corner does not move the view. */
 const FAST_S = 0.06, SLOW_S = 0.8;
-/** Spacing of the points tried by `freeOfWalls`, m. */
-const WALL_STEP_M = 1;
+/** The radius of the ball that keeps the camera off a wall in the physics world, m. */
+const BALL_M = 0.3;
+/** Spacing of the points tried by `freeOfWalls` and their reach, m: close enough that no wall passes between two. */
+const WALL_STEP_M = 0.5, WALL_REACH_M = 0.3;
 
-/** The share of a segment that is outside every building, by the walkers' walls: what there is before the physics world. */
-export function freeOfWalls(walk: Pick<WalkWorld, 'inside'>, from: THREE.Vector3, to: THREE.Vector3): number {
+/**
+ * The share of a segment before it meets a wall, by the walkers' walls: what there is without the physics world. It looks for
+ * walls near points along the way and not for "inside an outline": a landmark's walls do not close, so that answer is wrong
+ * in open places round one.
+ */
+export function freeOfWalls(walk: Pick<WalkWorld, 'grids'>, from: THREE.Vector3, to: THREE.Vector3): number {
   const n = Math.ceil(from.distanceTo(to) / WALL_STEP_M);
   for (let i = 1; i <= n; i++) {
-    const t = i / n, y = from.y + (to.y - from.y) * t;
-    if (walk.inside(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, y, y)) return (i - 1) / n;
+    const t = i / n, x = from.x + (to.x - from.x) * t, y = from.y + (to.y - from.y) * t, z = from.z + (to.z - from.z) * t;
+    for (const g of walk.grids.values()) if (!g.clear(x, z, WALL_REACH_M, y - WALL_REACH_M, y + WALL_REACH_M)) return (i - 1) / n;
   }
   return 1;
+}
+
+/** The arm of the game's camera: by the physics world while driving, by the walkers' walls on foot; none while sailing or flying. */
+export function followArm(follow: Pick<FollowCamera, 'mode'>, walk: Pick<WalkWorld, 'grids'>, host: Pick<PhysicsHost, 'physics'>): ReturnType<typeof cameraArm> {
+  const arm = cameraArm((a, b) => (follow.mode === 'drive' && host.physics ? host.physics.free(a, b, BALL_M) : freeOfWalls(walk, a, b)));
+  return (camera, target, dt, snap) => { if (follow.mode === 'drive' || follow.mode === 'foot') arm(camera, target, dt, snap); };
 }
 
 /**
