@@ -825,7 +825,7 @@ async function main(): Promise<void> {
   const makeLife = (records?: Awaited<ReturnType<typeof prints.prepare>>): void => {
     if (!streetKit || !street || life) return;
     const kit = streetKit;
-    const build = () => new kit.StreetLife(scene, camera, look.materials, street!.props, graph, terrainY, look.lights.key);
+    const build = () => new kit.StreetLife(scene, camera, look.materials, street!.props, graph, terrainY, look.lights.key, (x, z) => streamer.printedGroundAt(x, z));
     life = records?.length ? prints.replay(records, build).result : build(); // the pigeons' and kites' cards were drawn in the print worker: the build here only assembles them
     expose({ life });
   };

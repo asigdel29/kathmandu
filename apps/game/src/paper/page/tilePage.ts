@@ -46,6 +46,10 @@ export interface TilePage {
   stats: PageStats;
   /** Metres to add to the smooth surface height at tile-local (x, z) to stand on the printed step there (0 off the hills). */
   stepOffset(x: number, z: number): number;
+  /** Height of the printed ground at tile-local (x, z): the higher of the step top there and the page sheet, which slopes down at a hill foot. */
+  groundY(x: number, z: number): number;
+  /** Metres from the terrain triangles to `groundY`: added to a prop's own height, which the pipeline takes from those triangles. */
+  groundOffset(x: number, z: number): number;
   dispose(): void;
 }
 
@@ -184,18 +188,24 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   if (hill) { pageMesh.castShadow = true; pageMesh.customDepthMaterial = hillDepthMaterial(); }
   group.add(pageMesh);
 
+  /** A vertex field on the triangles the page is drawn with (flat where a triangle is flat), at tile-local (x, z), clamped to the tile. */
+  const onTriangles = (f: Float32Array, x: number, z: number): number => {
+    const fx = Math.min(Math.max(x / HEIGHT_STEP, 0), N - 1), fz = Math.min(Math.max(z / HEIGHT_STEP, 0), N - 1);
+    const c = Math.min(Math.floor(fx), N - 2), r = Math.min(Math.floor(fz), N - 2), tx = fx - c, tz = fz - r;
+    const A = r * N + c, B = A + 1, D = A + N, E = D + 1;
+    return tx + tz <= 1 ? f[A]! + (f[B]! - f[A]!) * tx + (f[D]! - f[A]!) * tz : f[E]! + (f[D]! - f[E]!) * (1 - tx) + (f[B]! - f[E]!) * (1 - tz);
+  };
+  // the sheet can stand above a step top at a hill's edge, where it still rises to the open ground beside it
+  const groundY = (x: number, z: number): number => Math.max(relief.visualY(x, z) ?? -Infinity, onTriangles(relief.pageY, x, z));
   const stats: PageStats = { maskMs: drawn.ms, buildMs: performance.now() - t0, hillLayers: relief.layers, roadTris: (masks.asphalt!.length + masks.dirt!.length) / 6, maskPx: px.roads };
   return {
     group, relief, stats,
     stepOffset(x, z) {
       const y = relief.visualY(x, z);
-      if (y === undefined) return 0;
-      const fx = Math.min(Math.max(x / HEIGHT_STEP, 0), N - 1), fz = Math.min(Math.max(z / HEIGHT_STEP, 0), N - 1);
-      const c = Math.min(Math.floor(fx), N - 2), r = Math.min(Math.floor(fz), N - 2), tx = fx - c, tz = fz - r;
-      const A = r * N + c, B = A + 1, D = A + N, E = D + 1;
-      const hh = tx + tz <= 1 ? h[A]! + (h[B]! - h[A]!) * tx + (h[D]! - h[A]!) * tz : h[E]! + (h[D]! - h[E]!) * (1 - tx) + (h[B]! - h[E]!) * (1 - tz);
-      return y - hh;
+      return y === undefined ? 0 : y - onTriangles(h, x, z);
     },
+    groundY,
+    groundOffset: (x, z) => groundY(x, z) - onTriangles(h, x, z),
     dispose() {
       page.dispose(); material.dispose();
       for (const t of tex) t.dispose();

@@ -127,3 +127,47 @@ it('keeps wall, roof and utility anchors fixed and ties the light cord to the ad
   const cord = (strings.group.children[0] as THREE.Mesh).geometry.getAttribute('position');
   expect((cord.getY(0) + cord.getY(1)) / 2).toBeCloseTo(ground(hill, lamp) + CORD_HEIGHT_M);
 });
+
+it('lowers a prop at a hill foot onto the sheet that slopes down to the lowest step', () => {
+  // past the upper edge of the hill: no step here, but the sheet still slopes down to the page under the hill
+  const cart = prop('vendor_cart', 353);
+  expect(cart.y - ground(hill, cart)).toBeGreaterThan(5);
+  const scene = new THREE.Scene();
+  const renderer = new PropsRenderer(scene, mats);
+  renderer.standing = true;
+  renderer.addTile(tileFor([cart]));
+  renderer.update(0, new THREE.Vector3(origin.x + cart.x, cart.y, origin.z + cart.z));
+  expect(footY(scene, 'vendor_cart')).toBeCloseTo(ground(hill, cart));
+  expect([...renderer.sites('vendor_cart')][0]!.y).toBeCloseTo(ground(hill, cart));
+});
+
+it('stands the companion pieces on the ground under their own feet, not at their parent height', () => {
+  const awning = prop('awning', 250);
+  const scene = new THREE.Scene();
+  const renderer = new PropsRenderer(scene, mats);
+  renderer.standing = true;
+  renderer.addTile({ ...tileFor([awning]), page: smooth });
+  renderer.update(0, new THREE.Vector3(origin.x + awning.x, awning.y, origin.z + awning.z));
+  const matrix = new THREE.Matrix4(), at = new THREE.Vector3();
+  let seen = 0;
+  for (const mesh of scene.children) {
+    if (!(mesh instanceof THREE.InstancedMesh) || !mesh.visible || !/^props:(tuft|planter|crates):/.test(mesh.name)) continue;
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      if (matrix.determinant() === 0) continue; // a free slot
+      at.setFromMatrixPosition(matrix);
+      expect(at.y).toBeCloseTo(ground(smooth, { ...awning, x: at.x - origin.x, z: at.z - origin.z }), 3);
+      seen++;
+    }
+  }
+  expect(seen).toBeGreaterThanOrEqual(3);
+});
+
+it('reads the printed ground as the drawn triangles, also where the sheet stands above a step', async () => {
+  // a low mound: at its edge the sheet still rises to the mound while the step top is already below it
+  const mound = Float32Array.from({ length: HEIGHTMAP_N ** 2 }, (_, i) => BASE_ELEVATION_M + (i % HEIGHTMAP_N < 20 ? 0 : 11.5));
+  const paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, { size: 64 });
+  const page = await buildPage({ id, lod: 0, zone: 'old-core', height: mound, neighbour: () => undefined, tints: new Float32Array(mound.length * 3), paper });
+  for (let x = 200; x < 350; x += 0.7) expect(page.groundY(x, 317), `x ${x}`).toBeCloseTo(ground(page, { ...prop('tree', 0), x }), 3);
+  page.dispose();
+});

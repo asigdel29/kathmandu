@@ -13,9 +13,14 @@ const ON_GROUND = new Set<string>([
   'shrine', 'prayer_flags', 'streetlight', 'tree', 'billboard', 'parked_bike', 'vendor_cart', 'rubbish_pile', 'puddle',
 ] satisfies Prop['type'][]);
 
-/** The height of a prop's foot at tile-local (x, z): its height above the smooth ground, kept above the printed step. */
-export function propBaseY(page: Pick<TilePage, 'stepOffset'> | undefined, type: string, x: number, y: number, z: number): number {
-  return page && ON_GROUND.has(type) ? y + page.stepOffset(x, z) : y;
+/** The little pieces that stand with a prop (`dressing.ts`). They carry their parent's height, so they take the ground under their own feet. */
+const COMPANIONS = new Set(['planter', 'tuft', 'crates', 'bin']);
+
+/** The height of a prop's foot at tile-local (x, z): its height above the smooth ground, kept above the printed ground. */
+export function propBaseY(page: Pick<TilePage, 'groundY' | 'groundOffset'> | undefined, type: string, x: number, y: number, z: number): number {
+  if (!page) return y;
+  if (COMPANIONS.has(type)) return page.groundY(x, z);
+  return ON_GROUND.has(type) ? y + page.groundOffset(x, z) : y;
 }
 
 /**
