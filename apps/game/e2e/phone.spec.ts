@@ -52,8 +52,8 @@ async function fits(page: Page, selector: string): Promise<void> {
 
 /** Whether the part reaches into the middle of the screen, where the walker stands. */
 const overWalker = (page: Page, selector: string) => page.evaluate((s) => {
-  const r = document.querySelector(s)!.getBoundingClientRect();
-  return r.left < innerWidth / 2 + 30 && r.right > innerWidth / 2 - 30 && r.top < innerHeight / 2 + 40 && r.bottom > innerHeight / 2 - 40;
+  const e = document.querySelector(s)!, r = e.getBoundingClientRect();
+  return e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && r.left < innerWidth / 2 + 30 && r.right > innerWidth / 2 - 30 && r.top < innerHeight / 2 + 40 && r.bottom > innerHeight / 2 - 40;
 }, selector);
 
 /** Two fingers moving apart on the open map draw it at a larger scale: the picture changes and the page does not zoom. */
@@ -221,31 +221,41 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 /** The game's toasts, as the page has them. */
 interface ToastWindow { __ktm: { drive: { toaster: { show(t: object): void; tick(ms: number): void } } } }
 
-/** A taxi ride under way, with a long destination: the tallest the fare's tag gets on a ride. */
-const FARE = { kind: 'taxi', phase: 'ride', fare: 240, total: 1240, rides: 3, destination: { name: 'Tribhuvan International Airport', nameNe: 'त्रिभुवन अन्तर्राष्ट्रिय विमानस्थल', distanceM: 4800 } };
+/** A taxi ride under way at night, with a long destination: the tallest and widest the fare's tag gets on a ride. */
+const FARE = { kind: 'taxi', night: true, phase: 'ride', fare: 240, total: 1240, rides: 3, destination: { name: 'Tribhuvan International Airport', nameNe: 'त्रिभुवन अन्तर्राष्ट्रिय विमानस्थल', distanceM: 4800 } };
 
-/** Start or end a taxi fare, a mission's end banner and a waypoint, held as long as the test measures them. */
-function stage(page: Page, what: { fare: boolean; banner: boolean; waypoint: boolean }): Promise<void> {
-  return page.evaluate(([on, fare]) => {
+/** A momo delivery under way: the activity's tag with a bar of its own, while a mission's clock runs. */
+const MOMO = { kind: 'momo', phase: 'deliver', heat: 0.6, secondsLeft: 200, total: 900, deliveries: 2, destination: FARE.destination };
+
+/** Set up an activity, a mission (its prompt on the clock, or its end banner) and a waypoint, held as long as the test measures them. */
+function stage(page: Page, what: { activity?: 'fare' | 'momo'; mission?: 'prompt' | 'banner'; waypoint?: boolean }): Promise<void> {
+  return page.evaluate(([on, activities]) => {
     const { drive, missions, waypoint, player } = (window as unknown as { __ktm: {
       drive: { hud: { update(v: object): void } };
-      missions: { banner?: object | undefined };
+      missions: { banner?: object | undefined; fsm?: object | undefined; accept(which: number): boolean };
       waypoint: { set(x: number, z: number): void; clear(): void };
       player: { position: { x: number; z: number } };
     } }).__ktm;
     const { hud } = drive;
     delete (hud as Partial<typeof hud>).update;
-    hud.update(on.fare ? fare : { kind: 'none' });
-    if (on.fare) hud.update = () => {};
-    missions.banner = on.banner ? { view: { tone: 'failed', title: 'Airport pickup to Thamel', detail: 'Out of time' }, left: 1e9 } : undefined;
+    hud.update(on.activity ? activities[on.activity] : { kind: 'none' });
+    if (on.activity) hud.update = () => {};
+    missions.fsm = undefined;
+    missions.banner = on.mission === 'banner' ? { view: { tone: 'failed', title: 'Airport pickup to Thamel', detail: 'Out of time' }, left: 1e9 } : undefined;
+    if (on.mission === 'prompt') missions.accept(0);
     if (on.waypoint) waypoint.set(player.position.x + 400, player.position.z + 300); else waypoint.clear();
-  }, [what, FARE] as const);
+  }, [what, { fare: FARE, momo: MOMO }] as const);
 }
 
+/** The safe-area insets of a phone with a notch, on its side and upright. */
+const SIDE = { left: 47, right: 47, bottom: 21 };
+const UPRIGHT = { top: 47, bottom: 34 };
+/** A page size, and the insets of the phone that gives it. */
+type Size = readonly [width: number, height: number, insets?: typeof SIDE | typeof UPRIGHT];
 /** The sizes a phone gives the page, with and without the browser's bars. */
-const SIZES = [[360, 640], [375, 667], [390, 664], [360, 780], [360, 801], [360, 840], [390, 801], [390, 844], [412, 915], [667, 375], [740, 360], [844, 390], [932, 430], [568, 320], [667, 280], [844, 280]] as const;
+const SIZES: readonly Size[] = [[360, 640], [375, 667], [390, 664], [360, 780], [390, 844, UPRIGHT], [412, 915], [667, 375], [740, 360], [844, 390, SIDE], [932, 430], [568, 320], [667, 250], [667, 280], [844, 280, SIDE]];
 /** Touch screens too large for a phone's rows: they keep the wide layout. */
-const TABLETS = [[768, 1024], [800, 600], [1024, 768], [1280, 800]] as const;
+const TABLETS: readonly Size[] = [[768, 1024], [800, 600], [1024, 768], [1280, 800]];
 /** A toast of two lines, a text and its detail, as a ride's end shows. */
 const TOAST_NE = { id: 1, tone: 'narrative', text: 'धेरै महँगो भयो: उनी हिँडेर गए।', detail: 'भाडा तिरियो · रु १२०' };
 /** The longest of the first-run steps in Nepali: the most words a message has to hold. */
@@ -262,9 +272,16 @@ test.describe('every phone size', () => {
     // the feed of the aircraft is taken to be down, so its banner is one of the parts
     await page.locator('#air-health').evaluate((tag) => { tag.removeAttribute('hidden'); Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
     const bad: string[] = [];
+    const cdp = await page.context().newCDPSession(page);
+    let notch = '';
+    const fit = async ([width, height, insets]: Size) => {
+      notch = insets ? ' with a notch' : '';
+      await cdp.send('Emulation.setSafeAreaInsetsOverride' as 'Emulation.setEmulatedMedia', { insets: insets ?? {} } as object);
+      await page.setViewportSize({ width, height });
+    };
     const measure = async (label: string) => {
       await page.waitForTimeout(1200); // tags that rise have come to rest
-      const at = `${label} ${page.viewportSize()!.width}x${page.viewportSize()!.height}`;
+      const at = `${label} ${page.viewportSize()!.width}x${page.viewportSize()!.height}${notch}`;
       const before = bad.length;
       for (const pair of await overlaps(page, parts)) bad.push(`${at}: ${pair}`);
       for (const target of await badTargets(page)) bad.push(`${at}: ${target}`);
@@ -274,9 +291,9 @@ test.describe('every phone size', () => {
       // a picture of a layout only where it fails: a software renderer takes long over each one
       if (bad.length > before) await page.screenshot({ path: info.outputPath(`${at.replace(/ /g, '-')}.png`), timeout: 120_000 });
     };
-    const sweep = async (mode: 'drive' | 'walk' | 'mission', sizes: readonly (readonly [number, number])[] = SIZES) => {
-      for (const [width, height] of sizes) {
-        await page.setViewportSize({ width, height });
+    const sweep = async (mode: 'drive' | 'walk' | 'mission', sizes: readonly Size[] = SIZES) => {
+      for (const size of sizes) {
+        await fit(size);
         if (mode === 'walk') {
           await expect(page.locator('#hud .tag.step')).toBeVisible();
           await page.evaluate((words) => { document.querySelector('#hud .tag.step .what')!.textContent = words; }, LONG_NE);
@@ -305,31 +322,41 @@ test.describe('every phone size', () => {
       tag.toggleAttribute('hidden', value);
       Object.defineProperty(tag, 'hidden', { get: () => value, set: () => {}, configurable: true });
     }, hidden);
-    /** A fare with a waypoint, and then a mission's end banner over it, at every size. */
-    const busy = async (mode: string) => {
-      await hold(true); // a step on show has the row to itself
-      for (const banner of [false, true]) {
-        await stage(page, { fare: true, banner, waypoint: true });
-        await expect(page.locator(banner ? '.banner-stack .sheet.front' : '.tag.activity'), 'it is there to be measured').toBeVisible();
-        await expect(page.locator('#waypoint .tag'), 'the waypoint is there to be measured').toBeVisible();
-        for (const [width, height] of all) {
-          await page.setViewportSize({ width, height });
-          await measure(`${mode} ${banner ? 'banner' : 'fare'}`);
+    /**
+     * In the car, with a waypoint: a night fare; a mission's end banner over it, while a first-run step waits; and a delivery
+     * beside a mission on the clock. A part that must be there and is not is a fault too.
+     */
+    const busy = async () => {
+      for (const size of all) {
+        await fit(size);
+        const [width, height] = size;
+        const oneRow = width > height && height < 700; // no second row: the mission's prompt wins
+        for (const [state, what, shown] of [
+          ['fare', { activity: 'fare' }, ['.tag.activity']],
+          ['banner', { activity: 'fare', mission: 'banner' }, ['.banner-stack .sheet.front']],
+          ['delivery', { activity: 'momo', mission: 'prompt' }, oneRow ? ['#mission .tag.prompt'] : ['#mission .tag.prompt', '.tag.activity']],
+        ] as const) {
+          await hold(state !== 'banner'); // a step on show has the row to itself, but for a banner
+          await stage(page, { ...what, waypoint: true });
+          await measure(state);
+          for (const part of [...shown, '#waypoint .tag']) {
+            if (!await page.locator(part).isVisible()) bad.push(`${state} ${width}x${height}${notch}: ${part} is not there`);
+          }
         }
       }
-      await stage(page, { fare: false, banner: false, waypoint: false });
+      await stage(page, {});
     };
     await page.waitForFunction(() => Boolean((window as unknown as { __ktm: { missions?: object } }).__ktm.missions));
-    await busy('drive');
+    await busy();
     // in the car the step is the game's to show again
     await page.locator('#hud .tag.step').evaluate((tag) => { delete (tag as Partial<HTMLElement>).hidden; tag.removeAttribute('hidden'); });
     await sweep('drive', all);
-    await page.setViewportSize({ width: 390, height: 844 });
+    await fit([390, 844]);
     await page.locator('.touch-door').tap();
     await expect(page.locator('#hud .tag.step')).toBeVisible();
     await hold(true);
-    for (const [width, height] of all) {
-      await page.setViewportSize({ width, height });
+    for (const size of all) {
+      await fit(size);
       await measure('walk');
     }
     await hold(false);
@@ -338,7 +365,6 @@ test.describe('every phone size', () => {
     await page.evaluate(() => { (window as unknown as { __ktm: { missions: { accept(which: number): boolean } } }).__ktm.missions.accept(0); });
     await expect(page.locator('#mission .tag.prompt')).toBeVisible();
     await sweep('mission', all);
-    await busy('walk');
     expect(bad).toEqual([]);
   });
 

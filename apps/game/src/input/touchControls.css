@@ -53,8 +53,9 @@
 /* With thumbs on the lower corners, what stood there moves up: the minimap (smaller) and the waypoint above the stick, the speed tag
    and the activity card above the buttons. The key caps go: there are no keys. */
 @media (pointer: coarse) {
+  body #minimap { margin: 0; left: calc(12px + var(--safe-l)); }
   #minimap { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: scale(.6); transform-origin: 0 100%; }
-  #waypoint { bottom: calc(284px + env(safe-area-inset-bottom, 0px)); }
+  #waypoint { bottom: calc(296px + env(safe-area-inset-bottom, 0px)); }
   .hud-br { right: 14px; bottom: 232px; }
   .hud-cam .key, .tag.idle .key { display: none; }
 }
@@ -93,38 +94,51 @@
 @media (pointer: coarse) {
   body .activity-wrap { left: 0; right: 0; bottom: auto; top: calc(156px + var(--safe-t)); display: flex; justify-content: center; }
   body .tag.activity { width: auto; max-width: min(360px, 100%); padding: 4px 12px 5px; flex-flow: row wrap; justify-content: center; align-items: baseline; gap: 1px 8px; transform: none; }
-  body .tag.activity :is(.hole, .ah-total, .ah-strip, .ah-line.sub:has(+ .ah-total)) { display: none; }
+  body .tag.activity :is(.hole, .ah-total, .ah-strip, .ah-biglabel, .ah-line.sub:has(+ .ah-total)) { display: none; }
   body .tag.activity .ah-head { min-height: 0; gap: 8px; }
   body .tag.activity .ah-bigvalue { font-size: calc(18px * var(--ui-text, 1)); }
   body .tag.activity .ah-line { flex-basis: 100%; min-width: 0; min-height: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: calc(12px * var(--ui-text, 1)); line-height: 1.25; }
   body .tag.activity .ah-heat { flex-basis: 100%; height: 6px; margin: 1px 0; }
+  body .activity-wrap[data-kind='bus'] .ah-line:not(.sub) { display: none; }
+  body .activity-wrap[data-kind='bus'] .tag.activity .ah-line.sub { display: block; }
+  body .tag.prompt { min-width: 0; max-width: 100%; min-height: 44px; padding: 4px 10px 5px; }
+  body .tag.prompt .m-head { gap: 8px; }
+  body .tag.prompt .m-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; letter-spacing: .02em; }
+  body .tag.prompt .m-line { font-size: calc(12px * var(--ui-text, 1)); line-height: 1.25; margin-top: 1px; }
   body .banner-stack { min-width: 0; max-width: 100%; }
   body .banner-stack .sheet.back, body .banner-stack .hole { display: none; }
   body .banner-stack .sheet.front { padding: 6px 12px 5px; }
   body .banner-stack .b-tone { font-size: calc(10px * var(--ui-text, 1)); margin-top: 2px; }
   body .banner-stack .b-title { font-size: calc(14px * var(--ui-text, 1)); margin-top: 2px; }
   body .banner-stack .b-detail { font-size: calc(12px * var(--ui-text, 1)); margin-top: 0; }
-  body:has(#mission .banner-wrap[data-open='true']) .activity-wrap, body:has(.activity-wrap[data-open='true']) .tag.prompt { visibility: hidden; }
-  body:has(.tag.step:not([hidden])) .activity-wrap, body:has(.tag.step:not([hidden])) .banner-wrap { visibility: hidden; }
+  body:has(#mission .banner-wrap[data-open='true']) .activity-wrap { visibility: hidden; }
+  body:has(.tag.step:not([hidden])) .activity-wrap { visibility: hidden; }
 }
 
 /* A phone on its side: the thumbs own the lower right, so the camera cluster lies in one row under the top tags, the speed tag
    and the activity card stand in the bottom middle, and a picker takes the full height beside the mode bar. */
 @media (pointer: coarse) and (max-height: 500px) {
   body .hud-cam { top: 70px; flex-direction: row; align-items: center; gap: 8px; }
-  body #layers-btn { top: 134px; }
-  body #layers-panel { top: 184px; }
   body #mission { top: 70px; justify-items: center; padding: 0; }
   body .hud-br { right: 50%; bottom: 12px; transform: translateX(50%); }
-  body #minimap { bottom: calc(136px + var(--safe-b)); transform: scale(.44); }
   /* the mode bar rides higher and the pads sit closer, so the map, Layers and the pads have their own rows */
   body #modebar { top: 76px; }
   body .touch-pads { gap: 6px; }
   body .touch-go, body .touch-brake { width: 56px; height: 56px; }
-  /* no room beside the camera buttons: the mission list's tag stands beside the stick */
-  body #mission .tag.idle { position: fixed; left: calc(142px + var(--safe-l)); bottom: calc(12px + var(--safe-b)); }
-  body #waypoint { left: 130px; bottom: 150px; }
   body .drive-wrap, body .picker { --top: calc(8px + var(--safe-t)); left: auto; right: calc(8px + var(--safe-r)); margin: 0; }
+}
+
+/* On its side, Layers, the minimap, the missions tag and the waypoint lie between the two thumbs, at every height. */
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  body #layers-btn { left: calc(142px + var(--safe-l)); right: auto; top: 134px; margin-right: 0; }
+  body #layers-panel { left: calc(204px + var(--safe-l)); right: auto; top: 134px; margin-right: 0; }
+  body #minimap { left: calc(142px + var(--safe-l)); top: 184px; bottom: auto; transform: scale(.34); transform-origin: 0 0; }
+  body #mission .tag.idle { position: fixed; left: calc(200px + var(--safe-l)); top: 134px; bottom: auto; margin: 0; }
+  body #waypoint { left: calc(258px + var(--safe-l)); bottom: calc(62px + var(--safe-b)); }
+}
+/* no room for a second row, on a phone on its side or a low tablet: the mission's prompt and its clock win over the activity's tag */
+@media (pointer: coarse) and (max-height: 699px) and (orientation: landscape) {
+  body:has(#mission .prompt-wrap[data-open='true']) .activity-wrap { visibility: hidden; }
 }
 
 /* A phone, upright or on its side, has no free band for a message: the first-run step and the oldest toast take the place name's row,
@@ -138,13 +152,9 @@
   body #toasts .tag.toast .toast-detail { font-size: calc(12px * var(--ui-text, 1)); }
   body .hud-tl .ex-counter { position: fixed; left: calc(10px + var(--safe-l)); top: calc(10px + var(--safe-t)); }
   body #toasts, body .notice-wrap, body .tag.step, body #mission :is(.prompt-wrap, .banner-wrap), body .activity-wrap { left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); top: calc(54px + 10px * var(--ui-text, 1) + var(--safe-t)); bottom: auto; }
-  /* the mission prompt is a message too: smaller, in the same slot, and a toast takes its place for a moment */
+  /* the mission prompt is a message too: small, in the same slot, and a toast takes its place for a moment */
   body #mission :is(.prompt-wrap, .banner-wrap) { position: fixed; display: flex; justify-content: center; }
-  body .tag.prompt { min-width: 0; max-width: 100%; min-height: 44px; padding: 4px 10px 5px; }
-  body .tag.prompt .m-head { gap: 8px; }
-  body .tag.prompt .m-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; letter-spacing: .02em; }
   body .tag.prompt :is(.m-title, .m-count, .m-time) { font-size: calc(11px * var(--ui-text, 1)); }
-  body .tag.prompt .m-line { font-size: calc(12px * var(--ui-text, 1)); line-height: 1.25; margin-top: 1px; }
   body .tag.prompt .m-pips, body .air-health { display: none; }
   body:has(#toasts .toast) :is(.tag.prompt, .activity-wrap, .banner-wrap) { visibility: hidden; }
   body #toasts, body .tag.step { width: auto; max-width: none; transform: none; }
@@ -152,6 +162,15 @@
   body #toasts .toast-wrap ~ .toast-wrap { display: none; }
   body:is(:has(#toasts .toast), :has(.tag.step:not([hidden])), :has(:is(#mission .prompt-wrap, #mission .banner-wrap, .activity-wrap)[data-open='true'])) .tag.place { visibility: hidden; }
   body:has(#toasts .toast) .tag.step { visibility: hidden; }
+}
+/* upright there is room for both: under an activity's tag the prompt goes back to the missions' own row, beside Layers */
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
+  body:has(.activity-wrap[data-open='true']) #mission .prompt-wrap { top: calc(166px + 70px * var(--ui-text, 1) + var(--safe-t)); right: calc(74px + var(--safe-r)); }
+  body:has(.activity-wrap[data-open='true']) .tag.prompt { width: 100%; }
+}
+/* a short upright page: the second row ends above the walker, so the mission's words take one line */
+@media (pointer: coarse) and (max-width: 600px) and (max-height: 700px) and (orientation: portrait) {
+  body:has(.activity-wrap[data-open='true']) .tag.prompt .m-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
 /* on its side the place name, the clock and the buttons share one row: the message's slot ends where the clock begins */
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
@@ -161,24 +180,24 @@
   body #toasts, body .notice-wrap, body .tag.step, body #mission :is(.prompt-wrap, .banner-wrap), body .activity-wrap { left: calc(118px + var(--safe-l)); right: calc(286px + var(--safe-r)); top: calc(8px + var(--safe-t)); }
 }
 
+/* with the speed tag in the bottom middle, the waypoint stands a little higher */
+@media (pointer: coarse) and (min-height: 360px) and (max-height: 500px) and (orientation: landscape) {
+  body #waypoint { bottom: calc(76px + var(--safe-b)); }
+}
+
 /* A phone on its side with the browser's bars (about 280 to 340px of height). Explore and Drive go: the camera cluster's Walk / Exit
    button and the mode bar do the same. The mode bar and the camera cluster share the second row, and Layers, the minimap, the missions
    tag and the speed lie between the two thumbs. */
 @media (pointer: coarse) and (max-height: 359px) and (orientation: landscape) {
-  #touch { --touch-b: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  #touch { --touch-b: calc(4px + env(safe-area-inset-bottom, 0px)); }
   body .touch-view, body .touch-pick { display: none; }
   body .hud-tl { top: calc(10px - 3px); }
   body #modebar { left: 10px; right: auto; top: 72px; gap: 2px; }
   body .mode-btn { flex: none; min-width: 50px; padding-left: 4px; padding-right: 4px; }
   body .hud-cam { top: 72px; }
-  body #layers-btn { left: calc(142px + var(--safe-l)); right: auto; top: 130px; }
-  body #layers-panel { left: calc(204px + var(--safe-l)); right: auto; top: 130px; }
-  body #minimap { left: calc(142px + var(--safe-l)); top: 180px; bottom: auto; transform: scale(.34); transform-origin: 0 0; }
-  body #mission .tag.idle { left: calc(218px + var(--safe-l)); }
   body .hud-br { right: calc(162px + var(--safe-r)); bottom: 10px; transform: none; }
   body .tag.speed { padding: 4px 10px 6px; }
   body .tag.speed .num { font-size: calc(26px * var(--ui-text, 1)); }
-  body #waypoint { left: 222px; bottom: 62px; }
 }
 /* the narrowest of those: a message takes the clock's room too */
 @media (pointer: coarse) and (max-height: 359px) and (max-width: 600px) and (orientation: landscape) {
@@ -196,6 +215,11 @@
   body #layers-btn { right: 86px; top: 80px; }
   body #layers-panel { right: 86px; top: 130px; }
   body .air-health { top: 276px; bottom: auto; }
+}
+/* a tall tablet has the second row, and the feed banner steps below it */
+@media (pointer: coarse) and (min-width: 601px) and (min-height: 700px) {
+  body:has(.activity-wrap[data-open='true']) #mission .prompt-wrap { margin-top: 136px; }
+  body:has(.activity-wrap[data-open='true']) .air-health { top: 296px; }
 }
 /* up to 900px wide the clock shows the time alone, so the landmark counter has room */
 @media (pointer: coarse) and (min-width: 601px) and (max-width: 900px) and (min-height: 501px) {
