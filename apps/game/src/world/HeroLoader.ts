@@ -4,11 +4,11 @@ import { lonLatToLocal } from '@ktm/geo';
 import { PaperRecipe, type Manifest, type ManifestHero } from '@ktm/schema';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { nextFrame, paceByFrame } from '../frame.ts';
-import { freeSheetsAfterUpload, releaseSheets, sheetsOfPaced, stripPrints } from '../paper/flatten.ts';
+import { freeSheetsAfterUpload, pageBytes, releaseSheets, sheetsOfPaced, shrinkPages, stripPrints } from '../paper/flatten.ts';
 import { buildPaperHero, insideRing, type PaperHero } from '../paper/landmarks/index.ts';
 import { setPrintDetail } from '../paper/lib/paperkit-2d.js';
 import { freezeStatic, isFrozen, thaw } from '../render/frozen.ts';
-import { detailBytes, FLOOR_DETAIL, planDetail, type DetailCard } from './heroDetail.ts';
+import { FLOOR_DETAIL, nextPrint, planDetail, spotsOf, type DetailCard } from './heroDetail.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
 import { poolSize } from '../boot/width.ts';
@@ -21,31 +21,28 @@ import { anchorHeight, frameHeightAt, type HeightFn, type TileHeights } from './
 export { applyHeroTransform, HERO_SPAWN_OFFSET_M, heroModelUrl, heroSpawn, heroTransform, type HeroTransform } from './heroPlace.ts';
 export { frameHeightAt, type HeightFn } from './heroFrame.ts';
 
-/** One printed card of a hero before it is placed: its centre, its reach and the bytes of its texture at full density. */
-type LocalCard = { at: THREE.Vector3; r: number; full: number };
-
-/** The cards that print the records' pictures, in the order of the prints (a print no card shows takes no room). */
-function cardsOf(root: THREE.Object3D, records: readonly PrintRecord[], detail: number | readonly number[]): LocalCard[] {
-  const nth = new Map<unknown, number>(), cards: LocalCard[] = [];
+/** The cards that print the records' pictures, in the order of the prints (a print no card shows takes no room), where they stand in their hero. */
+function cardsOf(root: THREE.Object3D, records: readonly PrintRecord[], detail: number | readonly number[]): DetailCard[] {
+  const nth = new Map<unknown, number>(), cards: { spots: DetailCard['spots']; full: number }[] = [], meshes: Parameters<typeof spotsOf>[0][number][][] = [];
   for (const r of records) {
     if (r.outline || r.sig.startsWith('canvas:')) continue;
     if (r.canvas) nth.set(r.canvas, cards.length);
-    cards.push({ at: new THREE.Vector3(), r: 0, full: 0 });
+    cards.push({ spots: [], full: 0 });
+    meshes.push([]);
   }
   root.updateMatrixWorld(true);
-  const box = new THREE.Box3(), size = new THREE.Vector3();
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     for (const m of ([] as THREE.Material[]).concat(mesh.material)) {
       const image = (m as THREE.MeshLambertMaterial).map?.image as HTMLCanvasElement | undefined, i = nth.get(image);
-      if (i === undefined || cards[i]!.full) continue;
+      if (i === undefined) continue;
       const k = typeof detail === 'number' ? detail : detail[i] ?? 1;
-      box.setFromObject(mesh).getCenter(cards[i]!.at);
-      cards[i]!.r = box.getSize(size).length() / 2;
+      meshes[i]!.push({ position: mesh.geometry.getAttribute('position').array, index: mesh.geometry.index?.array, matrix: mesh.matrixWorld.elements });
       cards[i]!.full = (image!.width * image!.height) / (k * k) * BYTES_PER_PIXEL;
     }
   });
+  cards.forEach((c, i) => { c.spots = spotsOf(meshes[i]!); });
   return cards;
 }
 
@@ -58,7 +55,9 @@ export const SOON_HERO_M = 350;
 /** How often a hero whose walls wait is looked at again (ms). */
 const WALLS_RETRY_MS = 500;
 /** How often the densities of the landmarks' cards are planned again (ms), and the change that is worth a new print: this share, and these bytes. */
-const REFINE_MS = 1000, REFINE_SHARE = 0.1, REFINE_BYTES = 2e6;
+const REFINE_MS = 1000;
+/** Under a budget below `SMALL_BUDGET` (a phone's), no ground page or water print keeps a side above `SMALL_PAGE_PX`. */
+const SMALL_BUDGET = 300e6, SMALL_PAGE_PX = 1024;
 /** What a print's pixel costs on its sheet: four bytes, a third more for the mips, and the room the shelves leave empty. */
 const BYTES_PER_PIXEL = 4 * (4 / 3) * 1.4;
 /** Heroes whose cards are printed at once: each holds its pictures until it is built, and the workers have other work. */
@@ -360,7 +359,7 @@ export class HeroLoader {
   }
 
   /** A hero's page and sheets from its printed cards, or undefined if its tile went while they were made (`again`: it stands already). */
-  private async make(slug: string, hero: ManifestHero, paper: PaperTextures, recipe: PaperRecipe, records: PrintRecord[] | undefined, detail: number | number[] | undefined, again = false): Promise<{ built: PaperHero; sheets: THREE.Group; cards: LocalCard[] } | undefined> {
+  private async make(slug: string, hero: ManifestHero, paper: PaperTextures, recipe: PaperRecipe, records: PrintRecord[] | undefined, detail: number | number[] | undefined, again = false): Promise<{ built: PaperHero; sheets: THREE.Group; cards: DetailCard[] } | undefined> {
     const gone = () => !this.loaded.has(hero.tile) || this.placed.has(slug) !== again;
     if (gone()) { if (records) releasePrints(records); return; }
     const footprint = hero.footprint as [number, number][] | undefined;
@@ -375,6 +374,7 @@ export class HeroLoader {
     // The cards stay in the group, hidden, for what reads them (the walk's collision, the walls, the perches).
     const sheets = await sheetsOfPaced(built.group, paper, paceByFrame(8));
     if (gone()) { releaseSheets(sheets); return; }
+    if (this.opts.budget && this.opts.budget < SMALL_BUDGET) shrinkPages(sheets, SMALL_PAGE_PX);
     stripPrints(built.group, paper, sheets);
     freeSheetsAfterUpload(sheets);
     return { built, sheets, cards };
@@ -387,27 +387,22 @@ export class HeroLoader {
   }
 
   /** Cards as they stand in the world, from how they stand in their hero. */
-  private placeCards(cards: LocalCard[], group: THREE.Object3D): DetailCard[] {
+  private placeCards(cards: DetailCard[], group: THREE.Object3D): DetailCard[] {
     group.updateMatrixWorld(true);
     const v = new THREE.Vector3();
-    return cards.map((c) => { v.copy(c.at).applyMatrix4(group.matrixWorld); return { x: v.x, z: v.z, r: c.r, full: c.full }; });
+    return cards.map((c) => ({ full: c.full, spots: c.spots.map((s) => { v.set(s.x, 0, s.z).applyMatrix4(group.matrixWorld); return { x: v.x, z: v.z, r: s.r }; }) }));
   }
 
   /** Print again, one at a time, the landmark whose cards are farthest from the densities planned for where the player is now. */
   private async refine(): Promise<void> {
     const focus = this.opts.focus?.();
     if (!this.opts.budget || !this.opts.paper || !focus || this.building || !this.up || this.queue.size || this.urgent.size) return;
-    const plan = planDetail(this.detail, focus, this.opts.budget);
-    let held = 0, best: { slug: string; detail: number[]; more: number } | undefined;
-    for (const [slug, now] of this.detail) {
-      const detail = plan.get(slug)!, was = detailBytes(now.cards, now.detail), more = detailBytes(now.cards, detail) - was;
-      held += was;
-      if (Math.abs(more) < Math.max(REFINE_BYTES, was * REFINE_SHARE)) continue;
-      // what gives memory back goes first, then what gains the most
-      if (!best || (more < 0 ? best.more >= 0 || more < best.more : best.more >= 0 && more > best.more)) best = { slug, detail, more };
-    }
-    if (!best || (best.more > 0 && held + best.more > this.opts.budget)) return;
-    const { slug, detail } = best, hero = this.manifest.heroes[slug]!, group = this.placed.get(slug)!;
+    // the pages beside the sheets are not printed again, and take their part of the budget first
+    let room = this.opts.budget;
+    for (const g of this.placed.values()) room -= pageBytes(g);
+    const next = nextPrint(this.detail, planDetail(this.detail, focus, room), room);
+    if (!next) return;
+    const { slug, detail } = next, hero = this.manifest.heroes[slug]!, group = this.placed.get(slug)!;
     this.building = true;
     try {
       const recipe = PaperRecipe.parse(hero.paper);

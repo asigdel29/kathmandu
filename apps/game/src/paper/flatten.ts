@@ -187,6 +187,8 @@ function* sheetSteps(root: THREE.Object3D, paper: PaperTextures, side: number): 
     copy.name = mesh.name; copy.castShadow = mesh.castShadow; copy.receiveShadow = mesh.receiveShadow; copy.renderOrder = mesh.renderOrder;
     copy.userData = { ...mesh.userData }; // its marks too (a ground page is not counted as a standing card)
     copy.applyMatrix4(mesh.matrixWorld);
+    copies.set(copy, new Set([paper.map, paper.normalMap]));
+    for (const m of ([] as THREE.Material[]).concat(mesh.material)) { const n = (m as THREE.MeshLambertMaterial).normalMap; if (n && n !== paper.normalMap && n.source === paper.normalMap.source) n.userData.shared = true; }
     out.add(copy);
   });
   // cards that throw or take a shadow differently cannot share a mesh
@@ -213,6 +215,47 @@ function* sheetSteps(root: THREE.Object3D, paper: PaperTextures, side: number): 
   }
   for (const cards of kinds.values()) for (const run of runsOf(cards, paper, side)) yield* lay(run);
   return out;
+}
+
+/** The copies in a group of sheets (the cards that are not plain), with the textures that are the shared paper's. */
+const copies = new WeakMap<THREE.Object3D, ReadonlySet<THREE.Texture>>();
+
+/** The textures of the copies under `root`, without the shared paper's. */
+function pagesOf(root: THREE.Object3D): Map<THREE.Texture, THREE.Material> {
+  const pages = new Map<THREE.Texture, THREE.Material>();
+  root.traverse((o) => {
+    const stock = copies.get(o);
+    if (!stock) return;
+    for (const m of ([] as THREE.Material[]).concat((o as THREE.Mesh).material)) {
+      const l = m as THREE.MeshLambertMaterial;
+      for (const t of [l.map, l.emissiveMap, l.normalMap]) if (t && !stock.has(t)) pages.set(t, m);
+    }
+  });
+  return pages;
+}
+
+/** The GPU bytes, mipmaps included, of the own pictures of the cards that are not on a sheet (a site's ground page, its water). */
+export function pageBytes(root: THREE.Object3D): number {
+  let n = 0;
+  for (const t of pagesOf(root).keys()) {
+    const i = t.image as { width?: number; height?: number } | undefined;
+    // a relief that is a copy of the paper's shares its picture, and its upload
+    if (i?.width && !t.userData.shared) n += (i.width * i.height! * 4 * 4) / 3;
+  }
+  return n;
+}
+
+/** Print the pages under `root` smaller: none keeps a side above `side` pixels. Before their first upload. */
+export function shrinkPages(root: THREE.Object3D, side: number): void {
+  for (const t of pagesOf(root).keys()) {
+    const big = t.image as HTMLCanvasElement | undefined;
+    if (!big?.getContext || Math.max(big.width, big.height) <= side || t.userData.shared) continue;
+    const k = side / Math.max(big.width, big.height), small = document.createElement('canvas');
+    small.width = Math.round(big.width * k); small.height = Math.round(big.height * k);
+    small.getContext('2d')!.drawImage(big, 0, 0, small.width, small.height);
+    free(big);
+    t.image = small; t.needsUpdate = true;
+  }
 }
 
 const NO_PRINT = new THREE.MeshBasicMaterial({ visible: false });
@@ -258,8 +301,9 @@ export function freeSheetsAfterUpload(root: THREE.Object3D): void {
   });
 }
 
-/** Free the sheets under `root` (their textures and materials) when what they draw leaves the world. */
+/** Free the sheets under `root` and the pages beside them (their textures and materials) when what they draw leaves the world. */
 export function releaseSheets(root: THREE.Object3D): void {
+  for (const [t, m] of pagesOf(root)) { t.dispose(); m.dispose(); }
   root.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
     if (!m || Array.isArray(m) || !m.userData.sheet) return;

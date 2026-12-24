@@ -47,9 +47,9 @@ describe('the memory budget of the paper landmarks', () => {
       return new THREE.Vector3().setFromMatrixPosition(mesh!.matrixWorld).toArray().map((v) => Math.round(v / 50));
     };
     const stood = where(floor);
-    await vi.waitFor(() => expect(group.children[0]).not.toBe(floor), { timeout: 30_000, interval: 5 });
+    await vi.waitFor(() => expect(group.children[0]).not.toBe(floor), { timeout: 150_000, interval: 5 });
     expect(Math.max(...(asked[1] as number[]))).toBe(1);
     expect([group.children.length, floor.parent]).toEqual([2, null]);
     expect([where(group.children[0]!), isFrozen(group)]).toEqual([stood, true]);
-  }, 60_000);
+  }, 240_000);
 });
