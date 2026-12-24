@@ -12,12 +12,18 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+/** Says if an answer is a web page. No file of the cache is one: a host can answer so for a file that it does not have. */
+function isPage(res) {
+  return (res.headers.get('content-type') ?? '').startsWith('text/html');
+}
+
 async function cacheFirst(event) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match(event.request.url, { ignoreVary: true });
-  if (hit) return hit;
-  const res = await fetch(event.request);
-  if (res.status === 200) event.waitUntil(cache.put(event.request.url, res.clone()).catch(() => undefined));
+  if (hit && !isPage(hit)) return hit;
+  let res = await fetch(event.request);
+  if (isPage(res)) res = await fetch(event.request, { cache: 'reload' }); // the browser's own cache can hold the page too
+  if (res.status === 200 && !isPage(res)) event.waitUntil(cache.put(event.request.url, res.clone()).catch(() => undefined));
   return res;
 }
 
@@ -39,7 +45,7 @@ self.addEventListener('message', (event) => {
       if (await cache.match(url, { ignoreVary: true })) continue;
       try {
         const res = await fetch(url, { cache: 'force-cache', mode: 'cors' });
-        if (res.status === 200) await cache.put(url, res);
+        if (res.status === 200 && !isPage(res)) await cache.put(url, res);
       } catch { /* a file that did not come is fetched by the next visit */ }
     }
     // told to the pages: the cache holds the start set now (a measure of a repeat visit waits for this)
