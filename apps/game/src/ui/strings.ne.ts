@@ -102,6 +102,7 @@ export const NE: Table = {
   'mis.complete': 'मिशन पूरा भयो',
   'mis.failed': 'मिशन असफल भयो',
   'mis.active': 'चलिरहेको',
+  'mis.abandon': 'छोड्नुहोस्',
   'sky.aria': 'आकाश',
   'sky.liveClock': 'अहिलेको समय',
   'sky.playDay': 'दिन छिटो चलाउने',

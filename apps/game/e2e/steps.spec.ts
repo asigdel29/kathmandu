@@ -35,7 +35,7 @@ const driving = (page: Page) => page.evaluate(() => (window as unknown as KtmWin
 const saved = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null') as { controlsSeen?: boolean; firstStep?: string } | null, SAVE_KEY);
 /** The pairs of these elements that cover each other, among those that show. */
 const covering = (page: Page, selectors: string[]) => page.evaluate((list) => {
-  const boxes = list.flatMap((s) => [...document.querySelectorAll(s)].map((el) => ({ s, r: el.getBoundingClientRect() }))).filter((b) => b.r.width > 0 && b.r.height > 0);
+  const boxes = list.flatMap((s) => [...document.querySelectorAll(s)].filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => ({ s, r: el.getBoundingClientRect() }))).filter((b) => b.r.width > 0 && b.r.height > 0);
   return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.r.left < b.r.right && b.r.left < a.r.right && a.r.top < b.r.bottom && b.r.top < a.r.bottom).map((b) => `${a.s} / ${b.s}`));
 }, selectors);
 const toast = (page: Page, text = 'A toast to measure') => page.evaluate((words) => { (window as unknown as KtmWindow).__ktm!.drive!.toaster.show({ id: 1, tone: 'plain', text: words }); }, text);

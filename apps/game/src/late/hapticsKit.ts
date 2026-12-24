@@ -13,7 +13,8 @@ const store = (): Storage | undefined => { try { return window.localStorage; } c
  * this part, so it shows where haptics can play). Reduced motion turns haptics off whatever the switch says, and the button says so.
  */
 function hapticsSwitch(calm: MediaQueryList): { readonly on: boolean } {
-  const state = { on: store()?.getItem(HAPTICS_KEY) !== 'off' };
+  const state = { on: true };
+  try { state.on = store()?.getItem(HAPTICS_KEY) !== 'off'; } catch { /* storage denied: on */ }
   const menu = document.querySelector('[aria-label="Paused"] .menu');
   if (!menu) return state;
   const btn = h('button', { class: 'btn', type: 'button', 'data-haptics': '' });
