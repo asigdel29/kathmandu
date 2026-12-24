@@ -158,13 +158,13 @@ export class TileStreamer {
     if (!p) {
       p = (async () => {
         try {
-          const tile = await this.loader.load(id, lod, preview);
+          const tile = await this.loader.load(id, lod, preview, () => this.want.get(id) === lod);
           if (!tile) return;
           await this.precompile?.(tile.group); // its shader programs are linked in the background before it is shown
           const here = this.tiles.get(id);
           // a preview lands only while nothing is there; the full tile that follows takes a preview's place at once
           if (this.want.get(id) === lod && (!here || (here.preview && !tile.preview))) { if (here) this.unload(id, false); this.add(tile); } else this.finish(tile);
-        } catch (e) { console.warn(`tile ${id} lod ${lod}:`, e); } finally { this.loading.delete(key); }
+        } catch (e) { if (this.want.get(id) === lod) console.warn(`tile ${id} lod ${lod}:`, e); } finally { this.loading.delete(key); }
       })();
       this.loading.set(key, p);
     }

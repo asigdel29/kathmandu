@@ -9,6 +9,7 @@ import { BASE_ELEVATION_M, GRID, HEIGHTMAP_N, parseTileId, tileId, tileIndexAt, 
 import type { Manifest } from '@ktm/schema';
 import { paperMaterial } from '../paper/lib/paperkit-3d.js';
 import { PALETTE } from '../paper/palette.ts';
+import { tileFile } from './tileFetch.ts';
 import { FAR_FROM_M } from './farRange.ts';
 export { FAR_FROM_M };
 /** Tiles fetched at once. */
@@ -175,9 +176,9 @@ export class FarField {
     const key = farKey(id, stride);
     this.inflight.add(key);
     try {
-      const r = await fetch(`${this.base}tiles/${id}/${entry.hash}/height.f32`);
-      if (!r.ok) throw new Error(`height.f32: ${r.status}`);
-      const h = new Float32Array(await r.arrayBuffer());
+      const body = await tileFile(`${this.base}tiles/${id}/${entry.hash}/height.f32`, (r) => r.arrayBuffer());
+      if (!body) throw new Error('height.f32: 404');
+      const h = new Float32Array(body);
       if (h.length !== HEIGHTMAP_N * HEIGHTMAP_N) throw new Error('height.f32: wrong size');
       this.build(id, h, entry.zone, entry.buildings, loaded, stride);
     } catch (e) {
