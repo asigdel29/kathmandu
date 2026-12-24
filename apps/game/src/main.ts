@@ -897,8 +897,8 @@ async function main(): Promise<void> {
   };
 
   let driving: Vehicle | null = null;
-  /** The road spot nearest a point where a vehicle of this type has room to stand and drive off. */
-  const spotFor = (type: VehicleType, near: { x: number; z: number }) => driveKit!.nearestRoadSpot(graph, near, undefined, driveKit!.spotFits(walk, driveKit!.tunings.vehicles[type], groundY));
+  /** The road spot nearest a point where a vehicle of this type has room to stand and drive off; `heading` is the one it has on the road. */
+  const spotFor = (type: VehicleType, near: { x: number; z: number }, heading?: number) => driveKit!.nearestRoadSpot(graph, near, undefined, driveKit!.spotFits(walk, driveKit!.tunings.vehicles[type], groundY), heading);
   /** Watches the driven vehicle for a place it cannot get out of. */
   const stuck = new StuckWatch();
   /** Everything is in place to sit in `v`: it has its body. `felt`: the player pressed E, so the door sounds and the body dips (not when the game seats him). */
@@ -1176,7 +1176,11 @@ async function main(): Promise<void> {
   if (startVehicle) {
     const K = driveKit!;
     await K.prepareVehicleType(startVehicle, look.paper, K.tunings.vehicles[startVehicle]);
-    const v = new K.Vehicle(scene, startVehicle, K.tunings.vehicles[startVehicle], new THREE.Vector3(start.x, groundY(start.x, start.z), start.z), yawTowards(start, lookAt), look.paper);
+    // A link or a saved game can name a place inside a wall: the vehicle keeps its place only when nothing is under it.
+    const named = { x: start.x, z: start.z, yaw: yawTowards(start, lookAt) };
+    const size = K.tunings.vehicles[startVehicle];
+    const at = K.spotFits(walk, size, groundY, 0)(named) ? named : K.nearestRoadSpot(graph, named, undefined, K.spotFits(walk, size, groundY)) ?? named;
+    const v = new K.Vehicle(scene, startVehicle, size, new THREE.Vector3(at.x, groundY(at.x, at.z), at.z), at.yaw, look.paper);
     vehicles.push(v);
     startCar = v;
     await embody(v);
@@ -1500,9 +1504,10 @@ async function main(): Promise<void> {
         const driven: Vehicle | null = driving;
         const hit = driven ? driven.impactAfterStep(STEP) : 0;
         if (hit > 0 && driven) impacts.emit({ strength: hit, x: driven.group.position.x, z: driven.group.position.z, t: simTime });
-        // A driven vehicle that lies on its side, or stays put under a pedal, is stood upright where there is room.
-        if (driven?.hasBody && stuck.step(STEP, driven.position, driven.upY, axes.handbrake ? 0 : axes.throttle)) {
-          const s = spotFor(driven.type, driven.position);
+        // A driven vehicle that lies on its side, or goes neither forward nor back, is stood upright where there is room.
+        const inWay = (v: Vehicle) => driveKit!.vehicleNear(walk, v.tuning, groundY, { x: v.position.x, z: v.position.z, yaw: v.yaw });
+        if (driven?.hasBody && stuck.step(STEP, driven.position, driven.upY, axes.handbrake ? 0 : axes.throttle, () => inWay(driven))) {
+          const s = spotFor(driven.type, driven.position, driven.yaw);
           if (s) { driven.standAt(s.x, groundY(s.x, s.z), s.z, s.yaw); follow.snap(); }
         }
       }

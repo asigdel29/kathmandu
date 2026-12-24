@@ -6,26 +6,38 @@ export interface RoadSpot { x: number; z: number; yaw: number }
 
 /** Room kept beside a vehicle put down, m. */
 const MARGIN_M = 0.25;
-/** Straight road kept free of walls ahead of a vehicle put down, m: it can drive off before it has to steer. */
-const RUN_M = 11;
+/** Road kept free of walls ahead of a vehicle put down, m: it can move off. A longer run moves starts much farther. */
+const RUN_M = 3;
+/** Another vehicle is in the way when it is this close to the nose or the tail, m. */
+const BLOCK_M = 1.5;
 /** Spacing of the other places tried along an edge when the nearest one is not free, m. */
 const ALONG_M = 3;
 
 /**
  * Whether a vehicle of this size can stand at a spot and drive off: the ground it covers is free of walls and of other
- * vehicles, and the road ahead of it is free of walls. A vehicle ahead does not count, because it moves.
+ * vehicles, and the `run` metres ahead of it are free of walls. A vehicle ahead does not count, because it moves.
  */
-export function spotFits(world: Pick<WalkWorld, 'inside' | 'clear'>, size: { width: number; length: number; height: number }, groundY: (x: number, z: number) => number): (s: RoadSpot) => boolean {
+export function spotFits(world: Pick<WalkWorld, 'inside' | 'clear'>, size: { width: number; length: number; height: number }, groundY: (x: number, z: number) => number, run = RUN_M): (s: RoadSpot) => boolean {
   const r = size.width / 2 + MARGIN_M, half = size.length / 2;
   return (s) => {
     const y = groundY(s.x, s.z), lo = y + 0.4, hi = y + size.height + 0.5; // over the kerbs
     if (world.inside(s.x, s.z, lo, hi)) return false;
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
-    for (let d = -half; d < half + RUN_M + r / 2; d += r / 2) {
+    for (let d = -half; d < half + run + r / 2; d += r / 2) {
       if (!world.clear(s.x + fx * d, s.z + fz * d, r, lo, hi, d <= half)) return false;
     }
     return true;
   };
+}
+
+/** Whether another vehicle touches a vehicle that stands at `s`, or is just ahead of it or behind it. */
+export function vehicleNear(world: Pick<WalkWorld, 'vehicleAt'>, size: { width: number; length: number; height: number }, groundY: (x: number, z: number) => number, s: RoadSpot): boolean {
+  const r = size.width / 2 + MARGIN_M, reach = size.length / 2 + BLOCK_M - r;
+  const y = groundY(s.x, s.z), fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+  for (let d = -reach; d < reach + r / 2; d += r / 2) {
+    if (world.vehicleAt(s.x + fx * Math.min(d, reach), s.z + fz * Math.min(d, reach), r, y + 0.4)) return true;
+  }
+  return false;
 }
 
 /**
@@ -33,8 +45,11 @@ export function spotFits(world: Pick<WalkWorld, 'inside' | 'clear'>, size: { wid
  * way that lane runs. With `fits`, the nearest such place that passes it: the other way along the same road first, then
  * farther along, then the next roads. The plain nearest place when none passes. Undefined when no drivable road is
  * within `maxM`.
+ *
+ * With `heading`, for a vehicle that is on the road already: only the lane that runs its way (a one-way road has one),
+ * first with that heading as it is, then along the lane. It is never turned into the oncoming lane.
  */
-export function nearestRoadSpot(graph: NavGraph, at: { x: number; z: number }, maxM = 400, fits?: (s: RoadSpot) => boolean): RoadSpot | undefined {
+export function nearestRoadSpot(graph: NavGraph, at: { x: number; z: number }, maxM = 400, fits?: (s: RoadSpot) => boolean, heading?: number): RoadSpot | undefined {
   const found: { d: number; a: XZ; b: XZ; t: number; width: number; oneway: boolean }[] = [];
   for (const e of graph.edges()) {
     if (!isDrivable(e)) continue;
@@ -60,7 +75,15 @@ export function nearestRoadSpot(graph: NavGraph, at: { x: number; z: number }, m
   };
   let nearest: RoadSpot | undefined;
   for (const { a, b, t, width, oneway } of found) {
-    const s = spot(a, b, t, width);
+    let s = spot(a, b, t, width);
+    if (heading !== undefined) {
+      if (!oneway && Math.cos(heading - s.yaw) < 0) s = spot(b, a, 1 - t, width);
+      nearest ??= s;
+      const held = { ...s, yaw: heading };
+      if (fits && Math.cos(heading - s.yaw) > 0 && fits(held)) return held;
+      if (!fits || fits(s)) return s;
+      continue;
+    }
     nearest ??= s;
     if (!fits || fits(s)) return s;
     if (oneway) continue;

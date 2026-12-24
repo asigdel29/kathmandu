@@ -134,10 +134,14 @@ In the game (Rapier, on the fixture tile): motorbike 2.30 s and 87 m, taxi 3.27 
 ## Where a vehicle is put down
 
 - A vehicle goes to the nearest road spot where it has room (`activities/roadSpot.ts`, `spotFits`).
-- Room means: no wall and no other vehicle under it, and 11 m of road ahead with no wall.
+- Room means: no wall and no other vehicle under it, and 3 m of road ahead with no wall.
 - The check uses all building walls, also the walls that a walker passes through on a street. Props have no collider.
+- A link or a saved game keeps its own place when nothing is under the vehicle there.
 - The game stands a driven vehicle upright on such a spot after 2 s on its side.
-- The game also does this after 3 s in one place with a pedal down (`vehicles/stuck.ts`). There is no button.
+- An upright vehicle is moved only after Forward and Reverse have both failed, each for 1.5 s (`vehicles/stuck.ts`).
+- A pedal that another vehicle blocks does not count.
+- The recovery keeps the heading, or uses the lane that runs the same way. There is no button.
+- When the recovery happens again in the same place, the wait is twice as long each time.
 
 ## Level of detail (traffic and parked vehicles)
 

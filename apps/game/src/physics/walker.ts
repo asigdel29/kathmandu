@@ -48,8 +48,12 @@ export class WalkWorld {
    */
   clear(x: number, z: number, r: number, yLo: number, yHi: number, boxes = true): boolean {
     for (const g of this.grids.values()) if (!g.full.clear(x, z, r, yLo, yHi)) return false;
-    if (boxes) for (const b of this.boxes?.(x, z, r + 0.5) ?? []) if (yLo < b.top && pushOutOfBox({ x, z }, b, r)) return false;
-    return true;
+    return !boxes || !this.vehicleAt(x, z, r, yLo);
+  }
+
+  /** Does the circle (x, z, r) meet a vehicle whose top is above `yLo`? */
+  vehicleAt(x: number, z: number, r: number, yLo: number): boolean {
+    return (this.boxes?.(x, z, r + 0.5) ?? []).some((b) => yLo < b.top && pushOutOfBox({ x, z }, b, r));
   }
 
   /** Push the circle (x, z, r) out of the walls and boxes that meet the body span [yLo, yHi]; the result is written to `out`. */

@@ -91,6 +91,14 @@ describe('nearestRoadSpot with room asked for', () => {
     expect(Math.abs(moved.x - at.x)).toBeLessThan(7);
   });
 
+  it('keeps the heading of a vehicle on the road, and never turns it into the oncoming lane', () => {
+    const g = twoRoads(), free = () => true, askew = Math.PI / 2 + 0.3, west = -Math.PI / 2;
+    expect(nearestRoadSpot(g, at, 400, free, askew)!.yaw).toBeCloseTo(askew, 6);
+    expect(nearestRoadSpot(g, at, 400, free, west)!.z).toBeCloseTo(O.z + 401.5, 5); // the lane that runs west
+    const onlyWest = nearestRoadSpot(g, at, 400, (s) => Math.sin(s.yaw) < 0, askew)!; // nothing eastward has room
+    expect(onlyWest).toEqual(nearestRoadSpot(g, at, 400, () => false, askew)); // so it is not turned round
+  });
+
   it('counts a wall the road runs through, which a walker passes', () => {
     const b = new WallBuilder();
     b.segment(O.x + 300, O.z + 396, O.x + 300, O.z + 404, 0, 9);
