@@ -31,6 +31,8 @@ class PrintService {
   private queue: PrintRequest[] = [];
   /** Jobs each worker holds. */
   private held = new Map<Worker, Set<number>>();
+  /** The jobs held that take seconds: nothing is given to wait behind one. */
+  private long = new Set<number>();
   private inflight = new Map<string, Promise<PrintRecord[] | undefined>>();
   readonly totals: PrintTotals = { jobs: 0, workerMs: 0, megapixels: 0, cached: 0, stored: 0, hit: 0, miss: 0, failed: 0, byKind: {} };
   /** Off for tests and captures: every print is then drawn on the spot, exactly as before. */
@@ -49,7 +51,7 @@ class PrintService {
         this.held.set(w, new Set());
         w.onmessage = (e: MessageEvent<PrintReply>) => {
           if (e.data.stored) { this.totals.stored++; return; } // a job kept for the next visit (the job itself was answered already)
-          const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); this.held.get(w)?.delete(e.data.id);
+          const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); this.held.get(w)?.delete(e.data.id); this.long.delete(e.data.id);
           this.dispatch();
           done?.(e.data);
         };
@@ -73,11 +75,15 @@ class PrintService {
   private dispatch(): void {
     for (const pool = this.pool ?? []; this.queue.length;) {
       let best: Worker | undefined;
-      for (const w of pool) { const n = this.held.get(w)?.size ?? PER_WORKER; if (n < PER_WORKER && (!best || n < this.held.get(best)!.size)) best = w; }
+      for (const w of pool) {
+        const held = this.held.get(w), n = !held || [...held].some((id) => this.long.has(id)) ? PER_WORKER : held.size;
+        if (n < PER_WORKER && (!best || n < this.held.get(best)!.size)) best = w;
+      }
       if (!best) return;
       const req = this.queue.shift()!;
       const done = this.waiting.get(req.id)!; this.waiting.delete(req.id);
       this.pending.set(req.id, done); this.held.get(best)!.add(req.id);
+      if (weight(req.job) === 2) this.long.add(req.id);
       best.postMessage(req);
     }
   }

@@ -51,6 +51,17 @@ describe('the print service hands jobs to the first worker that is free', () => 
     expect(w0!.sent.map((s) => s.job.name)).not.toContain('late');
   });
 
+  it('gives nothing to wait behind a job that takes seconds', async () => {
+    const prints = await load();
+    void prints.prepare({ kind: 'hero', slug: 'h' } as unknown as Parameters<typeof prints.prepare>[0]);
+    for (const n of ['a', 'b', 'c']) void prints.prepare(job(n));
+    const [w0, w1] = FakeWorker.all;
+    expect(w0!.sent.map((s) => s.job.kind)).toEqual(['hero']);
+    expect(w1!.sent.map((s) => s.job.name)).toEqual(['a', 'b']);
+    w0!.answer(w0!.sent[0]!.id);
+    expect(w0!.sent.map((s) => s.job.name)).toContain('c');
+  });
+
   it('asks a build that is still in flight once', async () => {
     const prints = await load();
     const a = prints.prepare(job('same')), b = prints.prepare(job('same'));

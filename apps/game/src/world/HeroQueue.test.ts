@@ -5,7 +5,8 @@ import { localToLonLat } from '@ktm/geo';
 import { Manifest } from '@ktm/schema';
 import boudhanath from '../../../../world/heroes/boudhanath/paper.json';
 import { fakePaper } from '../paper/landmarks/testkit.ts';
-import { HeroLoader, NEAR_HERO_M } from './HeroLoader.ts';
+import { prints } from '../paper/prints/service.ts';
+import { HeroLoader, NEAR_HERO_M, SOON_HERO_M } from './HeroLoader.ts';
 
 const at = (x: number) => ({ tile: 'x12_y18', ...localToLonLat(x, 0), rotationDeg: 0, scale: 1, paper: boudhanath });
 const manifest = Manifest.parse({
@@ -19,6 +20,7 @@ describe('the paper landmarks queue', () => {
     const scene = new THREE.Scene(), paper = fakePaper();
     let gameUp!: () => void;
     const later = new Promise<void>((resolve) => { gameUp = resolve; });
+    // the middle one is beyond SOON_HERO_M, so it waits for the game
     const loader = new HeroLoader(scene, 'https://example.com/world/', manifest, () => 1400, { paper, focus: () => ({ x: 0, z: 0 }), later });
     await loader.update(loaded);
     expect([...loader.groups().keys()]).toEqual(['beside']);
@@ -53,6 +55,26 @@ describe('the paper landmarks queue', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect([scene.children.length, loader.groups().size, walk.set.mock.calls.length - walk.remove.mock.calls.length, physics.addHero.mock.calls.length - physics.removeHero.mock.calls.length], `gone after ${ticks}`).toEqual([0, 0, 0, 0]);
     }
+  }, 30_000);
+
+  it('builds the ones around the player before the game is up, without holding the start for them', async () => {
+    const around = Manifest.parse({ ...manifest, heroes: { around: at(SOON_HERO_M - 50), far: at(900) } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', around, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), later: new Promise<void>(() => {}) });
+    await loader.update(loaded);
+    expect(loader.groups().size).toBe(0);
+    await vi.waitFor(() => expect([...loader.groups().keys()]).toEqual(['around']), { timeout: 20_000 });
+  }, 30_000);
+
+  it('asks for the cards of the ones around the player together, before the first is built', async () => {
+    const asked: string[] = [], prepare = vi.spyOn(prints, 'prepare').mockImplementation((job) => { asked.push((job as { slug: string }).slug); return Promise.resolve(undefined); });
+    const around = Manifest.parse({ ...manifest, heroes: { one: at(20), two: at(SOON_HERO_M - 100), three: at(SOON_HERO_M - 50), far: at(900) } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', around, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), later: new Promise<void>(() => {}) });
+    const started = loader.update(loaded);
+    expect([asked, loader.groups().size]).toEqual([['one', 'two', 'three'], 0]);
+    await started;
+    await vi.waitFor(() => expect(loader.groups().size).toBe(3), { timeout: 20_000 });
+    expect(asked).toHaveLength(3); // asked once each
+    prepare.mockRestore();
   }, 30_000);
 
   it('waits for every one when there is no player to measure from', async () => {

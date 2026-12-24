@@ -7,7 +7,7 @@ import { nextFrame } from '../frame.ts';
 import { releaseSheets, sheetsOfPaced, stripPrints } from '../paper/flatten.ts';
 import { buildPaperHero, type PaperHero } from '../paper/landmarks/index.ts';
 import { prints } from '../paper/prints/service.ts';
-import { releasePrints } from '../paper/prints/replay.ts';
+import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
 import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import { addObjectWalls } from '../physics/meshWalls.ts';
 import { WallBuilder, type WallGrid } from '../physics/walls.ts';
@@ -21,6 +21,10 @@ export { frameHeightAt, type HeightFn } from './heroFrame.ts';
 const HERO_GROUND_M = 250;
 /** A paper hero whose ground (its footprint) is this near the player (m) is part of the start: `update` settles when these stand, and the far ones follow. */
 export const NEAR_HERO_M = HERO_SPAWN_OFFSET_M; // a `?hero=` start stands this far from the anchor
+/** A hero whose ground is this near the player (m) is built at once, during the loading screen too: the player sees its empty place. */
+export const SOON_HERO_M = 350;
+/** Heroes whose cards are printed at once: each holds its pictures until it is built, and the workers have other work. */
+const PRINTS_AHEAD = 4;
 /** A point on the ground (m, east and south of the city origin). */
 type Ground = { x: number; z: number };
 
@@ -53,7 +57,7 @@ export class HeroLoader {
   /** For each hero queued or being built: the promise `update` hands out, and what settles it. */
   private waits = new Map<string, { done: Promise<void>; settle: () => void }>();
   private building = false;
-  /** The queued heroes a caller of `update` waits for: they are built before the game is up, the others after. */
+  /** The queued heroes that are built before the game is up: those a caller of `update` waits for, and those near the player. */
   private urgent = new Set<string>();
   private up: boolean;
   /**
@@ -65,6 +69,8 @@ export class HeroLoader {
     void opts.later?.then(() => { this.up = true; void this.drain(); });
   }
   private built = new Map<string, PaperHero>();
+  /** The prints asked for ahead of their build: the workers draw the cards of several heroes side by side while this thread builds one. */
+  private printing = new Map<string, Promise<PrintRecord[] | undefined>>();
 
   /**
    * `at`: where the player is being taken, when that is not where `focus` says he is.
@@ -81,10 +87,11 @@ export class HeroLoader {
     for (const [slug, hero] of Object.entries(this.manifest.heroes)) {
       if (!loaded.has(hero.tile) || this.placed.has(slug) || this.failed.has(slug)) continue;
       const a = lonLatToLocal(hero.lon, hero.lat);
-      const near = !focus || this.gap(slug, focus) <= NEAR_HERO_M;
+      const gap = focus ? this.gap(slug, focus) : 0, near = gap <= NEAR_HERO_M;
       let done: Promise<void> | undefined = this.waits.get(slug)?.done;
       if (!done && !this.inFlight.has(slug) && this.heightAt(a.x, a.z) !== undefined) done = hero.paper ? this.enqueue(slug) : this.load(slug, hero);
-      if (done && near) { waited.push(done); if (this.queue.has(slug)) this.urgent.add(slug); }
+      if (done && near) waited.push(done);
+      if (gap <= SOON_HERO_M && this.queue.has(slug)) this.urgent.add(slug);
     }
     void this.drain();
     return Promise.all(waited).then(() => undefined);
@@ -106,6 +113,9 @@ export class HeroLoader {
   }
 
   private finish(slug: string): void {
+    // prints no build took: their tile went away while they waited
+    void this.printing.get(slug)?.then((r) => { if (r) releasePrints(r); });
+    this.printing.delete(slug);
     this.queue.delete(slug);
     this.urgent.delete(slug);
     this.waits.get(slug)?.settle();
@@ -128,6 +138,7 @@ export class HeroLoader {
     if (this.building) return;
     this.building = true;
     for (let from = this.up ? this.queue : this.urgent; from.size; from = this.up ? this.queue : this.urgent) {
+      for (const s of new Set(this.urgent).add(this.nearest(from))) if (this.printing.size < PRINTS_AHEAD && this.queue.has(s)) void this.print(s);
       const slug = this.nearest(from);
       this.queue.delete(slug);
       await this.buildPaper(slug, this.manifest.heroes[slug]!);
@@ -161,6 +172,21 @@ export class HeroLoader {
   /** The placed group for a slug, if loaded. */
   get(slug: string): THREE.Group | undefined { return this.placed.get(slug); }
 
+  /** The cards of a queued hero, printed in the print worker where there is one; asked for once. */
+  private print(slug: string): Promise<PrintRecord[] | undefined> {
+    let printed = this.printing.get(slug);
+    if (printed) return printed;
+    const hero = this.manifest.heroes[slug]!;
+    const recipe = PaperRecipe.safeParse(hero.paper); // a recipe that does not parse is reported by the build
+    if (!this.opts.paper || !recipe.success) return Promise.resolve(undefined);
+    // the worker prints on the same ground the build will stand on, so its cards are taken from the record
+    const at = lonLatToLocal(hero.lon, hero.lat);
+    const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
+    printed = prints.prepare({ kind: 'hero', slug, recipe: recipe.data, footprint: hero.footprint as [number, number][] | undefined, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles }, this.opts.worker);
+    this.printing.set(slug, printed);
+    return printed;
+  }
+
   /** A hero built from its paper recipe: no fetch, no model file. Its cards are printed in the print worker where there is one. */
   private async buildPaper(slug: string, hero: ManifestHero): Promise<void> {
     const { paper } = this.opts;
@@ -169,10 +195,9 @@ export class HeroLoader {
     try {
       const footprint = hero.footprint as [number, number][] | undefined;
       const recipe = PaperRecipe.parse(hero.paper); // the manifest is read without the schema's defaults: a recipe takes them here
-      // the worker prints on the same ground the build below will stand on, so its cards are taken from the record
-      const at = lonLatToLocal(hero.lon, hero.lat);
-      const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
-      const records = await prints.prepare({ kind: 'hero', slug, recipe, footprint, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles }, this.opts.worker);
+      const printed = this.print(slug);
+      this.printing.delete(slug); // taken: this build releases them
+      const records = await printed;
       // the tile went away while the cards were being printed: drop them
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { if (records) releasePrints(records); return; }
       const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt), anchorHeight: anchorHeight(hero, this.heightAt) });
