@@ -7,7 +7,7 @@ import boudhanath from '../../../../world/heroes/boudhanath/paper.json';
 import { fakePaper } from '../paper/landmarks/testkit.ts';
 import { prints } from '../paper/prints/service.ts';
 import { behindTheScreen } from '../boot/width.ts';
-import { HeroLoader, NEAR_HERO_M, SOON_HERO_M } from './HeroLoader.ts';
+import { heroReach, HeroLoader, NEAR_HERO_M, SOON_HERO_M } from './HeroLoader.ts';
 
 const at = (x: number) => ({ tile: 'x12_y18', ...localToLonLat(x, 0), rotationDeg: 0, scale: 1, paper: boudhanath });
 const manifest = Manifest.parse({
@@ -163,6 +163,15 @@ describe('the paper landmarks queue', () => {
     expect(clear.mock.calls[0]![0](1500, 0, 2)).toBe(false);
   }, 30_000);
 
+  it('takes flat paving for ground: only what stands on it, or a terrace, is touched', () => {
+    const group = new THREE.Group();
+    const paving = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2)); paving.position.y = 0.1;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 1)); wall.position.set(15, 1.5, 0);
+    group.add(paving, wall);
+    const touches = heroReach(group, { solids: [], heightAt: (x) => (x < -10 ? 2 : 0.1) });
+    expect([touches(0, 0, 0.5), touches(15, 1.8, 0.5), touches(-15, 0, 0.5)]).toEqual([false, true, true]);
+  });
+
   it('gives no walls to a landmark whose tile left while they waited', async () => {
     const walker = { x: 900, z: 0, r: 0.5 };
     const { loader, given } = appearing(() => [walker]);
@@ -186,13 +195,15 @@ describe('the paper landmarks queue', () => {
     prepare.mockRestore();
   }, 40_000);
 
-  it('starts the queue again after a build that threw out of it', async () => {
+  it('goes on past a build that threw, and builds that one at the next update', async () => {
     const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper: fakePaper() });
     vi.spyOn(loader as unknown as { buildPaper(): Promise<void> }, 'buildPaper').mockRejectedValueOnce(new Error('thrown'));
-    void loader.update(loaded);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    void loader.update(loaded);
-    await vi.waitFor(() => expect(loader.groups().size).toBeGreaterThan(0), { timeout: 20_000 });
+    const warn = vi.spyOn(console, 'warn');
+    await loader.update(loaded); // settles, the others built
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('thrown'));
+    expect(loader.groups().size).toBe(2);
+    await loader.update(loaded);
+    expect(loader.groups().size).toBe(3);
   }, 40_000);
 
   it('still builds every landmark when a print cannot be asked for', async () => {

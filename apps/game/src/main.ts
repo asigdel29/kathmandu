@@ -391,6 +391,9 @@ async function main(): Promise<void> {
   if (!lean) buildStreet(await loadStreet());
   /** Whether the game is up (`handedOff`): from then on the far landmarks are built, and the camera says where the player is. */
   const vehicles: Vehicle[] = []; // declared before the heroes: a hero's walls take away the parked ones they would go through
+  // The player's own vehicles, never taken away: the one he drove last, and the one the run started in.
+  let lastDriven: Vehicle | null = null;
+  let startCar: Vehicle | null = null;
   let isUp = false;
   void handedOff.then(() => { isUp = true; });
   /** Whether the player has been put down at his start. */
@@ -411,7 +414,7 @@ async function main(): Promise<void> {
         clear: (touches) => {
           for (let i = vehicles.length - 1; i >= 0; i--) {
             const v = vehicles[i]!;
-            if (v !== driving && !v.occupied && touches(v.group.position.x, v.group.position.z, vehicleRadius(v))) { v.dispose(); vehicles.splice(i, 1); }
+            if (v !== lastDriven && v !== startCar && !v.occupied && touches(v.group.position.x, v.group.position.z, vehicleRadius(v))) { v.dispose(); vehicles.splice(i, 1); }
           }
         } }) });
   }, manifest);
@@ -927,7 +930,7 @@ async function main(): Promise<void> {
   let driving: Vehicle | null = null;
   /** Everything is in place to sit in `v`: it has its body. `felt`: the player pressed E, so the door sounds and the body dips (not when the game seats him). */
   const enter = (v: Vehicle, felt = false) => {
-    driving = v; v.occupied = true;
+    driving = v; lastDriven = v; v.occupied = true;
     player.setActive(false);
     // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
     player.setDriving(v.seatFrame, driveKit!.seatOffset(v.type), seatKind(v.type));
@@ -1194,7 +1197,6 @@ async function main(): Promise<void> {
     if (f.kind === 'pigeon') f.update(dt, axes, skyNow!, perches!); else f.update(dt, axes, skyNow!);
   };
 
-  let startCar: Vehicle | null = null;
   /** Where the start vehicle stood with its body: the capture hook's restart puts it back there. */
   let startCarPose: ReturnType<Vehicle['pose0']> | undefined;
   if (startVehicle) {
