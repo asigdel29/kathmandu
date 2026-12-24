@@ -16,7 +16,7 @@ Data notes: the tile keeps the patan-core zone with a default of four storeys, s
 - a2069582014 — Uma Mahesor Temple — small brick temple on the west edge
 - a2069582010 — Shree Krishna Bhajan Mandap — small bhajan hall by the west lanes; brick
 - n1783286133 — गणेश मन्दिर (Ganesh Mandir) — roadside temple in the west; shrine prop
-- n4549870290 — हक्तोले गणेश मन्दिर (Haktole Ganesh Mandir) — lane-corner temple; shrine prop
+- n4549870290 — हक्तोले गणेश मन्दिर (Haktole Ganesh Mandir) — lane-corner temple; shrine prop nearby at (161, 556)
 - n903718871 — बालकुमारी मन्दिर (Balkumari Mandir) — temple in the north-east; shrine prop
 - n8989329668 — बालकुमारी बुद्धको मूर्ति (Balkumari Buddha statue) — Buddhist statue in the north; shrine prop
 - n10034234991 — Bhola Khya Hiti — stone water spout in the north, not drawn as a building

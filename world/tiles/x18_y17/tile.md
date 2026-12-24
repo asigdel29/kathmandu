@@ -15,7 +15,7 @@ Data notes: one footprint drawn across a residential lane near (708, 645) is rem
 - n1905248817 — रामचन्द्र मन्दिर (Ramchandra Temple) — temple on Janaki Galli, shrine prop
 - a418984986 — Ram Mandir — temple building on Ram Darshan Marg, temple style
 - n4926473922 — वेंकटेश मन्दिर (Venkatesh Temple) — small temple on Benkatesh Marg, temple style
-- n5075370828 — सेतो गणेश मन्दिर (Seto Ganesh Temple) — Ganesh shrine at Setopul, shrine prop
+- n5075370828 — सेतो गणेश मन्दिर (Seto Ganesh Temple) — Ganesh shrine at Setopul, shrine prop nearby at (23, 784)
 - n4748269321 — स्वाकोन अन्तर्राष्ट्रिय अस्पताल (Swacon International Hospital) — hospital on Rudra Mati Marg, institutional style
 - n2028653801 — पुरानो बानेश्वोर स्टेश १ (Old Baneshwor station 1) — bus stop at the south edge
 

@@ -16,8 +16,8 @@ Data notes: one footprint with an unclassified lane drawn through it (about 8 m 
 - n10017341716 — कल्किनारायण मन्दिर (Kalki Narayan Mandir) — Hindu temple in the north-east; shrine prop at the POI
 - n10017357017 — सिद्धश्रम शक्ति केन्द्र (Siddhashram Shakti Kendra) — Hindu centre in the north-east; shrine prop at the POI
 - n4795372224 — सीता राम मन्दिर (Sita Ram Mandir) — Hindu temple in the north; shrine prop at the POI
-- n9528550717 — श्री किरातेश्वर महादेव (Shree Kirateshwor Mahadev) — Hindu shrine in the west; shrine prop at the POI
-- n10017278887 — किरातेश्वर महादेव (Kirateshwor Mahadev) — second Kirateshwor Mahadev point just east of the first; shrine prop at the POI
+- n9528550717 — श्री किरातेश्वर महादेव (Shree Kirateshwor Mahadev) — Hindu shrine in the west; shrine prop nearby at (199, 523)
+- n10017278887 — किरातेश्वर महादेव (Kirateshwor Mahadev) — second Kirateshwor Mahadev point just east of the first; shrine prop nearby at (239, 495)
 - n3766701677 — शिव मन्दिर (Shiva Mandir) — Hindu temple in the south; shrine prop nudged clear of the nearest house
 - n13063003714 — shiva mandir — small Shiva shrine in the west; shrine prop at the POI
 - n2019707026 — Birendra Batika — memorial point in the north-east of the tile, no prop

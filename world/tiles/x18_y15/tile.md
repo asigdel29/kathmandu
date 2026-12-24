@@ -14,7 +14,7 @@ Data notes: the default zone guess (suburb) is kept, with four storeys for the R
 - a1833871556 — Eyeplex Mall — six-storey mall on Devkota Sadak; sign prop on the frontage
 - a870567794 — Nepal Investment Bank — four-storey bank on Devkota Sadak; sign prop on the frontage
 - n9412182817 — वान सिनेमाज (बानेश्वर) (Wan Cinemas, Baneshwor) — cinema on Devkota Sadak at the west edge
-- n2236944118 — पञ्चकुमारी भगवती मन्दिर (Panchakumari Bhagwati Mandir) — Hindu temple in the north-centre; shrine prop at the POI
+- n2236944118 — पञ्चकुमारी भगवती मन्दिर (Panchakumari Bhagwati Mandir) — Hindu temple in the north-centre; shrine prop nearby at (254, 304)
 - n4968182776 — काली मन्दिर (Kali Mandir) — Hindu temple in the south-centre; shrine prop at the POI
 - n2028415804 — राधा कृष्ण मन्दिर (Radha Krishna Mandir) — Hindu temple in the east; shrine prop at the POI
 - n2028363753 — श्री सत्य साई केन्द्र (Shri Satya Sai Kendra) — spiritual centre in the south-east, inside a building footprint
