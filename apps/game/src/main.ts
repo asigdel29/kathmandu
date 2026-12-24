@@ -1242,7 +1242,7 @@ async function main(): Promise<void> {
         // A pin on the map can be far from the streamed tiles: load them first, then find the road.
         const to = at ?? { x: focusPoint().x, z: focusPoint().z };
         if (at) { await streamer.update(new THREE.Vector3(at.x, 0, at.z), true); graph.sync(navTiles()); }
-        const spot = spotFor(type, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
+        let spot = spotFor(type, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
         // Already in this vehicle and no new start: carry on from where the car stands.
         if (driving && driving.type === type && !at) return { x: driving.group.position.x, z: driving.group.position.z };
         await K.prepareVehicleType(type, look.paper, K.tunings.vehicles[type]); // its cards, printed in the print worker
@@ -1257,6 +1257,7 @@ async function main(): Promise<void> {
           vehicles.splice(vehicles.indexOf(old), 1);
           if (old === startCar) startCar = null;
         }
+        spot = spotFor(type, to) ?? spot; // a landmark that arrived during the waits can have closed it
         const v = new K.Vehicle(scene, type, K.tunings.vehicles[type], new THREE.Vector3(spot.x, groundY(spot.x, spot.z), spot.z), spot.yaw, look.paper);
         vehicles.push(v);
         v.attach(physics);
@@ -1535,7 +1536,7 @@ async function main(): Promise<void> {
         if (hit > 0 && driven) impacts.emit({ strength: hit, x: driven.group.position.x, z: driven.group.position.z, t: simTime });
         // A driven vehicle that lies on its side, or goes neither forward nor back, is stood upright where there is room.
         const inWay = (v: Vehicle) => driveKit!.vehicleNear(walk, v.tuning, groundY, { x: v.position.x, z: v.position.z, yaw: v.yaw });
-        if (driven?.hasBody && stuck.step(STEP, driven.position, driven.upY, axes.handbrake ? 0 : axes.throttle, () => inWay(driven))) {
+        if (driven?.hasBody && stuck.step(STEP, driven.position, driven.yaw, driven.upY, axes.handbrake ? 0 : axes.throttle, () => inWay(driven))) {
           const s = spotFor(driven.type, driven.position, driven.yaw);
           if (s) { driven.standAt(s.x, groundY(s.x, s.z), s.z, s.yaw); follow.snap(); }
         }

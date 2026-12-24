@@ -7,16 +7,16 @@ const TAXI = { width: 1.7, length: 4, height: 1 };
 const at = { x: 10, z: 20 };
 
 /** One stretch of driving: a pedal held for `s` seconds while the vehicle moves at `speed` m/s. */
-interface Stretch { pedal: number; s: number; speed?: number; upY?: number }
+interface Stretch { pedal: number; s: number; speed?: number; turn?: number; upY?: number }
 
 /** Drive the stretches; the times (s) at which the watch calls for help. */
 function drive(stretches: Stretch[], blocked: () => boolean = () => false, watch = new StuckWatch()): number[] {
   const out: number[] = [];
-  let x = at.x, t = 0;
-  for (const { pedal, s, speed = 0, upY = 1 } of stretches) {
+  let x = at.x, yaw = Math.PI / 2, t = 0;
+  for (const { pedal, s, speed = 0, turn = 0, upY = 1 } of stretches) {
     for (let i = 0; i < s * 60; i++) {
-      x += speed / 60; t += 1 / 60;
-      if (watch.step(1 / 60, { x, z: at.z }, upY, pedal, blocked)) out.push(t);
+      x += speed / 60; yaw += (turn * Math.PI) / 180 / 60; t += 1 / 60;
+      if (watch.step(1 / 60, { x, z: at.z }, yaw, upY, pedal, blocked)) out.push(t);
     }
   }
   return out;
@@ -45,6 +45,12 @@ describe('StuckWatch leaves a normal case alone', () => {
     expect(drive(turn)).toEqual([]);
   });
 
+  it('in a tight three-point turn that gains little ground, only heading', () => {
+    // 2 s for each leg: the car swings 20 degrees, then stands against the kerb
+    const leg = (pedal: number): Stretch[] => [{ pedal, s: 1, turn: 20, speed: pedal * 0.4 }, { pedal, s: 1 }];
+    expect(drive([...leg(1), ...leg(-1), ...leg(1), ...leg(-1)])).toEqual([]);
+  });
+
   it('nose against a wall with the road behind free', () => {
     expect(drive([{ pedal: 1, s: 8 }, { pedal: 0, s: 2 }, { pedal: -1, s: 2, speed: -3 }])).toEqual([]);
   });
@@ -59,6 +65,10 @@ describe('StuckWatch helps', () => {
     const times = drive([{ pedal: 1, s: 1.6 }, { pedal: 0, s: 1 }, { pedal: -1, s: 1.6 }]);
     expect(times).toHaveLength(1);
     expect(times[0]).toBeCloseTo(4.1, 1);
+  });
+
+  it('a wedged vehicle that the pedals only rock by a few degrees', () => {
+    expect(drive([{ pedal: 1, s: 1.6, turn: 4 }, { pedal: -1, s: 1.6, turn: -4 }])).toHaveLength(1);
   });
 
   it('a vehicle on its side, with no pedal down', () => {

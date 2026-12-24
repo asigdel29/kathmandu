@@ -2,6 +2,8 @@
 
 /** It has moved when it is this far from where the wait began, m. */
 const MOVED_M = 1;
+/** It has also moved when its heading has turned this much (10 degrees): a leg of a turn in a tight place gains little ground, rad. */
+const TURNED_RAD = Math.PI / 18;
 /** How long it lies on its side before it is helped, s: a roll has time to end. */
 const SIDE_S = 2;
 /** How long one pedal is held in one place before that way counts as shut, s. */
@@ -11,8 +13,8 @@ const MAX_SLOWER = 32;
 
 /** What the driven vehicle has tried since it last moved. */
 export class StuckWatch {
-  /** Where the vehicle last moved to. */
-  private from = { x: Infinity, z: Infinity };
+  /** Where the vehicle last moved to, and its heading there. */
+  private from = { x: Infinity, z: Infinity, yaw: 0 };
   /** Where it was last helped, and how much longer each wait there is now. */
   private helped = { x: Infinity, z: Infinity, slower: 1 };
   /** Time on its side, and time with the present pedal, s. */
@@ -27,9 +29,10 @@ export class StuckWatch {
    * One step of the driven vehicle: true once, when it is time to stand it somewhere else. An upright vehicle is helped only
    * after Forward and Reverse have both failed, and a way that another vehicle blocks (`blocked`) does not count.
    */
-  step(dt: number, p: { x: number; z: number }, upY: number, throttle: number, blocked: () => boolean): boolean {
-    if (Math.hypot(p.x - this.from.x, p.z - this.from.z) > MOVED_M) {
-      this.from = { x: p.x, z: p.z };
+  step(dt: number, p: { x: number; z: number }, yaw: number, upY: number, throttle: number, blocked: () => boolean): boolean {
+    const turned = Math.abs(Math.atan2(Math.sin(yaw - this.from.yaw), Math.cos(yaw - this.from.yaw)));
+    if (Math.hypot(p.x - this.from.x, p.z - this.from.z) > MOVED_M || turned > TURNED_RAD) {
+      this.from = { x: p.x, z: p.z, yaw };
       this.side = this.held = 0;
       this.shut.clear();
     }
