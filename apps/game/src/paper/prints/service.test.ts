@@ -87,9 +87,17 @@ describe('the print service hands jobs to the first worker that is free', () => 
     page.visibilityState = 'visible';
     await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS / 2);
     expect(settled).toEqual(['a', 'b']); // c has not been taken by a worker, so its time has not started
-    const close = vi.fn(), w = FakeWorker.all[0]!;
-    w.onmessage!({ data: { id: w.sent[0]!.id, records: [{ sig: 's', image: { close }, glow: null }], ms: 1 } });
-    expect(close).toHaveBeenCalled(); // the late pictures are let go
+    // the workers that never answered are ended, and c is given to a new one
+    expect(FakeWorker.all.slice(2).flatMap((w) => w.sent.map((m) => (m.job as unknown as { slug: string }).slug))).toEqual(['c']);
+  });
+
+  it('replaces workers hung on short jobs, so that what waits behind them is still printed', async () => {
+    const prints = await load();
+    const { PRINT_LIMIT_MS } = await import('./service.ts');
+    for (const n of ['a', 'b', 'c', 'd']) void prints.prepare(job(n)); // two workers, two each
+    void prints.prepare({ kind: 'hero', slug: 'e' } as unknown as Parameters<typeof prints.prepare>[0]);
+    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS);
+    expect(FakeWorker.all.slice(2).flatMap((w) => w.sent.map((m) => (m.job as unknown as { slug?: string }).slug))).toContain('e');
   });
 
   it('asks a build that is still in flight once', async () => {

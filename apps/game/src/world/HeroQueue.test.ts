@@ -102,27 +102,87 @@ describe('the paper landmarks queue', () => {
     const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', one, () => 1400, { paper: fakePaper() });
     for (let visit = 0; visit < 2; visit++) { void loader.update(loaded); await loader.update(new Map()); }
     const back = loader.update(loaded);
-    let released = 0; // pictures let go before the build replays them
-    const record = { sig: 'none', image: { close }, glow: null };
-    void open.then(() => { released = close.mock.calls.length; });
-    answer([record]);
+    let released = -1; // pictures let go by the time the build takes the record
+    const replay = vi.spyOn(prints, 'replay').mockImplementation((_, build) => { released = close.mock.calls.length; return { result: build(), stats: { hit: 0, miss: 0 } }; });
+    answer([{ sig: 'none', image: { close }, glow: null }]);
     await back;
     expect([released, loader.groups().size]).toEqual([0, 1]);
+    replay.mockRestore();
     prepare.mockRestore();
   }, 40_000);
 
-  it('gives a landmark that appears around the player its walls only once he has left its footprint', async () => {
-    let gameUp!: () => void;
-    const later = new Promise<void>((resolve) => { gameUp = resolve; });
-    const body = { x: 900, z: 0 }, walk = { set: vi.fn(), remove: vi.fn() }, physics = { addHero: vi.fn(), removeHero: vi.fn() };
-    const square = { ...at(900), footprint: [[-30, -30], [30, -30], [30, 30], [-30, 30]] };
-    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', Manifest.parse({ ...manifest, heroes: { square } }), () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), later, body: () => body, walk: walk as never, physics });
+  /** A loader of one landmark that appears while `bodies` stand somewhere, and what it gave the world. */
+  const appearing = (bodies: () => { x: number; z: number; r: number }[], clear?: (touches: (x: number, z: number, r: number) => boolean) => void) => {
+    const walk = { set: vi.fn(), remove: vi.fn() }, physics = { addHero: vi.fn(), removeHero: vi.fn() };
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', Manifest.parse({ ...manifest, heroes: { one: at(900) } }), () => 1400, { paper: fakePaper(), bodies, clear, walk: walk as never, physics });
+    return { loader, walk, physics, given: () => [walk.set.mock.calls.length, physics.addHero.mock.calls.length] };
+  };
+  /** The outermost point of the landmark to the east, found with the rule itself. */
+  const eastEdge = async (): Promise<number> => {
+    let touches!: (x: number, z: number, r: number) => boolean;
+    const { loader } = appearing(() => [], (t) => { touches = t; });
     await loader.update(loaded);
-    gameUp();
-    await vi.waitFor(() => expect(loader.groups().size).toBe(1), { timeout: 20_000 });
-    expect([walk.set.mock.calls.length, physics.addHero.mock.calls.length]).toEqual([0, 0]);
-    body.x = 1000; // he walks out
-    await vi.waitFor(() => expect([walk.set.mock.calls.length, physics.addHero.mock.calls.length]).toEqual([1, 1]), { timeout: 5_000 });
+    let x = 1100;
+    while (!touches(x, 0, 0)) x -= 0.1;
+    return x;
+  };
+
+  it('keeps walls and walk surface back from a vehicle that only reaches over the edge, until it has left', async () => {
+    const edge = await eastEdge();
+    const taxi = { x: edge + 1.5, z: 0, r: 2.3 }; // its centre is outside every piece
+    const { loader, given } = appearing(() => [taxi]);
+    await loader.update(loaded);
+    expect([given(), loader.surfaceAt(900, 0)]).toEqual([[0, 0], undefined]);
+    taxi.x = edge + 20;
+    await vi.waitFor(() => expect(given()).toEqual([1, 1]), { timeout: 5_000 });
+    expect(loader.surfaceAt(900, 0)).toBeDefined();
+  }, 60_000);
+
+  it('is not held back by a body that stands far from it', async () => {
+    const { loader, given } = appearing(() => [{ x: 1500, z: 0, r: 4 }]);
+    await loader.update(loaded);
+    expect(given()).toEqual([1, 1]);
+  }, 30_000);
+
+  it('does not wait for a parked vehicle: it asks for it to be taken away', async () => {
+    const clear = vi.fn();
+    const { loader, given } = appearing(() => [], clear);
+    await loader.update(loaded);
+    expect(given()).toEqual([1, 1]);
+    expect(clear.mock.calls[0]![0](900, 0, 2)).toBe(true);
+    expect(clear.mock.calls[0]![0](1500, 0, 2)).toBe(false);
+  }, 30_000);
+
+  it('gives no walls to a landmark whose tile left while they waited', async () => {
+    const walker = { x: 900, z: 0, r: 0.5 };
+    const { loader, given } = appearing(() => [walker]);
+    await loader.update(loaded);
+    await loader.update(new Map());
+    walker.x = 1500;
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(given()).toEqual([0, 0]);
+  }, 30_000);
+
+  it('holds the far ones back while one around the player is still being printed, and builds them after', async () => {
+    let answer!: (r: undefined) => void;
+    const prepare = vi.spyOn(prints, 'prepare').mockImplementation((job) => ((job as { slug: string }).slug === 'near' ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve(undefined)));
+    const two = Manifest.parse({ ...manifest, heroes: { near: at(20), far: at(900) } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', two, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }) });
+    void loader.update(loaded);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect([...loader.groups().keys()]).toEqual([]);
+    answer(undefined);
+    await vi.waitFor(() => expect([...loader.groups().keys()]).toEqual(['near', 'far']), { timeout: 20_000 });
+    prepare.mockRestore();
+  }, 40_000);
+
+  it('starts the queue again after a build that threw out of it', async () => {
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper: fakePaper() });
+    vi.spyOn(loader as unknown as { buildPaper(): Promise<void> }, 'buildPaper').mockRejectedValueOnce(new Error('thrown'));
+    void loader.update(loaded);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    void loader.update(loaded);
+    await vi.waitFor(() => expect(loader.groups().size).toBeGreaterThan(0), { timeout: 20_000 });
   }, 40_000);
 
   it('still builds every landmark when a print cannot be asked for', async () => {

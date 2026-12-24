@@ -28,6 +28,52 @@ export const SOON_HERO_M = 350;
 const WALLS_RETRY_MS = 500;
 /** Heroes whose cards are printed at once: each holds its pictures until it is built, and the workers have other work. */
 const PRINTS_AHEAD = 4;
+/** Something that stands on the ground and would be trapped or thrown by walls appearing through it: a circle around it (m). */
+export type Standing = { x: number; z: number; r: number };
+/** Room left between a body and a hero's geometry before its walls go up around or beside it (m). */
+const WALLS_MARGIN_M = 1;
+/** A mesh flatter than this is paving a body stands on, not something that closes on it (m). */
+const FLAT_M = 0.3;
+
+/**
+ * Where the walls of a placed hero would be, asked with a circle on the ground. `within`: inside the rectangle (in the
+ * hero's frame) around all of them and his footprint: what stands there could be shut in, thrown or lifted. `touches`:
+ * on a wall or solid itself, or under a terrace.
+ */
+export function heroReach(group: THREE.Object3D, built: Pick<PaperHero, 'solids' | 'heightAt'>, footprint: [number, number][] = []) {
+  group.updateMatrixWorld(true);
+  const toHero = group.matrixWorld.clone().invert(), m = new THREE.Matrix4(), v = new THREE.Vector3(), box = new THREE.Box2(), p = new THREE.Vector2();
+  const faces: [THREE.Vector2, THREE.Vector2, THREE.Vector2][] = []; // the collision triangles that stand up, seen from above
+  group.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q.userData.noCollide) return;
+    m.multiplyMatrices(toHero, mesh.matrixWorld);
+    const pos = mesh.geometry.getAttribute('position'), index = mesh.geometry.index;
+    for (let i = 0, n = index?.count ?? pos.count; i + 2 < n; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, index ? index.getX(i + k) : i + k).applyMatrix4(m)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+      if (Math.max(a.y, b.y, c.y) - Math.min(a.y, b.y, c.y) < FLAT_M) continue;
+      faces.push([new THREE.Vector2(a.x, a.z), new THREE.Vector2(b.x, b.z), new THREE.Vector2(c.x, c.z)]);
+    }
+  });
+  for (const f of faces) for (const q of f) box.expandByPoint(q);
+  for (const [x, z] of [...built.solids.flatMap((s) => s.ring), ...footprint]) box.expandByPoint(p.set(x, z));
+  const local = (x: number, z: number) => { v.set(x, group.position.y, z).applyMatrix4(toHero); return new THREE.Vector2(v.x, v.z); };
+  const side = new THREE.Line3(), at = new THREE.Vector3(), near = new THREE.Vector3();
+  const nearEdge = (q: THREE.Vector2, a: THREE.Vector2, b: THREE.Vector2, reach: number) =>
+    side.set(v.set(a.x, 0, a.y), near.set(b.x, 0, b.y)).closestPointToPoint(at.set(q.x, 0, q.y), true, near).distanceTo(at) <= reach;
+  return {
+    within: (x: number, z: number, r: number): boolean => box.distanceToPoint(local(x, z)) <= r + WALLS_MARGIN_M,
+    touches: (x: number, z: number, r: number): boolean => {
+      const q = local(x, z), reach = r + WALLS_MARGIN_M;
+      if (box.distanceToPoint(q) > reach) return false;
+      return (built.heightAt(q.x, q.y) ?? 0) > FLAT_M
+        || built.solids.some((s) => insideRing(s.ring, q.x, q.y) || s.ring.some((a, i) => nearEdge(q, new THREE.Vector2(...a), new THREE.Vector2(...s.ring[(i + 1) % s.ring.length]!), reach)))
+        || faces.some(([a, b, c]) => nearEdge(q, a, b, reach) || nearEdge(q, b, c, reach) || nearEdge(q, c, a, reach));
+    },
+  };
+}
+
 /** A point on the ground (m, east and south of the city origin). */
 type Ground = { x: number; z: number };
 
@@ -69,11 +115,13 @@ export class HeroLoader {
    * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
    * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
    */
-  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** Where the player or what he drives stands: a hero that appears around it in play gets its walls once it has left. */ body?: () => Ground; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean; /** Link a hero's programs and send its textures to the GPU before it is shown, a little a frame. */ precompile?: (o: THREE.Object3D) => Promise<void> } = {}) {
+  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** What the player stands or sits in, once placed: a hero that appears through it gets its walls and surfaces after it has left. */ bodies?: () => Standing[]; /** Take away the parked vehicles the walls would go through: nobody moves them. */ clear?: (touches: (x: number, z: number, r: number) => boolean) => void; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean; /** Link a hero's programs and send its textures to the GPU before it is shown, a little a frame. */ precompile?: (o: THREE.Object3D) => Promise<void> } = {}) {
     this.up = !opts.later;
     void opts.later?.then(() => { this.up = true; void this.drain(); });
   }
   private built = new Map<string, PaperHero>();
+  /** Placed heroes whose walls, colliders and walk surface wait for a body to get out of the way. */
+  private unclosed = new Set<string>();
   /** The prints asked for ahead of their build: the workers draw the cards of several heroes side by side while this thread builds one. */
   private printing = new Map<string, Promise<PrintRecord[] | undefined>>();
 
@@ -85,7 +133,7 @@ export class HeroLoader {
    */
   update(loaded: ReadonlyMap<string, unknown>, at?: Ground): Promise<void> {
     this.loaded = loaded;
-    for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile)) { this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`); this.built.delete(slug); disposeGroup(g); this.placed.delete(slug); }
+    for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile)) { this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`); this.built.delete(slug); this.unclosed.delete(slug); disposeGroup(g); this.placed.delete(slug); }
     for (const slug of this.queue) if (!loaded.has(this.manifest.heroes[slug]!.tile)) this.finish(slug);
     const focus = this.opts.focus && (at ?? this.opts.focus());
     const waited: Promise<void>[] = [];
@@ -156,6 +204,8 @@ export class HeroLoader {
         this.finish(slug);
         await nextFrame();
       }
+    } catch (e) {
+      console.warn(`heroes: ${e instanceof Error ? e.message : String(e)}`); // the next update starts the queue again
     } finally {
       this.building = false;
     }
@@ -168,6 +218,7 @@ export class HeroLoader {
   surfaceAt(x: number, z: number): number | undefined {
     let best: number | undefined;
     for (const [slug, built] of this.built) {
+      if (this.unclosed.has(slug)) continue;
       const g = this.placed.get(slug)!, dx = x - g.position.x, dz = z - g.position.z, t = g.rotation.y, c = Math.cos(t), s = Math.sin(t);
       // world -> hero frame: the inverse of rotation.y = t
       const v = built.heightAt(dx * c - dz * s, dx * s + dz * c);
@@ -250,7 +301,8 @@ export class HeroLoader {
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { releaseSheets(sheets); return; }
       this.scene.add(group);
       this.placed.set(slug, group); this.built.set(slug, built);
-      this.close(slug, group, built.solids, footprint);
+      this.unclosed.add(slug);
+      this.close(slug, group, built.solids, heroReach(group, built, footprint as [number, number][] | undefined));
     } catch (e) {
       this.failed.add(slug); console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -259,17 +311,14 @@ export class HeroLoader {
   }
 
   /**
-   * Give a placed hero its walls and colliders. One that appears in play around the player, or around what he drives, gets
-   * them once he is outside its footprint, so that they never close on him.
+   * Give a placed hero its walls, colliders and walk surface, once no body of the player's stands where they would go: they
+   * would throw a vehicle, shut a walker in, or lift him onto a terrace. Parked vehicles there are taken away instead.
    */
-  private close(slug: string, group: THREE.Group, solids: PaperHero['solids'], footprint: [number, number][] | undefined): void {
+  private close(slug: string, group: THREE.Group, solids: PaperHero['solids'], reach: ReturnType<typeof heroReach>): void {
     if (this.placed.get(slug) !== group) return; // its tile left while the walls waited
-    const at = this.up ? this.opts.body?.() : undefined;
-    if (at && footprint) {
-      group.updateMatrixWorld();
-      const local = group.worldToLocal(new THREE.Vector3(at.x, group.position.y, at.z));
-      if (insideRing(footprint, local.x, local.z)) { setTimeout(() => this.close(slug, group, solids, footprint), WALLS_RETRY_MS); return; }
-    }
+    if (this.opts.bodies?.().some((b) => reach.within(b.x, b.z, b.r))) { setTimeout(() => this.close(slug, group, solids, reach), WALLS_RETRY_MS); return; }
+    this.unclosed.delete(slug);
+    this.opts.clear?.(reach.touches);
     this.opts.physics?.addHero(slug, group, solids);
     this.opts.walk?.set(`hero:${slug}`, heroWalls(group, solids));
   }

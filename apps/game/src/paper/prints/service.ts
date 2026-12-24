@@ -15,7 +15,7 @@ const PREPAINT_SLICE_BEHIND_MS = 24;
 /** Jobs a worker holds at once: the one it draws and the next, so that it never waits for the main thread (busy building) to hand it work. */
 const PER_WORKER = 2;
 
-/** A hero a worker has had this long without an answer is taken for lost (ms of a visible page): its build draws its own cards. */
+/** A job a worker has had this long without an answer is taken for lost (ms of a visible page): the worker is replaced and the build draws its own cards. */
 export const PRINT_LIMIT_MS = 120_000;
 /** How often the age of such a job is counted. A page that was frozen counts one tick on its return, not the time away. */
 const TICK_MS = 1000;
@@ -51,28 +51,30 @@ class PrintService {
     if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return this.pool;
     const count = poolSize(2, 10);
     try {
-      for (let i = 0; i < count; i++) {
-        const w = new Worker(new URL('./printWorker.ts', import.meta.url), { type: 'module' });
-        this.held.set(w, new Set());
-        w.onmessage = (e: MessageEvent<PrintReply>) => {
-          if (e.data.stored) { this.totals.stored++; return; } // a job kept for the next visit (the job itself was answered already)
-          const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); this.held.get(w)?.delete(e.data.id); this.long.delete(e.data.id);
-          if (!done && e.data.records) releasePrints(e.data.records); // given up on: nobody will take these
-          this.dispatch();
-          done?.(e.data);
-        };
-        w.onerror = () => {
-          for (const x of this.pool ?? []) x.terminate();
-          this.pool = []; this.held.clear();
-          const stuck = [...this.pending.values()]; this.pending.clear();
-          for (const q of this.queue) { const f = this.waiting.get(q.id); if (f) stuck.push(f); this.waiting.delete(q.id); }
-          this.queue = [];
-          for (const f of stuck) f({ id: -1, ms: 0, error: 'worker failed' });
-        };
-        this.pool.push(w);
-      }
+      for (let i = 0; i < count; i++) this.pool.push(this.spawn());
     } catch { this.pool = []; }
     return this.pool;
+  }
+
+  /** One print worker, wired to the queue. */
+  private spawn(): Worker {
+    const w = new Worker(new URL('./printWorker.ts', import.meta.url), { type: 'module' });
+    this.held.set(w, new Set());
+    w.onmessage = (e: MessageEvent<PrintReply>) => {
+      if (e.data.stored) { this.totals.stored++; return; } // a job kept for the next visit (the job itself was answered already)
+      const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); this.held.get(w)?.delete(e.data.id); this.long.delete(e.data.id);
+      this.dispatch();
+      done?.(e.data);
+    };
+    w.onerror = () => {
+      for (const x of this.pool ?? []) x.terminate();
+      this.pool = []; this.held.clear();
+      const stuck = [...this.pending.values()]; this.pending.clear();
+      for (const q of this.queue) { const f = this.waiting.get(q.id); if (f) stuck.push(f); this.waiting.delete(q.id); }
+      this.queue = [];
+      for (const f of stuck) f({ id: -1, ms: 0, error: 'worker failed' });
+    };
+    return w;
   }
   /** The callbacks of the queued jobs (they are moved to `pending` when a worker takes them). */
   private waiting = new Map<number, (r: PrintReply) => void>();
@@ -89,12 +91,13 @@ class PrintService {
       const req = this.queue.shift()!;
       const done = this.waiting.get(req.id)!; this.waiting.delete(req.id);
       this.pending.set(req.id, done); this.held.get(best)!.add(req.id);
-      if (weight(req.job) === 2) { this.long.add(req.id); this.watch(req.id); }
+      if (weight(req.job) === 2) this.long.add(req.id);
+      this.watch(req.id);
       best.postMessage(req);
     }
   }
 
-  /** Answer a long job's caller with a failure if its worker has had it `PRINT_LIMIT_MS`; the worker stays counted as busy. */
+  /** Give up on a job its worker has had for `PRINT_LIMIT_MS`: the worker is taken for dead. */
   private watch(id: number): void {
     let seen = 0;
     const timer = setInterval(() => {
@@ -102,8 +105,29 @@ class PrintService {
       if (done && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) seen += TICK_MS;
       if (done && seen < PRINT_LIMIT_MS) return;
       clearInterval(timer);
-      if (done) { this.pending.delete(id); done({ id, ms: seen, error: 'no answer from the worker' }); }
+      if (done) this.replace(id, seen);
     }, TICK_MS);
+  }
+
+  /** End the worker that holds `id`, answer all it held with a failure, and start another for the jobs that wait. */
+  private replace(id: number, ms: number): void {
+    const dead = this.pool?.find((w) => this.held.get(w)?.has(id));
+    if (!dead) return;
+    const lost = [...this.held.get(dead)!];
+    dead.terminate();
+    this.held.delete(dead);
+    this.pool = this.pool!.filter((w) => w !== dead);
+    try { this.pool.push(this.spawn()); } catch { /* one worker fewer */ }
+    for (const job of lost) {
+      const done = this.pending.get(job);
+      this.pending.delete(job); this.long.delete(job);
+      done?.({ id: job, ms, error: 'no answer from the worker' });
+    }
+    if (!this.pool.length) { // nobody left to take them
+      for (const q of this.queue) { this.waiting.get(q.id)?.({ id: q.id, ms: 0, error: 'no print worker' }); this.waiting.delete(q.id); }
+      this.queue = [];
+    }
+    this.dispatch();
   }
 
   /** Whether prints can be made off the main thread at all here. */

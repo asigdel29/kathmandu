@@ -134,6 +134,8 @@ const MAX_STEPS = 15;
 const AUTODRIVE_MAX_FRAME_S = 1.5;
 const WARM_FRAME_MS = 1000;
 const ENTER_RADIUS_M = 3;
+/** The circle around the walker that a hero's walls must not go through. */
+const WALKER_RADIUS_M = 0.5;
 /** Walking this near a vehicle starts loading the physics it needs, so that getting in costs no wait. */
 const PRELOAD_RADIUS_M = 10;
 /** A parked vehicle this close to the player (or the vehicle he drives) gets a physics body once the world is up. */
@@ -388,8 +390,13 @@ async function main(): Promise<void> {
   const precompileHero = (o: THREE.Object3D): Promise<void> => Promise.all([compileInScene(o), heroUploads?.warm(o)]).then(() => undefined);
   if (!lean) buildStreet(await loadStreet());
   /** Whether the game is up (`handedOff`): from then on the far landmarks are built, and the camera says where the player is. */
+  const vehicles: Vehicle[] = []; // declared before the heroes: a hero's walls take away the parked ones they would go through
   let isUp = false;
   void handedOff.then(() => { isUp = true; });
+  /** Whether the player has been put down at his start. */
+  let isPlaced = false;
+  /** The circle around a vehicle that walls must not go through. */
+  const vehicleRadius = (v: Vehicle): number => Math.hypot(v.tuning.width, v.tuning.length) / 2;
   // The paper heroes (the temples) are built by their own chunk, asked for when a hero tile is in or once the first frame is out.
   const heroes = new HeroGate(async () => {
     const { HeroLoader } = await import('./world/HeroLoader.ts');
@@ -399,7 +406,14 @@ async function main(): Promise<void> {
       ...(document.body.classList.contains('capture') ? {} : { later: handedOff, worker: true, precompile: precompileHero,
         // Until the game is up the player stands at `start`: the camera is not there yet.
         focus: () => (!isUp ? start : director.drives ? director.view : focusPoint()),
-        body: () => (!isUp ? start : focusPoint()) }) });
+        // Heroes built before he is placed are what his place is chosen on: only those that come after wait for him.
+        bodies: () => (!isPlaced ? [] : driving ? [{ x: driving.group.position.x, z: driving.group.position.z, r: vehicleRadius(driving) }] : [{ x: player.position.x, z: player.position.z, r: WALKER_RADIUS_M }]),
+        clear: (touches) => {
+          for (let i = vehicles.length - 1; i >= 0; i--) {
+            const v = vehicles[i]!;
+            if (v !== driving && !v.occupied && touches(v.group.position.x, v.group.position.z, vehicleRadius(v))) { v.dispose(); vehicles.splice(i, 1); }
+          }
+        } }) });
   }, manifest);
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
@@ -874,7 +888,6 @@ async function main(): Promise<void> {
   if (driveKit) makePeds();
 
   // Parked vehicles at the taxi_spawn props of the loaded lod-0 tiles, else one of each type near the spawn.
-  const vehicles: Vehicle[] = [];
   const spawnParked = async () => {
     const K = driveKit!;
     const spawnTiles = [...streamer.loaded().values()].flatMap((t) => (t.lod === 0 && t.props ? [{ origin: tileOrigin(t.id), props: t.props.props }] : []));
@@ -1352,6 +1365,7 @@ async function main(): Promise<void> {
   for (const v of vehicles) v.controls(zero, STEP);
   physics.step(STEP); // registers the new colliders with scene queries
   player.teleport(start.x, groundY(start.x, start.z) + CAPSULE_LIFT_M, start.z);
+  isPlaced = true;
   for (const v of vehicles) v.syncVisual(STEP);
   debug.vehicles = vehicles.length;
   debug.driving = startVehicle ?? null;
