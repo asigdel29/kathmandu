@@ -143,16 +143,19 @@ export class HeroLoader {
   private async drain(): Promise<void> {
     if (this.building) return;
     this.building = true;
-    for (let from = this.up ? this.queue : this.urgent; from.size; from = this.up ? this.queue : this.urgent) {
-      this.printAhead(from);
-      const slug = await this.readiest(from);
-      if (slug === undefined) continue;
-      this.queue.delete(slug);
-      await this.buildPaper(slug, this.manifest.heroes[slug]!);
-      this.finish(slug);
-      await nextFrame();
+    try {
+      for (let from = this.up ? this.queue : this.urgent; from.size; from = this.up ? this.queue : this.urgent) {
+        this.printAhead(from);
+        const slug = await this.readiest(from);
+        if (slug === undefined) continue;
+        this.queue.delete(slug);
+        await this.buildPaper(slug, this.manifest.heroes[slug]!);
+        this.finish(slug);
+        await nextFrame();
+      }
+    } finally {
+      this.building = false;
     }
-    this.building = false;
   }
 
   /**
@@ -202,10 +205,13 @@ export class HeroLoader {
     const hero = this.manifest.heroes[slug]!;
     const recipe = PaperRecipe.safeParse(hero.paper); // a recipe that does not parse is reported by the build
     if (!this.opts.paper || !recipe.success) return Promise.resolve(undefined);
-    // the worker prints on the same ground the build will stand on, so its cards are taken from the record
-    const at = lonLatToLocal(hero.lon, hero.lat);
-    const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
-    const asked = prints.prepare({ kind: 'hero', slug, recipe: recipe.data, footprint: hero.footprint as [number, number][] | undefined, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles }, this.opts.worker);
+    // a print that cannot even be asked for is one that failed: the build draws its cards itself
+    const asked = (async () => {
+      // the worker prints on the same ground the build will stand on, so its cards are taken from the record
+      const at = lonLatToLocal(hero.lon, hero.lat);
+      const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
+      return prints.prepare({ kind: 'hero', slug, recipe: recipe.data, footprint: hero.footprint as [number, number][] | undefined, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles }, this.opts.worker);
+    })().catch((e) => { console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`); return undefined; });
     printed = new Promise<PrintRecord[] | undefined>((resolve) => {
       let lost = false;
       const limit = setTimeout(() => { lost = true; resolve(undefined); }, PRINT_LIMIT_MS);

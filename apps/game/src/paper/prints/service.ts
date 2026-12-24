@@ -6,7 +6,7 @@ import type { PrintReply, PrintRequest } from './printWorker.ts';
 import { jobKey, type PrintJob } from './jobs.ts';
 import { paceByFrame } from '../../frame.ts';
 import { behindTheScreen, poolSize } from '../../boot/width.ts';
-import { prepaint, replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
+import { prepaint, releasePrints, replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
 
 /** Milliseconds a frame spends copying the worker's pictures onto canvases (the next picture waits for the next frame). */
 const PREPAINT_SLICE_MS = 3;
@@ -111,7 +111,9 @@ class PrintService {
           for (const x of r.records) this.totals.megapixels += ((x.image?.width ?? 0) * (x.image?.height ?? 0) + (x.glow?.width ?? 0) * (x.glow?.height ?? 0)) / 1e6;
           const now = performance.now(), k = (this.totals.byKind[job.kind] ??= { n: 0, ms: 0, first: now, last: now });
           k.n++; k.ms += r.ms; k.last = now;
-          void this.warm(r.records).then(() => resolve(r.records));
+          const records = r.records;
+          // a warm-up that fails (no canvas memory left) must still answer: the caller then builds on its own, or fails alone
+          void this.warm(records).then(() => resolve(records), (e) => { releasePrints(records); console.warn(`prints: ${e instanceof Error ? e.message : String(e)}`); resolve(undefined); });
         } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
       });
       // the longest jobs go ahead of the short ones that wait (the last job to finish decides when the start is in), the rest in the order they were asked for

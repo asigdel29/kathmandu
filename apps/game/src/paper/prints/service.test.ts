@@ -62,6 +62,16 @@ describe('the print service hands jobs to the first worker that is free', () => 
     expect(w0!.sent.map((s) => s.job.name)).toContain('c');
   });
 
+  it('answers with no record when its pictures cannot be put on canvases, and lets the pictures go', async () => {
+    const prints = await load();
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+    const close = vi.fn(), asked = prints.prepare(job('full'));
+    const w = FakeWorker.all[0]!;
+    w.onmessage!({ data: { id: w.sent[0]!.id, records: [{ sig: 's', image: { width: 1, height: 1, close }, glow: null }], ms: 1 } });
+    await expect(asked).resolves.toBeUndefined();
+    expect(close).toHaveBeenCalled();
+  });
+
   it('asks a build that is still in flight once', async () => {
     const prints = await load();
     const a = prints.prepare(job('same')), b = prints.prepare(job('same'));

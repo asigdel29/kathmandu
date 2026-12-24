@@ -96,6 +96,14 @@ describe('the paper landmarks queue', () => {
     vi.useRealTimers();
   }, 30_000);
 
+  it('still builds every landmark when a print cannot be asked for', async () => {
+    const prepare = vi.spyOn(prints, 'prepare').mockImplementation((job) => { if ((job as { slug: string }).slug === 'beside') throw new Error('no clone'); return Promise.resolve(undefined); });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper: fakePaper() });
+    await loader.update(loaded);
+    expect(loader.groups().size).toBe(3);
+    prepare.mockRestore();
+  }, 30_000);
+
   it('measures from where the player is taken when the caller says so', async () => {
     const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), later: new Promise<void>(() => {}) });
     await loader.update(loaded, { x: 900, z: 0 });
