@@ -85,7 +85,11 @@ export async function loadJob(key: string): Promise<PrintRecord[] | undefined> {
   const db = await open();
   if (!db) return undefined;
   try {
-    const kept = await request(db.transaction(STORE).objectStore(STORE).get(key)) as Kept | undefined;
+    const t = db.transaction(STORE), asked = request(t.objectStore(STORE).get(key));
+    // Closed before the caller draws. A job that is not kept is drawn next, for seconds, in the same task as the answer: a read
+    // left open that long holds back every other worker's write of what it drew, and every read queued behind those writes.
+    await done(t);
+    const kept = await asked as Kept | undefined;
     if (!kept?.records) return undefined;
     return await Promise.all(kept.records.map(async (k): Promise<PrintRecord> => ({
       sig: k.sig, box: k.box, pxPerUnit: k.pxPerUnit, mean: k.mean, outline: k.outline,
