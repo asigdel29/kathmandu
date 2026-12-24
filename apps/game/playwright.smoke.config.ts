@@ -19,7 +19,7 @@ export default defineConfig({
   testDir: './smoke',
   testMatch: '**/*.spec.ts',
   outputDir: `${repo}dist/smoke-results`,
-  timeout: 300_000,
+  timeout: 600_000, // two long waits: ready, then the landmarks
   retries: 0,
   workers: 1,
   reporter: 'list',

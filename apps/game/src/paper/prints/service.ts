@@ -4,9 +4,9 @@
  */
 import type { PrintReply, PrintRequest } from './printWorker.ts';
 import { jobKey, type PrintJob } from './jobs.ts';
-import { nextFrame } from '../../frame.ts';
+import { paceByFrame } from '../../frame.ts';
 import { behindTheScreen, poolSize } from '../../boot/width.ts';
-import { prepaint, replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
+import { prepaint, releasePrints, replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
 
 /** Milliseconds a frame spends copying the worker's pictures onto canvases (the next picture waits for the next frame). */
 const PREPAINT_SLICE_MS = 3;
@@ -14,6 +14,11 @@ const PREPAINT_SLICE_MS = 3;
 const PREPAINT_SLICE_BEHIND_MS = 24;
 /** Jobs a worker holds at once: the one it draws and the next, so that it never waits for the main thread (busy building) to hand it work. */
 const PER_WORKER = 2;
+
+/** A job a worker has had this long without an answer is taken for lost (ms of a visible page): the worker is replaced and the build draws its own cards. */
+export const PRINT_LIMIT_MS = 120_000;
+/** How often the age of such a job is counted. A page that was frozen counts one tick on its return, not the time away. */
+const TICK_MS = 1000;
 
 /** How long a kind of job runs, roughly (a hero or the airfield's terminals take seconds, a prop a tenth of one): the longer a job, the earlier it is given to a worker. */
 const weight = (j: PrintJob): number => (j.kind === 'hero' || j.kind === 'terminals' ? 2 : j.kind === 'vehicle' || j.kind === 'facades' ? 1 : 0);
@@ -31,6 +36,8 @@ class PrintService {
   private queue: PrintRequest[] = [];
   /** Jobs each worker holds. */
   private held = new Map<Worker, Set<number>>();
+  /** The jobs held that take seconds: nothing is given to wait behind one. */
+  private long = new Set<number>();
   private inflight = new Map<string, Promise<PrintRecord[] | undefined>>();
   readonly totals: PrintTotals = { jobs: 0, workerMs: 0, megapixels: 0, cached: 0, stored: 0, hit: 0, miss: 0, failed: 0, byKind: {} };
   /** Off for tests and captures: every print is then drawn on the spot, exactly as before. */
@@ -44,27 +51,30 @@ class PrintService {
     if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return this.pool;
     const count = poolSize(2, 10);
     try {
-      for (let i = 0; i < count; i++) {
-        const w = new Worker(new URL('./printWorker.ts', import.meta.url), { type: 'module' });
-        this.held.set(w, new Set());
-        w.onmessage = (e: MessageEvent<PrintReply>) => {
-          if (e.data.stored) { this.totals.stored++; return; } // a job kept for the next visit (the job itself was answered already)
-          const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); this.held.get(w)?.delete(e.data.id);
-          this.dispatch();
-          done?.(e.data);
-        };
-        w.onerror = () => {
-          for (const x of this.pool ?? []) x.terminate();
-          this.pool = []; this.held.clear();
-          const stuck = [...this.pending.values()]; this.pending.clear();
-          for (const q of this.queue) { const f = this.waiting.get(q.id); if (f) stuck.push(f); this.waiting.delete(q.id); }
-          this.queue = [];
-          for (const f of stuck) f({ id: -1, ms: 0, error: 'worker failed' });
-        };
-        this.pool.push(w);
-      }
+      for (let i = 0; i < count; i++) this.pool.push(this.spawn());
     } catch { this.pool = []; }
     return this.pool;
+  }
+
+  /** One print worker, wired to the queue. */
+  private spawn(): Worker {
+    const w = new Worker(new URL('./printWorker.ts', import.meta.url), { type: 'module' });
+    this.held.set(w, new Set());
+    w.onmessage = (e: MessageEvent<PrintReply>) => {
+      if (e.data.stored) { this.totals.stored++; return; } // a job kept for the next visit (the job itself was answered already)
+      const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); this.held.get(w)?.delete(e.data.id); this.long.delete(e.data.id);
+      this.dispatch();
+      done?.(e.data);
+    };
+    w.onerror = () => {
+      for (const x of this.pool ?? []) x.terminate();
+      this.pool = []; this.held.clear();
+      const stuck = [...this.pending.values()]; this.pending.clear();
+      for (const q of this.queue) { const f = this.waiting.get(q.id); if (f) stuck.push(f); this.waiting.delete(q.id); }
+      this.queue = [];
+      for (const f of stuck) f({ id: -1, ms: 0, error: 'worker failed' });
+    };
+    return w;
   }
   /** The callbacks of the queued jobs (they are moved to `pending` when a worker takes them). */
   private waiting = new Map<number, (r: PrintReply) => void>();
@@ -73,13 +83,51 @@ class PrintService {
   private dispatch(): void {
     for (const pool = this.pool ?? []; this.queue.length;) {
       let best: Worker | undefined;
-      for (const w of pool) { const n = this.held.get(w)?.size ?? PER_WORKER; if (n < PER_WORKER && (!best || n < this.held.get(best)!.size)) best = w; }
+      for (const w of pool) {
+        const held = this.held.get(w), n = !held || [...held].some((id) => this.long.has(id)) ? PER_WORKER : held.size;
+        if (n < PER_WORKER && (!best || n < this.held.get(best)!.size)) best = w;
+      }
       if (!best) return;
       const req = this.queue.shift()!;
       const done = this.waiting.get(req.id)!; this.waiting.delete(req.id);
       this.pending.set(req.id, done); this.held.get(best)!.add(req.id);
+      if (weight(req.job) === 2) this.long.add(req.id);
+      this.watch(req.id);
       best.postMessage(req);
     }
+  }
+
+  /** Give up on a job its worker has had for `PRINT_LIMIT_MS`: the worker is taken for dead. */
+  private watch(id: number): void {
+    let seen = 0;
+    const timer = setInterval(() => {
+      const done = this.pending.get(id);
+      if (done && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) seen += TICK_MS;
+      if (done && seen < PRINT_LIMIT_MS) return;
+      clearInterval(timer);
+      if (done) this.replace(id, seen);
+    }, TICK_MS);
+  }
+
+  /** End the worker that holds `id`, answer all it held with a failure, and start another for the jobs that wait. */
+  private replace(id: number, ms: number): void {
+    const dead = this.pool?.find((w) => this.held.get(w)?.has(id));
+    if (!dead) return;
+    const lost = [...this.held.get(dead)!];
+    dead.terminate();
+    this.held.delete(dead);
+    this.pool = this.pool!.filter((w) => w !== dead);
+    try { this.pool.push(this.spawn()); } catch { /* one worker fewer */ }
+    for (const job of lost) {
+      const done = this.pending.get(job);
+      this.pending.delete(job); this.long.delete(job);
+      done?.({ id: job, ms, error: 'no answer from the worker' });
+    }
+    if (!this.pool.length) { // nobody left to take them
+      for (const q of this.queue) { this.waiting.get(q.id)?.({ id: q.id, ms: 0, error: 'no print worker' }); this.waiting.delete(q.id); }
+      this.queue = [];
+    }
+    this.dispatch();
   }
 
   /** Whether prints can be made off the main thread at all here. */
@@ -88,9 +136,10 @@ class PrintService {
   /**
    * The record of a build's prints, drawn in a worker. One caller consumes it (the pictures are released once replayed);
    * asking again for a build that is still in flight returns the same record, so ask once per build.
+   * `always` uses the worker even while `enabled` is off: for a build that would stop the page for seconds on this thread.
    */
-  prepare(job: PrintJob): Promise<PrintRecord[] | undefined> {
-    const pool = this.available ? this.pool! : [];
+  prepare(job: PrintJob, always = false): Promise<PrintRecord[] | undefined> {
+    const pool = always || this.enabled ? this.workers() : [];
     if (!pool.length) return Promise.resolve(undefined);
     const key = jobKey(job);
     const have = this.inflight.get(key);
@@ -104,7 +153,9 @@ class PrintService {
           for (const x of r.records) this.totals.megapixels += ((x.image?.width ?? 0) * (x.image?.height ?? 0) + (x.glow?.width ?? 0) * (x.glow?.height ?? 0)) / 1e6;
           const now = performance.now(), k = (this.totals.byKind[job.kind] ??= { n: 0, ms: 0, first: now, last: now });
           k.n++; k.ms += r.ms; k.last = now;
-          void this.warm(r.records).then(() => resolve(r.records));
+          const records = r.records;
+          // a warm-up that fails (no canvas memory left) must still answer: the caller then builds on its own, or fails alone
+          void this.warm(records).then(() => resolve(records), (e) => { releasePrints(records); console.warn(`prints: ${e instanceof Error ? e.message : String(e)}`); resolve(undefined); });
         } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
       });
       // the longest jobs go ahead of the short ones that wait (the last job to finish decides when the start is in), the rest in the order they were asked for
@@ -119,10 +170,11 @@ class PrintService {
   /** The pictures of a record put on canvases a few at a time, a frame apart: the build that replays them then only assembles. */
   private async warm(records: PrintRecord[]): Promise<void> {
     let t0 = performance.now();
+    const paced = paceByFrame(PREPAINT_SLICE_MS);
     for (const r of records) {
       prepaint(r);
-      const behind = behindTheScreen.on;
-      if (performance.now() - t0 > (behind ? PREPAINT_SLICE_BEHIND_MS : PREPAINT_SLICE_MS)) { await (behind ? nextTask() : nextFrame()); t0 = performance.now(); }
+      if (!behindTheScreen.on) await paced();
+      else if (performance.now() - t0 > PREPAINT_SLICE_BEHIND_MS) { await nextTask(); t0 = performance.now(); }
     }
   }
 

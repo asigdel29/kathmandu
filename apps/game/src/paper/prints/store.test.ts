@@ -29,3 +29,23 @@ describe('the key a print job is kept under', () => {
     expect(storeKey(hero(4), 'b')).not.toBe(storeKey(hero(3), 'b')); // the terrain a hero stands on is part of the job
   });
 });
+
+describe('reading a kept job', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('answers only once its transaction is closed, so that the draw that follows a miss holds no lock', async () => {
+    vi.resetModules();
+    const get: { result?: undefined; onsuccess?: () => void } = {};
+    const tx: { oncomplete?: () => void; objectStore: () => unknown } = { objectStore: () => ({ get: () => { queueMicrotask(() => get.onsuccess!()); return get; } }) };
+    const open: { result: unknown; onsuccess?: () => void } = { result: { transaction: () => tx } };
+    vi.stubGlobal('indexedDB', { open: () => { queueMicrotask(() => open.onsuccess!()); return open; } });
+    const { loadJob } = await import('./store.ts');
+    let answered = false;
+    const asked = loadJob('k').then(() => { answered = true; });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answered).toBe(false);
+    tx.oncomplete!();
+    await asked;
+    expect(answered).toBe(true);
+  });
+});
