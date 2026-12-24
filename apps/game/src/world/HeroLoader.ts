@@ -7,6 +7,7 @@ import { nextFrame, paceByFrame } from '../frame.ts';
 import { freeSheetsAfterUpload, releaseSheets, sheetsOfPaced, stripPrints } from '../paper/flatten.ts';
 import { buildPaperHero, insideRing, type PaperHero } from '../paper/landmarks/index.ts';
 import { setPrintDetail } from '../paper/lib/paperkit-2d.js';
+import { freezeStatic, isFrozen, thaw } from '../render/frozen.ts';
 import { detailBytes, FLOOR_DETAIL, planDetail, type DetailCard } from './heroDetail.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
@@ -197,6 +198,8 @@ export class HeroLoader {
   private unclosed = new Set<string>();
   /** The cards of the placed paper heroes and the density each is printed at (kept only under a budget). */
   private detail = new Map<string, { cards: DetailCard[]; detail: number[] }>();
+  /** The ground each paper hero was built on, as it was asked for: a print made again later must stand exactly where the first does. */
+  private grounds = new Map<string, { tiles?: TileHeights[]; heights: Map<string, number | undefined> }>();
   /** The prints asked for ahead of their build: the workers draw the cards of several heroes side by side while this thread builds one. */
   private printing = new Map<string, Promise<PrintRecord[] | undefined>>();
 
@@ -229,7 +232,7 @@ export class HeroLoader {
   /** Take a placed hero out of the scene, the physics and the walk. */
   private remove(slug: string, group: THREE.Group): void {
     this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`);
-    this.built.delete(slug); this.unclosed.delete(slug); this.placed.delete(slug); this.detail.delete(slug);
+    this.built.delete(slug); this.unclosed.delete(slug); this.placed.delete(slug); this.detail.delete(slug); this.grounds.delete(slug);
     disposeGroup(group);
   }
 
@@ -347,7 +350,8 @@ export class HeroLoader {
     const asked = (async () => {
       // the worker prints on the same ground the build will stand on, so its cards are taken from the record
       const at = lonLatToLocal(hero.lon, hero.lat);
-      const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
+      const tiles = this.grounds.get(slug)?.tiles ?? this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
+      this.ground(slug).tiles = tiles;
       return prints.prepare({ kind: 'hero', slug, recipe: recipe.data, footprint: hero.footprint as [number, number][] | undefined, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles, ...(detail === undefined ? {} : { detail }) }, this.opts.worker);
     })().catch((e) => { console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`); return undefined; });
     printed = asked;
@@ -360,7 +364,9 @@ export class HeroLoader {
     const gone = () => !this.loaded.has(hero.tile) || this.placed.has(slug) !== again;
     if (gone()) { if (records) releasePrints(records); return; }
     const footprint = hero.footprint as [number, number][] | undefined;
-    const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt), anchorHeight: anchorHeight(hero, this.heightAt) });
+    const { heights } = this.ground(slug);
+    const heightAt: HeightFn = (x, z) => { const key = `${x},${z}`; if (!heights.has(key)) heights.set(key, this.heightAt(x, z)); return heights.get(key); };
+    const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, heightAt), anchorHeight: anchorHeight(hero, heightAt) });
     setPrintDetail(detail ?? null); // for what the record does not answer
     let built: PaperHero;
     try { built = records ? prints.replay(records, build).result : build(); } finally { setPrintDetail(null); }
@@ -372,6 +378,12 @@ export class HeroLoader {
     stripPrints(built.group, paper, sheets);
     freeSheetsAfterUpload(sheets);
     return { built, sheets, cards };
+  }
+
+  private ground(slug: string): { tiles?: TileHeights[]; heights: Map<string, number | undefined> } {
+    let g = this.grounds.get(slug);
+    if (!g) { g = { heights: new Map() }; this.grounds.set(slug, g); }
+    return g;
   }
 
   /** Cards as they stand in the world, from how they stand in their hero. */
@@ -412,8 +424,11 @@ export class HeroLoader {
       if (!state || this.placed.get(slug) !== group) { disposeGroup(made.sheets); return; }
       // the new sheets come in the same frame as the old go: never a frame without
       const old = group.children[0]!, rest = group.children.slice(1);
+      const frozen = isFrozen(group); // a placed hero's matrices are no longer worked out: the new sheets need theirs once
+      if (frozen) thaw(group);
       group.clear();
       group.add(made.sheets, ...rest);
+      if (frozen) freezeStatic(group);
       disposeGroup(old);
       state.detail = detail;
     } catch (e) {

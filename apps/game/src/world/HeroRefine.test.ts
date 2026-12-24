@@ -11,6 +11,7 @@ import { paperTextures, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { prints } from '../paper/prints/service.ts';
 import { prepaint, recordPrints } from '../paper/prints/replay.ts';
 import { runJob } from '../paper/prints/run.ts';
+import { freezeStatic, isFrozen } from '../render/frozen.ts';
 import { HeroLoader } from './HeroLoader.ts';
 
 let paper: PaperTextures;
@@ -31,13 +32,24 @@ describe('the memory budget of the paper landmarks', () => {
       records.forEach(prepaint); // as the service hands them over
       return Promise.resolve(records);
     });
-    const manifest = Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes: { one: { tile: 'x12_y18', ...localToLonLat(0, 0), rotationDeg: 0, scale: 1, paper: boudhanath } } });
-    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper, focus: () => ({ x: 0, z: 0 }), budget: 600e6 });
+    const manifest = Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes: { one: { tile: 'x12_y18', ...localToLonLat(300, -200), rotationDeg: 0, scale: 1, paper: boudhanath } } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper, focus: () => ({ x: 300, z: -200 }), budget: 600e6 });
     await loader.update(new Map([['x12_y18', {}]]));
     const group = loader.groups().get('one')!, floor = group.children[0]!;
     expect(asked).toEqual([0.125]);
+    freezeStatic(group); // as the game does with every placed landmark
+    // as the renderer sees it: the matrices the scene's own walk left behind, not worked out again for the asking
+    const scene = group.parent!;
+    const where = (o: THREE.Object3D) => {
+      scene.updateMatrixWorld();
+      let mesh: THREE.Mesh | undefined;
+      o.traverse((m) => { if (!mesh && (m as THREE.Mesh).isMesh) mesh = m as THREE.Mesh; });
+      return new THREE.Vector3().setFromMatrixPosition(mesh!.matrixWorld).toArray().map((v) => Math.round(v / 50));
+    };
+    const stood = where(floor);
     await vi.waitFor(() => expect(group.children[0]).not.toBe(floor), { timeout: 30_000, interval: 5 });
     expect(Math.max(...(asked[1] as number[]))).toBe(1);
     expect([group.children.length, floor.parent]).toEqual([2, null]);
+    expect([where(group.children[0]!), isFrozen(group)]).toEqual([stood, true]);
   }, 60_000);
 });
