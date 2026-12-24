@@ -142,6 +142,9 @@ export class FollowCamera {
   /** Ground height (world Y) under a point, where known: the camera is held above it. */
   groundAt?: (x: number, z: number) => number | undefined;
 
+  /** Moves the placed camera clear of what stands between it and the followed point (`cameraArm.ts`); set once that code is in. */
+  clearArm?: (camera: THREE.Vector3, target: THREE.Vector3, dt: number, snap: boolean) => void;
+
   constructor(readonly camera: THREE.PerspectiveCamera, public view: View) {
     camera.near = NEAR_M; camera.far = FAR_M;
     this.setView(view);
@@ -193,6 +196,7 @@ export class FollowCamera {
     this.goal.set(target.x, target.y + LOOK_HEIGHT_M, target.z);
     this.measureTravel(dt, target);
     this.addLead();
+    const snap = this.first;
     if (this.first || dt <= 0) {
       if (this.first) { this.look.copy(this.goal); this.vel.set(0, 0, 0); }
       this.first = false;
@@ -200,6 +204,7 @@ export class FollowCamera {
     dioramaPosition(this.look, this.yaw, this.pitch, this.dist, cam.position);
     const g = this.groundAt?.(cam.position.x, cam.position.z);
     if (g !== undefined && Number.isFinite(g) && cam.position.y < g + MIN_CAMERA_ABOVE_GROUND_M) cam.position.y = g + MIN_CAMERA_ABOVE_GROUND_M;
+    this.clearArm?.(cam.position, target, dt, snap);
     cam.lookAt(this.look);
     this.shake(dt);
   }

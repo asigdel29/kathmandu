@@ -112,7 +112,8 @@ LOW-TILT RULE   The sky and the range show only when the top ray of the frame re
                 to MIN_TILT_DEG = 3 deg, vertical FOV 40 deg above 38 deg of tilt, opening to 56 deg by 20 deg of tilt, so the
                 top edge is 8 deg above the horizon at 20 deg and 25 deg above it at the floor. Walk chase camera: floor
                 WALK_MIN_TILT_DEG = 10 deg, FOV 28 deg, so rooftops meet the sky. The clamp that keeps the camera above the
-                ground stays. From 38 deg down to 60 deg of tilt nothing changes: the printed page is the whole view (the
+                ground stays. A building behind the player pulls the camera in, or lifts it nearly straight down on a
+                vehicle in a narrow lane (camera/cameraArm.ts). From 38 deg down to 60 deg of tilt nothing changes: the printed page is the whole view (the
                 macro look), and the backdrop is neither loaded nor drawn.
 PASS            Own pass drawn before the world on a cleared depth, with its own near and far planes (the far plane follows the
                 view, to 162 km), so nothing z-fights at 120 km. Sky and range pixels keep their display colours: no haze
