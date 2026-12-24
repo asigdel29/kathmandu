@@ -508,10 +508,13 @@ async function main(): Promise<void> {
   };
   if (!lean) await installSky(); else defer('sky', 5, installSky);
   follow.groundAt = (x, z) => groundAtView(x, z);
+  /** A held camera target set by the hook's look(), cleared by restart(). */
+  let held: { at: THREE.Vector3; dist: number } | null = null;
   // The camera stays out of buildings: by the physics world while driving, by the walkers' walls on foot. Its code comes with the driving chunk.
   let arm: NonNullable<FollowCamera['clearArm']> | undefined;
   follow.clearArm = (cam, target, dt, snap) => {
-    if (!driveKit || (follow.mode !== 'drive' && follow.mode !== 'foot')) return;
+    // a held view of the capture hook stands where it was asked to
+    if (held || !driveKit || (follow.mode !== 'drive' && follow.mode !== 'foot')) return;
     const kit = driveKit;
     arm ??= kit.cameraArm((a, b) => (follow.mode === 'drive' && physics.physics ? physics.physics.free(a, b, CAMERA_BALL_M) : kit.freeOfWalls(walk, a, b)));
     arm(cam, target, dt, snap);
@@ -1485,8 +1488,6 @@ async function main(): Promise<void> {
   let simTime = 0;
   /** false while the capture hook drives the fixed clock. */
   let auto = true;
-  /** A held camera target set by the hook's look(), cleared by restart(). */
-  let held: { at: THREE.Vector3; dist: number } | null = null;
   const focus = new THREE.Vector3();
   const camDir = new THREE.Vector3();
   let minimapAcc = MINIMAP_INTERVAL_S;
