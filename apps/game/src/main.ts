@@ -382,16 +382,16 @@ async function main(): Promise<void> {
   look.blurChanged = () => { void linkBlur(); };
   streamer.precompile = precompile;
   if (!lean) buildStreet(await loadStreet());
-  /** Settles once the game is up: the far landmarks are built from then on. */
-  let gameUp!: () => void, isUp = false;
-  const whenUp = new Promise<void>((resolve) => { gameUp = () => { isUp = true; resolve(); }; });
+  /** Whether the game is up (`handedOff`): from then on the far landmarks are built, and the camera says where the player is. */
+  let isUp = false;
+  void handedOff.then(() => { isUp = true; });
   // The paper heroes (the temples) are built by their own chunk, asked for when a hero tile is in or once the first frame is out.
   const heroes = new HeroGate(async () => {
     const { HeroLoader } = await import('./world/HeroLoader.ts');
     return new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r),
       // The start waits for a landmark beside the player alone, the rest follow, printed off this thread. A capture run has
       // them all before its first frame, printed here.
-      ...(document.body.classList.contains('capture') ? {} : { later: whenUp, worker: true,
+      ...(document.body.classList.contains('capture') ? {} : { later: handedOff, worker: true, precompile,
         // Until the game is up the player stands at `start`: the camera is not there yet.
         focus: () => (!isUp ? start : director.drives ? director.view : player.position) }) });
   }, manifest);
@@ -1409,7 +1409,6 @@ async function main(): Promise<void> {
   if (uploads) uploads.eager = loading;
   warmer.eager = loading; // behind the loading screen no frame is running to spare the reads from: they are made at once, until the hand-off
   prints.enabled = printsInWorker;
-  gameUp();
   if (!boot) handOff(); // no loading screen: the world is up with the first frame
   // A player's ring of tiles is let go once the late parts' code has arrived (or after a moment): the code first, so every part is in within a second.
   if (lean) {

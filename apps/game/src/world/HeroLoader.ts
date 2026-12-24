@@ -60,7 +60,7 @@ export class HeroLoader {
    * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
    * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
    */
-  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean } = {}) {
+  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean; /** Link a hero's programs and send its textures to the GPU before it is shown, a little a frame. */ precompile?: (o: THREE.Object3D) => Promise<void> } = {}) {
     this.up = !opts.later;
     void opts.later?.then(() => { this.up = true; void this.drain(); });
   }
@@ -187,6 +187,9 @@ export class HeroLoader {
       built.group.visible = false; built.group.userData.noSweep = true;
       const group = new THREE.Group(); group.name = `hero:${slug}`; group.add(sheets, built.group);
       applyHeroTransform(group, heroTransform(hero, this.heightAt));
+      // a failed warm-up leaves the work to the first frame that draws it
+      await this.opts.precompile?.(group).catch(() => undefined);
+      if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { releaseSheets(sheets); return; }
       this.scene.add(group);
       this.placed.set(slug, group); this.built.set(slug, built);
       this.opts.physics?.addHero(slug, group, built.solids);
