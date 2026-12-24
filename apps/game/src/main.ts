@@ -466,6 +466,7 @@ async function main(): Promise<void> {
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
   const farField = new FarGate(async () => new (await import('./world/FarField.ts')).FarField(scene, config.worldBase, manifest));
   if (!lean) await farField.load(); // a test or a capture run has the far page where it always was
+  addEventListener('online', () => { streamer.retry(); farField.retry(); }); // the network is back: the ground that did not come is asked for now
   // The paper sky, the far range (the valley rim and the Himalaya as a smooth surface cut into stepped card layers) and the named peaks: drawn in their own pass, loaded after the first frame and only when a low or high view needs them.
   let skyBackdrop: SkySystem | undefined;
   const installSky = async (): Promise<void> => {

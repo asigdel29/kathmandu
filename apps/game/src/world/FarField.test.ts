@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import { BASE_ELEVATION_M, parseTileId, tileId, tileOrigin } from '@ktm/geo';
-import { bandOf, BAND_M, coarseHeights, COARSE_N, farColor, farKey, FAR_FROM_M, planFar, STRIDE_FROM_M } from './FarField.ts';
+import type { Manifest } from '@ktm/schema';
+import { installCanvas } from '../paper/buildings/testing.ts';
+import { bandOf, BAND_M, coarseHeights, COARSE_N, farColor, farKey, FAR_FROM_M, FarField, planFar, STRIDE_FROM_M } from './FarField.ts';
 
 const ramp = () => { const h = new Float32Array(65 * 65); for (let r = 0; r < 65; r++) for (let c = 0; c < 65; c++) h[r * 65 + c] = r * 100 + c; return h; };
 
@@ -82,4 +85,25 @@ describe('planFar', () => {
 
 it('puts the far tile at the same height the full tile has: Y = elevation - 1300', () => {
   expect(BASE_ELEVATION_M).toBe(1300);
+});
+
+describe('a sheet that did not come', () => {
+  it('is asked for again after retry(), though the camera stands still', async () => {
+    installCanvas();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let status = 403; // one try only: the test does not wait out the request's own retries
+    vi.stubGlobal('fetch', async () => new Response(status === 200 ? new Float32Array(65 * 65).fill(1300).buffer : null, { status }));
+    const manifest = { tiles: { x14_y17: { hash: 'h', zone: 'old-core', buildings: 0 } } } as unknown as Manifest;
+    const far = new FarField(new THREE.Scene(), 'https://world.test/', manifest);
+    const at = new THREE.Vector3(tileOrigin('x14_y17').x, 0, tileOrigin('x14_y17').z);
+    const frame = async () => { far.update(at, 3000, new Map()); await new Promise((r) => setTimeout(r, 20)); };
+    await frame(); await frame();
+    status = 200;
+    await frame();
+    expect(far.builtCount).toBe(0);
+    far.retry();
+    await frame();
+    expect(far.builtCount).toBe(1);
+    vi.unstubAllGlobals(); vi.restoreAllMocks();
+  });
 });

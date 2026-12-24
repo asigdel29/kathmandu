@@ -6,6 +6,7 @@ import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import type { WalkWorld } from '../physics/walker.ts';
 import type { TileProps } from './PropsGate.ts';
 import { desiredTiles } from './rings.ts';
+import { RETRY_LATER_MS } from './tileFetch.ts';
 import type { Lod, LoadedTile, TileLoader } from './TileLoader.ts';
 
 const MAX_CONCURRENT = 4;
@@ -49,6 +50,8 @@ export class TileStreamer {
   /** The rings the latest reconciliation asked for: a tile that arrives after the camera moved on is dropped. */
   private want = new Map<TileId, Lod>();
   private wantKey = '';
+  /** When the tiles that did not come are asked for again (`performance.now`, ms); 0 while none waits. */
+  private retryAt = 0;
   private centerP: Promise<void> = Promise.resolve();
   private previewP: Promise<void> = Promise.resolve();
   private at = { i: 0, j: 0 };
@@ -106,6 +109,7 @@ export class TileStreamer {
    * (a free camera moves faster than tiles arrive), and what is no longer wanted is skipped or dropped on arrival.
    */
   async update(pos: THREE.Vector3, awaitCenter: boolean | 'nearest' | 'preview' = false, level = this.level): Promise<void> {
+    if (this.retryAt && performance.now() >= this.retryAt && !this.busy) this.retry(); // a player who stands still gets them too
     this.focus.copy(pos);
     this.level = level;
     const c = tileIndexAt(pos.x, pos.z);
@@ -118,6 +122,9 @@ export class TileStreamer {
     }
     return awaitCenter === 'preview' ? this.previewP : awaitCenter === 'nearest' ? this.nearest() : awaitCenter ? this.centerP : this.allP;
   }
+
+  /** Ask again for the tiles that did not come, at the next `update` (the network is back, or the wait is over). */
+  retry(): void { if (this.retryAt) { this.retryAt = 0; this.wantKey = ''; } }
 
   /** The tile under the view at full detail (a preview there is replaced as it lands); settled at once when it is not wanted or already in. */
   private nearest(): Promise<void> {
@@ -164,7 +171,9 @@ export class TileStreamer {
           const here = this.tiles.get(id);
           // a preview lands only while nothing is there; the full tile that follows takes a preview's place at once
           if (this.want.get(id) === lod && (!here || (here.preview && !tile.preview))) { if (here) this.unload(id, false); this.add(tile); } else this.finish(tile);
-        } catch (e) { if (this.want.get(id) === lod) console.warn(`tile ${id} lod ${lod}:`, e); } finally { this.loading.delete(key); }
+        } catch (e) {
+          if (this.want.get(id) === lod) { this.retryAt ||= performance.now() + RETRY_LATER_MS * (1 + Math.random()); console.warn(`tile ${id} lod ${lod}:`, e); }
+        } finally { this.loading.delete(key); }
       })();
       this.loading.set(key, p);
     }

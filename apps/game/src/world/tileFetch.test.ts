@@ -4,7 +4,7 @@ import { HEIGHTMAP_N } from '@ktm/geo';
 import type { Manifest } from '@ktm/schema';
 import { installCanvas } from '../paper/buildings/testing.ts';
 import { paperTextures } from '../paper/lib/paperkit-3d.js';
-import { MAX_OPEN, TRIES, tileFile } from './tileFetch.ts';
+import { MAX_OPEN, STALL_MS, TRIES, tileFile } from './tileFetch.ts';
 import { stagePace, TileLoader } from './TileLoader.ts';
 
 const URL_ = 'https://world.test/tiles/x14_y17/h/meta.json';
@@ -61,16 +61,48 @@ describe('tileFile', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('holds the requests past the limit until one ends, the urgent one first', async () => {
+  it('holds the requests past the limit until one ends, the urgent ones first and in their order', async () => {
     const sent: string[] = [], release: (() => void)[] = [];
     vi.stubGlobal('fetch', (url: string) => new Promise<Response>((r) => { sent.push(url); release.push(() => r(new Response('body'))); }));
     const all = Array.from({ length: MAX_OPEN + 1 }, (_, i) => tileFile(`u/${i}`, text));
-    all.push(tileFile('u/urgent', text, { init: { priority: 'high' } }));
+    for (const u of ['u/a', 'u/b', 'u/c']) all.push(tileFile(u, text, { init: { priority: 'high' } }));
     await vi.advanceTimersByTimeAsync(0);
     expect(sent).toHaveLength(MAX_OPEN);
     while (release.length) { release.shift()!(); await vi.advanceTimersByTimeAsync(0); }
     await Promise.all(all);
-    expect(sent.slice(MAX_OPEN)).toEqual(['u/urgent', `u/${MAX_OPEN}`]);
+    expect(sent.slice(MAX_OPEN)).toEqual(['u/a', 'u/b', 'u/c', `u/${MAX_OPEN}`]);
+  });
+
+  it('waits at least as long as Retry-After says', async () => {
+    const fetch = vi.fn(async () => (fetch.mock.calls.length === 1 ? new Response(null, { status: 429, headers: { 'retry-after': '20' } }) : new Response('body')));
+    vi.stubGlobal('fetch', fetch);
+    const p = tileFile(URL_, text);
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await p).toBe('body');
+  });
+
+  it('cuts a request that stalls, before or in its body, but not a slow one that still gets data', async () => {
+    let calls = 0;
+    /** A body that sends a part every 20 s: `parts` of them, then it ends, or says nothing more (`stall`). */
+    const slow = (signal: AbortSignal, parts: number, stall: boolean) => new Response(new ReadableStream<Uint8Array>({
+      start(c) {
+        signal.addEventListener('abort', () => c.error(new TypeError('aborted')));
+        let n = 0;
+        const next = () => setTimeout(() => { if (signal.aborted) return; c.enqueue(new Uint8Array([97])); if (++n < parts) next(); else if (!stall) c.close(); }, 20_000);
+        next();
+      },
+    }));
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) => {
+      const signal = init.signal!;
+      calls++;
+      if (calls === 1) return new Promise<Response>((_r, no) => signal.addEventListener('abort', () => no(new TypeError('aborted'))));
+      return Promise.resolve(calls === 2 ? slow(signal, 1, true) : slow(signal, 4, false));
+    });
+    expect(await run(tileFile(URL_, text))).toEqual({ value: 'aaaa' });
+    expect(calls).toBe(3);
+    expect(STALL_MS).toBeGreaterThan(20_000);
   });
 });
 
