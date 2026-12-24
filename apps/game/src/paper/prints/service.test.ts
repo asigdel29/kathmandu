@@ -72,6 +72,26 @@ describe('the print service hands jobs to the first worker that is free', () => 
     expect(close).toHaveBeenCalled();
   });
 
+  it('gives up on a hero only after its worker has had it for the limit with the page visible', async () => {
+    const prints = await load();
+    const { PRINT_LIMIT_MS } = await import('./service.ts');
+    const page = { visibilityState: 'visible' };
+    vi.stubGlobal('document', page);
+    const hero = (slug: string) => ({ kind: 'hero', slug }) as unknown as Parameters<typeof prints.prepare>[0];
+    const settled: string[] = [];
+    for (const n of ['a', 'b', 'c']) void prints.prepare(hero(n)).then(() => settled.push(n)); // two workers: c waits in the queue
+    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS / 2);
+    page.visibilityState = 'hidden'; // the phone is locked
+    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS * 2);
+    expect(settled).toEqual([]);
+    page.visibilityState = 'visible';
+    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS / 2);
+    expect(settled).toEqual(['a', 'b']); // c has not been taken by a worker, so its time has not started
+    const close = vi.fn(), w = FakeWorker.all[0]!;
+    w.onmessage!({ data: { id: w.sent[0]!.id, records: [{ sig: 's', image: { close }, glow: null }], ms: 1 } });
+    expect(close).toHaveBeenCalled(); // the late pictures are let go
+  });
+
   it('asks a build that is still in flight once', async () => {
     const prints = await load();
     const a = prints.prepare(job('same')), b = prints.prepare(job('same'));

@@ -5,7 +5,7 @@ import { PaperRecipe, type Manifest, type ManifestHero } from '@ktm/schema';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { nextFrame, paceByFrame } from '../frame.ts';
 import { releaseSheets, sheetsOfPaced, stripPrints } from '../paper/flatten.ts';
-import { buildPaperHero, type PaperHero } from '../paper/landmarks/index.ts';
+import { buildPaperHero, insideRing, type PaperHero } from '../paper/landmarks/index.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
 import { poolSize } from '../boot/width.ts';
@@ -24,8 +24,8 @@ const HERO_GROUND_M = 250;
 export const NEAR_HERO_M = HERO_SPAWN_OFFSET_M; // a `?hero=` start stands this far from the anchor
 /** A hero whose ground is this near the player (m) is built at once, during the loading screen too: the player sees its empty place. */
 export const SOON_HERO_M = 350;
-/** A print that has not answered after this long is taken for lost: its build draws its cards on this thread. */
-export const PRINT_LIMIT_MS = 120_000;
+/** How often a hero whose walls wait is looked at again (ms). */
+const WALLS_RETRY_MS = 500;
 /** Heroes whose cards are printed at once: each holds its pictures until it is built, and the workers have other work. */
 const PRINTS_AHEAD = 4;
 /** A point on the ground (m, east and south of the city origin). */
@@ -69,7 +69,7 @@ export class HeroLoader {
    * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
    * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
    */
-  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean; /** Link a hero's programs and send its textures to the GPU before it is shown, a little a frame. */ precompile?: (o: THREE.Object3D) => Promise<void> } = {}) {
+  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** Where the player or what he drives stands: a hero that appears around it in play gets its walls once it has left. */ body?: () => Ground; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean; /** Link a hero's programs and send its textures to the GPU before it is shown, a little a frame. */ precompile?: (o: THREE.Object3D) => Promise<void> } = {}) {
     this.up = !opts.later;
     void opts.later?.then(() => { this.up = true; void this.drain(); });
   }
@@ -119,8 +119,9 @@ export class HeroLoader {
   }
 
   private finish(slug: string): void {
-    // prints no build took: their tile went away while they waited
-    void this.printing.get(slug)?.then((r) => { if (r) releasePrints(r); });
+    // Prints no build took: their tile went away while they waited. They are released when they come, unless the hero was
+    // asked for again meanwhile: the service then answers both asks with the same records.
+    void this.printing.get(slug)?.then((r) => { if (r && !this.printing.has(slug) && !this.inFlight.has(slug)) releasePrints(r); });
     this.printing.delete(slug);
     this.queue.delete(slug);
     this.urgent.delete(slug);
@@ -212,11 +213,7 @@ export class HeroLoader {
       const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
       return prints.prepare({ kind: 'hero', slug, recipe: recipe.data, footprint: hero.footprint as [number, number][] | undefined, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles }, this.opts.worker);
     })().catch((e) => { console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`); return undefined; });
-    printed = new Promise<PrintRecord[] | undefined>((resolve) => {
-      let lost = false;
-      const limit = setTimeout(() => { lost = true; resolve(undefined); }, PRINT_LIMIT_MS);
-      void asked.then((records) => { clearTimeout(limit); if (lost && records) releasePrints(records); else resolve(records); });
-    });
+    printed = asked;
     this.printing.set(slug, printed);
     return printed;
   }
@@ -251,13 +248,28 @@ export class HeroLoader {
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { releaseSheets(sheets); return; }
       this.scene.add(group);
       this.placed.set(slug, group); this.built.set(slug, built);
-      this.opts.physics?.addHero(slug, group, built.solids);
-      if (this.opts.walk) this.opts.walk.set(`hero:${slug}`, heroWalls(group, built.solids));
+      this.close(slug, group, built.solids, footprint);
     } catch (e) {
       this.failed.add(slug); console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       this.inFlight.delete(slug);
     }
+  }
+
+  /**
+   * Give a placed hero its walls and colliders. One that appears in play around the player, or around what he drives, gets
+   * them once he is outside its footprint, so that they never close on him.
+   */
+  private close(slug: string, group: THREE.Group, solids: PaperHero['solids'], footprint: [number, number][] | undefined): void {
+    if (this.placed.get(slug) !== group) return; // its tile left while the walls waited
+    const at = this.up ? this.opts.body?.() : undefined;
+    if (at && footprint) {
+      group.updateMatrixWorld();
+      const local = group.worldToLocal(new THREE.Vector3(at.x, group.position.y, at.z));
+      if (insideRing(footprint, local.x, local.z)) { setTimeout(() => this.close(slug, group, solids, footprint), WALLS_RETRY_MS); return; }
+    }
+    this.opts.physics?.addHero(slug, group, solids);
+    this.opts.walk?.set(`hero:${slug}`, heroWalls(group, solids));
   }
 
   private async load(slug: string, hero: ManifestHero): Promise<void> {

@@ -7,7 +7,7 @@ import boudhanath from '../../../../world/heroes/boudhanath/paper.json';
 import { fakePaper } from '../paper/landmarks/testkit.ts';
 import { prints } from '../paper/prints/service.ts';
 import { behindTheScreen } from '../boot/width.ts';
-import { HeroLoader, NEAR_HERO_M, PRINT_LIMIT_MS, SOON_HERO_M } from './HeroLoader.ts';
+import { HeroLoader, NEAR_HERO_M, SOON_HERO_M } from './HeroLoader.ts';
 
 const at = (x: number) => ({ tile: 'x12_y18', ...localToLonLat(x, 0), rotationDeg: 0, scale: 1, paper: boudhanath });
 const manifest = Manifest.parse({
@@ -82,19 +82,48 @@ describe('the paper landmarks queue', () => {
     behindTheScreen.on = false;
   }, 30_000);
 
-  it('builds one whose cards are in while a nearer print is still open, and goes on after a lost one', async () => {
-    vi.useFakeTimers();
-    const prepare = vi.spyOn(prints, 'prepare').mockImplementation((job) => ((job as { slug: string }).slug === 'large' ? new Promise(() => {}) : Promise.resolve(undefined)));
+  it('builds one whose cards are in while a nearer print is still open', async () => {
+    let answer!: (r: undefined) => void;
+    const prepare = vi.spyOn(prints, 'prepare').mockImplementation((job) => ((job as { slug: string }).slug === 'large' ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve(undefined)));
     const two = Manifest.parse({ ...manifest, heroes: { large: at(20), small: at(100) } });
-    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', two, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), later: Promise.resolve() });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', two, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }) });
     void loader.update(loaded);
-    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS / 2);
-    expect([...loader.groups().keys()]).toEqual(['small']);
-    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS);
-    expect([...loader.groups().keys()]).toEqual(['small', 'large']);
+    await vi.waitFor(() => expect([...loader.groups().keys()]).toEqual(['small']), { timeout: 20_000 });
+    answer(undefined);
+    await vi.waitFor(() => expect([...loader.groups().keys()]).toEqual(['small', 'large']), { timeout: 20_000 });
     prepare.mockRestore();
-    vi.useRealTimers();
-  }, 30_000);
+  }, 40_000);
+
+  it('builds a landmark whose tile was left and entered again, twice, while its cards were still being printed', async () => {
+    let answer!: (r: unknown) => void;
+    const open = new Promise((resolve) => { answer = resolve; }); // the service answers every ask of an open job with one record
+    const prepare = vi.spyOn(prints, 'prepare').mockImplementation(() => open as never);
+    const close = vi.fn(), one = Manifest.parse({ ...manifest, heroes: { one: at(20) } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', one, () => 1400, { paper: fakePaper() });
+    for (let visit = 0; visit < 2; visit++) { void loader.update(loaded); await loader.update(new Map()); }
+    const back = loader.update(loaded);
+    let released = 0; // pictures let go before the build replays them
+    const record = { sig: 'none', image: { close }, glow: null };
+    void open.then(() => { released = close.mock.calls.length; });
+    answer([record]);
+    await back;
+    expect([released, loader.groups().size]).toEqual([0, 1]);
+    prepare.mockRestore();
+  }, 40_000);
+
+  it('gives a landmark that appears around the player its walls only once he has left its footprint', async () => {
+    let gameUp!: () => void;
+    const later = new Promise<void>((resolve) => { gameUp = resolve; });
+    const body = { x: 900, z: 0 }, walk = { set: vi.fn(), remove: vi.fn() }, physics = { addHero: vi.fn(), removeHero: vi.fn() };
+    const square = { ...at(900), footprint: [[-30, -30], [30, -30], [30, 30], [-30, 30]] };
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', Manifest.parse({ ...manifest, heroes: { square } }), () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), later, body: () => body, walk: walk as never, physics });
+    await loader.update(loaded);
+    gameUp();
+    await vi.waitFor(() => expect(loader.groups().size).toBe(1), { timeout: 20_000 });
+    expect([walk.set.mock.calls.length, physics.addHero.mock.calls.length]).toEqual([0, 0]);
+    body.x = 1000; // he walks out
+    await vi.waitFor(() => expect([walk.set.mock.calls.length, physics.addHero.mock.calls.length]).toEqual([1, 1]), { timeout: 5_000 });
+  }, 40_000);
 
   it('still builds every landmark when a print cannot be asked for', async () => {
     const prepare = vi.spyOn(prints, 'prepare').mockImplementation((job) => { if ((job as { slug: string }).slug === 'beside') throw new Error('no clone'); return Promise.resolve(undefined); });

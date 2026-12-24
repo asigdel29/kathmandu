@@ -15,6 +15,11 @@ const PREPAINT_SLICE_BEHIND_MS = 24;
 /** Jobs a worker holds at once: the one it draws and the next, so that it never waits for the main thread (busy building) to hand it work. */
 const PER_WORKER = 2;
 
+/** A hero a worker has had this long without an answer is taken for lost (ms of a visible page): its build draws its own cards. */
+export const PRINT_LIMIT_MS = 120_000;
+/** How often the age of such a job is counted. A page that was frozen counts one tick on its return, not the time away. */
+const TICK_MS = 1000;
+
 /** How long a kind of job runs, roughly (a hero or the airfield's terminals take seconds, a prop a tenth of one): the longer a job, the earlier it is given to a worker. */
 const weight = (j: PrintJob): number => (j.kind === 'hero' || j.kind === 'terminals' ? 2 : j.kind === 'vehicle' || j.kind === 'facades' ? 1 : 0);
 
@@ -52,6 +57,7 @@ class PrintService {
         w.onmessage = (e: MessageEvent<PrintReply>) => {
           if (e.data.stored) { this.totals.stored++; return; } // a job kept for the next visit (the job itself was answered already)
           const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); this.held.get(w)?.delete(e.data.id); this.long.delete(e.data.id);
+          if (!done && e.data.records) releasePrints(e.data.records); // given up on: nobody will take these
           this.dispatch();
           done?.(e.data);
         };
@@ -83,9 +89,21 @@ class PrintService {
       const req = this.queue.shift()!;
       const done = this.waiting.get(req.id)!; this.waiting.delete(req.id);
       this.pending.set(req.id, done); this.held.get(best)!.add(req.id);
-      if (weight(req.job) === 2) this.long.add(req.id);
+      if (weight(req.job) === 2) { this.long.add(req.id); this.watch(req.id); }
       best.postMessage(req);
     }
+  }
+
+  /** Answer a long job's caller with a failure if its worker has had it `PRINT_LIMIT_MS`; the worker stays counted as busy. */
+  private watch(id: number): void {
+    let seen = 0;
+    const timer = setInterval(() => {
+      const done = this.pending.get(id);
+      if (done && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) seen += TICK_MS;
+      if (done && seen < PRINT_LIMIT_MS) return;
+      clearInterval(timer);
+      if (done) { this.pending.delete(id); done({ id, ms: seen, error: 'no answer from the worker' }); }
+    }, TICK_MS);
   }
 
   /** Whether prints can be made off the main thread at all here. */

@@ -398,7 +398,8 @@ async function main(): Promise<void> {
       // them all before its first frame, printed here.
       ...(document.body.classList.contains('capture') ? {} : { later: handedOff, worker: true, precompile: precompileHero,
         // Until the game is up the player stands at `start`: the camera is not there yet.
-        focus: () => (!isUp ? start : director.drives ? director.view : focusPoint()) }) });
+        focus: () => (!isUp ? start : director.drives ? director.view : focusPoint()),
+        body: () => (!isUp ? start : focusPoint()) }) });
   }, manifest);
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
@@ -769,7 +770,8 @@ async function main(): Promise<void> {
   if (config.traffic && !lean) await driveKit!.prewarmVehicles(look.paper, driveKit!.tunings.vehicles);
   performance.mark('ktm:vehicles');
   // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
-  await heroes.update(streamer.loaded());
+  // A player's start does not wait here: the loading screen gives them a few seconds, and what is not in by then follows in play.
+  if (lean) void heroes.update(streamer.loaded()); else await heroes.update(streamer.loaded());
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
   // The street view then looks down the longest road leaving that node.
   const anchor = target ? lonLatToLocal(target.lon, target.lat) : undefined;
@@ -1353,7 +1355,7 @@ async function main(): Promise<void> {
   for (const v of vehicles) v.syncVisual(STEP);
   debug.vehicles = vehicles.length;
   debug.driving = startVehicle ?? null;
-  await heroes.update(streamer.loaded());
+  if (lean) void heroes.update(streamer.loaded()); else await heroes.update(streamer.loaded());
   debug.trafficCount = traffic?.count ?? 0;
   debug.pedCount = peds?.count ?? 0;
   // Explore opens with no one standing in the world: the hero waits, hidden and off the physics, until Walk drops him.
@@ -1987,6 +1989,8 @@ async function main(): Promise<void> {
     const frames = (n: number): Promise<void> => new Promise<void>((r) => { let i = 0; const f = (): void => { if (++i >= n) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
     const upTo = <T>(p: Promise<T>, ms: number, what: string): Promise<T | void> => Promise.race([p, new Promise<void>((r) => setTimeout(() => { console.warn(`loading: ${what} not in after ${ms / 1000} s; going on`); r(); }, ms))]);
     const LIMIT_MS = 60_000;
+    /** How long the screen is held for the landmarks at the start once the rest is ready. */
+    const START_HEROES_MS = 4000;
     const STEPS = 6;
     const stage = (n: number, name: string): void => { screen.progress.step(n, STEPS); screen.render(); performance.mark(`ktm:load:${name}`); };
     const lensAt = (): THREE.Vector3 => (director.drives ? lensFocus.copy(exploreTarget()) : lensFocus.copy(follow.look).setY(follow.look.y + 0.6));
@@ -2028,7 +2032,9 @@ async function main(): Promise<void> {
     for (let n = -1; n !== startWaits.length;) { n = startWaits.length; await upTo(Promise.all(startWaits), LIMIT_MS, 'the paper'); }
     stage(2, 'parts');
     // 3 the paper heroes whose tile is in, the range and the sky
-    await upTo(Promise.all([heroes.update(streamer.loaded()), skyBackdrop?.preload()]), LIMIT_MS, 'the heroes and the sky');
+    await upTo(Promise.resolve(skyBackdrop?.preload()), LIMIT_MS, 'the sky');
+    // everything else is in: the landmarks at the start get a little longer, and then the screen opens
+    await upTo(heroes.update(streamer.loaded()), START_HEROES_MS, 'the landmarks');
     stage(3, 'sky');
     // 4 the street: props laid out, baked and standing, the prints painted
     for (let i = 0; i < 1200 && street && !(propsWarm && street.props.idle); i++) await frames(1);
