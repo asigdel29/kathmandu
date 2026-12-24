@@ -8,6 +8,7 @@ import { releaseSheets, sheetsOfPaced, stripPrints } from '../paper/flatten.ts';
 import { buildPaperHero, type PaperHero } from '../paper/landmarks/index.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
+import { poolSize } from '../boot/width.ts';
 import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import { addObjectWalls } from '../physics/meshWalls.ts';
 import { WallBuilder, type WallGrid } from '../physics/walls.ts';
@@ -138,8 +139,8 @@ export class HeroLoader {
     if (this.building) return;
     this.building = true;
     for (let from = this.up ? this.queue : this.urgent; from.size; from = this.up ? this.queue : this.urgent) {
-      for (const s of new Set(this.urgent).add(this.nearest(from))) if (this.printing.size < PRINTS_AHEAD && this.queue.has(s)) void this.print(s);
       const slug = this.nearest(from);
+      this.printAhead(slug);
       this.queue.delete(slug);
       await this.buildPaper(slug, this.manifest.heroes[slug]!);
       this.finish(slug);
@@ -171,6 +172,14 @@ export class HeroLoader {
 
   /** The placed group for a slug, if loaded. */
   get(slug: string): THREE.Group | undefined { return this.placed.get(slug); }
+
+  /** Ask for the cards of `next` and of the other urgent heroes, nearest first, as many as leave a print worker free. */
+  private printAhead(next: string): void {
+    const focus = this.opts.focus?.();
+    const others = [...this.urgent].sort((a, b) => (focus ? this.gap(a, focus) - this.gap(b, focus) : 0));
+    const ahead = Math.max(1, poolSize(1, PRINTS_AHEAD + 1) - 1); // one at a time once the game is up
+    for (const slug of new Set([next, ...others])) if (this.printing.size < ahead && this.queue.has(slug)) void this.print(slug);
+  }
 
   /** The cards of a queued hero, printed in the print worker where there is one; asked for once. */
   private print(slug: string): Promise<PrintRecord[] | undefined> {

@@ -6,6 +6,7 @@ import { Manifest } from '@ktm/schema';
 import boudhanath from '../../../../world/heroes/boudhanath/paper.json';
 import { fakePaper } from '../paper/landmarks/testkit.ts';
 import { prints } from '../paper/prints/service.ts';
+import { behindTheScreen } from '../boot/width.ts';
 import { HeroLoader, NEAR_HERO_M, SOON_HERO_M } from './HeroLoader.ts';
 
 const at = (x: number) => ({ tile: 'x12_y18', ...localToLonLat(x, 0), rotationDeg: 0, scale: 1, paper: boudhanath });
@@ -66,6 +67,8 @@ describe('the paper landmarks queue', () => {
   }, 30_000);
 
   it('asks for the cards of the ones around the player together, before the first is built', async () => {
+    behindTheScreen.on = true;
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
     const asked: string[] = [], prepare = vi.spyOn(prints, 'prepare').mockImplementation((job) => { asked.push((job as { slug: string }).slug); return Promise.resolve(undefined); });
     const around = Manifest.parse({ ...manifest, heroes: { one: at(20), two: at(SOON_HERO_M - 100), three: at(SOON_HERO_M - 50), far: at(900) } });
     const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', around, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), later: new Promise<void>(() => {}) });
@@ -75,6 +78,8 @@ describe('the paper landmarks queue', () => {
     await vi.waitFor(() => expect(loader.groups().size).toBe(3), { timeout: 20_000 });
     expect(asked).toHaveLength(3); // asked once each
     prepare.mockRestore();
+    vi.unstubAllGlobals();
+    behindTheScreen.on = false;
   }, 30_000);
 
   it('waits for every one when there is no player to measure from', async () => {
