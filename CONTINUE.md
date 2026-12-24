@@ -101,8 +101,10 @@ bun run dev            # http://localhost:5173 ; ?tile=x14_y17 starts at Basanta
   run `rebuild-world.sh` then. `publish.yml` started by hand with `all=true` also rebuilds all tiles, in more than one run.
   Then deploy the app: `rm -f apps/game/public/world`,
   `VITE_WORLD_BASE_URL=$WORLD_BASE_URL bun run build:app`,
-  `wrangler pages deploy apps/game/dist --project-name kathmandu --branch main`. A tile-format change needs the
-  app that reads it deployed before the manifest is published.
+  `cd apps/game && bunx wrangler@4.122.0 pages deploy dist --project-name kathmandu --branch main`. Run it in
+  `apps/game`: from the root it leaves out the server functions (`apps/game/functions`). First deploy the same
+  `dist` with `--branch rc`, and run the smoke test on the address that it prints (`KTM_SMOKE_BASE=<address>`).
+  A tile-format change needs the app that reads it deployed before the manifest is published.
 - Check the published world: `bun run pipeline validate-all` (add `--warnings` to list the warnings). The command
   reads the manifest and the small files of every tile from the world host. It does not download geometry. It
   prints the errors and the counts, and it exits with 1 when a tile has an error. A full run takes about 7 minutes.
