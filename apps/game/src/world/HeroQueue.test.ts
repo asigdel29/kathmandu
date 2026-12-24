@@ -7,7 +7,7 @@ import boudhanath from '../../../../world/heroes/boudhanath/paper.json';
 import { fakePaper } from '../paper/landmarks/testkit.ts';
 import { prints } from '../paper/prints/service.ts';
 import { behindTheScreen } from '../boot/width.ts';
-import { HeroLoader, NEAR_HERO_M, SOON_HERO_M } from './HeroLoader.ts';
+import { HeroLoader, NEAR_HERO_M, PRINT_LIMIT_MS, SOON_HERO_M } from './HeroLoader.ts';
 
 const at = (x: number) => ({ tile: 'x12_y18', ...localToLonLat(x, 0), rotationDeg: 0, scale: 1, paper: boudhanath });
 const manifest = Manifest.parse({
@@ -81,6 +81,44 @@ describe('the paper landmarks queue', () => {
     vi.unstubAllGlobals();
     behindTheScreen.on = false;
   }, 30_000);
+
+  it('builds one whose cards are in while a nearer print is still open, and goes on after a lost one', async () => {
+    vi.useFakeTimers();
+    const prepare = vi.spyOn(prints, 'prepare').mockImplementation((job) => ((job as { slug: string }).slug === 'large' ? new Promise(() => {}) : Promise.resolve(undefined)));
+    const two = Manifest.parse({ ...manifest, heroes: { large: at(20), small: at(100) } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', two, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), later: Promise.resolve() });
+    void loader.update(loaded);
+    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS / 2);
+    expect([...loader.groups().keys()]).toEqual(['small']);
+    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS);
+    expect([...loader.groups().keys()]).toEqual(['small', 'large']);
+    prepare.mockRestore();
+    vi.useRealTimers();
+  }, 30_000);
+
+  it('measures from where the player is taken when the caller says so', async () => {
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), later: new Promise<void>(() => {}) });
+    await loader.update(loaded, { x: 900, z: 0 });
+    expect(loader.groups().has('far')).toBe(true);
+  }, 30_000);
+
+  it('keeps the number of live sheet textures when a tile is left and entered again', async () => {
+    const scene = new THREE.Scene(), live = new Set<THREE.Texture>();
+    const loader = new HeroLoader(scene, 'https://example.com/world/', manifest, () => 1400, { paper: fakePaper() });
+    const counts: number[] = [];
+    for (let visit = 0; visit < 3; visit++) {
+      await loader.update(loaded);
+      scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
+        if (!m?.userData?.sheet) return;
+        for (const t of [m.map, m.emissiveMap]) if (t && !live.has(t)) { live.add(t); t.addEventListener('dispose', () => live.delete(t)); }
+      });
+      expect(live.size).toBeGreaterThan(0);
+      await loader.update(new Map());
+      counts.push(live.size);
+    }
+    expect(counts).toEqual([0, 0, 0]);
+  }, 60_000);
 
   it('waits for every one when there is no player to measure from', async () => {
     const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper: fakePaper() });

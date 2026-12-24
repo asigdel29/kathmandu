@@ -562,7 +562,7 @@ function softLight(cb, cs) {
  * print worker has no `window` or `CSS` to probe, and a timing probe on a busy phone could choose differently from one
  * visit to the next. Each iPhone browser and in-app view is WebKit whatever it calls itself, so the device is enough there.
  */
-const readbackIsSlow = (ua = globalThis.navigator?.userAgent ?? '') => /iPhone|iPad|iPod/.test(ua) || (/AppleWebKit/.test(ua) && !/Chrome|Chromium/.test(ua));
+export const readbackIsSlow = (ua = globalThis.navigator?.userAgent ?? '') => /iPhone|iPad|iPod/.test(ua) || (/AppleWebKit/.test(ua) && !/Chrome|Chromium/.test(ua));
 function applyTooth(g, W, H, a) {
   if (readbackIsSlow()) { // the same W3C blend as below, left to the canvas: nothing is read back
     g.save();

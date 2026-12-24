@@ -396,7 +396,7 @@ async function main(): Promise<void> {
       // them all before its first frame, printed here.
       ...(document.body.classList.contains('capture') ? {} : { later: handedOff, worker: true, precompile: precompileHero,
         // Until the game is up the player stands at `start`: the camera is not there yet.
-        focus: () => (!isUp ? start : director.drives ? director.view : player.position) }) });
+        focus: () => (!isUp ? start : director.drives ? director.view : focusPoint()) }) });
   }, manifest);
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);

@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import boudhanath from '../../../../../world/heroes/boudhanath/paper.json';
 import { PaperRecipe } from '@ktm/schema';
 import { setPrintHook } from '../lib/paperkit-2d.js';
+import { printedCanvas, replayPrints, type PrintRecord } from '../prints/replay.ts';
 import { buildPaperHero } from './index.ts';
 import { fakePaper } from './testkit.ts';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
@@ -57,4 +58,19 @@ describe('a landmark build and the GPU', () => {
     const cards = cardsOfBuild(CHROME);
     expect(cards.every((c) => c.reads > 0 && c.inMemory)).toBe(true);
   });
+});
+
+describe('the replay of a worker’s cards and the GPU', () => {
+  /** Put one recorded picture on a canvas under a browser's name; whether that canvas was asked to stay in main memory. */
+  const keptInMemory = (userAgent: string): boolean => {
+    vi.stubGlobal('navigator', { userAgent });
+    let inMemory = false;
+    const make = () => ({ getContext: (_: string, o?: CanvasRenderingContext2DSettings) => { inMemory = !!o?.willReadFrequently; return { drawImage: () => {} }; } }) as unknown as HTMLCanvasElement;
+    const record = { sig: 'canvas:k:1x1', image: { width: 1, height: 1, close: () => {} } as ImageBitmap, glow: null } as unknown as PrintRecord;
+    replayPrints([record], () => printedCanvas('k', 1, 1, () => {}), make);
+    return inMemory;
+  };
+
+  it('keeps no replayed card in memory in Safari', () => { expect(keptInMemory(SAFARI)).toBe(false); });
+  it('keeps them elsewhere, where they are read back', () => { expect(keptInMemory(CHROME)).toBe(true); });
 });

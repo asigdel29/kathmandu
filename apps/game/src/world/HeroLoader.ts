@@ -24,6 +24,8 @@ const HERO_GROUND_M = 250;
 export const NEAR_HERO_M = HERO_SPAWN_OFFSET_M; // a `?hero=` start stands this far from the anchor
 /** A hero whose ground is this near the player (m) is built at once, during the loading screen too: the player sees its empty place. */
 export const SOON_HERO_M = 350;
+/** A print that has not answered after this long is taken for lost: its build draws its cards on this thread. */
+export const PRINT_LIMIT_MS = 120_000;
 /** Heroes whose cards are printed at once: each holds its pictures until it is built, and the workers have other work. */
 const PRINTS_AHEAD = 4;
 /** A point on the ground (m, east and south of the city origin). */
@@ -58,6 +60,8 @@ export class HeroLoader {
   /** For each hero queued or being built: the promise `update` hands out, and what settles it. */
   private waits = new Map<string, { done: Promise<void>; settle: () => void }>();
   private building = false;
+  /** Ends the wait for a print: the queue changed, so what to build next may have. */
+  private wake: () => void = () => {};
   /** The queued heroes that are built before the game is up: those a caller of `update` waits for, and those near the player. */
   private urgent = new Set<string>();
   private up: boolean;
@@ -94,6 +98,7 @@ export class HeroLoader {
       if (done && near) waited.push(done);
       if (gap <= SOON_HERO_M && this.queue.has(slug)) this.urgent.add(slug);
     }
+    this.wake();
     void this.drain();
     return Promise.all(waited).then(() => undefined);
   }
@@ -139,8 +144,9 @@ export class HeroLoader {
     if (this.building) return;
     this.building = true;
     for (let from = this.up ? this.queue : this.urgent; from.size; from = this.up ? this.queue : this.urgent) {
-      const slug = this.nearest(from);
-      this.printAhead(slug);
+      this.printAhead(from);
+      const slug = await this.readiest(from);
+      if (slug === undefined) continue;
       this.queue.delete(slug);
       await this.buildPaper(slug, this.manifest.heroes[slug]!);
       this.finish(slug);
@@ -173,12 +179,20 @@ export class HeroLoader {
   /** The placed group for a slug, if loaded. */
   get(slug: string): THREE.Group | undefined { return this.placed.get(slug); }
 
-  /** Ask for the cards of `next` and of the other urgent heroes, nearest first, as many as leave a print worker free. */
-  private printAhead(next: string): void {
+  /** Ask for the cards of the heroes in `from`, nearest first: two at least, so that a small one can overtake a large one. */
+  private printAhead(from: ReadonlySet<string>): void {
     const focus = this.opts.focus?.();
-    const others = [...this.urgent].sort((a, b) => (focus ? this.gap(a, focus) - this.gap(b, focus) : 0));
-    const ahead = Math.max(1, poolSize(1, PRINTS_AHEAD + 1) - 1); // one at a time once the game is up
-    for (const slug of new Set([next, ...others])) if (this.printing.size < ahead && this.queue.has(slug)) void this.print(slug);
+    const ahead = Math.max(2, poolSize(2, PRINTS_AHEAD + 1) - 1);
+    for (const slug of [...from].sort((a, b) => (focus ? this.gap(a, focus) - this.gap(b, focus) : 0))) if (this.printing.size < ahead) void this.print(slug);
+  }
+
+  /** The hero of `from` to build now: the nearest whose cards are in, else the first to come. Undefined when the queue changed first. */
+  private readiest(from: ReadonlySet<string>): Promise<string | undefined> {
+    const focus = this.opts.focus?.();
+    const asked = [...this.printing].filter(([slug]) => from.has(slug)).sort(([a], [b]) => (focus ? this.gap(a, focus) - this.gap(b, focus) : 0));
+    if (!asked.length) return Promise.resolve(this.nearest(from));
+    const changed = new Promise<undefined>((resolve) => { this.wake = () => resolve(undefined); });
+    return Promise.race([...asked.map(([slug, printed]) => printed.then(() => slug)), changed]);
   }
 
   /** The cards of a queued hero, printed in the print worker where there is one; asked for once. */
@@ -191,7 +205,12 @@ export class HeroLoader {
     // the worker prints on the same ground the build will stand on, so its cards are taken from the record
     const at = lonLatToLocal(hero.lon, hero.lat);
     const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
-    printed = prints.prepare({ kind: 'hero', slug, recipe: recipe.data, footprint: hero.footprint as [number, number][] | undefined, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles }, this.opts.worker);
+    const asked = prints.prepare({ kind: 'hero', slug, recipe: recipe.data, footprint: hero.footprint as [number, number][] | undefined, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles }, this.opts.worker);
+    printed = new Promise<PrintRecord[] | undefined>((resolve) => {
+      let lost = false;
+      const limit = setTimeout(() => { lost = true; resolve(undefined); }, PRINT_LIMIT_MS);
+      void asked.then((records) => { clearTimeout(limit); if (lost && records) releasePrints(records); else resolve(records); });
+    });
     this.printing.set(slug, printed);
     return printed;
   }
