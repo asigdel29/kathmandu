@@ -94,12 +94,12 @@
 /* the prompt for the action in reach, bottom centre: it comes and goes in place, nothing moves (a repeated action) */
 .hud-bc { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); margin-bottom: var(--safe-b, 0px); }
 .tag.reach { display: flex; align-items: center; gap: 10px; padding: 7px 14px 8px 9px; white-space: nowrap; font: 600 calc(12px * var(--ui-text, 1))/1 var(--serif); letter-spacing: .12em; text-transform: uppercase; transform: rotate(.3deg); transition: none; }
-/* the first-run step, near the top centre: clear of the walker, the thumbs and the toasts. It takes the place of the idle
-   missions hint, and a mission's own card takes its place. */
+/* the first-run step, near the top centre: clear of the walker, the thumbs and the toasts. A mission's own card takes its place.
+   With a mouse it takes the place of the idle missions hint too; by touch that hint is the way to the mission list, so it stays. */
 .tag.step { position: fixed; left: 50%; top: calc(70px + var(--safe-t, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(420px, 86vw); box-sizing: border-box; padding: 7px 14px 8px 12px; font: 600 calc(14px * var(--ui-text, 1))/1.3 var(--serif); transition: none; }
 .tag.step .count { color: var(--brick); font-size: calc(11px * var(--ui-text, 1)); letter-spacing: .08em; }
 .tag.step .key { white-space: nowrap; }
-body:has(.tag.step:not([hidden])) #mission .tag.idle { visibility: hidden; }
+@media (pointer: fine) { body:has(.tag.step:not([hidden])) #mission .tag.idle { visibility: hidden; } }
 body:has(#mission :is(.prompt-wrap, .banner-wrap)[data-open='true']) .tag.step { visibility: hidden; }
 @media (max-width: 600px) { .tag.step { top: calc(236px + 70px * var(--ui-text, 1) + var(--safe-t, 0px)); } }
 /* a phone on its side: a little right of centre, beside the mode bar */
@@ -184,8 +184,8 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 .stack.controls { width: min(660px, 92vw); }
 /* a short or narrow window: the sheet scrolls inside the card instead of running off the screen */
 .stack.controls .sheet.front { max-height: calc(93vh - 7vh); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
-@media (max-width: 600px) { .stack.controls .grid { grid-template-columns: 1fr; } }
 .stack.controls .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 34px; margin-top: 12px; }
+@media (max-width: 600px) { .stack.controls .grid { grid-template-columns: 1fr; } }
 .stack.controls .row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; }
 .stack.controls .row.wide { grid-column: 1 / -1; grid-template-columns: 1fr; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid rgb(59 42 31 / .2); }
 .stack.controls .row.wide .wrap { display: flex; align-items: center; gap: 14px; }

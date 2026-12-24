@@ -79,10 +79,17 @@ export class ExploreUi {
     this.buttons.bind('search', () => { this.handlers.releasePointer(); this.openSearch('pointer'); });
     this.buttons.bind('photo', () => this.handlers.photo(true));
 
+    // a touch screen has no Esc: each of the two cards has its own close button
+    const touchClose = (close: () => void) => {
+      const b = h('button', { class: 'btn touch-only touch-close', type: 'button' }, h('span', { text: t('set.close') }));
+      pressable(b, close);
+      return b;
+    };
     // ---- search
     const searchHinge = h('div', { class: 'stack ex-search' }, sheet('back2'), sheet('back1'),
       h('div', { class: 'sheet front' }, heading('खोज', 'Search'), this.input, this.results, this.searchNote,
-        h('div', { class: 'ex-keys' }, cap('↑'), cap('↓'), h('span', { text: t('ex.choose') }), cap('Enter'), h('span', { text: t('ex.go') }), cap('Esc'), h('span', { text: t('ex.close') }))));
+        h('div', { class: 'ex-keys' }, cap('↑'), cap('↓'), h('span', { text: t('ex.choose') }), cap('Enter'), h('span', { text: t('ex.go') }), cap('Esc'), h('span', { text: t('ex.close') })),
+        touchClose(() => this.closeSearch('pointer'))));
     this.search = new Card(h('div', { class: 'center ex-top', role: 'dialog', 'aria-label': t('ex.searchAria') }, searchHinge), searchHinge, 'top');
     this.input.addEventListener('input', () => this.render());
     this.input.addEventListener('keydown', (e) => this.onInputKey(e));
@@ -100,7 +107,7 @@ export class ExploreUi {
     const start = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: t('ex.startTour') }));
     pressable(start, () => { this.landmarks.set(false, 'pointer'); this.handlers.tourStart(); });
     const lmHinge = h('div', { class: 'stack ex-lmstack' }, sheet('back2'), sheet('back1'),
-      h('div', { class: 'sheet front' }, heading('स्थलचिह्न', 'Landmarks'), this.lmLine, rows, h('div', { class: 'foot ex-foot' }, start, h('span', { class: 'ex-keys' }, cap('L'), h('span', { text: t('ex.closes') })))));
+      h('div', { class: 'sheet front' }, heading('स्थलचिह्न', 'Landmarks'), this.lmLine, rows, h('div', { class: 'foot ex-foot' }, start, touchClose(() => this.landmarks.set(false, 'pointer')), h('span', { class: 'ex-keys' }, cap('L'), h('span', { text: t('ex.closes') })))));
     this.landmarks = new Card(h('div', { class: 'center', role: 'dialog', 'aria-label': t('ex.landmarks') }, lmHinge), lmHinge, 'top');
 
     // ---- tour caption

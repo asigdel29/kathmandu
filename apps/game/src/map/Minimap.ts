@@ -83,6 +83,7 @@ export class Minimap {
   constructor(parent: HTMLElement) {
     this.canvas = document.createElement('canvas');
     this.canvas.id = 'minimap';
+    this.canvas.dataset.tapKey = 'KeyM';
     this.canvas.width = MINIMAP_PX; this.canvas.height = MINIMAP_PX;
     this.canvas.style.width = `${MINIMAP_CSS_PX}px`; this.canvas.style.height = `${MINIMAP_CSS_PX}px`;
     parent.appendChild(this.canvas);

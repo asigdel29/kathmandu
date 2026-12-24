@@ -60,6 +60,24 @@ In Explore the canvas keeps its own gestures: one finger pans, two fingers zoom,
 
 On a touch screen the minimap is smaller and is above the stick. The speed tag is above the buttons.
 
+No screen needs a keyboard:
+
+- Tap the minimap to open the map. One finger pans the map and two fingers zoom it. The `Close` button shuts the map.
+- Tap the missions tag, or the mission card, to open the mission list. The list has `Abandon` and `Close` buttons.
+- The search card, the landmarks card and the Drive picker each have a `Close` button.
+
+When the window loses focus or the phone turns, each held button and the stick let go.
+
+Each button is 44 px or more on each side. A card that is taller than the screen scrolls. A pinch does not zoom the page.
+
+On a phone on its side (500 px of height or less), the camera buttons lie in one row and the speed tag is in the bottom middle.
+The missions tag is beside the stick.
+
+On a phone (600 px of width or less when upright, 500 px of height or less on its side), the step tag and the toasts use the row
+of the place name, one at a time. The toast comes first. A second toast waits for the first, and then shows for its full time.
+The place name does not show at that time. The counter is in the row of the clock. The clock shows the time only.
+The pickers use the full height at the right side.
+
 ## The prompt for the action in reach
 
 One HUD tag at the bottom centre names the action that the interact control does now:
@@ -86,7 +104,7 @@ The code is in `apps/game/src/ui/firstSteps.ts`.
 - The tag shows the control of the device that the player used last. On touch, it names no keyboard key.
 - The tag shows on foot and on the map camera. It does not show in a ride, in a pause or in a menu.
 - The tag does not stop the world and does not animate.
-- The tag covers no control and does not cover the walker. It takes the place of the idle missions hint.
+- The tag covers no control and does not cover the walker. With a mouse or a keyboard it takes the place of the idle missions hint. On touch the hint stays, because it opens the mission list.
 - After 3 minutes on the screen with one step, over all visits, the tag goes away for good (`stepTime` in the save).
 - The save entry keeps the step still to do (`firstStep`). After the last step it keeps `controlsSeen`.
   A save with `controlsSeen` shows no step.
@@ -135,6 +153,7 @@ All the edge cards obey the safe-area insets of the device.
 
 - `bun run test`: `jumpFeel.test.ts` (coyote time, the jump buffer, the short hop), `padMap.test.ts` (dead zones, button table), `virtualStick.test.ts` (stick maths), `KeyLatch.test.ts`, `Input.test.ts` (analog input).
 - `bun run e2e`: `controls.spec.ts` uses touch events and a mock gamepad to exit a taxi, walk, enter, drive and exit.
+- `bun run e2e`: `phone.spec.ts` uses each screen by touch at 390x844 and 844x390. It finds small targets and cards that overlap.
 - `bun run e2e`: `jump.spec.ts` compares a held `Space` with a tap.
 - `bun run test`: `haptics.test.ts` (each event's pulse, the 80 ms limit, crash and braking, landings, a browser with no device).
 - `bun run e2e`: `haptics.spec.ts` drives the taxi into a wall with a stub gamepad: one rumble, and none with reduced motion.

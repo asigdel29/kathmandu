@@ -51,12 +51,84 @@
 }
 
 /* With thumbs on the lower corners, what stood there moves up: the minimap (smaller) and the waypoint above the stick, the speed tag
-   and the activity card above the buttons, and the notes that rise from the bottom edge above both. The key caps go: there are no keys. */
+   and the activity card above the buttons. The key caps go: there are no keys. */
 @media (pointer: coarse) {
   #minimap { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: scale(.6); transform-origin: 0 100%; }
   #waypoint { bottom: calc(284px + env(safe-area-inset-bottom, 0px)); }
   .hud-br { right: 14px; bottom: 232px; }
   .activity-wrap { bottom: calc(306px + env(safe-area-inset-bottom, 0px)); }
-  #toasts, .notice-wrap { bottom: calc(46% + 8px); }
   .hud-cam .key, .tag.idle .key { display: none; }
+}
+
+/* Every screen by touch: targets of 44px, buttons where only a key worked, panels that fit and scroll, and a page that a pinch
+   does not zoom. The `body` prefix wins over the sheets that load after this one. */
+.touch-only { display: none; }
+@media (pointer: coarse) {
+  html, body { touch-action: pan-x pan-y; overscroll-behavior: none; }
+  body .btn.touch-only { display: flex; justify-content: center; }
+  body .btn.touch-only[hidden] { display: none; }
+  body .btn, body #modebar .mode-btn, body #layers-btn, body .rows .row, body #layers-panel .row { min-height: 44px; }
+  .cr-body a { display: inline-block; min-height: 44px; line-height: 44px; }
+  #minimap, #mission .tag.idle, #mission .tag.prompt { pointer-events: auto; }
+  body #minimap { z-index: 3; }
+  #mission .tag.idle { min-height: 44px; box-sizing: border-box; }
+  .btn > .key, .pk-keys, .ex-keys { display: none; }
+  body .center .sheet.front { max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+  body #map-screen .map-close { position: absolute; z-index: 1; right: calc(5vw + 8px + var(--safe-r)); top: calc(5vh + 8px + var(--safe-t)); }
+  body #map-screen .map-help { white-space: normal; width: max-content; max-width: 80vw; text-align: center; }
+  /* on a tablet the notes rise from the bottom edge, between the stick and the buttons; a phone has its own row for them, below */
+  body #toasts, body .notice-wrap { bottom: calc(24px + var(--safe-b)); }
+  body #toasts { width: max-content; max-width: calc(100vw - 460px); }
+  /* a map tap under an open card (pause, settings, a list) is not for the map */
+  body:has(.center[data-open='true']) :is(#minimap, #mission .tag) { pointer-events: none; }
+  body .drive-wrap, body .picker { --top: calc(140px + 56px * var(--ui-text, 1)); top: var(--top); }
+  body .stack.drivepick .sheet.front, body .picker .picker-sheet { max-height: calc(100dvh - var(--top) - 8px - var(--safe-t) - var(--safe-b)); }
+  /* the start button stays in reach while the lists scroll under it */
+  body .list-close { position: sticky; bottom: -14px; z-index: 1; }
+  body .stack .foot.pk-foot { position: sticky; bottom: -14px; z-index: 1; margin: 0 -18px -14px; padding: 8px 18px 14px; background: var(--paper), var(--face); }
+}
+
+/* A phone on its side: the thumbs own the lower right, so the camera cluster lies in one row under the top tags, the speed tag
+   and the activity card stand in the bottom middle, and a picker takes the full height beside the mode bar. */
+@media (pointer: coarse) and (max-height: 500px) {
+  body .hud-cam { top: 70px; flex-direction: row; align-items: center; gap: 8px; }
+  body #layers-btn { top: 134px; }
+  body #layers-panel { top: 184px; }
+  body #mission { top: 70px; justify-items: center; padding: 0; }
+  body .hud-br { right: 50%; bottom: 12px; transform: translateX(50%); }
+  body .activity-wrap { right: 50%; bottom: 80px; transform: translateX(50%); }
+  body #minimap { bottom: calc(136px + var(--safe-b)); transform: scale(.44); }
+  /* the mode bar rides higher and the pads sit closer, so the map, Layers and the pads have their own rows */
+  body #modebar { top: 76px; }
+  body .touch-pads { gap: 6px; }
+  body .touch-go, body .touch-brake { width: 56px; height: 56px; }
+  /* no room beside the camera buttons: the mission list's tag stands beside the stick */
+  body #mission .tag.idle { position: fixed; left: calc(142px + var(--safe-l)); bottom: calc(12px + var(--safe-b)); }
+  body #waypoint { left: 130px; bottom: 150px; }
+  body .drive-wrap, body .picker { --top: calc(8px + var(--safe-t)); left: auto; right: calc(8px + var(--safe-r)); margin: 0; }
+}
+
+/* A phone, upright or on its side, has no free band for a message: the first-run step and the oldest toast take the place name's row,
+   one at a time, and the place name steps aside. The counter joins the clock's row to make room. */
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait), (pointer: coarse) and (max-height: 500px) {
+  body .tag.clock :is(.temp, .mode, .sky) { display: none; }
+  body .hud-tl .ex-counter { padding: 0 8px; gap: 6px; }
+  /* two lines of a message end above the mode bar */
+  body #toasts .tag.toast { padding: 5px 12px 6px; }
+  body #toasts .tag.toast .toast-text { font-size: calc(14px * var(--ui-text, 1)); line-height: 1.25; }
+  body #toasts .tag.toast .toast-detail { font-size: calc(12px * var(--ui-text, 1)); }
+  body .hud-tl .ex-counter { position: fixed; left: calc(10px + var(--safe-l)); top: calc(10px + var(--safe-t)); }
+  body #toasts, body .notice-wrap, body .tag.step { left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); top: calc(54px + 10px * var(--ui-text, 1) + var(--safe-t)); bottom: auto; }
+  body #toasts, body .tag.step { width: auto; max-width: none; transform: none; }
+  /* one toast after the other: a toast that waits is not drawn, and its time does not run (Toaster.tick) */
+  body #toasts .toast-wrap ~ .toast-wrap { display: none; }
+  body:is(:has(#toasts .toast), :has(.tag.step:not([hidden]))) .tag.place { visibility: hidden; }
+  body:has(#toasts .toast) .tag.step { visibility: hidden; }
+}
+/* on its side the place name, the clock and the buttons share one row: the message's slot ends where the clock begins */
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  body .hud-tl { left: calc(118px + var(--safe-l)); margin-left: 0; }
+  body .hud-tl .tag.place { max-width: calc(100vw - 404px); }
+  body .hud-tl .ex-counter { left: calc(18px + var(--safe-l)); }
+  body #toasts, body .notice-wrap, body .tag.step { left: calc(118px + var(--safe-l)); right: calc(286px + var(--safe-r)); top: calc(8px + var(--safe-t)); }
 }

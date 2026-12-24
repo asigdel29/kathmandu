@@ -51,6 +51,7 @@ export const EN_LATE = {
   'mis.complete': 'Mission complete',
   'mis.failed': 'Mission failed',
   'mis.active': 'active',
+  'mis.abandon': 'Abandon',
   'cr.open': 'Credits',
   'cr.aria': 'Credits',
   'cr.close': 'Close',

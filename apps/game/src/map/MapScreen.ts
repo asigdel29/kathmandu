@@ -1,3 +1,4 @@
+import { t } from '../ui/strings.late.ts';
 import { lonLatToLocal, TILE_SIZE_M, tileBounds, tileOrigin, type TileId } from '@ktm/geo';
 import type { Manifest } from '@ktm/schema';
 import type { NavGraph } from '../traffic/NavGraph.ts';
@@ -83,8 +84,9 @@ export class MapScreen {
     this.canvas = document.createElement('canvas');
     const help = document.createElement('div');
     help.className = 'map-help tag';
-    help.textContent = 'drag to pan · wheel to zoom · click to set waypoint · M to close';
-    this.el.append(this.canvas, help);
+    help.textContent = matchMedia('(pointer: coarse)').matches ? 'drag to pan · pinch to zoom · tap to set waypoint' : 'drag to pan · wheel to zoom · click to set waypoint · M to close';
+    const close = h('button', { class: 'btn map-close touch-only', type: 'button', 'data-tap-key': 'KeyM' }, h('span', { text: t('set.close') }));
+    this.el.append(this.canvas, help, close);
     if (onDriveHere) {
       const go = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: 'Drive here' }));
       go.addEventListener('click', () => { const w = this.popAt; if (w) { this.hidePop(); this.close(); this.onDriveHere?.(w); } });
@@ -96,8 +98,23 @@ export class MapScreen {
     this.ctx = this.canvas.getContext('2d')!;
 
     const c = this.canvas;
-    c.addEventListener('pointerdown', (e) => { this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; c.setPointerCapture(e.pointerId); });
+    // two fingers zoom about the point between them; the finger left after a pinch neither pans nor sets a waypoint
+    const fingers = new Map<number, { x: number; y: number }>();
+    const spread = (): number => { const [a, b] = [...fingers.values()]; return Math.hypot(a!.x - b!.x, a!.y - b!.y); };
+    const lift = (e: PointerEvent): void => { fingers.delete(e.pointerId); };
+    c.addEventListener('pointerdown', (e) => {
+      fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+      c.setPointerCapture(e.pointerId);
+      this.drag = fingers.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 } : undefined;
+    });
     c.addEventListener('pointermove', (e) => {
+      if (fingers.size === 2 && fingers.has(e.pointerId)) {
+        const before = spread();
+        fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+        const [a, b] = [...fingers.values()];
+        if (before > 0) this.view = zoomViewAt(this.view, (a!.x + b!.x) / 2 * this.dpr, (a!.y + b!.y) / 2 * this.dpr, spread() / before, MAP_MIN_PX_PER_M * this.dpr, MAP_MAX_PX_PER_M * this.dpr);
+        return;
+      }
       const d = this.drag;
       if (!d || d.id !== e.pointerId) return;
       const dx = e.clientX - d.x; const dy = e.clientY - d.y;
@@ -105,12 +122,13 @@ export class MapScreen {
       if (d.moved >= CLICK_SLOP_PX) this.view = panView(this.view, dx * this.dpr, dy * this.dpr);
     });
     c.addEventListener('pointerup', (e) => {
+      lift(e);
       const d = this.drag;
       if (!d || d.id !== e.pointerId) return;
       this.drag = undefined;
       if (d.moved < CLICK_SLOP_PX) this.click(e.offsetX * this.dpr, e.offsetY * this.dpr, e.clientX, e.clientY);
     });
-    c.addEventListener('pointercancel', () => { this.drag = undefined; });
+    c.addEventListener('pointercancel', (e) => { lift(e); this.drag = undefined; });
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.view = zoomViewAt(this.view, e.offsetX * this.dpr, e.offsetY * this.dpr, Math.pow(1.0015, -e.deltaY), MAP_MIN_PX_PER_M * this.dpr, MAP_MAX_PX_PER_M * this.dpr);

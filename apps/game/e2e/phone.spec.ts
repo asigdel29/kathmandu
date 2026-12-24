@@ -1,0 +1,315 @@
+// A phone, upright and on its side: every screen opens and closes by touch, controls are big enough, stay on the screen and do not cover each other.
+import { expect as expectSoon, type Page, test } from '@playwright/test';
+
+/** A software renderer draws few frames, fewer on a shared runner: the game gets time to answer. */
+const expect = expectSoon.configure({ timeout: 30_000 });
+
+const QUERY = '/?tile=x14_y17&vehicle=taxi&traffic=0&peds=0&weather=clear&reset=1';
+/** The smallest side of a target a thumb can hit (CSS pixels, with a pixel of rounding). */
+const MIN_TARGET = 43.5;
+
+async function load(page: Page): Promise<void> {
+  await page.goto(QUERY);
+  await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 150_000 });
+  await expect(page.locator('#minimap')).toBeVisible();
+  await expect(page.locator('#touch')).toBeVisible();
+}
+
+/** The buttons on show that are too small or reach past the screen. A button in a scrolling panel may be below its fold. */
+function badTargets(page: Page): Promise<string[]> {
+  return page.evaluate((min) => [...document.querySelectorAll<HTMLElement>('button')].flatMap((b) => {
+    if (!b.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || b.closest('[inert]')) return [];
+    const r = b.getBoundingClientRect();
+    const name = b.textContent?.trim().slice(0, 20) || b.getAttribute('aria-label') || b.className;
+    const scrolls = b.closest('.sheet.front, .set-body, .cr-body, .ex-results, .ex-landmarks');
+    if (r.width < min || r.height < min) return [`small ${name} ${Math.round(r.width)}x${Math.round(r.height)}`];
+    if (!scrolls && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)) return [`off screen ${name}`];
+    return [];
+  }), MIN_TARGET);
+}
+
+/** The pairs of parts on show that lie on each other. */
+function overlaps(page: Page, selectors: string[]): Promise<string[]> {
+  return page.evaluate((list) => {
+    const boxes = list.flatMap((s) => [...document.querySelectorAll<HTMLElement>(s)]
+      .filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('[inert]'))
+      .map((e) => ({ s, r: e.getBoundingClientRect() })));
+    return boxes.flatMap((a, i) => boxes.slice(i + 1)
+      .filter((b) => a.s !== b.s && a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1)
+      .map((b) => `${a.s} on ${b.s}`));
+  }, selectors);
+}
+
+const HUD = ['#hud .tag.place', '#hud .tag.clock', '.hud-tr .btn', '.hud-cam', '#modebar', '#layers-btn', '#mission .tag.idle', '#minimap', '.hud-br .tag', '.touch-btn', '.touch-stick-hint'];
+
+/** A panel fits the screen; whatever it cannot show, a finger can scroll to. */
+async function fits(page: Page, selector: string): Promise<void> {
+  const box = (await page.locator(selector).boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(box.y, `${selector} top`).toBeGreaterThanOrEqual(-1);
+  expect(box.y + box.height, `${selector} bottom`).toBeLessThanOrEqual(vp.height + 1);
+}
+
+/** Whether the part reaches into the middle of the screen, where the walker stands. */
+const overWalker = (page: Page, selector: string) => page.evaluate((s) => {
+  const r = document.querySelector(s)!.getBoundingClientRect();
+  return r.left < innerWidth / 2 + 30 && r.right > innerWidth / 2 - 30 && r.top < innerHeight / 2 + 40 && r.bottom > innerHeight / 2 - 40;
+}, selector);
+
+/** Two fingers moving apart on the open map draw it at a larger scale: the picture changes and the page does not zoom. */
+async function pinchOpen(page: Page): Promise<void> {
+  const vp = page.viewportSize()!;
+  const picture = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>('#map-screen canvas')!.toDataURL());
+  const before = await picture();
+  const cdp = await page.context().newCDPSession(page);
+  const fingers = (gap: number) => [-1, 1].map((side, id) => ({ x: vp.width / 2 + side * gap, y: vp.height / 2, id }));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(20) });
+  for (const gap of [40, 70, 110]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(gap) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(picture).not.toBe(before);
+  expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
+  await expect(page.locator('.map-pop')).toHaveAttribute('data-open', 'false');
+}
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  test.describe(`phone ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true });
+
+    test('every screen works by touch', async ({ page }) => {
+      test.setTimeout(420_000);
+      const errors: Error[] = [];
+      page.on('pageerror', (e) => { errors.push(e); });
+      await load(page);
+      await expect.poll(() => badTargets(page), { message: 'driving', timeout: 20_000 }).toEqual([]); // a card is smaller while it rises
+      expect(await overlaps(page, HUD), 'driving').toEqual([]);
+
+      // the map: opened by the minimap, zoomed with two fingers, closed by its button
+      await page.locator('#minimap').tap();
+      await expect(page.locator('#map-screen')).toBeVisible();
+      await pinchOpen(page);
+      await page.locator('#map-screen .map-close').tap();
+      await expect(page.locator('#map-screen')).toBeHidden();
+
+      // on foot, the missions list: opened by its tag, closed by its button
+      await page.locator('.touch-door').tap();
+      await expect(page.locator('#mission .tag.idle')).toBeVisible();
+      expect(await overlaps(page, HUD), 'on foot').toEqual([]);
+      await page.locator('#mission .tag.idle').tap();
+      await expect(page.locator('#missions')).toHaveAttribute('data-open', 'true');
+      await expect.poll(() => badTargets(page), { message: 'missions', timeout: 20_000 }).toEqual([]); // a card is smaller while it rises
+      await fits(page, '#missions .sheet.front');
+      await expect(page.locator('#missions .list-close')).toBeInViewport({ ratio: 1 });
+      await page.locator('#missions .list-close').tap();
+      await expect(page.locator('#missions')).toHaveAttribute('data-open', 'false');
+
+      // the Drive picker: the start button is on the screen without a scroll
+      await page.locator('.touch-pick').tap();
+      await expect(page.locator('#drive-picker')).toHaveAttribute('data-open', 'true');
+      await expect.poll(() => badTargets(page), { message: 'drive picker', timeout: 20_000 }).toEqual([]); // a card is smaller while it rises
+      await fits(page, '#drive-picker .sheet.front');
+      await expect(page.locator('#drive-picker .pk-go')).toBeInViewport({ ratio: 1 });
+      await page.locator('#drive-picker .pk-close').tap();
+      await expect(page.locator('#drive-picker')).toHaveAttribute('data-open', 'false');
+
+      // pause and settings fit the screen
+      await page.locator('.hud-tr button[aria-label^="Pause"]').tap();
+      await fits(page, '[data-card="pause"] .sheet.front');
+      await expect.poll(() => badTargets(page), { message: 'pause', timeout: 20_000 }).toEqual([]); // a card is smaller while it rises
+      // the controls card has no part cut off at the side
+      await page.locator('[data-card="pause"] button', { hasText: 'Controls' }).tap();
+      const cut = () => page.locator('[data-card="controls"] .sheet.front').evaluate((e) => e.scrollWidth - e.clientWidth);
+      await expect.poll(cut).toBeLessThanOrEqual(0);
+      await page.locator('[data-card="controls"] .foot button').tap();
+      await page.locator('[data-card="pause"] button', { hasText: 'Settings' }).tap();
+      await fits(page, '[data-card="settings"] .sheet.front');
+      await expect.poll(() => badTargets(page), { message: 'settings', timeout: 20_000 }).toEqual([]); // a card is smaller while it rises
+      await page.locator('[data-card="settings"] .foot button').tap();
+      await page.locator('[data-card="pause"] button', { hasText: 'Resume' }).tap();
+
+      // search and landmarks close by touch
+      for (const [open, card] of [['button[aria-label^="Search"]', 'Search'], ['button[aria-label^="Landmarks"]', 'Landmarks']] as const) {
+        await page.locator(open).tap();
+        const dialog = page.locator(`.center[role="dialog"][aria-label*="${card}" i]`);
+        await expect(dialog).toHaveAttribute('data-open', 'true');
+        await dialog.locator('.touch-close').tap();
+        await expect(dialog).toHaveAttribute('data-open', 'false');
+      }
+      expect(await page.evaluate(() => [scrollX, scrollY, visualViewport!.scale])).toEqual([0, 0, 1]);
+      expect(errors, 'page errors').toEqual([]);
+    });
+
+    test('on a first visit, toasts and the step tag cover nothing, and a paused game keeps its map shut', async ({ page }) => {
+      test.setTimeout(420_000);
+      await load(page);
+      await page.locator('.touch-door').tap(); // leave the taxi: the first step shows
+      const step = page.locator('#hud .tag.step');
+      await expect(step).toBeVisible();
+
+      await page.evaluate(() => { (window as unknown as { __ktm: { drive: { toaster: { show(t: object): void } } } }).__ktm.drive.toaster.show({ id: 1, tone: 'plain', text: 'A toast long enough to take a second line on a phone screen, as a fare does' }); });
+      await expect(page.locator('#toasts .toast')).toBeVisible();
+      await page.waitForTimeout(1000); // its rise is over: a tag measured on the way up is not where it rests
+      const around = ['#toasts .toast', '#hud .tag.step', ...HUD];
+      await expect.poll(async () => (await overlaps(page, around)).filter((p) => p.includes('.toast') || p.includes('.tag.step'))).toEqual([]);
+      for (const part of ['#toasts .toast', '#hud .tag.step']) expect(await overWalker(page, part), `${part} is over the walker`).toBe(false);
+
+      // the mission list stays in reach while the steps show
+      await page.locator('#mission .tag.idle').tap();
+      await expect(page.locator('#missions')).toHaveAttribute('data-open', 'true');
+      await page.locator('#missions .list-close').tap();
+
+      // on the map camera the camera buttons leave the step's words clear
+      await page.locator('.touch-view').tap();
+      await expect(page.locator('#touch')).toHaveAttribute('data-mode', 'explore');
+      await expect(step).toBeVisible({ timeout: 30_000 }); // no step while the camera flies up
+      await expect.poll(async () => (await overlaps(page, ['#hud .tag.step', '.hud-cam .btn', ...HUD])).filter((p) => p.includes('.tag.step'))).toEqual([]);
+
+      // paused: a tap where the minimap is does not open the map
+      await page.locator('.hud-tr button[aria-label^="Pause"]').tap();
+      await expect(page.locator('[data-card="pause"]')).toHaveAttribute('data-open', 'true');
+      const box = (await page.locator('#minimap').boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(1000);
+      await expect(page.locator('#map-screen')).toBeHidden();
+    });
+
+    test('no walk or drive control stays on after a lost touch, a blur or a rotation', async ({ page }) => {
+      test.setTimeout(420_000);
+      await page.addInitScript(() => {
+        const held = new Set<string>();
+        (window as unknown as { __held: Set<string> }).__held = held;
+        window.addEventListener('keydown', (e) => held.add(e.code), true);
+        window.addEventListener('keyup', (e) => held.delete(e.code), true);
+      });
+      await load(page);
+      const cdp = await page.context().newCDPSession(page);
+      const finger = (type: 'touchStart' | 'touchMove' | 'touchCancel' | 'touchEnd', x = 0, y = 0) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' || type === 'touchMove' ? [{ x, y, id: 1 }] : [] });
+      const held = () => page.evaluate(() => [...(window as unknown as { __held: Set<string> }).__held]);
+      const touch = page.locator('#touch');
+      const losses: [string, () => Promise<unknown>][] = [
+        ['a lost touch', () => finger('touchCancel')],
+        ['a blur', () => page.evaluate(() => { dispatchEvent(new Event('blur')); })],
+        ['a rotation', () => page.setViewportSize({ width: page.viewportSize()!.height, height: page.viewportSize()!.width })],
+      ];
+      /** Put a finger on the control, take it away in the way named, and see that the control is let go. */
+      const lose = async (x: () => Promise<{ x: number; y: number }>, on: () => Promise<void>, off: () => Promise<void>) => {
+        for (const [name, loss] of losses) {
+          const at = await x();
+          await finger('touchStart', at.x, at.y);
+          await finger('touchMove', at.x, at.y - 30);
+          await on();
+          await loss();
+          await off().catch((e: unknown) => { throw new Error(`still on after ${name}: ${String(e)}`); });
+          await finger('touchEnd').catch(() => {}); // a cancelled touch is over already
+          await page.setViewportSize(viewport);
+        }
+      };
+
+      // driving: the forward button
+      await lose(async () => { const b = (await touch.locator('.touch-go').boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 + 15 }; },
+        () => expect.poll(held).toContain('KeyW'), () => expect.poll(held).not.toContain('KeyW'));
+
+      // on foot: the stick
+      await touch.locator('.touch-door').tap();
+      await expect(touch).toHaveAttribute('data-mode', 'walk');
+      await lose(async () => ({ x: 90, y: page.viewportSize()!.height - 80 }),
+        () => expect(touch).toHaveAttribute('data-stick', 'on'), () => expect(touch).toHaveAttribute('data-stick', 'off'));
+    });
+  });
+}
+
+/** The game's toasts, as the page has them. */
+interface ToastWindow { __ktm: { drive: { toaster: { show(t: object): void; tick(ms: number): void } } } }
+
+/** The sizes a phone gives the page, with and without the browser's bars. */
+const SIZES = [[360, 640], [375, 667], [390, 664], [360, 780], [360, 801], [360, 840], [390, 801], [390, 844], [412, 915], [667, 375], [740, 360], [844, 390], [932, 430]] as const;
+/** Touch screens too large for a phone's rows: they keep the wide layout. */
+const TABLETS = [[768, 1024], [800, 600], [1024, 768], [1280, 800]] as const;
+/** A toast of two lines, a text and its detail, as a ride's end shows. */
+const TOAST_NE = { id: 1, tone: 'narrative', text: 'धेरै महँगो भयो: उनी हिँडेर गए।', detail: 'भाडा तिरियो · रु १२०' };
+/** The longest of the first-run steps in Nepali: the most words a message has to hold. */
+const LONG_NE = 'दृश्य घुमाउन: स्क्रिनको दायाँ भागमा औंला तान्नुहोस्';
+
+test.describe('every phone size', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the step, a toast, the controls, the map and the walker keep clear of each other', async ({ page }, info) => {
+    test.setTimeout(1_200_000); // some forty layouts on a software renderer
+    await page.goto(`${QUERY}&lang=ne`);
+    await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 150_000 });
+    const parts = [...HUD.filter((s) => s !== '.hud-cam'), '.hud-cam .btn', '.ex-counter', '#toasts .toast', '#hud .tag.step', '#mission .tag.prompt'];
+    const bad: string[] = [];
+    const measure = async (label: string) => {
+      await page.waitForTimeout(1200); // tags that rise have come to rest
+      // a tablet keeps the wide layout, whose own crowding is not this check's: it holds the toast clear, and the counter off the place name
+      const tablet = TABLETS.some(([w, h]) => w === page.viewportSize()!.width && h === page.viewportSize()!.height);
+      for (const pair of await overlaps(page, parts)) if (!tablet || /toast|tag\.place on \.ex-counter|ex-counter on #hud \.tag\.place/.test(pair)) bad.push(`${label}: ${pair}`);
+      for (const part of ['#toasts .toast', '#hud .tag.step', '#mission .tag.idle', '#mission .tag.prompt']) {
+        if (await page.locator(part).first().isVisible() && await overWalker(page, part)) bad.push(`${label}: ${part} on the walker`);
+      }
+      const shot = page.viewportSize()!;
+      await page.screenshot({ path: info.outputPath(`${label.replace(/ /g, '-')}-${shot.width}x${shot.height}.png`), timeout: 120_000 });
+    };
+    const sweep = async (mode: 'drive' | 'walk' | 'mission', sizes: readonly (readonly [number, number])[] = SIZES) => {
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        if (mode === 'walk') {
+          await expect(page.locator('#hud .tag.step')).toBeVisible();
+          await page.evaluate((words) => { document.querySelector('#hud .tag.step .what')!.textContent = words; }, LONG_NE);
+          await measure(`${width}x${height} walk step`);
+        }
+        // the toast's clock stands still while it is measured: a slow renderer takes longer than a toast stays
+        await page.evaluate((toast) => {
+          const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
+          toaster.tick = () => {};
+          toaster.show(toast);
+        }, TOAST_NE);
+        for (const line of ['.toast-text', '.toast-detail']) await expect(page.locator(`#toasts ${line}`), 'the toast has two lines').toBeVisible();
+        await measure(`${width}x${height} ${mode} toast`);
+        await expect(page.locator('#toasts .toast'), 'the toast was there to be measured').toHaveCount(1);
+        await page.evaluate(() => {
+          const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
+          delete (toaster as Partial<typeof toaster>).tick;
+          toaster.tick(60_000);
+        });
+        await expect(page.locator('#toasts .toast')).toHaveCount(0);
+      }
+    };
+    await sweep('drive');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.touch-door').tap();
+    await expect(page.locator('#hud .tag.step')).toBeVisible();
+    // the step goes for good after three minutes of play, and this sweep can take longer: it is held on show
+    await page.locator('#hud .tag.step').evaluate((tag) => { Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
+    await sweep('walk');
+    await sweep('walk', TABLETS);
+    await page.evaluate(() => { (window as unknown as { __ktm: { missions: { accept(which: number): boolean } } }).__ktm.missions.accept(0); });
+    await expect(page.locator('#mission .tag.prompt')).toBeVisible();
+    await sweep('mission', TABLETS);
+    expect(bad).toEqual([]);
+  });
+
+  test('a second toast waits for the first and then has its full time', async ({ page }) => {
+    test.setTimeout(420_000);
+    await load(page);
+    await page.evaluate(() => {
+      const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
+      const tick = toaster.tick.bind(toaster);
+      toaster.tick = () => {}; // the test keeps the time
+      (window as unknown as { __pass(ms: number): void }).__pass = tick;
+      toaster.show({ id: 1, tone: 'plain', text: 'first' });
+      toaster.show({ id: 2, tone: 'plain', text: 'second' });
+    });
+    const pass = (ms: number) => page.evaluate((t) => { (window as unknown as { __pass(ms: number): void }).__pass(t); }, ms);
+    const toast = (text: string) => page.locator('#toasts .toast', { hasText: text });
+    await expect(toast('first')).toBeVisible();
+    await expect(toast('second')).toBeHidden();
+    await pass(2_900); // past the time of one
+    await expect(toast('first')).toHaveCount(0);
+    await expect(toast('second')).toBeVisible();
+    await pass(2_000);
+    await expect(toast('second'), 'it kept its time while it waited').toBeVisible();
+    await pass(1_000);
+    await expect(toast('second')).toHaveCount(0);
+  });
+});
