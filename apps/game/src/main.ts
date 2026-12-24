@@ -32,6 +32,7 @@ import type { DriveUi } from './activities/Drive.ts';
 import { ACTIVITIES } from './activities/types.ts';
 import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
+import { StuckWatch } from './vehicles/stuck.ts';
 import { Character, seatKind } from './player/Character.ts';
 import { footLiftAt } from './player/footLift.ts';
 import { loadResume, rememberFirstStep, type SaveData, type SaveStorage, startAutosave, writeSave } from './state/Save.ts';
@@ -896,6 +897,10 @@ async function main(): Promise<void> {
   };
 
   let driving: Vehicle | null = null;
+  /** The road spot nearest a point where a vehicle of this type has room to stand and drive off. */
+  const spotFor = (type: VehicleType, near: { x: number; z: number }) => driveKit!.nearestRoadSpot(graph, near, undefined, driveKit!.spotFits(walk, driveKit!.tunings.vehicles[type], groundY));
+  /** Watches the driven vehicle for a place it cannot get out of. */
+  const stuck = new StuckWatch();
   /** Everything is in place to sit in `v`: it has its body. `felt`: the player pressed E, so the door sounds and the body dips (not when the game seats him). */
   const enter = (v: Vehicle, felt = false) => {
     driving = v; v.occupied = true;
@@ -1205,7 +1210,7 @@ async function main(): Promise<void> {
         // A pin on the map can be far from the streamed tiles: load them first, then find the road.
         const to = at ?? { x: focusPoint().x, z: focusPoint().z };
         if (at) { await streamer.update(new THREE.Vector3(at.x, 0, at.z), true); graph.sync(navTiles()); }
-        const spot = K.nearestRoadSpot(graph, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
+        const spot = spotFor(type, to) ?? { x: to.x, z: to.z, yaw: driving ? driving.yaw : player.heading };
         // Already in this vehicle and no new start: carry on from where the car stands.
         if (driving && driving.type === type && !at) return { x: driving.group.position.x, z: driving.group.position.z };
         await K.prepareVehicleType(type, look.paper, K.tunings.vehicles[type]); // its cards, printed in the print worker
@@ -1495,6 +1500,11 @@ async function main(): Promise<void> {
         const driven: Vehicle | null = driving;
         const hit = driven ? driven.impactAfterStep(STEP) : 0;
         if (hit > 0 && driven) impacts.emit({ strength: hit, x: driven.group.position.x, z: driven.group.position.z, t: simTime });
+        // A driven vehicle that lies on its side, or stays put under a pedal, is stood upright where there is room.
+        if (driven?.hasBody && stuck.step(STEP, driven.position, driven.upY, axes.handbrake ? 0 : axes.throttle)) {
+          const s = spotFor(driven.type, driven.position);
+          if (s) { driven.standAt(s.x, groundY(s.x, s.z), s.z, s.yaw); follow.snap(); }
+        }
       }
       latency.lap('walker and physics steps');
       for (let i = vehicles.length - 1; i >= 0; i--) {

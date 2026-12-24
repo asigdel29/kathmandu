@@ -131,6 +131,14 @@ In the game (Rapier, on the fixture tile): motorbike 2.30 s and 87 m, taxi 3.27 
 - The game emits one impact event for each crash (`ImpactBus`, `window.__ktm.impacts`). The sound plays a card knock at that strength. The camera shake and the haptics can listen to the same event.
 - After a crash the body bounces. No second impact counts for 0.4 s.
 
+## Where a vehicle is put down
+
+- A vehicle goes to the nearest road spot where it has room (`activities/roadSpot.ts`, `spotFits`).
+- Room means: no wall and no other vehicle under it, and 11 m of road ahead with no wall.
+- The check uses all building walls, also the walls that a walker passes through on a street. Props have no collider.
+- The game stands a driven vehicle upright on such a spot after 2 s on its side.
+- The game also does this after 3 s in one place with a pedal down (`vehicles/stuck.ts`). There is no button.
+
 ## Level of detail (traffic and parked vehicles)
 
 `vehicles/vehicleLod.ts`, driven by `Traffic` from the lens `main.ts` passes in (`eye`: its place and focal length in

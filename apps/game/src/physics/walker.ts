@@ -42,6 +42,16 @@ export class WalkWorld {
     return false;
   }
 
+  /**
+   * Is the circle (x, z, r) free of every wall meeting [yLo, yHi], and with `boxes` of every vehicle? It counts the walls a
+   * street runs through, which let a walker pass but stop a vehicle.
+   */
+  clear(x: number, z: number, r: number, yLo: number, yHi: number, boxes = true): boolean {
+    for (const g of this.grids.values()) if (!g.full.clear(x, z, r, yLo, yHi)) return false;
+    if (boxes) for (const b of this.boxes?.(x, z, r + 0.5) ?? []) if (yLo < b.top && pushOutOfBox({ x, z }, b, r)) return false;
+    return true;
+  }
+
   /** Push the circle (x, z, r) out of the walls and boxes that meet the body span [yLo, yHi]; the result is written to `out`. */
   push(x: number, z: number, r: number, yLo: number, yHi: number, out: { x: number; z: number }): boolean {
     out.x = x; out.z = z;
