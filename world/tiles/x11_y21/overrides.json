@@ -347,9 +347,6 @@
     "a1286058342": {
       "remove": true
     },
-    "a1286058344": {
-      "remove": true
-    },
     "a1286058348": {
       "remove": true
     },
@@ -430,5 +427,5 @@
     }
   },
   "roads": {},
-  "notes": "Hillside housing on the western edge of Kathmandu around Buddha Chowk, below the forested slope of Raniban. 12 small footprints that sit across road surfaces are removed; footprints under 22 m2 and under 40 m2 with no storey count are set to one and two storeys; the Shar Minub monastery buildings and the Montessori school are styled."
+  "notes": "Hillside housing on the western edge of Kathmandu around Buddha Chowk, below the forested slope of Raniban. 11 small footprints that sit across road surfaces are removed; footprints under 22 m2 and under 40 m2 with no storey count are set to one and two storeys; the Shar Minub monastery buildings and the Montessori school are styled."
 }

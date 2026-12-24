@@ -11,7 +11,7 @@ Data notes: three footprints that sit inside a road surface are removed: two on 
 
 ## POIs
 
-- n4469659594 — गणेश स्थान (Ganesh Sthan) — Hindu worship point on the west edge at (13, 765); shrine prop
+- n4469659594 — गणेश स्थान (Ganesh Sthan) — Hindu worship point on the west edge at (13, 765); shrine prop nearby at (17, 761)
 - n4476654489 — मनाङ गुम्बा (Manang Gumba) — Buddhist worship point inside a three-storey block at (596, 307); building styled as a temple
 - n12309281301 — गणेश मन्दिर (विनायक मार्ग-३) (Ganesh Mandir, Binayak Marg-3) — Hindu worship point beside Binayak Marg at (538, 572); shrine prop
 - a1239896196, a1239896198, a1239896200 — Buddhist statue shrines — three small statue footprints in Amideva Buddha Park at (488, 131), (490, 123) and (491, 113)

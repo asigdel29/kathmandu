@@ -11,7 +11,7 @@
   {"type":"ped_spawn","x":142.7,"y":-6.67,"z":547.9,"rotY":0,"scale":1},
   {"type":"ped_spawn","x":759,"y":13.48,"z":26.5,"rotY":0,"scale":1},
   {"type":"ped_spawn","x":399.9,"y":-9,"z":597,"rotY":0,"scale":1},
-  {"type":"ped_spawn","x":313.1,"y":-11.35,"z":624.6,"rotY":0,"scale":1},
+  {"type":"ped_spawn","x":312.1,"y":-11.35,"z":624,"rotY":0,"scale":1},
   {"type":"ped_spawn","x":66.7,"y":13.83,"z":755.4,"rotY":0,"scale":1},
   {"type":"sign","x":521.8,"y":0.32,"z":790.2,"rotY":0.65,"scale":1},
   {"type":"sign","x":531.6,"y":-0.85,"z":783.9,"rotY":0.63,"scale":1},

@@ -316,22 +316,9 @@
       "style": "tin_shed",
       "roof": "flat"
     },
-    "a416391928": {
-      "remove": true
-    },
-    "a488710790": {
-      "remove": true
-    },
-    "a1299638052": {
-      "remove": true
-    },
     "a417620360": {
       "remove": true
-    },
-    "a1806212958": {
-      "remove": true
-    }
-  },
+    }},
   "roads": {},
-  "notes": "Residential and institutional district on the north-west foot of Swayambhu hill, around Halchowk and the Armed Police Force campus. Default storey count raised to 4; named schools, the police campus buildings, the Rumba store and the Ganesh temple are styled; five footprints crossed by a pedestrian lane and a service lane are removed."
+  "notes": "Residential and institutional district on the north-west foot of Swayambhu hill, around Halchowk and the Armed Police Force campus. Default storey count raised to 4; named schools, the police campus buildings, the Rumba store and the Ganesh temple are styled; one footprint on a service lane is removed."
 }

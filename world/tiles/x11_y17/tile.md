@@ -6,7 +6,7 @@
 - Schools and colleges are the tile's recurring landmark: about two dozen school, college and clinic buildings are scattered through the blocks, including Greenfield National College in the south and Kantipur College of Medical Sciences east of the Ring Road. They are styled as institutional buildings with the roof shapes tagged in OpenStreetMap.
 - Sensory detail: the one big open space is the grass and playing-pitch block in the middle of the tile, around (420, 420), an unbuilt gap in an otherwise continuous roofline.
 
-Data notes: nine footprints that sit inside the road surface (mostly beside the Ring Road at about (595, 460), plus a few at the tile edges) are removed. Small footprints with no tagged height get lower storey counts so they do not read as towers. There is no mapped place of worship in this tile, so no shrines are added.
+Data notes: one footprint that sits inside the road surface (a1808070832) is removed. Small footprints with no tagged height get lower storey counts so they do not read as towers. There is no mapped place of worship in this tile, so no shrines are added.
 
 ## POIs
 

@@ -149,9 +149,6 @@
     "a686524450": {
       "levels": 1
     },
-    "a686524464": {
-      "remove": true
-    },
     "a686524478": {
       "levels": 2
     },
@@ -214,9 +211,6 @@
     },
     "a686613550": {
       "levels": 2
-    },
-    "a686629174": {
-      "remove": true
     },
     "a686648784": {
       "levels": 1
@@ -591,5 +585,5 @@
     }
   },
   "roads": {},
-  "notes": "Hillside housing on the western edge of Kathmandu below the forested slope of Raniban, around Buddha Chowk and the Triten Norbutse Bonpo Monastery. Thirteen small footprints that sit across road surfaces are removed; footprints under 22 m2 and under 40 m2 with no storey count are set to one and two storeys; the monastery buildings, the Montessori school and the three polytunnels are styled."
+  "notes": "Hillside housing on the western edge of Kathmandu below the forested slope of Raniban, around Buddha Chowk and the Triten Norbutse Bonpo Monastery. Eleven small footprints that sit across road surfaces are removed; footprints under 22 m2 and under 40 m2 with no storey count are set to one and two storeys; the monastery buildings, the Montessori school and the three polytunnels are styled."
 }

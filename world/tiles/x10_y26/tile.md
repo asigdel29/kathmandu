@@ -16,7 +16,7 @@ Data notes: the zone stays `hills` with the default storeys. The five school blo
 - a450559062 - school block - three-storey gabled block of 237 m² at (719, 291)
 - a450570912 - Nagarjun Thula Gaun Higher Secondary School - three-storey school block of 108 m² at (87, 673); the name is from the live map
 - a450570914 - school block - four-storey gabled block of 33 m² at (98, 673)
-- a683259512 - Lahure - named house of 184 m² at (768, 158)
+- a683259512 - house - 184 m² at (768, 158)
 - w340428885 - unclassified road - the longest road, 1,061 m from the north edge at (586, 0) to the east edge at (800, 659)
 - a1858255126 - building - the largest footprint, 345 m² at (3, 756)
 
