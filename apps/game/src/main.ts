@@ -374,13 +374,16 @@ async function main(): Promise<void> {
   // Its textures are sent to the GPU before it is shown too, at most a millisecond of uploads a frame (#210), not all in its first frame.
   // The uploader is fetched after the first frame (the core JS stays as it is); until then the textures go with the first draw, under the loading screen.
   let uploads: TextureUploader | undefined;
-  defer('uploads', 0, () => import('./render/uploadBudget.ts').then((m) => { uploads = new m.TextureUploader((t) => renderer.initTexture(t)); uploads.eager = loading; }));
+  /** The landmarks' own uploader, never eager: a landmark is tens of 2048 px sheets, seconds of work if sent in one task. */
+  let heroUploads: TextureUploader | undefined;
+  defer('uploads', 0, () => import('./render/uploadBudget.ts').then((m) => { uploads = new m.TextureUploader((t) => renderer.initTexture(t)); uploads.eager = loading; heroUploads = new m.TextureUploader((t) => renderer.initTexture(t)); }));
   const precompile = (o: THREE.Object3D): Promise<void> => (uploads ? Promise.all([compileInScene(o), uploads.warm(o)]).then(() => undefined) : compileInScene(o));
   // The blur of the Walk lens is a 60-tap shader whose link holds a frame for the better part of 100 ms: it is linked before the lens first
   // draws it (a mode switch), and again whenever the frame's size gives it a new tap count.
   const linkBlur = (): Promise<void> => { const b = look.blurStandIn(); return compileInScene(b.object, b.target, false); }; // a full-screen pass is drawn alone, with no lights: its program is keyed on that
   look.blurChanged = () => { void linkBlur(); };
   streamer.precompile = precompile;
+  const precompileHero = (o: THREE.Object3D): Promise<void> => Promise.all([compileInScene(o), heroUploads?.warm(o)]).then(() => undefined);
   if (!lean) buildStreet(await loadStreet());
   /** Whether the game is up (`handedOff`): from then on the far landmarks are built, and the camera says where the player is. */
   let isUp = false;
@@ -391,7 +394,7 @@ async function main(): Promise<void> {
     return new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r),
       // The start waits for a landmark beside the player alone, the rest follow, printed off this thread. A capture run has
       // them all before its first frame, printed here.
-      ...(document.body.classList.contains('capture') ? {} : { later: handedOff, worker: true, precompile,
+      ...(document.body.classList.contains('capture') ? {} : { later: handedOff, worker: true, precompile: precompileHero,
         // Until the game is up the player stands at `start`: the camera is not there yet.
         focus: () => (!isUp ? start : director.drives ? director.view : player.position) }) });
   }, manifest);
