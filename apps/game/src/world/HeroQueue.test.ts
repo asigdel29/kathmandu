@@ -35,6 +35,26 @@ describe('the paper landmarks queue', () => {
     expect([...loader.groups().keys()]).toEqual(['beside', 'far']);
   }, 30_000);
 
+  it('waits for one whose ground the player is on, however far its anchor', async () => {
+    const wide = Manifest.parse({ ...manifest, heroes: { wide: { ...at(400), footprint: [[-390, -10], [390, -10], [390, 10], [-390, 10]] } } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', wide, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), later: new Promise<void>(() => {}) });
+    await loader.update(loaded);
+    expect([...loader.groups().keys()]).toEqual(['wide']);
+  }, 30_000);
+
+  it('leaves nothing behind when the tile goes while a landmark is being built', async () => {
+    const scene = new THREE.Scene(), walk = { set: vi.fn(), remove: vi.fn() }, physics = { addHero: vi.fn(), removeHero: vi.fn() };
+    const loader = new HeroLoader(scene, 'https://example.com/world/', manifest, () => 1400, { paper: fakePaper(), walk: walk as never, physics });
+    for (const ticks of [0, 1, 2]) { // before its cards are asked for, and while its sheets are being made
+      const started = loader.update(loaded);
+      for (let i = 0; i < ticks; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+      await loader.update(new Map());
+      await started;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect([scene.children.length, loader.groups().size, walk.set.mock.calls.length - walk.remove.mock.calls.length, physics.addHero.mock.calls.length - physics.removeHero.mock.calls.length], `gone after ${ticks}`).toEqual([0, 0, 0, 0]);
+    }
+  }, 30_000);
+
   it('waits for every one when there is no player to measure from', async () => {
     const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper: fakePaper() });
     await loader.update(loaded);

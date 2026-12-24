@@ -12,6 +12,8 @@ import type { PaperTextures } from '../lib/paperkit-3d.js';
 
 const SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15';
 const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/150.0 Mobile/15E148 Safari/604.1';
+const IPHONE_APP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+const IPHONE_AS_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Chrome/150.0 Mobile Safari/604.1';
 const CHROME = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0 Safari/537.36';
 
 /** What was asked of each canvas the build made. */
@@ -45,7 +47,7 @@ function cardsOfBuild(userAgent: string): Use[] {
 }
 
 describe('a landmark build and the GPU', () => {
-  it.each([['Safari', SAFARI], ['Chrome on an iPhone', IPHONE_CHROME]])('reads no card back in %s', (_, userAgent) => {
+  it.each([['Safari', SAFARI], ['Chrome on an iPhone', IPHONE_CHROME], ['a view inside an iPhone app', IPHONE_APP], ['an iPhone browser that calls itself Chrome', IPHONE_AS_CHROME]])('reads no card back in %s', (_, userAgent) => {
     const cards = cardsOfBuild(userAgent);
     expect(cards.length).toBeGreaterThan(100);
     expect(cards.filter((c) => c.reads > 0 || c.inMemory)).toEqual([]);

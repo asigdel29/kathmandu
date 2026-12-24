@@ -1042,7 +1042,7 @@ async function main(): Promise<void> {
     travel = new THREE.Vector3(at.x, 0, at.z);
     player.setActive(false);
     await streamer.update(travel, true);
-    await heroes.update(streamer.loaded());
+    await heroes.update(streamer.loaded(), at);
     syncWater(); syncPerches();
   };
   const startSail = async (boat: BoatKind, launchId: string) => {

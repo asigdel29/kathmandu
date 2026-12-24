@@ -554,10 +554,15 @@ function softLight(cb, cs) {
   return cb + (2 * cs - 1) * (d - cb);
 }
 /**
- * Game addition: whether the engine is WebKit (Safari, and every browser on an iPhone). There a canvas is drawn in another
- * process, so reading one back stops the page for tens of milliseconds, while the canvas's own soft-light costs little.
+ * Game addition: whether the engine is WebKit (Safari, and every browser on an iPhone or iPad). There a canvas is drawn in
+ * another process: reading a card back stops the page for tens of milliseconds, and so does scaling down a card that is
+ * kept in main memory, while the canvas's own soft-light costs little.
+ *
+ * The name of the browser decides, because nothing else can: WebKit answers `willReadFrequently` as other engines do, the
+ * print worker has no `window` or `CSS` to probe, and a timing probe on a busy phone could choose differently from one
+ * visit to the next. Each iPhone browser and in-app view is WebKit whatever it calls itself, so the device is enough there.
  */
-const readbackIsSlow = (ua = globalThis.navigator?.userAgent ?? '') => /AppleWebKit/.test(ua) && !/Chrome|Chromium/.test(ua);
+const readbackIsSlow = (ua = globalThis.navigator?.userAgent ?? '') => /iPhone|iPad|iPod/.test(ua) || (/AppleWebKit/.test(ua) && !/Chrome|Chromium/.test(ua));
 function applyTooth(g, W, H, a) {
   if (readbackIsSlow()) { // the same W3C blend as below, left to the canvas: nothing is read back
     g.save();

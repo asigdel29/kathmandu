@@ -12,15 +12,15 @@ import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import { addObjectWalls } from '../physics/meshWalls.ts';
 import { WallBuilder, type WallGrid } from '../physics/walls.ts';
 import type { WalkWorld } from '../physics/walker.ts';
-import { applyHeroTransform, heroModelUrl, heroTransform } from './heroPlace.ts';
+import { applyHeroTransform, HERO_SPAWN_OFFSET_M, heroModelUrl, heroTransform } from './heroPlace.ts';
 import { anchorHeight, frameHeightAt, type HeightFn, type TileHeights } from './heroFrame.ts';
 export { applyHeroTransform, HERO_SPAWN_OFFSET_M, heroModelUrl, heroSpawn, heroTransform, type HeroTransform } from './heroPlace.ts';
 export { frameHeightAt, type HeightFn } from './heroFrame.ts';
 
 /** How far from a hero's anchor the terrain it stands on is taken (m): its stairs and terraces reach a few hundred metres at most. */
 const HERO_GROUND_M = 250;
-/** A paper hero whose anchor is this near the player (m) is part of the start: `update` settles when these stand, and the far ones follow. */
-export const NEAR_HERO_M = 80;
+/** A paper hero whose ground (its footprint) is this near the player (m) is part of the start: `update` settles when these stand, and the far ones follow. */
+export const NEAR_HERO_M = HERO_SPAWN_OFFSET_M; // a `?hero=` start stands this far from the anchor
 /** A point on the ground (m, east and south of the city origin). */
 type Ground = { x: number; z: number };
 
@@ -67,20 +67,21 @@ export class HeroLoader {
   private built = new Map<string, PaperHero>();
 
   /**
+   * `at`: where the player is being taken, when that is not where `focus` says he is.
    * Starts loading every hero whose manifest `tile` is in `loaded` and whose anchor height is available (heightAt not undefined);
    * removes+disposes heroes whose tile is no longer loaded (they may load again later). Returns a promise that settles when the
    * heroes near the player (all of them without `focus`) have loaded; it never rejects.
    */
-  update(loaded: ReadonlyMap<string, unknown>): Promise<void> {
+  update(loaded: ReadonlyMap<string, unknown>, at?: Ground): Promise<void> {
     this.loaded = loaded;
     for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile)) { this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`); this.built.delete(slug); disposeGroup(g); this.placed.delete(slug); }
     for (const slug of this.queue) if (!loaded.has(this.manifest.heroes[slug]!.tile)) this.finish(slug);
-    const focus = this.opts.focus?.();
+    const focus = this.opts.focus && (at ?? this.opts.focus());
     const waited: Promise<void>[] = [];
     for (const [slug, hero] of Object.entries(this.manifest.heroes)) {
       if (!loaded.has(hero.tile) || this.placed.has(slug) || this.failed.has(slug)) continue;
       const a = lonLatToLocal(hero.lon, hero.lat);
-      const near = this.near(slug, focus);
+      const near = !focus || this.gap(slug, focus) <= NEAR_HERO_M;
       let done: Promise<void> | undefined = this.waits.get(slug)?.done;
       if (!done && !this.inFlight.has(slug) && this.heightAt(a.x, a.z) !== undefined) done = hero.paper ? this.enqueue(slug) : this.load(slug, hero);
       if (done && near) { waited.push(done); if (this.queue.has(slug)) this.urgent.add(slug); }
@@ -89,11 +90,11 @@ export class HeroLoader {
     return Promise.all(waited).then(() => undefined);
   }
 
-  /** Whether the start waits for this hero: it is beside the player, or there is no player to measure from. */
-  private near(slug: string, focus: Ground | undefined): boolean {
-    if (!focus) return true;
+  /** How far a point is from the ground a hero stands on (m): from its anchor, less the reach of its footprint; 0 or less is on it. */
+  private gap(slug: string, from: Ground): number {
     const h = this.manifest.heroes[slug]!, a = lonLatToLocal(h.lon, h.lat);
-    return Math.hypot(a.x - focus.x, a.z - focus.z) <= NEAR_HERO_M;
+    const reach = Math.max(0, ...((h.footprint ?? []) as [number, number][]).map(([x, z]) => Math.hypot(x, z))) * h.scale;
+    return Math.hypot(a.x - from.x, a.z - from.z) - reach;
   }
 
   private enqueue(slug: string): Promise<void> {
@@ -116,8 +117,7 @@ export class HeroLoader {
     const focus = this.opts.focus?.();
     let best = '', far = Infinity;
     for (const slug of slugs) {
-      const h = this.manifest.heroes[slug]!, a = lonLatToLocal(h.lon, h.lat);
-      const d = focus ? Math.hypot(a.x - focus.x, a.z - focus.z) : 0;
+      const d = focus ? this.gap(slug, focus) : 0;
       if (d < far) { best = slug; far = d; }
     }
     return best;
