@@ -19,6 +19,10 @@ export { frameHeightAt, type HeightFn } from './heroFrame.ts';
 
 /** How far from a hero's anchor the terrain it stands on is taken (m): its stairs and terraces reach a few hundred metres at most. */
 const HERO_GROUND_M = 250;
+/** A paper hero whose anchor is this near the player (m) is part of the start: `update` settles when these stand, and the far ones follow. */
+export const NEAR_HERO_M = 80;
+/** A point on the ground (m, east and south of the city origin). */
+type Ground = { x: number; z: number };
 
 function disposeGroup(group: THREE.Object3D): void {
   group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
@@ -44,25 +48,93 @@ export class HeroLoader {
   private inFlight = new Set<string>();
   private failed = new Set<string>();
   private loaded: ReadonlyMap<string, unknown> = new Map();
+  /** Paper heroes wanted and not yet started. They are built one at a time: a hero is a lot of drawing on this thread. */
+  private queue = new Set<string>();
+  /** For each hero queued or being built: the promise `update` hands out, and what settles it. */
+  private waits = new Map<string, { done: Promise<void>; settle: () => void }>();
+  private building = false;
+  /** The queued heroes a caller of `update` waits for: they are built before the game is up, the others after. */
+  private urgent = new Set<string>();
+  private up: boolean;
   /**
    * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
    * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
    */
-  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[] } = {}) {}
+  constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean } = {}) {
+    this.up = !opts.later;
+    void opts.later?.then(() => { this.up = true; void this.drain(); });
+  }
   private built = new Map<string, PaperHero>();
 
-  /** Starts loading every hero whose manifest `tile` is in `loaded` and whose anchor height is available (heightAt not undefined); removes+disposes heroes whose tile is no longer loaded (they may load again later). Returns a promise that settles when the loads started by this call have finished (never rejects). */
+  /**
+   * Starts loading every hero whose manifest `tile` is in `loaded` and whose anchor height is available (heightAt not undefined);
+   * removes+disposes heroes whose tile is no longer loaded (they may load again later). Returns a promise that settles when the
+   * heroes near the player (all of them without `focus`) have loaded; it never rejects.
+   */
   update(loaded: ReadonlyMap<string, unknown>): Promise<void> {
     this.loaded = loaded;
     for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile)) { this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`); this.built.delete(slug); disposeGroup(g); this.placed.delete(slug); }
-    const started: Promise<void>[] = [];
+    for (const slug of this.queue) if (!loaded.has(this.manifest.heroes[slug]!.tile)) this.finish(slug);
+    const focus = this.opts.focus?.();
+    const waited: Promise<void>[] = [];
     for (const [slug, hero] of Object.entries(this.manifest.heroes)) {
-      if (!loaded.has(hero.tile) || this.placed.has(slug) || this.inFlight.has(slug) || this.failed.has(slug)) continue;
+      if (!loaded.has(hero.tile) || this.placed.has(slug) || this.failed.has(slug)) continue;
       const a = lonLatToLocal(hero.lon, hero.lat);
-      if (this.heightAt(a.x, a.z) === undefined) continue;
-      started.push(this.load(slug, hero));
+      const near = this.near(slug, focus);
+      let done: Promise<void> | undefined = this.waits.get(slug)?.done;
+      if (!done && !this.inFlight.has(slug) && this.heightAt(a.x, a.z) !== undefined) done = hero.paper ? this.enqueue(slug) : this.load(slug, hero);
+      if (done && near) { waited.push(done); if (this.queue.has(slug)) this.urgent.add(slug); }
     }
-    return Promise.all(started).then(() => undefined);
+    void this.drain();
+    return Promise.all(waited).then(() => undefined);
+  }
+
+  /** Whether the start waits for this hero: it is beside the player, or there is no player to measure from. */
+  private near(slug: string, focus: Ground | undefined): boolean {
+    if (!focus) return true;
+    const h = this.manifest.heroes[slug]!, a = lonLatToLocal(h.lon, h.lat);
+    return Math.hypot(a.x - focus.x, a.z - focus.z) <= NEAR_HERO_M;
+  }
+
+  private enqueue(slug: string): Promise<void> {
+    let settle!: () => void;
+    const done = new Promise<void>((resolve) => { settle = resolve; });
+    this.waits.set(slug, { done, settle });
+    this.queue.add(slug);
+    return done;
+  }
+
+  private finish(slug: string): void {
+    this.queue.delete(slug);
+    this.urgent.delete(slug);
+    this.waits.get(slug)?.settle();
+    this.waits.delete(slug);
+  }
+
+  /** Of `slugs`, the hero nearest the player, as he is now. */
+  private nearest(slugs: ReadonlySet<string>): string {
+    const focus = this.opts.focus?.();
+    let best = '', far = Infinity;
+    for (const slug of slugs) {
+      const h = this.manifest.heroes[slug]!, a = lonLatToLocal(h.lon, h.lat);
+      const d = focus ? Math.hypot(a.x - focus.x, a.z - focus.z) : 0;
+      if (d < far) { best = slug; far = d; }
+    }
+    return best;
+  }
+
+  /** Build the queued heroes, one at a time, a frame apart; until the game is up, only those waited for. */
+  private async drain(): Promise<void> {
+    if (this.building) return;
+    this.building = true;
+    for (let from = this.up ? this.queue : this.urgent; from.size; from = this.up ? this.queue : this.urgent) {
+      const slug = this.nearest(from);
+      this.queue.delete(slug);
+      await this.buildPaper(slug, this.manifest.heroes[slug]!);
+      this.finish(slug);
+      await nextFrame();
+    }
+    this.building = false;
   }
 
   /**
@@ -100,7 +172,7 @@ export class HeroLoader {
       // the worker prints on the same ground the build below will stand on, so its cards are taken from the record
       const at = lonLatToLocal(hero.lon, hero.lat);
       const tiles = this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
-      const records = await prints.prepare({ kind: 'hero', slug, recipe, footprint, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles });
+      const records = await prints.prepare({ kind: 'hero', slug, recipe, footprint, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles }, this.opts.worker);
       // the tile went away while the cards were being printed: drop them
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { if (records) releasePrints(records); return; }
       const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, this.heightAt), anchorHeight: anchorHeight(hero, this.heightAt) });
@@ -127,7 +199,6 @@ export class HeroLoader {
   }
 
   private async load(slug: string, hero: ManifestHero): Promise<void> {
-    if (hero.paper) { await this.buildPaper(slug, hero); return; }
     if (!hero.sha256) { this.failed.add(slug); console.warn(`hero ${slug}: neither a paper recipe nor a model`); return; }
     // a model file: a legacy hero, rebuilt as paper by its hero card
     const url = heroModelUrl(this.worldBase, slug, hero.sha256);

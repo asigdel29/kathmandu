@@ -553,7 +553,22 @@ function softLight(cb, cs) {
   const d = cb <= 0.25 ? ((16 * cb - 12) * cb + 4) * cb : Math.sqrt(cb);
   return cb + (2 * cs - 1) * (d - cb);
 }
+/**
+ * Game addition: whether the engine is WebKit (Safari, and every browser on an iPhone). There a canvas is drawn in another
+ * process, so reading one back stops the page for tens of milliseconds, while the canvas's own soft-light costs little.
+ */
+const readbackIsSlow = (ua = globalThis.navigator?.userAgent ?? '') => /AppleWebKit/.test(ua) && !/Chrome|Chromium/.test(ua);
 function applyTooth(g, W, H, a) {
+  if (readbackIsSlow()) { // the same W3C blend as below, left to the canvas: nothing is read back
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'soft-light';
+    g.globalAlpha = a;
+    g.fillStyle = g.createPattern(neutralTooth(), 'repeat');
+    g.fillRect(0, 0, W, H);
+    g.restore();
+    return;
+  }
   const tc = neutralTooth(), S = tc.width;
   if (!_toothA) { const d = tc.getContext('2d').getImageData(0, 0, S, S).data; _toothA = new Uint8Array(S * S); for (let i = 0; i < S * S; i++) _toothA[i] = d[i * 4]; }
   const T = _toothA, L = softLightLUT(a), A = Math.round(a * 255), pow2 = (S & (S - 1)) === 0, mk = S - 1;
@@ -593,7 +608,8 @@ function printCardNow(pts, { pxPerUnit = 64, scale = 1, sheet = null, seed = 1, 
   // too, so the card reads the same, only sharper
   const ppu = Math.min(pxPerUnit * scale, maxPx * scale / Math.max(box.w, box.h));
   const W = Math.max(2, Math.ceil(box.w * ppu)), H = Math.max(2, Math.ceil(box.h * ppu));
-  const c = makeCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true }); // CPU raster: many small draws + one upload; far faster than a GPU canvas flushed by readbacks
+  // CPU raster: many small draws + one upload; far faster than a GPU canvas flushed by readbacks. Not in WebKit: see readbackIsSlow.
+  const c = makeCanvas(W, H), g = c.getContext('2d', { willReadFrequently: !readbackIsSlow() });
   const r = rng(seed);
   g.setTransform(ppu, 0, 0, -ppu, -box.x0 * ppu, box.y1 * ppu);
   const px = scale / ppu;   // one reference print pixel in shape units (details sized in px keep their size)

@@ -3,12 +3,15 @@
  * and check that it draws a picture with no page error. `bun run smoke` runs it in Chromium, WebKit (the engine of
  * Safari) and Firefox; `playwright.smoke.config.ts` says where. Each page writes its figures to
  * `dist/smoke/<browser>-<page>.json` and a screenshot beside it; `bun apps/game/smoke/report.ts` prints the table.
+ * `KTM_SMOKE_MANIFEST=<file>` serves that manifest in place of the world's: the check of a publish before it goes live.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { frameStats, frameVerdict, type SmokeResult } from './frame.ts';
 
 const OUT = new URL('../../../dist/smoke/', import.meta.url);
+const MANIFEST = process.env.KTM_SMOKE_MANIFEST && resolve(process.env.INIT_CWD ?? process.cwd(), process.env.KTM_SMOKE_MANIFEST);
 
 // The weather and the date are pinned so a run does not wait on the live feed or change with the season; the tile
 // page also pins noon, because without `t` the game runs on the real time of Kathmandu.
@@ -28,6 +31,10 @@ for (const p of PAGES) {
   test(`${p.page}: ${p.url} loads and draws`, async ({ page, browserName, browser }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => { errors.push(String(e.message ?? e).split('\n')[0]!); });
+    if (MANIFEST) {
+      expect(existsSync(MANIFEST), `KTM_SMOKE_MANIFEST ${MANIFEST}`).toBe(true); // a wrong path must not pass on the live manifest
+      await page.route('**/manifest.json*', (r) => r.fulfill({ path: MANIFEST, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }));
+    }
     const t0 = Date.now();
     await page.goto(p.url);
     await page.waitForFunction(() => {

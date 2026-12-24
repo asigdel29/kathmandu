@@ -88,9 +88,10 @@ class PrintService {
   /**
    * The record of a build's prints, drawn in a worker. One caller consumes it (the pictures are released once replayed);
    * asking again for a build that is still in flight returns the same record, so ask once per build.
+   * `always` uses the worker even while `enabled` is off: for a build that would stop the page for seconds on this thread.
    */
-  prepare(job: PrintJob): Promise<PrintRecord[] | undefined> {
-    const pool = this.available ? this.pool! : [];
+  prepare(job: PrintJob, always = false): Promise<PrintRecord[] | undefined> {
+    const pool = always || this.enabled ? this.workers() : [];
     if (!pool.length) return Promise.resolve(undefined);
     const key = jobKey(job);
     const have = this.inflight.get(key);
