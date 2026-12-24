@@ -140,12 +140,14 @@ export class HeroLoader {
     return best;
   }
 
-  /** Build the queued heroes, one at a time, a frame apart; until the game is up, only those waited for. */
+  /** Build the queued heroes, one at a time, a frame apart: those around the player first, and until the game is up only those. */
   private async drain(): Promise<void> {
     if (this.building) return;
     this.building = true;
     try {
-      for (let from = this.up ? this.queue : this.urgent; from.size; from = this.up ? this.queue : this.urgent) {
+      // the far ones wait while one around the player is still to come: it gets the workers and this thread
+      const next = () => (this.up && !this.urgent.size ? this.queue : this.urgent);
+      for (let from = next(); from.size; from = next()) {
         this.printAhead(from);
         const slug = await this.readiest(from);
         if (slug === undefined) continue;
