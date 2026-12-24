@@ -326,17 +326,22 @@ test.describe('every phone size', () => {
     await expect(toast('second')).toHaveCount(0);
   });
 
-  test('toasts cut while they wait leave at once, and the next one shows', async ({ page }) => {
+  test('a plain toast is cut before the narrative ones, and one cut while it waits leaves at once', async ({ page }) => {
     test.setTimeout(420_000);
     await load(page);
     await page.evaluate(() => {
       const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
       toaster.tick = () => {};
-      for (let id = 1; id <= 5; id++) toaster.show({ id, tone: 'plain', text: `toast ${id}` });
+      toaster.show({ id: 1, tone: 'narrative', text: 'toast 1' });
     });
-    // five fast ones: the first fades out, the second was never drawn, and the third takes the slot well before the 6 s fallback
-    await expect(page.locator('#toasts .toast', { hasText: 'toast 2' })).toHaveCount(0, { timeout: 1_000 });
-    await expect(page.locator('#toasts .toast', { hasText: 'toast 3' })).toBeVisible({ timeout: 4_000 });
+    await expect(page.locator('#toasts .toast')).toBeVisible();
+    // read in the same task as the fourth show: a card that waits has no transition, so nothing may be left to wait for
+    const left = await page.evaluate(() => {
+      const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
+      for (const [id, tone] of [[2, 'plain'], [3, 'narrative'], [4, 'narrative']] as const) toaster.show({ id, tone, text: `toast ${id}` });
+      return [...document.querySelectorAll('#toasts .toast-text')].map((e) => e.textContent);
+    });
+    expect(left).toEqual(['toast 1', 'toast 3', 'toast 4']);
   });
 
   test('no key is named on a touch screen, and at a short height the mode bar still picks a vehicle', async ({ page }) => {
