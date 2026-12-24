@@ -36,8 +36,11 @@ export class Input {
   /**
    * The device the player used last, for the prompts: a key of the keyboard or a mouse press is `key`, a finger is `touch`;
    * the gamepad's reader sets `pad` (its buttons arrive as key events the page sends, which are not trusted, so they leave this as it is).
+   * On a touch screen (a coarse pointer) there are no keys to name, so what counts as `key` elsewhere is `touch` there.
    */
-  lastDevice: Device = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'key';
+  lastDevice: Device;
+  /** The device a trusted key or a mouse press stands for on this screen. */
+  private readonly keyDevice: Device = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'key';
   private axes: DriveAxes = { throttle: 0, steer: 0, handbrake: false };
   private down = new Set<string>();
   private pressed = new Set<string>();
@@ -50,9 +53,10 @@ export class Input {
    * a key pressed is turned into its action's code here, and a key an action has left answers to nothing.
    */
   constructor(private canvas: HTMLElement, readonly keys: KeyMap = gameKeys) {
+    this.lastDevice = this.keyDevice;
     window.addEventListener('keydown', (e) => {
       const t0 = performance.now();
-      if (e.isTrusted) this.lastDevice = 'key';
+      if (e.isTrusted) this.lastDevice = this.keyDevice;
       const code = this.codeOf(e);
       if (code === undefined || !TRACKED.has(code) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (code === 'Space' || code === 'Backspace' || code.startsWith('Arrow') || code.startsWith('Page') || code === 'Home' || code !== e.code) e.preventDefault();
@@ -61,7 +65,7 @@ export class Input {
       latency.input('key', e.timeStamp, t0);
     });
     window.addEventListener('keyup', (e) => { const t0 = performance.now(); const code = this.codeOf(e); if (code !== undefined) this.down.delete(code); latency.input('key', e.timeStamp, t0); });
-    window.addEventListener('pointerdown', (e) => { this.lastDevice = e.pointerType === 'touch' ? 'touch' : 'key'; }, { capture: true, passive: true });
+    window.addEventListener('pointerdown', (e) => { this.lastDevice = e.pointerType === 'touch' ? 'touch' : this.keyDevice; }, { capture: true, passive: true });
     // a binding changed while a key was held: let go of everything, so no action stays down
     this.keys.onChange(() => { this.down.clear(); this.pressed.clear(); });
     window.addEventListener('blur', () => { this.down.clear(); });

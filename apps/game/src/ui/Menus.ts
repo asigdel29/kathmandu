@@ -47,6 +47,8 @@ export class PaperMenus {
   private readonly controls: Card;
   private readonly walkGrid: HTMLElement;
   private readonly exploreGrid: HTMLElement;
+  /** What the card lists on a touch screen, where there are no keys: the thumbs' moves. Filled when the card opens. */
+  private readonly touchGrid = h('div', { class: 'grid touch', hidden: '' });
 
   /** The controls card lists the keys of the active camera: Explore (the map camera) or Walk. Instant. */
   setCameraMode(mode: 'explore' | 'walk'): void {
@@ -84,7 +86,7 @@ export class PaperMenus {
     this.setCameraMode('explore');
     const gotIt = h('button', { class: 'btn primary', type: 'button' }, h('span', { text: t('controls.gotIt') }), cap('Esc'));
     const controlsHinge = h('div', { class: 'stack controls' }, sheet('back2'), sheet('back1'),
-      h('div', { class: 'sheet front' }, heading('नियन्त्रण', 'Controls'), this.exploreGrid, this.walkGrid, h('div', { class: 'foot' }, h('span', { text: t('controls.stays') }), gotIt)));
+      h('div', { class: 'sheet front' }, heading('नियन्त्रण', 'Controls'), this.exploreGrid, this.walkGrid, this.touchGrid, h('div', { class: 'foot' }, h('span', { text: t('controls.stays') }), gotIt)));
     this.controls = new Card(h('div', { class: 'bottom', role: 'dialog', 'aria-label': t('controls.title'), 'data-card': 'controls' }, controlsHinge), controlsHinge, 'bottom');
     pressable(gotIt, () => this.dismissControls('pointer'));
 
@@ -102,7 +104,14 @@ export class PaperMenus {
   get controlsOpen(): boolean { return this.controls.isOpen; }
 
   /** Show the controls card over the pause menu. */
-  openControls(trigger: Trigger): void { this.controls.set(true, trigger); }
+  openControls(trigger: Trigger): void {
+    // the words are the first-run steps' own, in the late chunk that is up by the time a button can be pressed
+    if (matchMedia('(pointer: coarse)').matches) void import('./firstSteps.ts').then(({ touchMoves }) => {
+      this.touchGrid.replaceChildren(...touchMoves().map((text) => h('div', { text })));
+      this.touchGrid.hidden = false;
+    });
+    this.controls.set(true, trigger);
+  }
 
   private dismissControls(trigger: Trigger): void { this.controls.set(false, trigger); }
 

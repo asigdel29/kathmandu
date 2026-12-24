@@ -28,19 +28,19 @@ function badTargets(page: Page): Promise<string[]> {
   }), MIN_TARGET);
 }
 
-/** The pairs of parts on show that lie on each other. */
+/** The pairs of parts on show that lie on each other: any two elements, also two that one selector finds. */
 function overlaps(page: Page, selectors: string[]): Promise<string[]> {
   return page.evaluate((list) => {
     const boxes = list.flatMap((s) => [...document.querySelectorAll<HTMLElement>(s)]
       .filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('[inert]'))
-      .map((e) => ({ s, r: e.getBoundingClientRect() })));
+      .map((e) => ({ s, e, r: e.getBoundingClientRect() })));
     return boxes.flatMap((a, i) => boxes.slice(i + 1)
-      .filter((b) => a.s !== b.s && a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1)
+      .filter((b) => !a.e.contains(b.e) && !b.e.contains(a.e) && a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1)
       .map((b) => `${a.s} on ${b.s}`));
   }, selectors);
 }
 
-const HUD = ['#hud .tag.place', '#hud .tag.clock', '.hud-tr .btn', '.hud-cam', '#modebar', '#layers-btn', '#mission .tag.idle', '#minimap', '.hud-br .tag', '.touch-btn', '.touch-stick-hint'];
+const HUD = ['#hud .tag.place', '#hud .tag.clock', '.hud-tr .btn', '.hud-cam .btn', '.ex-counter', '#modebar', '#layers-btn', '#mission .tag.idle', '#mission .tag.prompt', '#minimap', '#waypoint .tag', '.hud-br .tag', '.hud-bc .tag', '.tag.activity', '#air-health', '.touch-btn', '.touch-stick-hint'];
 
 /** A panel fits the screen; whatever it cannot show, a finger can scroll to. */
 async function fits(page: Page, selector: string): Promise<void> {
@@ -222,7 +222,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 interface ToastWindow { __ktm: { drive: { toaster: { show(t: object): void; tick(ms: number): void } } } }
 
 /** The sizes a phone gives the page, with and without the browser's bars. */
-const SIZES = [[360, 640], [375, 667], [390, 664], [360, 780], [360, 801], [360, 840], [390, 801], [390, 844], [412, 915], [667, 375], [740, 360], [844, 390], [932, 430]] as const;
+const SIZES = [[360, 640], [375, 667], [390, 664], [360, 780], [360, 801], [360, 840], [390, 801], [390, 844], [412, 915], [667, 375], [740, 360], [844, 390], [932, 430], [568, 320], [667, 280], [844, 280]] as const;
 /** Touch screens too large for a phone's rows: they keep the wide layout. */
 const TABLETS = [[768, 1024], [800, 600], [1024, 768], [1280, 800]] as const;
 /** A toast of two lines, a text and its detail, as a ride's end shows. */
@@ -233,22 +233,25 @@ const LONG_NE = 'दृश्य घुमाउन: स्क्रिनको
 test.describe('every phone size', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('the step, a toast, the controls, the map and the walker keep clear of each other', async ({ page }, info) => {
-    test.setTimeout(1_200_000); // some forty layouts on a software renderer
+  test('every part of the HUD keeps clear of every other and of the walker, at every size', async ({ page }, info) => {
+    test.setTimeout(2_400_000); // some hundred layouts on a software renderer
     await page.goto(`${QUERY}&lang=ne`);
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 150_000 });
-    const parts = [...HUD.filter((s) => s !== '.hud-cam'), '.hud-cam .btn', '.ex-counter', '#toasts .toast', '#hud .tag.step', '#mission .tag.prompt'];
+    const parts = [...HUD, '#toasts .toast', '#hud .tag.step'];
+    // the feed of the aircraft is taken to be down, so its banner is one of the parts
+    await page.locator('#air-health').evaluate((tag) => { tag.removeAttribute('hidden'); Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
     const bad: string[] = [];
     const measure = async (label: string) => {
       await page.waitForTimeout(1200); // tags that rise have come to rest
-      // a tablet keeps the wide layout, whose own crowding is not this check's: it holds the toast clear, and the counter off the place name
-      const tablet = TABLETS.some(([w, h]) => w === page.viewportSize()!.width && h === page.viewportSize()!.height);
-      for (const pair of await overlaps(page, parts)) if (!tablet || /toast|tag\.place on \.ex-counter|ex-counter on #hud \.tag\.place/.test(pair)) bad.push(`${label}: ${pair}`);
+      const at = `${label} ${page.viewportSize()!.width}x${page.viewportSize()!.height}`;
+      const before = bad.length;
+      for (const pair of await overlaps(page, parts)) bad.push(`${at}: ${pair}`);
+      for (const target of await badTargets(page)) bad.push(`${at}: ${target}`);
       for (const part of ['#toasts .toast', '#hud .tag.step', '#mission .tag.idle', '#mission .tag.prompt']) {
-        if (await page.locator(part).first().isVisible() && await overWalker(page, part)) bad.push(`${label}: ${part} on the walker`);
+        if (await page.locator(part).first().isVisible() && await overWalker(page, part)) bad.push(`${at}: ${part} on the walker`);
       }
-      const shot = page.viewportSize()!;
-      await page.screenshot({ path: info.outputPath(`${label.replace(/ /g, '-')}-${shot.width}x${shot.height}.png`), timeout: 120_000 });
+      // a picture of a layout only where it fails: a software renderer takes long over each one
+      if (bad.length > before) await page.screenshot({ path: info.outputPath(`${at.replace(/ /g, '-')}.png`), timeout: 120_000 });
     };
     const sweep = async (mode: 'drive' | 'walk' | 'mission', sizes: readonly (readonly [number, number])[] = SIZES) => {
       for (const [width, height] of sizes) {
@@ -256,8 +259,8 @@ test.describe('every phone size', () => {
         if (mode === 'walk') {
           await expect(page.locator('#hud .tag.step')).toBeVisible();
           await page.evaluate((words) => { document.querySelector('#hud .tag.step .what')!.textContent = words; }, LONG_NE);
-          await measure(`${width}x${height} walk step`);
-        }
+          await measure('walk step');
+        } else await measure(mode);
         // the toast's clock stands still while it is measured: a slow renderer takes longer than a toast stays
         await page.evaluate((toast) => {
           const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
@@ -265,7 +268,7 @@ test.describe('every phone size', () => {
           toaster.show(toast);
         }, TOAST_NE);
         for (const line of ['.toast-text', '.toast-detail']) await expect(page.locator(`#toasts ${line}`), 'the toast has two lines').toBeVisible();
-        await measure(`${width}x${height} ${mode} toast`);
+        await measure(`${mode} toast`);
         await expect(page.locator('#toasts .toast'), 'the toast was there to be measured').toHaveCount(1);
         await page.evaluate(() => {
           const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
@@ -275,17 +278,27 @@ test.describe('every phone size', () => {
         await expect(page.locator('#toasts .toast')).toHaveCount(0);
       }
     };
-    await sweep('drive');
+    const all = [...SIZES, ...TABLETS];
+    await sweep('drive', all);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('.touch-door').tap();
     await expect(page.locator('#hud .tag.step')).toBeVisible();
-    // the step goes for good after three minutes of play, and this sweep can take longer: it is held on show
-    await page.locator('#hud .tag.step').evaluate((tag) => { Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
+    // the step goes for good after three minutes of play, and this sweep can take longer: it is held away, and then on show
+    const hold = (hidden: boolean) => page.locator('#hud .tag.step').evaluate((tag, value) => {
+      tag.toggleAttribute('hidden', value);
+      Object.defineProperty(tag, 'hidden', { get: () => value, set: () => {}, configurable: true });
+    }, hidden);
+    await hold(true);
+    for (const [width, height] of all) {
+      await page.setViewportSize({ width, height });
+      await measure('walk');
+    }
+    await hold(false);
     await sweep('walk');
     await sweep('walk', TABLETS);
     await page.evaluate(() => { (window as unknown as { __ktm: { missions: { accept(which: number): boolean } } }).__ktm.missions.accept(0); });
     await expect(page.locator('#mission .tag.prompt')).toBeVisible();
-    await sweep('mission', TABLETS);
+    await sweep('mission', all);
     expect(bad).toEqual([]);
   });
 
@@ -311,5 +324,34 @@ test.describe('every phone size', () => {
     await expect(toast('second'), 'it kept its time while it waited').toBeVisible();
     await pass(1_000);
     await expect(toast('second')).toHaveCount(0);
+  });
+
+  test('toasts cut while they wait leave at once, and the next one shows', async ({ page }) => {
+    test.setTimeout(420_000);
+    await load(page);
+    await page.evaluate(() => {
+      const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
+      toaster.tick = () => {};
+      for (let id = 1; id <= 5; id++) toaster.show({ id, tone: 'plain', text: `toast ${id}` });
+    });
+    // five fast ones: the first fades out, the second was never drawn, and the third takes the slot well before the 6 s fallback
+    await expect(page.locator('#toasts .toast', { hasText: 'toast 2' })).toHaveCount(0, { timeout: 1_000 });
+    await expect(page.locator('#toasts .toast', { hasText: 'toast 3' })).toBeVisible({ timeout: 4_000 });
+  });
+
+  test('no key is named on a touch screen, and at a short height the mode bar still picks a vehicle', async ({ page }) => {
+    test.setTimeout(420_000);
+    await page.setViewportSize({ width: 568, height: 320 });
+    await load(page);
+    await page.keyboard.press('Shift'); // a key the browser trusts, as from a paired or an on-screen keyboard
+    await page.waitForTimeout(1000);
+    await expect(page.locator('#hud .tag.reach')).toBeHidden();
+    await page.locator('#modebar .mode-btn').nth(1).tap();
+    await expect(page.locator('#drive-picker')).toHaveAttribute('data-open', 'true');
+    await page.locator('#drive-picker .pk-close').tap();
+    await page.locator('.hud-tr button[aria-label^="Pause"]').tap();
+    await page.locator('[data-card="pause"] button', { hasText: 'Controls' }).tap();
+    await expect(page.locator('[data-card="controls"] .grid.touch > div').first()).toBeVisible();
+    await expect(page.locator('[data-card="controls"] .key:visible')).toHaveCount(0);
   });
 });

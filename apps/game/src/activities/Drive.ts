@@ -53,6 +53,8 @@ export interface DriveKeys {
   fly?: boolean;
   /** A mode change is under way (the world streams in at the far end): the picker keys wait. */
   busy?: boolean;
+  /** The player paused the game: the toasts keep their time. */
+  paused?: boolean;
   /** The digit key 1-9 pressed this frame (0 and none are undefined): chooses a row of an open Sail or Fly picker, else answers a question card (1 or 2). */
   digit?: number;
   /** The mode the game is in, for the tab that shows it. */
@@ -140,7 +142,7 @@ export class DriveUi {
   update(frameDt: number, t: ActivityTick | null, keys: DriveKeys): void {
     this.data.sync(this.o.tiles());
     const wall = this.clock.delta();
-    this.toaster.tick(wall);
+    this.toaster.tick(keys.paused ? 0 : wall);
     this.pickers.update(wall / 1000);
     if (!keys.busy) {
       if (keys.picker) { this.pickers.closeAll('key'); this.picker.toggle('key'); }
