@@ -35,6 +35,12 @@ describe('the service worker and a page in place of a script', () => {
     const network = (init?: RequestInit) => answer(init?.cache === 'reload' ? 'script' : 'page');
     expect(await ask(answer('page'), network)).toEqual({ body: 'script', kept: 'script' });
   });
+  it('asks one time for a file that the host does not have', async () => {
+    let asked = 0;
+    const missing = () => { asked += 1; return new Response('none', { status: 404, headers: { 'content-type': 'text/html' } }); };
+    expect((await ask(undefined, missing)).kept).toBeUndefined();
+    expect(asked).toBe(1);
+  });
   it('has a page for paths that do not exist, so the host answers 404', () => {
     expect(existsSync(new URL('../../public/404.html', import.meta.url))).toBe(true);
   });

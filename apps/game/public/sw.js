@@ -22,7 +22,8 @@ async function cacheFirst(event) {
   const hit = await cache.match(event.request.url, { ignoreVary: true });
   if (hit && !isPage(hit)) return hit;
   let res = await fetch(event.request);
-  if (isPage(res)) res = await fetch(event.request, { cache: 'reload' }); // the browser's own cache can hold the page too
+  // the browser's own cache can hold the page too; a 404 is a true answer, and is not asked for again
+  if (res.status === 200 && isPage(res)) res = await fetch(event.request, { cache: 'reload' });
   if (res.status === 200 && !isPage(res)) event.waitUntil(cache.put(event.request.url, res.clone()).catch(() => undefined));
   return res;
 }
