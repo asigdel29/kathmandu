@@ -14,7 +14,7 @@
  */
 import type { PrintOptions, PrintResult } from '../lib/paperkit-2d.js';
 import type { DrawingOptions } from '../lib/paperkit-2d.js';
-import { setDrawingHook, setPrintHook } from '../lib/paperkit-2d.js';
+import { readbackIsSlow, setDrawingHook, setPrintHook } from '../lib/paperkit-2d.js';
 
 type Pt = readonly [number, number];
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -73,6 +73,9 @@ export function drawingSig(o: DrawingOptions): string {
 export type Detach = (c: AnyCanvas) => Picture;
 const detachOffscreen: Detach = (c) => { const g = (c as OffscreenCanvas).getContext('2d') as OffscreenCanvasRenderingContext2D; return { width: c.width, height: c.height, data: g.getImageData(0, 0, c.width, c.height).data }; };
 
+/** A picture taken off its canvas as a bitmap: nothing is read back, so it is what a WebKit worker hands over (see readbackIsSlow). */
+export const detachBitmap: Detach = (c) => (c as OffscreenCanvas).transferToImageBitmap();
+
 /**
  * Run `fn` and record every print it makes. Used in the worker. The pictures are taken after `fn` returns, so the build
  * can go on using its canvases (as textures, as the faces of layered cards) until it is done.
@@ -117,10 +120,10 @@ export function releasePrints(records: readonly PrintRecord[]): void {
 
 const mainCanvas = (w: number, h: number): AnyCanvas => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
-/** A canvas holding a picture. The same kind of context the kit draws with (CPU raster, read back often). */
+/** A canvas holding a picture. The same kind of context the kit draws with: in WebKit on the GPU, as nothing reads it back there. */
 function paint(img: Picture, make: (w: number, h: number) => AnyCanvas): AnyCanvas {
   const c = make(img.width, img.height);
-  const g = c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+  const g = c.getContext('2d', { willReadFrequently: !readbackIsSlow() }) as CanvasRenderingContext2D;
   if ('close' in img) g.drawImage(img, 0, 0); else g.putImageData(new ImageData(img.data as Uint8ClampedArray<ArrayBuffer>, img.width, img.height), 0, 0);
   closePicture(img);
   return c;
