@@ -71,6 +71,7 @@ export const EN = {
   'weather.live': 'Live',
   'layers.title': 'Layers',
   'layers.air': 'Air traffic',
+  'layers.feedDown': 'feed down',
 } as const;
 
 /** Every key: the first frame's (`EN`, here) and the rest (`EN_LATE`, which comes with the code that prints it). */

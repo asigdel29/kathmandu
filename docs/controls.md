@@ -80,11 +80,14 @@ Layers, the minimap, the missions tag and the speed tag are between the two thum
 On a phone (600 px of width or less when upright, 500 px of height or less on its side), the step tag and the toasts use the row
 of the place name, one at a time. The toast comes first. A second toast waits for the first, and then shows for its full time.
 The place name does not show at that time. The counter is in the row of the clock. The clock shows the time only.
-The mission prompt uses the same row, in a small size. It hides while a toast shows. The banner of the aircraft feed does not show.
+The mission prompt, the mission banner and the activity tag use the same row, in a small size. A toast takes the row while it shows.
+The step tag takes the row from all of them until you do the step.
+The banner takes the row from the activity tag, and the activity tag takes it from the prompt.
+The banner of the aircraft feed does not show. The Air traffic row of Layers says `feed down`.
 At less than 360 px of height and 600 px or less of width, the clock also goes while a message shows.
 The pickers use the full height at the right side.
 
-On a tablet, the mission cards and the step tag have rows below the mode bar. Layers is beside the compass.
+On a tablet, the mission cards, the activity tag and the step tag have rows below the mode bar. Layers is beside the compass.
 The banner of the aircraft feed is below the camera cluster. Up to 900 px of width, the clock shows the time only.
 
 On a touch screen, the controls card lists the moves of the thumbs and no keys.

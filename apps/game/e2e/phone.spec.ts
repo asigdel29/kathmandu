@@ -40,7 +40,7 @@ function overlaps(page: Page, selectors: string[]): Promise<string[]> {
   }, selectors);
 }
 
-const HUD = ['#hud .tag.place', '#hud .tag.clock', '.hud-tr .btn', '.hud-cam .btn', '.ex-counter', '#modebar', '#layers-btn', '#mission .tag.idle', '#mission .tag.prompt', '#minimap', '#waypoint .tag', '.hud-br .tag', '.hud-bc .tag', '.tag.activity', '#air-health', '.touch-btn', '.touch-stick-hint'];
+const HUD = ['#hud .tag.place', '#hud .tag.clock', '.hud-tr .btn', '.hud-cam .btn', '.ex-counter', '#modebar', '#layers-btn', '#mission .tag.idle', '#mission .tag.prompt', '#minimap', '#waypoint .tag', '.hud-br .tag', '.hud-bc .tag', '.tag.activity', '.banner-stack .sheet.front', '#air-health', '.touch-btn', '.touch-stick-hint'];
 
 /** A panel fits the screen; whatever it cannot show, a finger can scroll to. */
 async function fits(page: Page, selector: string): Promise<void> {
@@ -221,6 +221,27 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 /** The game's toasts, as the page has them. */
 interface ToastWindow { __ktm: { drive: { toaster: { show(t: object): void; tick(ms: number): void } } } }
 
+/** A taxi ride under way, with a long destination: the tallest the fare's tag gets on a ride. */
+const FARE = { kind: 'taxi', phase: 'ride', fare: 240, total: 1240, rides: 3, destination: { name: 'Tribhuvan International Airport', nameNe: 'त्रिभुवन अन्तर्राष्ट्रिय विमानस्थल', distanceM: 4800 } };
+
+/** Start or end a taxi fare, a mission's end banner and a waypoint, held as long as the test measures them. */
+function stage(page: Page, what: { fare: boolean; banner: boolean; waypoint: boolean }): Promise<void> {
+  return page.evaluate(([on, fare]) => {
+    const { drive, missions, waypoint, player } = (window as unknown as { __ktm: {
+      drive: { hud: { update(v: object): void } };
+      missions: { banner?: object | undefined };
+      waypoint: { set(x: number, z: number): void; clear(): void };
+      player: { position: { x: number; z: number } };
+    } }).__ktm;
+    const { hud } = drive;
+    delete (hud as Partial<typeof hud>).update;
+    hud.update(on.fare ? fare : { kind: 'none' });
+    if (on.fare) hud.update = () => {};
+    missions.banner = on.banner ? { view: { tone: 'failed', title: 'Airport pickup to Thamel', detail: 'Out of time' }, left: 1e9 } : undefined;
+    if (on.waypoint) waypoint.set(player.position.x + 400, player.position.z + 300); else waypoint.clear();
+  }, [what, FARE] as const);
+}
+
 /** The sizes a phone gives the page, with and without the browser's bars. */
 const SIZES = [[360, 640], [375, 667], [390, 664], [360, 780], [360, 801], [360, 840], [390, 801], [390, 844], [412, 915], [667, 375], [740, 360], [844, 390], [932, 430], [568, 320], [667, 280], [844, 280]] as const;
 /** Touch screens too large for a phone's rows: they keep the wide layout. */
@@ -247,7 +268,7 @@ test.describe('every phone size', () => {
       const before = bad.length;
       for (const pair of await overlaps(page, parts)) bad.push(`${at}: ${pair}`);
       for (const target of await badTargets(page)) bad.push(`${at}: ${target}`);
-      for (const part of ['#toasts .toast', '#hud .tag.step', '#mission .tag.idle', '#mission .tag.prompt']) {
+      for (const part of ['#toasts .toast', '#hud .tag.step', '#mission .tag.idle', '#mission .tag.prompt', '.tag.activity', '.banner-stack .sheet.front']) {
         if (await page.locator(part).first().isVisible() && await overWalker(page, part)) bad.push(`${at}: ${part} on the walker`);
       }
       // a picture of a layout only where it fails: a software renderer takes long over each one
@@ -279,15 +300,33 @@ test.describe('every phone size', () => {
       }
     };
     const all = [...SIZES, ...TABLETS];
-    await sweep('drive', all);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('.touch-door').tap();
-    await expect(page.locator('#hud .tag.step')).toBeVisible();
-    // the step goes for good after three minutes of play, and this sweep can take longer: it is held away, and then on show
+    // the step goes for good after three minutes of play, and this sweep can take longer: it is held away, or on show
     const hold = (hidden: boolean) => page.locator('#hud .tag.step').evaluate((tag, value) => {
       tag.toggleAttribute('hidden', value);
       Object.defineProperty(tag, 'hidden', { get: () => value, set: () => {}, configurable: true });
     }, hidden);
+    /** A fare with a waypoint, and then a mission's end banner over it, at every size. */
+    const busy = async (mode: string) => {
+      await hold(true); // a step on show has the row to itself
+      for (const banner of [false, true]) {
+        await stage(page, { fare: true, banner, waypoint: true });
+        await expect(page.locator(banner ? '.banner-stack .sheet.front' : '.tag.activity'), 'it is there to be measured').toBeVisible();
+        await expect(page.locator('#waypoint .tag'), 'the waypoint is there to be measured').toBeVisible();
+        for (const [width, height] of all) {
+          await page.setViewportSize({ width, height });
+          await measure(`${mode} ${banner ? 'banner' : 'fare'}`);
+        }
+      }
+      await stage(page, { fare: false, banner: false, waypoint: false });
+    };
+    await page.waitForFunction(() => Boolean((window as unknown as { __ktm: { missions?: object } }).__ktm.missions));
+    await busy('drive');
+    // in the car the step is the game's to show again
+    await page.locator('#hud .tag.step').evaluate((tag) => { delete (tag as Partial<HTMLElement>).hidden; tag.removeAttribute('hidden'); });
+    await sweep('drive', all);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.touch-door').tap();
+    await expect(page.locator('#hud .tag.step')).toBeVisible();
     await hold(true);
     for (const [width, height] of all) {
       await page.setViewportSize({ width, height });
@@ -299,6 +338,7 @@ test.describe('every phone size', () => {
     await page.evaluate(() => { (window as unknown as { __ktm: { missions: { accept(which: number): boolean } } }).__ktm.missions.accept(0); });
     await expect(page.locator('#mission .tag.prompt')).toBeVisible();
     await sweep('mission', all);
+    await busy('walk');
     expect(bad).toEqual([]);
   });
 
@@ -351,6 +391,11 @@ test.describe('every phone size', () => {
     await page.keyboard.press('Shift'); // a key the browser trusts, as from a paired or an on-screen keyboard
     await page.waitForTimeout(1000);
     await expect(page.locator('#hud .tag.reach')).toBeHidden();
+    // the feed's banner does not show on a phone: the layers card says it
+    await page.locator('#air-health').evaluate((tag) => { tag.removeAttribute('hidden'); Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
+    await page.locator('#layers-btn').tap();
+    await expect(page.locator('#layers-panel .feed-note')).toBeVisible();
+    await page.locator('#layers-btn').tap();
     await page.locator('#modebar .mode-btn').nth(1).tap();
     await expect(page.locator('#drive-picker')).toHaveAttribute('data-open', 'true');
     await page.locator('#drive-picker .pk-close').tap();
@@ -358,5 +403,11 @@ test.describe('every phone size', () => {
     await page.locator('[data-card="pause"] button', { hasText: 'Controls' }).tap();
     await expect(page.locator('[data-card="controls"] .grid.touch > div').first()).toBeVisible();
     await expect(page.locator('[data-card="controls"] .key:visible')).toHaveCount(0);
+    await page.locator('[data-card="controls"] .foot button').tap();
+    await page.locator('[data-card="pause"] button', { hasText: 'Resume' }).tap();
+    // photo mode says what the fingers do
+    await page.locator('button[aria-label^="Photo"]').tap();
+    await expect(page.locator('#photo-ui .ex-note')).toContainText('pinch');
+    await expect(page.locator('#photo-ui .ex-note')).not.toContainText(/wheel|WASD/);
   });
 });
