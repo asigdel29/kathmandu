@@ -23,6 +23,7 @@ bunx playwright install chromium webkit firefox                  # once
 bun run smoke                                                    # all three, against a dev server on port 5186
 bun run smoke -- --project webkit                                # one browser
 KTM_SMOKE_BASE=https://kathmandu-9av.pages.dev bun run smoke     # the deployed app
+KTM_SMOKE_MANIFEST=dist/world/manifest.json bun run smoke        # the manifest that you will publish
 bun apps/game/smoke/report.ts                                    # the table below, from dist/smoke/*.json
 ```
 

@@ -21,10 +21,10 @@ export class HeroGate {
   prefetch(): void { void this.load().catch(() => undefined); }
 
   /** The loader's own `update`; a call with no hero tile in `loaded` needs no loader and does nothing. */
-  update(loaded: ReadonlyMap<string, unknown>): Promise<void> {
-    if (this.real) return this.real.update(loaded);
+  update(loaded: ReadonlyMap<string, unknown>, at?: { x: number; z: number }): Promise<void> {
+    if (this.real) return this.real.update(loaded, at);
     if (!Object.values(this.manifest.heroes).some((h) => loaded.has(h.tile))) return Promise.resolve();
-    return this.load().then((r) => r.update(loaded));
+    return this.load().then((r) => r.update(loaded, at));
   }
 
   surfaceAt(x: number, z: number): number | undefined { return this.real?.surfaceAt(x, z); }

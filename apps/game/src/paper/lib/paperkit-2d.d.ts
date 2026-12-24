@@ -46,3 +46,5 @@ export type DrawingOptions = { w?: number; h?: number; res?: number; simplify?: 
 export function setDrawingHook(fn: ((draw: (g: CanvasRenderingContext2D) => void, opts: DrawingOptions, trace: (draw: (g: CanvasRenderingContext2D) => void, opts: DrawingOptions) => Pt[]) => Pt[]) | null): void;
 /** Game addition: answer prints from a record instead of drawing (`draw` is the kit's own printing). null removes the hook. */
 export function setPrintHook(fn: ((pts: Pt[], opts: PrintOptions, draw: (pts: Pt[], opts: PrintOptions) => PrintResult) => PrintResult) | null): void;
+/** Whether reading a canvas back stops the page here (WebKit): the build then keeps every card on the GPU. */
+export function readbackIsSlow(userAgent?: string): boolean;

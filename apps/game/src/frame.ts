@@ -7,3 +7,19 @@ export const nextFrame = (): Promise<void> => new Promise<void>((resolve) => {
   const t = setTimeout(resolve, 100);
   requestAnimationFrame(() => { clearTimeout(t); resolve(); });
 });
+
+/**
+ * A pace for a long run of small steps: await it after each step. It gives up a frame only when the steps since the last
+ * one have used `minMs`, or an eighth of what a frame took here if that is more: a machine that draws slowly (no GPU) would
+ * else spend one of its long frames on each of hundreds of steps, and finish after minutes.
+ */
+export const paceByFrame = (minMs: number): (() => Promise<void>) => {
+  let t0 = performance.now(), slice = minMs;
+  return async () => {
+    if (performance.now() - t0 < slice) return;
+    const asked = performance.now();
+    await nextFrame();
+    t0 = performance.now();
+    slice = Math.max(minMs, (t0 - asked) / 8);
+  };
+};

@@ -3,24 +3,28 @@
  * and check that it draws a picture with no page error. `bun run smoke` runs it in Chromium, WebKit (the engine of
  * Safari) and Firefox; `playwright.smoke.config.ts` says where. Each page writes its figures to
  * `dist/smoke/<browser>-<page>.json` and a screenshot beside it; `bun apps/game/smoke/report.ts` prints the table.
+ * `KTM_SMOKE_MANIFEST=<file>` serves that manifest in place of the world's: the check of a publish before it goes live.
+ * The tile page also waits until every landmark of its tile is drawn: they are built after the game is ready.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { frameStats, frameVerdict, type SmokeResult } from './frame.ts';
 
 const OUT = new URL('../../../dist/smoke/', import.meta.url);
+const MANIFEST = process.env.KTM_SMOKE_MANIFEST && resolve(process.env.INIT_CWD ?? process.cwd(), process.env.KTM_SMOKE_MANIFEST);
 
 // The weather and the date are pinned so a run does not wait on the live feed or change with the season; the tile
 // page also pins noon, because without `t` the game runs on the real time of Kathmandu.
 const PIN = 'weather=clear&date=2026-02-01&tihar=0';
 const PAGES = [
-  { page: 'tile', url: `/?tile=x14_y17&t=12:00&${PIN}`, clock: 12 },
-  { page: 'night', url: `/?view=iso&t=20:00&${PIN}`, clock: 20 },
+  { page: 'tile', url: `/?tile=x14_y17&t=12:00&${PIN}`, clock: 12, landmarksOf: 'x14_y17' },
+  { page: 'night', url: `/?view=iso&t=20:00&${PIN}`, clock: 20, landmarksOf: undefined },
 ] as const;
 
 interface ProbeWindow {
   __ktmReady?: boolean;
-  __ktm?: { clock?: { time: number } };
+  __ktm?: { clock?: { time: number }; heroes?: { groups(): ReadonlyMap<string, unknown> } };
   __papercraft?: { step(sec: number): number };
 }
 
@@ -37,6 +41,13 @@ for (const p of PAGES) {
       if (tile) refused.add(tile); else errors.push(line);
     });
     const lost = () => [...refused].filter((f) => ![...answered].some((a) => a.endsWith(f)));
+    if (MANIFEST) {
+      expect(existsSync(MANIFEST), `KTM_SMOKE_MANIFEST ${MANIFEST}`).toBe(true); // a wrong path must not pass on the live manifest
+      await page.route('**/manifest.json*', (r) => r.fulfill({ path: MANIFEST, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }));
+    }
+    const manifest = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/manifest.json'), { timeout: 240_000 })
+      .then(async (r) => (MANIFEST ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : await r.json()) as { heroes?: Record<string, { tile: string }> });
+    manifest.catch(() => undefined); // a page that fails earlier reports that, not this
     const t0 = Date.now();
     await page.goto(p.url);
     await page.waitForFunction(() => {
@@ -62,6 +73,15 @@ for (const p of PAGES) {
     const stats = frameStats(probe.rgba);
     const verdict = frameVerdict(stats);
     if (verdict) errors.push(verdict);
+
+    // after the frame and the clock are read: the landmarks can take minutes without a GPU, and the game's clock runs on
+    if (p.landmarksOf && !hud.startsWith('error:')) {
+      const slugs = Object.entries((await manifest).heroes ?? {}).filter(([, h]) => h.tile === p.landmarksOf).map(([slug]) => slug);
+      await page.waitForFunction((want) => {
+        const drawn = (window as unknown as ProbeWindow).__ktm?.heroes?.groups();
+        return want.every((slug) => drawn?.has(slug));
+      }, slugs, { timeout: 240_000 }).catch(() => errors.push(`landmarks of ${p.landmarksOf} not drawn: ${slugs.join(', ')}`));
+    }
 
     const until = Date.now() + 30_000;
     while (lost().length > 0 && Date.now() < until) await page.waitForTimeout(500);

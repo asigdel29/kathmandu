@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { stockTextures } from '../stock.ts';
 import { jobKey } from './jobs.ts';
 import { runJob } from './run.ts';
-import { recordPrints, transferablesOf, type PrintRecord } from './replay.ts';
+import { readbackIsSlow } from '../lib/paperkit-2d.js';
+import { detachBitmap, recordPrints, transferablesOf, type PrintRecord } from './replay.ts';
 import { copyPictures, loadJob, saveJob, storeKey } from './store.ts';
 import type { PrintJob } from './jobs.ts';
 
@@ -23,11 +24,14 @@ scope.onmessage = async (e) => {
   const { id, job, keep = true } = e.data;
   const t0 = performance.now();
   try {
-    const key = keep ? storeKey(job) : undefined;
+    // In WebKit a landmark's cards (hundreds) are handed over as bitmaps: reading each back would hold the GPU process, which the
+    // page draws with too, for seconds. The store needs pixels, so such a job is not kept.
+    const bitmaps = job.kind === 'hero' && readbackIsSlow();
+    const key = keep && !bitmaps ? storeKey(job) : undefined;
     const kept = key ? await loadJob(key) : undefined;
     if (kept) { scope.postMessage({ id, records: kept, ms: performance.now() - t0, cached: true }, transferablesOf(kept)); return; }
     paper ??= stockTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer);
-    const { records } = recordPrints(() => runJob(job, paper!));
+    const { records } = recordPrints(() => runJob(job, paper!), bitmaps ? detachBitmap : undefined);
     const pictures = key ? copyPictures(records) : undefined;
     const ms = performance.now() - t0;
     const outline = records.map((r) => ({ ...r, image: undefined, glow: null }));
