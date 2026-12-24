@@ -271,6 +271,9 @@ test.describe('every phone size', () => {
     await sweep('drive');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('.touch-door').tap();
+    await expect(page.locator('#hud .tag.step')).toBeVisible();
+    // the step goes for good after three minutes of play, and this sweep can take longer: it is held on show
+    await page.locator('#hud .tag.step').evaluate((tag) => { Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
     await sweep('walk');
     expect(bad).toEqual([]);
   });
