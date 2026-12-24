@@ -1,0 +1,18 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a416411806": {
+      "remove": true
+    },
+    "a685277436": {
+      "remove": true
+    },
+    "a689143028": {
+      "remove": true
+    },
+    "a685277434": {
+      "style": "institutional",
+      "name": "Samudayak bhawan"
+    }
+  }
+}

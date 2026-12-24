@@ -12,10 +12,10 @@ Data notes: the zone stays `suburb` with the default storeys. The data has no st
 ## POIs
 
 - n4741290378 - कृष्ण मन्दिर (Krishna Mandir) - Hindu temple with no footprint, where the tertiary road ends; shrine prop at (406, 556)
-- a413158692 - Rajendra - the one named house, in the north-west at (186, 36)
+- a413158692 - house - in the north-west at (186, 36)
 
 ## Mission hooks
 
 - Taxi fare: pick up a passenger at the east edge (753, 642) and go to the Krishna Mandir shrine (406, 556).
-- Delivery on foot: carry a parcel along the footway from (429, 263) to the house named Rajendra (186, 36).
+- Delivery on foot: carry a parcel along the footway from (429, 263) to the house in the north-west (186, 36).
 - Photo: stand above the forest band at (450, 450) and take the houses on the two slopes.

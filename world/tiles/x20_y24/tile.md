@@ -7,7 +7,7 @@
 - Farmland polygons cover 22% of the tile and forest polygons 9%.
 - Sensory detail: the land falls from north to south. The highest point, 1,387 m, is on the north edge and the lowest, 1,341 m, on the south edge.
 
-Data notes: the zone stays `suburb` with the default storeys. The two Anita Milan International Academy blocks are `institutional`; one keeps its mapped gabled roof. The Beeflux building, the Aastha house apartments and one building with a commercial tag are white plaster. The Kalika Devi Mandir point has no footprint, so a shrine stands there. The Ganesh Higher secondary school ground has no footprint in the data. No footprint is removed.
+Data notes: the zone stays `suburb` with the default storeys. The two Anita Milan International Academy blocks are `institutional`; one keeps its mapped gabled roof. The Beeflux building, the a2755392314 apartments and one building with a commercial tag are white plaster. The Kalika Devi Mandir point has no footprint, so a shrine stands there. The Ganesh Higher secondary school ground has no footprint in the data. No footprint is removed.
 
 ## POIs
 
@@ -15,7 +15,7 @@ Data notes: the zone stays `suburb` with the default storeys. The two Anita Mila
 - a451307262 - Anita Milan International Academy - three-storey block with a gabled roof, at (193, 709)
 - w710001209 - Ganesh Higher secondary school - school ground of 1,800 m2 at (211, 125)
 - a1336859008 - Beeflux - company building on Beeflux Road, at (163, 131)
-- a2755392314 - Aastha house - three-storey apartment building at (219, 447)
+- a2755392314 - apartment building - three storeys at (219, 447)
 
 ## Mission hooks
 

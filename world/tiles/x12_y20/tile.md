@@ -6,7 +6,7 @@
 - The west side holds the basic-science campus of the Nepalese Army Institute of Health Sciences (NAIHS College of Medicine, Bhandarkhal), a non-profit medical school run by the Nepali Army's welfare fund, with a hostel block, an academic block and an administration block. Next to it stands the Nepalese Army Rehabilitation Centre. The big blocks are restyled institutional.
 - The ground varies by about 30 m across the tile and the west edge near the shrine stands roughly 9 m above the tile centre, so rooftops step down the slope and the larger blocks sit on levelled shelves.
 
-Data notes: the zone stays `suburb`. Ten tagged schools, one kindergarten and two clinics are restyled `institutional` with their tagged levels and roof shapes; the Community Hall is institutional at two storeys; Ram Furniture Uddhyog is a one-storey `tin_shed`. Unlabelled large footprints (over 330 m²) among the campus buildings are taken to be part of the same campus and set to three storeys institutional. One 146 m² footprint drawn across the loop road in the south-east corner (a687005452) is removed. No stupa lies in this tile, so there are no prayer flags.
+Data notes: the zone stays `suburb`. Ten tagged schools, one kindergarten and two clinics are restyled `institutional` with their tagged levels and roof shapes; the Community Hall is institutional at two storeys; Ram Furniture Uddhyog is a one-storey `tin_shed`. Unlabelled large footprints (over 330 m²) among the campus buildings are taken to be part of the same campus and set to three storeys institutional. No stupa lies in this tile, so there are no prayer flags.
 
 ## POIs
 

@@ -23,14 +23,12 @@
     "a3075288890": {
       "style": "rcc_plaster_pastel",
       "levels": 3,
-      "roof": "flat",
-      "name": "Neupane Residence"
+      "roof": "flat"
     },
     "a413026756": {
       "style": "rcc_plaster_pastel",
       "levels": 2,
-      "roof": "flat",
-      "name": "yubraj home"
+      "roof": "flat"
     },
     "a413611496": {
       "style": "institutional",

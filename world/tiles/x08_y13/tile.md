@@ -13,7 +13,7 @@ Data notes: the zone stays `suburb` with the default storeys. No building has a 
 
 - n9612697850 - बुद मन्दिर (Budh Mandir) - place of worship with no footprint, at (670, 424)
 - a602129178 - Uma Maheshwor Chimany Bhatta - brick kiln ground of 1,767 m², at (752, 160)
-- a2693787518 - Pangali Niwash, Kirtipur - named house on Pangali Marg, at (561, 460)
+- a2693787518 - house - on Pangali Marg, at (561, 460)
 - w340743594 - Way to Pragati Height - residential street, 456 m, from (354, 211) to (608, 517)
 - w97052005 - Bishudevi Jhulpokhari Road - residential street from the tertiary road to the south edge
 

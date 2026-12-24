@@ -1,8 +1,7 @@
 # x21_y15 — गैरी गाउँ (Gairi Gaun)
 
 - The mapped ground in this tile is Pepsicola (Purano Sinamangal), a residential and commercial area in east Kathmandu, south-east of Tribhuvan International Airport and bordered by the Manohara river to the south-east. The locality is named after the soft-drink bottling plant that stands in the south-west corner of the tile.
-- About 1,900 footprints are mapped, mostly multi-storey RCC houses packed along narrow lanes. The default is four storeys, with water tanks and rebar on the flat roofs.
-- A belt of schools and colleges runs through the middle of the tile (24 school and 4 college footprints), among them Bal Batika, Pritima English Secondary School and Kids International Academy.
+- About 1,900 footprints are mapped, mostly multi-storey RCC houses packed along narrow lanes. The default is four storeys, with water tanks and rebar on the flat roofs. A belt of schools and colleges runs through the middle of the tile (24 school and 4 college footprints), among them Bal Batika, Pritima English Secondary School and Kids International Academy.
 - The bottling plant is a cluster of fifteen mapped buildings; its two largest (about 6,700 m² and 1,550 m²) are drawn as two-storey tin sheds, like the rest of the plant. A 14 m primary road cuts the south-west corner, and a secondary road runs from the south-west corner to the east edge of the tile.
 - Open ground: the Pepsicola football ground (dirt pitch) near the middle of the tile, the Suryamukhi garden in the east, and a small riverside park at the south-east corner.
 - The edge of the airport land use reaches into the north-west corner, which is why the default zone guess was airport. On the ground the tile is a residential quarter, so the zone is set to suburb.

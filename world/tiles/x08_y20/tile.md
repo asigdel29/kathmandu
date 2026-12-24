@@ -11,7 +11,7 @@ Data notes: the zone stays `hills` with the default storeys. The four school blo
 
 ## POIs
 
-- n14072964998 - Amitabha Monastry (Seto Gumba, Druk Amitabha Mountain) - Buddhist monastery node with no footprint of its own; shrine prop and prayer flags at (702, 766)
+- n14072964998 - Amitabha Monastry (Seto Gumba, Druk Amitabha Mountain) - Buddhist monastery node with no footprint of its own; shrine prop and prayer flags near (702, 766)
 - n14072964997 - Amitabha Monastry View Spot - viewpoint at (725, 793)
 - a455861518 - school, no name in the data - four one-storey blocks around (570, 475)
 - w1214347810 - Ichangu Creek Trail - footpath across the north, from (800, 233) to (7, 46)

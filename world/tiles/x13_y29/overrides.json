@@ -1,0 +1,12 @@
+{
+  "buildings": {
+    "a450541842": {
+      "style": "institutional",
+      "levels": 2,
+      "roof": "pitched"
+    },
+    "a682499390": {
+      "style": "temple_brick"
+    }
+  }
+}

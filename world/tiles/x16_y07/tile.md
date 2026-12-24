@@ -18,7 +18,7 @@ Data notes: the zone stays `suburb` with the default storeys. The six school blo
 - a446551124 - Nava Suryodaya English School - four-storey school block at (28, 354); the name is from the live map
 - a35283185 - Balkumari Football Ground - pitch of 2,217 m² at (125, 788)
 - a2739734684 - farmland of 178,236 m² around (587, 521)
-- n4157626091 - ram kumar family's house - viewpoint point at (30, 498)
+- n4157626091 - viewpoint - point at (30, 498)
 
 ## Mission hooks
 

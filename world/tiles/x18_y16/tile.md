@@ -13,10 +13,10 @@ Data notes: the default storey count is raised to four. One 25 m² footprint who
 
 - n2028653809 — Old Baneshwar Tempo Station — bus station for tempos, beside the market in the north-centre
 - n6046114549 — एक्सप्रेस मार्ट (Express Mart) — marketplace next to the tempo station
-- n2607616454 — गणेशथान (Ganeshthan) — Ganesh shrine, marked with a shrine prop
-- n2030361086 — नागथान (Naagthan) — Hindu shrine at the north edge, marked with a shrine prop
-- n5819599554 — कुमारी मन्दिर (Kumari Mandir) — Hindu temple in the east, marked with a shrine prop
-- n7056593386 — मन्दिर (Mandir) — small temple at the west edge, marked with a shrine prop
+- n2607616454 — गणेशथान (Ganeshthan) — Ganesh shrine, marked with a shrine prop nearby at (413, 132)
+- n2030361086 — नागथान (Naagthan) — Hindu shrine at the north edge, marked with a shrine prop nearby at (638, 9)
+- n5819599554 — कुमारी मन्दिर (Kumari Mandir) — Hindu temple in the east, marked with a shrine prop nearby at (782, 233)
+- n7056593386 — मन्दिर (Mandir) — small temple at the west edge, marked with a shrine prop nearby at (31, 293)
 - a453948870 — Venus International Hospital — seven-storey hospital in the south-west
 - a448176562 — Frontline Hospital — hospital in the north-west corner
 

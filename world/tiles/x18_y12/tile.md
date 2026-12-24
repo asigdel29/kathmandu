@@ -13,7 +13,7 @@ Data notes: default storeys are raised to four to match the RCC infill; zone sta
 
 - n7089980919 — बालकुमारी सरस्वती मन्दिर (Balkumari Saraswati Mandir) — Hindu temple in the park of the same name; the building beside it (a998490518) is styled as a brick temple
 - n8989329662 — गणेश मन्दिर (Ganesh Mandir) — Hindu temple with no mapped building; shrine prop at (127, 311)
-- n10287866209 — मन्दिर (Mandir) — unnamed temple in the north-west; shrine prop at (263, 86)
+- n10287866209 — मन्दिर (Mandir) — unnamed temple in the north-west; shrine prop at (263, 83)
 - n9967127078 — नेपाल यातायात बसपार्क (Nepal Yatayat bus park) — bus station beside the Manohara Corridor in the north-east (659, 102)
 
 ## Mission hooks

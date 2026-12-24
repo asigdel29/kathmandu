@@ -7,7 +7,7 @@
 - Education is the strongest pattern in the data: 28 footprints are mapped as school buildings, most of them in two clusters: along the lane at (330–460, 710–735) with four to seven storeys, and around (570–700, 140–200) with one-storey sheds. They are styled institutional.
 - Sensory detail: the highway edge is wide and loud with buses between Kathmandu and Bhaktapur, while the lanes inside the blocks narrow to a few metres between three- and four-storey houses.
 
-Data notes: five footprints whose corners reach more than 2.4 m into a mapped lane and that carry no name or storey count are removed: a466722902, a469064034, a469936458, a2732428048 and a2719394582. Footprints under 22 m² and under 40 m² that carry no storey count are set to one and two storeys; the default storey count stays at three. The Chandreshwor Mahadev Temple point has no building, so it carries a shrine prop set back 4.5 m from the road bend. The tile has no stupa, so there are no prayer-flag props.
+Data notes: one footprint whose corners reach more than 2.4 m into a mapped lane is removed: a2732428048. It carries no name or storey count. Footprints under 22 m² and under 40 m² that carry no storey count are set to one and two storeys; the default storey count stays at three. The Chandreshwor Mahadev Temple point has no building, so it carries a shrine prop set back 4.5 m from the road bend. The tile has no stupa, so there are no prayer-flag props.
 
 ## POIs
 

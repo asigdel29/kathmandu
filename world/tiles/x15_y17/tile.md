@@ -7,7 +7,7 @@
 - Large institutions fill the middle and south: Bir Hospital, the Sainik Hospital, the National Trauma Center, Durbar High School, the Rastriya Naach Ghar theatre and the police commissioner's office.
 - Sensory detail: shop-radio music and book-sellers' calls in Bhotahity, with the Ghantaghar clock tower and scooter horns beyond the park.
 
-Data notes: 23 footprints under 8 m² are removed as slivers. A gatehouse across New Road, a house footprint across a lane near Asan and a "bridge" box on the roadway in Kanti Path are removed. The footbridge to the Rani Pokhari temple is a 72 m footprint; it is restyled as a 0.9 m brick slab. Temples are styled as brick with pitched roofs; hospitals, schools, colleges, police and theatres are institutional; banks, malls and buildings of seven storeys or more are glass or white plaster.
+Data notes: 23 footprints under 8 m² are removed as slivers. A house footprint across a lane near Asan is removed. The footbridge to the Rani Pokhari temple is a 72 m footprint; it is restyled as a 0.9 m brick slab. Temples are styled as brick with pitched roofs; hospitals, schools, colleges, police and theatres are institutional; banks, malls and buildings of seven storeys or more are glass or white plaster.
 
 ## POIs
 
@@ -20,8 +20,8 @@ Data notes: 23 footprints under 8 m² are removed as slivers. A gatehouse across
 - n764925206 — सोह्रहाते गणेश (Sohrahate Ganesh) — sixteen-armed Ganesh shrine at the pond's south-west corner; shrine prop at the POI
 - n2088657256 — असन गणेश (Asan Ganesh) — Ganesh shrine in the Asan lane; shrine prop at the POI
 - n3569849497 — अन्नपूर्ण अजीमा (Annapurna Ajima) — Ajima shrine at Asan; shrine prop at the POI
-- n11695904001 — Ason Baha — baha courtyard in the west; shrine prop at the POI
-- n2989993605 — कश्मीरी मस्जिद (Kashmiri Masjid) — mosque in the north-east; shrine prop at the POI
+- n11695904001 — Ason Baha — baha courtyard in the west; shrine prop nearby at (78, 370)
+- n2989993605 — कश्मीरी मस्जिद (Kashmiri Masjid) — mosque in the north-east; no prop
 - a2819447824 — Skywalk Tower — 78 m glass viewing tower, styled as commercial glass
 - a372289870 — Bir Hospital — large public hospital on Kanti Path
 - a413805492 — Shri Tribhuwan Chandra Sainik Hospital — seven-storey hospital in the south

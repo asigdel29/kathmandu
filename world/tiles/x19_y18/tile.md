@@ -7,7 +7,7 @@
 - The south-east corner falls towards Gaurighat on the Bagmati, just north of the Pashupatinath temple area. Kirateshwar Mahadev and the Gaurighat Hanuman Mandir stand there, and Guhyeshwari Marg crosses the south-west of the tile towards the Guhyeshwari temple. The ground drops about 50 m from the north-west to the river bank.
 - Sensory detail: temple bells and offerings at the Gaurighat shrines, and the steady traffic of the Ring Road against narrow lanes everywhere else.
 
-Data notes: a 0.1 m footprint beside the Shivalinga point (a513599784) is removed because its top would sit under the ground. Colleges, clinics and ward offices are set to the institutional style by id; the default picker only knows schools and hospitals. Five small shelters on the Bagmati slope (a2065096718–26) are raised from 4 m to 6.5 m so their uphill walls clear the ground.
+Data notes: Colleges, clinics and ward offices are set to the institutional style by id; the default picker only knows schools and hospitals. Five small shelters on the Bagmati slope (a2065096718–26) are raised from 4 m to 6.5 m so their uphill walls clear the ground.
 
 ## POIs
 

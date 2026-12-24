@@ -11,7 +11,7 @@ Data notes: default storeys are three, the suburb default; zone stays suburb. Th
 
 ## POIs
 
-- n1775741722 — Pancha Kumari (पञ्चा कुमारी) — Hindu shrine in the north without a footprint; shrine prop
+- n1775741722 — Pancha Kumari (पञ्चा कुमारी) — Hindu shrine in the north without a footprint; shrine prop nearby at (258, 176)
 - a2189061032 — unnamed Hindu place of worship — footprint on the west edge, styled as a brick temple
 - a412109686 — Carpet Factory — large flat-roofed works north of centre, styled as a one-storey shed
 - a460589866 — Bhakteshor School — school on the west side; styled institutional

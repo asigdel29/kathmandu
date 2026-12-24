@@ -4,8 +4,7 @@
 - The east half of the tile is the Patan Industrial Estate (mapped as `landuse=industrial`), a grid of small workshops and factory sheds. A 2016 Lalitpur municipal solid-waste plan counts about 106 industries in the estate. Large unnamed footprints inside it are drawn as one-storey tin sheds; the rest of the tile stays at the three-storey suburb default.
 - The Satdobato–Lagankhel road (a primary road about 11–12 m wide) runs north–south through the tile; Mahalaxmisthan Road runs along the west edge and the Ring Road carriageways cross the south end.
 - The north-west corner is the Lalitpur government quarter: the District Court, the Land Revenue Office, the Survey Office (नापी कार्यालय) and the Bar Association stand within 40 m of each other. A mapped pond lies just south of them, beside Nhu Pukhu (Rani Pokhari) Marg.
-- Education fills much of the west: 44 footprints are tagged school, college or kindergarten, 34 of them west of the main road, beside large playing fields.
-- The ground varies by about 23 m across the tile (1,321 m to 1,344 m above sea level) and is highest in the south-west.
+- Education fills much of the west: 44 footprints are tagged school, college or kindergarten, 34 of them west of the main road, beside large playing fields. The ground varies by about 23 m across the tile (1,321 m to 1,344 m above sea level) and is highest in the south-west.
 - Sensory detail: a stone tap, Lagakhya Hiti, is mapped on the north edge of the tile, and the small Batuk Bhairav shrine stands at a road junction with traffic flowing round it.
 
 ## POIs

@@ -7,12 +7,12 @@
 - The north-east corner is mapped as orchards and an amenity=university area: blocks named Citrus Block, Pecanut Block, Persimmon and Nursery Area between (659, 0) and (800, 189), with the university land at (537–668, 0–97). The south-west corner is farmland (Dho Khu bali at (0–58, 696–800)).
 - Sensory detail: the lanes in the built-up part are only 4 to 6 m wide, Panga Road is paved in stone, the flat roofs step down the hill, and on the east side the view opens over the orchards.
 
-Data notes: three small footprints whose centres sit inside a path or a lane are removed: two at (788, 520) and (791, 523) on a footpath, and one at (583, 283) on Bhajangal Road. The 20 footprints within 35 m of the Bhajangal shrine (536, 230) are styled as brick houses (`newari_brick`), a styling choice for the lanes around the shrine rather than a survey. Schools, the health centre and the three temple buildings are styled institutional and temple_brick respectively. The default storey count stays at three. Shrine props mark the worship points that have no building of their own; the Brahma Kumaris centre is a meditation centre and gets none.
+Data notes: one small footprint whose centre sits inside a lane is removed, at (583, 283) on Bhajangal Road. The 20 footprints within 35 m of the Bhajangal shrine (536, 230) are styled as brick houses (`newari_brick`), a styling choice for the lanes around the shrine rather than a survey. Schools, the health centre and the three temple buildings are styled institutional and temple_brick respectively. The default storey count stays at three. Shrine props mark the worship points that have no building of their own; the Brahma Kumaris centre is a meditation centre and gets none.
 
 ## POIs
 
-- n1919864401 — बशुन्धरा ड्य: (Bashundhara Dya:) — Hindu place of worship beside Shahid Path at (127, 373), shrine prop
-- n1919864427 — Shalik — monument point at (204, 427) that gives the tile its name, shrine prop
+- n1919864401 — बशुन्धरा ड्य: (Bashundhara Dya:) — Hindu place of worship beside Shahid Path at (127, 373), shrine prop nearby at (130, 367)
+- n1919864427 — Shalik — monument point at (204, 427) that gives the tile its name, shrine prop nearby at (214, 430)
 - n2106725674 — गणेश (Ganesh) — small Hindu shrine at the west edge at (22, 214), shrine prop
 - n3289655365 — भैरब मन्दिर (Bhairab temple) — Hindu temple at (453, 145), shrine prop
 - n9351690852 — क्रितिपुर तरकारी बजार (Kirtipur vegetable market) — market at (126, 106) beside Panga Road, vendor cart
@@ -22,7 +22,7 @@ Data notes: three small footprints whose centres sit inside a path or a lane are
 - n9582297363 — बुद्ध मन्दिर (Buddha temple) — Buddhist temple at (531, 665), shrine and prayer-flag props
 - n9582440896 — Temple — small temple at (590, 248) on Bhajangal Road, shrine prop
 - n9582448154 — ब्रह्मकुमारी राजयोग उपसेवा केन्द्र (Brahma Kumaris Raja Yoga sub-centre) — meditation centre at (525, 304)
-- n9582448155 — भजङ्गल मन्दिर (Bhajangal temple) — temple at (536, 230), the focus of the shrine cluster, shrine prop
+- n9582448155 — भजङ्गल मन्दिर (Bhajangal temple) — temple at (536, 230), the focus of the shrine cluster, shrine prop nearby at (539, 227)
 - n9582451231 — नारायण मूर्ति (Narayan statue) — statue inside a footprint at (537, 252), styled temple_brick
 - n9582455239 — Temple — temple at (609, 302), shrine prop
 - n9648136847 — कीर्तिपुर सामुदायिक स्वास्थ्य केन्द्र (Kirtipur Community Health Centre) — health centre at (203, 40), two storeys, institutional

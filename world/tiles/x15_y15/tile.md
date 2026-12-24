@@ -11,7 +11,7 @@ Data notes: the tile takes the commercial zone with four storeys as the default.
 
 ## POIs
 
-- n1731662414 — हनुमानथान — Hanuman shrine near the south edge, by the bridge road; shrine prop
+- n1731662414 — हनुमानथान — Hanuman shrine near the south edge, by the bridge road; shrine prop nearby at (425, 776)
 - n1894356841 — कुमारी मन्दिर — Kumari temple on the east side; shrine prop
 - n1966285198 — King Tribhuvan Statue (त्रिभुवन शालिक) — monument near the Tripureshwor chowk
 - n2165424708 — ब्लु क्रस अस्पताल — Blue Cross hospital in the six-storey block on the main road

@@ -12,7 +12,7 @@ Data notes: the whole tile used to be rendered as old-core (red brick, pitched r
 ## POIs
 
 - n1518024116 — कान्केश्वरी माई (Kankeshwori Mai) — riverside shrine, marked with a shrine prop
-- n2591256896 — काकान्चो बिनायक गणेश मन्दिर (Kankacho Binayak Ganesh Mandir) — Ganesh shrine on Kankacho Binayak Marg, marked with a shrine prop
+- n2591256896 — काकान्चो बिनायक गणेश मन्दिर (Kankacho Binayak Ganesh Mandir) — Ganesh shrine on Kankacho Binayak Marg, marked with a shrine prop nearby at (184, 690)
 - n4374460896 — Incessant Rain Animation Studio — animation studio on Museum Marg, west edge
 - a405966224 — stupa-tagged shrine — small brick shrine on the east bank
 - a403572310 — Buddhist shrine — small temple near the river

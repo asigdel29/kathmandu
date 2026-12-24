@@ -1,0 +1,58 @@
+{
+  "buildings": {
+    "a684680222": {
+      "remove": true
+    },
+    "a685307002": {
+      "remove": true
+    },
+    "a689142974": {
+      "remove": true
+    },
+    "a689143118": {
+      "remove": true
+    },
+    "a420491928": {
+      "style": "institutional"
+    },
+    "a420494136": {
+      "style": "institutional"
+    },
+    "a690188072": {
+      "style": "tin_shed"
+    },
+    "a690188074": {
+      "style": "tin_shed"
+    },
+    "a690188076": {
+      "style": "tin_shed"
+    },
+    "a690188078": {
+      "style": "tin_shed"
+    },
+    "a690188080": {
+      "style": "tin_shed"
+    },
+    "a690188082": {
+      "style": "tin_shed"
+    },
+    "a690188084": {
+      "style": "tin_shed"
+    },
+    "a690188086": {
+      "style": "tin_shed"
+    },
+    "a690188088": {
+      "style": "tin_shed"
+    },
+    "a690188090": {
+      "style": "tin_shed"
+    },
+    "a690188092": {
+      "style": "tin_shed"
+    },
+    "a690188094": {
+      "style": "tin_shed"
+    }
+  }
+}

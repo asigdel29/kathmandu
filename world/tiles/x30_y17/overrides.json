@@ -1,0 +1,24 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a685461960": {
+      "remove": true
+    },
+    "a685469286": {
+      "remove": true
+    },
+    "a479719138": {
+      "style": "temple_brick",
+      "name": "laxmi narayan temple"
+    },
+    "a434682324": {
+      "style": "institutional"
+    },
+    "a455793070": {
+      "style": "institutional"
+    },
+    "a455793072": {
+      "style": "institutional"
+    }
+  }
+}

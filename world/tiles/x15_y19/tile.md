@@ -10,10 +10,10 @@ Data notes: the zone stays `suburb` with the default raised to four storeys to m
 
 ## POIs
 
-- n1963998984 — श्री नारायण मन्दिर (Shree Narayan Mandir) — Hindu shrine in the lanes in the middle of the tile, drawn as a shrine prop
+- n1963998984 — श्री नारायण मन्दिर (Shree Narayan Mandir) — Hindu shrine in the lanes in the middle of the tile, drawn as a shrine prop nearby at (410, 521)
 - n1977485230 — श्री नाटेश्वर मन्दिर (Shree Nateshwar Mandir) — Hindu shrine by Nasanh Dyah Marg, drawn as a shrine prop
 - n1985458243 — CIWEC Hospital — hospital on the east side, drawn as an institutional building
-- n2029462274 — गणेश स्थान (Ganesh Sthan) — small Ganesh shrine near the north-east edge, drawn as a shrine prop
+- n2029462274 — गणेश स्थान (Ganesh Sthan) — small Ganesh shrine near the north-east edge, drawn as a shrine prop nearby at (765, 141)
 - n2064586659 — काली माता मन्दिर (Kali Mata Mandir) — temple point inside a small footprint at the west edge, drawn as a pitched brick temple
 - n3092577042 — ढुंगे धारा (Dhunge Dhara) — mapped as a place of worship at a stone water spout, drawn as a shrine prop
 

@@ -7,7 +7,7 @@
 - Two small Hindu temples are mapped as buildings: Dhankumari Temple on Ichangu Galli and the Ganesh Temple in the east of the tile.
 - Sensory detail: the lanes are narrow concrete passages with only a strip of sky overhead, and the ground rises towards the hill with every block.
 
-Data notes: default storeys are raised from 3 to 4. Five tiny footprints crossed by a pedestrian lane (three) and by a service lane (two) are removed. Both temples are mapped as buildings, so they are styled as brick temples and carry no separate shrine prop. Taxi spawns sit on the Ring Road and the tertiary road; pedestrian spawns are on the footway beside the Parikarma, on the pedestrian lane and along the tertiary road.
+Data notes: default storeys are raised from 3 to 4. One footprint that stands on the carriageway of a service lane is removed. Both temples are mapped as buildings, so they are styled as brick temples and carry no separate shrine prop. Taxi spawns sit on the Ring Road and the tertiary road; pedestrian spawns are on the footway beside the Parikarma, on the pedestrian lane and along the tertiary road.
 
 ## POIs
 

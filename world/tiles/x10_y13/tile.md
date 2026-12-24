@@ -26,7 +26,7 @@ Data notes: the zone stays kirtipur-core with three storeys by default. Schools,
 - n3307488696 — ख्यली दाया (Khyali Daya) — shrine and monument, shrine prop at (373, 133)
 - n3307555989 — बसुन्धरा माता तीर्थ (Basundhara Mata Tirtha) — shrine prop at (387, 113)
 - n3307481389 — गोरखनाथ (Gorakhnath) — shrine prop at (260, 15)
-- n6018697186 — दुई स्वर्ण बुद्ध मूर्तिहरू (two golden Buddha statues) — shrine prop at (626, 350)
+- n6018697186 — दुई स्वर्ण बुद्ध मूर्तिहरू (two golden Buddha statues) — shrine prop at (625, 351)
 - n9657790313 — गणेश मन्दिर (Ganesh Mandir) — shrine prop at (717, 524), with the Dabocha Ganesh Mandir (n9657782291) at (709, 533)
 
 ## Mission hooks

@@ -19,6 +19,6 @@ Data notes: two footprints under 8 m² are removed as slivers, and six footprint
 
 ## Mission hooks
 
-- Taxi fare: pick up at the Tokha Road stand at (251, 297) and drive south-west down the road to (128, 667), past the Sinkhada Basti gate.
+- Taxi fare: pick up at the Tokha Road stand at (254, 297) and drive south-west down the road to (129, 667), past the Sinkhada Basti gate.
 - Delivery: a parcel from Sangraula Khudra Pasal (143, 254) to the Tokha Municipality office (710, 66) in the north-east corner.
 - Photo: Lakshmi Narayan Mandir at (184, 243), then Ram Mandhir at (583, 376).

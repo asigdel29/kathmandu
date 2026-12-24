@@ -19,8 +19,8 @@ Data notes: the tile keeps the suburb zone with a default of four storeys. Schoo
 - n2684769395 — नेपाल नयाँ दर्शन मण्डली — church in the west
 - n2684770935 — मोबाइल पशु चिकित्सा अस्पताल — mobile veterinary hospital at the zoo corner
 - n6052315070 — आरोग्य स्वस्थ्य सदन — small hospital at the zoo corner
-- n2684790549 — भैरब मन्दिर — Bhairav shrine in the east; shrine prop
-- n4450151831 — भैरव मन्दिर — second Bhairav shrine, 30 m east; shrine prop
+- n2684790549 — भैरब मन्दिर — Bhairav shrine in the east; shrine prop nearby at (544, 195)
+- n4450151831 — भैरव मन्दिर — second Bhairav shrine, 30 m east; shrine prop nearby at (577, 209)
 - n4457247089 — गणेश मन्दिर — Ganesh shrine on the Kumaripati road; shrine prop (its twin n4457349444 is a metre away)
 - n4457244815 — महादेव मन्दिर — Mahadev shrine at the east edge; shrine prop
 - n4112383204 — Jawalakhel Chowk (जावलाखेल) — the junction that gives the area its name

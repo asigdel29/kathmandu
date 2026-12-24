@@ -7,7 +7,7 @@
 - About 1,480 footprints fill the tile with a median of roughly 70 m². Most are small RCC houses of two to four storeys along lanes named Kimdol Marg, Kavi Marg, Ravi Marg, Jana Marg, Binayak Basti Marg, Janaheet Marg and Masinga Galli. Twelve school, college and kindergarten buildings are mapped, most of them with four or five storeys.
 - Sensory detail: the lanes inside the housing blocks are tight, but the Ring Road and Siddhicharan Sadak open the view; from them the wooded hill rises along the south-west edge.
 
-Data notes: eight small footprints whose centres sit inside a road surface are removed: two on a lane at (696, 68) and (697, 77), one at (799, 212), two at (529, 340) and (527, 326), one at (560, 264) and two at (679, 252) and (668, 299). Footprints under 22 m² and under 40 m² that carry no storey count are set to one and two storeys; the default storey count stays at three. The tile has no worship points, so there are no shrine or prayer-flag props.
+Data notes: seven small footprints whose centres sit inside a road surface are removed: two on a lane at (696, 68) and (697, 77), one at (799, 212), two at (529, 340) and (527, 326), one at (560, 264) and one at (668, 299). Footprints under 22 m² and under 40 m² that carry no storey count are set to one and two storeys; the default storey count stays at three. The tile has no worship points, so there are no shrine or prayer-flag props.
 
 ## POIs
 

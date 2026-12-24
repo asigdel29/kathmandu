@@ -1,0 +1,38 @@
+{
+  "buildings": {
+    "a421463032": {
+      "remove": true
+    },
+    "a2289398936": {
+      "remove": true
+    },
+    "a2293469628": {
+      "remove": true
+    },
+    "a2293988206": {
+      "remove": true
+    },
+    "a2293988208": {
+      "remove": true
+    },
+    "a2293988210": {
+      "remove": true
+    },
+    "a2294197696": {
+      "remove": true
+    },
+    "a2294197708": {
+      "remove": true
+    },
+    "a412397100": {
+      "style": "tin_shed"
+    },
+    "a412397102": {
+      "style": "tin_shed"
+    },
+    "a2291690008": {
+      "style": "institutional",
+      "name": "Bhaktapur District Court"
+    }
+  }
+}

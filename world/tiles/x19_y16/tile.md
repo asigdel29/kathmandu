@@ -12,7 +12,7 @@ Data notes: three footprints drawn across Aakriti Road (`a1828642926`, `a1828642
 
 - n2160826531 — पिपल देव (Pipal Dev) — Hindu shrine at a footpath on the west side, drawn as a shrine prop
 - n5479588213 — नाग देवता (Nag Devata) — Hindu shrine a few metres from Pipal Dev, drawn as a shrine prop
-- n2161030145 — भीमसेन गोला (Bhimsen Gola) — Hindu shrine beside Sinamangal Marg at the west edge, drawn as a shrine prop
+- n2161030145 — भीमसेन गोला (Bhimsen Gola) — Hindu shrine beside Sinamangal Marg at the west edge, drawn as a shrine prop nearby at (44, 353)
 - n5921925037 — Panchakumari Mandir — Hindu shrine in the east, drawn as a shrine prop
 - n10214617417 — जिल्ला आयुर्वेद स्वास्थ्य केन्द्र (District Ayurveda Health Centre) — health centre in the middle of the tile, not rendered separately
 - a423795026 — Natural Health Hospital — three-storey hospital at the south-west, `institutional`

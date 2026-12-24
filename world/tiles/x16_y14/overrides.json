@@ -19,9 +19,6 @@
     "a366804808": { "style": "institutional", "roof": "flat", "levels": 4 },
     "a1016649890": { "style": "institutional", "roof": "flat", "levels": 4 },
     "a1016649894": { "style": "institutional", "roof": "flat", "levels": 4 },
-    "a4939117#0": { "remove": true },
-    "a4939117#1": { "remove": true },
-    "a4939117#2": { "remove": true },
     "a388509750": { "style": "institutional", "roof": "flat", "levels": 2 },
     "a388511456": { "style": "institutional", "roof": "flat", "levels": 2 },
     "a388511462": { "style": "institutional", "roof": "flat", "levels": 2 },
@@ -48,5 +45,5 @@
     "a410144982": { "style": "newari_brick", "roof": "pitched", "levels": 2 }
   },
   "roads": {},
-  "notes": "Pulchowk Campus blocks, hostels, schools and colleges styled institutional; duplicate hostel footprints removed; Chakupat lanes and the river-side housing keep the suburb mix at three storeys."
+  "notes": "Pulchowk Campus blocks, hostels, schools and colleges styled institutional; Chakupat lanes and the river-side housing keep the suburb mix at three storeys."
 }

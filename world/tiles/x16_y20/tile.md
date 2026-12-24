@@ -6,7 +6,7 @@
 - The IGI Complex, mapped at 11 storeys, is the tallest building in the data; around it most of the houses and offices are four to five storeys of RCC on narrow lanes, with shopfronts and signs along Lazimpat Sadak.
 - Ranibari Community Forest, a small community-managed patch of woodland known for its birds, reaches the west edge of the tile near Lazimpat and Maharajgunj, a green gap in an otherwise dense neighbourhood.
 
-Data notes: the zone stays `suburb` with the default raised to four storeys to match the visible density. Hospitals, schools, the college and the two embassies are `institutional`, offices and commercial blocks are `commercial_glass`, apartments and retail are `rcc_plaster_white`, the warehouse, fuel station and car park are `tin_shed`. Thirteen footprints that sit across a road centreline are removed. Awnings and signs follow Lazimpat Sadak; taxi spawns are on Lazimpat Sadak and Pandol Marg, pedestrian spawns on the lane footways.
+Data notes: the zone stays `suburb` with the default raised to four storeys to match the visible density. Hospitals, schools, the college and the two embassies are `institutional`, offices and commercial blocks are `commercial_glass`, apartments and retail are `rcc_plaster_white`, the warehouse, fuel station and car park are `tin_shed`. Twelve footprints that sit across a road centreline are removed. Awnings and signs follow Lazimpat Sadak; taxi spawns are on Lazimpat Sadak and Pandol Marg, pedestrian spawns on the lane footways.
 
 ## POIs
 

@@ -1,0 +1,102 @@
+{
+  "buildings": {
+    "a686303102": {
+      "remove": true
+    },
+    "a2120073048": {
+      "remove": true
+    },
+    "a2137654378": {
+      "remove": true
+    },
+    "a2138965864": {
+      "remove": true
+    },
+    "a2138965866": {
+      "remove": true
+    },
+    "a2166238210": {
+      "remove": true
+    },
+    "a2167092730": {
+      "remove": true
+    },
+    "a2167521938": {
+      "remove": true
+    },
+    "a2167521952": {
+      "remove": true
+    },
+    "a2167992294": {
+      "remove": true
+    },
+    "a2167992296": {
+      "remove": true
+    },
+    "a2168022492": {
+      "remove": true
+    },
+    "a2168035268": {
+      "remove": true
+    },
+    "a2168035270": {
+      "remove": true
+    },
+    "a2168056690": {
+      "remove": true
+    },
+    "a2170293036": {
+      "remove": true
+    },
+    "a2207149894": {
+      "remove": true
+    },
+    "a2207149898": {
+      "remove": true
+    },
+    "a2207149900": {
+      "remove": true
+    },
+    "a2464206376": {
+      "remove": true
+    },
+    "a2719183250": {
+      "remove": true
+    },
+    "a565726030": {
+      "style": "temple_brick"
+    },
+    "a2167659114": {
+      "style": "temple_brick"
+    },
+    "a467406634": {
+      "style": "tin_shed",
+      "levels": 1,
+      "name": "Poultry Farming"
+    },
+    "a467405894": {
+      "levels": 2
+    },
+    "a426647368": {
+      "levels": 3
+    },
+    "a2168052408": {
+      "style": "tin_shed"
+    },
+    "a2168052410": {
+      "style": "tin_shed"
+    },
+    "a2168070338": {
+      "style": "tin_shed"
+    },
+    "a2168070340": {
+      "style": "tin_shed"
+    },
+    "a2168070348": {
+      "style": "tin_shed"
+    },
+    "a2168070350": {
+      "style": "tin_shed"
+    }
+  }
+}

@@ -12,7 +12,7 @@ Data notes: the OSM height tag on Jaisi Deval Temple (0.8 m) is a plinth height,
 ## POIs
 
 - n564137121 — तुकाम्बाल बुद्ध स्तूपा (Tukambal Buddha Stupa) — small Buddhist stupa in the western lanes, prayer flags added
-- n1496676801 — राम मन्दिर (Ram Mandir) — Hindu shrine, roadside shrine prop
+- n1496676801 — राम मन्दिर (Ram Mandir) — Hindu shrine, roadside shrine prop nearby at (103, 254)
 - n1496687882 — जोर गणेश मन्दिर (Jor Ganesh Mandir) — Ganesh shrine on Jor Ganesh Galli, roadside shrine prop
 - n1496687922 — लखै हाउस (Lakhe House) — Buddhist shrine, roadside shrine prop and prayer flags
 - n1496690034 — भीमसेन मन्दिर (Bhimsen Temple) — three-storey temple of the god of traders, brick style, pitched roof
@@ -23,14 +23,14 @@ Data notes: the OSM height tag on Jaisi Deval Temple (0.8 m) is a plinth height,
 - n2282086109 — नेपाल डायग्नोस्टिक सेन्टर प्रा. लि. (Nepal Diagnostic Centre) — clinic at the eastern edge
 - n2352666875 — Buddha Minimal Access International (MAI) Center — hospital in the Kathmandu Business Park block
 - n2591277843 — गणेश मन्दिर (Ganesh Mandir) — roadside shrine prop in the Makha Galli area
-- n2591277844 — पलाञ्चोक भगवती मन्दिर (Palanchok Bhagwati Mandir) — roadside shrine prop
+- n2591277844 — पलाञ्चोक भगवती मन्दिर (Palanchok Bhagwati Mandir) — roadside shrine prop nearby at (359, 478)
 - n2599218224 — गणेश मन्दिर (Ganesh Mandir) — roadside shrine prop near Nasa Dya
 - n3483704945 — माजिपत गणेश (Majipat Ganesh) — tiny shrine building, brick style
 - n4099201703 — हरे राम हरे कृष्ण भवन (Hare Ram Hare Krishna Bhawan) — cafe on the northern edge, near Phalchasa Pode Galli
 - n4533176868 — Hyumat — monument tagged as an attraction on the western edge
 - n4541058310 — गणेश मन्दिर (Ganesh Mandir) — roadside shrine prop on Chickanmuga Marg
-- n6715251785 — हरिशंकर मन्दिर (Harishankar Mandir) — roadside shrine prop
-- n7765273341 — नासा डीवाईए (Nasa Dya) — Hindu shrine in the north-west lanes, roadside shrine prop
+- n6715251785 — हरिशंकर मन्दिर (Harishankar Mandir) — roadside shrine prop nearby at (172, 71)
+- n7765273341 — नासा डीवाईए (Nasa Dya) — Hindu shrine in the north-west lanes, roadside shrine prop nearby at (63, 64)
 - n7765273342 — Gopi Maharjan Saalik — memorial near Nasa Dya
 - n9528547718 — राधा कृष्ण मन्दिर (Radha Krishna Mandir) — temple building in the north-east, brick style
 - n10973663907 — Kausi Theatre — theatre building in the west, institutional style

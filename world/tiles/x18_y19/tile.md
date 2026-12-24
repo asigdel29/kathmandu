@@ -9,9 +9,9 @@
 ## POIs
 
 - n1947211137 — धन गणेश मन्दिर (Dhan Ganesh Mandir) — Hindu temple on Handigaun Marga, drawn as a shrine prop
-- n1962290905 — कृष्ण मन्दिर (Krishna Mandir) — small Hindu temple at the west edge, drawn as a shrine prop
-- n1962367558 — हाडिगाउँ भुटेश्वर मन्दिर (Hadigaun Bhuteshwor Mandir) — Shiva temple at Bhuteshwor, a few metres from the Krishna shrine, drawn as a shrine prop
-- n2082987759 — धनन्तरी मन्दिर (Dhanyantari Mandir) — Hindu temple among the lanes in the middle of the tile, drawn as a shrine prop
+- n1962290905 — कृष्ण मन्दिर (Krishna Mandir) — small Hindu temple at the west edge, drawn as a shrine prop nearby at (36, 728)
+- n1962367558 — हाडिगाउँ भुटेश्वर मन्दिर (Hadigaun Bhuteshwor Mandir) — Shiva temple at Bhuteshwor, a few metres from the Krishna shrine, drawn as a shrine prop nearby at (36, 728)
+- n2082987759 — धनन्तरी मन्दिर (Dhanyantari Mandir) — Hindu temple among the lanes in the middle of the tile, drawn as a shrine prop nearby at (317, 518)
 
 ## Mission hooks
 

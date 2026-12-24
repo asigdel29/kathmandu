@@ -15,7 +15,7 @@ Data notes: the zone stays `suburb` with the default storeys. The five school bl
 - w152833358 - tertiary road of 289 m from the south edge at (139, 800) to the west edge at (0, 633)
 - w207100544 - residential lane of 849 m from the south edge at (672, 800) to the north edge at (544, 0)
 - a456674594 - three-storey block of Milan Dharmasthali School at (703, 113); the name is from the live map
-- a1194820222 - chhetri cottage - a named house at (337, 589)
+- a1194820222 - house - at (337, 589)
 - a681667918 - the largest footprint, a commercial building of 771 m² at (753, 728)
 - a686928436 - wood of 10,414 m² around (679, 606)
 
@@ -23,4 +23,4 @@ Data notes: the zone stays `suburb` with the default storeys. The five school bl
 
 - School run: walk a child from (418, 404) up the lanes to Milan Dharmasthali School at (703, 113).
 - Taxi fare: pick up a passenger on the south-west tertiary road at (97, 731) and drive to (729, 67).
-- Delivery: carry a parcel from the commercial buildings at (731, 729) to chhetri cottage at (337, 589).
+- Delivery: carry a parcel from the commercial buildings at (731, 729) to the house at (337, 589).

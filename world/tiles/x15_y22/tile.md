@@ -7,14 +7,14 @@
 - A scrap yard (Kabadi) and a small market (Dhaneshwor Mini Market and Tarkari Bazar) sit in the north, with the Garden Restro beside them.
 - Sensory detail: motorbikes and school bells on the lanes, water tanks gurgling on the roofs, and shrine bells at the corners.
 
-Data notes: one footprint under 8 m² is removed as a sliver, and four footprints with a residential lane drawn through them (7–13 m of centreline inside each) are removed. Default storeys are raised to four to match the neighbouring tiles. School buildings are styled institutional with the storey counts from the map data; the two mapped temples are styled as small brick temples.
+Data notes: one footprint under 8 m² is removed as a sliver, and three footprints with a residential lane drawn through them (7–13 m of centreline inside each) are removed. Default storeys are raised to four to match the neighbouring tiles. School buildings are styled institutional with the storey counts from the map data; the two mapped temples are styled as small brick temples.
 
 ## POIs
 
-- n10007245384 — काठमाडौं मण्डली चर्च (Kathmandu Mandali Church) — Christian church with no footprint; shrine prop at the POI
-- n10013692736 — सिदेश्वर महादेव मन्दिर (Sideshwar Mahadev Mandir) — Hindu temple in the south with no footprint; shrine prop at the POI
-- n10015268748 — ब्रह्मकुमारी राज्य सेवा केन्द्र (Brahma Kumaris centre) — Hindu-tagged centre in the south-west with no footprint; shrine prop at the POI
-- n10017252945 — भिजन चर्च (Vision Church) — Christian church at the south-west edge; shrine prop at the POI
+- n10007245384 — काठमाडौं मण्डली चर्च (Kathmandu Mandali Church) — Christian church with no footprint; no prop
+- n10013692736 — सिदेश्वर महादेव मन्दिर (Sideshwar Mahadev Mandir) — Hindu temple in the south with no footprint; shrine prop nearby at (453, 761)
+- n10015268748 — ब्रह्मकुमारी राज्य सेवा केन्द्र (Brahma Kumaris centre) — Hindu-tagged centre in the south-west with no footprint; shrine prop nearby at (278, 598)
+- n10017252945 — भिजन चर्च (Vision Church) — Christian church at the south-west edge; no prop
 - n10017309961 — Dhaneshwor Mini Market and Tarkari Bazar — marketplace in the north
 - a407927278 — Shiva Mandir — small Hindu temple in the west; footprint styled as a brick temple
 - a641666826 — Ganesthan Temple — small Hindu temple in the south; footprint styled as a brick temple

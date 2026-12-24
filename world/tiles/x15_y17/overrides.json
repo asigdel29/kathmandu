@@ -519,18 +519,12 @@
     "a2357450580": {
       "remove": true
     },
-    "a2500471910": {
-      "remove": true
-    },
     "a2552073146": {
       "remove": true
     },
     "a2747417166": {
       "style": "commercial_glass",
       "roof": "flat"
-    },
-    "a2791926362": {
-      "remove": true
     },
     "a2819447824": {
       "style": "commercial_glass",
@@ -545,5 +539,5 @@
     }
   },
   "roads": {},
-  "notes": "Bhotahity, Asan, Ratna Park, Rani Pokhari, Ghantaghar and Kamaladi. Temples get brick style and pitched roofs; hospitals, schools, colleges, police and theatres are institutional; towers and banks are glass or white plaster; slivers under 8 m2, a gatehouse, a house footprint and a bridge box that sit on roads are removed; the Rani Pokhari causeway is a low brick slab."
+  "notes": "Bhotahity, Asan, Ratna Park, Rani Pokhari, Ghantaghar and Kamaladi. Temples get brick style and pitched roofs; hospitals, schools, colleges, police and theatres are institutional; towers and banks are glass or white plaster; slivers under 8 m2 and a house footprint that sits on a road are removed; the Rani Pokhari causeway is a low brick slab."
 }

@@ -1,0 +1,17 @@
+{
+  "buildings": {
+    "a2527631288": {
+      "remove": true
+    },
+    "a456965120": {
+      "style": "institutional",
+      "levels": 1
+    },
+    "a677966570": {
+      "name": "Hotel Karma and Restaurant"
+    },
+    "a677966492": {
+      "name": "Hotel Mount D.J."
+    }
+  }
+}

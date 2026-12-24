@@ -1,0 +1,11 @@
+{
+  "buildings": {
+    "a686106280": {"remove": true},
+    "a447037416": {"style": "institutional"},
+    "a447037418": {"style": "institutional"},
+    "a447037420": {"style": "institutional"},
+    "a447037422": {"style": "institutional"},
+    "a682836838": {"style": "temple_brick"},
+    "a683266258": {"style": "institutional", "name": "Nepal Telecom"}
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "buildings": {
+    "a683610606": {
+      "remove": true
+    },
+    "a445735236": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat"
+    },
+    "a445735238": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Swet Barahi School"
+    },
+    "a451188496": {
+      "style": "institutional",
+      "levels": 1,
+      "roof": "flat",
+      "name": "Nayapati Health Post"
+    },
+    "a682367252": {
+      "style": "institutional",
+      "name": "Daffodil Public School"
+    },
+    "a683610774": {
+      "levels": 5
+    }
+  }
+}

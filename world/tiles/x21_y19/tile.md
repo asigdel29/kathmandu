@@ -6,7 +6,7 @@
 - The tile also holds many small schools (Pulbhari School, Kantipur Academy), two hospitals (Stupa Community Hospital and Chinese People Hospital) and the Kathmandu Municipality Ward No. 6 office.
 - Sensory detail: from before dawn people walk the kora (the clockwise circuit) around the stupa, past rows of prayer wheels, with juniper smoke and strings of prayer flags overhead.
 
-Data notes: the zone stays `suburb`, with the default raised to four storeys to match the dense ring of shops and guesthouses. Monasteries and gompas use the temple style, schools and hospitals use the institutional style, and the gabled school roofs are pitched. One small footprint at (172, 655) that clips a residential lane is removed. Awnings and signs follow the primary road, Boudha Dwar Marg and the south-eastern secondary road; prayer flags stand at four Buddhist points that have no footprint.
+Data notes: the zone stays `suburb`, with the default raised to four storeys to match the dense ring of shops and guesthouses. Monasteries and gompas use the temple style, schools and hospitals use the institutional style, and the gabled school roofs are pitched. Awnings and signs follow the primary road, Boudha Dwar Marg and the south-eastern secondary road; prayer flags stand at four Buddhist points that have no footprint.
 
 ## POIs
 

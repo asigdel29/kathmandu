@@ -1,11 +1,8 @@
 {
   "zone": "suburb",
   "defaultLevels": 4,
-  "notes": "Dense RCC quarter north of Boudha stupa along Mahankal Marg: tile default set to four storeys. Gompas (Shechen, Bero Khyentse, Nehang Pawo, Chuwar Math) are styled as brick temples with flat roofs; tagged schools use the institutional style; the shop row on Pawo Gompa Marg is three storeys. One footprint (130 m2) lying inside a larger footprint is removed.",
+  "notes": "Dense RCC quarter north of Boudha stupa along Mahankal Marg: tile default set to four storeys. Gompas (Shechen, Bero Khyentse, Nehang Pawo, Chuwar Math) are styled as brick temples with flat roofs; tagged schools use the institutional style; the shop row on Pawo Gompa Marg is three storeys.",
   "buildings": {
-    "a1823404578": {
-      "remove": true
-    },
     "a225126496": {
       "levels": 3,
       "roof": "flat",

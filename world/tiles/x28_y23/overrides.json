@@ -1,0 +1,11 @@
+{
+  "buildings": {
+    "a683124484": {
+      "remove": true
+    },
+    "a683610660": {
+      "style": "temple_brick",
+      "name": "Sansari Devi Mandir"
+    }
+  }
+}

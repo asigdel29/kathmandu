@@ -1,0 +1,15 @@
+{
+  "zone": "hills",
+  "buildings": {
+    "a442396852": {
+      "style": "institutional"
+    },
+    "a442396854": {
+      "style": "institutional"
+    },
+    "a451035040": {
+      "style": "institutional",
+      "name": "Kharipati Ayurbedh Health Post"
+    }
+  }
+}

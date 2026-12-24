@@ -17,7 +17,7 @@ Data notes: the zone stays `suburb` with the default storeys, as in the neighbou
 - a449403412 - Kali Devi Higher Secondary School - two-storey school block of 240 m² at (71, 235); the name is from the live map
 - a450129842 - Bright Himrashmi English Boarding School - four-storey school block of 65 m² at (563, 357); the name is from the live map
 - a450129840 - Bright Himrashmi English Boarding School - one-storey gabled school block of 195 m² at (576, 361)
-- a683069988 - Karki House - two-storey house of 56 m² at (525, 381)
+- a683069988 - two-storey house of 56 m² at (525, 381)
 - a686928428 - wood - 28,173 m² around (659, 634)
 - a681617226 - house - the largest footprint, 394 m² at (545, 715)
 

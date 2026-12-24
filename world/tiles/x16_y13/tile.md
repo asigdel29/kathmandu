@@ -7,7 +7,7 @@
 - Streets here are narrow Newari brick lanes of three to five storeys with bahals (courtyard monasteries), small Ganesh shrines at the corners and stone water spouts (hiti) that are still in use.
 - Sensory detail: running water at the hitis, flower and incense offerings at the temple gates, and buses pulling out of Patan Dhoka.
 
-Data notes: the tile keeps the patan-core zone with a default of four storeys. Temples, bahals and the stupa block get temple brick; the Kumbheshwar footprint is the whole temple complex, so it is set to three storeys rather than the five of the main pagoda. Campus, school and college blocks are flat-roofed institutional, and apartment, office, shop and mixed-use blocks are flat-roofed RCC or glass. Eight footprints are removed: three under 5 m², three drawn across lanes near Kumbheshwar and Chakupat, and two exact duplicates. Shrine props mark the worship points that are not drawn as buildings; four taxi and nine pedestrian spawns sit on the main streets and the pedestrian lanes.
+Data notes: the tile keeps the patan-core zone with a default of four storeys. Temples, bahals and the stupa block get temple brick; the Kumbheshwar footprint is the whole temple complex, so it is set to three storeys rather than the five of the main pagoda. Campus, school and college blocks are flat-roofed institutional, and apartment, office, shop and mixed-use blocks are flat-roofed RCC or glass. Five footprints are removed: three under 5 m² and two drawn across lanes near Kumbheshwar and Chakupat. Shrine props mark the worship points that are not drawn as buildings; four taxi and nine pedestrian spawns sit on the main streets and the pedestrian lanes.
 
 ## POIs
 

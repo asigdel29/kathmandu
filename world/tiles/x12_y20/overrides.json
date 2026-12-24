@@ -1,7 +1,7 @@
 {
   "zone": "suburb",
   "defaultLevels": 4,
-  "notes": "Dense RCC hillside suburb west of the Ring Road: tile default raised to four storeys; the Nepalese Army medical campus, the Army rehabilitation centre, schools, the kindergarten, clinics and the community hall are restyled institutional with their tagged levels; one footprint drawn across the loop road in the south-east corner is removed.",
+  "notes": "Dense RCC hillside suburb west of the Ring Road: tile default raised to four storeys; the Nepalese Army medical campus, the Army rehabilitation centre, schools, the kindergarten, clinics and the community hall are restyled institutional with their tagged levels.",
   "buildings": {
     "a1293994042": {
       "style": "institutional",
@@ -149,9 +149,5 @@
       "style": "institutional",
       "levels": 3,
       "roof": "flat"
-    },
-    "a687005452": {
-      "remove": true
-    }
-  }
+    }}
 }

@@ -10,7 +10,5 @@
   {"type":"ped_spawn","x":733.72,"y":137.51,"z":355.8,"rotY":1.78,"scale":1},
   {"type":"ped_spawn","x":156.85,"y":94.89,"z":425.08,"rotY":2.95,"scale":1},
   {"type":"ped_spawn","x":543.21,"y":134.01,"z":654.5,"rotY":1.31,"scale":1},
-  {"type":"shrine","x":672.8,"y":141.29,"z":526.9,"rotY":0,"scale":1},
-  {"type":"shrine","x":711.05,"y":147.95,"z":680.73,"rotY":0,"scale":1},
-  {"type":"shrine","x":752.52,"y":150.8,"z":783.59,"rotY":0,"scale":1}
+  {"type":"shrine","x":672.8,"y":141.29,"z":526.9,"rotY":0,"scale":1}
 ] }

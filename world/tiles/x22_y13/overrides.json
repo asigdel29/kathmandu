@@ -2,9 +2,6 @@
   "zone": "suburb",
   "defaultLevels": 3,
   "buildings": {
-    "a412139534": {
-      "name": "Shuman Baral's house"
-    },
     "a430186434": {
       "style": "institutional",
       "name": "Bhaktapur English School"
@@ -110,9 +107,6 @@
       "style": "institutional",
       "name": "Montessori Kinderworld Bhaktapur Branch"
     },
-    "a466722902": {
-      "remove": true
-    },
     "a467876306": {
       "levels": 2
     },
@@ -121,9 +115,6 @@
     },
     "a467930646": {
       "levels": 2
-    },
-    "a469064034": {
-      "remove": true
     },
     "a469064062": {
       "levels": 2
@@ -170,9 +161,6 @@
     },
     "a469936446": {
       "levels": 2
-    },
-    "a469936458": {
-      "remove": true
     },
     "a683041920": {
       "style": "institutional",
@@ -247,9 +235,6 @@
     },
     "a2719391298": {
       "levels": 2
-    },
-    "a2719394582": {
-      "remove": true
     },
     "a2721715750": {
       "levels": 2

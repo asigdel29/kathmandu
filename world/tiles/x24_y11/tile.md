@@ -7,7 +7,7 @@
 - Kathmandu School of Law is a college area of 4,224 m² on the live map, around (97, 235). Its Block A has five storeys.
 - Sensory detail: shops line the tertiary road near the north edge. The live map has a butcher, a gas dealer, a furniture shop and a snack house between (388, 20) and (392, 36).
 
-Data notes: the zone stays `suburb` with the default storeys. The college blocks already get `institutional` from their tags. A small block in the college area also gets `institutional`. The shed at (473, 8) stands in the Dakshin Barahi Itta Udhyog brick kiln, so it gets `tin_shed` and one storey. Pokhrel Niwaas, a house of 83 m², has a height tag of 40 m. That would make a tower, so it gets three storeys, an estimate. No footprint is removed. Hinchowk Bhairav Temple has a footprint, so it gets the default temple style and no shrine. The shrine stands at the Rameshwar Temple point, which has no footprint. Two taxi spawns stand on the named tertiary road and one on the unnamed tertiary road in the west.
+Data notes: the zone stays `suburb` with the default storeys. The college blocks already get `institutional` from their tags. A small block in the college area also gets `institutional`. The shed at (473, 8) stands in the Dakshin Barahi Itta Udhyog brick kiln, so it gets `tin_shed` and one storey. A house of 83 m² has a height tag of 40 m. That would make a tower, so it gets three storeys, an estimate. No footprint is removed. Hinchowk Bhairav Temple has a footprint, so it gets the default temple style and no shrine. The shrine stands at the Rameshwar Temple point, which has no footprint. Two taxi spawns stand on the named tertiary road and one on the unnamed tertiary road in the west.
 
 ## POIs
 

@@ -6,11 +6,11 @@
 - Small shrines are tucked among the houses: the Hindu temples of Chamunda in the north and Sidheswori in the south-centre, and the small Buddhist gompas Karma Thinley Gompa and White Gompa near the north-west corner.
 - Sensory detail: the main road is loud with horns and buses, and a few lanes uphill the houses stand close enough to touch across the footpaths.
 
-Data notes: the zone stays `suburb` with three storeys by default. Temples and gompas use the temple style, schools and the college use the institutional style. The Chamunda Temple outline is a 67 x 64 m compound crossed by footpaths, so it is removed and a shrine stands at the temple's point instead. Awnings and signs follow the main road and the secondary road to the north-east.
+Data notes: the zone stays `suburb` with three storeys by default. Temples and gompas use the temple style, schools and the college use the institutional style. The Chamunda Temple outline is a 67 x 64 m compound crossed by footpaths. No map evidence supports its removal, so it is built as a block and a shrine stands outside it. Awnings and signs follow the main road and the secondary road to the north-east.
 
 ## POIs
 
-- a1638941422 — Chamunda Temple (चामुण्डा मन्दिर) — temple compound at (367, 90); footprint removed, shrine at the point (374, 83)
+- a1638941422 — Chamunda Temple (चामुण्डा मन्दिर) — temple compound at (367, 90); built as a block, shrine beside it at (383, 71)
 - a909608454 — Karma Thinley Gompa (कर्मा थिन्ले गोम्पा टेकचेन लेक्षे लिंग) — small gompa at (145, 55), two-storey pitched temple; prayer flags beside it
 - a681554778 — White Gompa — gompa at (108, 54), pitched temple roof
 - a755464628 — Sidheswori Temple — Hindu temple at (514, 424)
@@ -25,5 +25,5 @@ Data notes: the zone stays `suburb` with three storeys by default. Temples and g
 ## Mission hooks
 
 - Taxi fare picked up on the Chabahil–Boudha–Jorpati road near (200, 325) and dropped at the junction by the municipality office (420, 305).
-- Photo: Chamunda Temple shrine at (374, 83), then the two gompas at (108, 54) and (145, 55).
+- Photo: Chamunda Temple shrine at (383, 71), then the two gompas at (108, 54) and (145, 55).
 - Delivery on foot from T-mart (295, 361) up the footpaths to Centennial College (320, 348) and on to the Sidheswori Temple (514, 424).

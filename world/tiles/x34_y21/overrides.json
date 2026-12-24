@@ -1,0 +1,20 @@
+{
+ "buildings": {
+  "a682410220": {
+   "remove": true
+  },
+  "a451188526": {
+   "style": "institutional",
+   "levels": 1,
+   "roof": "pitched",
+   "name": "Sankhu Illaka Health Post"
+  },
+  "a451188516": {
+   "style": "institutional"
+  },
+  "a1217198456": {
+   "style": "tin_shed",
+   "name": "Compost Production and processing centre, Shankharapur Municipality"
+  }
+ }
+}

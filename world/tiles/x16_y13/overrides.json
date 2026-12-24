@@ -5,11 +5,8 @@
     "a1088612926": { "remove": true },
     "a1300016220": { "remove": true },
     "a1300032508": { "remove": true },
-    "a1016249582": { "remove": true },
     "a660462216": { "remove": true },
     "a1016249548": { "remove": true },
-    "a5611347": { "remove": true },
-    "a5611351": { "remove": true },
     "a1300016150": { "roof": "flat", "style": "commercial_glass" },
     "a388936622": { "roof": "flat", "style": "commercial_glass" },
     "a704355346": { "roof": "flat", "style": "commercial_glass" },
@@ -170,7 +167,7 @@
     "a426110044": { "levels": 4, "roof": "flat", "style": "rcc_plaster_white", "name": "NEA Engineering Company Ltd." },
     "a4522173": { "levels": 2, "roof": "flat", "style": "rcc_plaster_white", "name": "Sasto Bazaar" },
     "a657117398": { "roof": "flat", "style": "rcc_plaster_white" },
-    "a659406878": { "roof": "flat", "style": "rcc_plaster_white", "name": "Tandukar House" },
+    "a659406878": { "roof": "flat", "style": "rcc_plaster_white" },
     "a659674204": { "roof": "flat", "style": "rcc_plaster_white", "name": "Coffee Shop" },
     "a679414064": { "roof": "flat", "style": "rcc_plaster_white", "name": "Kwacha Newari Khaajaa Ghar" },
     "a679414078": { "roof": "flat", "style": "rcc_plaster_white", "name": "Baukati Khaajaa Ghar" },
@@ -215,5 +212,5 @@
     "a958423884": { "levels": 1, "roof": "pitched", "style": "temple_brick", "name": "Mahabihar" }
   },
   "roads": {},
-  "notes": "Patan Dhoka, the Kumbheshwar complex and the Chakupat and Sankhamul lanes north of Patan Durbar Square: dense four-storey Newari brick lanes with bahals and hitis. Temples, bahals and the Northern Ashok Stupa block get temple brick with temple-scale storey counts (the Kumbheshwar complex and Hiranyavarna Mahabihar three storeys); the campus, school and college blocks around Patan Dhoka become flat-roofed institutional; apartment, office, shop and mixed-use blocks become flat-roofed RCC or glass; eight footprints are removed (three under 5 m2, three drawn across lanes and two exact duplicates)."
+  "notes": "Patan Dhoka, the Kumbheshwar complex and the Chakupat and Sankhamul lanes north of Patan Durbar Square: dense four-storey Newari brick lanes with bahals and hitis. Temples, bahals and the Northern Ashok Stupa block get temple brick with temple-scale storey counts (the Kumbheshwar complex and Hiranyavarna Mahabihar three storeys); the campus, school and college blocks around Patan Dhoka become flat-roofed institutional; apartment, office, shop and mixed-use blocks become flat-roofed RCC or glass; five footprints are removed (three under 5 m2 and two drawn across lanes)."
 }

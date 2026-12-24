@@ -1,0 +1,28 @@
+{
+ "buildings": {
+  "a372523828": {
+   "remove": true
+  },
+  "a689003624": {
+   "remove": true
+  },
+  "a689008852": {
+   "remove": true
+  },
+  "a689458886": {
+   "remove": true
+  },
+  "a372562762": {
+   "style": "institutional"
+  },
+  "a3109381658": {
+   "style": "institutional"
+  },
+  "a429593518": {
+   "style": "tin_shed"
+  },
+  "a1122501318": {
+   "style": "tin_shed"
+  }
+ }
+}

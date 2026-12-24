@@ -1,7 +1,6 @@
 # x29_y13 — ब्यासी (Byasi), card name Kalighat
 
-- The tile lies in north-east Bhaktapur, on the road toward Changu Narayan. The OpenStreetMap names inside it are Byasi (Thulo Byasi), Mahakali and Dekocha; no place called Kalighat is mapped here, so the card name is kept only in this heading.
-- About 1,580 footprints fill the tile, nearly all Newar-style brick houses three storeys tall, packed along narrow lanes with Newari names such as Chochhen, Lalachhen and Thalachhen. The zone stays bhaktapur-core.
+- The tile lies in north-east Bhaktapur, on the road toward Changu Narayan. The OpenStreetMap names inside it are Byasi (Thulo Byasi), Mahakali and Dekocha; no place called Kalighat is mapped here, so the card name is kept only in this heading. About 1,580 footprints fill the tile, nearly all Newar-style brick houses three storeys tall, packed along narrow lanes with Newari names such as Chochhen, Lalachhen and Thalachhen. The zone stays bhaktapur-core.
 - A primary road crosses the south half from the east edge to the west edge; Mandev Marg runs north from it, and Dekocha climbs north-east toward Changu Narayan Road. A bus stop for Changu Narayan sits at the east end of the primary road, and a travel guide lists a Mahakali bus stop on the same route.
 - Khwopa College (Khwopa is the Newar name for Bhaktapur) holds the east side, with its Law Block, Blocks A and B, a canteen and a basketball court. Prabhat School and the Bhaktapur Municipality Office stand in the south, and the Bhaktapur Industrial Area is in the south-west corner.
 - Old ponds are still mapped between the houses: Byasi pond in the south, Bhoulwa pukhu in the south-east and Khya pukhu in the centre-east; the Sleeping Narayan statue point is mapped inside that pond.

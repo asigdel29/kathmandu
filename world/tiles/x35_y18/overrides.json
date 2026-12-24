@@ -1,0 +1,15 @@
+{
+  "buildings": {
+    "a683215834": {
+      "remove": true
+    },
+    "a664938342": {
+      "style": "temple_brick",
+      "name": "Jalapadevi Temple"
+    },
+    "a452534648": {
+      "style": "institutional",
+      "name": "Community Health Center"
+    }
+  }
+}

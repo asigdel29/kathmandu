@@ -2,9 +2,6 @@
   "zone": "commercial",
   "defaultLevels": 4,
   "buildings": {
-    "a1046344776": { "remove": true },
-    "a682729544": { "remove": true },
-    "a2041047916": { "remove": true },
     "a1812422756": { "levels": 3, "roof": "pitched", "style": "temple_brick", "name": "Maitripur Mahavihar (Kwa Bahal)" },
     "a2833004168": { "levels": 2, "roof": "pitched", "style": "temple_brick" },
     "a1810049328": { "levels": 2, "roof": "pitched", "style": "temple_brick" },

@@ -7,7 +7,7 @@
 - Two Hindu shrines, Nil Barahi Temple and Tankeshwar Mahadev Temple, stand in the north-east, a short walk from the market.
 - Sensory detail: early-morning truck horns, shouted auction prices and the smell of cut greens and fish around the market gates.
 
-Data notes: the market hall footprint (about 3,700 m²), the basketball court and the Pasu Badhsala (animal slaughterhouse) footprints are lowered from the default four storeys to single-storey sheds. One 225 m² footprint drawn across a service lane in the market and three footprints under 5 m² are removed. The three government buildings in the south-east keep their one storey and get pitched roofs. Zone stays suburb with a default of four storeys.
+Data notes: the market hall footprint (about 3,700 m²), the basketball court and the Pasu Badhsala (animal slaughterhouse) footprints are lowered from the default four storeys to single-storey sheds. Three footprints under 5 m² are removed. The three government buildings in the south-east keep their one storey and get pitched roofs. Zone stays suburb with a default of four storeys.
 
 ## POIs
 
@@ -15,7 +15,7 @@ Data notes: the market hall footprint (about 3,700 m²), the basketball court an
 - a1094815350 — Tankeshwar Mahadev Temple (टंकेश्वर) — Shiva shrine, brick style with a pitched roof
 - n4921600414 — श्री ऋषिश्वर महादेव मन्दिर (Shri Rishishwar Mahadev Mandir) — shrine at the south-east corner; shrine prop
 - n6385093525 — गणेश मन्दिर (Ganesh Mandir) — roadside Ganesh shrine at the west edge; shrine prop
-- n7114400586 — गणेश मन्दिर (Ganesh Mandir) — Ganesh shrine on Tahachal Marg, north of the market; shrine prop
+- n7114400586 — गणेश मन्दिर (Ganesh Mandir) — Ganesh shrine on Tahachal Marg, north of the market; shrine prop nearby at (438, 137)
 - a411205382 — Kalimati Fruits and Vegetable Market Office — two-storey office beside the market hall
 - a411205420 — market hall — unnamed 3,700 m² footprint beside the office, rendered as a low shed
 - a411205394 — KEC Basketball Court — court in the campus, rendered as a low shed

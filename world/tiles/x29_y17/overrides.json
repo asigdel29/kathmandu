@@ -1,0 +1,26 @@
+{
+  "buildings": {
+    "a437967694": {
+      "style": "institutional",
+      "name": "Jhaukhel Sub Health Post"
+    },
+    "a437965220": {
+      "style": "institutional"
+    },
+    "a437965222": {
+      "style": "institutional"
+    },
+    "a437965224": {
+      "style": "institutional"
+    },
+    "a437967700": {
+      "style": "institutional"
+    },
+    "a437967702": {
+      "style": "institutional"
+    },
+    "a3099065086": {
+      "style": "tin_shed"
+    }
+  }
+}

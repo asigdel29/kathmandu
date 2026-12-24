@@ -7,18 +7,18 @@
 - The live map marks several spontaneous camp sites of the 2015 earthquake in the fields, for example at (378, 471) beside Joshi.
 - Sensory detail: the live map puts Badachaur Pipal Bot, a small park, at (568, 772) near the south edge.
 
-Data notes: the zone stays `suburb` with the default storeys. No building needs an override: the one storey tag, Poudel Niwas, is already used. No footprint is removed. One taxi spawn moves from a service road to the longest unclassified road. Araniko Highway only touches the north-east corner for 17 m. The tile has no worship point, so it has no shrine.
+Data notes: the zone stays `suburb` with the default storeys. No building needs an override: the one storey tag, on a683687968, is already used. No footprint is removed. One taxi spawn moves from a service road to the longest unclassified road. Araniko Highway only touches the north-east corner for 17 m. The tile has no worship point, so it has no shrine.
 
 ## POIs
 
 - w340427678 - unclassified road - 596 m from the north edge at (693, 0) to (450, 493)
 - w179908102 - residential lane - 386 m from (146, 98) to (526, 59)
 - a684153002 - farmland - about 311,600 m² around (327, 385)
-- a683687968 - Poudel Niwas - three-storey house at (718, 595)
+- a683687968 - three-storey house at (718, 595)
 - a683297508 - building - the largest footprint, 3,240 m² at (701, 50)
 
 ## Mission hooks
 
 - Field road: drive the unclassified road from the north edge at (693, 0) to (450, 493), near Joshi.
 - Market walk: walk from Joshi at (331, 473) to Badachaur Pipal Bot at (568, 772).
-- Delivery: carry a parcel from the largest building at (701, 50) to Poudel Niwas at (718, 595).
+- Delivery: carry a parcel from the largest building at (701, 50) to the three-storey house at (718, 595).

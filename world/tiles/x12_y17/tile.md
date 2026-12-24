@@ -11,16 +11,13 @@ Data notes: nine footprints under 10 m² are removed as slivers, and one small f
 
 ## POIs
 
-- a136488250 — Army Museum — museum outline on the north side of Museum Road; the 2,212 m² building at (216, 383) is named for it
-- a136488251 — Chhauni Museum — museum outline on the south side of Museum Road (the National Museum); the largest hall at (138, 479) is named for it
-- a1447164712 — Chhauni (छाउनी) — military land that covers the north and east of the tile
+- a21927557 — Army Museum — the 2,212 m² building at (216, 383), north of Museum Road
+- a24557923 — Chhauni Museum — the largest hall of the National Museum, at (138, 479), south of Museum Road
 - n2111924049 — Bajra Cafe — cafe near the north end of Chhauni Hospital Road at (178, 116)
 - n4371612099 — राम्रो खाना क्याफे (Nice Food Cafe) — cafe beside the museum junction at (98, 406)
 - n977642652 — रेन्जरहरू (Rangers) — police point inside the compound at (517, 291)
-- a404098012 — Nepal Telecom, Chauni — telecom site on Museum Road at (338, 548)
-- a224949192 — Shankari School — school in the west blocks at (78, 289)
-- a225090694 — Pancha Kanya Secondary School — school on the south side of Museum Road at (279, 582)
-- a220317955 — Kathmandu Valley School and College — school in the south-east at (753, 735)
+- a449929740 — school building — on the south side of Museum Road at (279, 582)
+- a413961588 — school building — in the south-east at (753, 735)
 
 ## Mission hooks
 

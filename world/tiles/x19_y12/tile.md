@@ -7,17 +7,17 @@
 - Two small Hindu shrines sit on the lanes in the east: Manhara Mahadev and Om Shanti Ganesh, each mapped only as a point without a building.
 - Sensory detail: school bells in the morning, scooter horns on the lanes and the river just behind the houses.
 
-Data notes: the zone stays suburb and the default is four storeys; Ravi Niwas keeps its mapped five storeys. School footprints are styled institutional by id, the two gabled ones with pitched roofs. One school block is raised to two storeys because the ground falls 3.4 m across its one-storey footprint. Six footprints are removed: two under 10 m² and four where 15–25 m² of the footprint lies in a lane. The POI "Noyel House" carries longitude/latitude values in place of tile-local metres, so it falls outside the tile and is left out below.
+Data notes: the zone stays suburb and the default is four storeys; a2320280086 keeps its mapped five storeys. School footprints are styled institutional by id, the two gabled ones with pitched roofs. One school block is raised to two storeys because the ground falls 3.4 m across its one-storey footprint. Six footprints are removed: two under 10 m² and four where 15–25 m² of the footprint lies in a lane. One point carries longitude and latitude values in place of tile metres, so it is left out below.
 
 ## POIs
 
 - n4928620973 — मनहरा महादेव मन्दिर (Manhara Mahadev Mandir) — Hindu temple on the east side (x 776, z 350); shrine prop at the point
-- n9993397553 — ऊँ शान्ति गणेश मन्दिर (Om Shanti Ganesh Mandir) — small Ganesh temple east of the middle (x 682, z 301); shrine prop at the point
-- a2320280086 — Ravi Niwas — five-storey, 18 m building of about 1,700 m² at the south-west edge, styled white plaster
+- n9993397553 — ऊँ शान्ति गणेश मन्दिर (Om Shanti Ganesh Mandir) — small Ganesh temple east of the middle (x 682, z 301); shrine prop nearby at (687, 303)
+- a2320280086 — five-storey house — five-storey, 18 m building of about 1,700 m² at the south-west edge, styled white plaster
 - a2493996602 — Masi Tech Pvt. Ltd. — small office in a house footprint near the south-east lanes (x 625, z 733)
 
 ## Mission hooks
 
 - Taxi fare from the Manohara Corridor east edge (x 788, z 474) to the Manhara Mahadev temple (x 776, z 350); the last stretch is a narrow lane.
 - Photo run: Manhara Mahadev (x 776, z 350), then Om Shanti Ganesh (x 682, z 301), then the school group in the north-east (x 640, z 205).
-- Delivery: a parcel from Ravi Niwas at the south-west edge (x 63, z 700) to the Masi Tech office (x 625, z 733) before the school-run traffic builds.
+- Delivery: a parcel from the five-storey house at the south-west edge (x 63, z 700) to the Masi Tech office (x 625, z 733) before the school-run traffic builds.

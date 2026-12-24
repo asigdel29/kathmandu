@@ -1,12 +1,6 @@
 {
   "zone": "old-core",
   "buildings": {
-    "a421162988": {
-      "remove": true
-    },
-    "a2834304974": {
-      "remove": true
-    },
     "a2834304976": {
       "remove": true
     },
@@ -200,5 +194,5 @@
     }
   },
   "roads": {},
-  "notes": "Durbar Square, Makhan Tole and Indra Chowk. Temples get brick style and pitched roofs; bad height tags (0.5-1 m) replaced by levels; three footprints drawn across roads removed."
+  "notes": "Durbar Square, Makhan Tole and Indra Chowk. Temples get brick style and pitched roofs; bad height tags (0.5-1 m) replaced by levels; one footprint drawn across a road removed."
 }

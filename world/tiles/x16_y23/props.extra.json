@@ -14,8 +14,8 @@
   {"type":"ped_spawn","x":491,"y":16.09,"z":756.88,"rotY":0,"scale":1},
   {"type":"shrine","x":666.77,"y":21.49,"z":747.01,"rotY":0,"scale":1},
   {"type":"shrine","x":680.09,"y":22.4,"z":748.48,"rotY":0,"scale":1},
-  {"type":"sign","x":509.5,"y":16.93,"z":748.7,"rotY":0,"scale":1},
-  {"type":"awning","x":509.5,"y":16.93,"z":748.55,"rotY":0,"scale":1},
-  {"type":"sign","x":530.5,"y":17.57,"z":747.7,"rotY":0,"scale":1},
-  {"type":"awning","x":530.5,"y":17.56,"z":747.55,"rotY":0,"scale":1}
+  {"type":"sign","x":509.73,"y":16.78,"z":749.56,"rotY":0.13,"scale":1},
+  {"type":"awning","x":509.73,"y":16.78,"z":749.56,"rotY":0.13,"scale":1},
+  {"type":"sign","x":530.49,"y":17.47,"z":748.45,"rotY":-0.04,"scale":1},
+  {"type":"awning","x":530.49,"y":17.47,"z":748.45,"rotY":-0.04,"scale":1}
 ] }

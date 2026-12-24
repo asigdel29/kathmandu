@@ -14,7 +14,7 @@ Data notes: default storeys are three (zone suburb, as mapped). Footprints under
 - a441505280 — Tinthana VDC Office — former village office at (698, 65), styled institutional, two storeys
 - a880904456 — Shree Mangal Madhyamik Vidhyalaya — school at (130, 108), three storeys
 - a452944410 — health post — one-storey building with a gabled roof at (697, 42), styled institutional
-- a432209164 — Barun Paudel Niwas — two-storey house at (768, 388)
+- a432209164 — two-storey house at (768, 388)
 - a683836204 — mixed-use block on the Rajpath at (650, 22), six storeys as mapped
 
 ## Mission hooks

@@ -6,7 +6,7 @@
 - Talako Tole (Pottery Square), south-west of Taumadhi, is an open court where Prajapati potters throw clay on wheels and dry bowls and lamps in the sun.
 - Sensory detail: the smell of wet clay and woodsmoke, bells from the small shrines at every corner, and the scrape of pottery being carried across brick paving.
 
-Data notes: several OSM temples carry a `height` of 0.85–2 m (a plinth height, not a building height); they are overridden with storey counts, and Nyatapola with a 30 m height. Eleven small footprints drawn across the pedestrian lanes at the east edge are removed. The palace footprints along the south side of Mul Chowk are styled as Newar brick.
+Data notes: several OSM temples carry a `height` of 0.85–2 m (a plinth height, not a building height); they are overridden with storey counts, and Nyatapola with a 30 m height. The palace footprints along the south side of Mul Chowk are styled as Newar brick.
 
 ## POIs
 

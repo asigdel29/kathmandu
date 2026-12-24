@@ -54,9 +54,6 @@
       "levels": 2,
       "name": "Banus ECD PreSchool"
     },
-    "a681208652": {
-      "remove": true
-    },
     "a681568580": {
       "levels": 2
     },
@@ -161,9 +158,6 @@
     "a1122102418": {
       "levels": 2
     },
-    "a1122654110": {
-      "remove": true
-    },
     "a1123609294": {
       "remove": true
     },
@@ -205,9 +199,6 @@
     },
     "a1296006456": {
       "levels": 2
-    },
-    "a1296029196": {
-      "remove": true
     },
     "a1296029252": {
       "levels": 2
@@ -291,9 +282,6 @@
       "levels": 2,
       "name": "sherpa restaurant"
     },
-    "a2739034136": {
-      "remove": true
-    },
     "a2784570938": {
       "levels": 2
     },
@@ -311,12 +299,5 @@
     },
     "a2787592528": {
       "levels": 2
-    },
-    "a2787614400": {
-      "remove": true
-    },
-    "a2787614426": {
-      "remove": true
-    }
-  }
+    }}
 }
