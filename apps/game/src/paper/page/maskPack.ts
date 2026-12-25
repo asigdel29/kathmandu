@@ -8,16 +8,18 @@ export interface PackedMask { size: number; runs: Uint16Array }
 
 /** Packs canvas pixels. `two`: keep red and green, a byte each; else keep red, green and blue in five bits each (RGB5_A1). */
 export function packMask(rgba: Uint8ClampedArray, size: number, two: boolean): PackedMask {
+  const px = new Uint32Array(rgba.buffer, rgba.byteOffset, size * size); // a pixel in one word: most equal the one before
   const texel = (i: number): number => two
     ? rgba[i]! | (rgba[i + 1]! << 8)
     : (((rgba[i]! * 31 + 127) / 255) << 11) | ((((rgba[i + 1]! * 31 + 127) / 255) | 0) << 6) | ((((rgba[i + 2]! * 31 + 127) / 255) | 0) << 1) | 1;
-  let out = new Uint16Array(1 << 14), n = 0, value = texel(0) & 0xffff, length = 0;
+  let out = new Uint16Array(1 << 14), n = 0, seen = px[0]!, value = texel(0) & 0xffff, length = 0;
   const push = (): void => {
     if (n === out.length) { const more = new Uint16Array(n * 2); more.set(out); out = more; }
     out[n++] = length; out[n++] = value;
   };
-  for (let i = 0, end = size * size * 4; i < end; i += 4) {
-    const v = texel(i) & 0xffff;
+  for (let i = 0; i < px.length; i++) {
+    let v = value;
+    if (px[i] !== seen) { seen = px[i]!; v = texel(i * 4) & 0xffff; }
     if (v === value && length < 0xffff) length++;
     else { push(); value = v; length = 1; }
   }
