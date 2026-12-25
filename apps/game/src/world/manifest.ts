@@ -1,4 +1,5 @@
 import type { Manifest } from '@ktm/schema';
+import { unpackManifest } from '@ktm/schema/manifest-compact';
 import { tileFile, type Sent } from './tileFetch.ts';
 
 /**
@@ -20,12 +21,29 @@ export function readManifest(raw: unknown): Manifest {
 /** The file as it was fetched, by the manifest read from it (`verifyManifest` checks that). */
 const fetched = new WeakMap<Manifest, unknown>();
 
+const INIT: RequestInit = { cache: 'no-cache', priority: 'high' };
+
+/**
+ * The manifest from `manifest.v2.json`, the same facts in fewer bytes. Undefined when the host has none, or what it sends
+ * cannot be read: `manifest.json` then answers, as it did before there was a compact file.
+ */
+async function compact(base: string, sent: Sent | undefined): Promise<Manifest | undefined> {
+  try {
+    // read as text: a file that is not one (a dev server answers a missing file with its page) is not asked for again
+    const text = await tileFile(`${base}manifest.v2.json`, (r) => r.text(), { init: INIT, sent });
+    return text === undefined ? undefined : readManifest(unpackManifest(JSON.parse(text)));
+  } catch { return undefined; }
+}
+
 export async function loadManifest(base: string): Promise<Manifest> {
-  // The page asked for it with its first bytes (index.html), when it is the world this run reads: that answer is the first try.
+  // The page asked for the compact file with its first bytes (index.html), when it is the world this run reads: that answer is the first try.
   const early = (globalThis as { __ktmManifest?: Sent & { base: string } }).__ktmManifest;
-  const raw = await tileFile(`${base}manifest.json`, (r) => r.json() as Promise<unknown>, { init: { cache: 'no-cache', priority: 'high' }, sent: early?.base === base ? early : undefined });
-  if (raw === undefined) throw new Error('manifest: HTTP 404');
-  const manifest = readManifest(raw);
+  let manifest = await compact(base, early?.base === base ? early : undefined), raw: unknown = manifest;
+  if (!manifest) {
+    raw = await tileFile(`${base}manifest.json`, (r) => r.json() as Promise<unknown>, { init: INIT });
+    if (raw === undefined) throw new Error('manifest: HTTP 404');
+    manifest = readManifest(raw);
+  }
   fetched.set(manifest, raw);
   return manifest;
 }

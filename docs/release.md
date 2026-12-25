@@ -35,6 +35,38 @@ Each warning is `buildings.glb: empty layer` or `roads.glb: empty layer`: the op
 on that tile (forest, fields, hills). The check reports an empty layer as a warning, not as an error. Run with
 `--warnings` to list them.
 
+## Publish and roll back the map
+
+The map has two manifest files: `manifest.json` and `manifest.v2.json`. The game reads `manifest.v2.json` first.
+Always publish, restore and remove them as a pair. Publish the game before the first compact file.
+
+1. Before a publish, save the two live files. The second command fails when the host has no compact file.
+
+```sh
+mkdir -p dist/rollback
+curl -fsS "${WORLD_BASE_URL}manifest.json" -o dist/rollback/manifest.json
+curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o dist/rollback/manifest.v2.json
+```
+
+2. Publish: `bun run pipeline upload --manifest`.
+3. Check: `bun run pipeline validate-all`.
+
+To roll back, put the two saved files back:
+
+```sh
+wrangler r2 object put kathmandu-world/manifest.json --remote --file dist/rollback/manifest.json --content-type application/json --cache-control no-cache
+wrangler r2 object put kathmandu-world/manifest.v2.json --remote --file dist/rollback/manifest.v2.json --content-type application/json --cache-control no-cache
+```
+
+If you saved no `manifest.v2.json`, put back `manifest.json` and remove the compact file:
+
+```sh
+wrangler r2 object put kathmandu-world/manifest.json --remote --file dist/rollback/manifest.json --content-type application/json --cache-control no-cache
+wrangler r2 object delete kathmandu-world/manifest.v2.json --remote
+```
+
+Then run `bun run pipeline validate-all` again.
+
 ## After a publish: move the pinned manifest
 
 `ci / look` and `ci / perf` read the manifest in `tools/world-pin/`, not the live one. After a publish, move the pin
@@ -42,6 +74,7 @@ in a pull request:
 
 ```sh
 curl -fsS "${WORLD_BASE_URL}manifest.json" -o tools/world-pin/manifest.json
+curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o tools/world-pin/manifest.v2.json
 ```
 
 Then refresh the reference frames that the new map changes (`docs/runbooks/look.md`).
