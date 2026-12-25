@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, HEIGHT_STEP, heightAt, tileOrigin } from '@ktm/geo';
 import type { Prop } from '@ktm/schema';
 import { installCanvas } from '../paper/buildings/testing.ts';
-import { buildPage, PaperMaterials, type TilePage } from '../paper/index.ts';
+import { buildPage, PANE_GLOW, PaperMaterials, type TilePage } from '../paper/index.ts';
 import { paperTextures } from '../paper/lib/paperkit-3d.js';
 import { planProps } from '../paper/props/plan.ts';
 import { TiharStrings } from '../paper/tiharStrings.ts';
@@ -180,3 +180,27 @@ it('leaves a figure on open ground where the walk has it, also in a cell that is
   expect(page.stepOffset(HEIGHT_STEP / 2, HEIGHT_STEP / 2)).toBeCloseTo(0);
   page.dispose();
 });
+
+it('draws each print from the batch sheet alone, and holds the lit panes on the GPU from dusk to dawn only', () => {
+  const renderer = new PropsRenderer(new THREE.Scene(), mats);
+  renderer.batching = true;
+  while (!renderer.prewarm(1000)) { /* bake every variant */ }
+  for (let i = 0; i < 200 && !renderer.idle; i++) renderer.update(0, new THREE.Vector3());
+  renderer.update(0, new THREE.Vector3());
+  // a private look: the variants and the batches are the renderer's own
+  const inside = renderer as unknown as { variants: Map<string, { kind: { glow?: object }; baked: { material: THREE.MeshLambertMaterial } }>; batchPools: { material: THREE.MeshLambertMaterial }[] };
+  const sheets = new Set(inside.batchPools.map((b) => b.material));
+  for (const [key, v] of inside.variants) expect(sheets.has(v.baked.material), key).toBe(true);
+  const lit = inside.batchPools.map((b) => b.material).filter((m) => m.userData.lamps);
+  expect(lit.length).toBeGreaterThan(1);
+  const on = () => lit.filter((m) => m.emissiveMap === m.userData.lamps).length;
+  expect(on()).toBe(0);
+  PANE_GLOW.value = 1.6;
+  renderer.update(0, new THREE.Vector3());
+  expect(on()).toBe(1); // one upload a frame
+  for (let i = 0; i < lit.length; i++) renderer.update(0, new THREE.Vector3());
+  expect(on()).toBe(lit.length);
+  PANE_GLOW.value = 0;
+  for (let i = 0; i < lit.length; i++) renderer.update(0, new THREE.Vector3());
+  expect(on()).toBe(0);
+}, 120_000); // it bakes every variant of every kind

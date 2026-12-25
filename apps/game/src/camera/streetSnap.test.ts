@@ -37,3 +37,20 @@ describe('the lane he faces', () => {
     expect(snapToStreet(500, 500, [lane], 123).heading).toBe(123);
   });
 });
+
+describe('a point a landmark covers', () => {
+  const tile = { origin: { x: 0, z: 0 }, nodes: [{ x: 0, z: 2 }, { x: 0, z: 60 }] };
+  const covered = (x: number, z: number) => (Math.hypot(x, z) < 20 ? { x: 0, z: 0 } : undefined);
+
+  it('moves to the nearest way outside it, farther than a snap goes, and faces it', () => {
+    expect(snapToStreet(0, 0, [tile], 90, covered)).toMatchObject({ x: 0, z: 60, heading: 0 });
+  });
+  it('moves to open ground when no way is in reach', () => {
+    const p = snapToStreet(0, 0, [], 0, covered);
+    expect(covered(p.x, p.z)).toBeUndefined();
+    expect(Math.hypot(p.x, p.z)).toBeLessThan(23);
+  });
+  it('leaves an open point by a covered way where it is', () => {
+    expect(snapToStreet(0, 25, [tile], 90, covered)).toEqual({ x: 0, z: 25, moved: 0, heading: 90 });
+  });
+});
