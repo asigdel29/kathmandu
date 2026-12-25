@@ -34,7 +34,7 @@ import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
 import { footLiftAt } from './player/footLift.ts';
-import { loadResume, rememberFirstStep, type SaveData, type SaveStorage, startAutosave, writeSave } from './state/Save.ts';
+import { loadResume, rememberFirstStep, type SaveData, type SaveStorage, startAutosave, walkingUrl, writeSave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
@@ -1330,7 +1330,11 @@ async function main(): Promise<void> {
     try { driveKit ??= await loadDrive(); } catch (e) {
       driveFailed = true;
       void handedOff.then(() => { // behind the loading screen nobody would see it
-        if (!drive) clearDriveFailed = showDriveFailed(document.getElementById('paper-ui')!, () => { writeSave(storage, snapshot()); location.reload(); });
+        if (!drive) clearDriveFailed = showDriveFailed(document.getElementById('paper-ui')!, () => {
+          writeSave(storage, snapshot());
+          // A replace that changes the hash alone does not load the page again; in Explore the address is already right.
+          if (director.mode === 'walk') location.replace(walkingUrl(location.href)); else location.reload();
+        });
       });
       throw e;
     }
@@ -1341,7 +1345,12 @@ async function main(): Promise<void> {
     void (parkLater ? streamer.whenFull(startTile!).then(spawnParked) : spawnParked());
     void prepareStreetPaper();
   });
-  modeBar.onWaiting = () => { if (driveFailed) void installDrive().catch((e: unknown) => console.warn('drive:', e)); };
+  modeBar.onWaiting = (m) => {
+    if (!driveFailed) return;
+    // Walk needs none of the driving code, so its tab works without it.
+    if (m !== 'walk') void installDrive().catch((e: unknown) => console.warn('drive:', e));
+    else if (director.mode === 'explore') void toWalk();
+  };
   if (!driveKit) defer('drive', 3, installDrive);
   // The audio device opens once the first frame is out (its code is a late part, the last of them: nothing of it shows), not on the first key press in the middle of a walk.
   if (lean) defer('audio', 7, () => (boot ? audio.warm() : audio.prepare()).catch(() => undefined)); // behind the loading screen the score's pitches and the horn are made too

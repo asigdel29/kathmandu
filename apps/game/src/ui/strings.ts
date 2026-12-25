@@ -52,7 +52,7 @@ export const EN = {
   'hud.waypoint': 'waypoint {d}',
   'hud.up': '{n} m up',
   'mode.aria': 'Mode',
-  'drive.failed': 'Driving did not load. Press Drive to try again, or reload.',
+  'drive.failed': 'Driving did not load. Press Drive again, or reload.',
   'drive.reload': 'Reload',
   'tip.walk': 'Get out and walk',
   'tip.drive': 'Pick a vehicle and an activity ({k})',

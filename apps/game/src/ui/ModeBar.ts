@@ -37,8 +37,8 @@ export class ModeBar {
   private mode: Mode = 'walk';
   private opts: ModeBarOptions | undefined;
   private waiting: Mode | undefined;
-  /** Called when a tab is pressed with nothing to act on it yet: the game asks again for code that failed to download. */
-  onWaiting: (() => void) | undefined;
+  /** Called when a tab is pressed with nothing to act on it yet: after a failed download the game asks again, and still walks. */
+  onWaiting: ((m: Mode) => void) | undefined;
 
   /**
    * `opts`: what the tabs do. The bar is part of the first frame's interface, so the game makes it at once, in its core; what the
@@ -92,7 +92,7 @@ export class ModeBar {
   private press(m: Mode, enabled: boolean): void {
     if (!enabled) return;
     const o = this.opts;
-    if (!o) { this.waiting = m; if (m !== 'walk') this.onWaiting?.(); return; }
+    if (!o) { this.waiting = m; this.onWaiting?.(m); return; }
     if (m === 'walk') o.onWalk();
     else if (m === 'drive') o.onDrive();
     else if (m === 'sail') o.onSail();

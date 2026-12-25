@@ -199,9 +199,20 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 /* ---- the Sail and Fly pickers and the short notice: they sit under the mode bar (ui/driveUi.css), the notice low and centred ---- */
 .notice-wrap { position: fixed; left: 0; right: 0; bottom: 120px; z-index: 8; display: flex; justify-content: center; transform-origin: 50% 100%; white-space: nowrap; pointer-events: none; }
 .tag.notice { padding: 8px 16px; font: italic 600 calc(15px * var(--ui-text, 1))/1.2 var(--serif); }
-/* the driving code did not download: more than one line, and it has a button (ui/driveFailed.ts) */
-.notice-wrap.drive-failed { padding: 0 12px; white-space: normal; pointer-events: auto; }
-.drive-failed .tag.notice { display: flex; align-items: center; gap: 12px; }
+/* The driving code did not download (ui/driveFailed.ts): more than one line and a button, in the message's place. Only the tag
+   takes touches, and until it goes the toasts and the first-run step wait, so nothing lies on its button. */
+.notice-wrap.drive-failed { z-index: 9; padding: 0 12px; white-space: normal; }
+.drive-failed .tag.notice { display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+.drive-failed .btn { flex: none; }
+body:has(.drive-failed) :is(#toasts, .tag.step) { visibility: hidden; }
+/* a tablet: between the stick and the buttons */
+@media (pointer: coarse) { .drive-failed .tag.notice { max-width: calc(100vw - 460px); } }
+/* a phone: the place name's row, as a toast does, small enough to end above the mode bar */
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait), (pointer: coarse) and (max-height: 500px) {
+  .notice-wrap.drive-failed { padding: 0; }
+  .drive-failed .tag.notice { max-width: 100%; gap: 8px; padding: 5px 10px; font-size: calc(13px * var(--ui-text, 1)); }
+  body:has(.drive-failed) .tag.place { visibility: hidden; }
+}
 
 /* ---- card motion: the only place anything transitions ---- */
 .card { transition: none; }
