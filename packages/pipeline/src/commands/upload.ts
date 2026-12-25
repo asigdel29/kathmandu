@@ -66,6 +66,9 @@ function rangeBuilt(distDir: string): boolean {
 /** The manifest, with the far range when it was built: a world rebuild that skipped the range still publishes its manifest. */
 export function manifestUploads(distDir: string = PATHS.dist): UploadItem[] {
   const items = [manifestUpload(distDir)];
+  // the road mask goes up before the manifest that names it
+  const { roadFlat } = JSON.parse(readFileSync(items[0]!.file, 'utf8')) as { roadFlat?: string };
+  if (roadFlat) items.unshift({ file: `${distDir}/roadflat/${roadFlat}.bin`, key: `roadflat/${roadFlat}.bin`, contentType: 'application/octet-stream', cacheControl: IMMUTABLE, skipIfExists: true, contentEncoding: 'gzip' });
   if (rangeBuilt(distDir)) items.push(...rangeUploads(distDir));
   return items;
 }

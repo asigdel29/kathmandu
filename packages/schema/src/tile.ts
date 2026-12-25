@@ -67,6 +67,8 @@ export const Manifest = z.object({
   tileSize: z.literal(800),
   baseUrl: z.url(),
   grid: z.object({ cols: z.number().int(), rows: z.number().int(), xMin: z.number(), zMax: z.number() }),
+  /** sha256 of the road mask at `roadflat/<sha256>.bin` (`@ktm/geo` roadFlat.ts); absent: no card is taken away for a road. */
+  roadFlat: Sha256.optional(),
   tiles: z.record(TileIdSchema, z.object({
     hash: Sha256, kind: TileKind, zone: ZoneId, buildings: z.number().int(),
     /** Hash of the tile's LOD-1 variant (`tiles/<id>/<lod1>/lod1/buildings.glb`, docs/contracts.md section 10); absent until the variant is published. */

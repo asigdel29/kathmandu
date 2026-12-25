@@ -1,7 +1,7 @@
 import { once } from '../boot/once.ts';
 import * as THREE from 'three';
 import { tileGltfLoader } from './tileGltf.ts';
-import { HEIGHTMAP_N, inGrid, parseTileId, TILE_SIZE_M, tileId, tileOrigin, type TileId } from '@ktm/geo';
+import { HEIGHTMAP_N, inGrid, parseTileId, TILE_SIZE_M, tileId, tileOrigin, type TileId, type UnderRoad } from '@ktm/geo';
 import type { LabelsFile, Manifest, Nav, Places, PropsFile, ShopsFile, StopsFile, TileMeta, Transit } from '@ktm/schema';
 import { nextFrame } from '../frame.ts';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
@@ -9,7 +9,6 @@ import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { waterTriangles } from '../sail/waterTris.ts';
 import type { TileWater } from './heroWater.ts';
 import { WallGrid } from '../physics/walls.ts';
-import type { NearRoads } from './roadFlat.ts';
 import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';
 import { boundTile, tileSphere } from './tileBounds.ts';
 import { readHeight, readOptional } from './tileRead.ts';
@@ -119,12 +118,6 @@ export class TileLoader {
   private heights = new Map<TileId, Promise<Float32Array | undefined>>();
   /** The heights that have arrived (a preview takes the neighbours' that are here and fetches none: its first frame carries only its own). */
   private heightsIn = new Map<TileId, Float32Array>();
-  private roads = new Map<TileId, Promise<Float32Array | undefined>>();
-  /** The road rule's code, loaded with the first full tile, and not with the previews of the first frame. */
-  private roadKit = once(async () => {
-    const k = await import('./roadFlat.ts');
-    return { ...k, landmarks: k.landmarkGround(this.manifest.heroes ?? {}) };
-  });
   /** Page stats of the tiles built so far (the capture hook reads them). */
   readonly pageStats = new Map<TileId, PageStats>();
   /**
@@ -133,6 +126,8 @@ export class TileLoader {
    */
   private decree = once((): Promise<TileWater> => this.importDecree().then((k) => k.groundDecree(this.manifest.heroes ?? {})));
   private wet: { i: number; j: number }[];
+  /** The smooth ground under the car roads, once asked for (`roadGround`). */
+  private road?: Promise<((id: TileId) => UnderRoad) | undefined>;
   constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials,
     private importDecree: () => Promise<typeof import('./groundDecree.ts')> = () => import('./groundDecree.ts')) {
     this.wet = wetTiles(manifest.heroes ?? {});
@@ -191,19 +186,13 @@ export class TileLoader {
   }
 
   /**
-   * A tile's roads (roadFlat.ts), taken from its nav graph once and kept: the page of this tile and of the eight around it
-   * is flat under them. Asked for and shared as `heightOf` is. Only the segments are kept, not the graph.
+   * The map's road rule (roadFlat.ts), its code and its mask asked for with the first full tile. Undefined when the map
+   * has no mask or it cannot be read. That answer is kept too, so all tiles of a run agree on their borders.
    */
-  private roadsOf(id: TileId, segments: (nav: Nav) => Float32Array, nav?: Promise<Nav>): Promise<Float32Array | undefined> {
-    let p = this.roads.get(id);
-    if (!p) {
-      const ask = () => this.json(id, 'nav.json', trustedNav);
-      // `nav` is the tile's own load: when that is given up, its neighbours still want the roads
-      p = this.manifest.tiles[id] ? (nav ? nav.catch(ask) : ask()).then(segments)
-        .catch((e: unknown) => { console.warn(`tile ${id}:`, e); this.roads.delete(id); return undefined; }) : Promise.resolve(undefined);
-      this.roads.set(id, p);
-    }
-    return p;
+  private roadGround(): Promise<((id: TileId) => UnderRoad) | undefined> {
+    if (!this.manifest.roadFlat) return Promise.resolve(undefined);
+    return (this.road ??= import('./roadFlat.ts').then((k) => k.loadRoadGround(this.base, this.manifest))
+      .catch((e: unknown) => { console.warn('road mask:', e); return undefined; }));
   }
 
   /**
@@ -227,25 +216,15 @@ export class TileLoader {
     // The metadata lists the tile's files: an optional one that is not listed is not asked for (a tile with no list is asked for all).
     const metaP = this.json(id, 'meta.json', trustedMeta, wanted);
     const listed = (file: string, m: TileMeta) => !m.bytes || file in m.bytes;
-    // A full-detail tile's nav graph is asked for here, so that its roads are not fetched a second time.
-    const navP = full ? this.json(id, 'nav.json', trustedNav, wanted) : undefined;
-    navP?.catch(() => undefined); // its failure surfaces where it is awaited below
-    // A preview asks for no roads and no code for them: the first frame carries neither.
-    const roadsP = preview ? undefined : this.roadKit().then(async (kit) => {
-      const near = await Promise.all([[0, 0] as const, ...around].map(async ([dc, dr]): Promise<NearRoads | undefined> => {
-        const r = await this.roadsOf(tileId(here.i + dc, here.j + dr), kit.roadSegments, dc || dr ? undefined : navP);
-        return r && { dc, dr: -dr, roads: r }; // j runs north, z south
-      }));
-      return { under: kit.roadFlat(near.filter((n) => n !== undefined)), mark: kit.landmarks };
-    });
-    roadsP?.catch(() => undefined); // as navP
+    // A preview asks for no mask and no code for it: the first frame carries neither.
+    const roadsP = preview ? undefined : this.roadGround();
     const [meta, height, terrain, water, ...rest] = await Promise.all([
       metaP, this.heightOf(id), this.glb(id, 'terrain.glb', false, wanted),
       metaP.then((m) => (listed('water.glb', m) ? this.glb(id, 'water.glb', false, wanted) : undefined)),
       ...around.map(([dc, dr]) => { const n = tileId(here.i + dc, here.j + dr); return preview ? Promise.resolve(this.heightsIn.get(n)) : this.heightOf(n); }),
     ]);
     if (!height) throw new Error('height.f32: missing');
-    const roadRule = await roadsP;
+    const underRoad = (await roadsP)?.(id);
     const near = new Map<string, Float32Array | undefined>(around.map(([dc, dr], k) => [`${dc},${dr}`, rest[k]]));
     const hw = await this.ground(id), wt = waterTriangles(water, o.x, o.z);
     hw?.dry(id, water);
@@ -254,7 +233,7 @@ export class TileLoader {
     const sphere = tileSphere(height);
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
     // A full-detail tile's data files arrive alongside its models: the walls the dressing works out stand clear of its nav graph's streets.
-    const files = full ? Promise.all([this.json(id, 'props.json', trustedProps, wanted), navP!]) : undefined;
+    const files = full ? Promise.all([this.json(id, 'props.json', trustedProps, wanted), this.json(id, 'nav.json', trustedNav, wanted)]) : undefined;
     files?.catch(() => undefined);
     const dressed: DressOut = {};
     if (lod <= 1) {
@@ -291,11 +270,8 @@ export class TileLoader {
     tile.page = await stage(() => timed('page', async () => buildPage({
       id, lod: preview ? 1 : lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
-      // no card under a car road, except where a landmark's own ground says otherwise; none on standing water or the airfield
-      flat: roadRule || hw ? (x, z) => {
-        const mark = roadRule?.mark(o.x + x, o.z + z);
-        return mark === 'smooth' || (!mark && !!roadRule?.under(x, z)) || (hw?.flat(o.x + x, o.z + z) ?? false);
-      } : undefined, pause: () => (stagePace.task ? nextTask() : nextFrame()),
+      // no card under a car road (roadFlat.ts), on standing water or on the airfield
+      flat: underRoad || hw ? (x, z) => !!underRoad?.(x, z) || (hw?.flat(o.x + x, o.z + z) ?? false) : undefined, pause: () => (stagePace.task ? nextTask() : nextFrame()),
     })));
     this.pageStats.set(id, tile.page.stats);
     boundTile(tile.page.group, sphere);

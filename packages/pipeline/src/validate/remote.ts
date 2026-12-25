@@ -5,6 +5,8 @@
  * read of the geometry can tell (primitive counts, LOD-1 layer names) stays with `validate` on a local build.
  */
 import { Manifest, Nav, PropsFile, TileMeta } from '@ktm/schema';
+import { createHash } from 'node:crypto';
+import { packRoadFlat, roadSegments, type TileId } from '@ktm/geo';
 import { lod1Hash } from '../build/lod1.ts';
 import {
   MAX_LOD1_GZIP_BYTES, activityErrors, budgetErrors, heightCheck, issues as describe, kindErrors, navErrors, propErrors, seamErrors,
@@ -15,7 +17,7 @@ import {
 export type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string> }) => Promise<Response>;
 
 /** What a finding is about; the summary counts findings by this. */
-export type IssueKind = 'manifest' | 'object' | 'meta' | 'height' | 'budget' | 'props' | 'words' | 'nav' | 'activity' | 'seam' | 'kind' | 'layer' | 'lod1';
+export type IssueKind = 'manifest' | 'object' | 'meta' | 'height' | 'budget' | 'props' | 'words' | 'nav' | 'activity' | 'seam' | 'kind' | 'layer' | 'lod1' | 'roadflat';
 
 /** One finding on one published tile. */
 export interface TileIssue { tile: string; level: 'error' | 'warning'; kind: IssueKind; message: string }
@@ -101,7 +103,7 @@ function limiter(n: number): <T>(task: () => Promise<T>) => Promise<T> {
 class ObjectError extends Error {}
 
 /** What one tile gave to the run: its findings so far and, when its nav was readable, its border nodes for the seam pass. */
-interface TileOutcome { issues: Omit<TileIssue, 'tile'>[]; border?: Nav; meta?: TileMeta }
+interface TileOutcome { issues: Omit<TileIssue, 'tile'>[]; border?: Nav; meta?: TileMeta; roads?: Float32Array }
 
 /** The nav graph cut to what the seam check reads: the nodes on the tile's border. */
 const borderOnly = (nav: Nav): Nav => ({ nodes: nav.nodes.filter((n) => n.border), edges: [] });
@@ -215,7 +217,7 @@ export async function validateWorld(opts: ValidateWorldOptions): Promise<WorldRe
       const lod1 = await gzipSize(`${opts.baseUrl}tiles/${id}/${entry.lod1}/lod1/buildings.glb`, 'lod1/buildings.glb');
       if (lod1.gzip !== undefined && lod1.gzip > MAX_LOD1_GZIP_BYTES) error('lod1', [`lod1/buildings.glb ${lod1.gzip} B gzipped > ${MAX_LOD1_GZIP_BYTES} B`]);
     }
-    return { issues, meta, border: navR?.success ? borderOnly(navR.data) : undefined };
+    return { issues, meta, border: navR?.success ? borderOnly(navR.data) : undefined, roads: navR?.success ? roadSegments(navR.data) : undefined };
   };
 
   // pass 1: every tile on its own, as many at one time as there are request slots
@@ -243,6 +245,17 @@ export async function validateWorld(opts: ValidateWorldOptions): Promise<WorldRe
     if (failed) { withErrors++; byTileKind[kind].withErrors++; }
     if (o.issues.some((i) => i.level === 'warning')) withWarnings++;
     for (const i of o.issues) issues.push({ tile: id, ...i });
+  }
+  // the road mask must be the one that the published nav files give; a run over some tiles only cannot tell
+  if (manifest.roadFlat && !opts.only) {
+    const wrong = (message: string) => issues.push({ tile: 'roadflat', level: 'error', kind: 'roadflat', message });
+    const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+    const made = sha(packRoadFlat(ids as TileId[], (id) => outcomes.get(id)?.roads));
+    if (made !== manifest.roadFlat) wrong(`the manifest names mask ${manifest.roadFlat}, the nav files give ${made}`);
+    try {
+      const res = await request(`${opts.baseUrl}roadflat/${manifest.roadFlat}.bin`, `roadflat/${manifest.roadFlat}.bin`, 'GET');
+      if (sha(new Uint8Array(await res.arrayBuffer())) !== manifest.roadFlat) wrong('the published mask does not have the bytes of its name');
+    } catch (e) { wrong((e as Error).message); }
   }
   return { baseUrl: opts.baseUrl, tiles: ids.length, ok: ids.length - withErrors, withErrors, withWarnings, byTileKind, issues, requests };
 }

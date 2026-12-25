@@ -3,6 +3,7 @@ import { footprintInHeroFrame, GRID, TILE_SIZE_M, lonLatToLocal, tileId, tileInd
 import { Hero, Manifest, PaperRecipe, TileMeta } from '@ktm/schema';
 import { PATHS } from '../paths.ts';
 import { readLod1 } from '../build/lod1.ts';
+import { addRoadMask } from '../build/roadflat.ts';
 
 export interface ManifestOptions { tilesDir: string; worldDir: string; baseUrl: string; merge?: Manifest; now?: Date }
 
@@ -83,6 +84,8 @@ export async function run(args: string[]): Promise<void> {
     merge = await loadMergeSource(src);
   }
   const manifest = buildManifest({ tilesDir: PATHS.tiles, worldDir: PATHS.world, baseUrl, merge });
+  // made from the nav files that this manifest points at, so the two cannot disagree
+  await addRoadMask(manifest, PATHS.tiles, PATHS.dist);
   const out = `${PATHS.dist}/manifest.json`;
   writeFileSync(out, JSON.stringify(manifest, null, 2));
   console.log(`manifest: ${Object.keys(manifest.tiles).length} tiles, ${Object.keys(manifest.heroes).length} heroes`);

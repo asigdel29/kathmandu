@@ -35,6 +35,20 @@ Each warning is `buildings.glb: empty layer` or `roads.glb: empty layer`: the op
 on that tile (forest, fields, hills). The check reports an empty layer as a warning, not as an error. Run with
 `--warnings` to list them.
 
+## The road mask
+
+A road that cars drive on has no contour card under it. The game reads where those roads are from one file, the road
+mask (`roadflat/<sha256>.bin`, `packages/geo/src/roadFlat.ts`). The manifest names it in `roadFlat`.
+
+- `bun run pipeline manifest` makes the mask from the nav files that the manifest points at. It reads a local build
+  when it has one, and the world host for every other tile. It stops when a nav file cannot be read.
+- `bun run pipeline upload --manifest` uploads the mask before the manifest. No tile is built or uploaded again.
+- `bun run pipeline validate-all` makes the mask again from the published nav files. It gives an error of kind
+  `roadflat` when the result is not the mask that the manifest names.
+
+The publish workflow does the first two steps after a merge, when the app is deployed. An old app ignores the key.
+A manifest without the key gives the relief without the road rule.
+
 ## After a publish: move the pinned manifest
 
 `ci / look` and `ci / perf` read the manifest in `tools/world-pin/`, not the live one. After a publish, move the pin
