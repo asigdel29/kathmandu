@@ -41,17 +41,17 @@ for (const p of PAGES) {
     let places: number | undefined;
     page.on('response', (r) => {
       if (r.status() !== 200 && r.status() !== 404) return;
-      const path = new URL(r.url()).pathname;
-      answered.add(path);
-      if (SEARCH_LIST.test(path)) places = r.status();
+      const { host, pathname } = new URL(r.url());
+      answered.add(`/${host}${pathname}`);
+      if (SEARCH_LIST.test(pathname)) places = r.status();
     });
     page.on('pageerror', (e) => {
       const line = String(e.message ?? e).split('\n')[0]!;
+      // the address in this line is not always whole (WebKit drops `https:/`), so it is matched by its end: host and path
       const url = /(\S+) due to access control checks/.exec(line)?.[1];
-      const path = url && new URL(url, page.url()).pathname;
-      if (path && WORLD_FILE.test(path)) refused.add(path); else errors.push(line);
+      if (url && WORLD_FILE.test(url)) refused.add(url); else errors.push(line);
     });
-    const lost = () => [...refused].filter((f) => !answered.has(f));
+    const lost = () => [...refused].filter((f) => ![...answered].some((a) => f.endsWith(a)));
     if (MANIFEST) {
       expect(existsSync(MANIFEST), `KTM_SMOKE_MANIFEST ${MANIFEST}`).toBe(true); // a wrong path must not pass on the live manifest
       await page.route('**/manifest.json*', (r) => r.fulfill({ path: MANIFEST, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }));
