@@ -10,7 +10,9 @@ import taudaha from '../../../../world/heroes/taudaha/paper.json';
 import { installCanvas } from '../paper/buildings/testing.ts';
 import { paperTextures, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { prints } from '../paper/prints/service.ts';
-import { HeroLoader } from './HeroLoader.ts';
+import { HeroLoader, PHONE_SHARPEST } from './HeroLoader.ts';
+import { prepaint, recordPrints } from '../paper/prints/replay.ts';
+import { runJob } from '../paper/prints/run.ts';
 import { standInGeometry } from './standIns.ts';
 
 let paper: PaperTextures;
@@ -84,5 +86,24 @@ describe('a phone’s landmarks by distance', () => {
     expect([loader.groups().size, [...walls], loader.surfaceAt(player.x, player.z)]).toEqual([1, [], undefined]);
     player.x = 500;
     await vi.waitFor(() => expect([...walls]).toEqual(['hero:one']), { timeout: 10_000 });
+  }, 240_000);
+
+  it('sharpens only the one the player is at, and not to the full print', async () => {
+    const asked: { slug: string; detail: number | number[] }[] = [];
+    vi.spyOn(prints, 'available', 'get').mockReturnValue(true);
+    vi.spyOn(prints, 'prepare').mockImplementation((job) => {
+      asked.push(job as unknown as { slug: string; detail: number[] });
+      const { records } = recordPrints(() => runJob(job, paper));
+      records.forEach(prepaint);
+      return Promise.resolve(records);
+    });
+    const hero = (x: number) => ({ tile: 'x12_y18', ...localToLonLat(x, -200), rotationDeg: 0, scale: 1, paper: boudhanath });
+    const manifest = Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes: { at: hero(300), off: hero(500) } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper, focus: () => ({ x: 300, z: -200 }), budget: 100e6 });
+    await loader.update(new Map([['x12_y18', {}]]));
+    const again = () => asked.filter((j) => Array.isArray(j.detail));
+    await vi.waitFor(() => expect(again().length).toBeGreaterThan(0), { timeout: 200_000, interval: 100 });
+    expect([...new Set(again().map((j) => j.slug))]).toEqual(['at']);
+    expect(Math.max(...again().flatMap((j) => j.detail))).toBe(PHONE_SHARPEST);
   }, 240_000);
 });
