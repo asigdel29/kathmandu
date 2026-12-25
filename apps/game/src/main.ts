@@ -1014,15 +1014,10 @@ async function main(): Promise<void> {
    * a street (`getOffSpot`). `y` is the height of the first place; elsewhere, and without it, he stands on the ground.
    */
   const putOnFoot = (yaw: number, y: number | undefined, ...places: [{ x: number; z: number }, ...{ x: number; z: number }[]]) => {
-    // the tiles' buildings only: the landmarks' walls are those of their plans, and their meshes do not close
-    const walled = (x: number, z: number, room?: number) => {
-      const y = groundY(x, z);
-      return (room !== undefined && !walk.clear(x, z, room, y + 0.4, y + 1.8)) || [...walk.grids].some(([id, g]) => !id.startsWith('hero:') && g.inside(x, z, y + 0.4, y + 1.8));
-    };
-    // a real way out, past the tiles' walls and the landmarks' plans; the street is asked for one too
-    const seen = new Set<number>(), shutIn = (x: number, z: number) => walk.shutIn(x, z, groundY(x, z), groundY, (a, b) => covered(a, b, true) !== undefined, seen);
+    // a place a wall leaves free, with a real way out; the street is asked for one too
+    const { blocked, shutIn } = driveKit!.footTests(walk, groundY, covered);
     const street = (x: number, z: number) => streetSpot(x, z, 0, (a, b, walls) => covered(a, b, walls) ?? (shutIn(a, b) ? { x: a, z: b } : undefined));
-    const s = driveKit!.getOffSpot(covered, walled, shutIn, street, yaw, ...places);
+    const s = driveKit!.getOffSpot(covered, blocked, shutIn, street, yaw, ...places);
     player.teleport(s.x, (s.moved || y === undefined ? groundY(s.x, s.z) : y) + CAPSULE_LIFT_M, s.z);
     player.heading = s.yaw;
     player.setActive(true);

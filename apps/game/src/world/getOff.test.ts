@@ -9,7 +9,9 @@ import { buildPaperHero } from '../paper/landmarks/index.ts';
 import { insideRing } from '../paper/landmarks/geometry.ts';
 import { fakePaper } from '../paper/landmarks/testkit.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
-import { getOffSpot, RING_MAX_M } from './getOff.ts';
+import { WalkWorld } from '../physics/walker.ts';
+import { WallBuilder } from '../physics/walls.ts';
+import { footTests, getOffSpot, RING_MAX_M } from './getOff.ts';
 import { landmarkCover, type Cover } from './landmarkPlan.ts';
 
 const dir = new URL('../../../../world/heroes/', import.meta.url);
@@ -78,6 +80,26 @@ describe('getting off', () => {
   const covered: Cover = (x, _z, walls) => (x < (walls ? 0 : 1) ? { x: 0, z: 0 } : undefined);
   const open = () => false;
 
+  const loaded = (grid: (b: WallBuilder) => void) => {
+    const b = new WallBuilder();
+    grid(b);
+    const walk = new WalkWorld();
+    walk.set('x0_y0', b.grid());
+    return { walk, ...footTests(walk, () => 0, () => undefined) };
+  };
+  const doors = [{ x: -1.4, z: 0 }, { x: 1.4, z: 0 }] as const;
+
+  it('leaves a driver on an open road beside the car, also where an outline that does not close reads it as a house', () => {
+    const { walk, blocked, shutIn } = loaded((b) => b.ring([[20, -5], [20, 5]], 0, 8));
+    expect(walk.inside(doors[0].x, 0, 0.45, 1.8)).toBe(true); // the one-ray test is wrong here
+    expect(getOffSpot(() => undefined, blocked, shutIn, street, 1, ...doors)).toEqual({ ...doors[0], yaw: 1, moved: false });
+  });
+  it('puts no one in a house that is drawn over the place asked for, wide enough to walk about in', () => {
+    const { blocked, shutIn } = loaded((b) => b.ring([[-20, -20], [20, -20], [20, 20], [-20, 20]], 0, 8));
+    expect(shutIn(0, 0)).toBe(false); // there is room to go 15 m
+    const s = getOffSpot(() => undefined, blocked, shutIn, street, 1, { x: 0, z: 0 });
+    expect(Math.max(Math.abs(s.x), Math.abs(s.z))).toBeGreaterThan(20);
+  });
   it('keeps an open place and its height', () => {
     expect(getOffSpot(covered, open, open, street, 1, { x: 1, z: 2 })).toEqual({ x: 1, z: 2, yaw: 1, moved: false });
   });

@@ -173,6 +173,43 @@ export class WallGrid {
     return (crossings & 1) === 1;
   }
 
+  /**
+   * In how many of the four directions does a ray from (x, z) cross an odd number of walls: 4 well inside a drawn building, 0 well
+   * outside. For choosing where to put a player, where one ray (`inside`) is not enough: the outlines of a tile's buildings do
+   * not all close, and a ray that passes such a gap far away reads an open road as a house.
+   */
+  oddSides(x: number, z: number, yLo: number, yHi: number): number {
+    if (this.outline) return this.outline.oddSides(x, z, yLo, yHi);
+    if (this.cols === 0 || x < this.minX || x > this.maxX || z < this.minZ || z > this.maxZ) return 0;
+    const [east, west] = this.crossings(0, x, z, yLo, yHi), [south, north] = this.crossings(1, z, x, yLo, yHi);
+    return (east & 1) + (west & 1) + (south & 1) + (north & 1);
+  }
+
+  /**
+   * The walls crossed past `u` and before it on the line at `v`, along x (`axis` 0, `u` is x) or along z (`axis` 1). A wall is
+   * counted in the one cell its crossing falls in, so a wall that spans several cells is counted once.
+   */
+  private crossings(axis: 0 | 1, u: number, v: number, yLo: number, yHi: number): [number, number] {
+    const s = this.segs, other = 1 - axis;
+    const minU = axis ? this.minZ : this.minX, minV = axis ? this.minX : this.minZ;
+    const cells = axis ? this.rows : this.cols, lines = axis ? this.cols : this.rows;
+    const line = Math.min(lines - 1, Math.floor((v - minV) / CELL_M));
+    let past = 0, before = 0;
+    for (let c = 0; c < cells; c++) {
+      const cell = axis ? c * this.cols + line : line * this.cols + c;
+      for (let k = this.start[cell]!; k < this.start[cell + 1]!; k++) {
+        const o = this.items[k]! * STRIDE;
+        if (s[o + 5]! <= yLo || s[o + 4]! >= yHi) continue;
+        const av = s[o + other]!, bv = s[o + 2 + other]!;
+        if ((av > v) === (bv > v)) continue;
+        const iu = s[o + axis]! + ((v - av) / (bv - av)) * (s[o + 2 + axis]! - s[o + axis]!);
+        if (Math.floor((iu - minU) / CELL_M) !== c) continue;
+        if (iu > u) past++; else before++;
+      }
+    }
+    return [past, before];
+  }
+
   /** Is the circle (x, z, r) clear of every wall whose span meets [yLo, yHi]? */
   clear(x: number, z: number, r: number, yLo: number, yHi: number): boolean {
     if (!this.near(x, z, r)) return true;
