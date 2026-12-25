@@ -1,6 +1,7 @@
 // The road mask: which grid points a road takes, that two neighbours agree, and that a broken file is refused.
 import { describe, expect, it } from 'vitest';
-import { isDrivable, packRoadBlocks, packRoadFlat, readRoadFlat, roadBlock, roadSegments, type RoadNav } from './roadFlat.ts';
+import { isDrivable, roadBlock } from './roadFlat.ts';
+import { packRoadBlocks, packRoadFlat, readRoadFlat, roadSegments, type RoadNav } from './roadMask.ts';
 import { GRID, tileId, type TileId } from './grid.ts';
 
 const edge = (cls: string, lanes: number) => ({ from: 'a', to: 'b', cls, lanes, width: 4 });

@@ -6,7 +6,8 @@
  */
 import { Manifest, Nav, PropsFile, TileMeta } from '@ktm/schema';
 import { createHash } from 'node:crypto';
-import { packRoadBlocks, roadSegments, type TileId } from '@ktm/geo';
+import { type TileId } from '@ktm/geo';
+import { packRoadBlocks, roadSegments } from '@ktm/geo/road-mask';
 import { lod1Hash } from '../build/lod1.ts';
 import {
   MAX_LOD1_GZIP_BYTES, activityErrors, budgetErrors, heightCheck, issues as describe, kindErrors, navErrors, propErrors, seamErrors,

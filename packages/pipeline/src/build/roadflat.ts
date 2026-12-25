@@ -3,7 +3,8 @@
  * build when it is that build, else the file on the world host.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { packRoadBlocks, roadSegments, type TileId } from '@ktm/geo';
+import { type TileId } from '@ktm/geo';
+import { packRoadBlocks, roadSegments } from '@ktm/geo/road-mask';
 import { Nav, TileMeta, type Manifest } from '@ktm/schema';
 import { fetchRetry, maskName, type FetchLike } from '../validate/remote.ts';
 

@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { FarField } from './FarField.ts';
-import { FAR_FROM_M } from './farRange.ts';
+/** Below this camera distance the far page is not drawn and nothing is fetched. */
+export const FAR_FROM_M = 1500;
 
 /**
  * Stands in for the far valley page. Its code is a chunk of its own: the page is not drawn (nor a byte fetched for it) while the

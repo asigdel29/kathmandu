@@ -79,7 +79,7 @@ Then run `bun run pipeline validate-all` again.
 ## The road mask
 
 A road that cars drive on has no contour card under it. The game reads where those roads are from one file, the road
-mask (`roadflat/<hash>/<block>.bin`, `packages/geo/src/roadFlat.ts`): one file for each block of 8 x 8 tiles that has a
+mask (`roadflat/<hash>/<block>.bin`, `packages/geo/src/roadMask.ts`): one file for each block of 8 x 8 tiles that has a
 car road. The manifest names the set in `roadFlat`.
 
 - `bun run pipeline manifest` makes the mask from the nav files that the manifest points at. It reads a local build

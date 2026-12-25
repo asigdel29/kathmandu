@@ -2,7 +2,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
-import { readRoadFlat } from '@ktm/geo';
+import { readRoadFlat } from '@ktm/geo/road-mask';
 import type { Manifest } from '@ktm/schema';
 import { writeManifest } from '../commands/manifest.ts';
 import { manifestUploads } from '../commands/upload.ts';

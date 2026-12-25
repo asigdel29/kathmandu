@@ -4,7 +4,8 @@
  * It feeds the same decree as the airfield and standing water (tilePage's `flat`). Loaded with the first full tile;
  * TileLoader asks for the mask's files.
  */
-import { HEIGHTMAP_N, lonLatToLocal, readRoadFlat, TILE_SIZE_M, tileOrigin, type TileId, type UnderRoad } from '@ktm/geo';
+import { HEIGHTMAP_N, lonLatToLocal, TILE_SIZE_M, tileOrigin, type TileId, type UnderRoad } from '@ktm/geo';
+import { readRoadFlat } from '@ktm/geo/road-mask';
 import type { Manifest } from '@ktm/schema';
 
 /** The height grid's spacing, m (12.5). */

@@ -1,6 +1,7 @@
 // The road rule on the relief: no card on a road over a hill, what a landmark says about it, and the live client's check.
 import { describe, expect, it } from 'vitest';
-import { HEIGHTMAP_N, lonLatToLocal, packRoadFlat, readRoadFlat, tileOrigin, TILE_SIZE_M, type TileId } from '@ktm/geo';
+import { HEIGHTMAP_N, lonLatToLocal, tileOrigin, TILE_SIZE_M, type TileId } from '@ktm/geo';
+import { packRoadFlat, readRoadFlat } from '@ktm/geo/road-mask';
 import { Manifest, PaperRecipe } from '@ktm/schema';
 import { reliefFromData, reliefOf } from '../paper/page/contour.ts';
 import { readManifest } from './manifest.ts';
