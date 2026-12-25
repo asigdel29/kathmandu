@@ -57,6 +57,22 @@ describe('getting off', () => {
     expect(Math.hypot(s.x - a.x, s.z - a.z)).toBeLessThanOrEqual(3);
   });
 
+  // the dearest place found: a paraglider east of the airport terminal. A count, as a time would depend on the machine
+  it('tries few boxes for one press of E near the airport', () => {
+    const all = Object.fromEntries(landmarks.map((l) => [l.slug, l])), l = all['tribhuvan-airport']!, a = lonLatToLocal(l.lon, l.lat);
+    let boxes = 0, worst = 0;
+    const covered = landmarkCover(all, { onBox: () => boxes++ });
+    for (let dx = 62; dx <= 70; dx += 2) {
+      for (let dz = -30; dz <= -26; dz += 2) {
+        boxes = 0;
+        getOffSpot(covered, () => false, () => ({ x: 0, z: 0, heading: 0 }), 0, { x: a.x + dx, z: a.z + dz });
+        worst = Math.max(worst, boxes);
+      }
+    }
+    expect(worst).toBeGreaterThan(0);
+    expect(worst).toBeLessThan(100_000); // 36,000 with the reach, 1.2 million without it
+  });
+
   const street = () => ({ x: 900, z: 900, heading: 90 });
   const covered: Cover = (x) => (x < 0 ? { x: 0, z: 0 } : undefined);
   const open = () => false;

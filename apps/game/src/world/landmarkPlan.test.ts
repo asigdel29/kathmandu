@@ -95,6 +95,19 @@ describe('a saved spot', () => {
 describe('the ground a landmark covers', () => {
   it('has all 45 landmarks', () => expect(landmarks).toHaveLength(45));
 
+  const all = Object.fromEntries(landmarks.map((l) => [l.slug, l]));
+  const near = landmarkCover(all), every = landmarkCover(all, { slackM: Infinity });
+
+  it.each(landmarks)('$slug: leaving out the far landmarks changes no answer', (l) => {
+    const a = lonLatToLocal(l.lon, l.lat), differ: string[] = [];
+    for (let dx = -150; dx <= 150; dx += 3) {
+      for (let dz = -150; dz <= 150; dz += 3) {
+        for (const walls of [false, true]) if (near(a.x + dx, a.z + dz, walls)?.x !== every(a.x + dx, a.z + dz, walls)?.x) differ.push(`${dx},${dz},${walls}`);
+      }
+    }
+    expect(differ.slice(0, 10)).toEqual([]);
+  }, BUILD_AND_RAY_MS);
+
   it.each(landmarks)('$slug: no start point is under a roof or inside a wall solid', (l) => {
     const a = lonLatToLocal(l.lon, l.lat), covered = landmarkCover({ [l.slug]: l }), over = built(l);
     for (const [dx, dz] of [[0, 0], [0, HERO_SPAWN_OFFSET_M]] as const) {

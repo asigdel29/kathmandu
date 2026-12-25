@@ -16,6 +16,12 @@ export type Cover = (x: number, z: number, walls?: boolean) => { x: number; z: n
 const MARGIN_M = 1;
 
 /**
+ * A landmark is asked about a point only this far past its farthest box corner, m. It must be more than the margin
+ * reaches out from a corner (MARGIN_M on each axis).
+ */
+const SLACK_M = 4;
+
+/**
  * A covered rectangle in a part's own frame (centre, half width, half depth; unscaled by the part). `eave` is how far it
  * reaches out past the walls on each side; `round` walls are the stupa
  * dome's 14 sides.
@@ -62,13 +68,28 @@ function parts(r: PaperRecipe): { at: Frame; boxes: Box[] }[] {
   return [{ at: { x: 0, z: 0, yawDeg: r.yawDeg, scale: 1 }, boxes: boxes(r.kit, r.params, r.scale) }];
 }
 
-export function landmarkCover(heroes: Readonly<Record<string, Pick<ManifestHero, 'lat' | 'lon' | 'rotationDeg' | 'scale' | 'paper'>>>): Cover {
-  const built = Object.values(heroes).flatMap((h) => (h.paper ? [{ at: { ...lonLatToLocal(h.lon, h.lat), yawDeg: h.rotationDeg, scale: h.scale }, parts: parts(h.paper) }] : []));
+/** The farthest a box corner of these parts is from their landmark's anchor, in the landmark's own units. */
+function span(list: ReturnType<typeof parts>): number {
+  return Math.max(0, ...list.flatMap((p) => p.boxes.map(([cx, cz, hw, hd]) => Math.hypot(p.at.x, p.at.z) + p.at.scale * (Math.hypot(cx, cz) + Math.hypot(hw, hd)))));
+}
+
+/** For tests: `slackM` of Infinity asks every landmark about every point, and `onBox` counts the boxes tried. */
+export interface CoverProbe { slackM?: number; onBox?: () => void }
+
+export function landmarkCover(heroes: Readonly<Record<string, Pick<ManifestHero, 'lat' | 'lon' | 'rotationDeg' | 'scale' | 'paper'>>>, { slackM = SLACK_M, onBox }: CoverProbe = {}): Cover {
+  const built = Object.values(heroes).flatMap((h) => {
+    if (!h.paper) return [];
+    const list = parts(h.paper);
+    return [{ at: { ...lonLatToLocal(h.lon, h.lat), yawDeg: h.rotationDeg, scale: h.scale }, parts: list, reach: h.scale * span(list) + slackM }];
+  });
   return (x, z, walls) => built.find((h) => {
+    // most landmarks are far from a point: they are left out before their boxes, as a search for a place asks many points
+    if (Math.abs(x - h.at.x) > h.reach || Math.abs(z - h.at.z) > h.reach) return false;
     const [hx, hz] = into(h.at, x, z);
     return h.parts.some((p) => {
       const [px, pz] = into(p.at, hx, hz), m = MARGIN_M / (h.at.scale * p.at.scale);
       return p.boxes.some(([cx, cz, hw, hd, eave = 0, round]) => {
+        onBox?.();
         const dx = Math.abs(px - cx), dz = Math.abs(pz - cz), grow = walls ? 1e-6 - eave : m; // on the wall itself is in it
         if (!(dx <= hw + grow && dz <= hd + grow)) return false;
         return !(walls && round) || Math.hypot(dx, dz) * Math.cos((Math.atan2(dz, dx) % DOME_SIDE) - DOME_SIDE / 2) <= (hw - eave) * Math.cos(DOME_SIDE / 2);
