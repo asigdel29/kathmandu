@@ -21,6 +21,7 @@ export { vehicleSpots } from '../vehicles/spots.ts';
 export { DriveUi } from '../activities/Drive.ts';
 export { Markers } from '../missions/Markers.ts';
 export { seatOffset } from '../vehicles/seats.ts';
+export { getOffSpot } from '../world/getOff.ts';
 export { followArm } from '../camera/cameraArm.ts';
 
 /** The tuning of every vehicle type (world/vehicles.json, checked against its schema). */
