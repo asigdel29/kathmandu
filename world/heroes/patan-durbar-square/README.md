@@ -33,7 +33,7 @@ The model is built in Blender's frame (X east, Y north, Z up, metres). The glTF 
 
 The 12.5 m terrain grid under the square is not flat: it varies by about ±2 m. Each temple therefore has its own plinth level, set to `max(mean + 0.2, max − 0.45)` of the terrain under it, so the lowest plinth tier absorbs the slope and is buried by at most 0.45 m. Each palace block sits at most 0.45 m below the highest terrain point along its west front. Every plinth and wall reaches 3.2 m below its level.
 
-In the paper recipe (`paper.json`), each piece stands on the highest ground under its own plan, with a stone skirt on the low side.
+In the paper recipe (`paper.json`), each piece stands on the highest ground under its own plan, with a stone skirt on the low side. Krishna Mandir, its pillar, its lions and its stair plinth are different: they stand at the anchor height. The ground under them is level within 0.15 m. With a ground fit, the walker can use less of the plinth of the temple.
 
 ## Build
 

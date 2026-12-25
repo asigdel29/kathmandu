@@ -17,7 +17,7 @@
   "params": {
     "parts": [
       {
-        "kit": "shikhara", "ground": "fit", "fitTo": "high",
+        "kit": "shikhara",
         "at": [
           0,
           0
@@ -43,7 +43,7 @@
         }
       },
       {
-        "kit": "column", "ground": "fit", "fitTo": "high",
+        "kit": "column",
         "at": [
           9.6,
           2.7
@@ -57,7 +57,7 @@
         }
       },
       {
-        "kit": "lion", "ground": "fit", "fitTo": "high",
+        "kit": "lion",
         "at": [
           8.5,
           0
@@ -70,7 +70,7 @@
         }
       },
       {
-        "kit": "lion", "ground": "fit", "fitTo": "high",
+        "kit": "lion",
         "at": [
           7.4,
           4.2
@@ -83,7 +83,7 @@
         }
       },
       {
-        "kit": "plinth", "ground": "fit", "fitTo": "high",
+        "kit": "plinth",
         "at": [
           6,
           1.6

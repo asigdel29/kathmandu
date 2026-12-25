@@ -5,6 +5,7 @@
  * known today are listed with their sizes, and the list can only get shorter. It judges only the pieces of an ensemble
  * and the site: the single body of another kit is not judged.
  */
+import { WALKER } from '../physics/walker.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
@@ -160,6 +161,19 @@ function faults(h: PlacedHero): { share: number; depth: number; open: number } {
   return { share: points ? Math.round((100 * under) / points) : 0, depth: tenth(depth), open: tenth(open) };
 }
 
+/**
+ * Stairs (by part number) that do not meet the rule below, under #826. None of them is from a change to the ground fit: most
+ * lead to no walk surface (the stands of the stadium), some start over the ground, and the dais at Patan is under its temple.
+ */
+const KNOWN_STAIRS: Record<string, number[]> = {
+  bajrayogini: [5],
+  budhanilkantha: [0],
+  'dashrath-rangasala': Array.from({ length: 22 }, (_, i) => i),
+  'garden-of-dreams': [4],
+  mahankal: [2],
+  'patan-durbar-square': [4],
+};
+
 describe('no landmark is under the printed ground or open below', () => {
   it('has a patch of heights that still covers every landmark', () => {
     for (const h of heroes) {
@@ -188,8 +202,29 @@ describe('no landmark is under the printed ground or open below', () => {
     expect(found.share, `${report}: better than KNOWN, lower the entry`).toBe(limit.share);
   });
 
+  // The walker's body touches the second riser before he stands on the first: both together must be within one step of the floor.
+  it.each(heroes.filter((h) => h.paper.kit === 'ensemble'))('$slug: each stair starts on the ground and ends on a platform', { timeout: 60_000 }, (h) => {
+    if (h.paper.kit !== 'ensemble') return;
+    const ground = groundOf(h), base = ground(0, 0).smooth, parts = h.paper.params.parts;
+    const built = buildPaperHero(h.paper, { paper: fakePaper(), footprint: h.footprint, heightAt: (x, z) => ground(x, z).smooth - base });
+    const pieces = built.group.children.slice(-parts.length), found: string[] = [];
+    parts.forEach((part, i) => {
+      if (part.kit !== 'plinth' || part.params.headingDeg === undefined || part.params.fit === 'ground') return;
+      const piece = pieces[i]!, { steps, rise = 0.17, run = 0.9, headingDeg } = part.params;
+      const heading = (headingDeg * Math.PI) / 180, climb = new THREE.Vector3(Math.sin(heading), 0, -Math.cos(heading)).applyQuaternion(piece.quaternion);
+      const foot = piece.position, top = foot.y + steps * rise * piece.scale.y, past = steps * run * piece.scale.x + 0.3;
+      // the floor before the foot: the ground, or a terrace that the stair starts from
+      const before = built.heightAt?.(foot.x - climb.x * 0.3, foot.z - climb.z * 0.3) ?? -Infinity;
+      const gap = foot.y - Math.max(ground(foot.x, foot.z).smooth - base, before);
+      const platform = built.heightAt?.(foot.x + climb.x * past, foot.z + climb.z * past) ?? -Infinity;
+      found.push(`${i}:${gap > WALKER.step - 2 * rise * piece.scale.y ? 'foot ' + gap.toFixed(1) : ''}${Math.abs(top - platform) > 0.25 ? ' top ' + (top - platform).toFixed(1) : ''}`);
+    });
+    const bad = found.filter((f) => !f.endsWith(':'));
+    expect(bad.map((f) => Number(f.split(':')[0])), `${h.slug}: ${bad.join(', ')}`).toEqual(KNOWN_STAIRS[h.slug] ?? []);
+  });
+
   it('lists only landmarks that exist', () => {
     const slugs = heroes.map((h) => h.slug);
-    for (const slug of [...Object.keys(KNOWN), ...NOT_MODELLED]) expect(slugs).toContain(slug);
+    for (const slug of [...Object.keys(KNOWN), ...Object.keys(KNOWN_STAIRS), ...NOT_MODELLED]) expect(slugs).toContain(slug);
   });
 });
