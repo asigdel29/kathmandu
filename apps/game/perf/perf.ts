@@ -685,15 +685,15 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
     await page.keyboard.up('w');
     await mark(page, 'walk1');
     // A route search over the tiles loaded round the walk (map/route.ts), and the pack of the graph a tile change costs before it.
-    // The player stands, so every batch searches the same graph from the same place. The figure is the best of the batches' medians:
-    // a slow moment of a shared runner covers one or two batches, and a slower search raises them all.
+    // The player stands, so every batch searches the same graph from the same place. The figure is the median of the batches' medians:
+    // a slow moment of a shared runner covers a few batches, not half of them, and a slower search raises them all.
     const batches: { searchMs: number; packMs: number; nodes: number }[] = [];
     for (let i = 0; i < ROUTE_BENCH.batches; i++) {
       await sleep(ROUTE_BENCH.apartS);
       const b = await page.evaluate((runs) => { const k = (window as unknown as { __ktm: { graph: unknown; player: { position: { x: number; z: number } }; route?: { bench(g: unknown, p: { x: number; z: number }, runs: number): { searchMs: number; packMs: number; nodes: number } | undefined } } }).__ktm; return k.route?.bench(k.graph, k.player.position, runs) ?? null; }, ROUTE_BENCH.runs);
       if (b) batches.push(b);
     }
-    const routeBench = [...batches].sort((x, y) => x.searchMs - y.searchMs)[0];
+    const routeBench = [...batches].sort((x, y) => x.searchMs - y.searchMs)[batches.length >> 1];
     if (routeBench) console.log(`${profile} route search: ${JSON.stringify(routeBench)}, batch medians (ms) ${batches.map((b) => b.searchMs.toFixed(1)).join(' ')}`);
     const toExplore = await timedSwitch(page, 'explore'); switches.push(toExplore);
     await sleep(VALLEY.rest);
