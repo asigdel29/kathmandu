@@ -18,7 +18,7 @@ export interface UploadOptions {
 /** The per-frame upload budget of #210, ms. */
 export const UPLOAD_BUDGET_MS = 1;
 
-const take = (v: unknown, out: Set<THREE.Texture>): void => { if (v instanceof THREE.Texture && v.image) out.add(v); };
+const take = (v: unknown, out: Set<THREE.Texture>): void => { if (v instanceof THREE.Texture && (v.userData.drawnOnUse || v.image)) out.add(v); };
 
 /** The textures an object's materials read (their maps, and a shader material's texture uniforms), each once. */
 export function texturesOf(root: THREE.Object3D): THREE.Texture[] {
