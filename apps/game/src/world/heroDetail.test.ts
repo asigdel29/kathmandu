@@ -1,6 +1,6 @@
 /** Checks the densities planned for the landmarks' cards: near before far, within the budget, and no flicker at a limit. */
 import { describe, expect, it } from 'vitest';
-import { detailBytes, FLOOR_DETAIL, nextPrint, spotsOf, planDetail, type DetailCard } from './heroDetail.ts';
+import { detailBytes, FAR_DETAIL, FLOOR_DETAIL, nextPrint, spotsOf, planDetail, type DetailCard } from './heroDetail.ts';
 
 const card = (x: number, full = 1e6): DetailCard => ({ spots: [{ x, z: 0, r: 0 }], full });
 const lands = (cards: DetailCard[], detail: number[] = []) => new Map([['one', { cards, detail }]]);
@@ -25,6 +25,15 @@ describe('planDetail', () => {
   it('judges a card that stands in several places by the nearest of them', () => {
     const wide: DetailCard = { spots: [{ x: 500, z: 0, r: 0 }, { x: 5, z: 0, r: 0 }], full: 1e6 };
     expect(planDetail(lands([wide]), from, 1e9).get('one')).toEqual([1]);
+  });
+
+  it('gives the cards at the player a readable print before the far ones get more than the smallest', () => {
+    const near = Array.from({ length: 60 }, (_, i) => card(i < 30 ? 5 : 20, 1e6)), farther = Array.from({ length: 400 }, () => card(100, 1e6));
+    const lands = new Map([['near', { cards: near, detail: [] as number[] }], ['farther', { cards: farther, detail: [] as number[] }], ['far', { cards: [card(400)], detail: [] as number[] }]]);
+    const plan = planDetail(lands, from, 40e6, FAR_DETAIL);
+    expect(Math.min(...plan.get('near')!.slice(0, 30))).toBeGreaterThanOrEqual(0.5);
+    expect(Math.min(...plan.get('near')!.slice(30))).toBeGreaterThanOrEqual(0.25);
+    expect(plan.get('far')).toEqual([FAR_DETAIL]);
   });
 
   it('keeps a card as it is until it is well past the limit', () => {

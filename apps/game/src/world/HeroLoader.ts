@@ -8,7 +8,7 @@ import { freeSheetsAfterUpload, pageBytes, releaseSheets, sheetBytes, sheetsOfPa
 import { buildPaperHero, insideRing, type PaperHero } from '../paper/landmarks/index.ts';
 import { setPrintDetail } from '../paper/lib/paperkit-2d.js';
 import { freezeStatic, isFrozen, thaw } from '../render/frozen.ts';
-import { detailBytes, FLOOR_DETAIL, nextPrint, planDetail, spotsOf, type DetailCard } from './heroDetail.ts';
+import { detailBytes, FAR_DETAIL, FLOOR_DETAIL, nextPrint, planDetail, spotsOf, type DetailCard } from './heroDetail.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
 import { poolSize } from '../boot/width.ts';
@@ -202,6 +202,9 @@ export class HeroLoader {
   /** The prints asked for ahead of their build: the workers draw the cards of several heroes side by side while this thread builds one. */
   private printing = new Map<string, Promise<PrintRecord[] | undefined>>();
 
+  /** The density a landmark is first built at, and the smallest it is printed at. */
+  private floor(): number { return this.opts.budget && this.opts.budget < SMALL_BUDGET ? FAR_DETAIL : FLOOR_DETAIL; }
+
   /**
    * `at`: where the player is being taken, when that is not where `focus` says he is.
    * Starts loading every hero whose manifest `tile` is in `loaded` and whose anchor height is available (heightAt not undefined);
@@ -339,7 +342,7 @@ export class HeroLoader {
   }
 
   /** The cards of a queued hero, printed in the print worker where there is one; asked for once. */
-  private print(slug: string, detail: number | number[] | undefined = this.opts.budget ? FLOOR_DETAIL : undefined): Promise<PrintRecord[] | undefined> {
+  private print(slug: string, detail: number | number[] | undefined = this.opts.budget ? this.floor() : undefined): Promise<PrintRecord[] | undefined> {
     let printed = this.printing.get(slug);
     if (printed) return printed;
     const hero = this.manifest.heroes[slug]!;
@@ -406,7 +409,7 @@ export class HeroLoader {
       const now = this.detail.get(slug);
       room -= pageBytes(g) + Math.max(0, ((g.children[0]?.userData.bytes as number | undefined) ?? 0) - (now ? detailBytes(now.cards, now.detail) : 0));
     }
-    const next = nextPrint(this.detail, planDetail(this.detail, focus, room), room);
+    const next = nextPrint(this.detail, planDetail(this.detail, focus, room, this.floor()), room);
     if (!next) return;
     const { slug, detail } = next, hero = this.manifest.heroes[slug]!, group = this.placed.get(slug)!;
     this.building = true;
@@ -450,7 +453,7 @@ export class HeroLoader {
       const recipe = PaperRecipe.parse(hero.paper); // the manifest is read without the schema's defaults: a recipe takes them here
       const printed = this.print(slug);
       this.printing.delete(slug); // taken: this build releases them
-      const made = await this.make(slug, hero, paper, recipe, await printed, this.opts.budget ? FLOOR_DETAIL : undefined);
+      const made = await this.make(slug, hero, paper, recipe, await printed, this.opts.budget ? this.floor() : undefined);
       if (!made) return;
       const { built, sheets, cards } = made;
       sheets.userData.noCollide = true;
@@ -462,7 +465,7 @@ export class HeroLoader {
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { releaseSheets(sheets); return; }
       this.scene.add(group);
       this.placed.set(slug, group); this.built.set(slug, built);
-      if (cards.length) this.detail.set(slug, { cards: this.placeCards(cards, group), detail: cards.map(() => FLOOR_DETAIL) });
+      if (cards.length) this.detail.set(slug, { cards: this.placeCards(cards, group), detail: cards.map(() => this.floor()) });
       this.unclosed.add(slug);
       this.close(slug, group, built.solids, heroReach(group, built));
     } catch (e) {

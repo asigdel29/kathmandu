@@ -7,6 +7,10 @@
 export const DETAILS = [1, 0.5, 0.25, 0.125] as const;
 /** The density every landmark is first built at. */
 export const FLOOR_DETAIL = 0.125;
+/** On a phone, the density of a first build and of a card farther than the last of `WITHIN_M`: those alone would fill its budget. */
+export const FAR_DETAIL = 0.0625;
+/** What the cards at the player get before any other card gets more: the n-th of these within the n-th of `FIRST_M` (m). */
+const FIRST = [0.5, 0.25] as const, FIRST_M = [10, 25] as const;
 /** A card nearer than the n-th of these (m) wants the n-th of `DETAILS`; farther ones the floor. */
 const WITHIN_M = [25, 60, 150] as const;
 /** A card keeps its density until it is this much farther than where it got it: walking along a limit changes nothing. */
@@ -45,28 +49,40 @@ export function spotsOf(meshes: readonly { position: ArrayLike<number>; index?: 
   return [...cells.values()];
 }
 
-/** The density for each card of each landmark, seen from `from`, given what each has now (by the same order). */
-export function planDetail(lands: ReadonlyMap<string, { cards: readonly DetailCard[]; detail: readonly number[] }>, from: { x: number; z: number }, budget: number): Map<string, number[]> {
+/**
+ * The density for each card of each landmark, seen from `from`, given what each has now (by the same order). `far` is the
+ * smallest density, of a card out of every range. Where it is below the floor (a phone), the room goes out in three turns,
+ * the nearest card first in each: the floor for what is in range, then a readable print for what the player stands at,
+ * then what each card's distance asks. Elsewhere only the last.
+ */
+export function planDetail(lands: ReadonlyMap<string, { cards: readonly DetailCard[]; detail: readonly number[] }>, from: { x: number; z: number }, budget: number, far: number = FLOOR_DETAIL): Map<string, number[]> {
   const plan = new Map<string, number[]>(), used = new Map<string, number>();
   const all: { slug: string; i: number; d: number; full: number; has: number }[] = [];
   let total = 0;
   for (const [slug, { cards, detail }] of lands) {
-    plan.set(slug, cards.map(() => FLOOR_DETAIL));
+    plan.set(slug, cards.map(() => far));
     used.set(slug, 0);
     cards.forEach((c, i) => {
-      const floor = c.full * FLOOR_DETAIL ** 2;
-      total += floor; used.set(slug, used.get(slug)! + floor);
-      all.push({ slug, i, d: c.spots.reduce((n, s) => Math.min(n, Math.max(0, Math.hypot(s.x - from.x, s.z - from.z) - s.r)), Infinity), full: c.full, has: detail[i] ?? FLOOR_DETAIL });
+      const least = c.full * far ** 2;
+      total += least; used.set(slug, used.get(slug)! + least);
+      all.push({ slug, i, d: c.spots.reduce((n, s) => Math.min(n, Math.max(0, Math.hypot(s.x - from.x, s.z - from.z) - s.r)), Infinity), full: c.full, has: detail[i] ?? far });
     });
   }
   // the nearest take their share first; a card that is sharp counts as nearer, so two cards do not take turns at each step
   const rank = (c: (typeof all)[number]) => c.d - (c.has === DETAILS[0] ? HOLD_M : c.has > FLOOR_DETAIL ? HOLD_M / 2 : 0);
   all.sort((a, b) => rank(a) - rank(b));
-  for (const c of all) {
-    const wanted = DETAILS.find((k, n) => n < WITHIN_M.length && c.d < WITHIN_M[n]! * (c.has >= k ? KEEP : 1)) ?? FLOOR_DETAIL;
-    for (const k of DETAILS) {
-      if (k > wanted) continue;
-      const more = c.full * (k ** 2 - FLOOR_DETAIL ** 2);
+  const within = (c: (typeof all)[number], limits: readonly number[], densities: readonly number[]) =>
+    densities.find((k, n) => n < limits.length && c.d < limits[n]! * (c.has >= k ? KEEP : 1));
+  const turns = [
+    (c: (typeof all)[number]) => (within(c, [WITHIN_M[2]], [FLOOR_DETAIL]) ?? far),
+    (c: (typeof all)[number]) => within(c, FIRST_M, FIRST) ?? far,
+    (c: (typeof all)[number]) => within(c, WITHIN_M, DETAILS) ?? far,
+  ];
+  for (const wanted of far < FLOOR_DETAIL ? turns : turns.slice(-1)) for (const c of all) {
+    const now = plan.get(c.slug)![c.i]!, want = wanted(c);
+    for (const k of [...DETAILS, FAR_DETAIL]) {
+      if (k > want || k <= now) continue;
+      const more = c.full * (k ** 2 - now ** 2);
       if (total + more > budget * ALL_SHARE || used.get(c.slug)! + more > budget * ONE_SHARE) continue;
       total += more; used.set(c.slug, used.get(c.slug)! + more); plan.get(c.slug)![c.i] = k;
       break;
@@ -76,7 +92,7 @@ export function planDetail(lands: ReadonlyMap<string, { cards: readonly DetailCa
 }
 
 /** The bytes the cards of a landmark take at these densities. */
-export const detailBytes = (cards: readonly DetailCard[], detail: readonly number[]): number => cards.reduce((n, c, i) => n + c.full * (detail[i] ?? FLOOR_DETAIL) ** 2, 0);
+export const detailBytes = (cards: readonly DetailCard[], detail: readonly number[]): number => cards.reduce((n, c, i) => n + c.full * (detail[i] ?? FAR_DETAIL) ** 2, 0);
 
 /** A change of fewer bytes than this, or than this share of what the landmark holds, waits, unless a card at the player is soft. */
 const PRINT_BYTES = 2e6, PRINT_SHARE = 0.1;
@@ -93,9 +109,10 @@ export function nextPrint(lands: ReadonlyMap<string, { cards: readonly DetailCar
     const detail = plan.get(slug)!;
     let gain = 0, loss = 0, soft = false;
     cards.forEach((c, i) => {
-      const has = now[i] ?? FLOOR_DETAIL, more = c.full * (detail[i]! ** 2 - has ** 2);
+      const has = now[i] ?? FAR_DETAIL, more = c.full * (detail[i]! ** 2 - has ** 2);
       if (more > 0) gain += more; else loss -= more;
-      if (detail[i] === DETAILS[0] && has < DETAILS[0]) soft = true;
+      // soft at the player: a card that wants the full print, or one near that is still at its smallest
+      if (has < detail[i]! && (detail[i] === DETAILS[0] || (detail[i]! >= FIRST[1] && has <= FLOOR_DETAIL))) soft = true;
     });
     if (!soft && gain + loss < Math.max(PRINT_BYTES, detailBytes(cards, now) * PRINT_SHARE)) continue;
     const less = Math.max(0, loss - gain);
