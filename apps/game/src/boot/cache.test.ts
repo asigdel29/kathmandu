@@ -25,6 +25,31 @@ describe('what the cache keeps', () => {
     const u = `https://b.example/tiles/x14_y17/${HASH}/meta.json`;
     expect(keepable([{ name: u }, { name: u }, { name: 'https://b.example/manifest.json' }])).toEqual([u]);
   });
+  it('the worker passes a failure to the page and keeps no bad answer', async () => {
+    const sw = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
+    const handlers: Record<string, (e: unknown) => void> = {};
+    const kept: string[] = [];
+    let answer: () => Promise<Response>;
+    const caches = { open: async () => ({ match: async () => undefined, put: async (url: string) => { kept.push(url); } }) };
+    new Function('self', 'caches', 'fetch', sw)({ addEventListener: (type: string, f: (e: unknown) => void) => { handlers[type] = f; } }, caches, () => answer());
+    const url = `https://b.example/tiles/x14_y17/${HASH}/meta.json`;
+    const ask = async () => {
+      let reply!: Promise<Response>;
+      const held: Promise<unknown>[] = [];
+      handlers.fetch!({ request: { method: 'GET', url, headers: new Headers() }, respondWith: (p: Promise<Response>) => { reply = p; }, waitUntil: (p: Promise<unknown>) => { held.push(p); } });
+      const res = await reply;
+      await Promise.all(held);
+      return res.status;
+    };
+    answer = async () => { throw new TypeError('Load failed'); };
+    await expect(ask()).rejects.toThrow('Load failed');
+    for (const status of [404, 429, 503]) { answer = async () => new Response(null, { status }); expect(await ask()).toBe(status); }
+    expect(kept).toEqual([]);
+    answer = async () => new Response('x');
+    await ask();
+    expect(kept).toEqual([url]);
+  });
+
   it('is the rule the worker follows', () => {
     const sw = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
     expect(sw).toContain(`const IMMUTABLE = ${IMMUTABLE.toString()};`);

@@ -11,6 +11,7 @@ import { WallGrid } from '../physics/walls.ts';
 import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';
 import { boundTile, tileSphere } from './tileBounds.ts';
 import { readHeight, readOptional } from './tileRead.ts';
+import { tileFile } from './tileFetch.ts';
 import { propsPlanner } from './propsPlanner.ts';
 import type { DressOut } from '../paper/buildings/index.ts';
 import type { PropPlan } from '../paper/props/plan.ts';
@@ -47,6 +48,9 @@ export interface SurfaceMaterials { buildings: BuildingPaper; paper: PaperTextur
 export function createSurfaceMaterials(mats: PaperMaterials, buildings: BuildingPaper): SurfaceMaterials {
   return { buildings, paper: mats.paper };
 }
+
+/** How the body of a binary file is read. */
+const bytesOf = (r: Response): Promise<ArrayBuffer> => r.arrayBuffer();
 
 /** Terrain tints (rgb per vertex, row-major N x N) from terrain.glb's COLOR_0; urban where the file has none. */
 function tintsOf(terrain: THREE.Group | undefined): Float32Array {
@@ -138,35 +142,41 @@ export class TileLoader {
   private lod1Url(id: TileId, file: string): string { return `${this.base}tiles/${id}/${this.manifest.tiles[id]!.lod1}/lod1/${file}`; }
   /** True when the tile has a published LOD-1 variant to draw before (or instead of) its full files. */
   hasVariant(id: TileId): boolean { return Boolean(this.manifest.tiles[id]?.lod1); }
-  private async json<T>(id: TileId, file: string, read: (v: unknown) => T): Promise<T> { const r = await fetch(this.url(id, file), this.init); if (!r.ok) throw new Error(`${file}: ${r.status}`); return read(await r.json()); }
-  /** An optional artifact: undefined when the tile was published without it (404) or the file does not parse; the game goes on. */
-  private async optional<T>(id: TileId, file: string, schema: (s: TileSchemas) => { parse(v: unknown): T }): Promise<T | undefined> {
+  private async json<T>(id: TileId, file: string, read: (v: unknown) => T, wanted?: () => boolean): Promise<T> {
+    const body = await tileFile(this.url(id, file), (r) => r.text(), { init: this.init, wanted });
+    if (body === undefined) throw new Error(`${file}: 404`);
+    return read(JSON.parse(body));
+  }
+  /** An optional artifact: undefined when the tile was published without it (404), it does not come or it does not parse; the game goes on. */
+  private async optional<T>(id: TileId, file: string, schema: (s: TileSchemas) => { parse(v: unknown): T }, wanted?: () => boolean): Promise<T | undefined> {
     try {
-      const r = await fetch(this.url(id, file), this.init);
-      if (!r.ok) return undefined;
-      const body = await r.text();
+      const body = await tileFile(this.url(id, file), (r) => r.text(), { init: this.init, wanted });
+      if (body === undefined) return undefined;
       const s = schema(await schemasOnce()); // the schemas' code loads with the first full tile that has such a file
       return readOptional(`${id} ${file}`, body, (v) => s.parse(v));
     } catch (e) { console.warn(`tile ${id} ${file}:`, e); return undefined; }
   }
-  private async glb(id: TileId, file: string, variant = false): Promise<THREE.Group | undefined> {
-    const r = await fetch(variant ? this.lod1Url(id, file) : this.url(id, file), this.init); if (r.status === 404) return undefined; if (!r.ok) throw new Error(`${file}: ${r.status}`);
-    const buf = await r.arrayBuffer();
+  private async glb(id: TileId, file: string, variant = false, wanted?: () => boolean): Promise<THREE.Group | undefined> {
+    const buf = await tileFile(variant ? this.lod1Url(id, file) : this.url(id, file), bytesOf, { init: this.init, wanted });
+    if (!buf) return undefined;
     return (await timed(`parse ${file}`, () => this.gltf.parseAsync(buf, ''))).scene;
   }
-  /** A tile's terrain heights, fetched once and kept: neighbours need them to draw the hill outlines across the border. A file of the wrong length or with a value that is not a number gives none, with a warning. */
+  /**
+   * A tile's terrain heights, fetched once and kept: neighbours need them to draw the hill outlines across the border. A file of
+   * the wrong length or with a value that is not a number gives none, with a warning. One that did not come is asked for again
+   * by the next tile that needs it. Several tiles share the answer, so the end of one of them does not stop the fetch.
+   */
   private heightOf(id: TileId): Promise<Float32Array | undefined> {
     let p = this.heights.get(id);
     if (!p) {
-      p = this.manifest.tiles[id] ? fetch(this.url(id, 'height.f32'), this.init).then(async (r) => {
-        if (!r.ok) return undefined;
-        const buf = await r.arrayBuffer();
+      p = this.manifest.tiles[id] ? tileFile(this.url(id, 'height.f32'), bytesOf, { init: this.init }).then(async (buf) => {
+        if (!buf) return undefined;
         let h: Float32Array;
         try { h = readHeight(buf); } catch (e) { console.warn(`tile ${id}:`, e); return undefined; }
         const w = await this.ground(id);
         if (w) h = w.cut(id, h);
         this.heightsIn.set(id, h); return h;
-      }).catch(() => undefined) : Promise.resolve(undefined);
+      }).catch((e: unknown) => { console.warn(`tile ${id}:`, e); this.heights.delete(id); return undefined; }) : Promise.resolve(undefined);
       this.heights.set(id, p);
     }
     return p;
@@ -175,8 +185,9 @@ export class TileLoader {
   /**
    * Load a tile at a level of detail. `preview` draws the full-detail ring's tile from its LOD-1 variant instead (a first
    * frame that has not waited for the full files); the far ring (lod 1) uses the variant too whenever the tile has one.
+   * When `wanted` turns false, no more files are asked for and the load rejects.
    */
-  async load(id: TileId, lod: Lod, preview = false): Promise<LoadedTile | undefined> {
+  async load(id: TileId, lod: Lod, preview = false, wanted?: () => boolean): Promise<LoadedTile | undefined> {
     if (!this.manifest.tiles[id]) return undefined;
     const variant = (preview || lod === 1) && this.hasVariant(id);
     preview = preview && variant;
@@ -187,10 +198,14 @@ export class TileLoader {
     const around: [number, number][] = [];
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if ((dr || dc) && inGrid(here.i + dc, here.j + dr)) around.push([dc, dr]);
     // The building and road models are asked for with the first files, not after them: a first frame has no round trip to spare.
-    const models = lod <= 1 ? Promise.all([this.glb(id, 'buildings.glb', variant), this.glb(id, 'roads.glb')]) : undefined;
+    const models = lod <= 1 ? Promise.all([this.glb(id, 'buildings.glb', variant, wanted), this.glb(id, 'roads.glb', false, wanted)]) : undefined;
     models?.catch(() => undefined); // its failure surfaces where it is awaited below
+    // The metadata lists the tile's files: an optional one that is not listed is not asked for (a tile with no list is asked for all).
+    const metaP = this.json(id, 'meta.json', trustedMeta, wanted);
+    const listed = (file: string, m: TileMeta) => !m.bytes || file in m.bytes;
     const [meta, height, terrain, water, ...rest] = await Promise.all([
-      this.json(id, 'meta.json', trustedMeta), this.heightOf(id), this.glb(id, 'terrain.glb'), this.glb(id, 'water.glb'),
+      metaP, this.heightOf(id), this.glb(id, 'terrain.glb', false, wanted),
+      metaP.then((m) => (listed('water.glb', m) ? this.glb(id, 'water.glb', false, wanted) : undefined)),
       ...around.map(([dc, dr]) => { const n = tileId(here.i + dc, here.j + dr); return preview ? Promise.resolve(this.heightsIn.get(n)) : this.heightOf(n); }),
     ]);
     if (!height) throw new Error('height.f32: missing');
@@ -202,14 +217,14 @@ export class TileLoader {
     const sphere = tileSphere(height);
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
     // A full-detail tile's data files arrive alongside its models: the walls the dressing works out stand clear of its nav graph's streets.
-    const files = full ? Promise.all([this.json(id, 'props.json', trustedProps), this.json(id, 'nav.json', trustedNav)]) : undefined;
+    const files = full ? Promise.all([this.json(id, 'props.json', trustedProps, wanted), this.json(id, 'nav.json', trustedNav, wanted)]) : undefined;
     files?.catch(() => undefined);
     const dressed: DressOut = {};
     if (lod <= 1) {
       [buildings, roads] = await models!;
       // A variant the manifest lists but the bucket does not have (an upload still in flight): the far ring takes the full file, a preview waits for its tile.
       const fromVariant = variant && buildings !== undefined;
-      if (variant && !buildings && !preview) buildings = await this.glb(id, 'buildings.glb');
+      if (variant && !buildings && !preview) buildings = await this.glb(id, 'buildings.glb', false, wanted);
       tile.buildings = [];
       buildings?.updateMatrixWorld(true);
       if (buildings) boundTile(buildings, sphere);
@@ -229,9 +244,10 @@ export class TileLoader {
     }
     if (full) {
       tile.propPlan = await propsPlanner.plan(tile.props!.props);
+      const extra = <T>(file: string, schema: (s: TileSchemas) => { parse(v: unknown): T }) => (listed(file, meta) ? this.optional(id, file, schema, wanted) : undefined);
       [tile.places, tile.transit, tile.shops, tile.stops, tile.labels] = await Promise.all([
-        this.optional(id, 'places.json', (s) => s.Places), this.optional(id, 'transit.json', (s) => s.Transit),
-        this.optional(id, 'shops.json', (s) => s.ShopsFile), this.optional(id, 'stops.json', (s) => s.StopsFile), this.optional(id, 'labels.json', (s) => s.LabelsFile),
+        extra('places.json', (s) => s.Places), extra('transit.json', (s) => s.Transit),
+        extra('shops.json', (s) => s.ShopsFile), extra('stops.json', (s) => s.StopsFile), extra('labels.json', (s) => s.LabelsFile),
       ]);
     }
     // The page prints the ground, roads, river and markings from the model files' geometry; those files are not drawn as meshes.
