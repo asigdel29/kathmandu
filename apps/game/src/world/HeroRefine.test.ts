@@ -52,4 +52,22 @@ describe('the memory budget of the paper landmarks', () => {
     expect([group.children.length, floor.parent]).toEqual([2, null]);
     expect([where(group.children[0]!), isFrozen(group)]).toEqual([stood, true]);
   }, 240_000);
+
+  for (const [name, failures] of [['prints here where there is no worker', Infinity], ['asks a worker again after a print that failed', 1]] as const) it(name, async () => {
+    let asks = 0;
+    vi.spyOn(prints, 'available', 'get').mockReturnValue(failures !== Infinity);
+    vi.spyOn(prints, 'prepare').mockImplementation((job) => {
+      // the first build's print comes; then the sharper one fails as often as asked
+      if (failures === Infinity || (asks++ > 0 && asks <= 1 + failures)) return Promise.resolve(undefined);
+      const { records } = recordPrints(() => runJob(job, paper));
+      records.forEach(prepaint);
+      return Promise.resolve(records);
+    });
+    const manifest = Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes: { one: { tile: 'x12_y18', ...localToLonLat(300, -200), rotationDeg: 0, scale: 1, paper: boudhanath } } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper, focus: () => ({ x: 300, z: -200 }), budget: 600e6 });
+    await loader.update(new Map([['x12_y18', {}]]));
+    const group = loader.groups().get('one')!, floor = group.children[0]!;
+    await vi.waitFor(() => expect(group.children[0]).not.toBe(floor), { timeout: 150_000, interval: 50 });
+    if (failures !== Infinity) expect(asks).toBeGreaterThanOrEqual(3);
+  }, 240_000);
 });

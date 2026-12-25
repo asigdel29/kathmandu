@@ -10,7 +10,7 @@ import { setPrintDetail } from '../paper/lib/paperkit-2d.js';
 import { freezeStatic, isFrozen, thaw } from '../render/frozen.ts';
 import { detailBytes, FAR_DETAIL, FLOOR_DETAIL, nextPrint, planDetail, spotsOf, type DetailCard } from './heroDetail.ts';
 import { prints } from '../paper/prints/service.ts';
-import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
+import { recordPrints, releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
 import { poolSize } from '../boot/width.ts';
 import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import { addObjectWalls } from '../physics/meshWalls.ts';
@@ -56,6 +56,8 @@ export const SOON_HERO_M = 350;
 const WALLS_RETRY_MS = 500;
 /** How often the densities of the landmarks' cards are planned again (ms), and the change that is worth a new print: this share, and these bytes. */
 const REFINE_MS = 1000;
+/** How often a worker is asked for a sharper print that does not come, before this thread draws it. */
+const PRINT_TRIES = 3;
 /** Under a budget below `SMALL_BUDGET` (a phone's), no ground page or water print keeps a side above `SMALL_PAGE_PX`, and the bleed on a sheet is narrower. */
 const SMALL_BUDGET = 300e6, SMALL_PAGE_PX = 512, SMALL_GUTTER_PX = 2;
 /** What a print's pixel costs on its sheet: four bytes, a third more for the mips, and the room the shelves leave empty. */
@@ -202,6 +204,8 @@ export class HeroLoader {
   /** The prints asked for ahead of their build: the workers draw the cards of several heroes side by side while this thread builds one. */
   private printing = new Map<string, Promise<PrintRecord[] | undefined>>();
 
+  /** How often the worker has failed to print a landmark again. */
+  private tries = new Map<string, number>();
   /** The density a landmark is first built at, and the smallest it is printed at. */
   private floor(): number { return this.opts.budget && this.opts.budget < SMALL_BUDGET ? FAR_DETAIL : FLOOR_DETAIL; }
 
@@ -371,7 +375,15 @@ export class HeroLoader {
     const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, heightAt), anchorHeight: anchorHeight(hero, heightAt) });
     setPrintDetail(detail ?? null); // for what the record does not answer
     let built: PaperHero;
-    try { built = records ? prints.replay(records, build).result : build(); } finally { setPrintDetail(null); }
+    try {
+      if (records) built = prints.replay(records, build).result;
+      else if (detail === undefined) built = build();
+      else { // no worker, or none that answers: the cards are drawn here, at the same densities, and noted for what comes after
+        const here = recordPrints(build, (c) => c as unknown as ImageBitmap);
+        built = here.result;
+        records = here.records.map((r) => ({ ...r, canvas: r.image as unknown as HTMLCanvasElement }));
+      }
+    } finally { setPrintDetail(null); }
     const cards = detail === undefined || !records ? [] : cardsOf(built.group, records, detail);
     // A landmark is hundreds of cards, each three draws with its own prints: what is drawn is its cards on a few sheets.
     // The cards stay in the group, hidden, for what reads them (the walk's collision, the walls, the perches).
@@ -418,7 +430,12 @@ export class HeroLoader {
       const printed = this.print(slug, detail);
       this.printing.delete(slug);
       const records = await printed;
-      if (!records) return; // without a worker it stays as it is
+      if (!records && prints.available) {
+        const failed = (this.tries.get(slug) ?? 0) + 1;
+        this.tries.set(slug, failed);
+        if (failed < PRINT_TRIES) return; // asked again at the next turn
+      }
+      this.tries.delete(slug);
       const made = await this.make(slug, hero, this.opts.paper, recipe, records, detail, true);
       if (!made) return;
       made.built.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); // the cards in the scene stand for these
