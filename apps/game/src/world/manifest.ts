@@ -1,4 +1,5 @@
 import type { Manifest } from '@ktm/schema';
+import { tileFile } from './tileFetch.ts';
 
 /**
  * Reads the published manifest as it is, without the schema library (which would be a tenth of the code the first frame loads
@@ -22,9 +23,10 @@ const fetched = new WeakMap<Manifest, unknown>();
 export async function loadManifest(base: string): Promise<Manifest> {
   // The page asked for it with its first bytes (index.html), when it is the world this run reads: that answer, not a second request.
   const early = (globalThis as { __ktmManifest?: { base: string; p: Promise<Response> } }).__ktmManifest;
-  const res = early && early.base === base ? await early.p.catch(() => fetch(`${base}manifest.json`, { cache: 'no-cache' })) : await fetch(`${base}manifest.json`, { cache: 'no-cache' });
-  if (!res.ok) throw new Error(`manifest: HTTP ${res.status}`);
-  const raw: unknown = await res.json();
+  // An early answer that failed is asked for again, as any file of the world host is.
+  const asked = early && early.base === base ? await early.p.then((r) => (r.ok ? r.json() as Promise<unknown> : undefined)).catch(() => undefined) : undefined;
+  const raw: unknown = asked ?? await tileFile(`${base}manifest.json`, (r) => r.text(), { init: { cache: 'no-cache', priority: 'high' } })
+    .then((text) => { if (text === undefined) throw new Error('manifest: HTTP 404'); return JSON.parse(text) as unknown; });
   const manifest = readManifest(raw);
   fetched.set(manifest, raw);
   return manifest;
