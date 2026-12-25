@@ -173,6 +173,28 @@ function disposeGroup(group: THREE.Object3D): void {
   group.removeFromParent();
 }
 
+/** How far the ground a hero stands on reaches from its anchor (m): the farthest corner of its footprint. */
+function reachOf(hero: ManifestHero): number {
+  return Math.max(0, ...((hero.footprint ?? []) as [number, number][]).map(([x, z]) => Math.hypot(x, z))) * hero.scale;
+}
+
+/** How far a point is from the ground a hero stands on (m): from its anchor, less the reach of its footprint; 0 or less is on it. */
+function gapTo(hero: ManifestHero, from: Ground): number {
+  const a = lonLatToLocal(hero.lon, hero.lat);
+  return Math.hypot(a.x - from.x, a.z - from.z) - reachOf(hero);
+}
+
+/**
+ * The landmarks of `slugs` that a player at `from` is at, the one to sharpen first: those whose ground holds him, the smallest
+ * first (a temple in a square before the square); with none, the nearest within `NEAR_HERO_M`.
+ */
+export function atPlayer(slugs: Iterable<string>, heroes: Manifest['heroes'], from: Ground): string[] {
+  const by = [...slugs].map((slug) => ({ slug, gap: gapTo(heroes[slug]!, from), reach: reachOf(heroes[slug]!) }));
+  const holds = by.filter((h) => h.gap <= 0).sort((a, b) => a.reach - b.reach);
+  const near = by.filter((h) => h.gap <= NEAR_HERO_M).sort((a, b) => a.gap - b.gap).slice(0, 1);
+  return (holds.length ? holds : near).map((h) => h.slug);
+}
+
 /** The walls of a placed paper hero: the upright cards of its meshes, and each solid volume as a closed outline from under the ground to its top. */
 export function heroWalls(root: THREE.Object3D, solids: { ring: [number, number][]; height: number }[]): WallGrid {
   const b = new WallBuilder();
@@ -323,11 +345,9 @@ export class HeroLoader {
     void this.update(this.loaded);
   }
 
-  /** How far a point is from the ground a hero stands on (m): from its anchor, less the reach of its footprint; 0 or less is on it. */
+  /** `gapTo` a hero of the manifest. */
   private gap(slug: string, from: Ground): number {
-    const h = this.manifest.heroes[slug]!, a = lonLatToLocal(h.lon, h.lat);
-    const reach = Math.max(0, ...((h.footprint ?? []) as [number, number][]).map(([x, z]) => Math.hypot(x, z))) * h.scale;
-    return Math.hypot(a.x - from.x, a.z - from.z) - reach;
+    return gapTo(this.manifest.heroes[slug]!, from);
   }
 
   private enqueue(slug: string): Promise<void> {
@@ -498,8 +518,8 @@ export class HeroLoader {
   private async refine(): Promise<void> {
     const focus = this.opts.focus?.();
     if (!this.opts.budget || !this.opts.paper || !focus || this.building || !this.up || this.queue.size || this.urgent.size) return;
-    const at = this.standIns && this.placed.size ? this.nearest(new Set(this.placed.keys())) : '';
-    if (this.standIns && (!at || this.gap(at, focus) > NEAR_HERO_M || Date.now() - this.printedAt < PRINT_PAUSE_MS)) return;
+    const here = this.standIns && atPlayer(this.placed.keys(), this.manifest.heroes, focus);
+    if (here && (!here.length || Date.now() - this.printedAt < PRINT_PAUSE_MS)) return;
     // the pages beside the sheets are not printed again, and take their part of the budget first
     let room = this.opts.budget;
     // and so does what the sheets take over their cards' own pictures (bleed, the empty ends of shelves)
@@ -507,9 +527,14 @@ export class HeroLoader {
       const now = this.detail.get(slug);
       room -= pageBytes(g) + Math.max(0, ((g.children[0]?.userData.bytes as number | undefined) ?? 0) - (now ? detailBytes(now.cards, now.detail) : 0));
     }
-    let plan = planDetail(this.detail, focus, room, this.floor());
-    if (at) plan = new Map([...this.detail].map(([slug, now]) => [slug, slug === at ? plan.get(slug)!.map((k) => Math.min(k, PHONE_SHARPEST)) : [...now.detail]]));
-    const next = nextPrint(this.detail, plan, room);
+    const plan = planDetail(this.detail, focus, room, this.floor());
+    let next: ReturnType<typeof nextPrint>;
+    if (!here) next = nextPrint(this.detail, plan, room);
+    // a phone: only one the player is at changes, and the next of them when that one has nothing left to print
+    else for (const at of here) {
+      const only = new Map([...this.detail].map(([slug, now]) => [slug, slug === at ? plan.get(slug)!.map((k) => Math.min(k, PHONE_SHARPEST)) : [...now.detail]]));
+      if ((next = nextPrint(this.detail, only, room))) break;
+    }
     if (!next) return;
     const { slug, detail } = next, hero = this.manifest.heroes[slug]!, group = this.placed.get(slug)!;
     this.building = true;

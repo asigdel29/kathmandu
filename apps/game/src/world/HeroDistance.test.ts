@@ -3,14 +3,15 @@
 import { ImageData } from '@napi-rs/canvas';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { localToLonLat } from '@ktm/geo';
+import { readFileSync, readdirSync } from 'node:fs';
+import { localToLonLat, lonLatToLocal } from '@ktm/geo';
 import { Manifest } from '@ktm/schema';
 import boudhanath from '../../../../world/heroes/boudhanath/paper.json';
 import taudaha from '../../../../world/heroes/taudaha/paper.json';
 import { installCanvas } from '../paper/buildings/testing.ts';
 import { paperTextures, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { prints } from '../paper/prints/service.ts';
-import { HeroLoader, PHONE_SHARPEST } from './HeroLoader.ts';
+import { atPlayer, HeroLoader, PHONE_SHARPEST } from './HeroLoader.ts';
 import { prepaint, recordPrints } from '../paper/prints/replay.ts';
 import { runJob } from '../paper/prints/run.ts';
 import { standInGeometry } from './standIns.ts';
@@ -25,6 +26,17 @@ beforeAll(() => {
   vi.spyOn(prints, 'available', 'get').mockReturnValue(false);
 });
 afterAll(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+const dir = new URL('../../../../world/heroes/', import.meta.url);
+/** Every landmark of the repository as the manifest has it: the footprint in metres from the anchor. */
+const all = Object.fromEntries(readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => {
+  const json = (f: string) => JSON.parse(readFileSync(new URL(`${d.name}/${f}`, dir), 'utf8'));
+  const h = json('hero.json') as { lat: number; lon: number; scale?: number; rotationDeg?: number; footprint: [number, number][] };
+  const a = lonLatToLocal(h.lon, h.lat);
+  const footprint = h.footprint.map(([lon, lat]) => { const p = lonLatToLocal(lon, lat); return [p.x - a.x, p.z - a.z]; });
+  return [d.name, { tile: 'x12_y18', lat: h.lat, lon: h.lon, rotationDeg: h.rotationDeg ?? 0, scale: h.scale ?? 1, footprint, paper: json('paper.json') }];
+}));
+const whole = (heroes: object) => Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes });
 
 describe('a stand-in', () => {
   it('has the height of the landmark, and a lake has none', () => {
@@ -88,7 +100,13 @@ describe('a phone’s landmarks by distance', () => {
     await vi.waitFor(() => expect([...walls]).toEqual(['hero:one']), { timeout: 10_000 });
   }, 240_000);
 
-  it('sharpens only the one the player is at, and not to the full print', async () => {
+  it('takes each landmark of the repository as the one at its own anchor', () => {
+    const { heroes } = whole(all), slugs = Object.keys(heroes);
+    expect(slugs.length).toBeGreaterThanOrEqual(45);
+    expect(slugs.filter((slug) => atPlayer(slugs, heroes, lonLatToLocal(heroes[slug]!.lon, heroes[slug]!.lat))[0] !== slug)).toEqual([]);
+  });
+
+  it.each(['kasthamandap', 'ktm-durbar-square'])('at %s sharpens that one first, and not to the full print', async (slug) => {
     const asked: { slug: string; detail: number | number[] }[] = [];
     vi.spyOn(prints, 'available', 'get').mockReturnValue(true);
     vi.spyOn(prints, 'prepare').mockImplementation((job) => {
@@ -97,13 +115,14 @@ describe('a phone’s landmarks by distance', () => {
       records.forEach(prepaint);
       return Promise.resolve(records);
     });
-    const hero = (x: number) => ({ tile: 'x12_y18', ...localToLonLat(x, -200), rotationDeg: 0, scale: 1, paper: boudhanath });
-    const manifest = Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes: { at: hero(300), off: hero(500) } });
-    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper, focus: () => ({ x: 300, z: -200 }), budget: 100e6 });
+    const manifest = whole({ kasthamandap: all.kasthamandap, 'ktm-durbar-square': all['ktm-durbar-square'] });
+    const hero = manifest.heroes[slug]!;
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper, focus: () => lonLatToLocal(hero.lon, hero.lat), budget: 100e6 });
     await loader.update(new Map([['x12_y18', {}]]));
+    await vi.waitFor(() => expect(loader.groups().size).toBe(2), { timeout: 200_000 });
     const again = () => asked.filter((j) => Array.isArray(j.detail));
     await vi.waitFor(() => expect(again().length).toBeGreaterThan(0), { timeout: 200_000, interval: 100 });
-    expect([...new Set(again().map((j) => j.slug))]).toEqual(['at']);
-    expect(Math.max(...again().flatMap((j) => j.detail))).toBe(PHONE_SHARPEST);
-  }, 240_000);
+    const first = again()[0]!;
+    expect([first.slug, Math.max(...(first.detail as number[]))]).toEqual([slug, PHONE_SHARPEST]);
+  }, 480_000);
 });
