@@ -1,0 +1,41 @@
+// The flat decree under roads: no card on a road over a hill, and two neighbour tiles agree on their shared border.
+import { describe, expect, it } from 'vitest';
+import { HEIGHTMAP_N, TILE_SIZE_M } from '@ktm/geo';
+import { reliefFromData, reliefOf } from '../paper/page/contour.ts';
+import { roadFlat, type NearRoads } from './roadFlat.ts';
+
+const N = HEIGHTMAP_N, CELL = TILE_SIZE_M / (N - 1), F = N + 2;
+/** A ridge that runs east to west through both tiles; x in the frame of the west tile. */
+const height = (x: number, z: number) => Math.max(0, 60 - Math.abs(z - 400) * 0.5) + x * 0.01;
+const grid = (dc: number, dr: number) => { const h = new Float32Array(N * N); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) h[r * N + c] = height(c * CELL + dc * TILE_SIZE_M, r * CELL + dr * TILE_SIZE_M); return h; };
+/** The relief of the tile `east` tiles east of the west one, as the page asks for it. */
+function relief(east: number, near: NearRoads[]) {
+  const is = roadFlat(near), flat = new Uint8Array(F * F);
+  for (let r = 0; r < F; r++) for (let c = 0; c < F; c++) if (is((c - 1) * CELL, (r - 1) * CELL)) flat[r * F + c] = 1;
+  const h = grid(east, 0), neighbours: (Float32Array | undefined)[] = [];
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) neighbours.push(dr || dc ? grid(east + dc, dr) : undefined);
+  return reliefFromData(h, N, CELL, reliefOf({ h, height: h, neighbours, flat, n: N, cellM: CELL }));
+}
+
+describe('roadFlat', () => {
+  it('leaves no card on a road that climbs a hill, and cards beside it', () => {
+    // along a slant, so that it cuts the grid's cells at every angle
+    const road = Float32Array.from([100, 0, 640, 800, 8]);
+    const hill = relief(0, [{ dc: 0, dr: 0, roads: road }]);
+    for (let s = 0; s <= 1; s += 0.001) for (const side of [-4, 0, 4]) {
+      const x = 100 + 540 * s, z = 800 * s;
+      expect(hill.visualY(x + side * 0.83, z - side * 0.56)).toBeUndefined();
+    }
+    expect(hill.visualY(600, 400)).toBeDefined();
+  });
+
+  it('gives two neighbours the same border from a road that only one of them holds', () => {
+    // just east of the border, along it: none of its points is in the west tile
+    const road = Float32Array.from([5, 0, 5, 800, 8]);
+    const west = relief(0, [{ dc: 1, dr: 0, roads: road }]), east = relief(1, [{ dc: 0, dr: 0, roads: road }]);
+    const column = (r: ReturnType<typeof relief>, c: number) => Array.from({ length: N }, (_, i) => [r.psi[i * N + c]! >= 0, r.pageY[i * N + c]!]);
+    expect(column(west, N - 1)).toEqual(column(east, 0));
+    // and it is that road that decides it
+    expect(column(relief(0, []), N - 1)).not.toEqual(column(east, 0));
+  });
+});
