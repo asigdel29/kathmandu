@@ -51,7 +51,8 @@ function built(l: (typeof landmarks)[number]) {
 describe('a saved spot', () => {
   const covers = (slug: string) => {
     const l = landmarks.find((x) => x.slug === slug)!;
-    return { a: lonLatToLocal(l.lon, l.lat), covered: landmarkCover({ [slug]: l }), over: built(l) };
+    let over: ReturnType<typeof built> | undefined; // building a landmark takes seconds: only where it is asked about
+    return { a: lonLatToLocal(l.lon, l.lat), covered: landmarkCover({ [slug]: l }), over: (dx: number, dz: number) => (over ??= built(l))(dx, dz) };
   };
 
   it('moves from the anchor the map view saves, inside the terminal', () => {
