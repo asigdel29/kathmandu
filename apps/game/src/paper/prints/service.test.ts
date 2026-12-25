@@ -100,6 +100,20 @@ describe('the print service hands jobs to the first worker that is free', () => 
     expect(FakeWorker.all.slice(2).flatMap((w) => w.sent.map((m) => (m.job as unknown as { slug?: string }).slug))).toContain('e');
   });
 
+  it('counts a job\'s time from when its worker starts it, not from behind the job ahead', async () => {
+    const prints = await load();
+    const { PRINT_LIMIT_MS } = await import('./service.ts');
+    const settled: string[] = [];
+    for (const n of ['a', 'b', 'c']) void prints.prepare(job(n)).then(() => settled.push(n)); // a and c go to one worker
+    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS * 0.75);
+    const w = FakeWorker.all[0]!;
+    w.answer(w.sent[0]!.id);
+    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS * 0.75); // c is older than the limit, but not at work that long
+    expect(settled).not.toContain('c');
+    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS / 2);
+    expect(settled).toContain('c');
+  });
+
   it('asks a build that is still in flight once', async () => {
     const prints = await load();
     const a = prints.prepare(job('same')), b = prints.prepare(job('same'));

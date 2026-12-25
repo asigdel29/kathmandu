@@ -62,7 +62,12 @@ class PrintService {
     this.held.set(w, new Set());
     w.onmessage = (e: MessageEvent<PrintReply>) => {
       if (e.data.stored) { this.totals.stored++; return; } // a job kept for the next visit (the job itself was answered already)
-      const done = this.pending.get(e.data.id); this.pending.delete(e.data.id); this.held.get(w)?.delete(e.data.id); this.long.delete(e.data.id);
+      const done = this.pending.get(e.data.id), held = this.held.get(w);
+      this.pending.delete(e.data.id); this.long.delete(e.data.id);
+      const wasFirst = held?.values().next().value === e.data.id;
+      held?.delete(e.data.id);
+      const next = held?.values().next().value;
+      if (wasFirst && next !== undefined) this.watch(next); // the worker starts it now: its time counts from here
       this.dispatch();
       done?.(e.data);
     };
@@ -92,7 +97,7 @@ class PrintService {
       const done = this.waiting.get(req.id)!; this.waiting.delete(req.id);
       this.pending.set(req.id, done); this.held.get(best)!.add(req.id);
       if (weight(req.job) === 2) this.long.add(req.id);
-      this.watch(req.id);
+      if (this.held.get(best)!.size === 1) this.watch(req.id); // one behind another is not started yet
       best.postMessage(req);
     }
   }

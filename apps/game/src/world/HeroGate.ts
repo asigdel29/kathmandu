@@ -27,6 +27,7 @@ export class HeroGate {
     return this.load().then((r) => r.update(loaded, at));
   }
 
+  reprint(): void { this.real?.reprint(); }
   surfaceAt(x: number, z: number): number | undefined { return this.real?.surfaceAt(x, z); }
   groups(): ReadonlyMap<string, THREE.Group> { return this.real ? this.real.groups() : NONE; }
   paper(slug: string): PaperHero | undefined { return this.real?.paper(slug); }

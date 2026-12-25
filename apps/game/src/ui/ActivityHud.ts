@@ -96,6 +96,7 @@ export class ActivityHud {
     t.tag.set(tr('ah.taxi')); t.badge.set(v.night ? tr('ah.night') : '');
     this.show(this.heat, false); this.show(this.strip, false); this.show(this.bigRow, true);
     t.bigLabel.set(v.phase === 'seek' || v.phase === 'haggle' ? '' : tr(v.meter ? 'ah.meter' : 'ah.fixed'));
+    t.bigLabel.node.toggleAttribute('data-fixed', !v.meter); // the small tag on touch keeps this word only: a fixed price does not tick
     t.big.set(v.phase === 'seek' ? tr('ah.forHire') : npr(v.fare));
     if (v.phase === 'seek') {
       t.l1.set(tr(v.noPlaces ? 'ah.mapLoading' : v.nearestM !== undefined ? 'ah.waving' : 'ah.nobody'));

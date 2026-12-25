@@ -33,7 +33,9 @@ export class Layers {
     const row = document.createElement('label'); row.className = 'row';
     this.air = document.createElement('input'); this.air.type = 'checkbox'; this.air.id = 'layer-air'; this.air.checked = state.air;
     const text = document.createElement('span'); text.textContent = t('layers.air');
-    row.append(this.air, text);
+    // shown while the feed's banner is up (air/layers.css): a phone has no room for the banner itself
+    const down = document.createElement('span'); down.className = 'feed-note'; down.textContent = t('layers.feedDown');
+    row.append(this.air, text, down);
     this.card.append(title, row);
     parent.append(this.btn, this.card);
     this.btn.addEventListener('click', () => this.toggle());

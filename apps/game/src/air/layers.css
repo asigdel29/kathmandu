@@ -17,6 +17,8 @@
 }
 #layers-panel .title { font: 700 10.5px/1 var(--serif); letter-spacing: .16em; text-transform: uppercase; margin-bottom: 7px; color: var(--brick); }
 #layers-panel .row { display: flex; gap: 9px; align-items: center; cursor: pointer; }
+#layers-panel .feed-note { display: none; color: var(--brick); font-style: italic; }
+body:has(#air-health:not([hidden])) #layers-panel .feed-note { display: inline; }
 #layers-panel input { accent-color: var(--brick-lit); margin: 0; width: 15px; height: 15px; }
 @media (prefers-reduced-motion: reduce) { #layers-btn { transition: none; } #layers-btn:active { transform: none; } }
 body.map-open #layers-btn, body.map-open #layers-panel { visibility: hidden; }

@@ -71,12 +71,28 @@ When the window loses focus or the phone turns, each held button and the stick l
 Each button is 44 px or more on each side. A card that is taller than the screen scrolls. A pinch does not zoom the page.
 
 On a phone on its side (500 px of height or less), the camera buttons lie in one row and the speed tag is in the bottom middle.
-The missions tag is beside the stick.
+Layers, the minimap, the missions tag and the waypoint tag are between the two thumbs.
+
+On a phone on its side with the bars of the browser (less than 360 px of height), the `Explore` and `Drive` buttons go.
+The camera cluster and the mode bar do the same actions. The mode bar and the camera cluster share the second row.
+The speed tag is also between the two thumbs, at the right.
 
 On a phone (600 px of width or less when upright, 500 px of height or less on its side), the step tag and the toasts use the row
 of the place name, one at a time. The toast comes first. A second toast waits for the first, and then shows for its full time.
 The place name does not show at that time. The counter is in the row of the clock. The clock shows the time only.
+The mission prompt, the mission banner and the activity tag use the same row, in a small size. A toast takes the row while it shows.
+The step tag takes the row from the activity tag until you do the step. The mission banner takes the row from the step tag
+and from the activity tag. Upright, the mission prompt moves below the activity tag. On its side, the prompt takes the row,
+and the activity tag does not show. A tablet on its side that is less than 700 px high does the same.
+The banner of the aircraft feed does not show. The Air traffic row of Layers says `feed down`.
+At less than 360 px of height and 600 px or less of width, the clock also goes while a message shows.
 The pickers use the full height at the right side.
+
+On a tablet, the mission cards, the activity tag and the step tag have rows below the mode bar. The prompt is below the activity tag. Layers is beside the compass.
+The banner of the aircraft feed is below the camera cluster. Up to 900 px of width, the clock shows the time only.
+
+On a touch screen, the controls card lists the moves of the thumbs and no keys.
+A keyboard or a mouse on a touch screen does not put key names in the tags.
 
 ## The prompt for the action in reach
 
@@ -153,7 +169,7 @@ All the edge cards obey the safe-area insets of the device.
 
 - `bun run test`: `jumpFeel.test.ts` (coyote time, the jump buffer, the short hop), `padMap.test.ts` (dead zones, button table), `virtualStick.test.ts` (stick maths), `KeyLatch.test.ts`, `Input.test.ts` (analog input).
 - `bun run e2e`: `controls.spec.ts` uses touch events and a mock gamepad to exit a taxi, walk, enter, drive and exit.
-- `bun run e2e`: `phone.spec.ts` uses each screen by touch at 390x844 and 844x390. It finds small targets and cards that overlap.
+- `bun run e2e`: `phone.spec.ts` uses each screen by touch at 390x844 and 844x390. At each phone and tablet size it compares all parts of the HUD and finds small targets.
 - `bun run e2e`: `jump.spec.ts` compares a held `Space` with a tap.
 - `bun run test`: `haptics.test.ts` (each event's pulse, the 80 ms limit, crash and braking, landings, a browser with no device).
 - `bun run e2e`: `haptics.spec.ts` drives the taxi into a wall with a stub gamepad: one rumble, and none with reduced motion.
