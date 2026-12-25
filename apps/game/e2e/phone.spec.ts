@@ -396,6 +396,14 @@ test.describe('every phone size', () => {
     await page.evaluate(() => { (window as unknown as { __ktm: { missions: { accept(which: number): boolean } } }).__ktm.missions.accept(0); });
     await expect(page.locator('#mission .tag.prompt')).toBeVisible();
     await sweep('mission', all);
+    // the notice of a failed download (ui/driveFailed.ts), upright and on its side: it lies on nothing that is on show
+    const module = '/src/ui/driveFailed.ts';
+    for (const [width, height] of [[390, 844], [667, 375]] as const) {
+      await fit([width, height]);
+      await page.evaluate(async (url) => { (await import(url)).showDriveFailed(document.getElementById('paper-ui')!, () => {}); }, module);
+      await page.waitForTimeout(1200);
+      for (const pair of await overlaps(page, ['.drive-failed .tag', '#toasts .toast', '#hud .tag.step', '#mission .tag.prompt', ...HUD])) if (pair.includes('.drive-failed')) bad.push(`${width}x${height}: ${pair}`);
+    }
     expect(bad).toEqual([]);
   });
 
