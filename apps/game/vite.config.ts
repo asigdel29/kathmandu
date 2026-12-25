@@ -70,7 +70,7 @@ function flightsApi(): Plugin {
 // paperkit-3d re-exports paperkit-cards, which no first-frame code uses.
 const CARDS = /paperkit-cards\.js$/;
 
-// The deploy's name, written into index.html only. What the print workers keep in the browser is named by it (a new deploy starts a new set); a development server keeps nothing.
+// The deploy's name, written into index.html only. The error reports carry it.
 const BUILD = process.env.KTM_BUILD ?? Date.now().toString(36);
 
 export default defineConfig(({ mode, command }) => ({
