@@ -2,6 +2,9 @@
  * Guard: no landmark lies under the printed ground. For each paper landmark it prints the ground as the game does (the
  * contour relief over the heightfield) on a stored patch of heights, and fails where that ground stands over the
  * landmark's floor or over a part, or where a terrace's wall ends above the ground. The faults known today are listed with their sizes: the list can only get shorter.
+ *
+ * It does not judge a part with `ground: "fit"`. It judges only the centre of each other part. It judges nothing in
+ * `dashrath-rangasala` and `taudaha`.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -33,7 +36,7 @@ const KNOWN: Record<string, { share: number; depth: number; open: number }> = {
   pashupatinath: { share: 9, depth: 4, open: 0 },
   'tu-kirtipur': { share: 11, depth: 3.3, open: 0 },
   tundikhel: { share: 3, depth: 1.8, open: 0 }, // the README wants the layer behind the stage
-  // parts at the anchor height on ground that rises: each README names it
+  // parts at the anchor height on ground that rises (only the ktm README states the size of this fault)
   'ktm-durbar-square': { share: 0, depth: 4.7, open: 0 },
   'pashupati-ghats': { share: 0, depth: 0.4, open: 0 },
   'patan-durbar-square': { share: 0, depth: 1.6, open: 0 },
