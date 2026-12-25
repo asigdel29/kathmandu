@@ -51,9 +51,9 @@ export function spotsOf(meshes: readonly { position: ArrayLike<number>; index?: 
 
 /**
  * The density for each card of each landmark, seen from `from`, given what each has now (by the same order). `far` is the
- * smallest density, of a card out of every range. Where it is below the floor (a phone), the room goes out in three turns,
- * the nearest card first in each: the floor for what is in range, then a readable print for what the player stands at,
- * then what each card's distance asks. Elsewhere only the last.
+ * smallest density, of a card out of every range. The room goes out in turns, the nearest card first in each: a readable
+ * print for all the player stands at, then a sharper one for the nearest, then the floor for what is in range, then what
+ * each card's distance asks.
  */
 export function planDetail(lands: ReadonlyMap<string, { cards: readonly DetailCard[]; detail: readonly number[] }>, from: { x: number; z: number }, budget: number, far: number = FLOOR_DETAIL): Map<string, number[]> {
   const plan = new Map<string, number[]>(), used = new Map<string, number>();
@@ -74,11 +74,13 @@ export function planDetail(lands: ReadonlyMap<string, { cards: readonly DetailCa
   const within = (c: (typeof all)[number], limits: readonly number[], densities: readonly number[]) =>
     densities.find((k, n) => n < limits.length && c.d < limits[n]! * (c.has >= k ? KEEP : 1));
   const turns = [
+    // all within the wider of FIRST_M before any of the nearer gets more: the other way, one large building stayed soft
+    (c: (typeof all)[number]) => within(c, [FIRST_M[1]], [FIRST[1]]) ?? far,
+    (c: (typeof all)[number]) => within(c, [FIRST_M[0]], [FIRST[0]]) ?? far,
     (c: (typeof all)[number]) => (within(c, [WITHIN_M[2]], [FLOOR_DETAIL]) ?? far),
-    (c: (typeof all)[number]) => within(c, FIRST_M, FIRST) ?? far,
     (c: (typeof all)[number]) => within(c, WITHIN_M, DETAILS) ?? far,
   ];
-  for (const wanted of far < FLOOR_DETAIL ? turns : turns.slice(-1)) for (const c of all) {
+  for (const wanted of turns) for (const c of all) {
     const now = plan.get(c.slug)![c.i]!, want = wanted(c);
     for (const k of [...DETAILS, FAR_DETAIL]) {
       if (k > want || k <= now) continue;

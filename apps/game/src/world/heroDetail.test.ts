@@ -18,7 +18,7 @@ describe('planDetail', () => {
     const bytes = [...two].map(([slug, l]) => detailBytes(l.cards, plan.get(slug)!));
     expect(bytes[0]! + bytes[1]!).toBeLessThanOrEqual(75e6);
     for (const b of bytes) expect(b).toBeLessThanOrEqual(40e6);
-    expect(plan.get('a')![0]).toBe(1);
+    expect(plan.get('a')![0]).toBe(0.5); // all of 'a' is at the player: readable first, and its share goes on that
     expect(plan.get('b')![19]).toBeLessThan(1);
   });
 
@@ -34,6 +34,16 @@ describe('planDetail', () => {
     expect(Math.min(...plan.get('near')!.slice(0, 30))).toBeGreaterThanOrEqual(0.5);
     expect(Math.min(...plan.get('near')!.slice(30))).toBeGreaterThanOrEqual(0.25);
     expect(plan.get('far')).toEqual([FAR_DETAIL]);
+  });
+
+  it('makes all of one large building readable at the player before the nearest of it get sharp', () => {
+    // one landmark may take 0.4 of the budget: a half for every near card would be more than that
+    const cards = Array.from({ length: 100 }, (_, i) => card(i < 50 ? 5 : 20, 4e6));
+    for (const far of [FLOOR_DETAIL, FAR_DETAIL]) {
+      const plan = planDetail(lands(cards), from, 90e6, far).get('one')!;
+      expect(Math.min(...plan)).toBeGreaterThanOrEqual(0.25);
+      expect(detailBytes(cards, plan)).toBeLessThanOrEqual(36e6);
+    }
   });
 
   it('keeps a card as it is until it is well past the limit', () => {
