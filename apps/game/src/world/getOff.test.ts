@@ -30,8 +30,9 @@ describe('getting off', () => {
     const local = new THREE.Vector3();
     const inside = (x: number, z: number) => { local.set(x - a.x, 0, z - a.z).applyMatrix4(turn); return hero.solids.some((s) => insideRing(s.ring, local.x, local.z)); };
     const wrong: string[] = [];
-    for (let dx = -130; dx <= 130; dx += 1) {
-      for (let dz = -130; dz <= 130; dz += 1) {
+    const reach = Math.ceil(Math.max(0, ...hero.solids.flatMap((s) => s.ring.map(([x, z]) => Math.hypot(x, z)))) * l.scale);
+    for (let dx = -reach; dx <= reach; dx += 1) {
+      for (let dz = -reach; dz <= reach; dz += 1) {
         const x = a.x + dx, z = a.z + dz;
         if (!inside(x, z)) continue;
         const s = getOffSpot(covered, (px, pz) => snapToStreet(px, pz, [], 0, covered), 0, { x, z });

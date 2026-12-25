@@ -1,6 +1,7 @@
 /**
- * How every tile file is asked for. The world host can refuse a burst of requests, and a browser may then show only a
- * network error, with no status. So few requests are open at a time, and one that fails is asked for again.
+ * How every file of the world host is asked for: the tiles, the manifest, the search list, the far range and the landmark
+ * models. The host can refuse a burst of requests, and a browser may then show only a network error, with no status. So
+ * few requests are open at a time, and one that fails is asked for again.
  */
 
 /** Requests open at one time. */
@@ -70,7 +71,7 @@ async function once<T>(url: string, read: (r: Response) => Promise<T>, init?: Re
 }
 
 /**
- * The body of a tile file, as `read` takes it from the answer. Undefined for a 404, which is an answer: the file is not
+ * The body of a world file, as `read` takes it from the answer. Undefined for a 404, which is an answer: the file is not
  * there. A network error, a cut body, a stalled request, 408, 429 and 5xx are tried again after a wait that grows, with some
  * randomness, and is not shorter than a `Retry-After` that can be read.
  * Throws when the last try fails, at once for other statuses, and when `wanted` says that nobody needs the file now.
