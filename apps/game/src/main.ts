@@ -49,6 +49,7 @@ import { buildPlaceIndex } from './ui/places.ts';
 import { keymap } from './input/keymap.ts';
 import { motionNow, onSettings, startSettings } from './state/settings.ts';
 import { LANG_KEY, pickLang, t as tr, useLang, type Key, type Vars } from './ui/strings.ts';
+import { parkedOnce } from './vehicles/parkedOnce.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import type { Vehicle } from './vehicles/Vehicle.ts';
 import { msToKmh } from './vehicles/driveMath.ts';
@@ -948,7 +949,8 @@ async function main(): Promise<void> {
   // is in (the player is in Explore until then, and Walk waits for that tile).
   const startTile = (() => { const c = tileIndexAt(start.x, start.z); return inGrid(c.i, c.j) ? tileId(c.i, c.j) : undefined; })();
   const parkLater = startTile !== undefined && streamer.loaded().get(startTile)?.preview === true;
-  if (driveKit && !parkLater) await spawnParked();
+  const park = parkedOnce(spawnParked, () => (parkLater ? streamer.whenFull(startTile!) : undefined));
+  if (!parkLater) await park(driveKit !== undefined);
 
   if (driveKit && config.garage.length > 0) {
     // the roster line-up: one parked vehicle of each named type in a row across the view
@@ -1393,7 +1395,7 @@ async function main(): Promise<void> {
     makeTraffic(); makePeds();
     installDriveUi();
     traffic?.update(0, focusPoint());
-    void (parkLater ? streamer.whenFull(startTile!).then(spawnParked) : spawnParked());
+    void park(true);
     void prepareStreetPaper();
   });
   modeBar.onWaiting = (m) => {
@@ -1513,7 +1515,7 @@ async function main(): Promise<void> {
     });
   } else releaseTiles();
   streamer.previews = lean;
-  if (parkLater && driveKit) void streamer.whenFull(startTile!).then(spawnParked); // without the driving code, `installDrive` sets them out
+  if (parkLater) void park(driveKit !== undefined);
   let laterAll: Promise<void> = Promise.resolve();
   if (lean) {
     buildingsWarm = startWait(look.buildings.prewarm(pace, true), 'buildings');
