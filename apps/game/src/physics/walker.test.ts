@@ -268,6 +268,21 @@ describe('shut in', () => {
     expect(w.inBuilding).toBe(false);
   });
 
+  it('judges a walker set down before the search came in, and moves no one', () => {
+    const g = world(square(2), square(6)); // shut in, but the outlines read it as outside
+    g.trapped = WalkWorld.prototype.trapped;
+    const w = new KinematicWalker(g, flat);
+    w.set(0, WALKER.centre, 0);
+    settle(w);
+    expect(w.inBuilding).toBe(false);
+    w.recheck(); // no search yet: nothing changes
+    expect(w.inBuilding).toBe(false);
+    searching(g);
+    w.recheck();
+    expect(w.inBuilding).toBe(true);
+    expect([w.x, w.y, w.z, w.grounded]).toEqual([0, WALKER.centre, 0, true]);
+  });
+
   it('holds a body on open ground at a wall, also when one far wall reads as a house round him', () => {
     const b = new WallBuilder();
     b.ring([[20, -5], [20, 5]], 0, 8);

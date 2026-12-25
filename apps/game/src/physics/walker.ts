@@ -132,6 +132,13 @@ export class KinematicWalker {
     this.lookedX = x; this.lookedZ = z;
   }
 
+  /** Judge the place he stands on again, now that a better test is in: he stays put, and walls let him through if he is shut in. */
+  recheck(): void {
+    if (this.ghost) return;
+    this.ghost = this.world.trapped(this.x, this.z, this.y - WALKER.centre, this.ground);
+    this.lookedX = this.x; this.lookedZ = this.z;
+  }
+
   /**
    * Move by (mx, dy, mz) as far as the world allows and return what was covered. `dy` is the wanted vertical move this frame
    * (gravity and a jump are the caller's); a downward one that ends within reach of the ground lands or walks down.

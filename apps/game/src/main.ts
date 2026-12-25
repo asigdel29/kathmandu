@@ -506,7 +506,8 @@ async function main(): Promise<void> {
   await heroKitNow?.preparePuppet('hero', look.paper);
   // The ground under the hero's feet: the terrain and a paper hero's terraces and stairs; nowhere (undefined) until the tile under him is in.
   const walkGround = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : Math.max(h - BASE_ELEVATION_M, heroes.surfaceAt(x, z) ?? -Infinity); };
-  const player = new Character(scene, new KinematicWalker(walk, walkGround), start, heroKitNow?.createPuppet('hero', look.paper));
+  const walker = new KinematicWalker(walk, walkGround);
+  const player = new Character(scene, walker, start, heroKitNow?.createPuppet('hero', look.paper));
   const ensureHero = once(async (): Promise<void> => {
     const kit = await loadHeroKit();
     if (player.puppet) return;
@@ -1426,6 +1427,7 @@ async function main(): Promise<void> {
       });
       throw e;
     }
+    walker.recheck(); // set down before this code was in, he was judged by the outlines only
     clearDriveFailed?.();
     makeTraffic(); makePeds();
     installDriveUi();
