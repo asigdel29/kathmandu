@@ -31,7 +31,16 @@ interface ProbeWindow {
 for (const p of PAGES) {
   test(`${p.page}: ${p.url} loads and draws`, async ({ page, browserName, browser }) => {
     const errors: string[] = [];
-    page.on('pageerror', (e) => { errors.push(String(e.message ?? e).split('\n')[0]!); });
+    // WebKit reports a refused request as a page error, also when a later try gets the file. Such a tile file fails the
+    // check only when it never gets an answer (200 or 404).
+    const refused = new Set<string>(), answered = new Set<string>();
+    page.on('response', (r) => { if (r.status() === 200 || r.status() === 404) answered.add(new URL(r.url()).pathname); });
+    page.on('pageerror', (e) => {
+      const line = String(e.message ?? e).split('\n')[0]!;
+      const tile = /(\/tiles\/\S+) due to access control checks/.exec(line)?.[1];
+      if (tile) refused.add(tile); else errors.push(line);
+    });
+    const lost = () => [...refused].filter((f) => ![...answered].some((a) => a.endsWith(f)));
     if (MANIFEST) {
       expect(existsSync(MANIFEST), `KTM_SMOKE_MANIFEST ${MANIFEST}`).toBe(true); // a wrong path must not pass on the live manifest
       await page.route('**/manifest.json*', (r) => r.fulfill({ path: MANIFEST, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }));
@@ -73,6 +82,10 @@ for (const p of PAGES) {
         return want.every((slug) => drawn?.has(slug));
       }, slugs, { timeout: 240_000 }).catch(() => errors.push(`landmarks of ${p.landmarksOf} not drawn: ${slugs.join(', ')}`));
     }
+
+    const until = Date.now() + 30_000;
+    while (lost().length > 0 && Date.now() < until) await page.waitForTimeout(500);
+    errors.push(...lost().map((f) => `${f}: refused and never answered`));
 
     mkdirSync(OUT, { recursive: true });
     await page.screenshot({ path: new URL(`${browserName}-${p.page}.png`, OUT).pathname });
