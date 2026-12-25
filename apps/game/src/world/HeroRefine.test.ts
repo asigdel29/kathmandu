@@ -2,7 +2,7 @@
 // @vitest-environment node
 import { ImageData } from '@napi-rs/canvas';
 import * as THREE from 'three';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localToLonLat } from '@ktm/geo';
 import { Manifest } from '@ktm/schema';
 import boudhanath from '../../../../world/heroes/boudhanath/paper.json';
@@ -17,9 +17,11 @@ import { HeroLoader } from './HeroLoader.ts';
 let paper: PaperTextures;
 beforeAll(() => {
   installCanvas();
+  paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, { size: 64 });
+});
+beforeEach(() => { // each test, as the one before takes them down
   vi.stubGlobal('ImageData', ImageData);
   vi.stubGlobal('document', { createElement: () => new OffscreenCanvas(300, 150) });
-  paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, { size: 64 });
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -53,32 +55,35 @@ describe('the memory budget of the paper landmarks', () => {
     expect([where(group.children[0]!), isFrozen(group)]).toEqual([stood, true]);
   }, 240_000);
 
-  const manifest = () => Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes: { one: { tile: 'x12_y18', ...localToLonLat(300, -200), rotationDeg: 0, scale: 1, paper: boudhanath } } });
-  const load = async () => {
-    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest(), () => 1400, { paper, focus: () => ({ x: 300, z: -200 }), budget: 600e6 });
+  /** A slug each: the loaders of the tests before go on asking, and are not to be counted. */
+  const manifest = (slug: string) => Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes: { [slug]: { tile: 'x12_y18', ...localToLonLat(300, -200), rotationDeg: 0, scale: 1, paper: boudhanath } } });
+  const slugOf = (job: unknown) => (job as { slug: string }).slug;
+  const load = async (slug: string) => {
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest(slug), () => 1400, { paper, focus: () => ({ x: 300, z: -200 }), budget: 600e6 });
     await loader.update(new Map([['x12_y18', {}]]));
-    const group = loader.groups().get('one')!;
+    const group = loader.groups().get(slug)!;
     return { group, first: group.children[0]! };
   };
 
   it('prints once where there is no worker, and never again', async () => {
-    const asked = vi.spyOn(prints, 'prepare').mockResolvedValue(undefined);
+    const asked = vi.spyOn(prints, 'prepare').mockResolvedValue(undefined), mine = () => asked.mock.calls.filter(([job]) => slugOf(job) === 'alone').length;
     vi.spyOn(prints, 'available', 'get').mockReturnValue(false);
-    const { group, first } = await load();
+    const { group, first } = await load('alone');
     await new Promise((r) => setTimeout(r, 3500)); // some turns of the sharpening
-    expect([asked.mock.calls.length, group.children[0]]).toEqual([1, first]);
+    expect(mine()).toBe(1);
+    expect(group.children[0]).toBe(first);
   }, 240_000);
 
   it('asks a worker again after a print that failed', async () => {
     let asks = 0;
     vi.spyOn(prints, 'available', 'get').mockReturnValue(true);
     vi.spyOn(prints, 'prepare').mockImplementation((job) => {
-      if (++asks === 2) return Promise.resolve(undefined); // the first sharper print
+      if (slugOf(job) === 'again' && ++asks === 2) return Promise.resolve(undefined); // the first sharper print
       const { records } = recordPrints(() => runJob(job, paper));
       records.forEach(prepaint);
       return Promise.resolve(records);
     });
-    const { group, first } = await load();
+    const { group, first } = await load('again');
     await vi.waitFor(() => expect(group.children[0]).not.toBe(first), { timeout: 150_000, interval: 50 });
     expect(asks).toBeGreaterThanOrEqual(3);
   }, 240_000);
