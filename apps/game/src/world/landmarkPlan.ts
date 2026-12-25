@@ -1,0 +1,62 @@
+/**
+ * The ground the landmarks' walls and roofs cover, from their paper recipes alone. A start point is chosen with it before
+ * the landmarks are built, so it asks nothing of their walls, which may load after the player. Terraces, plinths, stairs and
+ * the open ground between the parts of a landmark are not covered: a player can stand there.
+ */
+import { lonLatToLocal } from '@ktm/geo';
+import type { EnsemblePart, ManifestHero, PaperRecipe } from '@ktm/schema';
+
+/** Where the landmark that covers a point stands (world axes, m), or undefined on open ground. */
+export type Cover = (x: number, z: number) => { x: number; z: number } | undefined;
+
+/** Room kept between a start point and a wall or an eave, m: the body and a step. */
+const MARGIN_M = 1;
+
+/** A covered rectangle in a part's own frame (centre, half width, half depth; unscaled by the part). */
+type Box = [cx: number, cz: number, hw: number, hd: number];
+/** A position, a turn (degrees clockwise) and a scale: how a part sits in its landmark, and a landmark in the world. */
+interface Frame { x: number; z: number; yawDeg: number; scale: number }
+
+/** (x, z) of an outer frame in the frame `f` places inside it. */
+function into(f: Frame, x: number, z: number): [number, number] {
+  const a = (f.yawDeg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), dx = (x - f.x) / f.scale, dz = (z - f.z) / f.scale;
+  return [dx * c + dz * s, -dx * s + dz * c];
+}
+
+/** The rectangles one part builds over, in its own frame; `S` is the recipe's toy scale. A stupa's round dome is a square. */
+function boxes(kit: EnsemblePart['kit'], params: unknown, S: number): Box[] {
+  const square = (half: number): Box[] => [[0, 0, half, half]];
+  if (kit === 'stupa') return square((params as Extract<EnsemblePart, { kit: 'stupa' }>['params']).radius * S);
+  if (kit === 'shikhara') return square(((params as Extract<EnsemblePart, { kit: 'shikhara' }>['params']).width * S) / 2);
+  if (kit === 'pagoda') {
+    const p = params as Extract<EnsemblePart, { kit: 'pagoda' }>['params'];
+    return [[0, 0, (p.width / 2 + p.overhang) * S, ((p.depth ?? p.width) / 2 + p.overhang) * S]];
+  }
+  if (kit !== 'facade') return []; // stairs, lions and columns leave no one under a roof
+  const p = params as Extract<EnsemblePart, { kit: 'facade' }>['params'];
+  const L = p.length * S, D = p.depth * S, bay = L / p.bays;
+  const out: Box[] = [[0, 0, L / 2, D / 2]];
+  if (p.portico) { const o = p.portico.projection * S; out.push([0, D / 2 + o / 2, (p.portico.bays * bay) / 2, o / 2]); }
+  if (p.pavilions) {
+    const o = p.pavilions.projection * S, w = p.pavilions.bays * bay;
+    for (const side of [-1, 1]) out.push([side * (L / 2 - w / 2 + o / 2), 0, (w + o) / 2, D / 2 + o]);
+  }
+  return out;
+}
+
+/** The parts of a recipe and where each sits in the landmark's frame. */
+function parts(r: PaperRecipe): { at: Frame; boxes: Box[] }[] {
+  if (r.kit === 'ensemble') return r.params.parts.map((p) => ({ at: { x: p.at[0], z: p.at[1], yawDeg: p.yawDeg, scale: p.scale }, boxes: boxes(p.kit, p.params, r.scale) }));
+  return [{ at: { x: 0, z: 0, yawDeg: r.yawDeg, scale: 1 }, boxes: boxes(r.kit, r.params, r.scale) }];
+}
+
+export function landmarkCover(heroes: Readonly<Record<string, Pick<ManifestHero, 'lat' | 'lon' | 'rotationDeg' | 'scale' | 'paper'>>>): Cover {
+  const built = Object.values(heroes).flatMap((h) => (h.paper ? [{ at: { ...lonLatToLocal(h.lon, h.lat), yawDeg: h.rotationDeg, scale: h.scale }, parts: parts(h.paper) }] : []));
+  return (x, z) => built.find((h) => {
+    const [hx, hz] = into(h.at, x, z);
+    return h.parts.some((p) => {
+      const [px, pz] = into(p.at, hx, hz), m = MARGIN_M / (h.at.scale * p.at.scale);
+      return p.boxes.some(([cx, cz, hw, hd]) => Math.abs(px - cx) <= hw + m && Math.abs(pz - cz) <= hd + m);
+    });
+  })?.at;
+}
