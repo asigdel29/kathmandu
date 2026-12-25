@@ -944,7 +944,7 @@ async function main(): Promise<void> {
     // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
     player.setDriving(v.seatFrame, driveKit!.seatOffset(v.type), seatKind(v.type));
     follow.setMode('drive');
-    smallAgain = useFullPrints(v.group); // it fills the screen now: its own prints in full
+    smallAgain?.(); smallAgain = useFullPrints(v.group); // it fills the screen now: its own prints in full
     if (felt) { v.dip('enter'); audio.door('enter'); }
   };
   /** A vehicle gets its physics body: the physics chunk is loaded first if it has not been (a moment the first time, none when the walk up to the vehicle preloaded it). */
