@@ -32,6 +32,7 @@ export const EN_LATE = {
   'ex.someVisited': '{a} of {n} visited.',
   'ex.visited': '{name}, visited',
   'ex.photoNote': 'Drag to turn · wheel to zoom · WASD to move',
+  'ex.photoNoteTouch': 'Drag to move · pinch to zoom · twist to turn',
   'ex.goTo': 'Go to {name}',
   'ex.goBtn': 'Go',
   'ex.indexLoading': 'Landmarks now; the rest of the places are on their way.',

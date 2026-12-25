@@ -1303,6 +1303,7 @@ async function main(): Promise<void> {
   const installControls = async (): Promise<void> => {
     const kit = await loadUi();
     kit.installControls(input, readControlsMoment);
+    menus.touchMoves = kit.touchMoves;
     promptTag = new kit.ActionPromptTag(document.getElementById('hud')!);
     // near the top centre (ui/paperUi.css), clear of the walker and the thumbs
     stepTag = new kit.FirstStepTag(document.getElementById('hud')!, config.test ? undefined : firstStep, (next) => {
@@ -1791,7 +1792,7 @@ async function main(): Promise<void> {
     const pick = input.digitPressed();
     if (drive && activityMarkers) {
     drive.update(frameDt, car ? { dt: steps * STEP, x: car.group.position.x, z: car.group.position.z, speed: Math.abs(car.speedMs), yaw: car.yaw, timeOfDay: clock.time } : null,
-      { picker: input.drivePickerPressed, sail: input.sailPickerPressed, fly: input.flyPickerPressed, busy, digit: missions?.listOpen ? undefined : pick, mode: debug.mode as Mode });
+      { picker: input.drivePickerPressed, sail: input.sailPickerPressed, fly: input.flyPickerPressed, busy, paused: clock.pausedByPlayer, digit: missions?.listOpen ? undefined : pick, mode: debug.mode as Mode });
     const pins = drive.markers();
     const pinKey = pins.length === 0 && activityMarkerKey === '[]' ? activityMarkerKey : JSON.stringify(pins);
     if (pinKey !== activityMarkerKey) { activityMarkerKey = pinKey; activityMarkers.set(pins); }

@@ -39,13 +39,14 @@ export class Toaster {
     const live: Live = { toast: t, card, timer: new PausableTimer(t.tone === 'narrative' ? NARRATIVE_MS : SHOWN_MS, () => this.dismiss(live, 0)), closing: false };
     this.live.push(live);
     this.drag(live);
-    // the oldest leave when too many are up
+    // too many are up: the plain ones leave first, the oldest first, and never the one just shown
     const open = this.live.filter((l) => !l.closing);
-    for (const l of open.slice(0, Math.max(0, open.length - MAX_VISIBLE))) this.dismiss(l, 0);
+    const spare = open.slice(0, -1).sort((a, b) => Number(a.toast.tone === 'narrative') - Number(b.toast.tone === 'narrative'));
+    for (const l of spare.slice(0, Math.max(0, open.length - MAX_VISIBLE))) this.dismiss(l, 0);
   }
 
   /**
-   * The page's clock: ms since the last call, 0 while the page is hidden. A toast that the sheet holds back behind another
+   * The page's clock: ms since the last call, 0 while the page is hidden or the game is paused. A toast that the sheet holds back behind another
    * (a phone shows one at a time) keeps its time for when it shows.
    */
   tick(dtMs: number): void {
@@ -57,10 +58,14 @@ export class Toaster {
     l.closing = true;
     l.timer.cancel();
     const o = l.card.outer;
+    // a card that waits undrawn, or that has not begun to show, has no transition to end: it goes at once
+    const style = getComputedStyle(o);
+    const drawn = style.display !== 'none' && style.opacity !== '0';
     o.classList.remove('snap');
     if (dx !== 0) o.style.transform = `translateX(${Math.sign(dx) * 120}%)`;
     l.card.set(false, dx !== 0 ? 'pointer' : 'system');
     const done = () => { o.remove(); this.live = this.live.filter((x) => x !== l); };
+    if (!drawn) { done(); return; }
     o.addEventListener('transitionend', (e) => { if (e.target === o && e.propertyName === 'opacity') done(); });
     setTimeout(done, REMOVE_AFTER_MS);
   }

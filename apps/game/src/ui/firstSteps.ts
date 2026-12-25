@@ -47,6 +47,11 @@ export function stepHint(step: FirstStep, mode: 'explore' | 'walk', device: Devi
   return { control: device === 'pad' ? 'D-pad ↑ ↓' : key('KeyG', 'G'), text: t('step.enter') };
 }
 
+/** Every move of the thumbs, as the controls card of a touch screen lists them. */
+export function touchMoves(): string[] {
+  return [t('step.moveStick'), t('step.moveMap'), t('step.lookDrag'), t('step.lookTwist'), t('step.enterNear'), t('step.enterPick', { go: t('dp.go') })];
+}
+
 /** The moment the game is in, as the steps read it: where the player (or the map view) is and where the camera looks. */
 export interface StepMoment {
   mode: 'explore' | 'walk' | 'drive' | 'sail' | 'fly';
