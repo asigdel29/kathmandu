@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { StandInMesh, standInGeometry } from './standIns.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { lonLatToLocal } from '@ktm/geo';
 import { PaperRecipe, type Manifest, type ManifestHero } from '@ktm/schema';
@@ -8,7 +9,7 @@ import { freeSheetsAfterUpload, pageBytes, releaseSheets, sheetBytes, sheetsOfPa
 import { buildPaperHero, insideRing, type PaperHero } from '../paper/landmarks/index.ts';
 import { setPrintDetail } from '../paper/lib/paperkit-2d.js';
 import { freezeStatic, isFrozen, thaw } from '../render/frozen.ts';
-import { detailBytes, FAR_DETAIL, FLOOR_DETAIL, nextPrint, planDetail, spotsOf, type DetailCard } from './heroDetail.ts';
+import { DETAILS, detailBytes, FAR_DETAIL, FLOOR_DETAIL, nextPrint, planDetail, spotsOf, type DetailCard } from './heroDetail.ts';
 import { prints } from '../paper/prints/service.ts';
 import { recordPrints, releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
 import { poolSize } from '../boot/width.ts';
@@ -53,6 +54,18 @@ const HERO_GROUND_M = 250;
 export const NEAR_HERO_M = HERO_SPAWN_OFFSET_M; // a `?hero=` start stands this far from the anchor
 /** A hero whose ground is this near the player (m) is built at once, during the loading screen too: the player sees its empty place. */
 export const SOON_HERO_M = 350;
+/** On a phone a landmark is built within `BUILD_HERO_M` of the player and dropped beyond `DROP_HERO_M` (m); the gap between keeps a player at the limit from having it built again and again. */
+export const BUILD_HERO_M = 350, DROP_HERO_M = 450;
+/** A phone holds this many landmarks in full, the nearest ones; a held one gives way only to one `HELD_EDGE_M` nearer (m). */
+const PHONE_FULL = 2, HELD_EDGE_M = 50;
+/**
+ * A phone sharpens only the landmark the player is at, and no further than this; it starts a print no sooner than
+ * `PRINT_PAUSE_MS` after the last, except to build that one. One print costs some hundred MB until it is collected,
+ * and prints in a row stack.
+ */
+export const PHONE_SHARPEST = DETAILS[1], PRINT_PAUSE_MS = 5000;
+/** A stand-in gets its walls this near: a fast car can reach it before the landmark is built (m). */
+const STAND_IN_WALLS_M = 150;
 /** How often a hero whose walls wait is looked at again (ms). */
 const WALLS_RETRY_MS = 500;
 /** How often the densities of the landmarks' cards are planned again (ms), and the change that is worth a new print: this share, and these bytes. */
@@ -160,6 +173,28 @@ function disposeGroup(group: THREE.Object3D): void {
   group.removeFromParent();
 }
 
+/** How far the ground a hero stands on reaches from its anchor (m): the farthest corner of its footprint. */
+function reachOf(hero: ManifestHero): number {
+  return Math.max(0, ...((hero.footprint ?? []) as [number, number][]).map(([x, z]) => Math.hypot(x, z))) * hero.scale;
+}
+
+/** How far a point is from the ground a hero stands on (m): from its anchor, less the reach of its footprint; 0 or less is on it. */
+function gapTo(hero: ManifestHero, from: Ground): number {
+  const a = lonLatToLocal(hero.lon, hero.lat);
+  return Math.hypot(a.x - from.x, a.z - from.z) - reachOf(hero);
+}
+
+/**
+ * The landmarks of `slugs` that a player at `from` is at, the one to sharpen first: those whose ground holds him, the smallest
+ * first (a temple in a square before the square); with none, the nearest within `NEAR_HERO_M`.
+ */
+export function atPlayer(slugs: Iterable<string>, heroes: Manifest['heroes'], from: Ground): string[] {
+  const by = [...slugs].map((slug) => ({ slug, gap: gapTo(heroes[slug]!, from), reach: reachOf(heroes[slug]!) }));
+  const holds = by.filter((h) => h.gap <= 0).sort((a, b) => a.reach - b.reach);
+  const near = by.filter((h) => h.gap <= NEAR_HERO_M).sort((a, b) => a.gap - b.gap).slice(0, 1);
+  return (holds.length ? holds : near).map((h) => h.slug);
+}
+
 /** The walls of a placed paper hero: the upright cards of its meshes, and each solid volume as a closed outline from under the ground to its top. */
 export function heroWalls(root: THREE.Object3D, solids: { ring: [number, number][]; height: number }[]): WallGrid {
   const b = new WallBuilder();
@@ -188,12 +223,22 @@ export class HeroLoader {
   /** The queued heroes that are built before the game is up: those a caller of `update` waits for, and those near the player. */
   private urgent = new Set<string>();
   private up: boolean;
+  /** A phone's: the masses that stand where a landmark is not built, each in the world's frame; those with walls; the one mesh. */
+  private masses = new Map<string, THREE.BufferGeometry | null>();
+  private walled = new Map<string, THREE.Mesh>();
+  private standIns?: StandInMesh;
+  /** Where the player is being taken: what is near it is kept while he is on the way. */
+  private bound?: Ground;
+  /** When the last build or second print ended. */
+  private printedAt = 0;
+
   /**
    * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
    * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
    */
   constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** What the player stands or sits in, once placed: a hero that appears through it gets its walls and surfaces after it has left. */ bodies?: () => Standing[]; /** Take away the parked vehicles the walls would go through: nobody moves them. */ clear?: (touches: (x: number, z: number, r: number) => boolean) => void; /** The walls wait: the player's own things may be moved out of their way. */ waiting?: (touches: (x: number, z: number, r: number) => boolean) => void; /** The most bytes of texture the paper heroes may hold: they are printed coarse and sharpened near the player. Absent: full. */ budget?: number; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean; /** Link a hero's programs and send its textures to the GPU before it is shown, a little a frame. */ precompile?: (o: THREE.Object3D) => Promise<void> } = {}) {
     this.up = !opts.later;
+    if (opts.budget && opts.budget < SMALL_BUDGET && opts.focus) this.standIns = new StandInMesh(scene);
     if (opts.budget) setInterval(() => void this.refine(), REFINE_MS);
     void opts.later?.then(() => { this.up = true; void this.drain(); });
   }
@@ -220,12 +265,24 @@ export class HeroLoader {
    */
   update(loaded: ReadonlyMap<string, unknown>, at?: Ground): Promise<void> {
     this.loaded = loaded;
-    for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile)) this.remove(slug, g);
-    for (const slug of this.queue) if (!loaded.has(this.manifest.heroes[slug]!.tile)) this.finish(slug);
+    if (at) this.bound = at;
     const focus = this.opts.focus && (at ?? this.opts.focus());
+    /** A phone: how far a hero is from the player, or from where he is being taken, whichever is nearer. */
+    const away = (slug: string) => (this.standIns ? Math.min(this.gap(slug, focus!), this.bound ? this.gap(slug, this.bound) : Infinity) : 0);
+    const held = (slug: string) => this.placed.has(slug) || this.queue.has(slug) || this.inFlight.has(slug);
+    const full = this.standIns && new Set(Object.keys(this.manifest.heroes)
+      .filter((slug) => loaded.has(this.manifest.heroes[slug]!.tile) && !this.failed.has(slug))
+      .map((slug) => ({ slug, gap: away(slug), held: held(slug) }))
+      .filter((h) => h.gap <= (h.held ? DROP_HERO_M : BUILD_HERO_M))
+      .sort((a, b) => a.gap - (a.held ? HELD_EDGE_M : 0) - (b.gap - (b.held ? HELD_EDGE_M : 0)))
+      .slice(0, PHONE_FULL).map((h) => h.slug));
+    const gone = (slug: string) => !loaded.has(this.manifest.heroes[slug]!.tile) || (full && !full.has(slug));
+    for (const [slug, g] of this.placed) if (gone(slug)) this.remove(slug, g);
+    for (const slug of this.queue) if (gone(slug)) this.finish(slug);
     const waited: Promise<void>[] = [];
     for (const [slug, hero] of Object.entries(this.manifest.heroes)) {
       if (!loaded.has(hero.tile) || this.placed.has(slug) || this.failed.has(slug)) continue;
+      if (hero.paper && full && !full.has(slug)) continue;
       const a = lonLatToLocal(hero.lon, hero.lat);
       const gap = focus ? this.gap(slug, focus) : 0, near = gap <= NEAR_HERO_M;
       let done: Promise<void> | undefined = this.waits.get(slug)?.done;
@@ -233,9 +290,10 @@ export class HeroLoader {
       if (done && near) waited.push(done);
       if (gap <= SOON_HERO_M && this.queue.has(slug)) this.urgent.add(slug);
     }
+    this.stand(focus);
     this.wake();
     void this.drain();
-    return Promise.all(waited).then(() => undefined);
+    return Promise.all(waited).then(() => { if (at && this.bound === at) this.bound = undefined; });
   }
 
   /** Take a placed hero out of the scene, the physics and the walk. */
@@ -243,6 +301,42 @@ export class HeroLoader {
     this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`);
     this.built.delete(slug); this.unclosed.delete(slug); this.placed.delete(slug); this.detail.delete(slug); this.grounds.delete(slug);
     disposeGroup(group);
+    this.stand(this.opts.focus?.()); // in the same frame as the landmark goes: never bare ground
+  }
+
+  /** A phone: a mass for every landmark of a tile that is in and is not placed, with walls for those the player is near. */
+  private stand(focus: Ground | undefined): void {
+    if (!this.standIns) return;
+    const shown = new Map<string, THREE.BufferGeometry>();
+    for (const [slug, hero] of Object.entries(this.manifest.heroes)) {
+      const want = !!hero.paper && this.loaded.has(hero.tile) && !this.placed.has(slug);
+      let mass = this.masses.get(slug);
+      if (want && mass === undefined) {
+        const a = lonLatToLocal(hero.lon, hero.lat);
+        if (this.heightAt(a.x, a.z) === undefined) continue;
+        const t = heroTransform(hero, this.heightAt), local = frameHeightAt(hero, this.heightAt);
+        mass = standInGeometry(hero.paper, (x, z) => local(x, z) ?? 0) ?? null;
+        mass?.applyMatrix4(new THREE.Matrix4().makeRotationY(t.rotationY).scale(new THREE.Vector3(t.scale, t.scale, t.scale)).setPosition(t.position.x, t.position.y, t.position.z));
+        this.masses.set(slug, mass);
+      }
+      if (want && mass) shown.set(slug, mass);
+      const near = want && !!mass && !!focus && this.gap(slug, focus) <= STAND_IN_WALLS_M;
+      const wall = this.walled.get(slug);
+      if (near && !wall) this.wall(slug, mass!);
+      else if (!want && wall) { this.walled.delete(slug); this.opts.walk?.remove(`standin:${slug}`); this.opts.physics?.removeHero(`standin:${slug}`); }
+    }
+    this.standIns.show(shown);
+  }
+
+  /** Walls and a collider for a stand-in, unless a body of the player's is where they would go: asked again at the next update. */
+  private wall(slug: string, mass: THREE.BufferGeometry): void {
+    const mesh = new THREE.Mesh(mass);
+    const touches = heroReach(mesh, { heightAt: () => null, solids: [] });
+    if (this.opts.bodies?.().some((b) => touches(b.x, b.z, b.r))) return;
+    this.walled.set(slug, mesh);
+    this.opts.clear?.(touches);
+    this.opts.physics?.addHero(`standin:${slug}`, mesh);
+    this.opts.walk?.set(`standin:${slug}`, heroWalls(mesh, []));
   }
 
   /** The GPU lost the paper heroes' sheets, which only it held: build them again, in the order of any build (nearest first, one at a time). */
@@ -251,11 +345,9 @@ export class HeroLoader {
     void this.update(this.loaded);
   }
 
-  /** How far a point is from the ground a hero stands on (m): from its anchor, less the reach of its footprint; 0 or less is on it. */
+  /** `gapTo` a hero of the manifest. */
   private gap(slug: string, from: Ground): number {
-    const h = this.manifest.heroes[slug]!, a = lonLatToLocal(h.lon, h.lat);
-    const reach = Math.max(0, ...((h.footprint ?? []) as [number, number][]).map(([x, z]) => Math.hypot(x, z))) * h.scale;
-    return Math.hypot(a.x - from.x, a.z - from.z) - reach;
+    return gapTo(this.manifest.heroes[slug]!, from);
   }
 
   private enqueue(slug: string): Promise<void> {
@@ -295,13 +387,20 @@ export class HeroLoader {
     // the far ones wait while one around the player is still to come: it gets the workers and this thread
     const next = () => (this.up && !this.urgent.size ? this.queue : this.urgent);
     for (let from = next(); from.size; from = next()) {
-      this.printAhead(from);
+      if (!this.standIns) this.printAhead(from); // a phone prints one at a time
       const slug = await this.readiest(from);
       if (slug === undefined) continue;
+      const wait = this.printedAt + PRINT_PAUSE_MS - Date.now(), player = this.opts.focus?.();
+      if (this.standIns && wait > 0 && player && this.gap(slug, player) > NEAR_HERO_M) {
+        // until the pause is over, or the queue changes: the player may have come to one
+        await new Promise<void>((resolve) => { const t = setTimeout(resolve, wait); this.wake = () => { clearTimeout(t); resolve(); }; });
+        continue;
+      }
       this.queue.delete(slug);
       // a build that throws costs its own landmark only, until the next update asks for it again
       await this.buildPaper(slug, this.manifest.heroes[slug]!).catch((e) => console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`));
       this.finish(slug);
+      this.printedAt = Date.now();
       await nextFrame();
     }
     this.building = false;
@@ -419,6 +518,8 @@ export class HeroLoader {
   private async refine(): Promise<void> {
     const focus = this.opts.focus?.();
     if (!this.opts.budget || !this.opts.paper || !focus || this.building || !this.up || this.queue.size || this.urgent.size) return;
+    const here = this.standIns && atPlayer(this.placed.keys(), this.manifest.heroes, focus);
+    if (here && (!here.length || Date.now() - this.printedAt < PRINT_PAUSE_MS)) return;
     // the pages beside the sheets are not printed again, and take their part of the budget first
     let room = this.opts.budget;
     // and so does what the sheets take over their cards' own pictures (bleed, the empty ends of shelves)
@@ -426,7 +527,14 @@ export class HeroLoader {
       const now = this.detail.get(slug);
       room -= pageBytes(g) + Math.max(0, ((g.children[0]?.userData.bytes as number | undefined) ?? 0) - (now ? detailBytes(now.cards, now.detail) : 0));
     }
-    const next = nextPrint(this.detail, planDetail(this.detail, focus, room, this.floor()), room);
+    const plan = planDetail(this.detail, focus, room, this.floor());
+    let next: ReturnType<typeof nextPrint>;
+    if (!here) next = nextPrint(this.detail, plan, room);
+    // a phone: only one the player is at changes, and the next of them when that one has nothing left to print
+    else for (const at of here) {
+      const only = new Map([...this.detail].map(([slug, now]) => [slug, slug === at ? plan.get(slug)!.map((k) => Math.min(k, PHONE_SHARPEST)) : [...now.detail]]));
+      if ((next = nextPrint(this.detail, only, room))) break;
+    }
     if (!next) return;
     const { slug, detail } = next, hero = this.manifest.heroes[slug]!, group = this.placed.get(slug)!;
     this.building = true;
@@ -461,6 +569,7 @@ export class HeroLoader {
     } catch (e) {
       console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
+      this.printedAt = Date.now();
       this.building = false;
       void this.drain();
     }
@@ -488,6 +597,7 @@ export class HeroLoader {
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { releaseSheets(sheets); return; }
       this.scene.add(group);
       this.placed.set(slug, group); this.built.set(slug, built);
+      this.stand(this.opts.focus?.());
       if (cards.length) this.detail.set(slug, { cards: this.placeCards(cards, group), detail: cards.map(() => this.floor()) });
       this.unclosed.add(slug);
       this.close(slug, group, built.solids, heroReach(group, built));
