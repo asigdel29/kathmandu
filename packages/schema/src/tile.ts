@@ -83,6 +83,8 @@ export const Manifest = z.object({
     paper: PaperRecipe.optional(),
     /** The hero.json footprint ring in the hero's frame, metres [x east, z south] about the anchor (paper heroes only). */
     footprint: z.array(z.tuple([z.number(), z.number()])).min(3).optional(),
+    /** `smooth`: no contour card is printed on or about the footprint. Absent: the cards stay there, also under roads. */
+    ground: z.literal('smooth').optional(),
   }).refine((h) => !!h.paper || (!!h.url && !!h.sha256), { message: 'a hero needs a paper recipe or a published model (url and sha256)' })),
 });
 export type Manifest = z.infer<typeof Manifest>;

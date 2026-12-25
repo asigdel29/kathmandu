@@ -9,7 +9,7 @@ import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { waterTriangles } from '../sail/waterTris.ts';
 import type { TileWater } from './heroWater.ts';
 import { WallGrid } from '../physics/walls.ts';
-import { roadFlat, roadSegments, type NearRoads } from './roadFlat.ts';
+import { landmarkGround, roadFlat, roadSegments, type NearRoads } from './roadFlat.ts';
 import { trustedMeta, trustedNav, trustedProps } from './trusted.ts';
 import { boundTile, tileSphere } from './tileBounds.ts';
 import { readHeight, readOptional } from './tileRead.ts';
@@ -130,9 +130,11 @@ export class TileLoader {
    */
   private decree = once((): Promise<TileWater> => this.importDecree().then((k) => k.groundDecree(this.manifest.heroes ?? {})));
   private wet: { i: number; j: number }[];
+  private landmarks: ReturnType<typeof landmarkGround>;
   constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials,
     private importDecree: () => Promise<typeof import('./groundDecree.ts')> = () => import('./groundDecree.ts')) {
     this.wet = wetTiles(manifest.heroes ?? {});
+    this.landmarks = landmarkGround(manifest.heroes ?? {});
   }
   private ground(id: TileId): Promise<TileWater> | undefined {
     return decreeReaches(id, this.wet) ? this.decree() : undefined;
@@ -287,7 +289,11 @@ export class TileLoader {
     tile.page = await stage(() => timed('page', async () => buildPage({
       id, lod: preview ? 1 : lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
-      flat: (x, z) => underRoads(x, z) || (hw?.flat(o.x + x, o.z + z) ?? false), pause: () => (stagePace.task ? nextTask() : nextFrame()),
+      // no card under a car road, except where a landmark's own ground says otherwise; none on standing water or the airfield
+      flat: (x, z) => {
+        const mark = this.landmarks(o.x + x, o.z + z);
+        return mark === 'smooth' || (!mark && underRoads(x, z)) || (hw?.flat(o.x + x, o.z + z) ?? false);
+      }, pause: () => (stagePace.task ? nextTask() : nextFrame()),
     })));
     this.pageStats.set(id, tile.page.stats);
     boundTile(tile.page.group, sphere);

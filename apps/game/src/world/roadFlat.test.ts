@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { HEIGHTMAP_N, TILE_SIZE_M } from '@ktm/geo';
 import { reliefFromData, reliefOf } from '../paper/page/contour.ts';
-import type { Nav } from '@ktm/schema';
-import { roadFlat, roadSegments, type NearRoads } from './roadFlat.ts';
+import { Manifest, PaperRecipe, type Nav } from '@ktm/schema';
+import { lonLatToLocal } from '@ktm/geo';
+import { readManifest } from './manifest.ts';
+import { landmarkGround, roadFlat, roadSegments, type NearRoads } from './roadFlat.ts';
 
 const N = HEIGHTMAP_N, CELL = TILE_SIZE_M / (N - 1), F = N + 2;
 /** A ridge that runs east to west through both tiles; x in the frame of the west tile. */
@@ -44,5 +46,27 @@ describe('roadFlat', () => {
     expect(column(west, N - 1)).toEqual(column(east, 0));
     // and it is that road that decides it
     expect(column(relief(0, []), N - 1)).not.toEqual(column(east, 0));
+  });
+});
+
+describe('landmarkGround', () => {
+  const at = lonLatToLocal(85.32, 27.7);
+  const hero = { tile: 'x22_y17', lat: 27.7, lon: 85.32, rotationDeg: 0, scale: 1, legacy: false, paper: { version: 1, kit: 'ensemble', seed: 3, params: { parts: [{ kit: 'pagoda', at: [0, 0], params: { width: 8, tiers: 2, storeyHeight: 3 } }] } }, footprint: [[-10, -10], [10, -10], [10, 10], [-10, 10]] };
+  const world = (extra: object) => ({ version: 1, generatedAt: '2026-12-25T00:00:00Z', tileSize: 800, baseUrl: 'https://example.org/', grid: { cols: 1, rows: 1, xMin: 0, zMax: 0 }, tiles: {}, heroes: { a: { ...hero, ...extra } } });
+
+  it('keeps the card about a footprint, or prints none where the landmark asks for smooth ground', () => {
+    for (const [extra, mark] of [[{}, 'card'], [{ ground: 'smooth' }, 'smooth']] as const) {
+      const of = landmarkGround(readManifest(world(extra)).heroes);
+      expect([of(at.x, at.z), of(at.x + 27, at.z), of(at.x + 30, at.z)]).toEqual([mark, mark, undefined]);
+    }
+  });
+
+  it('leaves the recipe check alone: a manifest with the new key builds the same landmark', () => {
+    // a client from before the key reads the entry and hands the recipe, unchanged, to its strict check
+    const plain = readManifest(world({})).heroes.a!, keyed = readManifest(world({ ground: 'smooth' })).heroes.a!;
+    expect(PaperRecipe.parse(keyed.paper)).toEqual(PaperRecipe.parse(plain.paper));
+    expect(Manifest.safeParse(world({ ground: 'smooth' })).success).toBe(Manifest.safeParse(world({})).success);
+    // and why the key is not in the recipe
+    expect(PaperRecipe.safeParse({ ...hero.paper, site: { ground: 'smooth' } }).success).toBe(false);
   });
 });
