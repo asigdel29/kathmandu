@@ -1,8 +1,10 @@
 import { createReadStream, statSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import { heroPlaces } from './build/heroPlaces.ts';
 import { bootHints } from './build/bootHints.ts';
+import { firstFrameName } from './build/firstFrame.ts';
 
 // Local builds write dist/tiles/<id>/<file> and dist/heroes/<slug>/<file>; published assets live at
 // tiles/<id>/<inputsHash>/<file> and heroes/<slug>/<sha256>/<file>.
@@ -65,6 +67,9 @@ function flightsApi(): Plugin {
   };
 }
 
+// paperkit-3d re-exports paperkit-cards, which no first-frame code uses.
+const CARDS = /paperkit-cards\.js$/;
+
 // What the print workers keep in the browser is named by the build that drew it (a new deploy starts a new set); a development server keeps nothing.
 const BUILD = process.env.KTM_BUILD ?? Date.now().toString(36);
 
@@ -79,7 +84,11 @@ export default defineConfig(({ mode, command }) => ({
   build: {
     target: 'es2022', sourcemap: mode === 'development', modulePreload: { polyfill: false },
     // paperkit-3d re-exports paperkit-cards. Saying that the part does nothing on load lets it go into the later chunks that use it, not into the first frame's.
-    rolldownOptions: { treeshake: { moduleSideEffects: [{ test: /paperkit-cards\.js$/, sideEffects: false }] } },
+    rolldownOptions: {
+      treeshake: { moduleSideEffects: [{ test: CARDS, sideEffects: false }] },
+      // One chunk for the first frame's code (build/firstFrame.ts). Its imports are not pulled in with it: a later part stays later.
+      output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: firstFrameName(fileURLToPath(new URL('./src/main.ts', import.meta.url)), CARDS) }] } },
+    },
   },
   // Pre-bundled at start-up, so a first load (or a capture run) never hits an "optimized dependencies changed" reload.
   optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], include: ['three', 'three/addons/loaders/GLTFLoader.js', 'three/addons/libs/meshopt_decoder.module.js', 'three/addons/utils/BufferGeometryUtils.js'] },
