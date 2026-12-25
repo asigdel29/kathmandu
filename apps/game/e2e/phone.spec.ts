@@ -286,6 +286,8 @@ test.describe('every phone size', () => {
     await stage(page, {});
     await resize(page, [844, 390, SIDE]);
     await page.locator('#modebar .mode-btn').nth(3).tap();
+    await page.locator('[data-open="true"] button.row:not([aria-pressed])').first().tap(); // the first flyer of the picker
+    await expect(page.locator('#touch')).toHaveAttribute('data-mode', 'fly');
     await expect(page.locator('.tag.speed .extra')).toBeVisible();
     await expect(page.locator('#mission .tag.idle')).toBeVisible();
     await page.waitForTimeout(1200);
