@@ -13,7 +13,7 @@ import type { PuppetBatch } from './people/PuppetBatch.ts';
 import { freezeStatic } from './render/frozen.ts';
 import { GroupCull } from './render/groupCull.ts';
 import { DynamicCull } from './render/dynamicCull.ts';
-import { redrawPrints, setPrintShare, useFullPrints } from './paper/phonePrints.ts';
+import { setPrintShare, useFullPrints } from './paper/phonePrints.ts';
 import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { shakeOnImpacts } from './camera/impactShake.ts';
@@ -297,7 +297,6 @@ async function main(): Promise<void> {
   prints.enabled = false;
   const renderer = look.renderer;
   setPrintShare(quality.printShare); // before anything is baked
-  renderer.domElement.addEventListener('webglcontextrestored', redrawPrints);
   // Checking every new program's logs and link status is a handful of blocking round trips to the GPU process each (about 4 s of the
   // main thread over the valley route). A development build and `?shaderErrors` keep the check; a player's build does without.
   renderer.debug.checkShaderErrors = import.meta.env.DEV || new URLSearchParams(location.search).has('shaderErrors');
