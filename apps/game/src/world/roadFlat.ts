@@ -1,7 +1,8 @@
 /**
  * Ground flat by decree under the roads that cars drive on: no contour card is printed there, so such a road lies on the
- * smooth heightfield that cars and traffic use. Footpaths and stairs keep their cards: the walker's feet follow them. It feeds the same decree as the airfield and standing water (tilePage's `flat`). A tile takes the
- * roads of the eight tiles around it too, so that two neighbours give their shared points the same answer.
+ * smooth heightfield that cars and traffic use. Footpaths and stairs keep their cards: the walker's feet follow them.
+ * It feeds the same decree as the airfield and standing water (tilePage's `flat`). A tile takes the roads of the eight
+ * tiles around it too, so that two neighbours give their shared points the same answer.
  */
 import { HEIGHTMAP_N, lonLatToLocal, TILE_SIZE_M } from '@ktm/geo';
 import type { Manifest, Nav } from '@ktm/schema';

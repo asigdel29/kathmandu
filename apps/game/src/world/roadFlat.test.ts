@@ -1,9 +1,8 @@
 // The flat decree under roads: no card on a road over a hill, and two neighbour tiles agree on their shared border.
 import { describe, expect, it } from 'vitest';
-import { HEIGHTMAP_N, TILE_SIZE_M } from '@ktm/geo';
+import { HEIGHTMAP_N, lonLatToLocal, TILE_SIZE_M } from '@ktm/geo';
 import { reliefFromData, reliefOf } from '../paper/page/contour.ts';
 import { Manifest, PaperRecipe, type Nav } from '@ktm/schema';
-import { lonLatToLocal } from '@ktm/geo';
 import { readManifest } from './manifest.ts';
 import { landmarkGround, roadFlat, roadSegments, type NearRoads } from './roadFlat.ts';
 
