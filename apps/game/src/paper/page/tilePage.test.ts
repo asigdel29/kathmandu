@@ -33,15 +33,33 @@ describe('a tile page', () => {
     expect(cast.count).toBe(pos.count);
     // the page's own vertices come first and do not cast; the hills' after them do
     expect(cast.getX(0)).toBe(0);
-    expect(cast.getX(N * N - 1)).toBe(0);
-    expect(cast.getX(N * N)).toBe(1);
+    const own = N * N + 4 * (N - 1); // the grid and its skirt
+    expect(cast.getX(own - 1)).toBe(0);
+    expect(cast.getX(own)).toBe(1);
     expect(cast.getX(pos.count - 1)).toBe(1);
     // every index lands on a vertex that exists, and the hills' triangles reach theirs
     const idx = g.getIndex()!;
     let max = 0, hillTris = 0;
-    for (let i = 0; i < idx.count; i += 3) { max = Math.max(max, idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)); if (idx.getX(i) >= N * N) hillTris++; }
+    for (let i = 0; i < idx.count; i += 3) { max = Math.max(max, idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)); if (idx.getX(i) >= own) hillTris++; }
     expect(max).toBe(pos.count - 1);
     expect(hillTris).toBeGreaterThan(0);
+    page.dispose();
+  });
+
+  it('hangs a skirt one step under every border point, facing out of the tile', async () => {
+    const page = await build(false);
+    const g = (page.group.children[0] as THREE.Mesh).geometry, pos = g.getAttribute('position'), idx = g.getIndex()!;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+    let faces = 0;
+    for (let i = 0; i < idx.count; i += 3) {
+      if (Math.max(idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)) < N * N) continue;
+      a.fromBufferAttribute(pos, idx.getX(i)); b.fromBufferAttribute(pos, idx.getX(i + 1)); c.fromBufferAttribute(pos, idx.getX(i + 2));
+      n.subVectors(b, a).cross(c.clone().sub(a));
+      expect(n.dot(a.clone().add(b).add(c).divideScalar(3).setY(0).sub(new THREE.Vector3(400, 0, 400)))).toBeGreaterThan(0);
+      faces++;
+    }
+    expect(faces).toBe(8 * (N - 1));
+    for (let i = N * N; i < pos.count; i++) expect([pos.getX(i) % 800, pos.getZ(i) % 800]).toContain(0);
     page.dispose();
   });
 
@@ -54,6 +72,27 @@ describe('a tile page', () => {
     expect(meshes[0]!.castShadow).toBe(false);
     expect(meshes[0]!.geometry.getAttribute('aCast')).toBeUndefined();
     page.dispose();
+  });
+});
+
+describe('two pages that share a north-south border', () => {
+  it('read the neighbour on the right side, so the hill and the sheet agree along the shared edge', async () => {
+    // one hill just north of the border: tile A (grid j) has it in its neighbour j + 1 only
+    const world = (rowsNorth: number) => Float32Array.from({ length: N * N }, (_, i) => {
+      const x = (i % N) * 12.5, north = rowsNorth * 800 + (N - 1 - Math.floor(i / N)) * 12.5;
+      return 1400 + Math.max(0, 60 - Math.hypot(x - 400, north - 830) / 3);
+    });
+    const tiles = [world(-1), world(0), world(1), world(2)];
+    const at = (j: number) => buildPage({ id: 'x01_y01', lod: 0, zone: 'valley', height: tiles[j + 1]!, neighbour: (di, dj) => (di ? undefined : tiles[j + 1 + dj]), tints: new Float32Array(N * N * 3), paper });
+    const south = await at(0), north = await at(1);
+    let hill = 0;
+    for (let c = 0; c < N; c++) {
+      expect(south.relief.psi[c], `column ${c}`).toBeCloseTo(north.relief.psi[(N - 1) * N + c]!, 3);
+      expect(south.relief.pageY[c], `column ${c}`).toBe(north.relief.pageY[(N - 1) * N + c]);
+      if (south.relief.psi[c]! >= 0) hill++;
+    }
+    expect(hill).toBeGreaterThan(0);
+    south.dispose(); north.dispose();
   });
 });
 

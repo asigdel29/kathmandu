@@ -323,6 +323,13 @@ export class TileStreamer {
     return tile ? stepOffset(tile, worldX, worldZ) : 0;
   }
 
+  /** Height of the printed ground at (x, z), over BASE_ELEVATION_M (see `TilePage.groundY`): where a paper animal stands. Undefined where `heightAt` is. */
+  printedGroundAt(worldX: number, worldZ: number): number | undefined {
+    const c = tileIndexAt(worldX, worldZ);
+    const tile = inGrid(c.i, c.j) ? this.byIndex.get(indexKey(c.i, c.j)) : undefined;
+    return tile?.page.groundY(worldX - tile.group.position.x, worldZ - tile.group.position.z);
+  }
+
   /** Ground height at (x, z) of a loaded tile; undefined outside the grid (a free camera can look past the valley's edge) and where none is loaded. */
   heightAt(worldX: number, worldZ: number): number | undefined {
     const c = tileIndexAt(worldX, worldZ);

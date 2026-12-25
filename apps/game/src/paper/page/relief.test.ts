@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRelief, padHeights, prominence, reliefFromData, reliefOf, type ReliefJob } from './contour.ts';
+import { buildRelief, HALO_CELLS, padHeights, prominence, reliefFromData, reliefOf, type ReliefJob } from './contour.ts';
 import { computeRelief } from './relief.ts';
 
 const N = 33, CELL = 12.5, BASE = 1300;
@@ -20,8 +20,9 @@ function job(flat?: Uint8Array): ReliefJob {
 describe('relief of a tile in one piece', () => {
   it('is what the prominence and the layers give when worked out step by step', () => {
     const j = job();
-    const psi = prominence(padHeights(j.height, N, (dc, dr) => j.neighbours[(dr + 1) * 3 + (dc + 1)]), N);
-    const direct = buildRelief(j.h, N, psi, CELL);
+    const p = padHeights(j.height, N, (dc, dr) => j.neighbours[(dr + 1) * 3 + (dc + 1)], HALO_CELLS + 1);
+    const psi = prominence(p, N);
+    const direct = buildRelief(j.h, N, psi, CELL, { around: prominence({ ...p, pad: p.pad - 1 }, N + 2) });
     const piece = reliefOf(j);
     expect(direct.hasHill).toBe(true);
     expect(piece.hasHill).toBe(true);
@@ -41,7 +42,7 @@ describe('relief of a tile in one piece', () => {
   });
 
   it('prints no hill where the ground is flat by decree', () => {
-    const flat = new Uint8Array(N * N).fill(1);
+    const flat = new Uint8Array((N + 2) ** 2).fill(1);
     const r = reliefOf(job(flat));
     expect(r.hasHill).toBe(false);
     expect(reliefFromData(job().h, N, CELL, r).visualY(200, 200)).toBeUndefined();
