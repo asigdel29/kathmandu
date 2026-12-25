@@ -137,8 +137,9 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
     async fetch(req) {
       const path = decodeURIComponent(new URL(req.url).pathname);
       // `--manifest <file>`: a manifest fixed in the repo stands for the world's, so that a publish does not move the figures (tools/world-pin).
-      if (path === '/world/manifest.json' && opt('manifest')) {
-        return new Response(Bun.gzipSync(readFileSync(resolve(opt('manifest')!))) as unknown as BodyInit, { headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache' } });
+      // its compact form (manifest.v2.json) is the file of that name beside it: without both, a publish would answer for one of them
+      if (/^\/world\/manifest(\.v2)?\.json$/.test(path) && opt('manifest')) {
+        return new Response(Bun.gzipSync(readFileSync(resolve(dirname(opt('manifest')!), path.slice('/world/'.length)))) as unknown as BodyInit, { headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache' } });
       }
       if (path.startsWith('/world/') && opt('world-url')) {
         // Tiles and the manifest from a published bucket: forwarded, then compressed the way a local file would be.

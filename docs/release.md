@@ -42,6 +42,7 @@ in a pull request:
 
 ```sh
 curl -fsS "${WORLD_BASE_URL}manifest.json" -o tools/world-pin/manifest.json
+curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o tools/world-pin/manifest.v2.json
 ```
 
 Then refresh the reference frames that the new map changes (`docs/runbooks/look.md`).

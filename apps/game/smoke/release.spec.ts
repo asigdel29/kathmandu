@@ -7,7 +7,7 @@
  * The tile page also waits until every landmark of its tile is drawn: they are built after the game is ready.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { frameStats, frameVerdict, type SmokeResult } from './frame.ts';
 
@@ -54,9 +54,13 @@ for (const p of PAGES) {
     const lost = () => [...refused].filter((f) => ![...answered].some((a) => f.endsWith(a)));
     if (MANIFEST) {
       expect(existsSync(MANIFEST), `KTM_SMOKE_MANIFEST ${MANIFEST}`).toBe(true); // a wrong path must not pass on the live manifest
-      await page.route('**/manifest.json*', (r) => r.fulfill({ path: MANIFEST, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }));
+      const headers = { 'access-control-allow-origin': '*' };
+      await page.route('**/manifest.json*', (r) => r.fulfill({ path: MANIFEST, contentType: 'application/json', headers }));
+      // the game asks for the compact file first: the one the pipeline wrote beside the manifest, or none
+      const compact = join(dirname(MANIFEST), 'manifest.v2.json');
+      await page.route('**/manifest.v2.json*', (r) => r.fulfill(existsSync(compact) ? { path: compact, contentType: 'application/json', headers } : { status: 404, headers }));
     }
-    const manifest = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/manifest.json'), { timeout: 240_000 })
+    const manifest = page.waitForResponse((r) => r.ok() && /\/manifest(\.v2)?\.json$/.test(new URL(r.url()).pathname), { timeout: 240_000 })
       .then(async (r) => (MANIFEST ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : await r.json()) as { heroes?: Record<string, { tile: string }> });
     manifest.catch(() => undefined); // a page that fails earlier reports that, not this
     const t0 = Date.now();
