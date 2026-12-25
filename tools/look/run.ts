@@ -31,6 +31,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const KNOWN = JSON.parse(readFileSync(join(HERE, 'known.json'), 'utf8')) as Record<string, KnownGaps>;
 const ROOT = resolve(HERE, '../..');
 const DIST = join(ROOT, 'apps/game/dist');
+/** The world's manifest the frames are captured with: a publish changes the live one, and must not change a gate frame. `LOOK_WORLD_MANIFEST=` (empty) takes the live one. */
+const WORLD_MANIFEST = process.env.LOOK_WORLD_MANIFEST ?? join(ROOT, 'tools/world-pin/manifest.json');
 const OUT = join(ROOT, 'frames');
 const PINS = JSON.parse(readFileSync(join(HERE, 'pins.json'), 'utf8')) as { playwright: string; numpy: string; pillow: string };
 const SOFTWARE_GL = '--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist';
@@ -87,7 +89,7 @@ for (const g of groupByPage(frames)) {
   const r = uv([PLAYWRIGHT, NUMPY, PILLOW], [
     'python', join(HERE, 'capture_wrap.py'), DIST, ...g.frames.map(shotArg),
     '--page', withQuery(g.page, brk ? BREAKS[brk]! : ''), '--size', SIZE, '--out', OUT,
-  ], { LOOK_CHROME_ARGS: chromeArgs, LOOK_SCREENSHOT_TIMEOUT_MS: chromeArgs ? '180000' : '' });
+  ], { LOOK_CHROME_ARGS: chromeArgs, LOOK_SCREENSHOT_TIMEOUT_MS: chromeArgs ? '180000' : '', LOOK_WORLD_MANIFEST: WORLD_MANIFEST });
   if (r.status !== 0) for (const f of g.frames) captureFailed.set(f.name, `capture exited ${r.status}`);
 }
 
