@@ -10,13 +10,64 @@ type Ground = { x: number; z: number };
 /** A place to stand. `moved` says that it is none of the places asked for: its height is that of the ground there. */
 export interface FootSpot { x: number; z: number; yaw: number; moved: boolean }
 
+/** How far from the walls a place beside them is, m: the body and a little. */
+const CLEAR_M = 0.5;
 /**
- * The first of `places` that is outside the walls, facing `yaw`. With all of them inside, the street `street` finds for
- * the first one, turned the way it says (degrees clockwise from north).
+ * A place beside the walls is looked for on rings this far apart, out to this far, m. From inside the walls of the 45
+ * landmarks the nearest such place is 50 m away at the most.
  */
-export function getOffSpot(covered: Cover, street: (x: number, z: number) => Ground & { heading: number }, yaw: number, ...places: [Ground, ...Ground[]]): FootSpot {
+const RING_M = 1;
+export const RING_MAX_M = 60;
+/** A way that leads this far from a place leads out; a court with no way out is smaller, m. */
+const OUT_M = 80;
+
+/**
+ * Whether a walker can leave (x, z) past the walls: a search of 1 m squares, the farthest first. `shut` keeps the squares
+ * of the courts already found closed, so that one is searched one time.
+ */
+function wayOut(covered: Cover, shut: Set<string>, x: number, z: number): boolean {
+  const key = (i: number, j: number) => `${Math.round(x + i)},${Math.round(z + j)}`;
+  if (shut.has(key(0, 0))) return false;
+  const seen = new Set(['0,0']), open: [number, number][] = [[0, 0]];
+  while (open.length) {
+    let far = 0;
+    for (let k = 1; k < open.length; k++) if (Math.hypot(...open[k]!) > Math.hypot(...open[far]!)) far = k;
+    const [i, j] = open.splice(far, 1)[0]!;
+    if (Math.hypot(i, j) > OUT_M) return true;
+    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]] as const) {
+      if (seen.has(`${a},${b}`) || covered(x + a, z + b, true)) continue;
+      seen.add(`${a},${b}`);
+      open.push([a, b]);
+    }
+  }
+  for (const s of seen) shut.add(key(...(s.split(',').map(Number) as [number, number])));
+  return false;
+}
+
+/** The nearest place to `at`, ring by ring, clear of the walls, not `blocked`, and with a way out. */
+function beside(covered: Cover, blocked: (x: number, z: number) => boolean, at: Ground): Ground | undefined {
+  const shut = new Set<string>();
+  for (let r = RING_M; r <= RING_MAX_M; r += RING_M) {
+    const n = Math.max(16, Math.ceil(2 * Math.PI * r));
+    for (let k = 0; k < n; k++) {
+      const x = at.x + r * Math.sin((k / n) * 2 * Math.PI), z = at.z + r * Math.cos((k / n) * 2 * Math.PI);
+      const clear = [[0, 0], [CLEAR_M, 0], [-CLEAR_M, 0], [0, CLEAR_M], [0, -CLEAR_M]].every(([dx, dz]) => !covered(x + dx!, z + dz!, true));
+      if (clear && !blocked(x, z) && wayOut(covered, shut, x, z)) return { x, z };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The first of `places` that is outside the walls, facing `yaw`. With all of them inside, the nearest open place beside the
+ * first one that is not `blocked` (by a wall of a building, as loaded). With none in reach, the street `street` finds,
+ * turned the way it says (degrees clockwise from north).
+ */
+export function getOffSpot(covered: Cover, blocked: (x: number, z: number) => boolean, street: (x: number, z: number) => Ground & { heading: number }, yaw: number, ...places: [Ground, ...Ground[]]): FootSpot {
   const free = places.find((p) => !covered(p.x, p.z, true));
   if (free) return { x: free.x, z: free.z, yaw, moved: free !== places[0] };
+  const near = beside(covered, blocked, places[0]);
+  if (near) return { ...near, yaw, moved: true };
   const at = street(places[0].x, places[0].z);
   return { x: at.x, z: at.z, yaw: Math.PI - (at.heading * Math.PI) / 180, moved: true };
 }

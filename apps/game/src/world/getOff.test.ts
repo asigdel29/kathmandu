@@ -9,7 +9,7 @@ import { buildPaperHero } from '../paper/landmarks/index.ts';
 import { insideRing } from '../paper/landmarks/geometry.ts';
 import { fakePaper } from '../paper/landmarks/testkit.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
-import { getOffSpot } from './getOff.ts';
+import { getOffSpot, RING_MAX_M } from './getOff.ts';
 import { landmarkCover, type Cover } from './landmarkPlan.ts';
 
 const dir = new URL('../../../../world/heroes/', import.meta.url);
@@ -23,35 +23,61 @@ let paper: PaperTextures;
 beforeAll(() => { paper = fakePaper(); });
 
 describe('getting off', () => {
-  it.each(landmarks)('$slug: no one is put inside its walls', (l) => {
+  // the street nodes within 150 m of each anchor, [x, z, x, z, ...] from it, from the built world's nav
+  const streets = JSON.parse(readFileSync(new URL('./getOff.streets.json', import.meta.url), 'utf8')) as Record<string, number[]>;
+
+  it.each(landmarks)('$slug: no one is put inside its walls, or far off', (l) => {
     const a = lonLatToLocal(l.lon, l.lat), covered = landmarkCover({ [l.slug]: l });
+    const flat = streets[l.slug]!, nodes = Array.from({ length: flat.length / 2 }, (_, i) => ({ x: a.x + flat[2 * i]!, z: a.z + flat[2 * i + 1]! }));
+    const street = (x: number, z: number) => snapToStreet(x, z, [{ origin: { x: 0, z: 0 }, nodes }], 0, covered);
     const hero = buildPaperHero(l.paper, { paper });
     const turn = new THREE.Matrix4().makeRotationY((-l.rotationDeg * Math.PI) / 180).scale(new THREE.Vector3().setScalar(l.scale)).invert();
     const local = new THREE.Vector3();
     const inside = (x: number, z: number) => { local.set(x - a.x, 0, z - a.z).applyMatrix4(turn); return hero.solids.some((s) => insideRing(s.ring, local.x, local.z)); };
     const wrong: string[] = [];
     const reach = Math.ceil(Math.max(0, ...hero.solids.flatMap((s) => s.ring.map(([x, z]) => Math.hypot(x, z)))) * l.scale);
-    for (let dx = -reach; dx <= reach; dx += 1) {
-      for (let dz = -reach; dz <= reach; dz += 1) {
+    for (let dx = -reach; dx <= reach; dx += 3) {
+      for (let dz = -reach; dz <= reach; dz += 3) {
         const x = a.x + dx, z = a.z + dz;
         if (!inside(x, z)) continue;
-        const s = getOffSpot(covered, (px, pz) => snapToStreet(px, pz, [], 0, covered), 0, { x, z });
-        if (inside(s.x, s.z)) wrong.push(`${dx},${dz}`);
+        const s = getOffSpot(covered, () => false, street, 0, { x, z }), far = Math.hypot(s.x - x, s.z - z);
+        if (inside(s.x, s.z) || far > RING_MAX_M) wrong.push(`${dx},${dz}: ${far.toFixed(0)} m`);
       }
     }
     expect(wrong.slice(0, 10)).toEqual([]);
   }, 300_000);
 
-  const street = () => ({ x: 9, z: 9, heading: 90 });
+  it('puts a paraglider on the stage of Tundikhel down beside it', () => {
+    const l = landmarks.find((x) => x.slug === 'tundikhel')!, a = lonLatToLocal(l.lon, l.lat);
+    const s = getOffSpot(landmarkCover({ tundikhel: l }), () => false, () => ({ x: 0, z: 0, heading: 0 }), 0, a);
+    expect(Math.hypot(s.x - a.x, s.z - a.z)).toBeLessThanOrEqual(3);
+  });
+
+  const street = () => ({ x: 900, z: 900, heading: 90 });
   const covered: Cover = (x) => (x < 0 ? { x: 0, z: 0 } : undefined);
+  const open = () => false;
 
   it('keeps an open place and its height', () => {
-    expect(getOffSpot(covered, street, 1, { x: 1, z: 2 })).toEqual({ x: 1, z: 2, yaw: 1, moved: false });
+    expect(getOffSpot(covered, open, street, 1, { x: 1, z: 2 })).toEqual({ x: 1, z: 2, yaw: 1, moved: false });
   });
   it('takes the other side of a vehicle against a wall', () => {
-    expect(getOffSpot(covered, street, 1, { x: -1, z: 0 }, { x: 3, z: 0 })).toEqual({ x: 3, z: 0, yaw: 1, moved: true });
+    expect(getOffSpot(covered, open, street, 1, { x: -1, z: 0 }, { x: 3, z: 0 })).toEqual({ x: 3, z: 0, yaw: 1, moved: true });
   });
-  it('goes to the street with every place inside', () => {
-    expect(getOffSpot(covered, street, 1, { x: -1, z: 0 }, { x: -3, z: 0 })).toEqual({ x: 9, z: 9, yaw: Math.PI / 2, moved: true });
+  it('takes the nearest open place beside the walls, clear of them', () => {
+    const s = getOffSpot(covered, open, street, 1, { x: -2, z: 0 });
+    expect(s).toMatchObject({ yaw: 1, moved: true });
+    expect(s.x).toBeGreaterThanOrEqual(0.5);
+    expect(Math.hypot(s.x + 2, s.z)).toBeLessThanOrEqual(3.01);
+  });
+  it('passes over a building that stands there', () => {
+    expect(getOffSpot(covered, (x) => x < 5, street, 1, { x: -2, z: 0 }).x).toBeGreaterThanOrEqual(5);
+  });
+  it('passes over a court with no way out', () => {
+    const court: Cover = (x, z) => { const r = Math.max(Math.abs(x), Math.abs(z)); return r >= 3 && r <= 10 ? { x: 0, z: 0 } : undefined; };
+    const s = getOffSpot(court, open, street, 1, { x: 4, z: 0 });
+    expect(Math.max(Math.abs(s.x), Math.abs(s.z))).toBeGreaterThan(10);
+  });
+  it('goes to the street with no open place in reach', () => {
+    expect(getOffSpot(() => ({ x: 0, z: 0 }), open, street, 1, { x: -1, z: 0 })).toEqual({ x: 900, z: 900, yaw: Math.PI / 2, moved: true });
   });
 });

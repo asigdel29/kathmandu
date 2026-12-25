@@ -1009,7 +1009,8 @@ async function main(): Promise<void> {
    * a street (`getOffSpot`). `y` is the height of the first place; elsewhere, and without it, he stands on the ground.
    */
   const putOnFoot = (yaw: number, y: number | undefined, ...places: [{ x: number; z: number }, ...{ x: number; z: number }[]]) => {
-    const s = driveKit!.getOffSpot(covered, (x, z) => streetSpot(x, z, 0), yaw, ...places);
+    const walled = (x: number, z: number) => walk.inside(x, z, groundY(x, z) + 0.4, groundY(x, z) + 1.8);
+    const s = driveKit!.getOffSpot(covered, walled, (x, z) => streetSpot(x, z, 0), yaw, ...places);
     player.teleport(s.x, (s.moved || y === undefined ? groundY(s.x, s.z) : y) + CAPSULE_LIFT_M, s.z);
     player.heading = s.yaw;
     player.setActive(true);
