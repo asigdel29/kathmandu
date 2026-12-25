@@ -222,7 +222,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 interface ToastWindow { __ktm: { drive: { toaster: { show(t: object): void; tick(ms: number): void } } } }
 
 /** A taxi ride under way at night, with a long destination: the tallest and widest the fare's tag gets on a ride. */
-const FARE = { kind: 'taxi', night: true, phase: 'ride', fare: 240, total: 1240, rides: 3, destination: { name: 'Tribhuvan International Airport', nameNe: 'त्रिभुवन अन्तर्राष्ट्रिय विमानस्थल', distanceM: 4800 } };
+const FARE = { kind: 'taxi', meter: false, night: true, phase: 'ride', fare: 240, total: 1240, rides: 3, destination: { name: 'Tribhuvan International Airport', nameNe: 'त्रिभुवन अन्तर्राष्ट्रिय विमानस्थल', distanceM: 4800 } };
 
 /** A momo delivery under way: the activity's tag with a bar of its own, while a mission's clock runs. */
 const MOMO = { kind: 'momo', phase: 'deliver', heat: 0.6, secondsLeft: 200, total: 900, deliveries: 2, destination: FARE.destination };
@@ -256,6 +256,12 @@ type Size = readonly [width: number, height: number, insets?: typeof SIDE | type
 const SIZES: readonly Size[] = [[360, 640], [375, 667], [390, 664], [360, 780], [390, 844, UPRIGHT], [412, 915], [667, 375], [740, 360], [844, 390, SIDE], [932, 430], [568, 320], [667, 250], [667, 280], [844, 280, SIDE]];
 /** Touch screens too large for a phone's rows: they keep the wide layout. */
 const TABLETS: readonly Size[] = [[768, 1024], [800, 600], [1024, 768], [1280, 800]];
+/** Give the page a size and the insets that go with it. */
+async function resize(page: Page, [width, height, insets]: Size): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride' as 'Emulation.setEmulatedMedia', { insets: insets ?? {} } as object);
+  await page.setViewportSize({ width, height });
+}
 /** A toast of two lines, a text and its detail, as a ride's end shows. */
 const TOAST_NE = { id: 1, tone: 'narrative', text: 'धेरै महँगो भयो: उनी हिँडेर गए।', detail: 'भाडा तिरियो · रु १२०' };
 /** The longest of the first-run steps in Nepali: the most words a message has to hold. */
@@ -263,6 +269,28 @@ const LONG_NE = 'दृश्य घुमाउन: स्क्रिनको
 
 test.describe('every phone size', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  // the sweep below reads Nepali; English words are wider on the buttons and on the speed tag
+  test('with English words, the prompt stays clear of Layers, and the missions tag of the speed tag in Fly', async ({ page }) => {
+    test.setTimeout(600_000);
+    await load(page);
+    await page.waitForFunction(() => Boolean((window as unknown as { __ktm: { missions?: object } }).__ktm.missions));
+    for (const size of [[390, 844, UPRIGHT], [375, 667]] as const) {
+      await resize(page, size);
+      await stage(page, { activity: 'fare', mission: 'prompt' });
+      await expect(page.locator('#mission .tag.prompt')).toBeVisible();
+      await expect.soft(page.locator('.tag.activity .ah-biglabel'), 'a fixed fare says so').toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(1200); // tags that rise have come to rest
+      expect.soft(await overlaps(page, HUD), `${size[0]}x${size[1]}`).toEqual([]);
+    }
+    await stage(page, {});
+    await resize(page, [844, 390, SIDE]);
+    await page.locator('#modebar .mode-btn').nth(3).tap();
+    await expect(page.locator('.tag.speed .extra')).toBeVisible();
+    await expect(page.locator('#mission .tag.idle')).toBeVisible();
+    await page.waitForTimeout(1200);
+    expect.soft(await overlaps(page, HUD), 'Fly').toEqual([]);
+  });
 
   test('every part of the HUD keeps clear of every other and of the walker, at every size', async ({ page }, info) => {
     test.setTimeout(2_400_000); // some hundred layouts on a software renderer

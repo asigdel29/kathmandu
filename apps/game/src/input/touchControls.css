@@ -94,7 +94,7 @@
 @media (pointer: coarse) {
   body .activity-wrap { left: 0; right: 0; bottom: auto; top: calc(156px + var(--safe-t)); display: flex; justify-content: center; }
   body .tag.activity { width: auto; max-width: min(360px, 100%); padding: 4px 12px 5px; flex-flow: row wrap; justify-content: center; align-items: baseline; gap: 1px 8px; transform: none; }
-  body .tag.activity :is(.hole, .ah-total, .ah-strip, .ah-biglabel, .ah-line.sub:has(+ .ah-total)) { display: none; }
+  body .tag.activity :is(.hole, .ah-total, .ah-strip, .ah-biglabel:not([data-fixed]), .ah-line.sub:has(+ .ah-total)) { display: none; }
   body .tag.activity .ah-head { min-height: 0; gap: 8px; }
   body .tag.activity .ah-bigvalue { font-size: calc(18px * var(--ui-text, 1)); }
   body .tag.activity .ah-line { flex-basis: 100%; min-width: 0; min-height: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: calc(12px * var(--ui-text, 1)); line-height: 1.25; }
@@ -120,7 +120,7 @@
 @media (pointer: coarse) and (max-height: 500px) {
   body .hud-cam { top: 70px; flex-direction: row; align-items: center; gap: 8px; }
   body #mission { top: 70px; justify-items: center; padding: 0; }
-  body .hud-br { right: 50%; bottom: 12px; transform: translateX(50%); }
+  body .hud-br { right: 50%; bottom: 12px; margin-right: 0; transform: translateX(50%); } /* a centred card has no side to keep clear */
   /* the mode bar rides higher and the pads sit closer, so the map, Layers and the pads have their own rows */
   body #modebar { top: 76px; }
   body .touch-pads { gap: 6px; }
@@ -163,9 +163,10 @@
   body:is(:has(#toasts .toast), :has(.tag.step:not([hidden])), :has(:is(#mission .prompt-wrap, #mission .banner-wrap, .activity-wrap)[data-open='true'])) .tag.place { visibility: hidden; }
   body:has(#toasts .toast) .tag.step { visibility: hidden; }
 }
-/* upright there is room for both: under an activity's tag the prompt goes back to the missions' own row, beside Layers */
+/* upright there is room for both: under an activity's tag the prompt goes back to the missions' own row, beside Layers,
+   which keeps the room of its widest word */
 @media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
-  body:has(.activity-wrap[data-open='true']) #mission .prompt-wrap { top: calc(166px + 70px * var(--ui-text, 1) + var(--safe-t)); right: calc(74px + var(--safe-r)); }
+  body:has(.activity-wrap[data-open='true']) #mission .prompt-wrap { top: calc(166px + 70px * var(--ui-text, 1) + var(--safe-t)); right: calc(100px + var(--safe-r)); }
   body:has(.activity-wrap[data-open='true']) .tag.prompt { width: 100%; }
 }
 /* a short upright page: the second row ends above the walker, so the mission's words take one line */
