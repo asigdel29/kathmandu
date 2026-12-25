@@ -141,4 +141,19 @@ describe('PhysicsHost', () => {
     await host.settled();
     expect(f.log.sort()).toEqual(['+a', '+b', '+c']);
   });
+
+  it('asks once for a chunk that did not come, however many frames preload it; ready asks again', async () => {
+    const f = fakeKit();
+    const load = vi.fn(async (): Promise<PhysicsKit> => { throw new Error('offline'); });
+    const host = new PhysicsHost(load);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    for (let frame = 0; frame < 100; frame++) { host.preload(); await new Promise((r) => setTimeout(r, 0)); }
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+    load.mockImplementation(async () => f.kit);
+    await host.ready();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(host.isReady).toBe(true);
+  });
 });
