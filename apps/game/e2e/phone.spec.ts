@@ -338,10 +338,11 @@ test.describe('every phone size', () => {
         ] as const) {
           await hold(state !== 'banner'); // a step on show has the row to itself, but for a banner
           await stage(page, { ...what, waypoint: true });
-          await measure(state);
+          // a slow renderer draws the new state late: the last banner can still hide a part
           for (const part of [...shown, '#waypoint .tag']) {
-            if (!await page.locator(part).isVisible()) bad.push(`${state} ${width}x${height}${notch}: ${part} is not there`);
+            await page.locator(part).waitFor({ timeout: 30_000 }).catch(() => bad.push(`${state} ${width}x${height}${notch}: ${part} is not there`));
           }
+          await measure(state);
         }
       }
       await stage(page, {});

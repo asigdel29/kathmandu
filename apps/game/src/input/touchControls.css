@@ -133,8 +133,8 @@
   body #layers-btn { left: calc(142px + var(--safe-l)); right: auto; top: 134px; margin-right: 0; }
   body #layers-panel { left: calc(204px + var(--safe-l)); right: auto; top: 134px; margin-right: 0; }
   body #minimap { left: calc(142px + var(--safe-l)); top: 184px; bottom: auto; transform: scale(.34); transform-origin: 0 0; }
-  body #mission .tag.idle { position: fixed; left: calc(200px + var(--safe-l)); top: 134px; bottom: auto; margin: 0; }
-  body #waypoint { left: calc(258px + var(--safe-l)); bottom: calc(62px + var(--safe-b)); }
+  body #mission .tag.idle { position: fixed; left: calc(142px + var(--safe-l)); top: auto; bottom: calc(12px + var(--safe-b)); margin: 0; }
+  body #waypoint { left: calc(222px + var(--safe-l)); bottom: calc(62px + var(--safe-b)); }
 }
 /* no room for a second row, on a phone on its side or a low tablet: the mission's prompt and its clock win over the activity's tag */
 @media (pointer: coarse) and (max-height: 699px) and (orientation: landscape) {
@@ -195,6 +195,8 @@
   body #modebar { left: 10px; right: auto; top: 72px; gap: 2px; }
   body .mode-btn { flex: none; min-width: 50px; padding-left: 4px; padding-right: 4px; }
   body .hud-cam { top: 72px; }
+  /* the minimap reaches the foot of the page here: the missions tag stands beside it */
+  body #mission .tag.idle { left: calc(214px + var(--safe-l)); }
   body .hud-br { right: calc(162px + var(--safe-r)); bottom: 10px; transform: none; }
   body .tag.speed { padding: 4px 10px 6px; }
   body .tag.speed .num { font-size: calc(26px * var(--ui-text, 1)); }
