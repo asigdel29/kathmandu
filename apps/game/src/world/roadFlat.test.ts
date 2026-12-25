@@ -16,7 +16,7 @@ describe('roadGround', () => {
     const id: TileId = 'x10_y10', road = Float32Array.from([100, 0, 640, 800, 8]);
     const is = roadGround(readRoadFlat(packRoadFlat([id], (t) => (t === id ? road : undefined))), landmarkGround({}))(id);
     const flat = new Uint8Array(F * F);
-    for (let r = 0; r < F; r++) for (let c = 0; c < F; c++) if (is((c - 1) * CELL, (r - 1) * CELL)) flat[r * F + c] = 1;
+    for (let r = 0; r < F; r++) for (let c = 0; c < F; c++) if (is((c - 1) * CELL, (r - 1) * CELL)) flat[r * F + c] = 2;
     const hill = reliefFromData(h, N, CELL, reliefOf({ h, height: h, neighbours: [], flat, n: N, cellM: CELL }));
     for (let s = 0; s <= 1; s += 0.001) for (const side of [-4, 0, 4]) {
       const x = 100 + 540 * s, z = 800 * s;

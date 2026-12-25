@@ -33,9 +33,12 @@ describe('road mask', () => {
 
   it('has no entry for a tile without roads, and refuses a file that is not a mask', () => {
     const bytes = packRoadFlat(['x10_y10'], () => undefined);
-    expect(bytes.length).toBe(4);
+    expect(bytes.length).toBe(6);
     expect(readRoadFlat(bytes)('x10_y10')(0, 0)).toBe(false);
     expect(() => readRoadFlat(new Uint8Array([1, 2, 3, 4]))).toThrow(/road mask/);
     expect(() => readRoadFlat(new Uint8Array([...bytes, 9]))).toThrow(/road mask/);
+    // cut after a whole entry
+    const two = packRoadFlat(['x10_y10', 'x11_y10'], () => Float32Array.from([0, 400, 800, 400, 6]));
+    expect(() => readRoadFlat(two.subarray(0, 6 + (two.length - 6) / 2))).toThrow(/road mask/);
   });
 });

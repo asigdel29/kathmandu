@@ -46,8 +46,37 @@ mask (`roadflat/<sha256>.bin`, `packages/geo/src/roadFlat.ts`). The manifest nam
 - `bun run pipeline validate-all` makes the mask again from the published nav files. It gives an error of kind
   `roadflat` when the result is not the mask that the manifest names.
 
-The publish workflow does the first two steps after a merge, when the app is deployed. An old app ignores the key.
-A manifest without the key gives the relief without the road rule.
+A manifest without the key gives the relief without the road rule. An old app ignores the key.
+
+### Publish the mask by hand
+
+A merge does not publish it: the publish workflow has no Cloudflare token and skips each run. Do these steps after
+the new app is deployed. Use a clean checkout of `main`, with no `dist/` folder: the command puts each local build in
+the manifest. `wrangler` must be signed in to the Cloudflare account of the bucket.
+
+```sh
+export WORLD_BASE_URL=https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/
+export WRANGLER='bunx wrangler@4.122.0'
+bun install --frozen-lockfile
+test ! -e dist
+# keep the manifest of today for the way back
+curl -fsS "${WORLD_BASE_URL}manifest.json" -o manifest.before.json
+# make the mask and the new manifest (reads one nav file for each tile)
+bun run pipeline manifest --merge "${WORLD_BASE_URL}manifest.json"
+# upload the mask first, then the manifest
+bun run pipeline upload --manifest
+bun run pipeline validate-all
+```
+
+The manifest also takes the landmark recipes of the checkout. Compare `dist/manifest.json` with
+`manifest.before.json` before the upload.
+
+The way back is the old manifest. The mask stays on the host, and no app reads it then.
+
+```sh
+$WRANGLER r2 object put kathmandu-world/manifest.json --remote --file manifest.before.json \
+  --content-type application/json --cache-control no-cache
+```
 
 ## After a publish: move the pinned manifest
 

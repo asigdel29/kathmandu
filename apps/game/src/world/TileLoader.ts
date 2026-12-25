@@ -107,6 +107,9 @@ export function wetTiles(heroes: Manifest['heroes']): { i: number; j: number }[]
   return Object.values(heroes).filter((h) => (h.paper as { site?: { water?: unknown } } | undefined)?.site?.water).map((h) => parseTileId(h.tile));
 }
 
+/** How long the first full tile waits for the road mask; after that this run draws the relief without it. */
+const ROAD_WAIT_MS = 10_000;
+
 /** Whether ground flat by decree can lie on a tile: it meets the aerodrome box, or it is a water hero's tile or one next to it. */
 export function decreeReaches(id: TileId, wet: readonly { i: number; j: number }[]): boolean {
   const o = tileOrigin(id), t = parseTileId(id), [x0, z0, x1, z1] = AERODROME_BOX;
@@ -187,12 +190,17 @@ export class TileLoader {
 
   /**
    * The map's road rule (roadFlat.ts), its code and its mask asked for with the first full tile. Undefined when the map
-   * has no mask or it cannot be read. That answer is kept too, so all tiles of a run agree on their borders.
+   * has no mask, or it cannot be read, or it is not there in ROAD_WAIT_MS: a tile waits no longer for it. The answer is
+   * kept, whichever it is, so all tiles of a run agree on their borders.
    */
   private roadGround(): Promise<((id: TileId) => UnderRoad) | undefined> {
     if (!this.manifest.roadFlat) return Promise.resolve(undefined);
-    return (this.road ??= import('./roadFlat.ts').then((k) => k.loadRoadGround(this.base, this.manifest))
-      .catch((e: unknown) => { console.warn('road mask:', e); return undefined; }));
+    return (this.road ??= new Promise((done) => {
+      const late = setTimeout(() => { console.warn(`road mask: not there in ${ROAD_WAIT_MS / 1000} s`); done(undefined); }, ROAD_WAIT_MS);
+      import('./roadFlat.ts').then((k) => k.loadRoadGround(this.base, this.manifest))
+        .then(done, (e: unknown) => { console.warn('road mask:', e); done(undefined); })
+        .finally(() => clearTimeout(late));
+    }));
   }
 
   /**
@@ -271,7 +279,7 @@ export class TileLoader {
       id, lod: preview ? 1 : lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
       // no card under a car road (roadFlat.ts), on standing water or on the airfield
-      flat: underRoad || hw ? (x, z) => !!underRoad?.(x, z) || (hw?.flat(o.x + x, o.z + z) ?? false) : undefined, pause: () => (stagePace.task ? nextTask() : nextFrame()),
+      flat: underRoad || hw ? (x, z) => (underRoad?.(x, z) ? 'road' : hw?.flat(o.x + x, o.z + z) ?? false) : undefined, pause: () => (stagePace.task ? nextTask() : nextFrame()),
     })));
     this.pageStats.set(id, tile.page.stats);
     boundTile(tile.page.group, sphere);

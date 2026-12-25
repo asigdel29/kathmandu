@@ -24,6 +24,8 @@ const MARGIN_M = 0.5;
 const STEP_M = 1.5;
 /** The first bytes of a mask file, and the form that the reader knows. */
 const MAGIC = [75, 82, 70, 49]; // "KRF1"
+/** The bytes before the entries: the magic and the number of entries (two bytes, low first), so a cut file is known. */
+const HEAD = MAGIC.length + 2;
 /** Bytes of one row of grid points (one bit each), of a tile's rows, and of its entry: its column, its row, its rows. */
 const ROW = Math.ceil(F / 8), BYTES = F * ROW, ENTRY = 2 + BYTES;
 
@@ -78,9 +80,9 @@ export function packRoadFlat(tiles: readonly TileId[], roads: (id: TileId) => Fl
     const bits = entry(id, roads);
     if (bits.some((b) => b !== 0)) { const { i, j } = parseTileId(id); parts.push([i, j, ...bits.map((b, k) => b ^ (bits[k - ROW] ?? 0))]); }
   }
-  const out = new Uint8Array(MAGIC.length + parts.length * ENTRY);
-  out.set(MAGIC);
-  parts.forEach((p, k) => out.set(p, MAGIC.length + k * ENTRY));
+  const out = new Uint8Array(HEAD + parts.length * ENTRY);
+  out.set([...MAGIC, parts.length & 255, parts.length >> 8]);
+  parts.forEach((p, k) => out.set(p, HEAD + k * ENTRY));
   return out;
 }
 
@@ -89,9 +91,9 @@ export type UnderRoad = (x: number, z: number) => boolean;
 
 /** Read a mask file: the answer for each tile (false everywhere for a tile with no entry). Throws on a file that is not a mask. */
 export function readRoadFlat(bytes: Uint8Array): (id: TileId) => UnderRoad {
-  if (MAGIC.some((b, k) => bytes[k] !== b) || (bytes.length - MAGIC.length) % ENTRY !== 0) throw new Error('not a road mask');
+  if (MAGIC.some((b, k) => bytes[k] !== b) || bytes.length !== HEAD + (bytes[4]! | (bytes[5]! << 8)) * ENTRY) throw new Error('not a road mask');
   const tiles = new Map<TileId, Uint8Array>();
-  for (let at = MAGIC.length; at < bytes.length; at += ENTRY) tiles.set(tileId(bytes[at]!, bytes[at + 1]!), bytes.subarray(at + 2, at + ENTRY));
+  for (let at = HEAD; at < bytes.length; at += ENTRY) tiles.set(tileId(bytes[at]!, bytes[at + 1]!), bytes.subarray(at + 2, at + ENTRY));
   return (id) => {
     const bits = tiles.get(id)?.slice(); // a copy: each row is made whole from the one above
     if (bits) for (let k = ROW; k < BYTES; k++) bits[k]! ^= bits[k - ROW]!;

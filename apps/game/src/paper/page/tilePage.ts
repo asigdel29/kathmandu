@@ -29,8 +29,8 @@ export interface PageInput {
   /** Loaded model files, in tile-local space (not yet added to the scene). */
   roads?: THREE.Object3D; water?: THREE.Object3D; buildings?: THREE.Object3D; nav?: Nav;
   paper: PaperTextures;
-  /** Tile-local metres (x, z) where the ground is flat by decree (an airfield): no contour hill is printed there. */
-  flat?: (x: number, z: number) => boolean;
+  /** Tile-local metres (x, z) where the ground is flat by decree (an airfield): no contour hill is printed there. `'road'`: flat for a road. */
+  flat?: (x: number, z: number) => boolean | 'road';
   /** Called between the phases of the build once a few milliseconds are spent (the loader gives it a frame back); default: build in one go. */
   pause?: () => Promise<void>;
 }
@@ -110,7 +110,7 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   // the relief (a tenth of a second of arithmetic) and the masks are drawn in workers, side by side
   let flat: Uint8Array | undefined;
   const F = N + 2; // the tile and one ring of points around it
-  if (inp.flat) for (let r = 0; r < F; r++) { for (let c = 0; c < F; c++) if (inp.flat((c - 1) * HEIGHT_STEP, (r - 1) * HEIGHT_STEP)) { flat ??= new Uint8Array(F * F); flat[r * F + c] = 1; } await slice(); }
+  if (inp.flat) for (let r = 0; r < F; r++) { for (let c = 0; c < F; c++) { const why = inp.flat((c - 1) * HEIGHT_STEP, (r - 1) * HEIGHT_STEP); if (why) { flat ??= new Uint8Array(F * F); flat[r * F + c] = why === 'road' ? 2 : 1; } } await slice(); }
   const neighbours: (Float32Array | undefined)[] = [];
   for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) neighbours.push(dr === 0 && dc === 0 ? undefined : inp.neighbour(dc, -dr)); // rows run south, j runs north
   const reliefP = computeRelief({ h, height: inp.height as Float32Array, neighbours, flat, n: N, cellM: HEIGHT_STEP });
