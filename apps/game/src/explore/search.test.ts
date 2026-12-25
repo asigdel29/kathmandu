@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlacesIndex } from '@ktm/schema';
 import { fold, landmarkEntries, loadPlaces, MAX_RESULTS, PlaceSearch, type Entry } from './search.ts';
 import type { Stop } from './landmarks.ts';
@@ -64,19 +64,32 @@ describe('PlaceSearch', () => {
 
 describe('loadPlaces', () => {
   const index: PlacesIndex = { version: 1, places: [{ name: 'Thamel', nameNe: 'ठमेल', kind: 'place', x: -5651.5, z: -1845.9 }] };
-  const ok = (body: unknown) => (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch;
+  const found = { ok: true, entries: [{ name: 'Thamel', nameNe: 'ठमेल', kind: 'place', x: -5651.5, z: -1845.9 }] };
+  const answers = (answer: () => Response) => { const f = vi.fn(async (_url: string) => answer()); vi.stubGlobal('fetch', f); return f; };
+  const load = async (base: string) => { const r = loadPlaces(base); await vi.runAllTimersAsync(); return r; };
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
   it('reads the index from the world base', async () => {
-    let url = '';
-    const f = (async (u: string) => { url = u; return new Response(JSON.stringify(index)); }) as unknown as typeof fetch;
-    const r = await loadPlaces('https://world.example/', f);
-    expect(url).toBe('https://world.example/places.json');
-    expect(r).toEqual({ ok: true, entries: [{ name: 'Thamel', nameNe: 'ठमेल', kind: 'place', x: -5651.5, z: -1845.9 }] });
+    const f = answers(() => new Response(JSON.stringify(index)));
+    expect(await load('https://world.example/')).toEqual(found);
+    expect(f.mock.calls[0]![0]).toBe('https://world.example/places.json');
+  });
+
+  it('asks again when the host refuses, with and without a status', async () => {
+    let n = 0;
+    const f = answers(() => { if (++n === 1) throw new TypeError('access control checks'); return n === 2 ? new Response('', { status: 429 }) : new Response(JSON.stringify(index)); });
+    expect(await load('/world/')).toEqual(found);
+    expect(f).toHaveBeenCalledTimes(3);
   });
 
   it('reports a missing, malformed or unreachable index instead of throwing', async () => {
-    expect(await loadPlaces('/world/', (async () => new Response('', { status: 404 })) as unknown as typeof fetch)).toEqual({ ok: false, reason: 'HTTP 404' });
-    expect(await loadPlaces('/world/', ok({ version: 2, places: [] }))).toEqual({ ok: false, reason: 'not a places index' });
-    expect((await loadPlaces('/world/', (async () => { throw new Error('offline'); }) as unknown as typeof fetch))).toEqual({ ok: false, reason: 'offline' });
+    const missing = answers(() => new Response('', { status: 404 }));
+    expect(await load('/world/')).toEqual({ ok: false, reason: 'HTTP 404' });
+    expect(missing).toHaveBeenCalledTimes(1); // an answer: not asked again
+    answers(() => new Response(JSON.stringify({ version: 2, places: [] })));
+    expect(await load('/world/')).toEqual({ ok: false, reason: 'not a places index' });
+    answers(() => { throw new Error('offline'); });
+    expect(await load('/world/')).toEqual({ ok: false, reason: 'places.json: Error: offline' });
   });
 });
