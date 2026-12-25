@@ -2,6 +2,7 @@
  * The main thread's side of the print worker: ask for the prints of a build, get the record back (undefined where
  * there is no worker or it failed, in which case the caller builds and prints on the spot as before).
  */
+import { buildOf } from '../../boot/build.ts';
 import type { PrintReply, PrintRequest } from './printWorker.ts';
 import { jobKey, type PrintJob } from './jobs.ts';
 import { paceByFrame } from '../../frame.ts';
@@ -98,7 +99,7 @@ class PrintService {
       this.pending.set(req.id, done); this.held.get(best)!.add(req.id);
       if (weight(req.job) === 2) this.long.add(req.id);
       if (this.held.get(best)!.size === 1) this.watch(req.id); // one behind another is not started yet
-      best.postMessage(req);
+      best.postMessage({ ...req, build: buildOf() });
     }
   }
 
