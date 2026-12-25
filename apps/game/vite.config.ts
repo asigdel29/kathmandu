@@ -76,7 +76,11 @@ export default defineConfig(({ mode, command }) => ({
   server: { port: 5173, strictPort: true, fs: { allow: ['../..'] } },
   // Source maps are about 9.7 MB per deploy and nobody reads them in production: only `vite build --mode development` writes them.
   // The modulepreload polyfill is for browsers without it (and without ES2022): not a player's.
-  build: { target: 'es2022', sourcemap: mode === 'development', modulePreload: { polyfill: false } },
+  build: {
+    target: 'es2022', sourcemap: mode === 'development', modulePreload: { polyfill: false },
+    // paperkit-3d re-exports paperkit-cards. Saying that the part does nothing on load lets it go into the later chunks that use it, not into the first frame's.
+    rolldownOptions: { treeshake: { moduleSideEffects: [{ test: /paperkit-cards\.js$/, sideEffects: false }] } },
+  },
   // Pre-bundled at start-up, so a first load (or a capture run) never hits an "optimized dependencies changed" reload.
   optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], include: ['three', 'three/addons/loaders/GLTFLoader.js', 'three/addons/libs/meshopt_decoder.module.js', 'three/addons/utils/BufferGeometryUtils.js'] },
 }));

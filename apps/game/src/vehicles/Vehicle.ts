@@ -105,6 +105,17 @@ export class Vehicle {
     this.impacts.reset();
   }
 
+  /** Stand it upright and at rest on the ground at (x, groundY, z), heading `yaw`. */
+  standAt(x: number, groundY: number, z: number, yaw: number): void {
+    this.place({ p: new THREE.Vector3(x, groundY + this.rideHeight, z), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw) });
+  }
+
+  /** How upright it stands: 1 on its wheels, 0 on its side or end, -1 on its roof. */
+  get upY(): number {
+    const r = this.body?.rotation() ?? this.group.quaternion;
+    return 1 - 2 * (r.x * r.x + r.z * r.z);
+  }
+
   /** The driver gets in or out: the body dips on its springs (down on enter, a little up on exit). Nothing without a body. */
   dip(kind: 'enter' | 'exit'): void {
     this.impacts.reset();
