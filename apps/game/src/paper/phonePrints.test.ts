@@ -32,6 +32,8 @@ it('halves a print once, and lends the full one to a driven vehicle', () => {
   print.addEventListener('dispose', () => freed++);
   const back = useFullPrints(rig);
   expect(material.map).toBe(print);
+  shrinkPrints(material); // a new vehicle of the same kind shares the material
+  expect(material.map).toBe(print);
   back();
   expect(material.map).toBe(small);
   expect(freed).toBe(1);

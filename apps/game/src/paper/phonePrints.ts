@@ -12,12 +12,16 @@ let share = 1;
 /** The full print behind each small one. */
 const full = new WeakMap<THREE.Texture, THREE.Texture>();
 
+/** The materials already given small prints. While a vehicle is driven they hold the full ones, which stay. */
+const done = new WeakSet<Printed>();
+
 /** Sets the share for the prints shrunk from now on (the drawing quality decides it, before anything is baked). */
 export function setPrintShare(s: number): void { share = s; }
 
 /** Puts smaller copies of a material's prints in their place. The uv of a sheet are fractions of it, so nothing else changes. */
 export function shrinkPrints(material: Printed | undefined): void {
-  if (share >= 1 || !material) return;
+  if (share >= 1 || !material || done.has(material)) return;
+  done.add(material);
   for (const key of KEYS) {
     const print = material[key];
     if (!print || full.has(print)) continue;
