@@ -50,9 +50,9 @@ function glowOf(cards: readonly THREE.Mesh[]): number {
   return v;
 }
 
-function bake(cards: THREE.Mesh[], paper: PaperTextures, width?: number): Baked {
+function bake(cards: THREE.Mesh[], paper: PaperTextures, width?: number, gutter?: number): Baked {
   const glow = glowOf(cards);
-  const baked = bakeCards(cards, paper, { tintGlow: true, ...(width ? { width, glowScale: SHEET_GLOW_SCALE } : {}) });
+  const baked = bakeCards(cards, paper, { tintGlow: true, ...(width ? { width, gutter, glowScale: SHEET_GLOW_SCALE } : {}) });
   baked.geometry.dispose(); // the bake's own merge of everything: the callers here join the parts themselves
   baked.material.emissiveIntensity = glow;
   baked.material.normalScale.setScalar(SWEPT_RELIEF); // the relief the cards had: the game's sweep put every card's material on this
@@ -169,13 +169,13 @@ export function sheetsOf(root: THREE.Object3D, paper: PaperTextures, side = SHEE
  * `sheetsOf` a sheet at a time, with `pace` awaited between two sheets (a frame): a landmark of hundreds of cards is
  * some tens of milliseconds of drawing and joining, which must not land in one frame.
  */
-export async function sheetsOfPaced(root: THREE.Object3D, paper: PaperTextures, pace: () => Promise<void>, side = SHEET_PX): Promise<THREE.Group> {
-  const steps = sheetSteps(root, paper, side);
+export async function sheetsOfPaced(root: THREE.Object3D, paper: PaperTextures, pace: () => Promise<void>, side = SHEET_PX, gutter?: number): Promise<THREE.Group> {
+  const steps = sheetSteps(root, paper, side, gutter);
   for (;;) { const s = steps.next(); if (s.done) return s.value; await pace(); }
 }
 
 /** The work of `sheetsOf`, stopping after each sheet. */
-function* sheetSteps(root: THREE.Object3D, paper: PaperTextures, side: number): Generator<void, THREE.Group> {
+function* sheetSteps(root: THREE.Object3D, paper: PaperTextures, side: number, gutter?: number): Generator<void, THREE.Group> {
   root.updateMatrixWorld(true);
   const out = new THREE.Group(); out.name = 'sheets';
   const plain: THREE.Mesh[] = [];
@@ -195,7 +195,7 @@ function* sheetSteps(root: THREE.Object3D, paper: PaperTextures, side: number): 
   const kinds = new Map<number, THREE.Mesh[]>();
   for (const c of plain) { const k = (c.castShadow ? 1 : 0) | (c.receiveShadow ? 2 : 0); let l = kinds.get(k); if (!l) { l = []; kinds.set(k, l); } l.push(c); }
   function* lay(cards: THREE.Mesh[]): Generator<void, void> {
-    const baked = bake(cards, paper, side);
+    const baked = bake(cards, paper, side, gutter);
     if (sheetSide(baked) > side && cards.length > 1) { // the shelves ran over: two sheets instead
       for (const p of baked.parts) p.geometry.dispose();
       for (const t of [baked.material.map, baked.material.emissiveMap]) if (t) { free(t.image); t.dispose(); }
@@ -242,6 +242,17 @@ export function pageBytes(root: THREE.Object3D): number {
     // a relief that is a copy of the paper's shares its picture, and its upload
     if (i?.width && !t.userData.shared) n += (i.width * i.height! * 4 * 4) / 3;
   }
+  return n;
+}
+
+/** The GPU bytes, mipmaps included, of the sheets under `root`, bleed and empty shelf ends too. Before their first upload. */
+export function sheetBytes(root: THREE.Object3D): number {
+  let n = 0;
+  root.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
+    if (!m?.userData?.sheet) return;
+    for (const t of [m.map, m.emissiveMap]) if (t) { const i = t.image as { width: number; height: number }; n += (i.width * i.height * 4 * 4) / 3; }
+  });
   return n;
 }
 

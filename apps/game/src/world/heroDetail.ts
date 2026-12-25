@@ -14,7 +14,7 @@ const KEEP = 1.3;
 /** A sharp card goes before another that is nearer by less than this (m). */
 const HOLD_M = 6;
 /** The share of the budget that is planned for all, and for one landmark: a swap holds the old sheets and the new at once. */
-const ALL_SHARE = 0.7, ONE_SHARE = 0.3;
+const ALL_SHARE = 0.75, ONE_SHARE = 0.4;
 
 /** A round patch of ground that a card stands on. */
 export interface Spot { x: number; z: number; r: number }

@@ -16,8 +16,8 @@ describe('planDetail', () => {
     const two = new Map([['a', { cards: cards.slice(0, 20), detail: [] }], ['b', { cards: cards.slice(20), detail: [] }]]);
     const plan = planDetail(two, from, 100e6);
     const bytes = [...two].map(([slug, l]) => detailBytes(l.cards, plan.get(slug)!));
-    expect(bytes[0]! + bytes[1]!).toBeLessThanOrEqual(70e6);
-    for (const b of bytes) expect(b).toBeLessThanOrEqual(30e6);
+    expect(bytes[0]! + bytes[1]!).toBeLessThanOrEqual(75e6);
+    for (const b of bytes) expect(b).toBeLessThanOrEqual(40e6);
     expect(plan.get('a')![0]).toBe(1);
     expect(plan.get('b')![19]).toBeLessThan(1);
   });

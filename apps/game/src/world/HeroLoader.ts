@@ -4,11 +4,11 @@ import { lonLatToLocal } from '@ktm/geo';
 import { PaperRecipe, type Manifest, type ManifestHero } from '@ktm/schema';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { nextFrame, paceByFrame } from '../frame.ts';
-import { freeSheetsAfterUpload, pageBytes, releaseSheets, sheetsOfPaced, shrinkPages, stripPrints } from '../paper/flatten.ts';
+import { freeSheetsAfterUpload, pageBytes, releaseSheets, sheetBytes, sheetsOfPaced, shrinkPages, stripPrints } from '../paper/flatten.ts';
 import { buildPaperHero, insideRing, type PaperHero } from '../paper/landmarks/index.ts';
 import { setPrintDetail } from '../paper/lib/paperkit-2d.js';
 import { freezeStatic, isFrozen, thaw } from '../render/frozen.ts';
-import { FLOOR_DETAIL, nextPrint, planDetail, spotsOf, type DetailCard } from './heroDetail.ts';
+import { detailBytes, FLOOR_DETAIL, nextPrint, planDetail, spotsOf, type DetailCard } from './heroDetail.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints, type PrintRecord } from '../paper/prints/replay.ts';
 import { poolSize } from '../boot/width.ts';
@@ -56,8 +56,8 @@ export const SOON_HERO_M = 350;
 const WALLS_RETRY_MS = 500;
 /** How often the densities of the landmarks' cards are planned again (ms), and the change that is worth a new print: this share, and these bytes. */
 const REFINE_MS = 1000;
-/** Under a budget below `SMALL_BUDGET` (a phone's), no ground page or water print keeps a side above `SMALL_PAGE_PX`. */
-const SMALL_BUDGET = 300e6, SMALL_PAGE_PX = 1024;
+/** Under a budget below `SMALL_BUDGET` (a phone's), no ground page or water print keeps a side above `SMALL_PAGE_PX`, and the bleed on a sheet is narrower. */
+const SMALL_BUDGET = 300e6, SMALL_PAGE_PX = 512, SMALL_GUTTER_PX = 2;
 /** What a print's pixel costs on its sheet: four bytes, a third more for the mips, and the room the shelves leave empty. */
 const BYTES_PER_PIXEL = 4 * (4 / 3) * 1.4;
 /** Heroes whose cards are printed at once: each holds its pictures until it is built, and the workers have other work. */
@@ -372,9 +372,11 @@ export class HeroLoader {
     const cards = detail === undefined || !records ? [] : cardsOf(built.group, records, detail);
     // A landmark is hundreds of cards, each three draws with its own prints: what is drawn is its cards on a few sheets.
     // The cards stay in the group, hidden, for what reads them (the walk's collision, the walls, the perches).
-    const sheets = await sheetsOfPaced(built.group, paper, paceByFrame(8));
+    const small = !!this.opts.budget && this.opts.budget < SMALL_BUDGET;
+    const sheets = await sheetsOfPaced(built.group, paper, paceByFrame(8), undefined, small ? SMALL_GUTTER_PX : undefined);
     if (gone()) { releaseSheets(sheets); return; }
-    if (this.opts.budget && this.opts.budget < SMALL_BUDGET) shrinkPages(sheets, SMALL_PAGE_PX);
+    if (small) shrinkPages(sheets, SMALL_PAGE_PX);
+    sheets.userData.bytes = sheetBytes(sheets); // while the canvases still have their size
     stripPrints(built.group, paper, sheets);
     freeSheetsAfterUpload(sheets);
     return { built, sheets, cards };
@@ -399,7 +401,11 @@ export class HeroLoader {
     if (!this.opts.budget || !this.opts.paper || !focus || this.building || !this.up || this.queue.size || this.urgent.size) return;
     // the pages beside the sheets are not printed again, and take their part of the budget first
     let room = this.opts.budget;
-    for (const g of this.placed.values()) room -= pageBytes(g);
+    // and so does what the sheets take over their cards' own pictures (bleed, the empty ends of shelves)
+    for (const [slug, g] of this.placed) {
+      const now = this.detail.get(slug);
+      room -= pageBytes(g) + Math.max(0, ((g.children[0]?.userData.bytes as number | undefined) ?? 0) - (now ? detailBytes(now.cards, now.detail) : 0));
+    }
     const next = nextPrint(this.detail, planDetail(this.detail, focus, room), room);
     if (!next) return;
     const { slug, detail } = next, hero = this.manifest.heroes[slug]!, group = this.placed.get(slug)!;

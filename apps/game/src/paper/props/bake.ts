@@ -58,6 +58,8 @@ export interface BakeOptions {
   width?: number;
   /** The side of the glow atlas against the colour atlas (1): a few lit windows do not need the colour's detail. */
   glowScale?: number;
+  /** The bleed round each print, pixels (6): less where the prints are so small that the bleed outweighs them. */
+  gutter?: number;
 }
 
 /** A canvas of the page, or an offscreen one where there is no page (a test). */
@@ -138,17 +140,18 @@ function flattenOnto(meshes: THREE.Mesh[], local0: THREE.Matrix4[], samples: (Fl
     }
   }
   // shelf packing, tallest first
+  const gutter = opts.gutter ?? GUTTER;
   const items = [...canvases.values()].sort((a, b) => b.h - a.h);
-  let cx = GUTTER, cy = GUTTER, rowH = 0, aw = 0;
+  let cx = gutter, cy = gutter, rowH = 0, aw = 0;
   for (const r of items) {
-    if (cx > GUTTER && cx + r.w + GUTTER > (opts.width ?? MAX_ATLAS)) { cx = GUTTER; cy += rowH + GUTTER; rowH = 0; }
-    r.x = cx; r.y = cy; cx += r.w + GUTTER; rowH = Math.max(rowH, r.h); aw = Math.max(aw, cx);
+    if (cx > gutter && cx + r.w + gutter > (opts.width ?? MAX_ATLAS)) { cx = gutter; cy += rowH + gutter; rowH = 0; }
+    r.x = cx; r.y = cy; cx += r.w + gutter; rowH = Math.max(rowH, r.h); aw = Math.max(aw, cx);
   }
-  cy += rowH + GUTTER;
-  let sx = GUTTER;
-  for (const r of solids.values()) { r.x = sx; r.y = cy; sx += r.w + GUTTER; }
+  cy += rowH + gutter;
+  let sx = gutter;
+  for (const r of solids.values()) { r.x = sx; r.y = cy; sx += r.w + gutter; }
   aw = Math.max(aw, sx);
-  const ah = cy + 4 + GUTTER;
+  const ah = cy + 4 + gutter;
   const atlas = newCanvas(Math.max(8, aw), ah);
   const g = ctxOf(atlas);
   g.fillStyle = '#d9c8a8'; g.fillRect(0, 0, atlas.width, atlas.height);
@@ -160,7 +163,7 @@ function flattenOnto(meshes: THREE.Mesh[], local0: THREE.Matrix4[], samples: (Fl
     gg.scale(glowAtlas.width / atlas.width, glowAtlas.height / atlas.height); // drawn in the colour atlas's pixels: the uv are shared
   }
   for (const [c, r] of canvases) {
-    g.drawImage(c, r.x - GUTTER, r.y - GUTTER, r.w + 2 * GUTTER, r.h + 2 * GUTTER); // edge bleed for the mip chain
+    g.drawImage(c, r.x - gutter, r.y - gutter, r.w + 2 * gutter, r.h + 2 * gutter); // edge bleed for the mip chain
     g.drawImage(c, r.x, r.y);
     const e = glowOf.get(c);
     if (e && glowAtlas) ctxOf(glowAtlas).drawImage(opts.tintGlow ? tinted(e.pane, e.color, r.w, r.h) : e.pane, r.x, r.y, r.w, r.h);
