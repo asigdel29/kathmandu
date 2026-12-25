@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { addMeshWalls } from './meshWalls.ts';
 import { KinematicWalker, pushOutOfBox, WALKER, WalkWorld, type GroundFn } from './walker.ts';
+import { shutIn } from './shutIn.ts';
 import { WallBuilder } from './walls.ts';
 
 const flat: GroundFn = () => 0;
@@ -248,6 +249,11 @@ describe('shut in', () => {
     for (const r of rings) b.ring(r, 0, 8);
     const w = new WalkWorld();
     w.set('t', b.grid());
+    return searching(w);
+  };
+  /** The walk world as the game has it once the vehicles' chunk is in. */
+  const searching = (w: WalkWorld) => {
+    w.trapped = (x, z, feet, ground) => shutIn(w, x, z, feet, ground);
     return w;
   };
   const square = (r: number): [number, number][] => [[-r, -r], [r, -r], [r, r], [-r, r]];
@@ -267,7 +273,7 @@ describe('shut in', () => {
     b.ring([[20, -5], [20, 5]], 0, 8);
     const g = new WalkWorld();
     g.set('t', b.grid());
-    const w = new KinematicWalker(g, flat);
+    const w = new KinematicWalker(searching(g), flat);
     w.set(0, WALKER.centre, 0);
     expect(w.inBuilding).toBe(false);
   });
@@ -280,8 +286,8 @@ describe('shut in', () => {
       w.set('t', b.grid());
       return w;
     };
-    expect(court(1.6).shutIn(0, 0, 0, flat)).toBe(false);
-    expect(court(0.5).shutIn(0, 0, 0, flat)).toBe(true);
+    expect(shutIn(court(1.6), 0, 0, 0, flat)).toBe(false);
+    expect(shutIn(court(0.5), 0, 0, 0, flat)).toBe(true);
   });
 });
 

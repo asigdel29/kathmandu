@@ -4,6 +4,8 @@
  * terraces and the ground under a roof are places to stand.
  */
 import { WALKER, type WalkWorld } from '../physics/walker.ts';
+import { shutIn } from '../physics/shutIn.ts';
+import type { WallGrid } from '../physics/walls.ts';
 import type { Cover } from './landmarkPlan.ts';
 
 type Ground = { x: number; z: number };
@@ -11,11 +13,48 @@ type Ground = { x: number; z: number };
 /** A place to stand. `moved` says that it is none of the places asked for: its height is that of the ground there. */
 export interface FootSpot { x: number; z: number; yaw: number; moved: boolean }
 
-/** Whether a walker set down at a place could not leave it: a search on the walls (`WalkWorld.shutIn`). */
+/** Whether a walker set down at a place could not leave it: a search on the walls (`shutIn.ts`). */
 export type ShutIn = (x: number, z: number) => boolean;
 
 /** Whether a place is taken: indoors, or a wall in the way of the body (with `room`, one nearer than that, m). */
 export type Blocked = (x: number, z: number, room?: number) => boolean;
+
+/** The cell size, m, and the floats per segment of `WallGrid`'s index. */
+const CELL_M = 6, STRIDE = 6;
+
+/**
+ * In how many of the four directions does a ray from (x, z) cross an odd number of the walls of `g` that meet [yLo, yHi]: 4 well
+ * inside a drawn building, 0 well outside. One ray (`WallGrid.inside`) is not enough to choose where to put a player: the
+ * outlines of a tile's buildings do not all close, and a ray that passes such a gap far away reads an open road as a house.
+ * It is here and not in `WallGrid` so that it loads with the vehicles and not before the first frame.
+ */
+function oddSides(g: WallGrid, x: number, z: number, yLo: number, yHi: number): number {
+  if (g.cols === 0 || x < g.minX || x > g.maxX || z < g.minZ || z > g.maxZ) return 0;
+  const s = g.segs;
+  let sides = 0;
+  // the rays along x (`axis` 0) walk the row of cells of z, those along z (`axis` 1) the column of cells of x
+  for (const axis of [0, 1]) {
+    const other = 1 - axis, u = axis ? z : x, v = axis ? x : z;
+    const minU = axis ? g.minZ : g.minX, minV = axis ? g.minX : g.minZ;
+    const cells = axis ? g.rows : g.cols, line = Math.min((axis ? g.cols : g.rows) - 1, Math.floor((v - minV) / CELL_M));
+    let past = 0, before = 0;
+    for (let c = 0; c < cells; c++) {
+      const cell = axis ? c * g.cols + line : line * g.cols + c;
+      for (let k = g.start[cell]!; k < g.start[cell + 1]!; k++) {
+        const o = g.items[k]! * STRIDE;
+        if (s[o + 5]! <= yLo || s[o + 4]! >= yHi) continue;
+        const av = s[o + other]!, bv = s[o + 2 + other]!;
+        if ((av > v) === (bv > v)) continue;
+        const at = s[o + axis]! + ((v - av) / (bv - av)) * (s[o + 2 + axis]! - s[o + axis]!);
+        // a wall that spans several cells is counted in the one cell its crossing falls in
+        if (Math.floor((at - minU) / CELL_M) !== c) continue;
+        if (at > u) past ^= 1; else before ^= 1;
+      }
+    }
+    sides += past + before;
+  }
+  return sides;
+}
 
 /**
  * The two questions of `getOffSpot`, asked of the walls as loaded and, for the way out, of the landmarks' plans too.
@@ -28,9 +67,9 @@ export function footTests(walk: WalkWorld, ground: (x: number, z: number) => num
       // A place asked for is kept unless three sides say indoors, so that a driver stays with the car. A place beside is one of
       // many, so two sides refuse it. Only the tiles are asked: a landmark's meshes do not close, and its plan is `covered`.
       const sides = room === undefined ? 3 : 2;
-      return !walk.clear(x, z, room ?? WALKER.radius, lo, hi) || [...walk.grids].some(([id, g]) => !id.startsWith('hero:') && g.oddSides(x, z, lo, hi) >= sides);
+      return !walk.clear(x, z, room ?? WALKER.radius, lo, hi) || [...walk.grids].some(([id, g]) => !id.startsWith('hero:') && oddSides(g.full, x, z, lo, hi) >= sides);
     },
-    shutIn: (x, z) => walk.shutIn(x, z, ground(x, z), ground, (a, b) => covered(a, b, true) !== undefined, seen),
+    shutIn: (x, z) => shutIn(walk, x, z, ground(x, z), ground, (a, b) => covered(a, b, true) !== undefined, seen),
   };
 }
 

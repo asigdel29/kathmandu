@@ -33,7 +33,7 @@ import type { ListView, MissionSystem } from './missions/MissionSystem.ts';
 import type { DriveUi } from './activities/Drive.ts';
 import { ACTIVITIES } from './activities/types.ts';
 import { PhysicsHost } from './physics/PhysicsHost.ts';
-import { KinematicWalker, WalkWorld } from './physics/walker.ts';
+import { KinematicWalker, WalkWorld, WALKER } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
 import { footLiftAt } from './player/footLift.ts';
 import { loadResume, rememberFirstStep, type SaveData, type SaveStorage, reloadUrl, startAutosave, writeSave } from './state/Save.ts';
@@ -319,6 +319,8 @@ async function main(): Promise<void> {
   // Rigid-body physics (Rapier) is for vehicles and loads on call; the hero on foot needs none of it (physics/walker.ts).
   const physics = new PhysicsHost(() => import('./physics/rapier.ts').catch(lose));
   const walk = new WalkWorld();
+  // the search for a way out comes with the vehicles' chunk; before it, a walker set down is judged by the outlines
+  walk.trapped = (x, z, feet, ground) => driveKit?.shutIn(walk, x, z, feet, ground) ?? walk.inside(x, z, feet + WALKER.step, feet + WALKER.height);
   performance.mark('ktm:physics');
   const clock = createClock({ timeGiven: config.timeGiven, timeOfDay: config.timeOfDay, resumeTime: resume.timeOfDay, date: config.date, frozen: config.freeze, nowMs: startNow });
   const sunNow = () => clock.sunTimes();
