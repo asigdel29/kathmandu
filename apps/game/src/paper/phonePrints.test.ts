@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { beforeAll, expect, it } from 'vitest';
 import { installCanvas } from './buildings/testing.ts';
 import { createCanvas } from '@napi-rs/canvas';
-import { setPrintShare, shrinkPrints, useFullPrints } from './phonePrints.ts';
+import { redrawPrints, setPrintShare, shrinkPrints, useFullPrints } from './phonePrints.ts';
 
 beforeAll(() => {
   installCanvas();
@@ -28,5 +28,11 @@ it('halves a print once, and lends the full one to a driven vehicle', () => {
   back();
   expect(material.map).toBe(small);
   expect(freed).toBe(1);
+  const canvas = small.image as HTMLCanvasElement, sent = small.version;
+  small.onUpdate!(small); // the renderer's call after an upload
+  expect([canvas.width, canvas.height]).toEqual([0, 0]);
+  redrawPrints(); // a restored context
+  expect([canvas.width, canvas.height]).toEqual([200, 100]);
+  expect(small.version).toBeGreaterThan(sent);
   setPrintShare(1);
 });

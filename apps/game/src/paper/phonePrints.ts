@@ -1,6 +1,7 @@
 /**
  * On a phone the prints of the things that stay small on the screen are on the GPU at a share of their side. The full
- * prints are kept here, and the player's own vehicle takes them while it is driven.
+ * prints are kept here, and the player's own vehicle takes them while it is driven. A small print's canvas is emptied
+ * once it is on the GPU, so the page holds each picture once.
  */
 import * as THREE from 'three';
 
@@ -10,6 +11,9 @@ type Printed = THREE.MeshLambertMaterial;
 let share = 1;
 /** The full print behind each small one. */
 const full = new WeakMap<THREE.Texture, THREE.Texture>();
+
+/** Draws every small print again from its full one, one call each. */
+const redraws: (() => void)[] = [];
 
 /** Sets the share for the prints shrunk from now on (the drawing quality decides it, before anything is baked). */
 export function setPrintShare(s: number): void { share = s; }
@@ -22,14 +26,20 @@ export function shrinkPrints(material: Printed | undefined): void {
     if (!print || full.has(print)) continue;
     const from = print.image as HTMLCanvasElement;
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(from.width * share)); canvas.height = Math.max(1, Math.round(from.height * share));
-    canvas.getContext('2d')!.drawImage(from, 0, 0, canvas.width, canvas.height);
+    const w = Math.max(1, Math.round(from.width * share)), h = Math.max(1, Math.round(from.height * share));
+    const draw = (): void => { canvas.width = w; canvas.height = h; canvas.getContext('2d')!.drawImage(from, 0, 0, w, h); };
+    draw();
     const small = new THREE.CanvasTexture(canvas);
     small.colorSpace = print.colorSpace; small.anisotropy = print.anisotropy;
+    small.onUpdate = () => { canvas.width = canvas.height = 0; }; // the renderer calls it after each upload
+    redraws.push(() => { draw(); small.needsUpdate = true; });
     full.set(small, print);
     material[key] = small;
   }
 }
+
+/** A restored drawing context has none of the small prints and their canvases are empty: draws them again for the renderer to send. */
+export function redrawPrints(): void { for (const redraw of redraws) redraw(); }
 
 /** Gives the materials under `root` their full prints. The returned call puts the small ones back and takes the full ones off the GPU. */
 export function useFullPrints(root: THREE.Object3D): () => void {
