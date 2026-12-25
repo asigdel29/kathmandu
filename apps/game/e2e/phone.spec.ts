@@ -400,10 +400,15 @@ test.describe('every phone size', () => {
     const module = '/src/ui/loadFailed.ts';
     for (const [width, height] of [[390, 844], [667, 375]] as const) {
       await fit([width, height]);
-      await page.evaluate(async (url) => { (await import(url)).showLoadFailed(document.getElementById('paper-ui')!, 'drive.failed', () => {}); }, module);
+      await page.evaluate(async (url) => { (await import(url)).showLoadFailed(document.getElementById('paper-ui')!, 'drive.failed', () => {}, true); }, module);
       await page.waitForTimeout(1200);
       for (const pair of await overlaps(page, ['.load-failed .tag', '#toasts .toast', '#hud .tag.step', '#mission .tag.prompt', ...HUD])) if (pair.includes('.load-failed')) bad.push(`${width}x${height}: ${pair}`);
     }
+    // a mission's end banner stands in that row for a moment: it shows, and the notice waits for it
+    await stage(page, { mission: 'banner' });
+    await expect(page.locator('.banner-stack .sheet.front')).toBeVisible();
+    await expect(page.locator('.load-failed')).toHaveCount(1);
+    await expect(page.locator('.load-failed')).toBeHidden();
     expect(bad).toEqual([]);
   });
 
