@@ -52,7 +52,7 @@ const KNOWN: Record<string, Known> = {
   tundikhel: { share: 3, depth: 1.8, open: 0, why: '#826: the README wants the layer behind the stage' },
   'pashupati-ghats': { share: 0, depth: 0.5, open: 0, why: '#826: platforms at fixed heights on a bank that falls' },
   'kirtipur-bagh-bhairav': { share: 0, depth: 1.4, open: 2.5, why: '#826: the ground falls below the foot of the walls' },
-  swayambhunath: { share: 36, depth: 1.2, open: 5.9, why: '#826: a card layer on the floor, and ground below the foot of the walls' },
+  swayambhunath: { share: 36, depth: 1.2, open: 0, why: '#826: a card layer stands over the floor' },
 };
 
 /** Not judged: the game flattens its airfield by a rule that this test does not model. */
