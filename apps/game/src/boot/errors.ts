@@ -5,6 +5,7 @@
  * build id, the mode and the tile: no position history and no personal data. A failed send does nothing.
  */
 import { inGrid, tileId, tileIndexAt } from '@ktm/geo';
+import { buildOf } from './build.ts';
 import type { Note, Trap } from './errorTrap.ts';
 
 
@@ -18,9 +19,6 @@ export const REPORT_EVERY_MS = 60_000;
 export const REPORT_URL = '/api/report';
 export const STOPPED_TEXT = 'The picture stopped. Reload to continue.';
 
-declare const __KTM_BUILD__: string | undefined;
-/** The build id the bundler wrote in (empty in development). */
-export const buildOf = (): string => (typeof __KTM_BUILD__ === 'string' ? __KTM_BUILD__ : '');
 
 export type ErrorKind = 'error' | 'rejection' | 'late' | 'context';
 export interface ErrorEntry { kind: ErrorKind; message: string; stack?: string; at?: number }

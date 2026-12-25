@@ -12,8 +12,6 @@
 import type { Picture, Pixels, PrintRecord } from './replay.ts';
 import type { PrintJob } from './jobs.ts';
 
-declare const __KTM_BUILD__: string | undefined;
-
 const DB = 'ktm-prints';
 const STORE = 'jobs';
 /** WebP quality of the pictures kept (1 would be lossless, at several times the encoding time). */
@@ -27,9 +25,6 @@ interface KeptRecord {
 }
 interface Kept { records: KeptRecord[] }
 
-/** The build this code belongs to (undefined in a development server or a test: nothing is kept there). */
-export const buildId = (): string | undefined => (typeof __KTM_BUILD__ === 'string' && __KTM_BUILD__ ? __KTM_BUILD__ : undefined);
-
 /** FNV-1a over a string, as hex. */
 function hash(s: string): string {
   let h = 2166136261 >>> 0;
@@ -37,8 +32,11 @@ function hash(s: string): string {
   return h.toString(16);
 }
 
-/** The key a job is kept under: the build, the format, and everything that decides what the job draws (the whole job, not only its name). */
-export function storeKey(job: PrintJob, build = buildId()): string | undefined {
+/**
+ * The key a job is kept under: the build, the format, and everything that decides what the job draws (the whole job, not only its
+ * name). Undefined without a build name (a development server or a test): nothing is kept then.
+ */
+export function storeKey(job: PrintJob, build: string | undefined): string | undefined {
   if (!build || typeof indexedDB === 'undefined') return undefined;
   // typed arrays (a hero's terrain heights) are hashed by their bytes: JSON would write them one index at a time
   const text = JSON.stringify(job, (_k, v: unknown) => {

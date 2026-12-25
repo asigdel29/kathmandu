@@ -8,8 +8,8 @@ import { detachBitmap, recordPrints, transferablesOf, type PrintRecord } from '.
 import { copyPictures, loadJob, saveJob, storeKey } from './store.ts';
 import type { PrintJob } from './jobs.ts';
 
-/** `keep: false` leaves the job out of the store (a page that wants every print drawn fresh). */
-export interface PrintRequest { id: number; job: PrintJob; keep?: boolean }
+/** `keep: false` leaves the job out of the store (a page that wants every print drawn fresh). `build`: the page's build name, which a worker cannot read itself. */
+export interface PrintRequest { id: number; job: PrintJob; keep?: boolean; build?: string }
 /** `cached`: the pictures were read from the store, not drawn. A second reply, `stored`, follows when the job has been kept for the next visit. */
 export interface PrintReply { id: number; records?: PrintRecord[]; ms: number; error?: string; cached?: boolean; stored?: boolean }
 
@@ -21,14 +21,14 @@ scope.document ??= { createElement: (tag: string) => { if (tag !== 'canvas') thr
 let paper: ReturnType<typeof stockTextures> | undefined;
 
 scope.onmessage = async (e) => {
-  const { id, job, keep = true } = e.data;
+  const { id, job, keep = true, build } = e.data;
   const t0 = performance.now();
   try {
     // In WebKit a landmark's cards (hundreds) are handed over as bitmaps: reading each back would hold the GPU process, which the
     // page draws with too, for seconds. The store needs pixels, so such a job is not kept.
     const bitmaps = job.kind === 'hero' && readbackIsSlow();
     // a job printed for where the player stands now (a density for each card) is not worth keeping
-    const key = keep && !bitmaps && !(job.kind === 'hero' && Array.isArray(job.detail)) ? storeKey(job) : undefined;
+    const key = keep && !bitmaps && !(job.kind === 'hero' && Array.isArray(job.detail)) ? storeKey(job, build) : undefined;
     const kept = key ? await loadJob(key) : undefined;
     if (kept) { scope.postMessage({ id, records: kept, ms: performance.now() - t0, cached: true }, transferablesOf(kept)); return; }
     paper ??= stockTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer);
