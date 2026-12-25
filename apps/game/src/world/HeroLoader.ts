@@ -54,7 +54,9 @@ export const NEAR_HERO_M = HERO_SPAWN_OFFSET_M; // a `?hero=` start stands this 
 /** A hero whose ground is this near the player (m) is built at once, during the loading screen too: the player sees its empty place. */
 export const SOON_HERO_M = 350;
 /** On a phone a landmark is built within `BUILD_HERO_M` of the player and dropped beyond `DROP_HERO_M` (m); the gap between keeps a player at the limit from having it built again and again. */
-export const BUILD_HERO_M = 500, DROP_HERO_M = 650;
+export const BUILD_HERO_M = 350, DROP_HERO_M = 450;
+/** A phone holds this many landmarks in full, the nearest ones; a held one gives way only to one `HELD_EDGE_M` nearer (m). */
+const PHONE_FULL = 2, HELD_EDGE_M = 50;
 /** A stand-in gets its walls this near: a fast car can reach it before the landmark is built (m). */
 const STAND_IN_WALLS_M = 150;
 /** How often a hero whose walls wait is looked at again (ms). */
@@ -236,12 +238,20 @@ export class HeroLoader {
     const focus = this.opts.focus && (at ?? this.opts.focus());
     /** A phone: how far a hero is from the player, or from where he is being taken, whichever is nearer. */
     const away = (slug: string) => (this.standIns ? Math.min(this.gap(slug, focus!), this.bound ? this.gap(slug, this.bound) : Infinity) : 0);
-    for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile) || away(slug) > DROP_HERO_M) this.remove(slug, g);
-    for (const slug of this.queue) if (!loaded.has(this.manifest.heroes[slug]!.tile) || away(slug) > DROP_HERO_M) this.finish(slug);
+    const held = (slug: string) => this.placed.has(slug) || this.queue.has(slug) || this.inFlight.has(slug);
+    const full = this.standIns && new Set(Object.keys(this.manifest.heroes)
+      .filter((slug) => loaded.has(this.manifest.heroes[slug]!.tile) && !this.failed.has(slug))
+      .map((slug) => ({ slug, gap: away(slug), held: held(slug) }))
+      .filter((h) => h.gap <= (h.held ? DROP_HERO_M : BUILD_HERO_M))
+      .sort((a, b) => a.gap - (a.held ? HELD_EDGE_M : 0) - (b.gap - (b.held ? HELD_EDGE_M : 0)))
+      .slice(0, PHONE_FULL).map((h) => h.slug));
+    const gone = (slug: string) => !loaded.has(this.manifest.heroes[slug]!.tile) || (full && !full.has(slug));
+    for (const [slug, g] of this.placed) if (gone(slug)) this.remove(slug, g);
+    for (const slug of this.queue) if (gone(slug)) this.finish(slug);
     const waited: Promise<void>[] = [];
     for (const [slug, hero] of Object.entries(this.manifest.heroes)) {
       if (!loaded.has(hero.tile) || this.placed.has(slug) || this.failed.has(slug)) continue;
-      if (hero.paper && away(slug) > (this.queue.has(slug) ? DROP_HERO_M : BUILD_HERO_M)) continue;
+      if (hero.paper && full && !full.has(slug)) continue;
       const a = lonLatToLocal(hero.lon, hero.lat);
       const gap = focus ? this.gap(slug, focus) : 0, near = gap <= NEAR_HERO_M;
       let done: Promise<void> | undefined = this.waits.get(slug)?.done;

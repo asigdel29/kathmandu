@@ -52,11 +52,24 @@ describe('a phone’s landmarks by distance', () => {
     at.x = 350;
     await loader.update(tiles);
     expect([loader.groups().size, mass(), [...walls]]).toEqual([1, false, ['hero:one']]);
-    at.x = 900; // past where it is built, short of where it is dropped
+    at.x = 750; // past where it is built, short of where it is dropped
     await loader.update(tiles);
     expect(loader.groups().size).toBe(1);
     at.x = 2000;
     await loader.update(tiles);
     expect([loader.groups().size, mass(), [...walls]]).toEqual([0, true, []]);
   }, 240_000);
+
+  it('holds no more than two in full, the nearest', async () => {
+    const hero = (x: number) => ({ tile: 'x12_y18', ...localToLonLat(x, -200), rotationDeg: 0, scale: 1, paper: boudhanath });
+    const manifest = Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes: { a: hero(300), b: hero(380), c: hero(500) } });
+    const at = { x: 280, z: -200 };
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper, focus: () => at, budget: 100e6 });
+    const tiles = new Map([['x12_y18', {}]]);
+    await loader.update(tiles);
+    await vi.waitFor(() => expect([...loader.groups().keys()].sort()).toEqual(['a', 'b']), { timeout: 200_000 });
+    at.x = 520;
+    await loader.update(tiles);
+    await vi.waitFor(() => expect([...loader.groups().keys()].sort()).toEqual(['b', 'c']), { timeout: 200_000 });
+  }, 480_000);
 });
