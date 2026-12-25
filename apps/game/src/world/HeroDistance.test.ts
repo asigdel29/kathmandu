@@ -72,4 +72,17 @@ describe('a phone’s landmarks by distance', () => {
     await loader.update(tiles);
     await vi.waitFor(() => expect([...loader.groups().keys()].sort()).toEqual(['b', 'c']), { timeout: 200_000 });
   }, 480_000);
+
+  it('neither shuts in nor lifts a player who stands on the terrace of one it builds', async () => {
+    const footprint = [[-60, -60], [60, -60], [60, 60], [-60, 60]];
+    const manifest = Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes: { one: { tile: 'x12_y18', ...localToLonLat(300, -200), rotationDeg: 0, scale: 1, paper: boudhanath, footprint } } });
+    const player = { x: 350, z: -200, r: 0.3 }; // on the terrace, clear of the plinth
+    const walls = new Set<string>();
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', manifest, () => 1400, { paper, focus: () => player, bodies: () => [player], budget: 100e6,
+      walk: { set: (k: string) => void walls.add(k), remove: (k: string) => void walls.delete(k) } as never });
+    await loader.update(new Map([['x12_y18', {}]]));
+    expect([loader.groups().size, [...walls], loader.surfaceAt(player.x, player.z)]).toEqual([1, [], undefined]);
+    player.x = 500;
+    await vi.waitFor(() => expect([...walls]).toEqual(['hero:one']), { timeout: 10_000 });
+  }, 240_000);
 });
