@@ -27,7 +27,7 @@ export type GroundFn = (x: number, z: number) => number | undefined;
 
 /** The walls and the movers a walker meets: one grid per tile or hero, and the boxes of the vehicles. */
 export class WalkWorld {
-  private grids = new Map<string, WallGrid>();
+  readonly grids = new Map<string, WallGrid>();
   /** The vehicles near a point (parked ones and the traffic's): asked for at each push. */
   boxes?: (x: number, z: number, r: number) => readonly GroundBox[];
 
