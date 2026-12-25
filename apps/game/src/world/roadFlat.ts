@@ -1,10 +1,11 @@
 /**
- * Ground flat by decree under the roads: no contour card is printed there, so a road lies on the smooth heightfield that
- * cars and walkers use. It feeds the same decree as the airfield and standing water (tilePage's `flat`). A tile takes the
+ * Ground flat by decree under the roads that cars drive on: no contour card is printed there, so such a road lies on the
+ * smooth heightfield that cars and traffic use. Footpaths and stairs keep their cards: the walker's feet follow them. It feeds the same decree as the airfield and standing water (tilePage's `flat`). A tile takes the
  * roads of the eight tiles around it too, so that two neighbours give their shared points the same answer.
  */
 import { HEIGHTMAP_N, TILE_SIZE_M } from '@ktm/geo';
 import type { Nav } from '@ktm/schema';
+import { isDrivable } from '../traffic/NavGraph.ts';
 
 /** The height grid's spacing, m (12.5). */
 const CELL = TILE_SIZE_M / (HEIGHTMAP_N - 1);
@@ -15,11 +16,11 @@ const MARGIN_M = 0.5;
 /** Spacing of the points a road strip is tried at, m: small beside a grid cell. */
 const STEP_M = 1.5;
 
-/** A tile's roads as five numbers each (ax, az, bx, bz, width), tile-local metres. */
+/** A tile's car roads (the traffic's own rule) as five numbers each (ax, az, bx, bz, width), tile-local metres. */
 export function roadSegments(nav: Nav): Float32Array {
   const nodes = new Map(nav.nodes.map((n) => [n.id, n]));
   const out: number[] = [];
-  for (const e of nav.edges) { const a = nodes.get(e.from), b = nodes.get(e.to); if (a && b) out.push(a.x, a.z, b.x, b.z, e.width); }
+  for (const e of nav.edges) { const a = nodes.get(e.from), b = nodes.get(e.to); if (a && b && isDrivable(e)) out.push(a.x, a.z, b.x, b.z, e.width); }
   return Float32Array.from(out);
 }
 

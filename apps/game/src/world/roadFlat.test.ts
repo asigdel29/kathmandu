@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { HEIGHTMAP_N, TILE_SIZE_M } from '@ktm/geo';
 import { reliefFromData, reliefOf } from '../paper/page/contour.ts';
-import { roadFlat, type NearRoads } from './roadFlat.ts';
+import type { Nav } from '@ktm/schema';
+import { roadFlat, roadSegments, type NearRoads } from './roadFlat.ts';
 
 const N = HEIGHTMAP_N, CELL = TILE_SIZE_M / (N - 1), F = N + 2;
 /** A ridge that runs east to west through both tiles; x in the frame of the west tile. */
@@ -27,6 +28,12 @@ describe('roadFlat', () => {
       expect(hill.visualY(x + side * 0.83, z - side * 0.56)).toBeUndefined();
     }
     expect(hill.visualY(600, 400)).toBeDefined();
+  });
+
+  it('takes the roads that cars drive on, and no footpath or stair', () => {
+    const edge = (cls: string, lanes: number) => ({ from: 'a', to: 'b', cls, lanes, oneway: false, speed: 20, width: 4 });
+    const nav = { nodes: [{ id: 'a', x: 0, y: 0, z: 0 }, { id: 'b', x: 10, y: 0, z: 0 }], edges: [edge('residential', 1), edge('footway', 1), edge('steps', 0), edge('service', 0)] } as unknown as Nav;
+    expect([...roadSegments(nav)]).toEqual([0, 0, 10, 0, 4]);
   });
 
   it('gives two neighbours the same border from a road that only one of them holds', () => {

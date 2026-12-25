@@ -63,7 +63,7 @@ GROUND     The printed valley page: dust-ochre paper with city lots a step darke
            thin darker edge and brick-herringbone print in the old-city cores, footpaths a pale line. Rivers printed
            as a grey-green wash with a 3-layer paper wave stack. Hills and the valley rim as stepped contour relief
            (card layers every 8 m of height, each a value step lighter going up, cut edges on every layer). The layers stop at
-           the roads and paths: the ground under them is smooth.
+           the roads that cars drive on: the ground under them is smooth. Footpaths and stairs cross the layers.
 LAYOUT     Leading line = the lane the hero stands in (streets bend twice in frame by construction). Landmarks: the
            nearest temple or stupa, always off-centre. Groups of 4-8 different pieces: a shopfront + awning + sign +
            parked motorbikes + a vendor cart; a courtyard shrine + bell + pigeons + a dog; a chowk with a pati, a
