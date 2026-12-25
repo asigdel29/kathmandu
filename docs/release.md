@@ -52,9 +52,9 @@ curl -fsS --compressed "${WORLD_BASE_URL}manifest.json" | cmp - tools/world-pin/
 1. Before a publish, save the two live files. The second command fails when the host has no compact file.
 
 ```sh
-mkdir -p dist/rollback
-curl -fsS "${WORLD_BASE_URL}manifest.json" -o dist/rollback/manifest.json
-curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o dist/rollback/manifest.v2.json
+mkdir -p rollback
+curl -fsS "${WORLD_BASE_URL}manifest.json" -o rollback/manifest.json
+curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o rollback/manifest.v2.json
 ```
 
 2. Publish: `bun run pipeline upload --manifest`.
@@ -63,14 +63,14 @@ curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o dist/rollback/manifest.v2.json
 To roll back, put the two saved files back:
 
 ```sh
-wrangler r2 object put kathmandu-world/manifest.json --remote --file dist/rollback/manifest.json --content-type application/json --cache-control no-cache
-wrangler r2 object put kathmandu-world/manifest.v2.json --remote --file dist/rollback/manifest.v2.json --content-type application/json --cache-control no-cache
+wrangler r2 object put kathmandu-world/manifest.json --remote --file rollback/manifest.json --content-type application/json --cache-control no-cache
+wrangler r2 object put kathmandu-world/manifest.v2.json --remote --file rollback/manifest.v2.json --content-type application/json --cache-control no-cache
 ```
 
 If you saved no `manifest.v2.json`, put back `manifest.json` and remove the compact file:
 
 ```sh
-wrangler r2 object put kathmandu-world/manifest.json --remote --file dist/rollback/manifest.json --content-type application/json --cache-control no-cache
+wrangler r2 object put kathmandu-world/manifest.json --remote --file rollback/manifest.json --content-type application/json --cache-control no-cache
 wrangler r2 object delete kathmandu-world/manifest.v2.json --remote
 ```
 

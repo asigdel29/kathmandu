@@ -52,7 +52,7 @@ function retryAfter(r: Response): number {
 export type Sent = { p: Promise<Response>; cut: AbortController };
 
 /** One request and the read of its body. It is cut after a silence of STALL_MS (see there for whose silence). */
-async function once<T>(url: string, read: (r: Response) => Promise<T>, init?: RequestInit, sent?: Sent): Promise<{ status: number; body?: T; after: number }> {
+async function once<T>(url: string, read: (r: Response) => Promise<T>, init?: RequestInit, sent?: Sent, limitMs?: number): Promise<{ status: number; body?: T; after: number }> {
   const cut = sent?.cut ?? new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const cutAfter = (ms: number, fire = () => cut.abort()) => { clearTimeout(timer); timer = setTimeout(fire, ms); };
@@ -63,6 +63,7 @@ async function once<T>(url: string, read: (r: Response) => Promise<T>, init?: Re
     const now = Date.now(), left = lastByte <= now ? lastByte + STALL_MS - now : 0;
     if (left > 0) cutAfter(left, unanswered); else cut.abort();
   };
+  const limit = limitMs ? setTimeout(() => cut.abort(new DOMException('over its time limit', 'TimeoutError')), limitMs) : undefined;
   try {
     cutAfter(STALL_MS, unanswered);
     const r = await (sent?.p ?? fetch(url, { ...init, signal: cut.signal }));
@@ -70,7 +71,7 @@ async function once<T>(url: string, read: (r: Response) => Promise<T>, init?: Re
     if (!r.ok) return { status: r.status, after: retryAfter(r) };
     const watched = r.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, to) { alive(); to.enqueue(chunk); } }));
     return { status: r.status, body: await read(watched ? new Response(watched, r) : r), after: 0 };
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); clearTimeout(limit); }
 }
 
 /**
@@ -79,19 +80,21 @@ async function once<T>(url: string, read: (r: Response) => Promise<T>, init?: Re
  * randomness, and is not shorter than a `Retry-After` that can be read.
  * Throws when the last try fails, at once for other statuses, and when `wanted` says that nobody needs the file now.
  * A request that already left (`sent`) is the first try.
+ * A try that is not complete in `limitMs` is cut and the file is given up: a host that does not answer must not hold a slot.
  */
-export async function tileFile<T>(url: string, read: (r: Response) => Promise<T>, o: { init?: RequestInit; wanted?: () => boolean; sent?: Sent } = {}): Promise<T | undefined> {
+export async function tileFile<T>(url: string, read: (r: Response) => Promise<T>, o: { init?: RequestInit; wanted?: () => boolean; sent?: Sent; limitMs?: number } = {}): Promise<T | undefined> {
   const name = url.slice(url.lastIndexOf('/') + 1);
   for (let n = 1; ; n++) {
     await turn(o.init?.priority === 'high');
     let status: number | undefined, cause: unknown, after = 0;
     try {
       if (o.wanted && !o.wanted()) break;
-      const a = await once(url, read, o.init, n === 1 ? o.sent : undefined);
+      const a = await once(url, read, o.init, n === 1 ? o.sent : undefined, o.limitMs);
       if (a.body !== undefined) return a.body;
       status = a.status; after = a.after;
     } catch (e) { cause = e; } finally { done(); }
     if (status === 404) return undefined;
+    if (o.limitMs && (cause as Error | undefined)?.name === 'TimeoutError') throw new Error(`${name}: ${String(cause)}`);
     const passing = status === undefined || status === 408 || status === 429 || status >= 500;
     if (!passing || n >= TRIES) throw new Error(`${name}: ${status ?? String(cause)}`);
     await new Promise((r) => setTimeout(r, Math.max(after, FIRST_WAIT_MS * 2 ** (n - 1) * (0.5 + Math.random()))));

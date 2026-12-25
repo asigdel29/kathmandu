@@ -138,6 +138,14 @@ describe('tileFile', () => {
     await run(tileFile(URL_, text));
     expect(cutAt).toBe(STALL_MS);
   });
+
+  it('gives a file up after its time limit, with one try, and frees its slot', async () => {
+    const fetch = vi.fn((_: string, init: RequestInit) => new Promise<Response>((_r, no) => init.signal!.addEventListener('abort', () => no(init.signal!.reason))));
+    vi.stubGlobal('fetch', fetch);
+    const out = await run(Promise.all(Array.from({ length: MAX_OPEN + 1 }, () => tileFile(URL_, text, { limitMs: 8000 }).catch((e: Error) => e.message))));
+    expect('value' in out && out.value).toEqual(Array(MAX_OPEN + 1).fill(expect.stringContaining('over its time limit')));
+    expect(fetch).toHaveBeenCalledTimes(MAX_OPEN + 1);
+  });
 });
 
 /** A model file with nothing in it. */

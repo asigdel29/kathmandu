@@ -111,6 +111,8 @@ export function wetTiles(heroes: Manifest['heroes']): { i: number; j: number }[]
 
 /** How long a tile that is ready to print waits for its road mask; after that it prints without, and again when the mask comes. */
 const ROAD_WAIT_MS = 2_000;
+/** The longest that one request for a block of the mask may take, ms. */
+const BLOCK_LIMIT_MS = 8_000;
 
 /** Whether ground flat by decree can lie on a tile: it meets the aerodrome box, or it is a water hero's tile or one next to it. */
 export function decreeReaches(id: TileId, wet: readonly { i: number; j: number }[]): boolean {
@@ -201,7 +203,7 @@ export class TileLoader {
     let p = this.roads.get(block);
     if (!p) {
       const file = mask.blocks.split(' ').includes(block)
-        ? tileFile(`${this.base}roadflat/${mask.hash}/${block}.bin`, bytesOf, { init: this.init }).then((b) => { if (!b) throw new Error(`${block}: HTTP 404`); return b; })
+        ? tileFile(`${this.base}roadflat/${mask.hash}/${block}.bin`, bytesOf, { init: this.init, limitMs: BLOCK_LIMIT_MS }).then((b) => { if (!b) throw new Error(`${block}: HTTP 404`); return b; })
         : Promise.resolve(null);
       p = Promise.all([import('./roadFlat.ts'), file])
         .then(([k, bytes]) => k.blockGround(bytes, this.manifest.heroes ?? {}))
