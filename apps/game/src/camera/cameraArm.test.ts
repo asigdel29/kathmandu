@@ -97,6 +97,24 @@ describe('FollowCamera on a short arm', () => {
     follow.clearArm = () => 0.2;
     expect(off()).toBeLessThan(long * 0.7);
   });
+
+  // the player goes toward -z with the camera behind (+z); the arm is nearly straight down on them
+  it.each([
+    ['a walker at 5.5 m/s', 'foot', -5.5, 0.3],
+    ['a car in reverse at 6 m/s', 'drive', 6, 0.3],
+    ['a camera exactly above', 'foot', -5.5, 0],
+  ] as const)('keeps the view forward: %s', (_name, mode, speed, behind) => {
+    const follow = new FollowCamera(new THREE.PerspectiveCamera(), 'follow');
+    follow.setMode(mode);
+    follow.clearArm = (cam, at) => { cam.set(at.x, at.y + 5, at.z + behind); return 0.2; };
+    const still = { lookDelta: { x: 0, y: 0 }, wheelDelta: 0 } as Input;
+    const at = new THREE.Vector3(0, 1, 0), way = new THREE.Vector3();
+    for (let i = 0; i < 180; i++) {
+      at.z += (i ? speed : 0) / 60;
+      follow.update(1 / 60, at, still, undefined, Math.PI);
+      expect(follow.camera.getWorldDirection(way).z).toBeLessThan(0);
+    }
+  });
 });
 
 describe('Physics.free', () => {
