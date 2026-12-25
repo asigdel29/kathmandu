@@ -998,14 +998,22 @@ async function main(): Promise<void> {
     entering = true;
     try { await embody(v); if (!driving && !v.occupied && vehicles.includes(v)) enter(v, true); } finally { entering = false; }
   };
+  /**
+   * The one place where a player who gets off is put on foot: at the first of `places` outside the landmarks' walls, else on
+   * a street (`getOffSpot`). `y` is the height of the first place; elsewhere, and without it, he stands on the ground.
+   */
+  const putOnFoot = (yaw: number, y: number | undefined, ...places: [{ x: number; z: number }, ...{ x: number; z: number }[]]) => {
+    const s = driveKit!.getOffSpot(covered, (x, z) => streetSpot(x, z, 0), yaw, ...places);
+    player.teleport(s.x, (s.moved || y === undefined ? groundY(s.x, s.z) : y) + CAPSULE_LIFT_M, s.z);
+    player.heading = s.yaw;
+    player.setActive(true);
+    follow.setMode('foot', s.yaw);
+  };
   const exit = (v: Vehicle, felt = false) => {
-    const p = v.exitPoint();
+    const p = v.exitPoint(), c = v.group.position;
     v.occupied = false; driving = null;
     player.setDriving(null);
-    player.teleport(p.x, p.y + CAPSULE_LIFT_M, p.z);
-    player.heading = v.yaw;
-    player.setActive(true);
-    follow.setMode('foot', v.yaw);
+    putOnFoot(v.yaw, p.y, p, { x: 2 * c.x - p.x, z: 2 * c.z - p.z }); // the right side, else the left
     if (felt) { v.dip('exit'); audio.door('exit'); }
   };
   // ---- Sail and Fly: the other ways to get about ---------------------------------------------------------------
@@ -1078,10 +1086,7 @@ async function main(): Promise<void> {
   const rideYaw = (): number | undefined => sailing ? sailing.sim.yaw : flight ? flight.pose.yaw : undefined;
 
   const enterFoot = (x: number, z: number, yaw: number) => {
-    player.teleport(x, groundY(x, z) + CAPSULE_LIFT_M, z);
-    player.heading = yaw;
-    player.setActive(true);
-    follow.setMode('foot', yaw);
+    putOnFoot(yaw, undefined, { x, z });
     follow.dist = DIORAMA_DIST_M;
     follow.snap();
   };

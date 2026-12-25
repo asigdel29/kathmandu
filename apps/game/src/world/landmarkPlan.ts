@@ -17,7 +17,8 @@ const MARGIN_M = 1;
 
 /**
  * A covered rectangle in a part's own frame (centre, half width, half depth; unscaled by the part). `eave` is how far it
- * reaches out past the walls on each side; `round` walls are a circle of the half width.
+ * reaches out past the walls on each side; `round` walls are the stupa
+ * dome's 14 sides.
  */
 type Box = [cx: number, cz: number, hw: number, hd: number, eave?: number, round?: boolean];
 /** A position, a turn (degrees clockwise) and a scale: how a part sits in its landmark, and a landmark in the world. */
@@ -29,9 +30,12 @@ function into(f: Frame, x: number, z: number): [number, number] {
   return [dx * c + dz * s, -dx * s + dz * c];
 }
 
+/** The dome's wall solid: a 14-gon with its corners this share of the dome's radius out (`stupa.ts`). */
+const DOME_WALLS = 0.96, DOME_SIDE = Math.PI / 7;
+
 /** The rectangles one part builds over, in its own frame; `S` is the recipe's toy scale. A stupa's round dome is covered as a square. */
 function boxes(kit: EnsemblePart['kit'], params: unknown, S: number): Box[] {
-  if (kit === 'stupa') { const r = (params as Extract<EnsemblePart, { kit: 'stupa' }>['params']).radius * S; return [[0, 0, r, r, r * 0.07, true]]; } // the dome's 14 walls are 0.94 r out at their nearest
+  if (kit === 'stupa') { const r = (params as Extract<EnsemblePart, { kit: 'stupa' }>['params']).radius * S; return [[0, 0, r, r, r * (1 - DOME_WALLS), true]]; }
   if (kit === 'shikhara') {
     const p = params as Extract<EnsemblePart, { kit: 'shikhara' }>['params'], half = (p.width * S) / 2;
     return [[0, 0, half, half, p.storeys ? 0 : half * 0.14]]; // the tower alone is 0.86 of the width
@@ -65,8 +69,9 @@ export function landmarkCover(heroes: Readonly<Record<string, Pick<ManifestHero,
     return h.parts.some((p) => {
       const [px, pz] = into(p.at, hx, hz), m = MARGIN_M / (h.at.scale * p.at.scale);
       return p.boxes.some(([cx, cz, hw, hd, eave = 0, round]) => {
-        const dx = Math.abs(px - cx), dz = Math.abs(pz - cz), grow = walls ? -eave : m;
-        return dx <= hw + grow && dz <= hd + grow && !(walls && round && Math.hypot(dx, dz) > hw - eave);
+        const dx = Math.abs(px - cx), dz = Math.abs(pz - cz), grow = walls ? 1e-6 - eave : m; // on the wall itself is in it
+        if (!(dx <= hw + grow && dz <= hd + grow)) return false;
+        return !(walls && round) || Math.hypot(dx, dz) * Math.cos((Math.atan2(dz, dx) % DOME_SIDE) - DOME_SIDE / 2) <= (hw - eave) * Math.cos(DOME_SIDE / 2);
       });
     });
   })?.at;
