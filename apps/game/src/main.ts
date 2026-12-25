@@ -874,8 +874,9 @@ async function main(): Promise<void> {
   const covered = landmarkCover(manifest.heroes);
   const streetSpot = (x: number, z: number, heading: number) =>
     snapToStreet(x, z, navTiles().flatMap((t) => (t.nav ? [{ origin: tileOrigin(t.id), nodes: t.nav.nodes, edges: t.nav.edges }] : [])), heading, covered);
-  // A link's start inside a landmark moves out and faces it. A saved spot is one the player really stood on.
-  if (walkStart && !(spawn && spawn === resume.position) && covered(start.x, start.z)) {
+  // A start inside a landmark moves out and faces it. A saved spot may be the map view's, on a landmark's anchor: it moves
+  // only from inside the walls, so that one reached on foot stays.
+  if (walkStart && covered(start.x, start.z, spawn !== undefined && spawn === resume.position)) {
     const at = streetSpot(start.x, start.z, 0);
     start.x = at.x; start.z = at.z;
     player.heading = Math.PI - (at.heading * Math.PI) / 180;
