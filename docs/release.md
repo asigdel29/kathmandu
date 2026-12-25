@@ -38,7 +38,16 @@ on that tile (forest, fields, hills). The check reports an empty layer as a warn
 ## Publish and roll back the map
 
 The map has two manifest files: `manifest.json` and `manifest.v2.json`. The game reads `manifest.v2.json` first.
-Always publish, restore and remove them as a pair. Publish the game before the first compact file.
+Always publish, restore and remove them as a pair.
+
+A game from before the compact file does not ask for it. Thus you can upload the first compact file before
+the release of the game. The pinned file is safe when the live `manifest.json` is the pinned one. The command
+below compares the two files first, and uploads only when they are equal:
+
+```sh
+curl -fsS --compressed "${WORLD_BASE_URL}manifest.json" | cmp - tools/world-pin/manifest.json &&
+  wrangler r2 object put kathmandu-world/manifest.v2.json --remote --file tools/world-pin/manifest.v2.json --content-type application/json --cache-control no-cache
+```
 
 1. Before a publish, save the two live files. The second command fails when the host has no compact file.
 
