@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { tileId, tileIndexAt, tileOrigin, type TileId } from '@ktm/geo';
 import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import type { WalkWorld } from '../physics/walker.ts';
@@ -35,6 +35,45 @@ const stubs = { physics: { addTile() {}, removeTile() {} } as unknown as Physics
 const streamerOf = (loader: TileLoader, previews: boolean) => { const s = new TileStreamer(new THREE.Scene(), stubs.physics, stubs.walk, stubs.props, loader); s.previews = previews; return s; };
 const here = tileId(C.i, C.j);
 const settle = () => new Promise((r) => setTimeout(r, 0));
+
+describe('tiles that did not come', () => {
+  it('are asked for again after a while, though the view stands still', async () => {
+    let down = true, now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const f = fakeLoader(() => false);
+    const load = f.loader.load.bind(f.loader);
+    f.loader.load = (...a) => (down ? Promise.reject(new Error('height.f32: missing')) : load(...a));
+    const s = streamerOf(f.loader, false);
+    await s.update(centre(), false, 0);
+    expect(s.loaded().size).toBe(0);
+    down = false;
+    void s.update(centre(), false, 0); // at once: the wait is not over
+    await settle();
+    expect(f.log).toEqual([]);
+    now += 61_000;
+    void s.update(centre(), false, 0);
+    await f.release(`${here}:0`);
+    expect(s.loaded().get(here)).toMatchObject({ lod: 0 });
+    vi.restoreAllMocks();
+  });
+
+  it('are asked for at once when the network is back', async () => {
+    let down = true;
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const f = fakeLoader(() => false);
+    const load = f.loader.load.bind(f.loader);
+    f.loader.load = (...a) => (down ? Promise.reject(new Error('height.f32: missing')) : load(...a));
+    const s = streamerOf(f.loader, false);
+    await s.update(centre(), false, 0);
+    down = false;
+    s.retry();
+    void s.update(centre(), false, 0);
+    await f.release(`${here}:0`);
+    expect(s.loaded().get(here)).toMatchObject({ lod: 0 });
+    vi.restoreAllMocks();
+  });
+});
 
 describe('previews', () => {
   it('draws the tile under the view from its variant first and holds every other tile until released', async () => {
