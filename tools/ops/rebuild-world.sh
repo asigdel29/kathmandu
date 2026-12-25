@@ -68,5 +68,7 @@ bun run pipeline manifest --merge "${WORLD_BASE_URL}manifest.json" >> "$LOG" 2>&
   && echo "$(date -u +%FT%TZ) manifest published" >> "$LOG"
 # The search list (places.json) comes from the inputs of the build pass: it is published with each world.
 bun run pipeline places >> "$LOG" 2>&1 && bun run pipeline upload --places >> "$LOG" 2>&1 \
-  && echo "$(date -u +%FT%TZ) places published" >> "$LOG" || echo "$(date -u +%FT%TZ) places NOT published" >> "$LOG"
+  && echo "$(date -u +%FT%TZ) places published" >> "$LOG" || { echo "$(date -u +%FT%TZ) places NOT published" >> "$LOG"; places_missing=1; }
 tail -4 "$LOG"
+# The new world stays published without its search list, but the run must not look like a success.
+[ -z "${places_missing:-}" ]
