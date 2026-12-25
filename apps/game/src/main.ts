@@ -14,6 +14,7 @@ import type { PuppetBatch } from './people/PuppetBatch.ts';
 import { freezeStatic } from './render/frozen.ts';
 import { GroupCull } from './render/groupCull.ts';
 import { DynamicCull } from './render/dynamicCull.ts';
+import { setPrintShare, useFullPrints } from './paper/phonePrints.ts';
 import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { shakeOnImpacts } from './camera/impactShake.ts';
@@ -41,7 +42,7 @@ import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
 import { CameraUi } from './ui/CameraUi.ts';
 import { ExploreHud } from './ui/ExploreHud.ts';
-import { showDriveFailed } from './ui/driveFailed.ts';
+import { showLoadFailed } from './ui/loadFailed.ts';
 import { once } from './boot/once.ts';
 import { ModeBar } from './ui/ModeBar.ts';
 import { Layers, loadLayers } from './ui/Layers.ts';
@@ -172,6 +173,12 @@ const DRIVE_KEYS = [['KeyG', 'drive'], ['KeyB', 'sail'], ['KeyT', 'fly']] as con
 type MissionsRuntime = typeof import('./missions/runtime.ts');
 const loadMissions = (): Promise<MissionsRuntime> => loadUi();
 // The parts the first frame does not use: each one chunk, fetched once.
+/** Whether a part's code has failed to download on this visit, and what to do when one does (`main` says). */
+let lost = false;
+let onLost = (): void => {};
+const lose = (e: unknown): never => { lost = true; onLost(); throw e; };
+/** A part of the game behind `import()`: asked for once, again after a failure, and the failure is said (`onLost`). */
+const part = <T>(load: () => Promise<T>): (() => Promise<T>) => once(() => load().catch(lose));
 type DriveKit = typeof import('./late/driveKit.ts');
 type RidesKit = typeof import('./late/ridesKit.ts');
 type ExploreKit = typeof import('./late/exploreKit.ts');
@@ -182,18 +189,18 @@ type StreetKit = typeof import('./late/streetKit.ts');
 type HeroKit = typeof import('./paper/puppet.ts');
 type UiKit = typeof import('./late/uiKit.ts');
 type ControlsContext = import('./late/controlsKit.ts').ControlsContext;
-const loadDrive = once((): Promise<DriveKit> => import('./late/driveKit.ts'));
-const loadRides = once((): Promise<RidesKit> => import('./late/ridesKit.ts'));
+const loadDrive = part((): Promise<DriveKit> => import('./late/driveKit.ts'));
+const loadRides = part((): Promise<RidesKit> => import('./late/ridesKit.ts'));
 /** The landmarks, search and Photo mode, the maps, the missions and the landmark catalogue: one chunk (`late/uiKit.ts`), three parts of the game. */
-const loadUi = once((): Promise<UiKit> => import('./late/uiKit.ts'));
+const loadUi = part((): Promise<UiKit> => import('./late/uiKit.ts'));
 const loadExplore = (): Promise<ExploreKit> => loadUi();
 const loadMaps = (): Promise<MapKit> => loadUi();
-const loadAir = once((): Promise<AirKit> => import('./late/airKit.ts'));
-const loadSky = once((): Promise<SkyKit> => import('./sky/SkySystem.ts'));
+const loadAir = part((): Promise<AirKit> => import('./late/airKit.ts'));
+const loadSky = part((): Promise<SkyKit> => import('./sky/SkySystem.ts'));
 /** The whole landmark catalogue (names, notes, facts): with the explore and map chunks, not the first frame, which reads only the places in it (`virtual:hero-places`). */
 const loadHeroesJson = async () => (await loadUi()).heroesJson;
-const loadStreet = once((): Promise<StreetKit> => import('./late/streetKit.ts'));
-const loadHeroKit = once((): Promise<HeroKit> => import('./paper/puppet.ts'));
+const loadStreet = part((): Promise<StreetKit> => import('./late/streetKit.ts'));
+const loadHeroKit = part((): Promise<HeroKit> => import('./paper/puppet.ts'));
 /** A task of its own: the thread is given back to the page (a frame may be drawn) before what follows runs. */
 const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 /** An idle moment, for what can wait for one. */
@@ -252,7 +259,7 @@ async function main(): Promise<void> {
   // waited for just before the interface is built.
   // The player's settings (their own entry, not the save): text size, motion, keys and language, on the page before the interface.
   const settings = startSettings(storage);
-  const langReady = useLang(pickLang({ search: location.search, stored: settings.lang ?? storage.getItem(LANG_KEY), languages: navigator.languages })).catch((e: unknown) => { console.warn('language', e); });
+  const langReady = useLang(pickLang({ search: location.search, stored: settings.lang ?? storage.getItem(LANG_KEY), languages: navigator.languages })).catch(lose).catch((e: unknown) => console.warn('language', e));
   const resume = loadResume(storage, location.search);
   // The camera opens in Explore (the free camera over the valley) unless the URL names a spawn, a vehicle, a hero or a
   // mission, or asks for `mode=walk`, or the save was left in a vehicle: then it opens on foot, as those links always did.
@@ -297,6 +304,7 @@ async function main(): Promise<void> {
   const printsInWorker = new URLSearchParams(location.search).has('workers') || (!navigator.webdriver && !document.body.classList.contains('capture')); // `?workers` puts the worker path on under a test too
   prints.enabled = false;
   const renderer = look.renderer;
+  setPrintShare(quality.printShare); // before anything is baked
   // Checking every new program's logs and link status is a handful of blocking round trips to the GPU process each (about 4 s of the
   // main thread over the valley route). A development build and `?shaderErrors` keep the check; a player's build does without.
   renderer.debug.checkShaderErrors = import.meta.env.DEV || new URLSearchParams(location.search).has('shaderErrors');
@@ -309,7 +317,7 @@ async function main(): Promise<void> {
   document.addEventListener('visibilitychange', () => gate.poke(performance.now(), REDRAW_MS));
 
   // Rigid-body physics (Rapier) is for vehicles and loads on call; the hero on foot needs none of it (physics/walker.ts).
-  const physics = new PhysicsHost();
+  const physics = new PhysicsHost(() => import('./physics/rapier.ts').catch(lose));
   const walk = new WalkWorld();
   performance.mark('ktm:physics');
   const clock = createClock({ timeGiven: config.timeGiven, timeOfDay: config.timeOfDay, resumeTime: resume.timeOfDay, date: config.date, frozen: config.freeze, nowMs: startNow });
@@ -321,7 +329,7 @@ async function main(): Promise<void> {
   look.setTime(clock.time, config.mood, sunNow());
   look.setWeather(weather.look(startNow));
   updateGlow();
-  const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials, look.buildings));
+  const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials, look.buildings), () => import('./world/groundDecree.ts').catch(lose));
   // The street's dressing (props, the street's life, boards and road names, the Tihar strings, the weather's paper) is one chunk:
   // a player's first frame draws without it, the chunk comes a moment after, and the tiles that arrive meanwhile wait in the gate.
   const propsGate = new PropsGate();
@@ -416,7 +424,7 @@ async function main(): Promise<void> {
   };
   // The paper heroes (the temples) are built by their own chunk, asked for when a hero tile is in or once the first frame is out.
   const heroes = new HeroGate(async () => {
-    const { HeroLoader } = await import('./world/HeroLoader.ts');
+    const { HeroLoader } = await import('./world/HeroLoader.ts').catch(lose);
     return new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r),
       // The start waits for a landmark beside the player alone, the rest follow, printed off this thread. A capture run has
       // them all before its first frame, printed here.
@@ -521,9 +529,9 @@ async function main(): Promise<void> {
   onSettings(setLead);
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
-  const farField = new FarGate(async () => new (await import('./world/FarField.ts')).FarField(scene, config.worldBase, manifest));
+  const farField = new FarGate(async () => new (await import('./world/FarField.ts').catch(lose)).FarField(scene, config.worldBase, manifest));
   if (!lean) await farField.load(); // a test or a capture run has the far page where it always was
-  addEventListener('online', () => { streamer.retry(); farField.retry(); }); // the network is back: the ground that did not come is asked for now
+  addEventListener('online', () => { streamer.retry(); farField.retry(); heroes.prefetch(); }); // the network is back: the ground that did not come is asked for now
   // The paper sky, the far range (the valley rim and the Himalaya as a smooth surface cut into stepped card layers) and the named peaks: drawn in their own pass, loaded after the first frame and only when a low or high view needs them.
   let skyBackdrop: SkySystem | undefined;
   const installSky = async (): Promise<void> => {
@@ -557,7 +565,7 @@ async function main(): Promise<void> {
   let menus!: PaperMenus;
   /** The sky card: its own small chunk, after the first frame (or at once when the sky button is pressed before that). */
   let sky: SkyCard | undefined;
-  const loadSkyCard = once((): Promise<SkyCard> => import('./ui/SkyCard.ts').then(({ SkyCard: Card }) => (sky = new Card(document.getElementById('paper-ui')!, {
+  const loadSkyCard = part((): Promise<SkyCard> => import('./ui/SkyCard.ts').then(({ SkyCard: Card }) => (sky = new Card(document.getElementById('paper-ui')!, {
     onLiveClock: () => clock.goLive(Date.now()),
     onPlayDay: () => clock.playDay(),
     onWeather: (m) => weather.setMode(m),
@@ -734,7 +742,7 @@ async function main(): Promise<void> {
   // Sound stays silent until the first key or pointer press (browser autoplay rule); its code loads then too. It is all paper: flaps, steps, a rumble, a felt piano.
   const audioBase = `${import.meta.env.BASE_URL}audio/`;
   const audio = new LazyAudio(async () => {
-    const m = await import('./audio/Audio.ts');
+    const m = await import('./audio/Audio.ts').catch(lose);
     return { create: () => new m.GameAudio(audioBase), temples: () => new m.TempleSources() };
   });
   audio.armOnGesture();
@@ -875,8 +883,9 @@ async function main(): Promise<void> {
   const covered = landmarkCover(manifest.heroes);
   const streetSpot = (x: number, z: number, heading: number) =>
     snapToStreet(x, z, navTiles().flatMap((t) => (t.nav ? [{ origin: tileOrigin(t.id), nodes: t.nav.nodes, edges: t.nav.edges }] : [])), heading, covered);
-  // A link's start inside a landmark moves out and faces it. A saved spot is one the player really stood on.
-  if (walkStart && !(spawn && spawn === resume.position) && covered(start.x, start.z)) {
+  // A start inside a landmark moves out and faces it. A saved spot may be the map view's, on a landmark's anchor: it moves
+  // only from inside the walls, so that one reached on foot stays.
+  if (walkStart && covered(start.x, start.z, spawn !== undefined && spawn === resume.position)) {
     const at = streetSpot(start.x, start.z, 0);
     start.x = at.x; start.z = at.z;
     player.heading = Math.PI - (at.heading * Math.PI) / 180;
@@ -971,6 +980,8 @@ async function main(): Promise<void> {
   };
 
   let driving: Vehicle | null = null;
+  /** Puts the driven vehicle's small prints back (paper/phonePrints.ts). */
+  let smallAgain: (() => void) | undefined;
   let spots: ReturnType<DriveKit['vehicleSpots']> | undefined;
   /** Where vehicles are put down (`vehicles/spots.ts`), made once the driving code is in. */
   const vehicleSpots = () => (spots ??= driveKit!.vehicleSpots(graph, walk, groundY, driveKit!.tunings.vehicles));
@@ -981,6 +992,7 @@ async function main(): Promise<void> {
     // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
     player.setDriving(v.seatFrame, driveKit!.seatOffset(v.type), seatKind(v.type));
     follow.setMode('drive');
+    smallAgain?.(); smallAgain = useFullPrints(v.group); // it fills the screen now: its own prints in full
     if (felt) { v.dip('enter'); audio.door('enter'); }
   };
   /** A vehicle gets its physics body: the physics chunk is loaded first if it has not been (a moment the first time, none when the walk up to the vehicle preloaded it). */
@@ -1000,6 +1012,7 @@ async function main(): Promise<void> {
   const exit = (v: Vehicle, felt = false) => {
     const p = v.exitPoint();
     v.occupied = false; driving = null;
+    smallAgain?.(); smallAgain = undefined;
     player.setDriving(null);
     player.teleport(p.x, p.y + CAPSULE_LIFT_M, p.z);
     player.heading = v.yaw;
@@ -1172,7 +1185,11 @@ async function main(): Promise<void> {
   // Ahead of the rides: a link that starts a ride runs `doAction` before the frame loop, and it needs these made by then.
   let modeBusy = false;
   let queuedMode: 'walk' | 'explore' | undefined;
-  const showMode = (m: 'explore' | 'walk') => { cameraUi.setMode(m); menus.setCameraMode(m); };
+  const showMode = (m: 'explore' | 'walk') => {
+    cameraUi.setMode(m); menus.setCameraMode(m);
+    // A manual reload comes back as the Reload button does: on foot where the walker is, or in the view (#788).
+    if (lean) history.replaceState(history.state, '', reloadUrl(location.href, m === 'walk'));
+  };
   /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
   const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
   /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
@@ -1375,6 +1392,18 @@ async function main(): Promise<void> {
     // the loading screen waits for the cards of the vehicles the traffic and the parked vehicles near the start asked for, not for every vehicle's
     if (config.traffic) { await K.vehiclesPreparing(look.paper); prewarmRest(); }
   })(), 'street-paper'));
+  /** Reload from the notice of a failed download: the place is saved first, and a walker comes back on foot. */
+  const reload = (): void => {
+    writeSave(storage, snapshot());
+    history.replaceState(null, '', reloadUrl(location.href, director.mode === 'walk'));
+    location.reload();
+  };
+  // Any other part that fails in play: said once (the driving code's own notice takes its place).
+  onLost = () => void handedOff.then(() => {
+    const ui = document.getElementById('paper-ui')!;
+    if (!ui.querySelector('.load-failed')) showLoadFailed(ui, 'load.failed', reload);
+  });
+  if (lost) onLost(); // what failed before this line
   /** The driving code did not download: its tabs and keys ask for it again, and the player is told. */
   let driveFailed = false;
   let clearDriveFailed: (() => void) | undefined;
@@ -1382,11 +1411,7 @@ async function main(): Promise<void> {
     try { driveKit ??= await loadDrive(); } catch (e) {
       driveFailed = true;
       void handedOff.then(() => { // behind the loading screen nobody would see it
-        if (!drive) clearDriveFailed = showDriveFailed(document.getElementById('paper-ui')!, () => {
-          writeSave(storage, snapshot());
-          history.replaceState(null, '', reloadUrl(location.href, director.mode === 'walk'));
-          location.reload();
-        });
+        if (!drive) clearDriveFailed = showLoadFailed(document.getElementById('paper-ui')!, 'drive.failed', reload);
       });
       throw e;
     }
@@ -2168,6 +2193,11 @@ async function main(): Promise<void> {
 }
 
 main().catch((e: unknown) => {
+  // A start that stopped for want of a part's code: the notice takes the loading screen's place.
+  if (lost) {
+    document.getElementById('boot')?.remove();
+    showLoadFailed(document.getElementById('paper-ui')!, 'load.failed', () => location.reload(), true);
+  }
   document.getElementById('hud')!.textContent = `error: ${e instanceof Error ? e.message : String(e)}`; // ui-text: debug (the tests read this line)
   throw e;
 });

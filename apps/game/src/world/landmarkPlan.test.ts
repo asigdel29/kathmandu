@@ -48,6 +48,36 @@ function built(l: (typeof landmarks)[number]) {
   };
 }
 
+describe('a saved spot', () => {
+  const covers = (slug: string) => {
+    const l = landmarks.find((x) => x.slug === slug)!;
+    return { a: lonLatToLocal(l.lon, l.lat), covered: landmarkCover({ [slug]: l }), over: built(l) };
+  };
+
+  it('moves from the anchor the map view saves, inside the terminal', () => {
+    const { a, covered } = covers('tribhuvan-airport');
+    expect(covered(a.x, a.z, true)).toBeDefined();
+  });
+
+  it.each(landmarks.map((l) => l.slug))('%s: moves from nowhere that is open in the built landmark', (slug) => {
+    const { a, covered, over } = covers(slug);
+    const moved: string[] = [];
+    for (let dx = -130; dx <= 130; dx += 4) {
+      for (let dz = -130; dz <= 130; dz += 4) if (covered(a.x + dx, a.z + dz, true) && !over(dx, dz)) moved.push(`${dx},${dz}`);
+    }
+    expect(moved.slice(0, 10)).toEqual([]);
+  }, 300_000);
+
+  it('stays against a wall', () => {
+    const { a, covered } = covers('tribhuvan-airport');
+    // walk east from the anchor to the first point out of the walls, then stand a body's radius off them
+    let dx = 0;
+    while (covered(a.x + dx, a.z, true)) dx += 0.05;
+    expect(covered(a.x + dx + 0.35, a.z, true)).toBeUndefined();
+    expect(covered(a.x + dx + 0.35, a.z)).toBeDefined();
+  });
+});
+
 describe('the ground a landmark covers', () => {
   it('has all 45 landmarks', () => expect(landmarks).toHaveLength(45));
 

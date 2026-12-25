@@ -10,21 +10,25 @@ import { FAR_FROM_M } from './farRange.ts';
 export class FarGate {
   private real?: FarField;
   private pending?: Promise<FarField>;
+  /** The page's code did not download: `update` (every frame) leaves it, `load` and `retry` ask again. */
+  private failed = false;
   constructor(private make: () => Promise<FarField>) {}
 
   /** The page itself, once its code is in. */
   get field(): FarField | undefined { return this.real; }
 
   /** Ask for the page's code now (and make the page, which draws nothing until the camera is far). */
-  load(): Promise<FarField> { return (this.pending ??= this.make().then((f) => (this.real = f))); }
+  load(): Promise<FarField> {
+    return (this.pending ??= this.make().then((f) => (this.real = f), (e: unknown) => { this.pending = undefined; this.failed = true; throw e; }));
+  }
 
   update(target: THREE.Vector3, viewDist: number, loaded: ReadonlyMap<string, unknown>): void {
     if (this.real) this.real.update(target, viewDist, loaded);
-    else if (viewDist >= FAR_FROM_M) void this.load().catch(() => undefined);
+    else if (!this.failed && viewDist >= FAR_FROM_M) void this.load().catch(() => undefined);
   }
 
   /** Ask again for the sheets that did not come (`FarField.retry`). */
-  retry(): void { this.real?.retry(); }
+  retry(): void { this.real?.retry(); if (this.failed) void this.load().catch(() => undefined); }
 
   heightAt(x: number, z: number): number | undefined { return this.real?.heightAt(x, z); }
 }

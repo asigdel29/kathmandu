@@ -19,6 +19,7 @@ import { WallBuilder, type WallGrid } from '../physics/walls.ts';
 import type { WalkWorld } from '../physics/walker.ts';
 import { applyHeroTransform, HERO_SPAWN_OFFSET_M, heroModelUrl, heroTransform } from './heroPlace.ts';
 import { anchorHeight, frameHeightAt, type HeightFn, type TileHeights } from './heroFrame.ts';
+import { tileFile } from './tileFetch.ts';
 export { applyHeroTransform, HERO_SPAWN_OFFSET_M, heroModelUrl, heroSpawn, heroTransform, type HeroTransform } from './heroPlace.ts';
 export { frameHeightAt, type HeightFn } from './heroFrame.ts';
 
@@ -605,9 +606,9 @@ export class HeroLoader {
     const url = heroModelUrl(this.worldBase, slug, hero.sha256);
     this.inFlight.add(slug);
     try {
-      const r = await fetch(url);
-      if (!r.ok) { this.failed.add(slug); console.warn(`hero ${slug}: HTTP ${r.status} ${url}`); return; }
-      const model = (await this.gltf.parseAsync(await r.arrayBuffer(), '')).scene;
+      const file = await tileFile(url, (r) => r.arrayBuffer(), { wanted: () => this.loaded.has(hero.tile) });
+      if (!file) { this.failed.add(slug); console.warn(`hero ${slug}: HTTP 404 ${url}`); return; }
+      const model = (await this.gltf.parseAsync(file, '')).scene;
       const group = new THREE.Group(); group.name = `hero:${slug}`; group.add(model);
       if (!this.loaded.has(hero.tile)) { disposeGroup(group); return; }
       applyHeroTransform(group, heroTransform(hero, this.heightAt));
@@ -615,6 +616,7 @@ export class HeroLoader {
       this.scene.add(group);
       this.placed.set(slug, group);
     } catch (e) {
+      if (!this.loaded.has(hero.tile)) return; // its tile left while it was waited for: asked again when the tile is back
       this.failed.add(slug); console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)} ${url}`);
     } finally {
       this.inFlight.delete(slug);

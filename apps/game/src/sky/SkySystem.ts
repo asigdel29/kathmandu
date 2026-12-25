@@ -11,6 +11,7 @@ import { PeakTags, tagsVisible, type PeaksFile } from './Peaks.ts';
 import { needsBackdrop, topRayDeg } from './skyMoods.ts';
 import type { MoodName } from '../paper/moods.ts';
 import type { WeatherLook } from '../weather/mapping.ts';
+import { tileFile } from '../world/tileFetch.ts';
 
 /** Each peak's stick stands on the smooth surface the range draws: the highest point within a kilometre of the named summit (the surface is a sample, so the summit may sit a cell away). */
 export function standOnSurface(file: PeaksFile, rings: readonly RangeRing[]): void {
@@ -146,19 +147,21 @@ export class SkySystem {
   }
 
   private async fetchHeights() {
-    const res = await fetch(`${this.base}${RANGE_KEYS.heights}`);
-    if (!res.ok) throw new Error(`range.bin.gz: ${res.status}`);
-    this.bytes += Number(res.headers.get('content-length') ?? 0);
     if (typeof DecompressionStream === 'undefined') throw new Error('no DecompressionStream');
-    const raw = await new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    // unpacked after the request: a malformed file is not asked for again
+    const packed = await tileFile(`${this.base}${RANGE_KEYS.heights}`, (res) => res.arrayBuffer());
+    if (!packed) throw new Error('range.bin.gz: 404');
+    this.bytes += packed.byteLength;
+    const raw = await new Response(new Response(packed).body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     return decodeRange(new Uint8Array(raw));
   }
 
   private async fetchPeaks(): Promise<PeaksFile> {
-    const res = await fetch(`${this.base}${RANGE_KEYS.peaks}`);
-    if (!res.ok) throw new Error(`peaks.json: ${res.status}`);
-    this.bytes += Number(res.headers.get('content-length') ?? 0);
-    return (await res.json()) as PeaksFile;
+    let bytes = 0;
+    const text = await tileFile(`${this.base}${RANGE_KEYS.peaks}`, (res) => { bytes = Number(res.headers.get('content-length') ?? 0); return res.text(); });
+    if (text === undefined) throw new Error('peaks.json: 404');
+    this.bytes += bytes;
+    return JSON.parse(text) as PeaksFile;
   }
 
 
