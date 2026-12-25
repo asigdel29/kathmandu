@@ -1,6 +1,7 @@
 import type { SearchPlaceKind } from '@ktm/schema';
 import { PlacesIndex } from '@ktm/schema';
 import type { Stop } from './landmarks.ts';
+import { tileFile } from '../world/tileFetch.ts';
 
 export type EntryKind = SearchPlaceKind | 'landmark';
 
@@ -61,11 +62,12 @@ export class PlaceSearch {
 export type PlacesLoad = { ok: true; entries: Entry[] } | { ok: false; reason: string };
 
 /** Fetches and checks `places.json`; a missing or malformed file is reported, never thrown. */
-export async function loadPlaces(worldBase: string, fetchFn: typeof fetch = fetch): Promise<PlacesLoad> {
+export async function loadPlaces(worldBase: string): Promise<PlacesLoad> {
   try {
-    const res = await fetchFn(`${worldBase}places.json`);
-    if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
-    const parsed = PlacesIndex.safeParse(await res.json());
+    // parsed after the request: a malformed file is not asked for again
+    const body = await tileFile(`${worldBase}places.json`, (r) => r.text());
+    if (body === undefined) return { ok: false, reason: 'HTTP 404' };
+    const parsed = PlacesIndex.safeParse(JSON.parse(body));
     if (!parsed.success) return { ok: false, reason: 'not a places index' };
     return { ok: true, entries: parsed.data.places.map((p) => ({ name: p.name, ...(p.nameNe ? { nameNe: p.nameNe } : {}), kind: p.kind, x: p.x, z: p.z })) };
   } catch (e) {

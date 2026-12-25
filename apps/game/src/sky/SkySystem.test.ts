@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { backdropWeather, BUILD_SLICE_MS, FIRST_FRAMES, reachesBeyondPages, standOnSurface } from './SkySystem.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { encodeRange, RANGE_KEYS } from '@ktm/geo';
+import { TRIES } from '../world/tileFetch.ts';
+import { backdropWeather, BUILD_SLICE_MS, FIRST_FRAMES, reachesBeyondPages, SkySystem, standOnSurface } from './SkySystem.ts';
 import type { Peak } from './Peaks.ts';
 import { lookFor } from '../weather/mapping.ts';
 import type { WeatherState } from '../weather/types.ts';
@@ -59,5 +61,41 @@ describe('the sticks of the peak tags', () => {
     expect((file.peaks[0] as Peak).surface).toBeGreaterThan(6000);
     expect((file.peaks[0] as Peak).surface).toBeLessThanOrEqual(6900);
     expect((file.peaks[1] as Peak).surface).toBeUndefined(); // beyond the rings: the named elevation stands in
+  });
+});
+
+describe('the files of the far range', () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  interface Files { fetchHeights(): Promise<unknown[]>; fetchPeaks(): Promise<unknown> }
+  const sky = () => new SkySystem('https://w.test/');
+  const gz = async () => new Response(new Response(encodeRange([]) as BodyInit).body!.pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+
+  it('asks again for each file, and reads it when the third try works', async () => {
+    const heights = await gz(), seen = new Map<string, number>();
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const n = (seen.get(url) ?? 0) + 1;
+      seen.set(url, n);
+      if (n < 3) throw new TypeError('access control checks');
+      return new Response(url.endsWith(RANGE_KEYS.heights) ? heights.slice(0) : '{"peaks":[]}');
+    }));
+    const files = sky() as unknown as Files;
+    const both = Promise.all([files.fetchHeights(), files.fetchPeaks()]);
+    await vi.runAllTimersAsync();
+    expect(await both).toEqual([[], { peaks: [] }]);
+    expect([...seen.values()]).toEqual([3, 3]);
+  });
+
+  it('gives the range up as before when a file never comes', async () => {
+    vi.useFakeTimers();
+    const f = vi.fn(async () => { throw new TypeError('access control checks'); });
+    vi.stubGlobal('fetch', f);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const s = sky();
+    const done = s.preload();
+    await vi.runAllTimersAsync(); await done;
+    expect(f).toHaveBeenCalledTimes(2 * TRIES);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(s.fetchedBytes).toBe(0);
   });
 });

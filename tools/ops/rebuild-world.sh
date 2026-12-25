@@ -66,4 +66,7 @@ done
 cat "$STATE/validate.failed" "$STATE/upload.failed" | while read -r t; do [ -n "$t" ] && rm -rf "$REPO/dist/tiles/$t"; done
 bun run pipeline manifest --merge "${WORLD_BASE_URL}manifest.json" >> "$LOG" 2>&1 && bun run pipeline upload --manifest >> "$LOG" 2>&1 \
   && echo "$(date -u +%FT%TZ) manifest published" >> "$LOG"
+# The search list (places.json) comes from the inputs of the build pass: it is published with each world.
+bun run pipeline places >> "$LOG" 2>&1 && bun run pipeline upload --places >> "$LOG" 2>&1 \
+  && echo "$(date -u +%FT%TZ) places published" >> "$LOG" || echo "$(date -u +%FT%TZ) places NOT published" >> "$LOG"
 tail -4 "$LOG"

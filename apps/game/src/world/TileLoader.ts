@@ -1,3 +1,4 @@
+import { once } from '../boot/once.ts';
 import * as THREE from 'three';
 import { tileGltfLoader } from './tileGltf.ts';
 import { HEIGHTMAP_N, inGrid, parseTileId, TILE_SIZE_M, tileId, tileOrigin, type TileId } from '@ktm/geo';
@@ -19,8 +20,7 @@ import { deriveLod1Attributes } from './lod1.ts';
 
 export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+roads, 2 = terrain only
 type TileSchemas = typeof import('./tileSchemas.ts');
-let schemasP: Promise<TileSchemas> | undefined;
-const schemasOnce = (): Promise<TileSchemas> => (schemasP ??= import('./tileSchemas.ts'));
+const schemasOnce = once((): Promise<TileSchemas> => import('./tileSchemas.ts'));
 export interface LoadedTile {
   id: TileId; lod: Lod;
   /** Drawn from the tile's LOD-1 variant while the full tile is on its way: standing blocks with printed roofs, no props, nav or physics (`lod` is 1). */
@@ -124,13 +124,14 @@ export class TileLoader {
    * Ground flat by decree (world/groundDecree.ts: the airfield and the heroes' standing water): a chunk of its own,
    * asked for only by a tile that the aerodrome box or a water hero's tile reaches.
    */
-  private decree?: Promise<TileWater>;
+  private decree = once((): Promise<TileWater> => this.importDecree().then((k) => k.groundDecree(this.manifest.heroes ?? {})));
   private wet: { i: number; j: number }[];
-  constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials) {
+  constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials,
+    private importDecree: () => Promise<typeof import('./groundDecree.ts')> = () => import('./groundDecree.ts')) {
     this.wet = wetTiles(manifest.heroes ?? {});
   }
   private ground(id: TileId): Promise<TileWater> | undefined {
-    return decreeReaches(id, this.wet) ? (this.decree ??= import('./groundDecree.ts').then((k) => k.groundDecree(this.manifest.heroes ?? {}))) : undefined;
+    return decreeReaches(id, this.wet) ? this.decree() : undefined;
   }
 
   /** The priority the files are asked for with: 'high' while the loading screen waits for them, so they come before anything else the page fetches. */

@@ -6,14 +6,20 @@
 import { lonLatToLocal } from '@ktm/geo';
 import type { EnsemblePart, ManifestHero, PaperRecipe } from '@ktm/schema';
 
-/** Where the landmark that covers a point stands (world axes, m), or undefined on open ground. */
-export type Cover = (x: number, z: number) => { x: number; z: number } | undefined;
+/**
+ * Where the landmark that covers a point stands (world axes, m), or undefined on open ground. With `walls`, only a point
+ * inside the walls is covered, with no room kept: a walker can stand against a wall or under an eave.
+ */
+export type Cover = (x: number, z: number, walls?: boolean) => { x: number; z: number } | undefined;
 
 /** Room kept between a start point and a wall or an eave, m: the body and a step. */
 const MARGIN_M = 1;
 
-/** A covered rectangle in a part's own frame (centre, half width, half depth; unscaled by the part). */
-type Box = [cx: number, cz: number, hw: number, hd: number];
+/**
+ * A covered rectangle in a part's own frame (centre, half width, half depth; unscaled by the part). `eave` is how far it
+ * reaches out past the walls on each side; `round` walls are a circle of the half width.
+ */
+type Box = [cx: number, cz: number, hw: number, hd: number, eave?: number, round?: boolean];
 /** A position, a turn (degrees clockwise) and a scale: how a part sits in its landmark, and a landmark in the world. */
 interface Frame { x: number; z: number; yawDeg: number; scale: number }
 
@@ -23,14 +29,16 @@ function into(f: Frame, x: number, z: number): [number, number] {
   return [dx * c + dz * s, -dx * s + dz * c];
 }
 
-/** The rectangles one part builds over, in its own frame; `S` is the recipe's toy scale. A stupa's round dome is a square. */
+/** The rectangles one part builds over, in its own frame; `S` is the recipe's toy scale. A stupa's round dome is covered as a square. */
 function boxes(kit: EnsemblePart['kit'], params: unknown, S: number): Box[] {
-  const square = (half: number): Box[] => [[0, 0, half, half]];
-  if (kit === 'stupa') return square((params as Extract<EnsemblePart, { kit: 'stupa' }>['params']).radius * S);
-  if (kit === 'shikhara') return square(((params as Extract<EnsemblePart, { kit: 'shikhara' }>['params']).width * S) / 2);
+  if (kit === 'stupa') { const r = (params as Extract<EnsemblePart, { kit: 'stupa' }>['params']).radius * S; return [[0, 0, r, r, r * 0.07, true]]; } // the dome's 14 walls are 0.94 r out at their nearest
+  if (kit === 'shikhara') {
+    const p = params as Extract<EnsemblePart, { kit: 'shikhara' }>['params'], half = (p.width * S) / 2;
+    return [[0, 0, half, half, p.storeys ? 0 : half * 0.14]]; // the tower alone is 0.86 of the width
+  }
   if (kit === 'pagoda') {
     const p = params as Extract<EnsemblePart, { kit: 'pagoda' }>['params'];
-    return [[0, 0, (p.width / 2 + p.overhang) * S, ((p.depth ?? p.width) / 2 + p.overhang) * S]];
+    return [[0, 0, (p.width / 2 + p.overhang) * S, ((p.depth ?? p.width) / 2 + p.overhang) * S, p.overhang * S]];
   }
   if (kit !== 'facade') return []; // stairs, lions and columns leave no one under a roof
   const p = params as Extract<EnsemblePart, { kit: 'facade' }>['params'];
@@ -52,11 +60,14 @@ function parts(r: PaperRecipe): { at: Frame; boxes: Box[] }[] {
 
 export function landmarkCover(heroes: Readonly<Record<string, Pick<ManifestHero, 'lat' | 'lon' | 'rotationDeg' | 'scale' | 'paper'>>>): Cover {
   const built = Object.values(heroes).flatMap((h) => (h.paper ? [{ at: { ...lonLatToLocal(h.lon, h.lat), yawDeg: h.rotationDeg, scale: h.scale }, parts: parts(h.paper) }] : []));
-  return (x, z) => built.find((h) => {
+  return (x, z, walls) => built.find((h) => {
     const [hx, hz] = into(h.at, x, z);
     return h.parts.some((p) => {
       const [px, pz] = into(p.at, hx, hz), m = MARGIN_M / (h.at.scale * p.at.scale);
-      return p.boxes.some(([cx, cz, hw, hd]) => Math.abs(px - cx) <= hw + m && Math.abs(pz - cz) <= hd + m);
+      return p.boxes.some(([cx, cz, hw, hd, eave = 0, round]) => {
+        const dx = Math.abs(px - cx), dz = Math.abs(pz - cz), grow = walls ? -eave : m;
+        return dx <= hw + grow && dz <= hd + grow && !(walls && round && Math.hypot(dx, dz) > hw - eave);
+      });
     });
   })?.at;
 }

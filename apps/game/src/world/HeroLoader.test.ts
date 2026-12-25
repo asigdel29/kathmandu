@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { BASE_ELEVATION_M, lonLatToLocal } from '@ktm/geo';
 import { Manifest } from '@ktm/schema';
 import { HERO_SPAWN_OFFSET_M, HeroLoader, applyHeroTransform, frameHeightAt, heroModelUrl, heroSpawn, heroTransform } from './HeroLoader.ts';
+import { TRIES } from './tileFetch.ts';
 
 const SHA = 'a'.repeat(64);
 const BASE = 'https://example.com/world/';
@@ -71,7 +72,7 @@ describe('HeroLoader', () => {
     await expect(loader.update(loaded)).resolves.toBeUndefined();
     await expect(loader.update(loaded)).resolves.toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(heroModelUrl(BASE, 'swayambhu', SHA));
+    expect(fetchMock).toHaveBeenCalledWith(heroModelUrl(BASE, 'swayambhu', SHA), expect.anything());
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]![0])).toContain('swayambhu');
     expect(scene.children).toHaveLength(0);
@@ -87,13 +88,32 @@ describe('HeroLoader', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('warns once on a network error', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+  it('asks again for a model, and places it when the third try works', async () => {
+    vi.useFakeTimers();
+    const gltf = JSON.stringify({ asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: 'body' }] });
+    let n = 0;
+    const fetchMock = vi.fn(async () => { if (++n < 3) throw new TypeError('access control checks'); return new Response(gltf); });
+    vi.stubGlobal('fetch', fetchMock);
+    const loader = new HeroLoader(new THREE.Scene(), BASE, manifest, () => 1400);
+    const done = loader.update(new Map([['x12_y18', {}]]));
+    await vi.runAllTimersAsync(); await done;
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(loader.get('swayambhu')).toBeDefined();
+    vi.useRealTimers();
+  });
+
+  it('gives a model up after the last try, warns once and does not ask again', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => { throw new Error('offline'); });
+    vi.stubGlobal('fetch', fetchMock);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const loader = new HeroLoader(new THREE.Scene(), BASE, manifest, () => 1400);
     const loaded = new Map([['x12_y18', {}]]);
-    await loader.update(loaded); await loader.update(loaded);
+    for (let i = 0; i < 2; i++) { const done = loader.update(loaded); await vi.runAllTimersAsync(); await done; }
+    expect(fetchMock).toHaveBeenCalledTimes(TRIES);
     expect(warn).toHaveBeenCalledTimes(1);
+    expect(loader.get('swayambhu')).toBeUndefined();
+    vi.useRealTimers();
   });
 
   it('places a loaded model, drops it when its tile unloads, and ignores results for unloaded tiles', async () => {

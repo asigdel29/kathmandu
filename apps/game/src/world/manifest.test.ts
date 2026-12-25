@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Manifest } from '@ktm/schema';
-import { readManifest } from './manifest.ts';
+import { loadManifest, readManifest } from './manifest.ts';
+import { TRIES } from './tileFetch.ts';
 
 const SHA = 'a'.repeat(64);
 const raw = () => ({
@@ -30,5 +31,46 @@ describe('readManifest', () => {
     for (const bad of [null, 3, {}, { ...raw(), version: 2 }, { ...raw(), tileSize: 400 }, { ...raw(), grid: { cols: 1 } }, { ...raw(), tiles: undefined }, { ...raw(), heroes: undefined }]) {
       expect(() => readManifest(bad)).toThrow(/manifest/);
     }
+  });
+});
+
+describe('loadManifest', () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const load = async () => {
+    const r = loadManifest('https://w.test/').then((m) => m.baseUrl, (e: unknown) => String(e));
+    await vi.runAllTimersAsync();
+    return r;
+  };
+  const stub = (answer: (n: number) => Response) => {
+    vi.useFakeTimers();
+    let n = 0;
+    const f = vi.fn(async () => answer(++n));
+    vi.stubGlobal('fetch', f);
+    return f;
+  };
+  const refused = () => { throw new TypeError('access control checks'); };
+
+  it('asks again, and reads the manifest when the third try works', async () => {
+    const f = stub((n) => (n < 3 ? refused() : new Response(JSON.stringify(raw()))));
+    expect(await load()).toBe(raw().baseUrl);
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks again when the answer that index.html asked for was refused', async () => {
+    const f = stub(() => new Response(JSON.stringify(raw())));
+    const early = Promise.reject(new TypeError('access control checks'));
+    early.catch(() => undefined);
+    vi.stubGlobal('__ktmManifest', { base: 'https://w.test/', p: early });
+    expect(await load()).toBe(raw().baseUrl);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails as before when it never comes, and at once on a 404', async () => {
+    let f = stub(refused);
+    expect(await load()).toContain('manifest.json');
+    expect(f).toHaveBeenCalledTimes(TRIES);
+    f = stub(() => new Response('', { status: 404 }));
+    expect(await load()).toContain('HTTP 404');
+    expect(f).toHaveBeenCalledTimes(1);
   });
 });

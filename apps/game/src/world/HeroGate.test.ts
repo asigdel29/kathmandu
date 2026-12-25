@@ -40,4 +40,17 @@ describe('HeroGate', () => {
     await gate.update(new Map());
     expect(real.update).toHaveBeenCalled();
   });
+
+  it('asks again for a loader that did not download only when told to, and updates go on without it', async () => {
+    const make = vi.fn(async (): Promise<HeroLoader> => { throw new Error('offline'); });
+    const gate = new HeroGate(make, manifest);
+    const loaded = new Map([['x21_y19', 1]]);
+    await gate.update(loaded);
+    await gate.update(loaded);
+    expect(make).toHaveBeenCalledTimes(1);
+    make.mockImplementation(async () => loader());
+    gate.prefetch();
+    await vi.waitFor(() => expect(gate.surfaceAt(0, 0)).toBe(2.5));
+    expect(make).toHaveBeenCalledTimes(2);
+  });
 });

@@ -29,4 +29,17 @@ describe('FarGate', () => {
     expect(real.update).toHaveBeenCalledWith(at, 100, loaded); // once there, every update is the page's (it puts itself away near the ground)
     expect(gate.heightAt(1, 2)).toBe(12);
   });
+
+  it('asks again for a page that did not download only on retry, not every frame', async () => {
+    const make = vi.fn(async (): Promise<FarField> => { throw new Error('offline'); });
+    const gate = new FarGate(make);
+    await expect(gate.load()).rejects.toThrow('offline');
+    gate.update(at, FAR_FROM_M, new Map());
+    expect(make).toHaveBeenCalledTimes(1);
+    make.mockImplementation(async () => field());
+    gate.retry();
+    await gate.load();
+    expect(make).toHaveBeenCalledTimes(2);
+    expect(gate.field).toBeDefined();
+  });
 });
