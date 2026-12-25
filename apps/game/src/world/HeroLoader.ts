@@ -201,10 +201,6 @@ export class HeroLoader {
   /** The queued heroes that are built before the game is up: those a caller of `update` waits for, and those near the player. */
   private urgent = new Set<string>();
   private up: boolean;
-  /**
-   * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
-   * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
-   */
   /** A phone's: the masses that stand where a landmark is not built, each in the world's frame; those with walls; the one mesh. */
   private masses = new Map<string, THREE.BufferGeometry | null>();
   private walled = new Map<string, THREE.Mesh>();
@@ -214,6 +210,10 @@ export class HeroLoader {
   /** When the last build or second print ended. */
   private printedAt = 0;
 
+  /**
+   * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
+   * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
+   */
   constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** What the player stands or sits in, once placed: a hero that appears through it gets its walls and surfaces after it has left. */ bodies?: () => Standing[]; /** Take away the parked vehicles the walls would go through: nobody moves them. */ clear?: (touches: (x: number, z: number, r: number) => boolean) => void; /** The walls wait: the player's own things may be moved out of their way. */ waiting?: (touches: (x: number, z: number, r: number) => boolean) => void; /** The most bytes of texture the paper heroes may hold: they are printed coarse and sharpened near the player. Absent: full. */ budget?: number; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean; /** Link a hero's programs and send its textures to the GPU before it is shown, a little a frame. */ precompile?: (o: THREE.Object3D) => Promise<void> } = {}) {
     this.up = !opts.later;
     if (opts.budget && opts.budget < SMALL_BUDGET && opts.focus) this.standIns = new StandInMesh(scene);
