@@ -224,6 +224,17 @@ describe('standing inside a building', () => {
     expect(g.inside(20, 12, 9, 10)).toBe(false); // over the roof
   });
 
+  it('does not read open ground as a house for one wall far away', () => {
+    const b = new WallBuilder();
+    b.ring([[0, 0], [10, 0], [10, 6], [0, 6]], 0, 8);
+    b.segment(40, -20, 40, 20, 0, 8); // a wall of an outline that does not close, east of everything
+    b.segment(-20, -20, -20, -19, 0, 8);
+    b.segment(60, 30, 61, 30, 0, 8);
+    const g = b.grid();
+    expect(g.inside(5, 3, 0.45, 1.8)).toBe(true);
+    expect(g.inside(20, 3, 0.45, 1.8)).toBe(false);
+  });
+
   it('lets a body set down in a house walk out through its walls, and holds him at them once he is outside', () => {
     const world = house();
     const w = new KinematicWalker(world, flat);
