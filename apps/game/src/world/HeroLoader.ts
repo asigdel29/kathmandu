@@ -296,6 +296,16 @@ export class HeroLoader {
     return Promise.all(waited).then(() => { if (at && this.bound === at) this.bound = undefined; });
   }
 
+  /**
+   * Settles when every paper hero asked for within `SOON_HERO_M` of the player is built, or given up: `update` waits only for the
+   * one beside him, and the others are what he sees from there.
+   */
+  soon(): Promise<void> {
+    const focus = this.opts.focus?.();
+    const near = [...this.waits].filter(([slug]) => !focus || this.gap(slug, focus) <= SOON_HERO_M);
+    return Promise.all(near.map(([, wait]) => wait.done)).then(() => undefined);
+  }
+
   /** Take a placed hero out of the scene, the physics and the walk. */
   private remove(slug: string, group: THREE.Group): void {
     this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`);

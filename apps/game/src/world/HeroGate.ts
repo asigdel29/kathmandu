@@ -32,6 +32,9 @@ export class HeroGate {
     return this.load().then((r) => r.update(loaded, at), () => undefined); // without the loader the city stands, and a walk goes on
   }
 
+  /** The loader's own `soon`; without a loader there is nothing to wait for. */
+  soon(): Promise<void> { return this.real?.soon() ?? Promise.resolve(); }
+
   reprint(): void { this.real?.reprint(); }
   surfaceAt(x: number, z: number): number | undefined { return this.real?.surfaceAt(x, z); }
   groups(): ReadonlyMap<string, THREE.Group> { return this.real ? this.real.groups() : NONE; }

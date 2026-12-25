@@ -24,7 +24,7 @@ Sizes in metres, in the hero frame: x east, z south, turned 10.7° (`rotationDeg
 ## Ground
 
 - The real court is sunken and open to the sky. The kit cannot cut dry ground, so the recipe puts the court on the ground.
-- The ground rises across the court, from about world y 8 on the east side to about 10.5 on the west side.
+- The ground rises across the court, and the walker's ground in the court is about world y 9.3 to 10.7.
 - The court floor is a printed `page`. It follows the ground, and the walker stands on it.
 - Each shrine and the pillar stand on the highest ground under them (`ground: "fit"`).
 - Do not use a `terrace` with a low lid here. The ground then covers the court by up to 2.7 m.

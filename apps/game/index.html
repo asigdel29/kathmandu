@@ -36,7 +36,7 @@ html,body{margin:0;height:100%;background:#d9cbb0;overflow:hidden}
   var base = '%VITE_WORLD_BASE_URL%';
   if (base.charAt(0) === '%') base = '/world/';
   var cut = new AbortController(); // the game's stall limit cuts it (tileFetch.ts)
-  window.__ktmManifest = { base: base, cut: cut, p: fetch(base + 'manifest.json', { cache: 'no-cache', signal: cut.signal }) };
+  window.__ktmManifest = { base: base, cut: cut, p: fetch(base + 'manifest.v2.json', { cache: 'no-cache', signal: cut.signal }) };
 })();
 </script>
 <script>

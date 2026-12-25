@@ -1,4 +1,5 @@
 // Tests for the validation of a published world: the checks run on small objects of a fake world host, never on geometry.
+import { createHash } from 'node:crypto';
 import { HEIGHTMAP_N, tileOrigin } from '@ktm/geo';
 import { expect, it } from 'vitest';
 import { lod1Hash } from '../build/lod1.ts';
@@ -230,4 +231,13 @@ it('prints the issues and the counts by kind', async () => {
   expect(lines).toContain('errors: 2 in 2 tiles (seam 2)');
   expect(lines).toContain('warnings: 1 in 1 tile (lod1 1)');
   expect(formatReport(report, { warnings: false }).some((l) => l.startsWith('WARN '))).toBe(false);
+});
+
+it('stops on a compact manifest that another publish left', async () => {
+  const world = twoTileWorld();
+  const of = createHash('sha256').update(world[`${BASE}manifest.json`]!.body as string).digest('hex');
+  world[`${BASE}manifest.v2.json`] = { body: JSON.stringify({ version: 2, of }) };
+  await expect(validateWorld({ baseUrl: BASE, fetch: fakeFetch(world).fetch })).resolves.toMatchObject({ withErrors: 0 });
+  world[`${BASE}manifest.v2.json`] = { body: JSON.stringify({ version: 2, of: 'f'.repeat(64) }) };
+  await expect(validateWorld({ baseUrl: BASE, fetch: fakeFetch(world).fetch })).rejects.toThrow(/manifest\.v2\.json/);
 });
