@@ -23,12 +23,14 @@ export interface QualitySettings {
   /** The most vehicles in the traffic and the most people on the street: each is simulated and drawn on the one thread a phone has to spare. */
   maxTraffic: number;
   maxPeople: number;
+  /** The share of its side a print of the far and small things takes on the GPU (paper/phonePrints.ts). */
+  printShare: number;
 }
 
 /** The settings of each quality. `full` is the reference: the look gate and the tests draw it. */
 export const QUALITY: Readonly<Record<Quality, QualitySettings>> = {
-  full: { pixelRatioCap: 1.5, dynLevels: [1, 0.75, 0.5], shadowMap: 4096, blockerSamples: 16, filterSamples: 24, msaa: 4, maxTraffic: 60, maxPeople: 120 },
-  lite: { pixelRatioCap: 1.5, dynLevels: [1, 0.8, 0.66, 0.5, 0.4], shadowMap: 2048, blockerSamples: 8, filterSamples: 12, msaa: 2, maxTraffic: 36, maxPeople: 72 },
+  full: { pixelRatioCap: 1.5, dynLevels: [1, 0.75, 0.5], shadowMap: 4096, blockerSamples: 16, filterSamples: 24, msaa: 4, maxTraffic: 60, maxPeople: 120, printShare: 1 },
+  lite: { pixelRatioCap: 1.5, dynLevels: [1, 0.8, 0.66, 0.5, 0.4], shadowMap: 2048, blockerSamples: 8, filterSamples: 12, msaa: 2, maxTraffic: 36, maxPeople: 72, printShare: 0.5 },
 };
 
 /** What the page tells about the device and the run. */
