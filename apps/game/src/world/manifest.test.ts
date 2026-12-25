@@ -60,8 +60,18 @@ describe('loadManifest', () => {
     const f = stub(() => new Response(JSON.stringify(raw())));
     const early = Promise.reject(new TypeError('access control checks'));
     early.catch(() => undefined);
-    vi.stubGlobal('__ktmManifest', { base: 'https://w.test/', p: early });
+    vi.stubGlobal('__ktmManifest', { base: 'https://w.test/', p: early, cut: new AbortController() });
     expect(await load()).toBe(raw().baseUrl);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('cuts the answer that index.html asked for when it stays silent, and asks again', async () => {
+    const f = stub(() => new Response(JSON.stringify(raw())));
+    const cut = new AbortController();
+    const early = new Promise<Response>((_, no) => { cut.signal.addEventListener('abort', () => { no(new DOMException('cut', 'AbortError')); }); });
+    vi.stubGlobal('__ktmManifest', { base: 'https://w.test/', p: early, cut });
+    expect(await load()).toBe(raw().baseUrl);
+    expect(cut.signal.aborted).toBe(true);
     expect(f).toHaveBeenCalledTimes(1);
   });
 

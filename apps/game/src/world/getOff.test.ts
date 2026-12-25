@@ -1,0 +1,103 @@
+/** Getting off over, beside or on every landmark as built: the player is never put inside its wall solids. */
+import { readFileSync, readdirSync } from 'node:fs';
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { lonLatToLocal } from '@ktm/geo';
+import { PaperRecipe } from '@ktm/schema';
+import { snapToStreet } from '../camera/streetSnap.ts';
+import { buildPaperHero } from '../paper/landmarks/index.ts';
+import { insideRing } from '../paper/landmarks/geometry.ts';
+import { fakePaper } from '../paper/landmarks/testkit.ts';
+import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
+import { getOffSpot, RING_MAX_M } from './getOff.ts';
+import { landmarkCover, type Cover } from './landmarkPlan.ts';
+
+const dir = new URL('../../../../world/heroes/', import.meta.url);
+const landmarks = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => {
+  const json = (f: string) => JSON.parse(readFileSync(new URL(`${d.name}/${f}`, dir), 'utf8'));
+  const h = json('hero.json') as { lat: number; lon: number; rotationDeg?: number; scale?: number };
+  return { slug: d.name, lat: h.lat, lon: h.lon, rotationDeg: h.rotationDeg ?? 0, scale: h.scale ?? 1, paper: PaperRecipe.parse(json('paper.json')) };
+});
+
+let paper: PaperTextures;
+beforeAll(() => { paper = fakePaper(); });
+
+describe('getting off', () => {
+  // the street nodes within 150 m of each anchor, [x, z, x, z, ...] from it, from the built world's nav
+  const streets = JSON.parse(readFileSync(new URL('./getOff.streets.json', import.meta.url), 'utf8')) as Record<string, number[]>;
+
+  // the airport terminal is 50 m deep, so each of its points searches many rings: 3 s on a developer machine, and a CI
+  // runner is up to three times slower, past the default 5 s
+  const SEARCH_MS = 30_000;
+
+  it.each(landmarks)('$slug: no one is put inside its walls, or far off', (l) => {
+    const a = lonLatToLocal(l.lon, l.lat), covered = landmarkCover({ [l.slug]: l });
+    const flat = streets[l.slug]!, nodes = Array.from({ length: flat.length / 2 }, (_, i) => ({ x: a.x + flat[2 * i]!, z: a.z + flat[2 * i + 1]! }));
+    const street = (x: number, z: number) => snapToStreet(x, z, [{ origin: { x: 0, z: 0 }, nodes }], 0, covered);
+    const hero = buildPaperHero(l.paper, { paper });
+    const turn = new THREE.Matrix4().makeRotationY((-l.rotationDeg * Math.PI) / 180).scale(new THREE.Vector3().setScalar(l.scale)).invert();
+    const local = new THREE.Vector3();
+    const inside = (x: number, z: number) => { local.set(x - a.x, 0, z - a.z).applyMatrix4(turn); return hero.solids.some((s) => insideRing(s.ring, local.x, local.z)); };
+    const wrong: string[] = [];
+    const reach = Math.ceil(Math.max(0, ...hero.solids.flatMap((s) => s.ring.map(([x, z]) => Math.hypot(x, z)))) * l.scale);
+    for (let dx = -reach; dx <= reach; dx += 4) {
+      for (let dz = -reach; dz <= reach; dz += 4) {
+        const x = a.x + dx, z = a.z + dz;
+        if (!inside(x, z)) continue;
+        const s = getOffSpot(covered, () => false, street, 0, { x, z }), far = Math.hypot(s.x - x, s.z - z);
+        if (inside(s.x, s.z) || far > RING_MAX_M) wrong.push(`${dx},${dz}: ${far.toFixed(0)} m`);
+      }
+    }
+    expect(wrong.slice(0, 10)).toEqual([]);
+  }, SEARCH_MS);
+
+  it('puts a paraglider on the stage of Tundikhel down beside it', () => {
+    const l = landmarks.find((x) => x.slug === 'tundikhel')!, a = lonLatToLocal(l.lon, l.lat);
+    const s = getOffSpot(landmarkCover({ tundikhel: l }), () => false, () => ({ x: 0, z: 0, heading: 0 }), 0, a);
+    expect(Math.hypot(s.x - a.x, s.z - a.z)).toBeLessThanOrEqual(3);
+  });
+
+  // the dearest place found: a paraglider east of the airport terminal. A count, as a time would depend on the machine
+  it('tries few boxes for one press of E near the airport', () => {
+    const all = Object.fromEntries(landmarks.map((l) => [l.slug, l])), l = all['tribhuvan-airport']!, a = lonLatToLocal(l.lon, l.lat);
+    let boxes = 0, worst = 0;
+    const covered = landmarkCover(all, { onBox: () => boxes++ });
+    for (let dx = 62; dx <= 70; dx += 2) {
+      for (let dz = -30; dz <= -26; dz += 2) {
+        boxes = 0;
+        getOffSpot(covered, () => false, () => ({ x: 0, z: 0, heading: 0 }), 0, { x: a.x + dx, z: a.z + dz });
+        worst = Math.max(worst, boxes);
+      }
+    }
+    expect(worst).toBeGreaterThan(0);
+    expect(worst).toBeLessThan(100_000); // 36,000 with the reach, 1.2 million without it
+  });
+
+  const street = () => ({ x: 900, z: 900, heading: 90 });
+  const covered: Cover = (x) => (x < 0 ? { x: 0, z: 0 } : undefined);
+  const open = () => false;
+
+  it('keeps an open place and its height', () => {
+    expect(getOffSpot(covered, open, street, 1, { x: 1, z: 2 })).toEqual({ x: 1, z: 2, yaw: 1, moved: false });
+  });
+  it('takes the other side of a vehicle against a wall', () => {
+    expect(getOffSpot(covered, open, street, 1, { x: -1, z: 0 }, { x: 3, z: 0 })).toEqual({ x: 3, z: 0, yaw: 1, moved: true });
+  });
+  it('takes the nearest open place beside the walls, clear of them', () => {
+    const s = getOffSpot(covered, open, street, 1, { x: -2, z: 0 });
+    expect(s).toMatchObject({ yaw: 1, moved: true });
+    expect(s.x).toBeGreaterThanOrEqual(0.5);
+    expect(Math.hypot(s.x + 2, s.z)).toBeLessThanOrEqual(3.01);
+  });
+  it('passes over a building that stands there', () => {
+    expect(getOffSpot(covered, (x) => x < 5, street, 1, { x: -2, z: 0 }).x).toBeGreaterThanOrEqual(5);
+  });
+  it('passes over a court with no way out', () => {
+    const court: Cover = (x, z) => { const r = Math.max(Math.abs(x), Math.abs(z)); return r >= 3 && r <= 10 ? { x: 0, z: 0 } : undefined; };
+    const s = getOffSpot(court, open, street, 1, { x: 4, z: 0 });
+    expect(Math.max(Math.abs(s.x), Math.abs(s.z))).toBeGreaterThan(10);
+  });
+  it('goes to the street with no open place in reach', () => {
+    expect(getOffSpot(() => ({ x: 0, z: 0 }), open, street, 1, { x: -1, z: 0 })).toEqual({ x: 900, z: 900, yaw: Math.PI / 2, moved: true });
+  });
+});
