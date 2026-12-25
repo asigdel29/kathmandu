@@ -33,6 +33,12 @@ const LEAD_MAX_SPEED_MS = 120;
 const DRIVE_YAW_TAU_S = 1.2;
 /** The look-at point sits this far above the followed point (the capsule centre is ~0.9 m above the feet). */
 const LOOK_HEIGHT_M = 0.1;
+/** On a short arm the view turns to the followed point by at most this much of the way back to the look-at point, so that the vehicle does not leave the screen at the bottom. */
+const SHORT_ARM_AIM_MIN = 0.6;
+/** The aim point stays within this share of the camera's distance over the ground from the followed point: past the point under the camera the view would turn round. */
+const SHORT_ARM_AIM_REACH = 0.8;
+/** The aim of a short arm is this far ahead, m: from straight above, the view then still has its heading. */
+const SHORT_ARM_AHEAD_M = 0.01;
 const LOOK_RAD_PER_PX = 0.0025;
 const PITCH_DEG_PER_PX = 0.035;
 /** The wheel zooms the chase camera: a notch of 100 px is about 10 %. */
@@ -142,6 +148,12 @@ export class FollowCamera {
   /** Ground height (world Y) under a point, where known: the camera is held above it. */
   groundAt?: (x: number, z: number) => number | undefined;
 
+  /**
+   * Moves the placed camera clear of what stands between it and the followed point, and answers the share of the arm in use
+   * (`cameraArm.ts`); set once that code is in. No answer is all of it.
+   */
+  clearArm?: (camera: THREE.Vector3, target: THREE.Vector3, dt: number, snap: boolean) => number | undefined;
+
   constructor(readonly camera: THREE.PerspectiveCamera, public view: View) {
     camera.near = NEAR_M; camera.far = FAR_M;
     this.setView(view);
@@ -193,6 +205,7 @@ export class FollowCamera {
     this.goal.set(target.x, target.y + LOOK_HEIGHT_M, target.z);
     this.measureTravel(dt, target);
     this.addLead();
+    const snap = this.first;
     if (this.first || dt <= 0) {
       if (this.first) { this.look.copy(this.goal); this.vel.set(0, 0, 0); }
       this.first = false;
@@ -200,8 +213,21 @@ export class FollowCamera {
     dioramaPosition(this.look, this.yaw, this.pitch, this.dist, cam.position);
     const g = this.groundAt?.(cam.position.x, cam.position.z);
     if (g !== undefined && Number.isFinite(g) && cam.position.y < g + MIN_CAMERA_ABOVE_GROUND_M) cam.position.y = g + MIN_CAMERA_ABOVE_GROUND_M;
-    cam.lookAt(this.look);
+    const share = this.clearArm?.(cam.position, target, dt, snap) ?? 1;
+    // the look-at point leads and trails the vehicle; on a short, steep arm that much is past the bottom of the screen
+    cam.lookAt(share < 1 ? this.shortArmAim(target, share) : this.look);
     this.shake(dt);
+  }
+
+  /** Where a short arm looks: toward the look-at point from the followed point, but never back past the point under the camera. */
+  private shortArmAim(target: THREE.Vector3, share: number): THREE.Vector3 {
+    const cam = this.camera.position;
+    const trail = Math.hypot(this.look.x - target.x, this.look.z - target.z);
+    const reach = (SHORT_ARM_AIM_REACH * Math.hypot(cam.x - target.x, cam.z - target.z)) / (trail || 1);
+    _d.copy(target).setY(target.y + LOOK_HEIGHT_M).lerp(this.look, Math.min(reach, Math.max(SHORT_ARM_AIM_MIN, share)));
+    _d.x -= Math.sin(this.yaw) * SHORT_ARM_AHEAD_M;
+    _d.z -= Math.cos(this.yaw) * SHORT_ARM_AHEAD_M;
+    return _d;
   }
 
   /** After the camera is placed: offset and turn it by the trauma's noise (nothing in a held world), then let the trauma decay. */
