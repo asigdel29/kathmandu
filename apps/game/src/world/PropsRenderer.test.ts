@@ -203,4 +203,4 @@ it('draws each print from the batch sheet alone, and holds the lit panes on the 
   PANE_GLOW.value = 0;
   for (let i = 0; i < lit.length; i++) renderer.update(0, new THREE.Vector3());
   expect(on()).toBe(0);
-});
+}, 120_000); // it bakes every variant of every kind
