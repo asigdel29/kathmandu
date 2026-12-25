@@ -46,11 +46,9 @@ The hero climbs the Maju Dega stair and the Trailokya stair to the top level of 
 ## Limits
 
 - **The ground is not level.** The terrain grid under the square rises about 5 m from the Maju Dega steps to the Kumari
-  Ghar and to the Taleju plinth. The kit stands every piece at the height of the anchor. The anchor is a low point between
-  the Gaddi Baithak and the palace (0.8 m under the point in `world/heroes/heroes.json`), so no piece floats by more than
-  0.2 m. The higher ground buries the foot of the others: the Taleju podium by 1.4-5.0 m, the Trailokya podium by 1.6-3.9 m,
-  the Kumari Ghar by 3.4-5.0 m. The Kumari Ghar is therefore 4 storeys high in the recipe, so that about 3 storeys
-  (10 m) stand over the ground.
+  Ghar and to the Taleju plinth. Each piece stands on the highest ground under its own plan (`"ground": "fit"`), and a
+  stone skirt closes the gap on the low side. The pieces are thus not at one level, and the skirt shows where the ground
+  falls away.
 - **Fewer plinth steps.** The kit's podium has at most 5 levels. Taleju (12 stages) and Maju Dega (9 steps) keep the
   height and the width of the real plinth in 5 levels.
 - **Flat roofs on the palace.** The `facade` kit ends in one flat cornice. The real wings of Hanuman Dhoka have tiled

@@ -18,7 +18,7 @@ const LIMIT_M = 0.3;
 const SAMPLE_M = 2;
 
 /**
- * Faults that exist today, from the terrain (issue #820): the share of the footprint under the ground (%), its greatest
+ * Faults that exist today, from the terrain (issue #826): the share of the footprint under the ground (%), its greatest
  * depth (m), and how far the ground falls below the foot of a terrace wall (m). Lower or remove an entry when its
  * landmark gets better. Never add or raise one.
  */
@@ -33,10 +33,8 @@ const KNOWN: Record<string, { share: number; depth: number; open: number }> = {
   pashupatinath: { share: 9, depth: 4, open: 0 },
   'tu-kirtipur': { share: 11, depth: 3.3, open: 0 },
   tundikhel: { share: 3, depth: 1.8, open: 0 }, // the README wants the layer behind the stage
-  // parts at the anchor height on ground that rises: each README names it
-  'ktm-durbar-square': { share: 0, depth: 4.7, open: 0 },
+  // a part at the anchor height on ground that rises: the README names it
   'pashupati-ghats': { share: 0, depth: 0.4, open: 0 },
-  'patan-durbar-square': { share: 0, depth: 1.6, open: 0 },
   // the ground also falls below the foot of the terrace walls
   'kirtipur-bagh-bhairav': { share: 0, depth: 0, open: 2.5 },
   swayambhunath: { share: 36, depth: 1.2, open: 5.9 },
