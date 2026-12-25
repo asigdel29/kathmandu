@@ -259,8 +259,13 @@ const RECORDER = `(() => {
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.long.push({ start: e.startTime, duration: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch (e) { P.errors.push(String(e)); }
   // Long animation frames name the scripts that ran in them (with --readable the build keeps its function names).
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.loaf.push({ start: e.startTime, duration: e.duration, block: e.blockingDuration, scripts: (e.scripts || []).map((s) => ({ d: s.duration, f: s.sourceFunctionName, u: (s.sourceURL || '').split('/').pop(), c: s.sourceCharPosition, inv: s.invoker, t: s.invokerType })) }); }).observe({ type: 'long-animation-frame', buffered: true }); } catch (e) { P.errors.push(String(e)); }
-  let ready;
-  Object.defineProperty(window, '__ktmReady', { configurable: true, get: () => ready, set: (v) => { ready = v; if (v && P.ready === null) P.ready = performance.now(); } });
+  let ready, readied;
+  const atReady = new Promise((r) => { readied = r; });
+  Object.defineProperty(window, '__ktmReady', { configurable: true, get: () => ready, set: (v) => { ready = v; if (v && P.ready === null) { P.ready = performance.now(); readied(); } } });
+  // The cache worker is registered when the first frame is out. A file it answers shows as 0 bytes to the page, though on a first visit it came over the
+  // network all the same: whether the worker had the page before the first tile was asked for moved the bytes before the first frame by that tile.
+  const sw = navigator.serviceWorker;
+  if (sw) { const register = sw.register.bind(sw); sw.register = (...a) => atReady.then(() => register(...a)); }
   // DOM writes: the page's mutation records, counted (the report gives them per frame, so an interface that writes only on change shows as about 0)
   P.dom = 0; P.domAt = {}; P.domBy = {};
   try { new MutationObserver((r) => { P.dom += r.length; for (const x of r) { const t = x.target, k = (t.id ? '#' + t.id : t.nodeName + (t.className && typeof t.className === 'string' ? '.' + t.className.split(' ')[0] : '')) + ' ' + x.type + (x.attributeName ? ':' + x.attributeName : ''); P.domBy[k] = (P.domBy[k] || 0) + 1; } }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); } catch (e) { P.errors.push(String(e)); }
@@ -818,6 +823,8 @@ async function valleyRoute(url: string, profile: Profile): Promise<ValleyResult>
       console.log(`${profile} low-latency canvas (desynchronized): ${await page.evaluate(() => { const k = (window as unknown as { __ktm?: { look?: { lowLatency?: boolean } } }).__ktm; return k?.look?.lowLatency === true ? 'honoured by the browser' : 'asked for, not honoured on this platform'; })}`);
       if (flag('dom') || flag('verbose')) console.log(`${profile} what was written most over the whole route (${d.dom ?? 0} records): ${Object.entries(d.domBy ?? {}).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([k, n]) => `${n}x ${k}`).join('; ')}`);
     }
+    // in every log: a change of the bytes before the first frame then names its files
+    console.log(`${profile} world files in before the first frame (bytes on the wire): ${resources.filter((r) => r.responseEnd <= frame && isWorld(r)).map((r) => `${new URL(r.name).pathname.replace(/[0-9a-f]{64}\//, '')} ${r.transferSize}`).join(', ')}`);
     if (flag('verbose')) {
       const early = resources.filter((r) => r.responseEnd <= frame).sort((x, y) => y.transferSize - x.transferSize);
       console.log(`before the first frame, by request (gzip KB): ${early.map((r) => `${(r.transferSize / 1024).toFixed(1)} ${new URL(r.name).pathname.replace(/[0-9a-f]{64}/, '<hash>')}`).join('; ')}`);
