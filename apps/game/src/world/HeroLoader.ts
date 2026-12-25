@@ -56,8 +56,10 @@ export const SOON_HERO_M = 350;
 const WALLS_RETRY_MS = 500;
 /** How often the densities of the landmarks' cards are planned again (ms), and the change that is worth a new print: this share, and these bytes. */
 const REFINE_MS = 1000;
-/** How often a worker is asked for a sharper print that does not come, before this thread draws it. */
+/** How often a worker is asked for a sharper print that does not come, before the landmark is left as it is. */
 const PRINT_TRIES = 3;
+/** Where no worker prints at all, the one density of every landmark, printed here at its first build: the second for a phone's budget. */
+const ALONE_DETAIL = 0.25, ALONE_SMALL_DETAIL = FLOOR_DETAIL;
 /** Under a budget below `SMALL_BUDGET` (a phone's), no ground page or water print keeps a side above `SMALL_PAGE_PX`, and the bleed on a sheet is narrower. */
 const SMALL_BUDGET = 300e6, SMALL_PAGE_PX = 512, SMALL_GUTTER_PX = 2;
 /** What a print's pixel costs on its sheet: four bytes, a third more for the mips, and the room the shelves leave empty. */
@@ -373,12 +375,15 @@ export class HeroLoader {
     const { heights } = this.ground(slug);
     const heightAt: HeightFn = (x, z) => { const key = `${x},${z}`; if (!heights.has(key)) heights.set(key, this.heightAt(x, z)); return heights.get(key); };
     const build = () => buildPaperHero(recipe, { paper, footprint, heightAt: frameHeightAt(hero, heightAt), anchorHeight: anchorHeight(hero, heightAt) });
-    setPrintDetail(detail ?? null); // for what the record does not answer
+    const small = !!this.opts.budget && this.opts.budget < SMALL_BUDGET;
+    // No worker at all: the cards are drawn here, once, and never again, as a print on this thread stops the game.
+    const alone = !records && detail !== undefined && !prints.available;
+    setPrintDetail(alone ? (small ? ALONE_SMALL_DETAIL : ALONE_DETAIL) : detail ?? null); // for what the record does not answer
     let built: PaperHero;
     try {
       if (records) built = prints.replay(records, build).result;
-      else if (detail === undefined) built = build();
-      else { // no worker, or none that answers: the cards are drawn here, at the same densities, and noted for what comes after
+      else if (detail === undefined || alone) built = build();
+      else { // the worker's print did not come: drawn here at its smallest, and noted so that the worker is asked again for more
         const here = recordPrints(build, (c) => c as unknown as ImageBitmap);
         built = here.result;
         records = here.records.map((r) => ({ ...r, canvas: r.image as unknown as HTMLCanvasElement }));
@@ -387,7 +392,6 @@ export class HeroLoader {
     const cards = detail === undefined || !records ? [] : cardsOf(built.group, records, detail);
     // A landmark is hundreds of cards, each three draws with its own prints: what is drawn is its cards on a few sheets.
     // The cards stay in the group, hidden, for what reads them (the walk's collision, the walls, the perches).
-    const small = !!this.opts.budget && this.opts.budget < SMALL_BUDGET;
     const sheets = await sheetsOfPaced(built.group, paper, paceByFrame(8), undefined, small ? SMALL_GUTTER_PX : undefined);
     if (gone()) { releaseSheets(sheets); return; }
     if (small) shrinkPages(sheets, SMALL_PAGE_PX);
@@ -430,10 +434,11 @@ export class HeroLoader {
       const printed = this.print(slug, detail);
       this.printing.delete(slug);
       const records = await printed;
-      if (!records && prints.available) {
+      if (!records) { // asked again at the next turn, a few times
         const failed = (this.tries.get(slug) ?? 0) + 1;
         this.tries.set(slug, failed);
-        if (failed < PRINT_TRIES) return; // asked again at the next turn
+        if (failed >= PRINT_TRIES) this.detail.delete(slug);
+        return;
       }
       this.tries.delete(slug);
       const made = await this.make(slug, hero, this.opts.paper, recipe, records, detail, true);
