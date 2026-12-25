@@ -63,9 +63,13 @@ function dataTexture(data: Uint8Array): THREE.DataTexture {
   return t;
 }
 
-/** A mask as a texture: bilinear + mipmaps (the shader sharpens the edges and reads the blurred levels), pixels given back once on the GPU. */
-function maskTexture(img: MaskImage): THREE.Texture {
+/**
+ * A mask as a texture: bilinear + mipmaps (the shader sharpens the edges and reads the blurred levels), pixels given back once on the GPU.
+ * `format`: the channels kept on the GPU. Mask 2 draws in red and green only, so two channels hold all of it at half the size.
+ */
+function maskTexture(img: MaskImage, format: THREE.PixelFormat = THREE.RGBAFormat): THREE.Texture {
   const t = img instanceof HTMLCanvasElement ? new THREE.CanvasTexture(img) : new THREE.Texture(img);
+  t.format = format;
   t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
   // a tile's two masks are up to 20 MB: free the CPU side once uploaded
@@ -172,7 +176,7 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   await slice();
   const tex = [dataTexture(cover.t0), dataTexture(cover.t1)];
   const m1 = drawn.mask1 ? maskTexture(drawn.mask1) : blankTexture();
-  const m2 = drawn.mask2 ? maskTexture(drawn.mask2) : blankTexture();
+  const m2 = drawn.mask2 ? maskTexture(drawn.mask2, THREE.RGFormat) : blankTexture();
   const material = createPageMaterial(inp.paper, {
     mask1: m1, mask2: m2, cover0: tex[0]!, cover1: tex[1]!, core: inp.zone.endsWith('-core') ? 1 : 0,
     hasRoads: drawn.mask1 ? 1 : 0, hasFootprints: masks.roofs!.length ? 1 : 0, hasWater: masks.water!.length ? 1 : 0, mask2Lod: Math.log2(size2 / 1024),

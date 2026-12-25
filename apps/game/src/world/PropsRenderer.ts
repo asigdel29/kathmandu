@@ -11,7 +11,7 @@ import { applyBillboard, applySway, crossTurn, PROP_TIME, riseCurve, riseDelay }
 import type { LoadedTile } from './TileLoader.ts';
 import { hash2, placeMatrix, propBaseY, RENDERED } from './propPlacement.ts';
 import { LAMP_HEAD_HEIGHT_M, LAMP_HEAD_REACH_M } from './lighting.ts';
-import { BatchPool, composeSheet, onSheet, packSheets } from './propBatch.ts';
+import { BatchPool, composeSheet, onSheet, packSheets, type SheetSlot } from './propBatch.ts';
 import type { Lamp } from './StreetLights.ts';
 
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -111,6 +111,9 @@ export class Pool {
   hide(i: number): void { this.mesh.setMatrixAt(i, HIDDEN); this.mesh.instanceMatrix.needsUpdate = true; }
   release(i: number): void { this.mesh.setMatrixAt(i, HIDDEN); this.mesh.instanceMatrix.needsUpdate = true; this.free.push(i); this.live--; this.dirty = true; this.show(); }
 }
+
+/** What a batch's glow is by day: one black texel. */
+const NO_LAMPS = Object.assign(new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1), { colorSpace: THREE.SRGBColorSpace, needsUpdate: true });
 
 interface Variant { key: string; kind: KindSpec; baked: Baked; settled: Pool; parts?: Pool[] }
 interface Rise { t: number; idx: number[] }
@@ -296,15 +299,34 @@ export class PropsRenderer {
         const e = new THREE.CanvasTexture(composeSheet(glows, sheetSlots, sheet.w, sheet.h, '#000'));
         e.colorSpace = THREE.SRGBColorSpace;
         const lit = vs[on.find((k) => vs[k]!.baked.material.emissiveMap)!]!.baked.material;
-        material.emissiveMap = e; material.emissive.copy(lit.emissive); material.emissiveIntensity = lit.emissiveIntensity; material.userData.glows = true;
+        material.userData.lamps = e; material.emissiveMap = NO_LAMPS; material.emissive.copy(lit.emissive); material.emissiveIntensity = lit.emissiveIntensity; material.userData.glows = true;
       }
       const geometries = on.map((k, n) => onSheet(vs[k]!.baked.geometry, sheetSlots[n]!, sheet.w, sheet.h));
       const pool = new BatchPool(this.scene, geometries, material, `props:${type}:sheet${si}`, kind.castShadow !== false);
       for (const g of geometries) g.dispose(); // copied into the batch's own buffers
       this.batchPools.push({ pool, kind, material });
-      const seat = (): void => { on.forEach((k, sel) => this.batched.set(vs[k]!.key, { pool, sel })); this.reseat(type); };
+      const seat = (): void => {
+        on.forEach((k, sel) => this.batched.set(vs[k]!.key, { pool, sel }));
+        this.reseat(type);
+        on.forEach((k, sel) => this.drawFromSheet(vs[k]!, material, sheetSlots[sel]!, sheet.w, sheet.h));
+      };
       if (this.precompile) { this.batchHolds++; const ready = this.precompile(pool.mesh); pool.hold(ready); void ready.then(() => { this.batchHolds--; seat(); }); } else seat();
     });
+  }
+
+  /**
+   * A variant that stands in a batch draws its rising parts from the batch's sheet too, and its own prints leave the GPU: each
+   * picture is there once.
+   */
+  private drawFromSheet(v: Variant, material: THREE.MeshLambertMaterial, slot: SheetSlot, w: number, h: number): void {
+    const rising = [...this.risers].filter((inst) => inst.variant === v);
+    for (const inst of rising) this.finish(inst, false);
+    for (const pool of v.parts ?? []) { this.scene.remove(pool.mesh); pool.mesh.dispose(); }
+    v.parts = undefined;
+    const { map, emissiveMap } = v.baked.material;
+    v.baked = { ...v.baked, material, parts: v.baked.parts.map((p) => { const geometry = onSheet(p.geometry, slot, w, h); p.geometry.dispose(); return { ...p, geometry }; }) };
+    map?.dispose(); emissiveMap?.dispose();
+    for (const inst of rising) this.begin(inst);
   }
 
   /** Move the props of a kind that stand in their variant's own pool into the batch. */
@@ -619,7 +641,15 @@ export class PropsRenderer {
       const m = v.baked.material;
       if (v.kind.glow && m.userData.glows) m.emissiveIntensity = v.kind.glow.gain * PANE_GLOW.value;
     }
-    for (const { kind, material } of this.batchPools) if (kind.glow && material.userData.glows) material.emissiveIntensity = kind.glow.gain * PANE_GLOW.value;
+    let swapped = false;
+    for (const { kind, material } of this.batchPools) if (kind.glow && material.userData.glows) {
+      material.emissiveIntensity = kind.glow.gain * PANE_GLOW.value;
+      // the lit panes add nothing by day: their sheet is on the GPU from dusk to dawn only, one upload or release a frame
+      const want = material.emissiveIntensity > 0 ? (material.userData.lamps as THREE.Texture) : NO_LAMPS;
+      if (swapped || material.emissiveMap === want) continue;
+      if (want === NO_LAMPS) material.emissiveMap!.dispose();
+      material.emissiveMap = want; swapped = true;
+    }
     for (const inst of this.risers) { // a finished rise leaves the set: a Set's iteration allows that, and no array is made each frame
       const r = inst.rise!;
       r.t += dt;

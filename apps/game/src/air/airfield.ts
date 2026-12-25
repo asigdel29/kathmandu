@@ -12,7 +12,7 @@ import { BASE_ELEVATION_M } from '@ktm/geo';
 import { FlapSpring } from '../paper/lib/paper-motion.js';
 import * as kit3d from '../paper/lib/paperkit-3d.js';
 import { paperMaterial, type PaperTextures } from '../paper/lib/paperkit-3d.js';
-import { registerGlow } from '../paper/glow.ts';
+import { forgetGlow, registerGlow } from '../paper/glow.ts';
 import { type PaperMaterials } from '../paper/materials.ts';
 import { groundPaper } from './groundPaper.ts';
 import { PALETTE } from '../paper/palette.ts';
@@ -35,6 +35,8 @@ export { AERODROME_ELEVATION_M };
 export const BUILD_RANGE_M = 3000;
 /** Added to the aerodrome's radius when the field is tested against the view: the ground's rise and fall under it, the tower, a long shadow (m). */
 export const CULL_MARGIN_M = 600;
+/** The standing pieces leave, with their prints, when none of the airfield has been in view for this long (s). */
+export const UNSEEN_DROP_S = 10;
 
 const COLORS = {
   turf: '#C4BE94',          // GROUND_BY_COVER.grass: the airfield's mown turf
@@ -145,7 +147,7 @@ export class Airfield {
    */
   sync(focus: THREE.Vector3, loaded: number, heightAt: (x: number, z: number) => number | undefined, terrain?: () => TerrainTile[]): void {
     const d = Math.hypot(focus.x - this.centre.x, focus.z - this.centre.z);
-    if (d > this.centre.radius + BUILD_RANGE_M || loaded === this.builtFor) return;
+    if (this.unseenS > UNSEEN_DROP_S || d > this.centre.radius + BUILD_RANGE_M || loaded === this.builtFor) return;
     const h: HeightFn = (x, z) => (heightAt(x, z) ?? AERODROME_ELEVATION_M) - BASE_ELEVATION_M;
     if (!terrain || this.workerFailed || !prints.available || !sheetsWorkerAvailable()) {
       this.builtFor = loaded;
@@ -232,6 +234,27 @@ export class Airfield {
     const inView = frustum.intersectsSphere(this.ball);
     if (this.group.visible !== inView) this.group.visible = inView;
   }
+  /** How long none of the airfield has been in view (s). */
+  private unseenS = 0;
+
+  /** Takes the standing pieces and their prints down; the next `sync` in view raises them again. */
+  private drop(): void {
+    this.wake();
+    for (const { group } of this.risers) {
+      forgetGlow(group);
+      group.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.geometry.dispose();
+        for (const m of ([] as THREE.Material[]).concat(o.material) as THREE.MeshLambertMaterial[]) {
+          if (m.map !== this.paper.map) m.map?.dispose();
+          m.emissiveMap?.dispose(); m.dispose();
+        }
+      });
+      group.removeFromParent();
+    }
+    this.risers = [];
+    this.builtFor = -1;
+  }
   private readonly ball = new THREE.Sphere();
 
   /** Back to flat (the capture hook's restart): the terminals rise again from the player. */
@@ -240,6 +263,8 @@ export class Airfield {
   /** Advance the rise by `dt` seconds. */
   update(dt: number): void {
     this.clock += dt;
+    this.unseenS = this.group.visible ? 0 : this.unseenS + dt;
+    if (this.unseenS > UNSEEN_DROP_S && this.risers.length) this.drop();
     if (this.still) return;
     let moving = false;
     for (const r of this.risers) {
