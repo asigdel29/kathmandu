@@ -76,6 +76,8 @@ export class StreetLife {
     private scene: THREE.Scene, private camera: THREE.Camera, mats: PaperMaterials,
     private props: PropsRenderer, private graph: NavGraph,
     private groundY: (x: number, z: number) => number | undefined, private key: THREE.DirectionalLight,
+    /** The printed ground the dog and the cow stand on (`groundY` is the smooth ground, for the things in the air). */
+    private feetY: (x: number, z: number) => number | undefined,
   ) {
     this.ctx = { paper: mats.paper, seed: 1, variant: 0 };
     const life = this.life = createLife({ scene, camera, heroHeight: H, seed: 11, wind: [0.94, 0.34], box: { w: 30, d: 28, h: 7 }, groundY });
@@ -275,7 +277,7 @@ export class StreetLife {
           lie.visible = false;
           this.dog = this.creature([stand, lie], { behaviour: 'pet', roam: 2.4, speed: 0.8, step: 0.3, hop: 0.015, rock: 0.04 }, DOG_SCALE);
         }
-        this.dog.anchor.position.set(s.x + Math.cos(s.rotY) * 1.8, this.groundY(s.x, s.z) ?? s.y, s.z - Math.sin(s.rotY) * 1.8);
+        this.dog.anchor.position.set(s.x + Math.cos(s.rotY) * 1.8, s.y, s.z - Math.sin(s.rotY) * 1.8); // the height follows in `facing`
         this.dog.anchor.visible = true;
       }
     }
@@ -289,7 +291,7 @@ export class StreetLife {
           this.cow = this.creature([body], { behaviour: 'graze', roam: 0.35, speed: 0.4, step: 0.5, hop: 0.01, rock: 0.02, notice: 3 }, COW_SCALE);
         }
         this.cow.edge = c.edge;
-        this.cow.anchor.position.set(c.x, this.groundY(c.x, c.z) ?? 0, c.z);
+        this.cow.anchor.position.set(c.x, this.feetY(c.x, c.z) ?? 0, c.z);
         this.cow.anchor.visible = true;
       }
     }
@@ -300,6 +302,7 @@ export class StreetLife {
     if (!c || !c.anchor.visible) return;
     const wx = c.anchor.position.x + c.node.position.x, wz = c.anchor.position.z + c.node.position.z;
     c.node.rotation.y = Math.atan2(this.camera.position.x - wx, this.camera.position.z - wz);
+    c.anchor.position.y = this.feetY(wx, wz) ?? c.anchor.position.y; // it walks: the step under it now
     if (c !== this.dog || !this.dogDog.stand || !this.dogDog.lie) return;
     const moved = Math.hypot(c.node.position.x - c.prev.x, c.node.position.z - c.prev.y);
     c.prev.set(c.node.position.x, c.node.position.z);

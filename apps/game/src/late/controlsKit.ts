@@ -11,7 +11,7 @@ import { type ControlsContext, TouchControls } from '../input/TouchControls.ts';
 
 export type { ControlsContext, ControlsMode } from '../input/TouchControls.ts';
 export { ActionPromptTag } from '../ui/actionPrompt.ts';
-export { FirstStepTag } from '../ui/firstSteps.ts';
+export { FirstStepTag, touchMoves } from '../ui/firstSteps.ts';
 
 // the stylesheet comes inside the chunk's own file: one request, and nothing waits on a second
 document.head.append(Object.assign(document.createElement('style'), { textContent: touchCss }));

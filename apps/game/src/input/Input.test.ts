@@ -165,6 +165,23 @@ describe('Input.lastDevice (the device the prompts name)', () => {
   });
 });
 
+describe('Input.lastDevice on a touch screen', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it('names no key: a keyboard and a mouse count as touch', () => {
+    const win = new EventTarget();
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', new EventTarget());
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const input = new Input({ addEventListener() {} } as unknown as HTMLElement);
+    for (const [type, more] of [['keydown', { code: 'KeyW', isTrusted: true }], ['pointerdown', { pointerType: 'mouse' }]] as const) {
+      const e = new Event(type);
+      for (const [k, v] of Object.entries(more)) Object.defineProperty(e, k, { value: v });
+      win.dispatchEvent(e);
+      expect(input.lastDevice).toBe('touch');
+    }
+  });
+});
+
 describe('the pad and the touch layout with a remapped key', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 

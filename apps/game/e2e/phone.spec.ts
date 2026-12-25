@@ -28,19 +28,19 @@ function badTargets(page: Page): Promise<string[]> {
   }), MIN_TARGET);
 }
 
-/** The pairs of parts on show that lie on each other. */
+/** The pairs of parts on show that lie on each other: any two elements, also two that one selector finds. */
 function overlaps(page: Page, selectors: string[]): Promise<string[]> {
   return page.evaluate((list) => {
     const boxes = list.flatMap((s) => [...document.querySelectorAll<HTMLElement>(s)]
       .filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('[inert]'))
-      .map((e) => ({ s, r: e.getBoundingClientRect() })));
+      .map((e) => ({ s, e, r: e.getBoundingClientRect() })));
     return boxes.flatMap((a, i) => boxes.slice(i + 1)
-      .filter((b) => a.s !== b.s && a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1)
+      .filter((b) => !a.e.contains(b.e) && !b.e.contains(a.e) && a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1)
       .map((b) => `${a.s} on ${b.s}`));
   }, selectors);
 }
 
-const HUD = ['#hud .tag.place', '#hud .tag.clock', '.hud-tr .btn', '.hud-cam', '#modebar', '#layers-btn', '#mission .tag.idle', '#minimap', '.hud-br .tag', '.touch-btn', '.touch-stick-hint'];
+const HUD = ['#hud .tag.place', '#hud .tag.clock', '.hud-tr .btn', '.hud-cam .btn', '.ex-counter', '#modebar', '#layers-btn', '#mission .tag.idle', '#mission .tag.prompt', '#minimap', '#waypoint .tag', '.hud-br .tag', '.hud-bc .tag', '.tag.activity', '.banner-stack .sheet.front', '#air-health', '.touch-btn', '.touch-stick-hint'];
 
 /** A panel fits the screen; whatever it cannot show, a finger can scroll to. */
 async function fits(page: Page, selector: string): Promise<void> {
@@ -52,8 +52,8 @@ async function fits(page: Page, selector: string): Promise<void> {
 
 /** Whether the part reaches into the middle of the screen, where the walker stands. */
 const overWalker = (page: Page, selector: string) => page.evaluate((s) => {
-  const r = document.querySelector(s)!.getBoundingClientRect();
-  return r.left < innerWidth / 2 + 30 && r.right > innerWidth / 2 - 30 && r.top < innerHeight / 2 + 40 && r.bottom > innerHeight / 2 - 40;
+  const e = document.querySelector(s)!, r = e.getBoundingClientRect();
+  return e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && r.left < innerWidth / 2 + 30 && r.right > innerWidth / 2 - 30 && r.top < innerHeight / 2 + 40 && r.bottom > innerHeight / 2 - 40;
 }, selector);
 
 /** Two fingers moving apart on the open map draw it at a larger scale: the picture changes and the page does not zoom. */
@@ -221,10 +221,47 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 /** The game's toasts, as the page has them. */
 interface ToastWindow { __ktm: { drive: { toaster: { show(t: object): void; tick(ms: number): void } } } }
 
+/** A taxi ride under way at night, with a long destination: the tallest and widest the fare's tag gets on a ride. */
+const FARE = { kind: 'taxi', meter: false, night: true, phase: 'ride', fare: 240, total: 1240, rides: 3, destination: { name: 'Tribhuvan International Airport', nameNe: 'त्रिभुवन अन्तर्राष्ट्रिय विमानस्थल', distanceM: 4800 } };
+
+/** A momo delivery under way: the activity's tag with a bar of its own, while a mission's clock runs. */
+const MOMO = { kind: 'momo', phase: 'deliver', heat: 0.6, secondsLeft: 200, total: 900, deliveries: 2, destination: FARE.destination };
+
+/** Set up an activity, a mission (its prompt on the clock, or its end banner) and a waypoint, held as long as the test measures them. */
+function stage(page: Page, what: { activity?: 'fare' | 'momo'; mission?: 'prompt' | 'banner'; waypoint?: boolean }): Promise<void> {
+  return page.evaluate(([on, activities]) => {
+    const { drive, missions, waypoint, player } = (window as unknown as { __ktm: {
+      drive: { hud: { update(v: object): void } };
+      missions: { banner?: object | undefined; fsm?: object | undefined; accept(which: number): boolean };
+      waypoint: { set(x: number, z: number): void; clear(): void };
+      player: { position: { x: number; z: number } };
+    } }).__ktm;
+    const { hud } = drive;
+    delete (hud as Partial<typeof hud>).update;
+    hud.update(on.activity ? activities[on.activity] : { kind: 'none' });
+    if (on.activity) hud.update = () => {};
+    missions.fsm = undefined;
+    missions.banner = on.mission === 'banner' ? { view: { tone: 'failed', title: 'Airport pickup to Thamel', detail: 'Out of time' }, left: 1e9 } : undefined;
+    if (on.mission === 'prompt') missions.accept(0);
+    if (on.waypoint) waypoint.set(player.position.x + 400, player.position.z + 300); else waypoint.clear();
+  }, [what, { fare: FARE, momo: MOMO }] as const);
+}
+
+/** The safe-area insets of a phone with a notch, on its side and upright. */
+const SIDE = { left: 47, right: 47, bottom: 21 };
+const UPRIGHT = { top: 47, bottom: 34 };
+/** A page size, and the insets of the phone that gives it. */
+type Size = readonly [width: number, height: number, insets?: typeof SIDE | typeof UPRIGHT];
 /** The sizes a phone gives the page, with and without the browser's bars. */
-const SIZES = [[360, 640], [375, 667], [390, 664], [360, 780], [360, 801], [360, 840], [390, 801], [390, 844], [412, 915], [667, 375], [740, 360], [844, 390], [932, 430]] as const;
+const SIZES: readonly Size[] = [[360, 640], [375, 667], [390, 664], [360, 780], [390, 844, UPRIGHT], [412, 915], [667, 375], [740, 360], [844, 390, SIDE], [932, 430], [568, 320], [667, 250], [667, 280], [844, 280, SIDE]];
 /** Touch screens too large for a phone's rows: they keep the wide layout. */
-const TABLETS = [[768, 1024], [800, 600], [1024, 768], [1280, 800]] as const;
+const TABLETS: readonly Size[] = [[768, 1024], [800, 600], [1024, 768], [1280, 800]];
+/** Give the page a size and the insets that go with it. */
+async function resize(page: Page, [width, height, insets]: Size): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride' as 'Emulation.setEmulatedMedia', { insets: insets ?? {} } as object);
+  await page.setViewportSize({ width, height });
+}
 /** A toast of two lines, a text and its detail, as a ride's end shows. */
 const TOAST_NE = { id: 1, tone: 'narrative', text: 'धेरै महँगो भयो: उनी हिँडेर गए।', detail: 'भाडा तिरियो · रु १२०' };
 /** The longest of the first-run steps in Nepali: the most words a message has to hold. */
@@ -233,31 +270,65 @@ const LONG_NE = 'दृश्य घुमाउन: स्क्रिनको
 test.describe('every phone size', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('the step, a toast, the controls, the map and the walker keep clear of each other', async ({ page }, info) => {
-    test.setTimeout(1_200_000); // some forty layouts on a software renderer
+  // the sweep below reads Nepali; English words are wider on the buttons and on the speed tag
+  test('with English words, the prompt stays clear of Layers, and the missions tag of the speed tag in Fly', async ({ page }) => {
+    test.setTimeout(600_000);
+    await load(page);
+    await page.waitForFunction(() => Boolean((window as unknown as { __ktm: { missions?: object } }).__ktm.missions));
+    for (const size of [[390, 844, UPRIGHT], [375, 667]] as const) {
+      await resize(page, size);
+      await stage(page, { activity: 'fare', mission: 'prompt' });
+      await expect(page.locator('#mission .tag.prompt')).toBeVisible();
+      await expect.soft(page.locator('.tag.activity .ah-biglabel'), 'a fixed fare says so').toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(1200); // tags that rise have come to rest
+      expect.soft(await overlaps(page, HUD), `${size[0]}x${size[1]}`).toEqual([]);
+    }
+    await stage(page, {});
+    await resize(page, [844, 390, SIDE]);
+    await page.locator('#modebar .mode-btn').nth(3).tap();
+    await page.locator('[data-open="true"] button.row:not([aria-pressed])').first().tap(); // the first flyer of the picker
+    await expect(page.locator('#touch')).toHaveAttribute('data-mode', 'fly');
+    await expect(page.locator('.tag.speed .extra')).toBeVisible();
+    await expect(page.locator('#mission .tag.idle')).toBeVisible();
+    await page.waitForTimeout(1200);
+    expect.soft(await overlaps(page, HUD), 'Fly').toEqual([]);
+  });
+
+  test('every part of the HUD keeps clear of every other and of the walker, at every size', async ({ page }, info) => {
+    test.setTimeout(2_400_000); // some hundred layouts on a software renderer
     await page.goto(`${QUERY}&lang=ne`);
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 150_000 });
-    const parts = [...HUD.filter((s) => s !== '.hud-cam'), '.hud-cam .btn', '.ex-counter', '#toasts .toast', '#hud .tag.step', '#mission .tag.prompt'];
+    const parts = [...HUD, '#toasts .toast', '#hud .tag.step'];
+    // the feed of the aircraft is taken to be down, so its banner is one of the parts
+    await page.locator('#air-health').evaluate((tag) => { tag.removeAttribute('hidden'); Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
     const bad: string[] = [];
+    const cdp = await page.context().newCDPSession(page);
+    let notch = '';
+    const fit = async ([width, height, insets]: Size) => {
+      notch = insets ? ' with a notch' : '';
+      await cdp.send('Emulation.setSafeAreaInsetsOverride' as 'Emulation.setEmulatedMedia', { insets: insets ?? {} } as object);
+      await page.setViewportSize({ width, height });
+    };
     const measure = async (label: string) => {
       await page.waitForTimeout(1200); // tags that rise have come to rest
-      // a tablet keeps the wide layout, whose own crowding is not this check's: it holds the toast clear, and the counter off the place name
-      const tablet = TABLETS.some(([w, h]) => w === page.viewportSize()!.width && h === page.viewportSize()!.height);
-      for (const pair of await overlaps(page, parts)) if (!tablet || /toast|tag\.place on \.ex-counter|ex-counter on #hud \.tag\.place/.test(pair)) bad.push(`${label}: ${pair}`);
-      for (const part of ['#toasts .toast', '#hud .tag.step', '#mission .tag.idle', '#mission .tag.prompt']) {
-        if (await page.locator(part).first().isVisible() && await overWalker(page, part)) bad.push(`${label}: ${part} on the walker`);
+      const at = `${label} ${page.viewportSize()!.width}x${page.viewportSize()!.height}${notch}`;
+      const before = bad.length;
+      for (const pair of await overlaps(page, parts)) bad.push(`${at}: ${pair}`);
+      for (const target of await badTargets(page)) bad.push(`${at}: ${target}`);
+      for (const part of ['#toasts .toast', '#hud .tag.step', '#mission .tag.idle', '#mission .tag.prompt', '.tag.activity', '.banner-stack .sheet.front']) {
+        if (await page.locator(part).first().isVisible() && await overWalker(page, part)) bad.push(`${at}: ${part} on the walker`);
       }
-      const shot = page.viewportSize()!;
-      await page.screenshot({ path: info.outputPath(`${label.replace(/ /g, '-')}-${shot.width}x${shot.height}.png`), timeout: 120_000 });
+      // a picture of a layout only where it fails: a software renderer takes long over each one
+      if (bad.length > before) await page.screenshot({ path: info.outputPath(`${at.replace(/ /g, '-')}.png`), timeout: 120_000 });
     };
-    const sweep = async (mode: 'drive' | 'walk' | 'mission', sizes: readonly (readonly [number, number])[] = SIZES) => {
-      for (const [width, height] of sizes) {
-        await page.setViewportSize({ width, height });
+    const sweep = async (mode: 'drive' | 'walk' | 'mission', sizes: readonly Size[] = SIZES) => {
+      for (const size of sizes) {
+        await fit(size);
         if (mode === 'walk') {
           await expect(page.locator('#hud .tag.step')).toBeVisible();
           await page.evaluate((words) => { document.querySelector('#hud .tag.step .what')!.textContent = words; }, LONG_NE);
-          await measure(`${width}x${height} walk step`);
-        }
+          await measure('walk step');
+        } else await measure(mode);
         // the toast's clock stands still while it is measured: a slow renderer takes longer than a toast stays
         await page.evaluate((toast) => {
           const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
@@ -265,7 +336,7 @@ test.describe('every phone size', () => {
           toaster.show(toast);
         }, TOAST_NE);
         for (const line of ['.toast-text', '.toast-detail']) await expect(page.locator(`#toasts ${line}`), 'the toast has two lines').toBeVisible();
-        await measure(`${width}x${height} ${mode} toast`);
+        await measure(`${mode} toast`);
         await expect(page.locator('#toasts .toast'), 'the toast was there to be measured').toHaveCount(1);
         await page.evaluate(() => {
           const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
@@ -275,24 +346,63 @@ test.describe('every phone size', () => {
         await expect(page.locator('#toasts .toast')).toHaveCount(0);
       }
     };
-    await sweep('drive');
-    await page.setViewportSize({ width: 390, height: 844 });
+    const all = [...SIZES, ...TABLETS];
+    // the step goes for good after three minutes of play, and this sweep can take longer: it is held away, or on show
+    const hold = (hidden: boolean) => page.locator('#hud .tag.step').evaluate((tag, value) => {
+      tag.toggleAttribute('hidden', value);
+      Object.defineProperty(tag, 'hidden', { get: () => value, set: () => {}, configurable: true });
+    }, hidden);
+    /**
+     * In the car, with a waypoint: a night fare; a mission's end banner over it, while a first-run step waits; and a delivery
+     * beside a mission on the clock. A part that must be there and is not is a fault too.
+     */
+    const busy = async () => {
+      for (const size of all) {
+        await fit(size);
+        const [width, height] = size;
+        const oneRow = width > height && height < 700; // no second row: the mission's prompt wins
+        for (const [state, what, shown] of [
+          ['fare', { activity: 'fare' }, ['.tag.activity']],
+          ['banner', { activity: 'fare', mission: 'banner' }, ['.banner-stack .sheet.front']],
+          ['delivery', { activity: 'momo', mission: 'prompt' }, oneRow ? ['#mission .tag.prompt'] : ['#mission .tag.prompt', '.tag.activity']],
+        ] as const) {
+          await hold(state !== 'banner'); // a step on show has the row to itself, but for a banner
+          await stage(page, { ...what, waypoint: true });
+          // a slow renderer draws the new state late: the last banner can still hide a part
+          for (const part of [...shown, '#waypoint .tag']) {
+            await page.locator(part).waitFor({ timeout: 30_000 }).catch(() => bad.push(`${state} ${width}x${height}${notch}: ${part} is not there`));
+          }
+          await measure(state);
+        }
+      }
+      await stage(page, {});
+    };
+    await page.waitForFunction(() => Boolean((window as unknown as { __ktm: { missions?: object } }).__ktm.missions));
+    await busy();
+    // in the car the step is the game's to show again
+    await page.locator('#hud .tag.step').evaluate((tag) => { delete (tag as Partial<HTMLElement>).hidden; tag.removeAttribute('hidden'); });
+    await sweep('drive', all);
+    await fit([390, 844]);
     await page.locator('.touch-door').tap();
     await expect(page.locator('#hud .tag.step')).toBeVisible();
-    // the step goes for good after three minutes of play, and this sweep can take longer: it is held on show
-    await page.locator('#hud .tag.step').evaluate((tag) => { Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
+    await hold(true);
+    for (const size of all) {
+      await fit(size);
+      await measure('walk');
+    }
+    await hold(false);
     await sweep('walk');
     await sweep('walk', TABLETS);
     await page.evaluate(() => { (window as unknown as { __ktm: { missions: { accept(which: number): boolean } } }).__ktm.missions.accept(0); });
     await expect(page.locator('#mission .tag.prompt')).toBeVisible();
-    await sweep('mission', TABLETS);
+    await sweep('mission', all);
     // the notice of a failed download (ui/driveFailed.ts), upright and on its side: it lies on nothing that is on show
     const module = '/src/ui/driveFailed.ts';
     for (const [width, height] of [[390, 844], [667, 375]] as const) {
-      await page.setViewportSize({ width, height });
+      await fit([width, height]);
       await page.evaluate(async (url) => { (await import(url)).showDriveFailed(document.getElementById('paper-ui')!, () => {}); }, module);
       await page.waitForTimeout(1200);
-      for (const pair of await overlaps(page, ['.drive-failed .tag', '#toasts .toast', '#hud .tag.step', ...HUD])) if (pair.includes('.drive-failed')) bad.push(`${width}x${height}: ${pair}`);
+      for (const pair of await overlaps(page, ['.drive-failed .tag', '#toasts .toast', '#hud .tag.step', '#mission .tag.prompt', ...HUD])) if (pair.includes('.drive-failed')) bad.push(`${width}x${height}: ${pair}`);
     }
     expect(bad).toEqual([]);
   });
@@ -319,5 +429,53 @@ test.describe('every phone size', () => {
     await expect(toast('second'), 'it kept its time while it waited').toBeVisible();
     await pass(1_000);
     await expect(toast('second')).toHaveCount(0);
+  });
+
+  test('a plain toast is cut before the narrative ones, and one cut while it waits leaves at once', async ({ page }) => {
+    test.setTimeout(420_000);
+    await load(page);
+    await page.evaluate(() => {
+      const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
+      toaster.tick = () => {};
+      toaster.show({ id: 1, tone: 'narrative', text: 'toast 1' });
+    });
+    await expect(page.locator('#toasts .toast')).toBeVisible();
+    // read in the same task as the fourth show: a card that waits has no transition, so nothing may be left to wait for
+    const left = await page.evaluate(() => {
+      const { toaster } = (window as unknown as ToastWindow).__ktm.drive;
+      for (const [id, tone] of [[2, 'plain'], [3, 'narrative'], [4, 'narrative']] as const) toaster.show({ id, tone, text: `toast ${id}` });
+      return [...document.querySelectorAll('#toasts .toast-text')].map((e) => e.textContent);
+    });
+    expect(left).toEqual(['toast 1', 'toast 3', 'toast 4']);
+  });
+
+  test('no key is named on a touch screen, and at a short height the mode bar still picks a vehicle', async ({ page }) => {
+    test.setTimeout(420_000);
+    await page.setViewportSize({ width: 568, height: 320 });
+    await load(page);
+    await page.keyboard.press('Shift'); // a key the browser trusts, as from a paired or an on-screen keyboard
+    await page.waitForTimeout(1000);
+    await expect(page.locator('#hud .tag.reach')).toBeHidden();
+    // the feed's banner does not show on a phone: the layers card says it
+    await page.locator('#air-health').evaluate((tag) => { tag.removeAttribute('hidden'); Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
+    await page.locator('#layers-btn').tap();
+    await expect(page.locator('#layers-panel .feed-note')).toBeVisible();
+    await page.locator('#layers-btn').tap();
+    await page.locator('#modebar .mode-btn').nth(1).tap();
+    await expect(page.locator('#drive-picker')).toHaveAttribute('data-open', 'true');
+    await page.locator('#drive-picker .pk-close').tap();
+    await page.locator('.hud-tr button[aria-label^="Pause"]').tap();
+    await page.locator('[data-card="pause"] button', { hasText: 'Controls' }).tap();
+    await expect(page.locator('[data-card="controls"] .grid.touch > div').first()).toBeVisible();
+    await expect(page.locator('[data-card="controls"] .key:visible')).toHaveCount(0);
+    await page.locator('[data-card="controls"] .foot button').tap();
+    await page.locator('[data-card="pause"] button', { hasText: 'Resume' }).tap();
+    // photo mode says what the fingers do. The tap starts the flight to the map camera, and a slow software renderer can
+    // outlast the wait for it: then a second tap, from the map camera, is the one that counts
+    await expect(async () => {
+      await page.locator('button[aria-label^="Photo"]').tap();
+      await expect(page.locator('#photo-ui .ex-note')).toContainText('pinch', { timeout: 15_000 });
+    }).toPass({ timeout: 120_000 });
+    await expect(page.locator('#photo-ui .ex-note')).not.toContainText(/wheel|WASD/);
   });
 });

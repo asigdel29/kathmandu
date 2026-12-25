@@ -196,7 +196,7 @@ export class ExploreUi {
     this.photoOn = on;
     document.body.classList.toggle('photo', on);
     if (!on) this.photoNote.textContent = '';
-    else this.photoNote.textContent = t('ex.photoNote');
+    else this.photoNote.textContent = t(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'ex.photoNoteTouch' : 'ex.photoNote');
     this.photo.set(on, via);
   }
 

@@ -212,6 +212,8 @@ body:has(.drive-failed) :is(#toasts, .tag.step) { visibility: hidden; }
   .notice-wrap.drive-failed { padding: 0; }
   .drive-failed .tag.notice { max-width: 100%; gap: 8px; padding: 5px 10px; font-size: calc(13px * var(--ui-text, 1)); }
   body:has(.drive-failed) .tag.place { visibility: hidden; }
+  /* the mission's prompt and end banner stand in that row too */
+  body:has(.drive-failed) :is(.tag.prompt, .banner-wrap, .activity-wrap) { visibility: hidden; }
 }
 
 /* ---- card motion: the only place anything transitions ---- */
