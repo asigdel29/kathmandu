@@ -186,6 +186,16 @@ describe('paper heroes (built from a recipe, no model file)', () => {
     expect(scene.children).toHaveLength(0);
   });
 
+  it('soon waits for a landmark the player sees from where he stands, which update does not', async () => {
+    const { fakePaper } = await import('../paper/landmarks/testkit.ts');
+    const at = lonLatToLocal(85.2904, 27.7149);
+    const loader = new HeroLoader(new THREE.Scene(), BASE, paperManifest, () => 1400, { paper: fakePaper(), focus: () => ({ x: at.x + 200, z: at.z }) });
+    await loader.update(new Map([['x12_y18', {}]]));
+    expect(loader.get('temple')).toBeUndefined();
+    await loader.soon();
+    expect(loader.get('temple')).toBeDefined();
+  });
+
   it('warns once and skips a recipe when there are no paper textures to print it on', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const loader = new HeroLoader(new THREE.Scene(), BASE, paperManifest, () => 1400);

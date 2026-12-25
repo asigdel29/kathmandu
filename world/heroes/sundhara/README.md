@@ -16,28 +16,29 @@ Sizes in metres, in the hero frame: x east, z south, turned 10.7° (`rotationDeg
 
 | Part | Kit | Plan | Height |
 |---|---|---|---|
-| Court floor (the site) | `terrace` | the OpenStreetMap outline 0.6 m in, 28.6 by 27.8, the south-west corner cut 3 m | lid 0.05 over the anchor (world y 8.10), walls 10 down |
+| Court floor (the site) | `page`, grey paving | the OpenStreetMap outline 0.6 m in, 28.6 by 27.8, the south-west corner cut 3 m | on the ground |
 | Spout shrines | five `shikhara`, one arcaded storey of 0.9 and a stepped top of 1.1, 2.5 apart in a row on the north side of the floor | 1.0 square | 2.0 and a finial |
 | Golden spout shrine | the middle shrine, gilt top | 1.0 square | 2.0 and a gilt finial |
 | Stone pillar | `column`, not gilt | 1.0 | 5.5 |
 
 ## Ground
 
-- The drawn ground under the court is one flat card at world y 8.00, with a gap band along the west edge where the card steps up to the higher ground (about 10.3). The smooth ground there runs from 8.98 to 10.76.
-- A printed `page` follows the smooth ground, so it floated 1-2.7 m over the drawn card (seen in the first frame). The court is a `terrace` instead, with its lid 0.10 m over the card. Its walls reach 10 m down, through the gap band.
-- `site.height` cannot be under the anchor's ground, so the anchor is 25 m east and 4 m north of the court centre (court frame), where the smooth ground (8.05) equals the card (8.02). The lid is 0.05 over it.
-- The court now lies 2.3 m under the drawn ground on its west side and level with it on the east.
-- The walk follows the smooth ground (a game limit): in the court the hero walks 0.9 to 2.7 m over the lid. The hero's drawn foot stays on the lid.
+- The real court is sunken and open to the sky. The kit cannot cut dry ground, so the recipe puts the court on the ground.
+- The ground rises across the court, and the walker's ground in the court is about world y 9.3 to 10.7.
+- The court floor is a printed `page`. It follows the ground, and the walker stands on it.
+- Each shrine and the pillar stand on the highest ground under them (`ground: "fit"`).
+- Do not use a `terrace` with a low lid here. The ground then covers the court by up to 2.7 m.
+- Do not use `site.water` to cut the court. Without water in it, the cut leaves deep holes outside the court.
 
 ## Frame
 
-- Anchor: 27.7008231, 85.3127073 (see Ground). The point in `world/heroes/heroes.json` (27.7009, 85.3124) is in the court, 5 m west and 8 m north of its centre.
+- Anchor: 27.7008231, 85.3127073, 25 m east and 4 m north of the court centre (court frame). The point in `world/heroes/heroes.json` (27.7009, 85.3124) is in the court, 5 m west and 8 m north of its centre.
 - The footprint is the court. No OpenStreetMap building is in it. The Dharahara plaza footprint is south-west; the two do not overlap (the court is 0.6 m inside the OpenStreetMap outline for this).
 
 ## Not built
 
-- The sunken stepped walls: the kit cannot cut the ground. The court is sunken only where the drawn ground is higher (the west side).
-- The pool: a terrace lid prints paving only, and a page floats here (see Ground).
+- The sunken court and its stepped walls: the court stands on the ground, not below it.
+- The pool: the page prints paving only.
 - The spouts themselves and the goddess figures: the kit has no spout or figure piece. The shrines stand for the spouts, the gilt one for the golden spout.
 - Shrine spacing, the pillar's height and the side of the court the spouts are on are read from the photos, not from a survey.
 

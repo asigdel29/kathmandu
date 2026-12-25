@@ -9,9 +9,10 @@
     "#3F7DB3"
   ],
   "site": {
-    "kind": "terrace",
-    "height": 0.05,
-    "below": 10,
+    "kind": "page",
+    "height": 1,
+    "below": 6,
+    "paving": "#9E9385",
     "riverHalfWidth": 9
   },
   "params": {
@@ -25,6 +26,8 @@
         "yawDeg": 0,
         "scale": 1,
         "seedOffset": 10,
+        "ground": "fit",
+        "fitTo": "high",
         "params": {
           "width": 1.0,
           "height": 1.1,
@@ -46,6 +49,8 @@
         "yawDeg": 0,
         "scale": 1,
         "seedOffset": 11,
+        "ground": "fit",
+        "fitTo": "high",
         "params": {
           "width": 1.0,
           "height": 1.1,
@@ -67,6 +72,8 @@
         "yawDeg": 0,
         "scale": 1,
         "seedOffset": 12,
+        "ground": "fit",
+        "fitTo": "high",
         "params": {
           "width": 1.0,
           "height": 1.1,
@@ -88,6 +95,8 @@
         "yawDeg": 0,
         "scale": 1,
         "seedOffset": 13,
+        "ground": "fit",
+        "fitTo": "high",
         "params": {
           "width": 1.0,
           "height": 1.1,
@@ -109,6 +118,8 @@
         "yawDeg": 0,
         "scale": 1,
         "seedOffset": 14,
+        "ground": "fit",
+        "fitTo": "high",
         "params": {
           "width": 1.0,
           "height": 1.1,
@@ -130,6 +141,8 @@
         "yawDeg": 0,
         "scale": 1,
         "seedOffset": 20,
+        "ground": "fit",
+        "fitTo": "high",
         "params": {
           "height": 5.5,
           "gilt": false
