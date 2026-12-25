@@ -6,7 +6,7 @@
  */
 import { Manifest, Nav, PropsFile, TileMeta } from '@ktm/schema';
 import { createHash } from 'node:crypto';
-import { packRoadFlat, roadSegments, type TileId } from '@ktm/geo';
+import { packRoadBlocks, roadSegments, type TileId } from '@ktm/geo';
 import { lod1Hash } from '../build/lod1.ts';
 import {
   MAX_LOD1_GZIP_BYTES, activityErrors, budgetErrors, heightCheck, issues as describe, kindErrors, navErrors, propErrors, seamErrors,
@@ -129,7 +129,15 @@ export async function validateWorld(opts: ValidateWorldOptions): Promise<WorldRe
   };
 
   const manifestRes = await request(`${opts.baseUrl}manifest.json`, 'manifest.json', 'GET');
-  const manifest = Manifest.parse(await manifestRes.json());
+  const manifestText = await manifestRes.text();
+  const manifest = Manifest.parse(JSON.parse(manifestText));
+  // the game reads the compact file first: one from another publish would answer for the world, so the run stops on it
+  const compact = await fetchRetry(counted, `${opts.baseUrl}manifest.v2.json`, {}, retry);
+  if (compact.status !== 404) {
+    if (!compact.ok) throw new Error(`manifest.v2.json: HTTP ${compact.status}`);
+    const { of } = await compact.json() as { of?: string };
+    if (of !== createHash('sha256').update(manifestText).digest('hex')) throw new Error('manifest.v2.json was not made from this manifest.json: publish both files of one build (docs/release.md)');
+  }
   const unknown = (opts.only ?? []).filter((id) => !manifest.tiles[id]);
   if (unknown.length) throw new Error(`not in the manifest: ${unknown.join(', ')}`);
   const ids = (opts.only ? [...new Set(opts.only)] : Object.keys(manifest.tiles)).sort();
@@ -249,15 +257,25 @@ export async function validateWorld(opts: ValidateWorldOptions): Promise<WorldRe
   // the road mask must be the one that the published nav files give; a run over some tiles only cannot tell
   if (manifest.roadFlat && !opts.only) {
     const wrong = (message: string) => issues.push({ tile: 'roadflat', level: 'error', kind: 'roadflat', message });
-    const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
-    const made = sha(packRoadFlat(ids as TileId[], (id) => outcomes.get(id)?.roads));
-    if (made !== manifest.roadFlat) wrong(`the manifest names mask ${manifest.roadFlat}, the nav files give ${made}`);
-    try {
-      const res = await request(`${opts.baseUrl}roadflat/${manifest.roadFlat}.bin`, `roadflat/${manifest.roadFlat}.bin`, 'GET');
-      if (sha(new Uint8Array(await res.arrayBuffer())) !== manifest.roadFlat) wrong('the published mask does not have the bytes of its name');
-    } catch (e) { wrong((e as Error).message); }
+    const { hash, blocks } = manifest.roadFlat;
+    const made = packRoadBlocks(ids as TileId[], (id) => outcomes.get(id)?.roads);
+    if (maskName(made) !== hash || [...made.keys()].join(' ') !== blocks) wrong(`the manifest names mask ${hash}, the nav files give ${maskName(made)}`);
+    else for (const [block, bytes] of made) {
+      const file = `roadflat/${hash}/${block}.bin`;
+      try {
+        const res = await request(`${opts.baseUrl}${file}`, file, 'GET');
+        if (!Buffer.from(await res.arrayBuffer()).equals(bytes)) wrong(`${file}: the published bytes are not the ones of this mask`);
+      } catch (e) { wrong((e as Error).message); }
+    }
   }
   return { baseUrl: opts.baseUrl, tiles: ids.length, ok: ids.length - withErrors, withErrors, withWarnings, byTileKind, issues, requests };
+}
+
+/** The name a road mask is published under: the sha256 of its blocks' names, lengths and bytes. */
+export function maskName(files: ReadonlyMap<string, Uint8Array>): string {
+  const all = createHash('sha256');
+  for (const [block, bytes] of files) all.update(`${block} ${bytes.length}\n`).update(bytes);
+  return all.digest('hex');
 }
 
 /** `n thing` or `n things`. */

@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { footprintInHeroFrame, GRID, TILE_SIZE_M, lonLatToLocal, tileId, tileIndexAt } from '@ktm/geo';
 import { Hero, Manifest, PaperRecipe, TileMeta } from '@ktm/schema';
+import { packManifest } from '@ktm/schema/manifest-compact';
 import { PATHS } from '../paths.ts';
 import { readLod1 } from '../build/lod1.ts';
 import { addRoadMask } from '../build/roadflat.ts';
@@ -63,6 +65,15 @@ export function buildManifest(o: ManifestOptions): Manifest {
   });
 }
 
+/** Both files of one manifest: `manifest.json`, and the same facts packed for the first frame (`manifest.v2.json`). */
+export function writeManifest(manifest: Manifest, dir: string): string[] {
+  const full = `${dir}/manifest.json`, compact = `${dir}/manifest.v2.json`;
+  const text = JSON.stringify(manifest, null, 2);
+  writeFileSync(full, text);
+  writeFileSync(compact, JSON.stringify(packManifest(manifest, createHash('sha256').update(text).digest('hex'))));
+  return [full, compact];
+}
+
 /** Remote (http/https) or local manifest to merge with. A missing remote manifest (404) means a first publish. */
 export async function loadMergeSource(src: string): Promise<Manifest | undefined> {
   if (/^https?:\/\//.test(src)) {
@@ -86,8 +97,7 @@ export async function run(args: string[]): Promise<void> {
   const manifest = buildManifest({ tilesDir: PATHS.tiles, worldDir: PATHS.world, baseUrl, merge });
   // made from the nav files that this manifest points at, so the two cannot disagree
   await addRoadMask(manifest, PATHS.tiles, PATHS.dist);
-  const out = `${PATHS.dist}/manifest.json`;
-  writeFileSync(out, JSON.stringify(manifest, null, 2));
+  const out = writeManifest(manifest, PATHS.dist);
   console.log(`manifest: ${Object.keys(manifest.tiles).length} tiles, ${Object.keys(manifest.heroes).length} heroes`);
-  console.log(`output: ${out}`);
+  console.log(`output: ${out.join(' ')}`);
 }

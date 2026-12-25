@@ -43,9 +43,9 @@ describe('landmarkGround', () => {
 
   it('leaves the live client alone: a manifest with the new keys reads and builds the same landmark', () => {
     // a client from before the keys reads the entry and hands the recipe, unchanged, to its strict check
-    const plain = readManifest(world({})), keyed = readManifest(world({ ground: 'smooth' }, { roadFlat: 'a'.repeat(64) }));
+    const plain = readManifest(world({})), keyed = readManifest(world({ ground: 'smooth' }, { roadFlat: { hash: 'a'.repeat(64), blocks: '2_2' } }));
     expect(PaperRecipe.parse(keyed.heroes.a!.paper)).toEqual(PaperRecipe.parse(plain.heroes.a!.paper));
-    expect(Manifest.safeParse(world({ ground: 'smooth' }, { roadFlat: 'a'.repeat(64) })).success).toBe(Manifest.safeParse(world({})).success);
+    expect(Manifest.safeParse(world({ ground: 'smooth' }, { roadFlat: { hash: 'a'.repeat(64), blocks: '2_2' } })).success).toBe(Manifest.safeParse(world({})).success);
     // and why the key is not in the recipe
     expect(PaperRecipe.safeParse({ ...hero.paper, site: { ground: 'smooth' } }).success).toBe(false);
   });

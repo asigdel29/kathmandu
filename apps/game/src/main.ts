@@ -826,9 +826,9 @@ async function main(): Promise<void> {
   if (config.traffic && !lean) await driveKit!.prewarmVehicles(look.paper, driveKit!.tunings.vehicles);
   performance.mark('ktm:vehicles');
   // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
-  // A player's start does not wait here: the loading screen gives them a few seconds, and what is not in by then follows in play.
+  // A player's visit asks for them when the first frame is out (the loop, and the loading screen before it goes): their code is not the first frame's.
   renderer.domElement.addEventListener('webglcontextrestored', () => heroes.reprint());
-  if (lean) void heroes.update(streamer.loaded()); else await heroes.update(streamer.loaded());
+  if (!lean) await heroes.update(streamer.loaded());
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
   // The street view then looks down the longest road leaving that node.
   const anchor = target ? lonLatToLocal(target.lon, target.lat) : undefined;
@@ -1472,7 +1472,7 @@ async function main(): Promise<void> {
   for (const v of vehicles) v.syncVisual(STEP);
   debug.vehicles = vehicles.length;
   debug.driving = startVehicle ?? null;
-  if (lean) void heroes.update(streamer.loaded()); else await heroes.update(streamer.loaded());
+  if (!lean) await heroes.update(streamer.loaded());
   debug.trafficCount = traffic?.count ?? 0;
   debug.pedCount = peds?.count ?? 0;
   // Explore opens with no one standing in the world: the hero waits, hidden and off the physics, until Walk drops him.

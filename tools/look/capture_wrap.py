@@ -42,6 +42,8 @@ if manifest:
     def patched_new_page(self, *a, **kw):
         page = new_page(self, *a, **kw)
         page.route('**/manifest.json', answer)
+        # the game asks for the compact file first: a 404 makes it read the pinned manifest.json
+        page.route('**/manifest.v2.json', lambda route: route.fulfill(status=404, headers={'Access-Control-Allow-Origin': '*'}))
         return page
 
     Browser.new_page = patched_new_page

@@ -1,6 +1,6 @@
 // The road mask: which grid points a road takes, that two neighbours agree, and that a broken file is refused.
 import { describe, expect, it } from 'vitest';
-import { isDrivable, packRoadFlat, readRoadFlat, roadSegments, type RoadNav } from './roadFlat.ts';
+import { isDrivable, packRoadBlocks, packRoadFlat, readRoadFlat, roadBlock, roadSegments, type RoadNav } from './roadFlat.ts';
 import { GRID, tileId, type TileId } from './grid.ts';
 
 const edge = (cls: string, lanes: number) => ({ from: 'a', to: 'b', cls, lanes, width: 4 });
@@ -40,5 +40,18 @@ describe('road mask', () => {
     // cut after a whole entry
     const two = packRoadFlat(['x10_y10', 'x11_y10'], () => Float32Array.from([0, 400, 800, 400, 6]));
     expect(() => readRoadFlat(two.subarray(0, 6 + (two.length - 6) / 2))).toThrow(/road mask/);
+  });
+
+  it('splits into blocks that give each tile the answer of the whole, and have no file without a road', () => {
+    const tiles: TileId[] = ['x07_y10', 'x08_y10', 'x20_y20'];
+    const roads = (id: TileId) => (id === 'x07_y10' ? Float32Array.from([0, 400, 800, 300, 8]) : undefined);
+    const whole = readRoadFlat(packRoadFlat(tiles, roads)), blocks = packRoadBlocks(tiles, roads);
+    expect([...blocks.keys()]).toEqual(['0_1', '1_1']); // x20_y20 has no road near it
+    for (const id of ['x07_y10', 'x08_y10'] as const) {
+      // a Node Buffer, as the publish checks read a file: a second read must find it unchanged
+      const read = readRoadFlat(Buffer.from(blocks.get(roadBlock(id))!));
+      read(id);
+      for (let z = 0; z <= 800; z += 12.5) for (let x = -12.5; x <= 812.5; x += 12.5) expect(read(id)(x, z)).toBe(whole(id)(x, z));
+    }
   });
 });

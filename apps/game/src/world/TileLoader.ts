@@ -1,7 +1,7 @@
 import { once } from '../boot/once.ts';
 import * as THREE from 'three';
 import { tileGltfLoader } from './tileGltf.ts';
-import { HEIGHTMAP_N, inGrid, parseTileId, TILE_SIZE_M, tileId, tileOrigin, type TileId, type UnderRoad } from '@ktm/geo';
+import { HEIGHTMAP_N, inGrid, parseTileId, TILE_SIZE_M, tileId, tileOrigin, type TileId, type UnderRoad, roadBlock } from '@ktm/geo';
 import type { LabelsFile, Manifest, Nav, Places, PropsFile, ShopsFile, StopsFile, TileMeta, Transit } from '@ktm/schema';
 import { nextFrame } from '../frame.ts';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
@@ -22,6 +22,8 @@ export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+
 type TileSchemas = typeof import('./tileSchemas.ts');
 const schemasOnce = once((): Promise<TileSchemas> => import('./tileSchemas.ts'));
 export interface LoadedTile {
+  /** Set when the tile was printed without its road rule, which was late: resolves true when the rule is here (the streamer then prints the tile again). */
+  roadLate?: Promise<boolean>;
   id: TileId; lod: Lod;
   /** Drawn from the tile's LOD-1 variant while the full tile is on its way: standing blocks with printed roofs, no props, nav or physics (`lod` is 1). */
   preview?: boolean;
@@ -107,8 +109,8 @@ export function wetTiles(heroes: Manifest['heroes']): { i: number; j: number }[]
   return Object.values(heroes).filter((h) => (h.paper as { site?: { water?: unknown } } | undefined)?.site?.water).map((h) => parseTileId(h.tile));
 }
 
-/** How long the first full tile waits for the road mask; after that this run draws the relief without it. */
-const ROAD_WAIT_MS = 10_000;
+/** How long a tile that is ready to print waits for its road mask; after that it prints without, and again when the mask comes. */
+const ROAD_WAIT_MS = 2_000;
 
 /** Whether ground flat by decree can lie on a tile: it meets the aerodrome box, or it is a water hero's tile or one next to it. */
 export function decreeReaches(id: TileId, wet: readonly { i: number; j: number }[]): boolean {
@@ -129,8 +131,8 @@ export class TileLoader {
    */
   private decree = once((): Promise<TileWater> => this.importDecree().then((k) => k.groundDecree(this.manifest.heroes ?? {})));
   private wet: { i: number; j: number }[];
-  /** The smooth ground under the car roads, once asked for (`roadGround`). */
-  private road?: Promise<((id: TileId) => UnderRoad) | undefined>;
+  /** The road rule of each block of tiles, once asked for (`roadRule`). */
+  private roads = new Map<string, Promise<((id: TileId) => UnderRoad) | undefined>>();
   constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials,
     private importDecree: () => Promise<typeof import('./groundDecree.ts')> = () => import('./groundDecree.ts')) {
     this.wet = wetTiles(manifest.heroes ?? {});
@@ -189,18 +191,24 @@ export class TileLoader {
   }
 
   /**
-   * The map's road rule (roadFlat.ts), its code and its mask asked for with the first full tile. Undefined when the map
-   * has no mask, or it cannot be read, or it is not there in ROAD_WAIT_MS: a tile waits no longer for it. The answer is
-   * kept, whichever it is, so all tiles of a run agree on their borders.
+   * The road rule of a tile's block (roadFlat.ts), its mask file and its code asked for together by the block's first
+   * full tile. Undefined when the map has no mask. Resolves undefined when the file cannot be read; that answer is kept.
    */
-  private roadGround(): Promise<((id: TileId) => UnderRoad) | undefined> {
-    if (!this.manifest.roadFlat) return Promise.resolve(undefined);
-    return (this.road ??= new Promise((done) => {
-      const late = setTimeout(() => { console.warn(`road mask: not there in ${ROAD_WAIT_MS / 1000} s`); done(undefined); }, ROAD_WAIT_MS);
-      import('./roadFlat.ts').then((k) => k.loadRoadGround(this.base, this.manifest))
-        .then(done, (e: unknown) => { console.warn('road mask:', e); done(undefined); })
-        .finally(() => clearTimeout(late));
-    }));
+  private roadRule(id: TileId): Promise<((id: TileId) => UnderRoad) | undefined> | undefined {
+    const mask = this.manifest.roadFlat;
+    if (!mask) return undefined;
+    const block = roadBlock(id);
+    let p = this.roads.get(block);
+    if (!p) {
+      const file = mask.blocks.split(' ').includes(block)
+        ? tileFile(`${this.base}roadflat/${mask.hash}/${block}.bin`, bytesOf, { init: this.init }).then((b) => { if (!b) throw new Error(`${block}: HTTP 404`); return b; })
+        : Promise.resolve(null);
+      p = Promise.all([import('./roadFlat.ts'), file])
+        .then(([k, bytes]) => k.blockGround(bytes, this.manifest.heroes ?? {}))
+        .catch((e: unknown) => { console.warn('road mask:', e); return undefined; });
+      this.roads.set(block, p);
+    }
+    return p;
   }
 
   /**
@@ -224,19 +232,21 @@ export class TileLoader {
     // The metadata lists the tile's files: an optional one that is not listed is not asked for (a tile with no list is asked for all).
     const metaP = this.json(id, 'meta.json', trustedMeta, wanted);
     const listed = (file: string, m: TileMeta) => !m.bytes || file in m.bytes;
-    // A preview asks for no mask and no code for it: the first frame carries neither.
-    const roadsP = preview ? undefined : this.roadGround();
+    // Asked for with the tile's files. A preview asks for no mask and no code for it: the first frame carries neither.
+    const roadsP = preview ? undefined : this.roadRule(id);
     const [meta, height, terrain, water, ...rest] = await Promise.all([
       metaP, this.heightOf(id), this.glb(id, 'terrain.glb', false, wanted),
       metaP.then((m) => (listed('water.glb', m) ? this.glb(id, 'water.glb', false, wanted) : undefined)),
       ...around.map(([dc, dr]) => { const n = tileId(here.i + dc, here.j + dr); return preview ? Promise.resolve(this.heightsIn.get(n)) : this.heightOf(n); }),
     ]);
     if (!height) throw new Error('height.f32: missing');
-    const underRoad = (await roadsP)?.(id);
+    const rule = roadsP && await Promise.race([roadsP, new Promise<'late'>((r) => { setTimeout(r, ROAD_WAIT_MS, 'late'); })]);
+    const underRoad = rule === 'late' ? undefined : rule?.(id);
     const near = new Map<string, Float32Array | undefined>(around.map(([dc, dr], k) => [`${dc},${dr}`, rest[k]]));
     const hw = await this.ground(id), wt = waterTriangles(water, o.x, o.z);
     hw?.dry(id, water);
     const tile: LoadedTile = { id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, meta, height, page: undefined as unknown as TilePage, waterTris: hw ? hw.boats(wt) : wt };
+    if (rule === 'late') tile.roadLate = roadsP!.then((r) => r !== undefined);
     // every mesh of the tile is culled by this sphere: none scans its vertices for its own when it is first in view
     const sphere = tileSphere(height);
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;

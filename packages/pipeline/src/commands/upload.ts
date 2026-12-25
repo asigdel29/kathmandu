@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
 import { parseTileId, RANGE_KEYS } from '@ktm/geo';
-import { TileMeta } from '@ktm/schema';
+import { TileMeta, type Manifest } from '@ktm/schema';
 import { PATHS } from '../paths.ts';
 import { lod1Dir, readLod1 } from '../build/lod1.ts';
 
@@ -41,10 +41,10 @@ export function lod1Uploads(id: string, tilesDir: string = PATHS.tiles): UploadI
   return [{ file: `${lod1Dir(dir)}/buildings.glb`, key: `tiles/${id}/${lod1.hash}/lod1/buildings.glb`, contentType: mime('buildings.glb'), cacheControl: IMMUTABLE, skipIfExists: true, contentEncoding: 'gzip' }];
 }
 
-export function manifestUpload(distDir: string = PATHS.dist): UploadItem {
-  const file = `${distDir}/manifest.json`;
-  if (!existsSync(file)) throw new Error('no dist/manifest.json; run: bun run pipeline manifest');
-  return { file, key: 'manifest.json', contentType: 'application/json', cacheControl: 'no-cache', skipIfExists: false };
+export function manifestUpload(distDir: string = PATHS.dist, key: 'manifest.json' | 'manifest.v2.json' = 'manifest.json'): UploadItem {
+  const file = `${distDir}/${key}`;
+  if (!existsSync(file)) throw new Error(`no dist/${key}; run: bun run pipeline manifest`);
+  return { file, key, contentType: 'application/json', cacheControl: 'no-cache', skipIfExists: false };
 }
 
 const RANGE_CACHE = 'public, max-age=3600';
@@ -63,12 +63,15 @@ function rangeBuilt(distDir: string): boolean {
   return existsSync(`${distDir}/range/range.bin.gz`) && existsSync(`${distDir}/range/peaks.json`);
 }
 
-/** The manifest, with the far range when it was built: a world rebuild that skipped the range still publishes its manifest. */
+/** Both manifest files (the game reads the compact one first, so one never goes up without the other), with the far range when it was built: a world rebuild that skipped the range still publishes its manifest. */
 export function manifestUploads(distDir: string = PATHS.dist): UploadItem[] {
-  const items = [manifestUpload(distDir)];
-  // the road mask goes up before the manifest that names it
-  const { roadFlat } = JSON.parse(readFileSync(items[0]!.file, 'utf8')) as { roadFlat?: string };
-  if (roadFlat) items.unshift({ file: `${distDir}/roadflat/${roadFlat}.bin`, key: `roadflat/${roadFlat}.bin`, contentType: 'application/octet-stream', cacheControl: IMMUTABLE, skipIfExists: true, contentEncoding: 'gzip' });
+  const items = [manifestUpload(distDir), manifestUpload(distDir, 'manifest.v2.json')];
+  // the road mask's files go up before the manifest that names them
+  const { roadFlat } = JSON.parse(readFileSync(items[0]!.file, 'utf8')) as { roadFlat?: Manifest['roadFlat'] };
+  items.unshift(...(roadFlat ? roadFlat.blocks.split(' ') : []).map((block): UploadItem => {
+    const key = `roadflat/${roadFlat!.hash}/${block}.bin`;
+    return { file: `${distDir}/${key}`, key, contentType: 'application/octet-stream', cacheControl: IMMUTABLE, skipIfExists: true, contentEncoding: 'gzip' };
+  }));
   if (rangeBuilt(distDir)) items.push(...rangeUploads(distDir));
   return items;
 }

@@ -206,4 +206,24 @@ describe('overlapping reconciliations', () => {
     const twice = [...counts].filter(([, n]) => n > 1).map(([l]) => l);
     expect(twice).toEqual([]);
   });
+
+  it('prints a tile again when its road rule comes late, once, and leaves the first print up until then', async () => {
+    const f = fakeLoader(() => false);
+    let came!: (v: boolean) => void;
+    const late = new Promise<boolean>((r) => { came = r; });
+    let prints = 0;
+    const load = f.loader.load.bind(f.loader);
+    f.loader.load = (id: TileId, lod: Lod, preview?: boolean) => load(id, lod, preview).then((t) => (t && id === here && prints++ === 0 ? { ...t, roadLate: late } : t));
+    const s = streamerOf(f.loader, false);
+    const done = s.update(centre(), 'nearest', 0);
+    await f.release(`${here}:0`);
+    await done;
+    const first = s.loaded().get(here)!;
+    expect(first.roadLate).toBe(late);
+    came(true);
+    await f.release(`${here}:0`);
+    expect(s.loaded().get(here)).not.toBe(first);
+    expect(s.loaded().get(here)!.roadLate).toBeUndefined();
+    expect(f.log.filter((l) => l === `${here}:0`)).toHaveLength(2);
+  });
 });

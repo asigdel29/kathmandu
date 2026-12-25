@@ -35,14 +35,47 @@ Each warning is `buildings.glb: empty layer` or `roads.glb: empty layer`: the op
 on that tile (forest, fields, hills). The check reports an empty layer as a warning, not as an error. Run with
 `--warnings` to list them.
 
+## Publish and roll back the map
+
+The map has two manifest files: `manifest.json` and `manifest.v2.json`. The game reads `manifest.v2.json` first.
+Always publish, restore and remove them as a pair. Publish the game before the first compact file.
+
+1. Before a publish, save the two live files. The second command fails when the host has no compact file.
+
+```sh
+mkdir -p dist/rollback
+curl -fsS "${WORLD_BASE_URL}manifest.json" -o dist/rollback/manifest.json
+curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o dist/rollback/manifest.v2.json
+```
+
+2. Publish: `bun run pipeline upload --manifest`.
+3. Check: `bun run pipeline validate-all`.
+
+To roll back, put the two saved files back:
+
+```sh
+wrangler r2 object put kathmandu-world/manifest.json --remote --file dist/rollback/manifest.json --content-type application/json --cache-control no-cache
+wrangler r2 object put kathmandu-world/manifest.v2.json --remote --file dist/rollback/manifest.v2.json --content-type application/json --cache-control no-cache
+```
+
+If you saved no `manifest.v2.json`, put back `manifest.json` and remove the compact file:
+
+```sh
+wrangler r2 object put kathmandu-world/manifest.json --remote --file dist/rollback/manifest.json --content-type application/json --cache-control no-cache
+wrangler r2 object delete kathmandu-world/manifest.v2.json --remote
+```
+
+Then run `bun run pipeline validate-all` again.
+
 ## The road mask
 
 A road that cars drive on has no contour card under it. The game reads where those roads are from one file, the road
-mask (`roadflat/<sha256>.bin`, `packages/geo/src/roadFlat.ts`). The manifest names it in `roadFlat`.
+mask (`roadflat/<hash>/<block>.bin`, `packages/geo/src/roadFlat.ts`): one file for each block of 8 x 8 tiles that has a
+car road. The manifest names the set in `roadFlat`.
 
 - `bun run pipeline manifest` makes the mask from the nav files that the manifest points at. It reads a local build
   when it has one, and the world host for every other tile. It stops when a nav file cannot be read.
-- `bun run pipeline upload --manifest` uploads the mask before the manifest. No tile is built or uploaded again.
+- `bun run pipeline upload --manifest` uploads the mask's files before the manifest. No tile is built or uploaded again.
 - `bun run pipeline validate-all` makes the mask again from the published nav files. It gives an error of kind
   `roadflat` when the result is not the mask that the manifest names.
 
@@ -59,24 +92,21 @@ export WORLD_BASE_URL=https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/
 export WRANGLER='bunx wrangler@4.122.0'
 bun install --frozen-lockfile
 test ! -e dist
-# keep the manifest of today for the way back
-curl -fsS "${WORLD_BASE_URL}manifest.json" -o manifest.before.json
-# make the mask and the new manifest (reads one nav file for each tile)
+# keep the two manifest files of today for the way back
+mkdir -p rollback
+curl -fsS "${WORLD_BASE_URL}manifest.json" -o rollback/manifest.json
+curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o rollback/manifest.v2.json  # fails when the host has none yet
+# make the mask and the new manifest files (reads one nav file for each tile)
 bun run pipeline manifest --merge "${WORLD_BASE_URL}manifest.json"
-# upload the mask first, then the manifest
+# upload the mask's files first, then the two manifest files
 bun run pipeline upload --manifest
 bun run pipeline validate-all
 ```
 
 The manifest also takes the landmark recipes of the checkout. Compare `dist/manifest.json` with
-`manifest.before.json` before the upload.
+`rollback/manifest.json` before the upload.
 
-The way back is the old manifest. The mask stays on the host, and no app reads it then.
-
-```sh
-$WRANGLER r2 object put kathmandu-world/manifest.json --remote --file manifest.before.json \
-  --content-type application/json --cache-control no-cache
-```
+The way back is the two old files, as in the steps above. The mask stays on the host, and no app reads it then.
 
 ## After a publish: move the pinned manifest
 
@@ -85,6 +115,7 @@ in a pull request:
 
 ```sh
 curl -fsS "${WORLD_BASE_URL}manifest.json" -o tools/world-pin/manifest.json
+curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o tools/world-pin/manifest.v2.json
 ```
 
 Then refresh the reference frames that the new map changes (`docs/runbooks/look.md`).

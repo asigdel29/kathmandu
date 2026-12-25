@@ -1,7 +1,8 @@
 /**
  * The road mask: the points of the 12.5 m height grid under which no contour card is printed, because a road that cars
- * drive on lies there. The pipeline makes one mask for the whole map from the nav graphs it publishes; the game reads it.
- * One mask for all tiles, so two neighbours give their shared points the same answer.
+ * drive on lies there. The pipeline makes it for the whole map from the nav graphs it publishes, one file for each block
+ * of tiles; the game reads the blocks about the player. A tile's entry is in its own block and holds its ring of points,
+ * made from the roads of all the tiles around it, so two neighbours give their shared points the same answer.
  */
 import { HEIGHTMAP_N, TILE_SIZE_M } from './constants.ts';
 import { inGrid, parseTileId, tileId, type TileId } from './grid.ts';
@@ -28,6 +29,14 @@ const MAGIC = [75, 82, 70, 49]; // "KRF1"
 const HEAD = MAGIC.length + 2;
 /** Bytes of one row of grid points (one bit each), of a tile's rows, and of its entry: its column, its row, its rows. */
 const ROW = Math.ceil(F / 8), BYTES = F * ROW, ENTRY = 2 + BYTES;
+
+/** Tiles along one side of a block: the mask is one file for each block, so a start needs only the few kB about it. */
+const BLOCK = 8;
+/** The block that a tile's entry is in: the name of its file. */
+export function roadBlock(id: TileId): string {
+  const { i, j } = parseTileId(id);
+  return `${Math.floor(i / BLOCK)}_${Math.floor(j / BLOCK)}`;
+}
 
 /** A tile's car roads as five numbers each (ax, az, bx, bz, width), tile-local metres. */
 export function roadSegments(nav: RoadNav): Float32Array {
@@ -86,6 +95,15 @@ export function packRoadFlat(tiles: readonly TileId[], roads: (id: TileId) => Fl
   return out;
 }
 
+/** The mask's files by block name: each a `packRoadFlat` of the block's tiles. A block with no road has no file. */
+export function packRoadBlocks(tiles: readonly TileId[], roads: (id: TileId) => Float32Array | undefined): Map<string, Uint8Array> {
+  const blocks = new Map<string, TileId[]>();
+  for (const id of [...tiles].sort()) { const name = roadBlock(id); blocks.set(name, [...(blocks.get(name) ?? []), id]); }
+  const out = new Map<string, Uint8Array>();
+  for (const name of [...blocks.keys()].sort()) { const bytes = packRoadFlat(blocks.get(name)!, roads); if (bytes.length > HEAD) out.set(name, bytes); }
+  return out;
+}
+
 /** Whether the grid point nearest to a tile-local position is under a road. */
 export type UnderRoad = (x: number, z: number) => boolean;
 
@@ -95,7 +113,8 @@ export function readRoadFlat(bytes: Uint8Array): (id: TileId) => UnderRoad {
   const tiles = new Map<TileId, Uint8Array>();
   for (let at = HEAD; at < bytes.length; at += ENTRY) tiles.set(tileId(bytes[at]!, bytes[at + 1]!), bytes.subarray(at + 2, at + ENTRY));
   return (id) => {
-    const bits = tiles.get(id)?.slice(); // a copy: each row is made whole from the one above
+    // a copy, as each row is made whole from the one above (`slice` of a Node Buffer is no copy)
+    const stored = tiles.get(id), bits = stored && new Uint8Array(stored);
     if (bits) for (let k = ROW; k < BYTES; k++) bits[k]! ^= bits[k - ROW]!;
     return (x, z) => {
       const c = Math.round(x / CELL) + 1, r = Math.round(z / CELL) + 1;

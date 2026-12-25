@@ -1,9 +1,10 @@
 // The road mask of a manifest: made from the nav files it points at, named by its bytes, and uploaded before the manifest.
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { readRoadFlat } from '@ktm/geo';
 import type { Manifest } from '@ktm/schema';
+import { writeManifest } from '../commands/manifest.ts';
 import { manifestUploads } from '../commands/upload.ts';
 import { addRoadMask, roadMask } from './roadflat.ts';
 
@@ -16,10 +17,11 @@ describe('road mask of a manifest', () => {
   it('reads the published nav files, and writes a file that the manifest names and the upload sends first', async () => {
     const dist = mkdtempSync(`${tmpdir()}/ktm-mask-`), m = manifest();
     await addRoadMask(m, `${dist}/tiles`, dist, host);
-    const bytes = readFileSync(`${dist}/roadflat/${m.roadFlat}.bin`);
+    expect(m.roadFlat!.blocks).toBe('1_1');
+    const bytes = readFileSync(`${dist}/roadflat/${m.roadFlat!.hash}/1_1.bin`);
     expect(readRoadFlat(bytes)('x10_y10')(400, 400)).toBe(true);
-    writeFileSync(`${dist}/manifest.json`, JSON.stringify(m));
-    expect(manifestUploads(dist).map((i) => i.key)).toEqual([`roadflat/${m.roadFlat}.bin`, 'manifest.json']);
+    writeManifest(m, dist);
+    expect(manifestUploads(dist).map((i) => i.key)).toEqual([`roadflat/${m.roadFlat!.hash}/1_1.bin`, 'manifest.json', 'manifest.v2.json']);
   });
 
   it('throws when a nav file cannot be read, so no wrong mask is published', async () => {

@@ -1,23 +1,18 @@
 /**
  * Where the game prints no contour card for the sake of a road: under the roads that cars drive on (the map's road mask,
  * @ktm/geo), except on and about a landmark's footprint; and on a footprint whose landmark asks for smooth ground.
- * It feeds the same decree as the airfield and standing water (tilePage's `flat`). Loaded with the first full tile.
+ * It feeds the same decree as the airfield and standing water (tilePage's `flat`). Loaded with the first full tile;
+ * TileLoader asks for the mask's files.
  */
 import { HEIGHTMAP_N, lonLatToLocal, readRoadFlat, TILE_SIZE_M, tileOrigin, type TileId, type UnderRoad } from '@ktm/geo';
 import type { Manifest } from '@ktm/schema';
-import { tileFile } from './tileFetch.ts';
 
 /** The height grid's spacing, m (12.5). */
 const CELL = TILE_SIZE_M / (HEIGHTMAP_N - 1);
 
-/**
- * The map's rule for one tile after another: whether a tile-local position gets no card. Rejects when the manifest names
- * a mask that cannot be read; the relief is then as it was without one.
- */
-export async function loadRoadGround(base: string, manifest: Pick<Manifest, 'roadFlat' | 'heroes'>): Promise<(id: TileId) => UnderRoad> {
-  const bytes = await tileFile(`${base}roadflat/${manifest.roadFlat}.bin`, (r) => r.arrayBuffer());
-  if (!bytes) throw new Error('road mask: HTTP 404');
-  return roadGround(readRoadFlat(new Uint8Array(bytes)), landmarkGround(manifest.heroes ?? {}));
+/** The rule of the tiles of one block, from the block's mask file; `null` for a block with no file (no car road on it). */
+export function blockGround(file: ArrayBuffer | null, heroes: Manifest['heroes']): (id: TileId) => UnderRoad {
+  return roadGround(file ? readRoadFlat(new Uint8Array(file)) : () => () => false, landmarkGround(heroes));
 }
 
 /** The mask and what the landmarks say, put together for each tile. */
