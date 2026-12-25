@@ -114,6 +114,28 @@ describe('the print service hands jobs to the first worker that is free', () => 
     expect(settled).toContain('c');
   });
 
+  it('puts the player\'s own figure ahead of every job that waits, the long ones too', async () => {
+    const prints = await load();
+    const of = (j: object) => void prints.prepare(j as unknown as Parameters<typeof prints.prepare>[0]);
+    for (const slug of ['a', 'b', 'c', 'd']) of({ kind: 'hero', slug });
+    of({ kind: 'puppet', puppet: 'hero' });
+    const [w0] = FakeWorker.all;
+    w0!.answer(w0!.sent[0]!.id);
+    expect(w0!.sent.map((s) => s.job.kind)).toEqual(['hero', 'puppet', 'hero']); // the figure is short, so the next long one waits behind it
+  });
+
+  it('prints the walls and roofs the tiles wait for ahead of the long jobs that wait', async () => {
+    const prints = await load();
+    const of = (j: object) => void prints.prepare(j as unknown as Parameters<typeof prints.prepare>[0]);
+    for (const slug of ['a', 'b']) of({ kind: 'hero', slug });
+    of({ kind: 'terminals' });
+    of({ kind: 'facades', style: 0 });
+    of({ kind: 'roofs', roof: 0 });
+    const [w0] = FakeWorker.all;
+    w0!.answer(w0!.sent[0]!.id);
+    expect(w0!.sent.map((s) => s.job.kind)).toEqual(['hero', 'facades', 'roofs']);
+  });
+
   it('asks a build that is still in flight once', async () => {
     const prints = await load();
     const a = prints.prepare(job('same')), b = prints.prepare(job('same'));
