@@ -14,8 +14,10 @@ export type FreeShare = (from: THREE.Vector3, to: THREE.Vector3) => number;
 const EYE_M = 1.2;
 /** Kept between the camera and what stops it, m. */
 const MARGIN_M = 0.5;
-/** The shortest arm, m. */
+/** The shortest arm, m; while driving it is also not shorter than the vehicle, whose roof would fill the screen. */
 const MIN_ARM_M = 2.5;
+/** While driving, the most that the arm comes in or lifts in a second, m: a corner is then a movement and not a jump. */
+const DRIVE_IN_MS = 16;
 /** With less than this share of the arm free, the camera looks for a steeper arm; it comes down when this much is free again. */
 const LIFT_BELOW = 0.7, DOWN_ABOVE = 0.9;
 /** The angle above the ground of the steepest arm, rad (86 degrees): nearly straight down on the vehicle, where a lane is open. */
@@ -41,26 +43,31 @@ export function freeOfWalls(walk: Pick<WalkWorld, 'grids'>, from: THREE.Vector3,
   return 1;
 }
 
-/** The arm of the game's camera: by the physics world while driving, by the walkers' walls on foot; none while sailing or flying. */
-export function followArm(follow: Pick<FollowCamera, 'mode'>, walk: Pick<WalkWorld, 'grids'>, host: Pick<PhysicsHost, 'physics'>): ReturnType<typeof cameraArm> {
+/**
+ * The arm of the game's camera: by the physics world while driving, by the walkers' walls on foot; none while sailing or flying.
+ * `vehicleM` answers the length of the driven vehicle, m.
+ */
+export function followArm(follow: Pick<FollowCamera, 'mode'>, walk: Pick<WalkWorld, 'grids'>, host: Pick<PhysicsHost, 'physics'>, vehicleM: () => number): NonNullable<FollowCamera['clearArm']> {
   const arm = cameraArm((a, b) => (follow.mode === 'drive' && host.physics ? host.physics.free(a, b, BALL_M) : freeOfWalls(walk, a, b)));
-  return (camera, target, dt, snap) => { if (follow.mode === 'drive' || follow.mode === 'foot') arm(camera, target, dt, snap); };
+  return (camera, target, dt, snap) => (follow.mode === 'drive' || follow.mode === 'foot' ? arm(camera, target, dt, snap, follow.mode === 'drive' ? vehicleM() : undefined) : 1);
 }
 
 /**
  * The arm of one camera. The call moves `camera` (where the chase camera put it) clear of what stands between it and
- * `target`; `snap` takes the new place at once (a teleport or a start).
+ * `target`; `snap` takes the new place at once (a teleport or a start). `vehicleM` is the length of the driven vehicle, and is
+ * absent on foot. The answer is the share of the arm in use (1 all of it).
  */
-export function cameraArm(free: FreeShare): (camera: THREE.Vector3, target: THREE.Vector3, dt: number, snap: boolean) => void {
+export function cameraArm(free: FreeShare): (camera: THREE.Vector3, target: THREE.Vector3, dt: number, snap: boolean, vehicleM?: number) => number {
   /** The share of the arm in use, and how far it is lifted (0 none, 1 all the way). */
   let share = 1, lift = 0, wanted = 0;
   const origin = new THREE.Vector3(), arm = new THREE.Vector3(), end = new THREE.Vector3();
   const ease = (from: number, to: number, fast: boolean, dt: number) => from + (to - from) * (1 - Math.exp(-dt / (fast ? FAST_S : SLOW_S)));
-  return (camera, target, dt, snap) => {
+  return (camera, target, dt, snap, vehicleM) => {
     origin.copy(target).y += EYE_M;
     arm.copy(camera).sub(origin);
     const length = arm.length();
-    if (length <= MIN_ARM_M) return;
+    if (length <= MIN_ARM_M) return 1;
+    const shortest = Math.max(MIN_ARM_M, vehicleM ?? 0), step = vehicleM === undefined ? Infinity : (DRIVE_IN_MS * dt) / length;
     const flat = Math.hypot(arm.x, arm.z), up = Math.atan2(arm.y, flat);
     /** The end of the arm lifted by the share `k`. */
     const lifted = (k: number) => {
@@ -74,10 +81,11 @@ export function cameraArm(free: FreeShare): (camera: THREE.Vector3, target: THRE
       const half = free(origin, lifted(0.5)), top = half >= LIFT_BELOW ? half : free(origin, lifted(1));
       wanted = Math.max(half, top) <= level + 0.1 ? 0 : top > half ? 1 : 0.5;
     }
-    lift = snap ? wanted : ease(lift, wanted, wanted > lift, dt);
+    lift = snap ? wanted : Math.min(ease(lift, wanted, wanted > lift, dt), lift + step);
     const open = lift < 0.01 ? level : free(origin, lifted(lift));
-    const room = open >= 1 ? 1 : Math.max(MIN_ARM_M, open * length - MARGIN_M) / length;
-    share = snap ? room : ease(share, room, room < share, dt);
+    const room = open >= 1 ? 1 : Math.min(1, Math.max(shortest, open * length - MARGIN_M) / length);
+    share = snap ? room : Math.max(ease(share, room, room < share, dt), share - step);
     camera.copy(origin).lerp(lifted(lift), share);
+    return share;
   };
 }

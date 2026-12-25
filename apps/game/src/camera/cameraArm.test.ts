@@ -6,6 +6,8 @@ import { WalkWorld } from '../physics/walker.ts';
 import { WallBuilder } from '../physics/walls.ts';
 import { Physics } from '../physics/Physics.ts';
 import { cameraArm, freeOfWalls, type FreeShare } from './cameraArm.ts';
+import { FollowCamera } from './FollowCamera.ts';
+import type { Input } from '../input/Input.ts';
 
 const target = new THREE.Vector3(0, 1, 0);
 /** Where the chase camera puts itself: 11 m behind (+z) and 8.7 m up. */
@@ -56,6 +58,44 @@ describe('cameraArm', () => {
     blocked = 1;
     expect(settle(arm, 12).distanceTo(target)).toBeLessThan(near + (far - near) * 0.35);
     expect(settle(arm, 300).distanceTo(target)).toBeCloseTo(far, 1);
+  });
+
+  it('comes in by steps while driving, and at once on a snap', () => {
+    let free = 1;
+    const arm = cameraArm(() => free);
+    const cam = new THREE.Vector3(), was = new THREE.Vector3();
+    const frame = (snap = false) => { arm(cam.copy(chase()), target, 1 / 60, snap, 4); return cam; };
+    was.copy(frame(true));
+    free = 0.2;
+    let largest = 0;
+    for (let i = 0; i < 120; i++) { frame(); largest = Math.max(largest, cam.distanceTo(was)); was.copy(cam); }
+    // 16 m/s in and as much up, in a frame of 1/60 s
+    expect(largest).toBeLessThan(0.6);
+    expect(cam.distanceTo(target)).toBeLessThan(6);
+    free = 1;
+    frame(true);
+    free = 0.2;
+    expect(frame(true).distanceTo(target)).toBeLessThan(6);
+  });
+
+  it('is not shorter than the driven vehicle', () => {
+    const eye = new THREE.Vector3(0, 2.2, 0), cam = chase();
+    cameraArm(() => 0)(cam, target, 1 / 60, true, 9.8);
+    expect(cam.distanceTo(eye)).toBeCloseTo(9.8, 5);
+  });
+});
+
+describe('FollowCamera on a short arm', () => {
+  it('turns to the followed point, so that it stays in the middle', () => {
+    const follow = new FollowCamera(new THREE.PerspectiveCamera(), 'follow');
+    const still = { lookDelta: { x: 0, y: 0 }, wheelDelta: 0 } as Input;
+    const at = new THREE.Vector3(0, 1, 0);
+    follow.update(0, at, still);
+    at.z -= 3; // the look-at point trails
+    const off = () => { follow.update(1e-3, at, still); follow.camera.updateMatrixWorld(); return Math.abs(at.clone().project(follow.camera).y); };
+    const long = off();
+    follow.clearArm = () => 0.2;
+    expect(off()).toBeLessThan(long * 0.7);
   });
 });
 

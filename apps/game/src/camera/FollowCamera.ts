@@ -33,6 +33,8 @@ const LEAD_MAX_SPEED_MS = 120;
 const DRIVE_YAW_TAU_S = 1.2;
 /** The look-at point sits this far above the followed point (the capsule centre is ~0.9 m above the feet). */
 const LOOK_HEIGHT_M = 0.1;
+/** On a short arm the view turns to the followed point by at most this much of the way back to the look-at point, so that the vehicle does not leave the screen at the bottom. */
+const SHORT_ARM_AIM_MIN = 0.6;
 const LOOK_RAD_PER_PX = 0.0025;
 const PITCH_DEG_PER_PX = 0.035;
 /** The wheel zooms the chase camera: a notch of 100 px is about 10 %. */
@@ -142,8 +144,11 @@ export class FollowCamera {
   /** Ground height (world Y) under a point, where known: the camera is held above it. */
   groundAt?: (x: number, z: number) => number | undefined;
 
-  /** Moves the placed camera clear of what stands between it and the followed point (`cameraArm.ts`); set once that code is in. */
-  clearArm?: (camera: THREE.Vector3, target: THREE.Vector3, dt: number, snap: boolean) => void;
+  /**
+   * Moves the placed camera clear of what stands between it and the followed point, and answers the share of the arm in use
+   * (`cameraArm.ts`); set once that code is in. No answer is all of it.
+   */
+  clearArm?: (camera: THREE.Vector3, target: THREE.Vector3, dt: number, snap: boolean) => number | undefined;
 
   constructor(readonly camera: THREE.PerspectiveCamera, public view: View) {
     camera.near = NEAR_M; camera.far = FAR_M;
@@ -204,8 +209,9 @@ export class FollowCamera {
     dioramaPosition(this.look, this.yaw, this.pitch, this.dist, cam.position);
     const g = this.groundAt?.(cam.position.x, cam.position.z);
     if (g !== undefined && Number.isFinite(g) && cam.position.y < g + MIN_CAMERA_ABOVE_GROUND_M) cam.position.y = g + MIN_CAMERA_ABOVE_GROUND_M;
-    this.clearArm?.(cam.position, target, dt, snap);
-    cam.lookAt(this.look);
+    const share = this.clearArm?.(cam.position, target, dt, snap) ?? 1;
+    // the look-at point leads and trails the vehicle; on a short, steep arm that much is past the bottom of the screen
+    cam.lookAt(share < 1 ? _d.copy(target).setY(target.y + LOOK_HEIGHT_M).lerp(this.look, Math.max(SHORT_ARM_AIM_MIN, share)) : this.look);
     this.shake(dt);
   }
 
