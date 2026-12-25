@@ -9,7 +9,7 @@ export type CreatureName = 'dog' | 'dogLying' | 'cow';
 export type PrintJob =
   | { kind: 'vehicle'; type: VehicleType; variant: VariantIndex; tuning: VehicleTuning }
   /** `frame` and `tiles`: where the hero stands and the terrain around it, so its stairs and terraces are printed on the ground they will stand on (flat without them). */
-  | { kind: 'hero'; slug: string; recipe: PaperRecipe; footprint?: [number, number][]; frame?: { lat: number; lon: number; rotationDeg: number }; tiles?: TileHeights[] }
+  | { kind: 'hero'; slug: string; recipe: PaperRecipe; footprint?: [number, number][]; frame?: { lat: number; lon: number; rotationDeg: number }; tiles?: TileHeights[]; /** The density of the prints (`setPrintDetail`); absent: full. */ detail?: number | number[] }
   | { kind: 'prop'; type: string; index: number }
   | { kind: 'facades'; style: number }
   | { kind: 'roofs'; roof: number }
@@ -27,7 +27,7 @@ export type PrintJob =
 export function jobKey(j: PrintJob): string {
   switch (j.kind) {
     case 'vehicle': return `vehicle:${j.type}:${j.variant}`;
-    case 'hero': return `hero:${j.slug}`;
+    case 'hero': return `hero:${j.slug}:${j.detail ?? 1}`;
     case 'prop': return `prop:${j.type}:${j.index}`;
     case 'facades': return `facades:${j.style}`;
     case 'roofs': return `roofs:${j.roof}`;

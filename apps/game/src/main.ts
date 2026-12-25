@@ -136,6 +136,10 @@ const WARM_FRAME_MS = 1000;
 const ENTER_RADIUS_M = 3;
 /** The circle around the walker that a hero's walls must not go through. */
 const WALKER_RADIUS_M = 0.5;
+/** A vehicle of the player's this far from him is out of sight and may be moved. */
+const OUT_OF_SIGHT_M = 150;
+/** The most texture the landmarks may hold, on a phone or a device with little memory, and on any other. */
+const PHONE_HERO_BYTES = 150e6, DESKTOP_HERO_BYTES = 600e6;
 /** Walking this near a vehicle starts loading the physics it needs, so that getting in costs no wait. */
 const PRELOAD_RADIUS_M = 10;
 /** A parked vehicle this close to the player (or the vehicle he drives) gets a physics body once the world is up. */
@@ -288,7 +292,8 @@ async function main(): Promise<void> {
   const camera = new THREE.PerspectiveCamera(EXPLORE_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
   // A phone or a tablet draws the lite picture (a smaller shadow map, fewer shadow samples, a lower floor for the dynamic resolution); `?quality=` decides otherwise.
-  const quality = QUALITY[pickQuality({ search: location.search, coarsePointer: matchMedia('(pointer: coarse)').matches, capture: navigator.webdriver || document.body.classList.contains('capture') })];
+  const tier = pickQuality({ search: location.search, coarsePointer: matchMedia('(pointer: coarse)').matches, capture: navigator.webdriver || document.body.classList.contains('capture') });
+  const quality = QUALITY[tier];
   const look = new PaperLook(scene, camera, { quality, diagKey: config.diagKey, exposureScale: config.exposureScale, lowLatency: wantsLowLatency(location.search, navigator.webdriver || document.body.classList.contains('capture')) });
   // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
   // way of the start); a test or a capture prints on this thread, as it always did.
@@ -391,12 +396,27 @@ async function main(): Promise<void> {
   if (!lean) buildStreet(await loadStreet());
   /** Whether the game is up (`handedOff`): from then on the far landmarks are built, and the camera says where the player is. */
   const vehicles: Vehicle[] = []; // declared before the heroes: a hero's walls take away the parked ones they would go through
+  // The player's own vehicles, never taken away: the one he drove last, and the one the run started in.
+  let lastDriven: Vehicle | null = null;
+  let startCar: Vehicle | null = null;
   let isUp = false;
   void handedOff.then(() => { isUp = true; });
   /** Whether the player has been put down at his start. */
   let isPlaced = false;
   /** The circle around a vehicle that walls must not go through. */
   const vehicleRadius = (v: Vehicle): number => Math.hypot(v.tuning.width, v.tuning.length) / 2;
+  /** The vehicles he drove last and started in, while he is not in them. */
+  const ownVehicles = (): Vehicle[] => [...new Set([lastDriven, startCar])].flatMap((v) => (v && !v.occupied && vehicles.includes(v) ? [v] : []));
+  /** The road spot nearest `from`, ring by ring round it, where this type has room and `fits`. */
+  const clearRoadSpot = (type: Vehicle['type'], from: { x: number; z: number }, fits: (s: { x: number; z: number }) => boolean) => {
+    for (let ring = 0; driveKit && ring <= 120; ring += 15) {
+      for (let a = 0; a < 8; a++) {
+        const spot = vehicleSpots().near(type, { x: from.x + ring * Math.cos(a * Math.PI / 4), z: from.z + ring * Math.sin(a * Math.PI / 4) });
+        if (spot && fits(spot)) return spot;
+      }
+    }
+    return undefined;
+  };
   // The paper heroes (the temples) are built by their own chunk, asked for when a hero tile is in or once the first frame is out.
   const heroes = new HeroGate(async () => {
     const { HeroLoader } = await import('./world/HeroLoader.ts');
@@ -407,11 +427,24 @@ async function main(): Promise<void> {
         // Until the game is up the player stands at `start`: the camera is not there yet.
         focus: () => (!isUp ? start : director.drives ? director.view : focusPoint()),
         // Heroes built before he is placed are what his place is chosen on: only those that come after wait for him.
-        bodies: () => (!isPlaced ? [] : driving ? [{ x: driving.group.position.x, z: driving.group.position.z, r: vehicleRadius(driving) }] : [{ x: player.position.x, z: player.position.z, r: WALKER_RADIUS_M }]),
+        // His own vehicles count as him: walls never go through them.
+        bodies: () => (!isPlaced ? [] : [...(driving ? [] : [{ x: player.position.x, z: player.position.z, r: WALKER_RADIUS_M }]),
+          ...[driving, ...ownVehicles()].flatMap((v) => (v ? [{ x: v.group.position.x, z: v.group.position.z, r: vehicleRadius(v) }] : []))]),
+        waiting: (touches) => {
+          const from = focusPoint();
+          for (const v of ownVehicles()) {
+            const p = v.group.position, r = vehicleRadius(v);
+            // Left behind out of sight: it is put down on the nearest road the walls leave clear.
+            if (Math.hypot(p.x - from.x, p.z - from.z) < OUT_OF_SIGHT_M || !touches(p.x, p.z, r)) continue;
+            const spot = clearRoadSpot(v.type, p, (s) => !touches(s.x, s.z, r));
+            if (spot) v.park({ x: spot.x, y: groundY(spot.x, spot.z), z: spot.z }, spot.yaw);
+          }
+        },
+        budget: tier === 'lite' || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? PHONE_HERO_BYTES : DESKTOP_HERO_BYTES,
         clear: (touches) => {
           for (let i = vehicles.length - 1; i >= 0; i--) {
             const v = vehicles[i]!;
-            if (v !== driving && !v.occupied && touches(v.group.position.x, v.group.position.z, vehicleRadius(v))) { v.dispose(); vehicles.splice(i, 1); }
+            if (v !== lastDriven && v !== startCar && !v.occupied && touches(v.group.position.x, v.group.position.z, vehicleRadius(v))) { v.dispose(); vehicles.splice(i, 1); }
           }
         } }) });
   }, manifest);
@@ -791,6 +824,7 @@ async function main(): Promise<void> {
   performance.mark('ktm:vehicles');
   // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
   // A player's start does not wait here: the loading screen gives them a few seconds, and what is not in by then follows in play.
+  renderer.domElement.addEventListener('webglcontextrestored', () => heroes.reprint());
   if (lean) void heroes.update(streamer.loaded()); else await heroes.update(streamer.loaded());
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
   // The street view then looks down the longest road leaving that node.
@@ -935,7 +969,7 @@ async function main(): Promise<void> {
   const vehicleSpots = () => (spots ??= driveKit!.vehicleSpots(graph, walk, groundY, driveKit!.tunings.vehicles));
   /** Everything is in place to sit in `v`: it has its body. `felt`: the player pressed E, so the door sounds and the body dips (not when the game seats him). */
   const enter = (v: Vehicle, felt = false) => {
-    driving = v; v.occupied = true;
+    driving = v; lastDriven = v; v.occupied = true;
     player.setActive(false);
     // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
     player.setDriving(v.seatFrame, driveKit!.seatOffset(v.type), seatKind(v.type));
@@ -1202,7 +1236,6 @@ async function main(): Promise<void> {
     if (f.kind === 'pigeon') f.update(dt, axes, skyNow!, perches!); else f.update(dt, axes, skyNow!);
   };
 
-  let startCar: Vehicle | null = null;
   /** Where the start vehicle stood with its body: the capture hook's restart puts it back there. */
   let startCarPose: ReturnType<Vehicle['pose0']> | undefined;
   if (startVehicle) {

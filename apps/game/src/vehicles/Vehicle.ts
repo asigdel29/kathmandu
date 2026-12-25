@@ -105,6 +105,15 @@ export class Vehicle {
     this.impacts.reset();
   }
 
+  /** Put it down somewhere else as a parked model: its body goes, and it gets one again where it now stands when that is near the player. */
+  park(at: { x: number; y: number; z: number }, yaw: number): void {
+    this.body?.dispose();
+    this.body = null;
+    this.group.position.set(at.x, at.y + this.rideHeight, at.z);
+    this.group.quaternion.set(0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2));
+    this.impacts.reset();
+  }
+
   /** Stand it upright and at rest on the ground at (x, groundY, z), heading `yaw`. */
   standAt(x: number, groundY: number, z: number, yaw: number): void {
     this.place({ p: new THREE.Vector3(x, groundY + this.rideHeight, z), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw) });

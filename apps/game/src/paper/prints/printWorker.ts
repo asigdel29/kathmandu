@@ -27,7 +27,8 @@ scope.onmessage = async (e) => {
     // In WebKit a landmark's cards (hundreds) are handed over as bitmaps: reading each back would hold the GPU process, which the
     // page draws with too, for seconds. The store needs pixels, so such a job is not kept.
     const bitmaps = job.kind === 'hero' && readbackIsSlow();
-    const key = keep && !bitmaps ? storeKey(job) : undefined;
+    // a job printed for where the player stands now (a density for each card) is not worth keeping
+    const key = keep && !bitmaps && !(job.kind === 'hero' && Array.isArray(job.detail)) ? storeKey(job) : undefined;
     const kept = key ? await loadJob(key) : undefined;
     if (kept) { scope.postMessage({ id, records: kept, ms: performance.now() - t0, cached: true }, transferablesOf(kept)); return; }
     paper ??= stockTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer);
