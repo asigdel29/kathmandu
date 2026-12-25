@@ -6,6 +6,7 @@ import { LazyAudio } from './audio/lazy.ts';
 import type { AudioState } from './audio/Audio.ts';
 import { CameraDirector } from './camera/Director.ts';
 import { snapToStreet } from './camera/streetSnap.ts';
+import { landmarkCover } from './world/landmarkPlan.ts';
 import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
 import { latency } from './perf/latency.ts';
 import { wantsLowLatency } from './render/lowLatency.ts';
@@ -49,6 +50,7 @@ import { buildPlaceIndex } from './ui/places.ts';
 import { keymap } from './input/keymap.ts';
 import { motionNow, onSettings, startSettings } from './state/settings.ts';
 import { LANG_KEY, pickLang, t as tr, useLang, type Key, type Vars } from './ui/strings.ts';
+import { parkedOnce } from './vehicles/parkedOnce.ts';
 import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
 import type { Vehicle } from './vehicles/Vehicle.ts';
 import { msToKmh } from './vehicles/driveMath.ts';
@@ -871,6 +873,17 @@ async function main(): Promise<void> {
   const graph = new NavGraph();
   const navTiles = () => [...streamer.loaded().values()].filter((t) => t.lod === 0);
   graph.sync(navTiles());
+  // Where a player is put down: on a street or a path, never inside a landmark or under its roofs.
+  const covered = landmarkCover(manifest.heroes);
+  const streetSpot = (x: number, z: number, heading: number) =>
+    snapToStreet(x, z, navTiles().flatMap((t) => (t.nav ? [{ origin: tileOrigin(t.id), nodes: t.nav.nodes, edges: t.nav.edges }] : [])), heading, covered);
+  // A link's start inside a landmark moves out and faces it. A saved spot is one the player really stood on.
+  if (walkStart && !(spawn && spawn === resume.position) && covered(start.x, start.z)) {
+    const at = streetSpot(start.x, start.z, 0);
+    start.x = at.x; start.z = at.z;
+    player.heading = Math.PI - (at.heading * Math.PI) / 180;
+    follow.yaw = player.heading + Math.PI;
+  }
   // The traffic, the people, the vehicles and the Drive interface come with the vehicles' chunk (`driveKit`): before the first frame
   // for a link that starts in a vehicle and for a test or a capture run, else just after it.
   let traffic: Traffic | undefined;
@@ -937,7 +950,8 @@ async function main(): Promise<void> {
   // is in (the player is in Explore until then, and Walk waits for that tile).
   const startTile = (() => { const c = tileIndexAt(start.x, start.z); return inGrid(c.i, c.j) ? tileId(c.i, c.j) : undefined; })();
   const parkLater = startTile !== undefined && streamer.loaded().get(startTile)?.preview === true;
-  if (driveKit && !parkLater) await spawnParked();
+  const park = parkedOnce(spawnParked, () => (parkLater ? streamer.whenFull(startTile!) : undefined));
+  if (!parkLater) await park(driveKit !== undefined);
 
   if (driveKit && config.garage.length > 0) {
     // the roster line-up: one parked vehicle of each named type in a row across the view
@@ -1184,8 +1198,7 @@ async function main(): Promise<void> {
       if (director.mode !== 'explore' || director.flying) return;
       const gy0 = groundY(v.x, v.z);
       // he stands on the nearest street or path when the point under the centre is inside a block
-      const nearTiles = [...streamer.loaded().values()].filter((t) => t.lod === 0 && t.nav).map((t) => ({ origin: tileOrigin(t.id), nodes: t.nav!.nodes, edges: t.nav!.edges }));
-      const at = snapToStreet(v.x, v.z, nearTiles, v.heading);
+      const at = streetSpot(v.x, v.z, v.heading);
       const gy = at.moved > 0 ? groundY(at.x, at.z) : gy0;
       player.teleport(at.x, gy + CAPSULE_LIFT_M, at.z);
       player.heading = Math.PI - (at.heading * Math.PI) / 180; // faces the way the camera looks, turned to the lane when he was moved onto one
@@ -1387,7 +1400,7 @@ async function main(): Promise<void> {
     makeTraffic(); makePeds();
     installDriveUi();
     traffic?.update(0, focusPoint());
-    void (parkLater ? streamer.whenFull(startTile!).then(spawnParked) : spawnParked());
+    void park(true);
     void prepareStreetPaper();
   });
   modeBar.onWaiting = (m) => {
@@ -1507,7 +1520,7 @@ async function main(): Promise<void> {
     });
   } else releaseTiles();
   streamer.previews = lean;
-  if (parkLater && driveKit) void streamer.whenFull(startTile!).then(spawnParked); // without the driving code, `installDrive` sets them out
+  if (parkLater) void park(driveKit !== undefined);
   let laterAll: Promise<void> = Promise.resolve();
   if (lean) {
     buildingsWarm = startWait(look.buildings.prewarm(pace, true), 'buildings');
