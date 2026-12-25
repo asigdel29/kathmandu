@@ -2,15 +2,17 @@
  * The print worker's store: what a job drew, kept in the browser (IndexedDB) so that the next visit does not draw it again.
  *
  * Drawing is where a first visit's loading goes (a street prop, a vehicle or a temple is a dozen cards, 50-250 ms each), and it is the
- * same pixels every time: a job is deterministic, so what it drew is kept under the build that drew it and a hash of the job. A repeat
+ * same pixels every time: a job is deterministic, so what it drew is kept under the name of the code that drew it and a hash of the job. A repeat
  * visit then decodes pictures instead of painting them. The pictures are kept as WebP (a fifth of the bytes of the raw pixels, and a
  * decode in the background threads); the outline records and numbers go with them as they are. Nothing here runs on the main thread.
  *
- * A job is stored whole or not at all, under a key that names the build: a new build finds no entry of the old ones (they are cleared
- * the first time a build stores one). A browser without IndexedDB, a full disk or a development server (no build id) keep nothing.
+ * A job is stored whole or not at all, under a key that names the drawing code: the print worker's own file name, which the bundler
+ * makes from a hash of all the code and data in the file. A deploy that leaves that code as it was keeps the pictures. New drawing code
+ * finds no entry of the old (they are cleared the first time it stores one), and a job whose inputs changed takes the place of its old
+ * entry, so the store holds one entry for each job. A browser without IndexedDB, a full disk or a development server keep nothing.
  */
 import type { Picture, Pixels, PrintRecord } from './replay.ts';
-import type { PrintJob } from './jobs.ts';
+import { jobKey, type PrintJob } from './jobs.ts';
 
 const DB = 'ktm-prints';
 const STORE = 'jobs';
@@ -33,11 +35,12 @@ function hash(s: string): string {
 }
 
 /**
- * The key a job is kept under: the build, the format, and everything that decides what the job draws (the whole job, not only its
- * name). Undefined without a build name (a development server or a test): nothing is kept then.
+ * The key a job is kept under: the name of the drawing code, the format, the job's name, and a hash of everything that decides what
+ * the job draws (the whole job). Undefined without a code name (a development server, where the name does not follow the code): nothing
+ * is kept then.
  */
-export function storeKey(job: PrintJob, build: string | undefined): string | undefined {
-  if (!build || typeof indexedDB === 'undefined') return undefined;
+export function storeKey(job: PrintJob, code: string | undefined): string | undefined {
+  if (!code || typeof indexedDB === 'undefined') return undefined;
   // typed arrays (a hero's terrain heights) are hashed by their bytes: JSON would write them one index at a time
   const text = JSON.stringify(job, (_k, v: unknown) => {
     if (!ArrayBuffer.isView(v)) return v;
@@ -46,7 +49,7 @@ export function storeKey(job: PrintJob, build: string | undefined): string | und
     for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i]!, 16777619) >>> 0;
     return `${v.constructor.name}:${b.length}:${h.toString(16)}`;
   });
-  return `${build}|${FORMAT}|${job.kind}|${hash(text)}${hash(text.split('').reverse().join(''))}`;
+  return `${code}|${FORMAT}|${jobKey(job)}|${hash(text)}${hash(text.split('').reverse().join(''))}`;
 }
 
 let opened: Promise<IDBDatabase | undefined> | undefined;
@@ -123,12 +126,14 @@ export async function saveJob(key: string, records: readonly PrintRecord[], pict
     }
     const t = db.transaction(STORE, 'readwrite');
     const s = t.objectStore(STORE);
-    if (!cleared) { // the first write of this build: what other builds kept is cleared
+    if (!cleared) { // the first write of this code: what other code drew is cleared
       cleared = true;
       const prefix = `${key.split('|')[0]}|`;
       s.delete(IDBKeyRange.upperBound(prefix, true));
       s.delete(IDBKeyRange.lowerBound(`${prefix}\uffff`, true));
     }
+    const older = key.slice(0, key.lastIndexOf('|') + 1); // what this job drew from other inputs
+    s.delete(IDBKeyRange.bound(older, `${older}\uffff`));
     s.put({ records: kept } satisfies Kept, key);
     return await done(t);
   } catch { return false; }
