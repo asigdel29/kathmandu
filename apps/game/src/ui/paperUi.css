@@ -199,6 +199,9 @@ body.debug .hud-debug { display: block; position: absolute; left: 50%; bottom: 8
 /* ---- the Sail and Fly pickers and the short notice: they sit under the mode bar (ui/driveUi.css), the notice low and centred ---- */
 .notice-wrap { position: fixed; left: 0; right: 0; bottom: 120px; z-index: 8; display: flex; justify-content: center; transform-origin: 50% 100%; white-space: nowrap; pointer-events: none; }
 .tag.notice { padding: 8px 16px; font: italic 600 calc(15px * var(--ui-text, 1))/1.2 var(--serif); }
+/* the driving code did not download: more than one line, and it has a button (ui/driveFailed.ts) */
+.notice-wrap.drive-failed { padding: 0 12px; white-space: normal; pointer-events: auto; }
+.drive-failed .tag.notice { display: flex; align-items: center; gap: 12px; }
 
 /* ---- card motion: the only place anything transitions ---- */
 .card { transition: none; }
