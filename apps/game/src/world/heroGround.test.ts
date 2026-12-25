@@ -1,43 +1,58 @@
 /**
  * Guard: no landmark lies under the printed ground. For each paper landmark it prints the ground as the game does (the
- * contour relief over the heightfield) on a stored patch of heights, and fails where that ground stands over the
- * landmark's floor or over a part, or where a terrace's wall ends above the ground. The faults known today are listed with their sizes: the list can only get shorter.
+ * contour relief over the heightfield) on a stored patch of heights, builds the landmark on it, and fails where that
+ * ground stands over the landmark's floor or over a part, or where a terrace's wall ends above the ground. The faults
+ * known today are listed with their sizes, and the list can only get shorter. It judges only the pieces of an ensemble
+ * and the site: the single body of another kit is not judged.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BASE_ELEVATION_M } from '@ktm/geo';
 import { Hero, PaperRecipe } from '@ktm/schema';
 import { paperHeroSlugs } from '../../../../packages/pipeline/src/validate/hero.ts';
+import { buildPaperHero } from '../paper/landmarks/index.ts';
+import { fakePaper } from '../paper/landmarks/testkit.ts';
 import { reliefOf } from '../paper/page/contour.ts';
 import { heroWaters, waterFlat } from './heroWater.ts';
-import { CELL_M, gridOrigin, HEIGHT_SCALE, patchOf, placeHero, type Patch, type PlacedHero } from './heroGround.ts';
+import { CELL_M, gridOrigin, HEIGHT_SCALE, inputsOf, patchOf, placeHero, type Patch, type PlacedHero } from './heroGround.ts';
 
 /** Ground this far over a floor or a part is a burial, m. */
 const LIMIT_M = 0.3;
 /** The spacing of the points a footprint is tried at, m. */
 const SAMPLE_M = 2;
 
+/** A fault that exists today: what was measured, and the reason with its issue. */
+interface Known { share: number; depth: number; open: number; why: string }
+
 /**
- * Faults that exist today, from the terrain (issue #826): the share of the footprint under the ground (%), its greatest
- * depth (m), and how far the ground falls below the foot of a terrace wall (m). Lower or remove an entry when its
- * landmark gets better. Never add or raise one.
+ * The share of the footprint under the ground (%), the greatest depth of a floor or a part under it (m), and how far the
+ * ground falls below the foot of a terrace wall (m). An entry that is better than its numbers fails too: lower it.
  */
-const KNOWN: Record<string, { share: number; depth: number; open: number }> = {
-  // a card layer stands over the floor
-  boudhanath: { share: 9, depth: 0.8, open: 0 },
-  budhanilkantha: { share: 2, depth: 2, open: 0 },
-  'chobhar-gorge': { share: 14, depth: 2, open: 0 },
-  dharahara: { share: 1, depth: 3.6, open: 0 },
-  'garden-of-dreams': { share: 6, depth: 0.8, open: 0 },
-  kasthamandap: { share: 77, depth: 2.5, open: 0 },
-  pashupatinath: { share: 9, depth: 4, open: 0 },
-  'tu-kirtipur': { share: 11, depth: 3.3, open: 0 },
-  tundikhel: { share: 3, depth: 1.8, open: 0 }, // the README wants the layer behind the stage
-  // a part at the anchor height on ground that rises: the README names it
-  'pashupati-ghats': { share: 0, depth: 0.4, open: 0 },
-  // the ground also falls below the foot of the terrace walls
-  'kirtipur-bagh-bhairav': { share: 0, depth: 0, open: 2.5 },
-  swayambhunath: { share: 36, depth: 1.2, open: 5.9 },
+const KNOWN: Record<string, Known> = {
+  bajrayogini: { share: 0, depth: 1.7, open: 0, why: '#826: the ground rises over one side of a piece' },
+  bungamati: { share: 0, depth: 1.7, open: 0, why: '#826: the ground rises over one side of a piece' },
+  'dashrath-rangasala': { share: 0, depth: 1.7, open: 0, why: '#826: the ground rises over one side of a piece' },
+  'kaiser-mahal': { share: 0, depth: 0.8, open: 0, why: '#826: the ground rises over one side of a piece' },
+  mahankal: { share: 0, depth: 0.9, open: 0, why: '#826: the ground rises over one side of a piece' },
+  narayanhiti: { share: 0, depth: 0.6, open: 0, why: '#826: the ground rises over one side of a piece' },
+  nyatapola: { share: 0, depth: 0.8, open: 0, why: '#826: the ground rises over one side of a piece' },
+  'rani-pokhari': { share: 0, depth: 0.4, open: 0, why: '#826: the ground rises over one side of a piece' },
+  'shahid-gate': { share: 0, depth: 1.9, open: 0, why: '#826: the ground rises over one side of a piece' },
+  'singha-durbar': { share: 0, depth: 4.2, open: 0, why: '#826: the ground rises over one side of a piece' },
+  boudhanath: { share: 9, depth: 0.8, open: 0, why: '#826: a card layer stands over the floor' },
+  budhanilkantha: { share: 2, depth: 2, open: 0, why: '#826: a card layer stands over the floor' },
+  'chobhar-gorge': { share: 14, depth: 2, open: 0, why: '#826: a card layer stands over the floor' },
+  dharahara: { share: 1, depth: 3.6, open: 0, why: '#826: a card layer stands over the floor' },
+  'garden-of-dreams': { share: 6, depth: 0.8, open: 0, why: '#826: a card layer stands over the floor' },
+  kasthamandap: { share: 77, depth: 4, open: 0, why: '#826: a card layer stands over the floor' },
+  pashupatinath: { share: 9, depth: 4, open: 0, why: '#826: a card layer stands over the floor' },
+  'tu-kirtipur': { share: 11, depth: 3.3, open: 0, why: '#826: a card layer stands over the floor' },
+  tundikhel: { share: 3, depth: 1.8, open: 0, why: '#826: the README wants the layer behind the stage' },
+  'pashupati-ghats': { share: 0, depth: 0.5, open: 0, why: '#826: platforms at fixed heights on a bank that falls' },
+  'kirtipur-bagh-bhairav': { share: 0, depth: 1.4, open: 2.5, why: '#826: the ground falls below the foot of the walls' },
+  swayambhunath: { share: 36, depth: 1.2, open: 5.9, why: '#826: a card layer on the floor, and ground below the foot of the walls' },
 };
 
 /** Not judged: the game flattens its airfield by a rule that this test does not model. */
@@ -45,7 +60,8 @@ const NOT_MODELLED = ['tribhuvan-airport'];
 
 const root = new URL('../../../../', import.meta.url);
 const read = (file: string): unknown => JSON.parse(readFileSync(new URL(file, root), 'utf8'));
-const fixture = read('apps/game/src/world/heroGround.fixture.json') as Record<string, Patch & { heights: string }>;
+const stored = read('apps/game/src/world/heroGround.fixture.json') as { inputs: string; tiles: string[]; patches: Record<string, Patch & { heights: string }> };
+const fixture = stored.patches;
 const worldDir = new URL('world', root).pathname;
 const heroes = paperHeroSlugs(worldDir).map((slug) => placeHero(Hero.parse(read(`world/heroes/${slug}/hero.json`)), PaperRecipe.parse(read(`world/heroes/${slug}/paper.json`))));
 const waters = heroWaters(Object.fromEntries(heroes.map((h) => [h.slug, h])));
@@ -84,6 +100,35 @@ function within(x: number, z: number, ring: readonly [number, number][]): boolea
 }
 
 /**
+ * The deepest that a part of an ensemble lies under the printed ground, m, on a grid of points over its plan. A part that
+ * is fitted to the low or the middle of its ground, and a stair that follows it, sink into the higher side by design:
+ * for them only ground over the whole plan counts. For each other part the highest ground over its plan counts.
+ */
+function partDepth(h: PlacedHero, ground: ReturnType<typeof groundOf>, base: number): number {
+  if (h.paper.kit !== 'ensemble') return 0;
+  const parts = h.paper.params.parts;
+  const built = buildPaperHero(h.paper, { paper: fakePaper(), footprint: h.footprint, heightAt: (x, z) => ground(x, z).smooth - base });
+  // the pieces are the last children of the hero's group, in the recipe's order
+  const pieces = built.group.children.slice(-parts.length);
+  let depth = 0;
+  parts.forEach((part, i) => {
+    const piece = pieces[i]!, flat = piece.clone();
+    flat.position.set(0, 0, 0); flat.rotation.set(0, 0, 0); flat.scale.setScalar(1); flat.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(flat), point = new THREE.Vector3();
+    piece.updateMatrix();
+    const over: number[] = [];
+    for (let a = 0; a <= 4; a++) for (let c = 0; c <= 4; c++) {
+      point.set(box.min.x + ((box.max.x - box.min.x) * a) / 4, 0, box.min.z + ((box.max.z - box.min.z) * c) / 4).applyMatrix4(piece.matrix);
+      over.push(ground(point.x, point.z).drawn - base - piece.position.y);
+    }
+    const sinks = (part.ground === 'fit' && part.fitTo !== 'high') || (part.kit === 'plinth' && part.params.fit === 'ground');
+    const found = sinks ? Math.min(...over) : Math.max(...over);
+    if (found > LIMIT_M) depth = Math.max(depth, found);
+  });
+  return depth;
+}
+
+/**
  * How much of a landmark the printed ground covers. A terrace is covered where the ground stands over its lid; a page
  * follows the smooth ground and is covered where a card stands over that. A part that is not fitted to the ground is
  * covered where the ground stands over its foot. A terrace is open where the ground on its outline lies under the foot
@@ -102,12 +147,7 @@ function faults(h: PlacedHero): { share: number; depth: number; open: number } {
       if (over > LIMIT_M) { under++; depth = Math.max(depth, over); }
     }
   }
-  const parts = h.paper.kit === 'ensemble' ? h.paper.params.parts : [];
-  for (const part of parts) {
-    if (part.ground === 'fit' || (part.kit === 'plinth' && part.params.fit === 'ground')) continue;
-    const over = ground(part.at[0], part.at[1]).drawn - (lid + (part.baseY ?? 0));
-    if (over > LIMIT_M) depth = Math.max(depth, over);
-  }
+  depth = Math.max(depth, partDepth(h, ground, ground(0, 0).smooth));
   let open = 0;
   if (site?.kind === 'terrace') h.footprint.forEach(([ax, az], i) => {
     const [bx, bz] = h.footprint[(i + 1) % h.footprint.length]!, steps = Math.ceil(Math.hypot(bx - ax, bz - az) / SAMPLE_M);
@@ -129,13 +169,23 @@ describe('no landmark is under the printed ground or open below', () => {
     }
   });
 
-  it.each(heroes.filter((h) => !NOT_MODELLED.includes(h.slug)))('$slug', (h) => {
-    const found = faults(h), known = KNOWN[h.slug] ?? { share: 0, depth: 0, open: 0 };
+  it('was made from the pinned world and the landmarks as they are', () => {
+    const manifest = read('tools/world-pin/manifest.json') as { tiles: Record<string, { hash: string }> };
+    const inputs = createHash('sha256').update(inputsOf(heroes, stored.tiles, manifest)).digest('hex');
+    expect(inputs, 'run bun tools/hero-ground/make-fixture.ts').toBe(stored.inputs);
+  });
+
+  // a landmark is built to be judged: a large one takes seconds on a loaded machine
+  it.each(heroes.filter((h) => !NOT_MODELLED.includes(h.slug)))('$slug', { timeout: 60_000 }, (h) => {
+    const found = faults(h), known = KNOWN[h.slug], limit = known ?? { share: 0, depth: 0, open: 0 };
     const report = `${h.slug}: ${JSON.stringify(found)}`;
-    expect(found.depth, `${report}: under the ground`).toBeLessThanOrEqual(known.depth);
-    expect(found.open, `${report}: a terrace wall ends above the ground`).toBeLessThanOrEqual(known.open);
-    expect(found.share, `${report}: under the ground`).toBeLessThanOrEqual(known.share);
-    if (KNOWN[h.slug]) expect(found.depth + found.open, `${h.slug} is no longer at fault: remove it from KNOWN`).toBeGreaterThan(0);
+    expect(found.depth, `${report}: under the ground`).toBeLessThanOrEqual(limit.depth);
+    expect(found.open, `${report}: a terrace wall ends above the ground`).toBeLessThanOrEqual(limit.open);
+    expect(found.share, `${report}: under the ground`).toBeLessThanOrEqual(limit.share);
+    if (!known) return;
+    expect(found.depth + found.open, `${report}: nothing is at fault, remove the entry from KNOWN`).toBeGreaterThan(0);
+    for (const key of ['depth', 'open'] as const) expect(limit[key] - found[key], `${report}: better than KNOWN, lower the entry`).toBeLessThanOrEqual(0.1 + 1e-9);
+    expect(found.share, `${report}: better than KNOWN, lower the entry`).toBe(limit.share);
   });
 
   it('lists only landmarks that exist', () => {

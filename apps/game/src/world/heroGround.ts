@@ -31,6 +31,17 @@ export interface PlacedHero {
 /** The north-west corner of the height grid, world metres. */
 export const gridOrigin = () => tileOrigin('x00_y00');
 
+/**
+ * What a stored fixture was made from, as one string: the pinned tiles it read, and where each landmark lies with its
+ * standing water. Its hash is stored with the heights, so that a fixture from older inputs does not pass.
+ */
+export function inputsOf(heroes: readonly PlacedHero[], tiles: readonly string[], manifest: { tiles: Record<string, { hash: string }> }): string {
+  return JSON.stringify([
+    [...tiles].sort().map((id) => [id, manifest.tiles[id]?.hash]),
+    heroes.map((h) => [h.slug, h.lat, h.lon, h.rotationDeg, h.paper.site?.water ?? null]),
+  ]);
+}
+
 /** Place a landmark from its two repository files. */
 export function placeHero(hero: Hero, paper: PaperRecipe): PlacedHero {
   const a = lonLatToLocal(hero.lon, hero.lat), t = (-hero.rotationDeg * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);

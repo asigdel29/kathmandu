@@ -3,11 +3,12 @@
  * (with standing water cut), from the tiles that tools/world-pin/manifest.json names. Run it when a landmark is added or
  * moves, or when the pinned world changes: `bun tools/hero-ground/make-fixture.ts`.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { BASE_ELEVATION_M, HEIGHTMAP_N, parseTileId, tileId } from '../../packages/geo/src/index.ts';
 import { Hero, PaperRecipe } from '../../packages/schema/src/index.ts';
 import { paperHeroSlugs } from '../../packages/pipeline/src/validate/hero.ts';
-import { HEIGHT_SCALE, patchOf, placeHero } from '../../apps/game/src/world/heroGround.ts';
+import { HEIGHT_SCALE, inputsOf, patchOf, placeHero } from '../../apps/game/src/world/heroGround.ts';
 import { cutUnderWater, heroWaters } from '../../apps/game/src/world/heroWater.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -44,5 +45,7 @@ for (const h of heroes) {
   }
   out[h.slug] = { ...patch, heights: Buffer.from(data.buffer).toString('base64') };
 }
-writeFileSync(`${root}apps/game/src/world/heroGround.fixture.json`, `${JSON.stringify(out, null, 0).replaceAll('},', '},\n')}\n`);
+const inputs = createHash('sha256').update(inputsOf(heroes, [...tiles.keys()], manifest)).digest('hex');
+const patches = JSON.stringify(out).replaceAll('},', '},\n');
+writeFileSync(`${root}apps/game/src/world/heroGround.fixture.json`, `{"inputs":"${inputs}",\n"tiles":${JSON.stringify([...tiles.keys()].sort())},\n"patches":${patches}}\n`);
 console.log(`${heroes.length} landmarks, ${tiles.size} tiles`);

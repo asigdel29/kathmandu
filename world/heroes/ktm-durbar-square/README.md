@@ -33,7 +33,7 @@ OpenStreetMap outlines; the yaw of each follows its outline (the square's grid i
 | Trailokya Mohan | `pagoda`, 3 tiers, storey 3.0 m | 6 square; podium 5 levels of 0.8 m, 13.1 at the foot | 28.7, 27.9, 22.2 |
 | Trailokya stair | `plinth`, 21 steps of 0.2048 x 0.25 | 2.4 wide, up the east face to the top level (4.3 m) | - |
 | Shiva-Parvati | `pagoda`, 1 tier, storey 6.0 m (two floors) | 12 x 7; podium 2 levels of 0.5 m; 2 lions | 27.4 |
-| Kumari Ghar | `facade`, brick, 4 storeys of 3.4 m | 20.9 x 24; 2 lions at the north door | flat |
+| Kumari Ghar | `facade`, brick, 3 storeys of 3.4 m | 20.9 x 24; 2 lions at the north door | flat |
 | Gaddi Baithak | `facade`, white, 2 storeys of 5.5 m, arcade, portico of 3 bays, end pavilions | 36.1 x 12, front to the west | flat |
 | Gaddi Baithak south wing | `facade`, white, 2 storeys of 5 m | 31.6 x 14 | flat |
 | Hanuman Dhoka wings (7) | `facade`, brick, 3 storeys of 3.4-3.6 m | on the OSM blocks round Nasal Chowk and Lohan Chowk | flat |
