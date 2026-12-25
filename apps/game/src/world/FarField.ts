@@ -9,6 +9,7 @@ import { BASE_ELEVATION_M, GRID, HEIGHTMAP_N, parseTileId, tileId, tileIndexAt, 
 import type { Manifest } from '@ktm/schema';
 import { paperMaterial } from '../paper/lib/paperkit-3d.js';
 import { PALETTE } from '../paper/palette.ts';
+import { RETRY_LATER_MS, tileFile } from './tileFetch.ts';
 import { FAR_FROM_M } from './farRange.ts';
 export { FAR_FROM_M };
 /** Tiles fetched at once. */
@@ -84,6 +85,8 @@ export class FarField {
   private wide = new Map<string, THREE.Mesh>();
   private coarse = new Map<string, Float32Array>();
   private failed = new Set<string>();
+  /** When the sheets that did not come are asked for again (`performance.now`, ms); 0 while none waits. */
+  private retryAt = 0;
   private inflight = new Set<string>();
   private index: THREE.BufferAttribute;
   private material: THREE.Material;
@@ -139,6 +142,7 @@ export class FarField {
     // 0 is the Walk camera: the far page is put away. Between 0 and FAR_FROM_M it stays drawn under whatever tiles are not in yet
     // (a zoom that lands before its tiles do shows the sheets it passed, never an empty page) but fetches nothing new.
     if (viewDist <= 0) { if (this.shown) { this.group.visible = false; this.groupWide.visible = false; this.shown = false; } return; }
+    if (this.retryAt && performance.now() >= this.retryAt && this.inflight.size === 0) this.retry();
     if (!this.shown && this.meshes.size + this.wide.size === 0) { if (!on) return; }
     const moved = Math.hypot(target.x - this.lastTarget.x, target.z - this.lastTarget.z) > 50 || Math.abs(viewDist / Math.max(this.lastDist, 1) - 1) > 0.05 || loaded.size !== this.lastLoaded;
     if (this.shown && !moved) return;
@@ -158,6 +162,9 @@ export class FarField {
     for (const id of want.slice(0, Math.max(0, slots))) void this.fetch(id, loaded, this.stride);
   }
 
+  /** Ask again for the sheets that did not come, at the next `update`. */
+  retry(): void { if (this.retryAt) { this.retryAt = 0; this.failed.clear(); this.lastLoaded = -1; } }
+
   /** True when every tile of the 2 x 2 block starting at `id` is drawn by its own page or sheet (tiles outside the grid do not count). */
   private covered(id: string, loaded: ReadonlyMap<string, unknown>): boolean {
     const { i, j } = parseTileId(id);
@@ -175,13 +182,14 @@ export class FarField {
     const key = farKey(id, stride);
     this.inflight.add(key);
     try {
-      const r = await fetch(`${this.base}tiles/${id}/${entry.hash}/height.f32`);
-      if (!r.ok) throw new Error(`height.f32: ${r.status}`);
-      const h = new Float32Array(await r.arrayBuffer());
+      const body = await tileFile(`${this.base}tiles/${id}/${entry.hash}/height.f32`, (r) => r.arrayBuffer());
+      if (!body) throw new Error('height.f32: 404');
+      const h = new Float32Array(body);
       if (h.length !== HEIGHTMAP_N * HEIGHTMAP_N) throw new Error('height.f32: wrong size');
       this.build(id, h, entry.zone, entry.buildings, loaded, stride);
     } catch (e) {
       this.failed.add(key);
+      this.retryAt ||= performance.now() + RETRY_LATER_MS * (1 + Math.random());
       console.warn(`far tile ${id}:`, e instanceof Error ? e.message : e);
     } finally {
       this.inflight.delete(key);
