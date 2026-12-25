@@ -4,6 +4,7 @@
  * headers of the geometry objects. No `.glb` is downloaded, so a whole valley is checked in minutes; what only a
  * read of the geometry can tell (primitive counts, LOD-1 layer names) stays with `validate` on a local build.
  */
+import { createHash } from 'node:crypto';
 import { Manifest, Nav, PropsFile, TileMeta } from '@ktm/schema';
 import { lod1Hash } from '../build/lod1.ts';
 import {
@@ -127,7 +128,15 @@ export async function validateWorld(opts: ValidateWorldOptions): Promise<WorldRe
   };
 
   const manifestRes = await request(`${opts.baseUrl}manifest.json`, 'manifest.json', 'GET');
-  const manifest = Manifest.parse(await manifestRes.json());
+  const manifestText = await manifestRes.text();
+  const manifest = Manifest.parse(JSON.parse(manifestText));
+  // the game reads the compact file first: one from another publish would answer for the world, so the run stops on it
+  const compact = await fetchRetry(counted, `${opts.baseUrl}manifest.v2.json`, {}, retry);
+  if (compact.status !== 404) {
+    if (!compact.ok) throw new Error(`manifest.v2.json: HTTP ${compact.status}`);
+    const { of } = await compact.json() as { of?: string };
+    if (of !== createHash('sha256').update(manifestText).digest('hex')) throw new Error('manifest.v2.json was not made from this manifest.json: publish both files of one build (docs/release.md)');
+  }
   const unknown = (opts.only ?? []).filter((id) => !manifest.tiles[id]);
   if (unknown.length) throw new Error(`not in the manifest: ${unknown.join(', ')}`);
   const ids = (opts.only ? [...new Set(opts.only)] : Object.keys(manifest.tiles)).sort();

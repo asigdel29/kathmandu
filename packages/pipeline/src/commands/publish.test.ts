@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os';
 import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { Manifest } from '@ktm/schema';
+import { unpackManifest } from '@ktm/schema/manifest-compact';
 import { fixtureInputs } from '../../test/fixture-tile.ts';
 import { buildTile } from '../build/tile.ts';
 import { fetchInputs } from './fetch-inputs.ts';
-import { buildManifest, requireBaseUrl } from './manifest.ts';
+import { buildManifest, requireBaseUrl, writeManifest } from './manifest.ts';
 import { inputUploads, manifestUploads, payload, putCommand, rangeUploads, tileUploads } from './upload.ts';
 
 const BASE = 'http://localhost:5173/world/';
@@ -64,6 +65,18 @@ it('a bad paper.json stops the manifest and names the hero', async () => {
   writeFileSync(`${f.worldDir}/heroes/broken/hero.json`, JSON.stringify({ slug: 'broken', name: 'B', tier: 'A', lat: 27.7043, lon: 85.307, footprint: [[85.3069, 27.7042], [85.3071, 27.7042], [85.3071, 27.7044]] }));
   writeFileSync(`${f.worldDir}/heroes/broken/paper.json`, JSON.stringify({ ...RECIPE, params: { width: -1, tiers: 3 } }));
   expect(() => buildManifest({ tilesDir: f.outRoot, worldDir: f.worldDir, baseUrl: BASE })).toThrow(/heroes\/broken\/paper\.json/);
+});
+
+it('writes the compact manifest beside the full one, and it decodes to the same', async () => {
+  const f = await builtFixture();
+  mkdirSync(`${f.worldDir}/heroes/paper-temple`, { recursive: true });
+  writeFileSync(`${f.worldDir}/heroes/paper-temple/hero.json`, JSON.stringify({ slug: 'paper-temple', name: 'Paper Temple', tier: 'A', lat: 27.7043, lon: 85.307, footprint: [[85.3069, 27.7042], [85.3071, 27.7042], [85.3071, 27.7044]] }));
+  writeFileSync(`${f.worldDir}/heroes/paper-temple/paper.json`, JSON.stringify(RECIPE));
+  const dist = mkdtempSync(`${tmpdir()}/ktm-manifest-`);
+  writeManifest(buildManifest({ tilesDir: f.outRoot, worldDir: f.worldDir, baseUrl: BASE }), dist);
+  const read = (name: string) => JSON.parse(readFileSync(`${dist}/${name}`, 'utf8')) as unknown;
+  expect(unpackManifest(read('manifest.v2.json'))).toEqual(read('manifest.json'));
+  expect(manifestUploads(dist).map((i) => i.key)).toEqual(['manifest.json', 'manifest.v2.json']);
 });
 
 it('merge keeps remote tiles that were not rebuilt and lets local builds win', async () => {
@@ -133,20 +146,22 @@ it('plans the far range uploads, and the manifest carries them only when both ra
   const dist = mkdtempSync(`${tmpdir()}/ktm-range-`);
   mkdirSync(`${dist}/range`, { recursive: true });
   writeFileSync(`${dist}/manifest.json`, '{}');
+  expect(() => manifestUploads(dist)).toThrow(/manifest\.v2\.json.*bun run pipeline manifest/);
+  writeFileSync(`${dist}/manifest.v2.json`, '{}');
   expect(() => rangeUploads(dist)).toThrow(/bun run pipeline range/);
-  expect(manifestUploads(dist).map((i) => i.key)).toEqual(['manifest.json']);
+  expect(manifestUploads(dist).map((i) => i.key)).toEqual(['manifest.json', 'manifest.v2.json']);
   writeFileSync(`${dist}/range/range.bin.gz`, new Uint8Array(4));
   expect(() => rangeUploads(dist)).toThrow(/bun run pipeline range/);
-  expect(manifestUploads(dist).map((i) => i.key)).toEqual(['manifest.json']);
+  expect(manifestUploads(dist).map((i) => i.key)).toEqual(['manifest.json', 'manifest.v2.json']);
   writeFileSync(`${dist}/range/peaks.json`, '{"version":1,"peaks":[]}');
   expect(rangeUploads(dist)).toEqual([
     { file: `${dist}/range/range.bin.gz`, key: 'data/v1/range/range.bin.gz', contentType: 'application/octet-stream', cacheControl: 'public, max-age=3600', skipIfExists: false },
     { file: `${dist}/range/peaks.json`, key: 'data/v1/range/peaks.json', contentType: 'application/json', cacheControl: 'public, max-age=3600', skipIfExists: false },
   ]);
   const all = manifestUploads(dist);
-  expect(all.map((i) => i.key)).toEqual(['manifest.json', 'data/v1/range/range.bin.gz', 'data/v1/range/peaks.json']);
+  expect(all.map((i) => i.key)).toEqual(['manifest.json', 'manifest.v2.json', 'data/v1/range/range.bin.gz', 'data/v1/range/peaks.json']);
   expect(all[0]).toMatchObject({ cacheControl: 'no-cache', skipIfExists: false });
-  expect(putCommand(all[1]!)).toContain('kathmandu-world/data/v1/range/range.bin.gz');
+  expect(putCommand(all[2]!)).toContain('kathmandu-world/data/v1/range/range.bin.gz');
 });
 
 
