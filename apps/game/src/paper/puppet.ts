@@ -21,6 +21,7 @@
  */
 import * as THREE from 'three';
 import { flattenCards } from './flatten.ts';
+import { shrinkPrints } from './phonePrints.ts';
 import { cardClips, makeCard, type PaperTextures } from './lib/paperkit-3d.js';
 import * as F from './figures.ts';
 import type { Piece } from './figures.ts';
@@ -245,7 +246,7 @@ export async function preparePuppet(kind: PuppetKind, paper: PaperTextures, bust
   const records = await prints.prepare({ kind: 'puppet', puppet: kind, bust });
   if (hasPuppetTemplate(kind, paper, bust)) { if (records) releasePrints(records); return; }
   if (records) prints.replay(records, () => templateOf(kind, paper, bust)); else templateOf(kind, paper, bust);
-  joinTemplate(templateOf(kind, paper, bust), paper); // here, ahead of the first figure, so making one costs a clone
+  joinTemplate(kind, templateOf(kind, paper, bust), paper); // here, ahead of the first figure, so making one costs a clone
 }
 
 /** Turn a hinge about x, or about z, to an angle; a hinge already there is not written (each write of an angle works its quaternion out again). */
@@ -266,15 +267,16 @@ function unit(seed: number): number {
  * draws in a pass (three for a bust), not one for each of its sixteen cards. Done where a figure is made or prepared for the
  * scene, not where the print worker builds the template. A copy of the cards is kept for the clip check.
  */
-function joinTemplate(t: Template, paper: PaperTextures): void {
+function joinTemplate(kind: PuppetKind, t: Template, paper: PaperTextures): void {
   t.cards ??= t.root.clone(true);
-  flattenCards(t.root, paper, { joinUnder: (card) => card.parent });
+  const sheet = flattenCards(t.root, paper, { joinUnder: (card) => card.parent });
+  if (kind !== 'hero') shrinkPrints(sheet); // the player's own figure fills the screen when the camera is close
 }
 
 export function createPuppet(kind: PuppetKind, paper: PaperTextures, opts: PuppetOpts = {}): Puppet {
   const bust = opts.bust === true;
   const t = templateOf(kind, paper, bust);
-  joinTemplate(t, paper);
+  joinTemplate(kind, t, paper);
   return rig(kind, t, t.root.clone(true), opts, () => rig(kind, t, t.cards!.clone(true), opts));
 }
 
