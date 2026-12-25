@@ -79,6 +79,7 @@ import { PropsGate } from './world/PropsGate.ts';
 import type { StreetLife } from './paper/life.ts';
 import { StreetLights } from './world/StreetLights.ts';
 import { TileLoader, createSurfaceMaterials, stagePace } from './world/TileLoader.ts';
+import { cardLimit, firstView } from './boot/cardWait.ts';
 import { behindTheScreen } from './boot/width.ts';
 import { nextFrame } from './frame.ts';
 import { TileStreamer } from './world/TileStreamer.ts';
@@ -510,7 +511,7 @@ async function main(): Promise<void> {
     await kit.preparePuppet('hero', look.paper);
     player.attachPuppet(kit.createPuppet('hero', look.paper));
   });
-  if (!heroNow) defer('hero', 1, ensureHero); // his print goes to the print worker first of all: its queue is in the order the jobs are asked for
+  if (!heroNow) defer('hero', 1, ensureHero); // the print queue puts his print ahead of every job that waits
   // the people's paper cards (the rider, the walkers on the street): asked for right after his, so the print worker has them before the vehicles' (it takes its jobs in the order they come)
   if (lean) defer('people', 2, async () => {
     const kit = await loadHeroKit();
@@ -2102,13 +2103,17 @@ async function main(): Promise<void> {
    * part of the game that loads after the first frame (and what those started), the heroes, the range and the sky, the props standing, every
    * shader program linked and every texture uploaded, the sound's pitches made. Then the screen fades (300 ms) and nothing in the first view
    * arrives, rises or loads after it. The rest of the tile ring starts only now.
+   * A device too slow for that is not kept behind the screen: at `cardLimit` the waits for the paper end, and what is still printing arrives in play.
    */
   const settleAndHandOff = async (screen: BootScreen): Promise<void> => {
     const frames = (n: number): Promise<void> => new Promise<void>((r) => { let i = 0; const f = (): void => { if (++i >= n) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
     const upTo = <T>(p: Promise<T>, ms: number, what: string): Promise<T | void> => Promise.race([p, new Promise<void>((r) => setTimeout(() => { console.warn(`loading: ${what} not in after ${ms / 1000} s; going on`); r(); }, ms))]);
+    // the tiles of the first view and the landmarks at the start: the card's limit never opens on a world without them
+    const view = firstView(streamer.whenStartSet(), () => heroes.update(streamer.loaded()).then(() => heroes.soon()), upTo);
+    // the code of the late parts is the same promises the tiles waited for: the card never opens without the controls
+    const card = cardLimit(performance.getEntriesByName('ktm:ready', 'mark')[0]?.startTime ?? performance.now(), Promise.all([view.tiles, view.landmarks, ...(lean ? prefetchLate() : [])]));
+    const paperUpTo = <T>(p: Promise<T>, ms: number, what: string): Promise<T | void> => Promise.race([upTo(p, ms, what), card.reached]);
     const LIMIT_MS = 60_000;
-    /** How long the screen is held for the landmarks at the start once the rest is ready. */
-    const START_HEROES_MS = 4000;
     const STEPS = 6;
     const stage = (n: number, name: string): void => { screen.progress.step(n, STEPS); screen.render(); performance.mark(`ktm:load:${name}`); };
     const lensAt = (): THREE.Vector3 => (director.drives ? lensFocus.copy(exploreTarget()) : lensFocus.copy(follow.look).setY(follow.look.y + 0.6));
@@ -2143,19 +2148,18 @@ async function main(): Promise<void> {
       }
     })();
     // 1 the tiles of the first view, at the detail the ring wants
-    await upTo(streamer.whenStartSet(), LIMIT_MS, 'the tiles of the first view');
+    await view.tiles;
     stage(1, 'tiles');
     // 2 every part that loads after the first frame, and everything those started (the loop runs until they start nothing new)
-    await upTo(laterAll, LIMIT_MS, 'the late parts');
-    for (let n = -1; n !== startWaits.length;) { n = startWaits.length; await upTo(Promise.all(startWaits), LIMIT_MS, 'the paper'); }
+    await paperUpTo(laterAll, LIMIT_MS, 'the late parts');
+    for (let n = -1; n !== startWaits.length;) { n = startWaits.length; await paperUpTo(Promise.all(startWaits), LIMIT_MS, 'the paper'); }
     stage(2, 'parts');
     // 3 the paper heroes whose tile is in, the range and the sky
-    await upTo(Promise.resolve(skyBackdrop?.preload()), LIMIT_MS, 'the sky');
-    // everything else is in: the landmarks at the start get a little longer, and then the screen opens
-    await upTo(heroes.update(streamer.loaded()), START_HEROES_MS, 'the landmarks');
+    await paperUpTo(Promise.resolve(skyBackdrop?.preload()), LIMIT_MS, 'the sky');
+    await view.landmarks;
     stage(3, 'sky');
     // 4 the street: props laid out, baked and standing, the prints painted
-    for (let i = 0; i < 1200 && street && !(propsWarm && street.props.idle); i++) await frames(1);
+    for (let i = 0; i < 1200 && !card.over() && street && !(propsWarm && street.props.idle); i++) await frames(1);
     stage(4, 'street');
     // 5 shaders linked, read once and textures uploaded, the sky's pass drawn once: nothing builds in the first seconds of play
     warming = false; await warmLoop;
@@ -2171,7 +2175,7 @@ async function main(): Promise<void> {
     stage(5, 'shaders');
     // 6 calm: no program built, no tile or object added, the street standing, for four frames in a row
     let key = '', calm = 0;
-    for (let i = 0; i < 600 && calm < 4; i++) {
+    for (let i = 0; i < 600 && calm < 4 && !card.over(); i++) {
       await frames(1);
       const now = `${renderer.info.programs?.length ?? 0}|${streamer.loaded().size}|${scene.children.length}|${street ? street.props.idle : true}|${look.buildings.rise.time.value > 0}`;
       calm = now === key ? calm + 1 : 0; key = now;

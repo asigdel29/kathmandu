@@ -20,8 +20,10 @@ export const PRINT_LIMIT_MS = 120_000;
 /** How often the age of such a job is counted. A page that was frozen counts one tick on its return, not the time away. */
 const TICK_MS = 1000;
 
-/** How long a kind of job runs, roughly (a hero or the airfield's terminals take seconds, a prop a tenth of one): the longer a job, the earlier it is given to a worker. */
-const weight = (j: PrintJob): number => (j.kind === 'hero' || j.kind === 'terminals' ? 2 : j.kind === 'vehicle' || j.kind === 'facades' ? 1 : 0);
+/** A job's place in the queue. The player's own figure is first: it takes under a second and he is the one looked at. Then the walls and roofs, which the
+ * tiles of the first view cannot stand without. Then the longer a job runs, the earlier it goes (a hero or the airfield's terminals take seconds, a prop a
+ * tenth of one). */
+const weight = (j: PrintJob): number => (j.kind === 'puppet' && j.puppet === 'hero' ? 4 : j.kind === 'facades' || j.kind === 'roofs' ? 3 : j.kind === 'hero' || j.kind === 'terminals' ? 2 : j.kind === 'vehicle' ? 1 : 0);
 
 const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 
@@ -163,7 +165,7 @@ class PrintService {
           void this.warm(records).then(() => resolve(records), (e) => { releasePrints(records); console.warn(`prints: ${e instanceof Error ? e.message : String(e)}`); resolve(undefined); });
         } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
       });
-      // the longest jobs go ahead of the short ones that wait (the last job to finish decides when the start is in), the rest in the order they were asked for
+      // the player's figure and the buildings first, then the longest jobs ahead of the short ones that wait (the last job to finish decides when the start is in), the rest in the order they were asked for
       const at = this.queue.findIndex((q) => weight(q.job) < weight(job));
       this.queue.splice(at < 0 ? this.queue.length : at, 0, { id, job, keep: this.keep });
       this.dispatch();
