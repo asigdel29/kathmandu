@@ -18,6 +18,7 @@ import { VehicleType, type VehicleTuning } from '@ktm/schema';
 import { makeCard, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import * as kit3d from '../paper/lib/paperkit-3d.js';
 import { flattenCards, weldFlat } from '../paper/flatten.ts';
+import { shrinkPrints } from '../paper/phonePrints.ts';
 import { forgetGlow, registerGlow } from '../paper/glow.ts';
 import { prints } from '../paper/prints/service.ts';
 import { releasePrints } from '../paper/prints/replay.ts';
@@ -490,7 +491,7 @@ function flattenTemplate(template: THREE.Group, paper: PaperTextures): THREE.Gro
   const body = template.getObjectByName('body');
   const inBody = (o: THREE.Object3D | null): boolean => o !== null && (o === body || inBody(o.parent));
   forgetGlow(template);
-  flattenCards(template, paper, { joinUnder: (card) => (body && inBody(card) ? body : null) });
+  shrinkPrints(flattenCards(template, paper, { joinUnder: (card) => (body && inBody(card) ? body : null) }));
   registerGlow(template);
   return template;
 }
