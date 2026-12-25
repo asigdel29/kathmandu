@@ -13,6 +13,7 @@ import type { PuppetBatch } from './people/PuppetBatch.ts';
 import { freezeStatic } from './render/frozen.ts';
 import { GroupCull } from './render/groupCull.ts';
 import { DynamicCull } from './render/dynamicCull.ts';
+import { setPrintShare, useFullPrints } from './paper/phonePrints.ts';
 import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { shakeOnImpacts } from './camera/impactShake.ts';
@@ -295,6 +296,7 @@ async function main(): Promise<void> {
   const printsInWorker = new URLSearchParams(location.search).has('workers') || (!navigator.webdriver && !document.body.classList.contains('capture')); // `?workers` puts the worker path on under a test too
   prints.enabled = false;
   const renderer = look.renderer;
+  setPrintShare(quality.printShare); // before anything is baked
   // Checking every new program's logs and link status is a handful of blocking round trips to the GPU process each (about 4 s of the
   // main thread over the valley route). A development build and `?shaderErrors` keep the check; a player's build does without.
   renderer.debug.checkShaderErrors = import.meta.env.DEV || new URLSearchParams(location.search).has('shaderErrors');
@@ -930,6 +932,8 @@ async function main(): Promise<void> {
   };
 
   let driving: Vehicle | null = null;
+  /** Puts the driven vehicle's small prints back (paper/phonePrints.ts). */
+  let smallAgain: (() => void) | undefined;
   let spots: ReturnType<DriveKit['vehicleSpots']> | undefined;
   /** Where vehicles are put down (`vehicles/spots.ts`), made once the driving code is in. */
   const vehicleSpots = () => (spots ??= driveKit!.vehicleSpots(graph, walk, groundY, driveKit!.tunings.vehicles));
@@ -940,6 +944,7 @@ async function main(): Promise<void> {
     // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
     player.setDriving(v.seatFrame, driveKit!.seatOffset(v.type), seatKind(v.type));
     follow.setMode('drive');
+    smallAgain = useFullPrints(v.group); // it fills the screen now: its own prints in full
     if (felt) { v.dip('enter'); audio.door('enter'); }
   };
   /** A vehicle gets its physics body: the physics chunk is loaded first if it has not been (a moment the first time, none when the walk up to the vehicle preloaded it). */
@@ -959,6 +964,7 @@ async function main(): Promise<void> {
   const exit = (v: Vehicle, felt = false) => {
     const p = v.exitPoint();
     v.occupied = false; driving = null;
+    smallAgain?.(); smallAgain = undefined;
     player.setDriving(null);
     player.teleport(p.x, p.y + CAPSULE_LIFT_M, p.z);
     player.heading = v.yaw;
