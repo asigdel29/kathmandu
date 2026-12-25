@@ -1,0 +1,62 @@
+/** Checks that a phone builds only the landmarks near the player, with a stand-in wherever one is not built. */
+// @vitest-environment node
+import { ImageData } from '@napi-rs/canvas';
+import * as THREE from 'three';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { localToLonLat } from '@ktm/geo';
+import { Manifest } from '@ktm/schema';
+import boudhanath from '../../../../world/heroes/boudhanath/paper.json';
+import taudaha from '../../../../world/heroes/taudaha/paper.json';
+import { installCanvas } from '../paper/buildings/testing.ts';
+import { paperTextures, type PaperTextures } from '../paper/lib/paperkit-3d.js';
+import { prints } from '../paper/prints/service.ts';
+import { HeroLoader } from './HeroLoader.ts';
+import { standInGeometry } from './standIns.ts';
+
+let paper: PaperTextures;
+beforeAll(() => {
+  installCanvas();
+  paper = paperTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, { size: 64 });
+  vi.stubGlobal('ImageData', ImageData);
+  vi.stubGlobal('document', { createElement: () => new OffscreenCanvas(300, 150) });
+  vi.spyOn(prints, 'prepare').mockResolvedValue(undefined); // no worker: each is drawn here, once
+  vi.spyOn(prints, 'available', 'get').mockReturnValue(false);
+});
+afterAll(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe('a stand-in', () => {
+  it('has the height of the landmark, and a lake has none', () => {
+    const g = standInGeometry(boudhanath)!;
+    g.computeBoundingBox();
+    expect(g.boundingBox!.max.y).toBeGreaterThan(30);
+    expect(g.boundingBox!.min.y).toBeLessThan(0);
+    expect(standInGeometry(taudaha)).toBeUndefined();
+  });
+});
+
+describe('a phone’s landmarks by distance', () => {
+  it('stands a mass where one is far, builds it near, and drops it again', async () => {
+    const at = { x: 2000, z: -200 };
+    const manifest = Manifest.parse({ version: 1, generatedAt: '2026-12-24T00:00:00Z', tileSize: 800, baseUrl: 'https://example.com/world/', grid: { cols: 45, rows: 34, xMin: -17753.85, zMax: 13297.75 }, tiles: {}, heroes: { one: { tile: 'x12_y18', ...localToLonLat(300, -200), rotationDeg: 0, scale: 1, paper: boudhanath } } });
+    const scene = new THREE.Scene();
+    const walls = new Set<string>();
+    const loader = new HeroLoader(scene, 'https://example.com/world/', manifest, () => 1400, { paper, focus: () => at, budget: 100e6,
+      walk: { set: (k: string) => void walls.add(k), remove: (k: string) => void walls.delete(k) } as never });
+    const mass = () => scene.getObjectByName('hero-stand-ins')!.visible;
+    const tiles = new Map([['x12_y18', {}]]);
+    await loader.update(tiles);
+    expect([loader.groups().size, mass(), [...walls]]).toEqual([0, true, []]);
+    at.x = 1000; // 700 m off: not built yet
+    await loader.update(tiles);
+    expect([loader.groups().size, mass()]).toEqual([0, true]);
+    at.x = 350;
+    await loader.update(tiles);
+    expect([loader.groups().size, mass(), [...walls]]).toEqual([1, false, ['hero:one']]);
+    at.x = 900; // past where it is built, short of where it is dropped
+    await loader.update(tiles);
+    expect(loader.groups().size).toBe(1);
+    at.x = 2000;
+    await loader.update(tiles);
+    expect([loader.groups().size, mass(), [...walls]]).toEqual([0, true, []]);
+  }, 240_000);
+});

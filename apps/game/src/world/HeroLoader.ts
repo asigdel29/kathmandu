@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { StandInMesh, standInGeometry } from './standIns.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { lonLatToLocal } from '@ktm/geo';
 import { PaperRecipe, type Manifest, type ManifestHero } from '@ktm/schema';
@@ -52,6 +53,10 @@ const HERO_GROUND_M = 250;
 export const NEAR_HERO_M = HERO_SPAWN_OFFSET_M; // a `?hero=` start stands this far from the anchor
 /** A hero whose ground is this near the player (m) is built at once, during the loading screen too: the player sees its empty place. */
 export const SOON_HERO_M = 350;
+/** On a phone a landmark is built within `BUILD_HERO_M` of the player and dropped beyond `DROP_HERO_M` (m); the gap between keeps a player at the limit from having it built again and again. */
+export const BUILD_HERO_M = 500, DROP_HERO_M = 650;
+/** A stand-in gets its walls this near: a fast car can reach it before the landmark is built (m). */
+const STAND_IN_WALLS_M = 150;
 /** How often a hero whose walls wait is looked at again (ms). */
 const WALLS_RETRY_MS = 500;
 /** How often the densities of the landmarks' cards are planned again (ms), and the change that is worth a new print: this share, and these bytes. */
@@ -191,8 +196,16 @@ export class HeroLoader {
    * `paper`: the paper textures a hero built from a recipe is printed on; `physics`: the rigid-body world, which collides with paper
    * heroes for the vehicles; `walk`: the walls the hero on foot is stopped by (his terraces and stairs are the ground, through `surfaceAt`).
    */
+  /** A phone's: the masses that stand where a landmark is not built, each in the world's frame; those with walls; the one mesh. */
+  private masses = new Map<string, THREE.BufferGeometry | null>();
+  private walled = new Map<string, THREE.Mesh>();
+  private standIns?: StandInMesh;
+  /** Where the player is being taken: what is near it is kept while he is on the way. */
+  private bound?: Ground;
+
   constructor(private scene: THREE.Scene, private worldBase: string, private manifest: Manifest, private heightAt: HeightFn, private opts: { paper?: PaperTextures; physics?: Pick<PhysicsHost, 'addHero' | 'removeHero'>; walk?: WalkWorld; /** The loaded terrain tiles that touch a circle: the ground the print worker lays a hero's stairs on, as this thread will. */ heights?: (x: number, z: number, r: number) => TileHeights[]; /** What the player stands or sits in, once placed: a hero that appears through it gets its walls and surfaces after it has left. */ bodies?: () => Standing[]; /** Take away the parked vehicles the walls would go through: nobody moves them. */ clear?: (touches: (x: number, z: number, r: number) => boolean) => void; /** The walls wait: the player's own things may be moved out of their way. */ waiting?: (touches: (x: number, z: number, r: number) => boolean) => void; /** The most bytes of texture the paper heroes may hold: they are printed coarse and sharpened near the player. Absent: full. */ budget?: number; /** Where the player is: the nearest heroes are built first, and only those within `NEAR_HERO_M` are waited for. Absent: all are. */ focus?: () => Ground; /** Resolves when the game is up: a hero that is not near is built after it. */ later?: Promise<void>; /** Print in the worker even while the game still prints on this thread. */ worker?: boolean; /** Link a hero's programs and send its textures to the GPU before it is shown, a little a frame. */ precompile?: (o: THREE.Object3D) => Promise<void> } = {}) {
     this.up = !opts.later;
+    if (opts.budget && opts.budget < SMALL_BUDGET && opts.focus) this.standIns = new StandInMesh(scene);
     if (opts.budget) setInterval(() => void this.refine(), REFINE_MS);
     void opts.later?.then(() => { this.up = true; void this.drain(); });
   }
@@ -219,12 +232,16 @@ export class HeroLoader {
    */
   update(loaded: ReadonlyMap<string, unknown>, at?: Ground): Promise<void> {
     this.loaded = loaded;
-    for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile)) this.remove(slug, g);
-    for (const slug of this.queue) if (!loaded.has(this.manifest.heroes[slug]!.tile)) this.finish(slug);
+    if (at) this.bound = at;
     const focus = this.opts.focus && (at ?? this.opts.focus());
+    /** A phone: how far a hero is from the player, or from where he is being taken, whichever is nearer. */
+    const away = (slug: string) => (this.standIns ? Math.min(this.gap(slug, focus!), this.bound ? this.gap(slug, this.bound) : Infinity) : 0);
+    for (const [slug, g] of this.placed) if (!loaded.has(this.manifest.heroes[slug]!.tile) || away(slug) > DROP_HERO_M) this.remove(slug, g);
+    for (const slug of this.queue) if (!loaded.has(this.manifest.heroes[slug]!.tile) || away(slug) > DROP_HERO_M) this.finish(slug);
     const waited: Promise<void>[] = [];
     for (const [slug, hero] of Object.entries(this.manifest.heroes)) {
       if (!loaded.has(hero.tile) || this.placed.has(slug) || this.failed.has(slug)) continue;
+      if (hero.paper && away(slug) > (this.queue.has(slug) ? DROP_HERO_M : BUILD_HERO_M)) continue;
       const a = lonLatToLocal(hero.lon, hero.lat);
       const gap = focus ? this.gap(slug, focus) : 0, near = gap <= NEAR_HERO_M;
       let done: Promise<void> | undefined = this.waits.get(slug)?.done;
@@ -232,9 +249,10 @@ export class HeroLoader {
       if (done && near) waited.push(done);
       if (gap <= SOON_HERO_M && this.queue.has(slug)) this.urgent.add(slug);
     }
+    this.stand(focus);
     this.wake();
     void this.drain();
-    return Promise.all(waited).then(() => undefined);
+    return Promise.all(waited).then(() => { if (at && this.bound === at) this.bound = undefined; });
   }
 
   /** Take a placed hero out of the scene, the physics and the walk. */
@@ -242,6 +260,42 @@ export class HeroLoader {
     this.opts.physics?.removeHero(slug); this.opts.walk?.remove(`hero:${slug}`);
     this.built.delete(slug); this.unclosed.delete(slug); this.placed.delete(slug); this.detail.delete(slug); this.grounds.delete(slug);
     disposeGroup(group);
+    this.stand(this.opts.focus?.()); // in the same frame as the landmark goes: never bare ground
+  }
+
+  /** A phone: a mass for every landmark of a tile that is in and is not placed, with walls for those the player is near. */
+  private stand(focus: Ground | undefined): void {
+    if (!this.standIns) return;
+    const shown = new Map<string, THREE.BufferGeometry>();
+    for (const [slug, hero] of Object.entries(this.manifest.heroes)) {
+      const want = !!hero.paper && this.loaded.has(hero.tile) && !this.placed.has(slug);
+      let mass = this.masses.get(slug);
+      if (want && mass === undefined) {
+        const a = lonLatToLocal(hero.lon, hero.lat);
+        if (this.heightAt(a.x, a.z) === undefined) continue;
+        const t = heroTransform(hero, this.heightAt), local = frameHeightAt(hero, this.heightAt);
+        mass = standInGeometry(hero.paper, (x, z) => local(x, z) ?? 0) ?? null;
+        mass?.applyMatrix4(new THREE.Matrix4().makeRotationY(t.rotationY).scale(new THREE.Vector3(t.scale, t.scale, t.scale)).setPosition(t.position.x, t.position.y, t.position.z));
+        this.masses.set(slug, mass);
+      }
+      if (want && mass) shown.set(slug, mass);
+      const near = want && !!mass && !!focus && this.gap(slug, focus) <= STAND_IN_WALLS_M;
+      const wall = this.walled.get(slug);
+      if (near && !wall) this.wall(slug, mass!);
+      else if (!want && wall) { this.walled.delete(slug); this.opts.walk?.remove(`standin:${slug}`); this.opts.physics?.removeHero(`standin:${slug}`); }
+    }
+    this.standIns.show(shown);
+  }
+
+  /** Walls and a collider for a stand-in, unless a body of the player's is where they would go: asked again at the next update. */
+  private wall(slug: string, mass: THREE.BufferGeometry): void {
+    const mesh = new THREE.Mesh(mass);
+    const touches = heroReach(mesh, { heightAt: () => null, solids: [] });
+    if (this.opts.bodies?.().some((b) => touches(b.x, b.z, b.r))) return;
+    this.walled.set(slug, mesh);
+    this.opts.clear?.(touches);
+    this.opts.physics?.addHero(`standin:${slug}`, mesh);
+    this.opts.walk?.set(`standin:${slug}`, heroWalls(mesh, []));
   }
 
   /** The GPU lost the paper heroes' sheets, which only it held: build them again, in the order of any build (nearest first, one at a time). */
@@ -487,6 +541,7 @@ export class HeroLoader {
       if (!this.loaded.has(hero.tile) || this.placed.has(slug)) { releaseSheets(sheets); return; }
       this.scene.add(group);
       this.placed.set(slug, group); this.built.set(slug, built);
+      this.stand(this.opts.focus?.());
       if (cards.length) this.detail.set(slug, { cards: this.placeCards(cards, group), detail: cards.map(() => this.floor()) });
       this.unclosed.add(slug);
       this.close(slug, group, built.solids, heroReach(group, built));
