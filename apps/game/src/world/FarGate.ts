@@ -23,5 +23,8 @@ export class FarGate {
     else if (viewDist >= FAR_FROM_M) void this.load().catch(() => undefined);
   }
 
+  /** Ask again for the sheets that did not come (`FarField.retry`). */
+  retry(): void { this.real?.retry(); }
+
   heightAt(x: number, z: number): number | undefined { return this.real?.heightAt(x, z); }
 }
