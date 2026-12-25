@@ -35,6 +35,8 @@ export { AERODROME_ELEVATION_M };
 export const BUILD_RANGE_M = 3000;
 /** Added to the aerodrome's radius when the field is tested against the view: the ground's rise and fall under it, the tower, a long shadow (m). */
 export const CULL_MARGIN_M = 600;
+/** The airfield's prints leave the GPU when none of it has been in view for this long (s). */
+export const UNSEEN_FREE_S = 10;
 
 const COLORS = {
   turf: '#C4BE94',          // GROUND_BY_COVER.grass: the airfield's mown turf
@@ -233,6 +235,18 @@ export class Airfield {
     if (this.group.visible !== inView) this.group.visible = inView;
   }
   private readonly ball = new THREE.Sphere();
+  /** How long none of the airfield has been in view (s). */
+  private unseenS = 0;
+
+  /** Takes the airfield's own prints off the GPU. Their pictures stay here, and the renderer sends one again when it next draws it. */
+  private freePrints(): void {
+    this.group.traverse((o) => {
+      for (const m of [(o as THREE.Mesh).material ?? []].flat() as THREE.MeshLambertMaterial[]) {
+        if (m.map !== this.paper.map) m.map?.dispose();
+        m.emissiveMap?.dispose();
+      }
+    });
+  }
 
   /** Back to flat (the capture hook's restart): the terminals rise again from the player. */
   rearm(): void { this.wake(); this.clock = 0; for (const r of this.risers) { r.spring.reset(0); r.at = 0; r.stood = false; r.fold(0); } }
@@ -240,6 +254,9 @@ export class Airfield {
   /** Advance the rise by `dt` seconds. */
   update(dt: number): void {
     this.clock += dt;
+    const unseen = this.group.visible ? 0 : this.unseenS + dt;
+    if (this.unseenS <= UNSEEN_FREE_S && unseen > UNSEEN_FREE_S) this.freePrints();
+    this.unseenS = unseen;
     if (this.still) return;
     let moving = false;
     for (const r of this.risers) {
