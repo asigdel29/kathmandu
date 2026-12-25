@@ -53,7 +53,7 @@ export const EN = {
   'hud.up': '{n} m up',
   'mode.aria': 'Mode',
   'drive.failed': 'Driving did not load. Press Drive again, or reload.',
-  'drive.reload': 'Reload',
+  'load.failed': 'Part of the game did not load. Reload to try again.', 'load.reload': 'Reload',
   'tip.walk': 'Get out and walk',
   'tip.drive': 'Pick a vehicle and an activity ({k})',
   'tip.sail': 'Row a dunga or pedal a swan boat ({k})',

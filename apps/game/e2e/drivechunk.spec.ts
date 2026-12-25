@@ -1,5 +1,5 @@
-// The driving code does not download, then does: the player is told, and the next press of Drive brings it in (#784).
-import { expect, test } from '@playwright/test';
+// Game code that does not download: the player is told and has a way back (#784, #787).
+import { expect, type Page, test } from '@playwright/test';
 
 test('a failed download of the driving code is said; Reload keeps a walker in place, and the next press of Drive asks again', async ({ page }) => {
   test.setTimeout(900_000); // the late parts are slow on a software renderer
@@ -9,7 +9,7 @@ test('a failed download of the driving code is said; Reload keeps a walker in pl
     Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => !document.documentElement?.classList.contains('no-boot') });
     // The notice leaves by itself, so it is noted when it arrives.
     new MutationObserver(() => {
-      const n = document.querySelector('.drive-failed');
+      const n = document.querySelector('.load-failed');
       if (n) (window as { __said?: string }).__said = n.textContent ?? '';
     }).observe(document, { childList: true, subtree: true });
   });
@@ -33,15 +33,55 @@ test('a failed download of the driving code is said; Reload keeps a walker in pl
   await page.waitForTimeout(3000); // down on the ground
   const before = await spot();
   await page.locator('#modebar [data-mode="drive"]').click(); // asks again, fails, says so again
-  await Promise.all([page.waitForEvent('load'), page.locator('.drive-failed button').click()]);
+  await Promise.all([page.waitForEvent('load'), page.locator('.load-failed button').click()]);
   await said();
   await walking();
   const after = await spot();
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(1);
 
+  // The browser's own reload keeps the walker in place too (#788): the address says Walk.
+  await page.evaluate(() => { const { player } = (window as unknown as Game).__ktm; const p = player.position; player.teleport(p.x - 8, p.y + 1, p.z); });
+  await page.waitForTimeout(3000);
+  const manual = await spot();
+  await page.reload();
+  await said();
+  await walking();
+  const back = await spot();
+  expect(Math.hypot(back.x - manual.x, back.z - manual.z)).toBeLessThan(1);
+
   blocked = false;
   await page.locator('#modebar [data-mode="drive"]').click();
   await expect(page.getByRole('button', { name: /start driving/i })).toBeVisible({ timeout: 180_000 });
-  await expect(page.locator('.drive-failed')).toHaveCount(0);
+  await expect(page.locator('.load-failed')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+/** A player's start with one file of the game's code blocked one time. */
+const blockOnce = async (page: Page, file: RegExp, url: string): Promise<void> => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => !document.documentElement?.classList.contains('no-boot') });
+  });
+  await page.route(file, (route) => route.abort(), { times: 1 });
+  await page.goto(url);
+};
+const notice = (page: Page) => page.locator('.load-failed');
+
+for (const [what, file, url] of [
+  ['on foot, the walker', /\/puppet\.(ts|js)(\?.*)?$/, '/?traffic=0&peds=0&mode=walk'],
+  ['in a vehicle, the driving code', /\/driveKit[^/]*\.(ts|js)(\?.*)?$/, '/?traffic=0&peds=0&vehicle=taxi'],
+] as const) {
+  test(`a start ${what} not downloaded, says so and Reload starts the game`, async ({ page }) => {
+    test.setTimeout(420_000);
+    await blockOnce(page, file, url);
+    await expect(notice(page)).toContainText('did not load', { timeout: 300_000 });
+    await Promise.all([page.waitForEvent('load'), notice(page).locator('button').click()]);
+    await page.waitForFunction(() => (window as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000 });
+  });
+}
+
+test('a late part that does not download is said, with Reload', async ({ page }) => {
+  test.setTimeout(420_000);
+  await blockOnce(page, /\/uiKit[^/]*\.(ts|js)(\?.*)?$/, '/?traffic=0&peds=0');
+  await expect(notice(page)).toContainText('Part of the game did not load', { timeout: 300_000 });
+  await expect(notice(page).locator('button')).toBeVisible();
 });

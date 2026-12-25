@@ -40,7 +40,7 @@ import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
 import { CameraUi } from './ui/CameraUi.ts';
 import { ExploreHud } from './ui/ExploreHud.ts';
-import { showDriveFailed } from './ui/driveFailed.ts';
+import { showLoadFailed } from './ui/loadFailed.ts';
 import { once } from './boot/once.ts';
 import { ModeBar } from './ui/ModeBar.ts';
 import { Layers, loadLayers } from './ui/Layers.ts';
@@ -170,6 +170,12 @@ const DRIVE_KEYS = [['KeyG', 'drive'], ['KeyB', 'sail'], ['KeyT', 'fly']] as con
 type MissionsRuntime = typeof import('./missions/runtime.ts');
 const loadMissions = (): Promise<MissionsRuntime> => loadUi();
 // The parts the first frame does not use: each one chunk, fetched once.
+/** Whether a part's code has failed to download on this visit, and what to do when one does (`main` says). */
+let lost = false;
+let onLost = (): void => {};
+const lose = (e: unknown): never => { lost = true; onLost(); throw e; };
+/** A part of the game behind `import()`: asked for once, again after a failure, and the failure is said (`onLost`). */
+const part = <T>(load: () => Promise<T>): (() => Promise<T>) => once(() => load().catch(lose));
 type DriveKit = typeof import('./late/driveKit.ts');
 type RidesKit = typeof import('./late/ridesKit.ts');
 type ExploreKit = typeof import('./late/exploreKit.ts');
@@ -180,18 +186,18 @@ type StreetKit = typeof import('./late/streetKit.ts');
 type HeroKit = typeof import('./paper/puppet.ts');
 type UiKit = typeof import('./late/uiKit.ts');
 type ControlsContext = import('./late/controlsKit.ts').ControlsContext;
-const loadDrive = once((): Promise<DriveKit> => import('./late/driveKit.ts'));
-const loadRides = once((): Promise<RidesKit> => import('./late/ridesKit.ts'));
+const loadDrive = part((): Promise<DriveKit> => import('./late/driveKit.ts'));
+const loadRides = part((): Promise<RidesKit> => import('./late/ridesKit.ts'));
 /** The landmarks, search and Photo mode, the maps, the missions and the landmark catalogue: one chunk (`late/uiKit.ts`), three parts of the game. */
-const loadUi = once((): Promise<UiKit> => import('./late/uiKit.ts'));
+const loadUi = part((): Promise<UiKit> => import('./late/uiKit.ts'));
 const loadExplore = (): Promise<ExploreKit> => loadUi();
 const loadMaps = (): Promise<MapKit> => loadUi();
-const loadAir = once((): Promise<AirKit> => import('./late/airKit.ts'));
-const loadSky = once((): Promise<SkyKit> => import('./sky/SkySystem.ts'));
+const loadAir = part((): Promise<AirKit> => import('./late/airKit.ts'));
+const loadSky = part((): Promise<SkyKit> => import('./sky/SkySystem.ts'));
 /** The whole landmark catalogue (names, notes, facts): with the explore and map chunks, not the first frame, which reads only the places in it (`virtual:hero-places`). */
 const loadHeroesJson = async () => (await loadUi()).heroesJson;
-const loadStreet = once((): Promise<StreetKit> => import('./late/streetKit.ts'));
-const loadHeroKit = once((): Promise<HeroKit> => import('./paper/puppet.ts'));
+const loadStreet = part((): Promise<StreetKit> => import('./late/streetKit.ts'));
+const loadHeroKit = part((): Promise<HeroKit> => import('./paper/puppet.ts'));
 /** A task of its own: the thread is given back to the page (a frame may be drawn) before what follows runs. */
 const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 /** An idle moment, for what can wait for one. */
@@ -250,7 +256,7 @@ async function main(): Promise<void> {
   // waited for just before the interface is built.
   // The player's settings (their own entry, not the save): text size, motion, keys and language, on the page before the interface.
   const settings = startSettings(storage);
-  const langReady = useLang(pickLang({ search: location.search, stored: settings.lang ?? storage.getItem(LANG_KEY), languages: navigator.languages })).catch((e: unknown) => { console.warn('language', e); });
+  const langReady = useLang(pickLang({ search: location.search, stored: settings.lang ?? storage.getItem(LANG_KEY), languages: navigator.languages })).catch((e: unknown) => { console.warn('language', e); onLost(); });
   const resume = loadResume(storage, location.search);
   // The camera opens in Explore (the free camera over the valley) unless the URL names a spawn, a vehicle, a hero or a
   // mission, or asks for `mode=walk`, or the save was left in a vehicle: then it opens on foot, as those links always did.
@@ -307,7 +313,7 @@ async function main(): Promise<void> {
   document.addEventListener('visibilitychange', () => gate.poke(performance.now(), REDRAW_MS));
 
   // Rigid-body physics (Rapier) is for vehicles and loads on call; the hero on foot needs none of it (physics/walker.ts).
-  const physics = new PhysicsHost();
+  const physics = new PhysicsHost(() => import('./physics/rapier.ts').catch(lose));
   const walk = new WalkWorld();
   performance.mark('ktm:physics');
   const clock = createClock({ timeGiven: config.timeGiven, timeOfDay: config.timeOfDay, resumeTime: resume.timeOfDay, date: config.date, frozen: config.freeze, nowMs: startNow });
@@ -414,7 +420,7 @@ async function main(): Promise<void> {
   };
   // The paper heroes (the temples) are built by their own chunk, asked for when a hero tile is in or once the first frame is out.
   const heroes = new HeroGate(async () => {
-    const { HeroLoader } = await import('./world/HeroLoader.ts');
+    const { HeroLoader } = await import('./world/HeroLoader.ts').catch(lose);
     return new HeroLoader(scene, config.worldBase, manifest, (x, z) => streamer.heightAt(x, z), { paper: look.paper, physics, walk, heights: (x, z, r) => streamer.heightsNear(x, z, r),
       // The start waits for a landmark beside the player alone, the rest follow, printed off this thread. A capture run has
       // them all before its first frame, printed here.
@@ -519,9 +525,9 @@ async function main(): Promise<void> {
   onSettings(setLead);
   const exploreInput = new ExploreInput(renderer.domElement);
   // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
-  const farField = new FarGate(async () => new (await import('./world/FarField.ts')).FarField(scene, config.worldBase, manifest));
+  const farField = new FarGate(async () => new (await import('./world/FarField.ts').catch(lose)).FarField(scene, config.worldBase, manifest));
   if (!lean) await farField.load(); // a test or a capture run has the far page where it always was
-  addEventListener('online', () => { streamer.retry(); farField.retry(); }); // the network is back: the ground that did not come is asked for now
+  addEventListener('online', () => { streamer.retry(); farField.retry(); heroes.prefetch(); }); // the network is back: the ground that did not come is asked for now
   // The paper sky, the far range (the valley rim and the Himalaya as a smooth surface cut into stepped card layers) and the named peaks: drawn in their own pass, loaded after the first frame and only when a low or high view needs them.
   let skyBackdrop: SkySystem | undefined;
   const installSky = async (): Promise<void> => {
@@ -555,7 +561,7 @@ async function main(): Promise<void> {
   let menus!: PaperMenus;
   /** The sky card: its own small chunk, after the first frame (or at once when the sky button is pressed before that). */
   let sky: SkyCard | undefined;
-  const loadSkyCard = once((): Promise<SkyCard> => import('./ui/SkyCard.ts').then(({ SkyCard: Card }) => (sky = new Card(document.getElementById('paper-ui')!, {
+  const loadSkyCard = part((): Promise<SkyCard> => import('./ui/SkyCard.ts').then(({ SkyCard: Card }) => (sky = new Card(document.getElementById('paper-ui')!, {
     onLiveClock: () => clock.goLive(Date.now()),
     onPlayDay: () => clock.playDay(),
     onWeather: (m) => weather.setMode(m),
@@ -732,7 +738,7 @@ async function main(): Promise<void> {
   // Sound stays silent until the first key or pointer press (browser autoplay rule); its code loads then too. It is all paper: flaps, steps, a rumble, a felt piano.
   const audioBase = `${import.meta.env.BASE_URL}audio/`;
   const audio = new LazyAudio(async () => {
-    const m = await import('./audio/Audio.ts');
+    const m = await import('./audio/Audio.ts').catch(lose);
     return { create: () => new m.GameAudio(audioBase), temples: () => new m.TempleSources() };
   });
   audio.armOnGesture();
@@ -1158,7 +1164,11 @@ async function main(): Promise<void> {
   // Ahead of the rides: a link that starts a ride runs `doAction` before the frame loop, and it needs these made by then.
   let modeBusy = false;
   let queuedMode: 'walk' | 'explore' | undefined;
-  const showMode = (m: 'explore' | 'walk') => { cameraUi.setMode(m); menus.setCameraMode(m); };
+  const showMode = (m: 'explore' | 'walk') => {
+    cameraUi.setMode(m); menus.setCameraMode(m);
+    // A manual reload comes back as the Reload button does: on foot where the walker is, or in the view (#788).
+    if (lean) history.replaceState(history.state, '', reloadUrl(location.href, m === 'walk'));
+  };
   /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
   const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
   /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
@@ -1362,6 +1372,17 @@ async function main(): Promise<void> {
     // the loading screen waits for the cards of the vehicles the traffic and the parked vehicles near the start asked for, not for every vehicle's
     if (config.traffic) { await K.vehiclesPreparing(look.paper); prewarmRest(); }
   })(), 'street-paper'));
+  /** Reload from the notice of a failed download: the place is saved first, and a walker comes back on foot. */
+  const reload = (): void => {
+    writeSave(storage, snapshot());
+    history.replaceState(null, '', reloadUrl(location.href, director.mode === 'walk'));
+    location.reload();
+  };
+  // Any other part that fails in play: said once (the driving code's own notice takes its place).
+  onLost = () => void handedOff.then(() => {
+    const ui = document.getElementById('paper-ui')!;
+    if (!ui.querySelector('.load-failed')) showLoadFailed(ui, 'load.failed', reload);
+  });
   /** The driving code did not download: its tabs and keys ask for it again, and the player is told. */
   let driveFailed = false;
   let clearDriveFailed: (() => void) | undefined;
@@ -1369,11 +1390,7 @@ async function main(): Promise<void> {
     try { driveKit ??= await loadDrive(); } catch (e) {
       driveFailed = true;
       void handedOff.then(() => { // behind the loading screen nobody would see it
-        if (!drive) clearDriveFailed = showDriveFailed(document.getElementById('paper-ui')!, () => {
-          writeSave(storage, snapshot());
-          history.replaceState(null, '', reloadUrl(location.href, director.mode === 'walk'));
-          location.reload();
-        });
+        if (!drive) clearDriveFailed = showLoadFailed(document.getElementById('paper-ui')!, 'drive.failed', reload);
       });
       throw e;
     }
@@ -2155,6 +2172,11 @@ async function main(): Promise<void> {
 }
 
 main().catch((e: unknown) => {
+  // A start that stopped for want of a part's code: the notice takes the loading screen's place.
+  if (lost) {
+    document.getElementById('boot')?.remove();
+    showLoadFailed(document.getElementById('paper-ui')!, 'load.failed', () => location.reload(), true);
+  }
   document.getElementById('hud')!.textContent = `error: ${e instanceof Error ? e.message : String(e)}`; // ui-text: debug (the tests read this line)
   throw e;
 });
