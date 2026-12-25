@@ -34,7 +34,7 @@ import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
 import { footLiftAt } from './player/footLift.ts';
-import { loadResume, rememberFirstStep, type SaveData, type SaveStorage, startAutosave, walkingUrl, writeSave } from './state/Save.ts';
+import { loadResume, rememberFirstStep, type SaveData, type SaveStorage, reloadUrl, startAutosave, writeSave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
@@ -1338,8 +1338,8 @@ async function main(): Promise<void> {
       void handedOff.then(() => { // behind the loading screen nobody would see it
         if (!drive) clearDriveFailed = showDriveFailed(document.getElementById('paper-ui')!, () => {
           writeSave(storage, snapshot());
-          // A replace that changes the hash alone does not load the page again; in Explore the address is already right.
-          if (director.mode === 'walk') location.replace(walkingUrl(location.href)); else location.reload();
+          history.replaceState(null, '', reloadUrl(location.href, director.mode === 'walk'));
+          location.reload();
         });
       });
       throw e;

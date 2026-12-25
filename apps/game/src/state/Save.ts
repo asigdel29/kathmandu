@@ -88,14 +88,19 @@ function clear(storage: SaveStorage): void {
 const PLACE_PARAMS = ['tile', 'x', 'z', 'hero', 'mission', 'place'];
 
 /**
- * The address that brings a walker back to the saved place on foot: without the camera hash (it opens in Explore and wins over
- * the save), without a link's place, and with `mode=walk` (a saved walker does not start in Walk by itself).
+ * The address for the Reload button. `mode` and `reset=1` go (a reset would clear the save just written). A walker also loses the
+ * camera hash (it opens in Explore and wins over the save) and a link's place, and gets `mode=walk` (a saved walker does not
+ * start in Walk by itself).
  */
-export function walkingUrl(href: string): string {
+export function reloadUrl(href: string, walking: boolean): string {
   const url = new URL(href);
-  url.hash = '';
-  for (const k of PLACE_PARAMS) url.searchParams.delete(k);
-  url.searchParams.set('mode', 'walk');
+  url.searchParams.delete('mode');
+  url.searchParams.delete('reset');
+  if (walking) {
+    url.hash = '';
+    for (const k of PLACE_PARAMS) url.searchParams.delete(k);
+    url.searchParams.set('mode', 'walk');
+  }
   return url.href;
 }
 
