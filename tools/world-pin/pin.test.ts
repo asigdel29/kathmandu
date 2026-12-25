@@ -1,4 +1,5 @@
 /** The pinned manifest of `ci / look` and `ci / perf`: a file the game can read, of the world host the project uses. */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { unpackManifest } from '../../packages/schema/src/manifestCompact.ts';
@@ -13,4 +14,6 @@ it('pins a manifest of the world host that passes the schema', () => {
 it('pins the compact manifest of the same world', () => {
   const read = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8')) as unknown;
   expect(unpackManifest(read('./manifest.v2.json'))).toEqual(read('./manifest.json'));
+  const sha = createHash('sha256').update(readFileSync(new URL('./manifest.json', import.meta.url))).digest('hex');
+  expect(read('./manifest.v2.json')).toHaveProperty('of', sha);
 });

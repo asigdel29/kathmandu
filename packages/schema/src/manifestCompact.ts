@@ -11,6 +11,11 @@ type Tile = Manifest['tiles'][keyof Manifest['tiles']];
 /** `manifest.v2.json`: the manifest, with its tiles as columns in the order of `ids`. */
 export type CompactManifest = Omit<Manifest, 'version' | 'tiles'> & {
   version: 2;
+  /**
+   * SHA-256 (hex) of the bytes of the `manifest.json` that this file was made from. The publish checks compare it, so that a
+   * compact file left from another publish is seen; the game does not read it.
+   */
+  of: string;
   tiles: {
     /** Tile ids, joined by spaces. */
     ids: string;
@@ -46,17 +51,19 @@ export function unpackManifest(raw: unknown): Manifest {
     const at = i * BYTES * 2, lod1 = hexAt(hashes, at + BYTES);
     tiles[id] = { hash: hexAt(hashes, at), kind: t.kind[i] === '1' ? 'content' : 'terrain', zone, buildings: t.buildings[i]!, ...(lod1 === NONE ? {} : { lod1 }) };
   });
-  return { ...m, version: 1, tiles } as Manifest;
+  const { of: _of, ...rest } = m!;
+  return { ...rest, version: 1, tiles } as Manifest;
 }
 
-/** The compact file of a manifest. Throws when unpacking would not give the manifest back, so that nothing is published so. */
-export function packManifest(m: Manifest): CompactManifest {
+/** The compact file of a manifest, naming the hash `of` its `manifest.json`. Throws when unpacking would not give the manifest back, so that nothing is published so. */
+export function packManifest(m: Manifest, of: string): CompactManifest {
   const list = Object.entries(m.tiles) as [string, Tile][];
   const zones = [...new Set(list.map(([, t]) => t.zone))];
   if (zones.length > 10) throw new Error('manifest: more zones than one digit can name');
   const out: CompactManifest = {
     ...m,
     version: 2,
+    of,
     tiles: {
       ids: list.map(([id]) => id).join(' '),
       zones,

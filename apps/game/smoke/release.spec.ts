@@ -6,6 +6,7 @@
  * `KTM_SMOKE_MANIFEST=<file>` serves that manifest in place of the world's: the check of a publish before it goes live.
  * The tile page also waits until every landmark of its tile is drawn: they are built after the game is ready.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -39,7 +40,9 @@ for (const p of PAGES) {
     // fails the check only when it never gets an answer (200 or 404). `places` is the status of the search list.
     const refused = new Set<string>(), answered = new Set<string>();
     let places: number | undefined;
+    let world: string | undefined; // where the game read the manifest from
     page.on('response', (r) => {
+      if (/\/manifest(\.v2)?\.json$/.test(new URL(r.url()).pathname)) world = r.url();
       if (r.status() !== 200 && r.status() !== 404) return;
       const { host, pathname } = new URL(r.url());
       answered.add(`/${host}${pathname}`);
@@ -103,6 +106,18 @@ for (const p of PAGES) {
     errors.push(...lost().map((f) => `${f}: refused and never answered`));
     // the world is published with its search list: without it the search finds only the landmarks of the tour
     if (places !== 200) errors.push(`places.json: ${places ?? 'no answer'}`);
+
+    // the game reads the compact file first, so one left from another publish would answer for the world
+    const file = async (name: string): Promise<Buffer | undefined> => {
+      if (MANIFEST) {
+        const path = name === 'manifest.json' ? MANIFEST : join(dirname(MANIFEST), name);
+        return existsSync(path) ? readFileSync(path) : undefined;
+      }
+      const r = await page.request.get(new URL(name, world).href);
+      return r.status() === 404 ? undefined : r.body();
+    };
+    const [full, compact] = [await file('manifest.json'), await file('manifest.v2.json')];
+    if (compact && (!full || (JSON.parse(compact.toString()) as { of?: string }).of !== createHash('sha256').update(full).digest('hex'))) errors.push('manifest.v2.json: not made from this manifest.json');
 
     mkdirSync(OUT, { recursive: true });
     await page.screenshot({ path: new URL(`${browserName}-${p.page}.png`, OUT).pathname });

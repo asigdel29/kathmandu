@@ -52,7 +52,7 @@ describe('loadManifest', () => {
   };
   const asked = (f: ReturnType<typeof stub>) => f.mock.calls.map(([url]) => url.slice(url.lastIndexOf('/') + 1));
   const full = () => new Response(JSON.stringify(raw()));
-  const compact = () => new Response(JSON.stringify(packManifest(Manifest.parse({ ...raw(), heroes: {} }))));
+  const compact = () => new Response(JSON.stringify(packManifest(Manifest.parse({ ...raw(), heroes: {} }), 'a'.repeat(64))));
   const missing = () => new Response('', { status: 404 });
   const refused = () => { throw new TypeError('access control checks'); };
 

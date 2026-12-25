@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { footprintInHeroFrame, GRID, TILE_SIZE_M, lonLatToLocal, tileId, tileIndexAt } from '@ktm/geo';
 import { Hero, Manifest, PaperRecipe, TileMeta } from '@ktm/schema';
@@ -66,8 +67,9 @@ export function buildManifest(o: ManifestOptions): Manifest {
 /** Both files of one manifest: `manifest.json`, and the same facts packed for the first frame (`manifest.v2.json`). */
 export function writeManifest(manifest: Manifest, dir: string): string[] {
   const full = `${dir}/manifest.json`, compact = `${dir}/manifest.v2.json`;
-  writeFileSync(full, JSON.stringify(manifest, null, 2));
-  writeFileSync(compact, JSON.stringify(packManifest(manifest)));
+  const text = JSON.stringify(manifest, null, 2);
+  writeFileSync(full, text);
+  writeFileSync(compact, JSON.stringify(packManifest(manifest, createHash('sha256').update(text).digest('hex'))));
   return [full, compact];
 }
 

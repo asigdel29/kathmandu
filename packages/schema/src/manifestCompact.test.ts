@@ -13,7 +13,7 @@ const full = {
 } as unknown as Manifest;
 
 /** What a client gets: the packed file as text, read back. */
-const sent = (m: Manifest) => JSON.parse(JSON.stringify(packManifest(m))) as unknown;
+const sent = (m: Manifest) => JSON.parse(JSON.stringify(packManifest(m, A))) as unknown;
 
 describe('the compact manifest', () => {
   it('decodes to the manifest it was made from', () => {
@@ -24,10 +24,10 @@ describe('the compact manifest', () => {
   it('refuses to pack what it would not give back', () => {
     const extra = structuredClone(full) as unknown as { tiles: Record<string, Record<string, unknown>> };
     extra.tiles.x14_y17!.later = 1;
-    expect(() => packManifest(extra as unknown as Manifest)).toThrow(/manifest/);
+    expect(() => packManifest(extra as unknown as Manifest, A)).toThrow(/manifest/);
     const short = structuredClone(full);
     short.tiles.x14_y17!.hash = 'ab';
-    expect(() => packManifest(short)).toThrow(/manifest/);
+    expect(() => packManifest(short, A)).toThrow(/manifest/);
   });
 
   it('refuses a file that is not a compact manifest', () => {
