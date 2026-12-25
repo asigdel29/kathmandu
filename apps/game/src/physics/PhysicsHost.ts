@@ -48,6 +48,8 @@ export class PhysicsHost {
   private live = false;
   /** The chunk and its empty world, on their way or here. */
   private starting?: Promise<{ kit: PhysicsKit; engine: Physics }>;
+  /** The chunk did not come: `preload` (every frame near a vehicle) leaves it, `ready` asks again. */
+  private failed = false;
   /** The answer to `ready` that is being worked out. */
   private readying?: Promise<Physics>;
   /** The far tiles being built behind the game. */
@@ -65,8 +67,8 @@ export class PhysicsHost {
   /** Where a vehicle is about to stand: the colliders round it are built before `ready` answers, the rest nearest first. */
   setFocus(x: number, z: number): void { this.focus.x = x; this.focus.z = z; }
 
-  /** Start loading the engine in the background; a no-op once started. */
-  preload(): void { void this.ready().catch((e: unknown) => console.warn('physics:', e)); }
+  /** Start loading the engine in the background; a no-op once started, or after a failed load. */
+  preload(): void { if (!this.failed) void this.ready().catch((e: unknown) => console.warn('physics:', e)); }
 
   /**
    * Load the engine (once) and resolve when its world holds every tile and hero within `reach` metres of the focus. The rest is
@@ -91,7 +93,7 @@ export class PhysicsHost {
       performance.measure('ktm:physics:engine', { start: t0, end: performance.now() });
       this.engine = engine;
       return { kit, engine };
-    })().catch((e: unknown) => { this.starting = undefined; throw e; }));
+    })().catch((e: unknown) => { this.starting = undefined; this.failed = true; throw e; }));
   }
 
   private async bring(reach: number): Promise<Physics> {

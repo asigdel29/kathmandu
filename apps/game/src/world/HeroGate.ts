@@ -13,9 +13,13 @@ const NONE: ReadonlyMap<string, THREE.Group> = new Map();
 export class HeroGate {
   private real?: HeroLoader;
   private pending?: Promise<HeroLoader>;
+  /** The loader did not download: `update` (every frame) leaves it, `prefetch` asks again. */
+  private failed = false;
   constructor(private make: () => Promise<HeroLoader>, private manifest: Manifest) {}
 
-  private load(): Promise<HeroLoader> { return (this.pending ??= this.make().then((r) => (this.real = r))); }
+  private load(): Promise<HeroLoader> {
+    return (this.pending ??= this.make().then((r) => (this.real = r), (e: unknown) => { this.pending = undefined; this.failed = true; throw e; }));
+  }
 
   /** Ask for the loader's code now (after the first frame), so a hero tile that comes in later finds it there. */
   prefetch(): void { void this.load().catch(() => undefined); }
@@ -24,7 +28,8 @@ export class HeroGate {
   update(loaded: ReadonlyMap<string, unknown>, at?: { x: number; z: number }): Promise<void> {
     if (this.real) return this.real.update(loaded, at);
     if (!Object.values(this.manifest.heroes).some((h) => loaded.has(h.tile))) return Promise.resolve();
-    return this.load().then((r) => r.update(loaded, at));
+    if (this.failed) return Promise.resolve();
+    return this.load().then((r) => r.update(loaded, at), () => undefined); // without the loader the city stands, and a walk goes on
   }
 
   reprint(): void { this.real?.reprint(); }

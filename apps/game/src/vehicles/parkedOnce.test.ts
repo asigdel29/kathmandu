@@ -28,6 +28,14 @@ describe('parkedOnce', () => {
     expect(await start(true, true)).toEqual({ early: 1, calls: 1 });
     expect(await start(false, true)).toEqual({ early: 1, calls: 1 });
   });
+  it('tries again after a set that failed', async () => {
+    const setOut = vi.fn(async () => {}).mockRejectedValueOnce(new Error('cards'));
+    const park = parkedOnce(setOut, () => undefined);
+    await expect(park(true)).rejects.toThrow('cards');
+    await park(true);
+    await park(true);
+    expect(setOut).toHaveBeenCalledTimes(2);
+  });
   it('sets out nothing until the driving code is in', async () => {
     const setOut = vi.fn(async () => {});
     const park = parkedOnce(setOut, () => undefined);
