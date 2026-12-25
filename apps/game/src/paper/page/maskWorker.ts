@@ -9,7 +9,7 @@ scope.onmessage = (e) => {
   const t0 = performance.now();
   const r = drawMasksWith(inp, size1, size2, (size) => {
     const canvas = new OffscreenCanvas(size, size);
-    return { canvas, ctx: canvas.getContext('2d', { alpha: false, willReadFrequently: true })! }; // the pixels are read back to pack them
+    return { canvas, ctx: canvas.getContext('2d', { alpha: false })! };
   });
   const pack = (c: OffscreenCanvas, two: boolean) => packMask(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, c.width, two);
   const reply: MaskReply = { id, mask1: r.mask1 && pack(r.mask1, false), mask2: r.mask2 && pack(r.mask2, true), ms: performance.now() - t0 };
