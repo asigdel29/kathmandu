@@ -85,3 +85,9 @@ test('a late part that does not download is said, with Reload', async ({ page })
   await expect(notice(page)).toContainText('Part of the game did not load', { timeout: 300_000 });
   await expect(notice(page).locator('button')).toBeVisible();
 });
+
+test('the Nepali words not downloaded, before the game is up, is said once it is', async ({ page }) => {
+  test.setTimeout(420_000);
+  await blockOnce(page, /\/strings\.ne[^/]*\.(ts|js)(\?.*)?$/, '/?traffic=0&peds=0&lang=ne');
+  await expect(notice(page)).toContainText('did not load', { timeout: 300_000 });
+});

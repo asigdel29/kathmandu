@@ -258,7 +258,7 @@ async function main(): Promise<void> {
   // waited for just before the interface is built.
   // The player's settings (their own entry, not the save): text size, motion, keys and language, on the page before the interface.
   const settings = startSettings(storage);
-  const langReady = useLang(pickLang({ search: location.search, stored: settings.lang ?? storage.getItem(LANG_KEY), languages: navigator.languages })).catch((e: unknown) => { console.warn('language', e); onLost(); });
+  const langReady = useLang(pickLang({ search: location.search, stored: settings.lang ?? storage.getItem(LANG_KEY), languages: navigator.languages })).catch(lose).catch((e: unknown) => console.warn('language', e));
   const resume = loadResume(storage, location.search);
   // The camera opens in Explore (the free camera over the valley) unless the URL names a spawn, a vehicle, a hero or a
   // mission, or asks for `mode=walk`, or the save was left in a vehicle: then it opens on foot, as those links always did.
@@ -327,7 +327,7 @@ async function main(): Promise<void> {
   look.setTime(clock.time, config.mood, sunNow());
   look.setWeather(weather.look(startNow));
   updateGlow();
-  const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials, look.buildings));
+  const loader = new TileLoader(config.worldBase, manifest, createSurfaceMaterials(look.materials, look.buildings), () => import('./world/groundDecree.ts').catch(lose));
   // The street's dressing (props, the street's life, boards and road names, the Tihar strings, the weather's paper) is one chunk:
   // a player's first frame draws without it, the chunk comes a moment after, and the tiles that arrive meanwhile wait in the gate.
   const propsGate = new PropsGate();
@@ -1396,6 +1396,7 @@ async function main(): Promise<void> {
     const ui = document.getElementById('paper-ui')!;
     if (!ui.querySelector('.load-failed')) showLoadFailed(ui, 'load.failed', reload);
   });
+  if (lost) onLost(); // what failed before this line
   /** The driving code did not download: its tabs and keys ask for it again, and the player is told. */
   let driveFailed = false;
   let clearDriveFailed: (() => void) | undefined;
