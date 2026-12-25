@@ -20,12 +20,25 @@ const landmarks = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDi
 });
 /** A head is under anything this far above the walk surface. */
 const HEAD_M = 2;
+/**
+ * The limit of a test that builds a landmark and casts a ray down at each grid point: the airport takes 2.5 s on a
+ * developer machine, and a CI runner is up to three times slower, past the default 5 s.
+ */
+const BUILD_AND_RAY_MS = 30_000;
 
 let paper: PaperTextures;
 beforeAll(() => { paper = fakePaper(); });
 
-/** The built landmark at the world origin of its own anchor: what is over a point, and its wall solids. */
+const probes = new Map<string, ReturnType<typeof build>>();
+/** `build`, one time for each landmark in this file. */
 function built(l: (typeof landmarks)[number]) {
+  let probe = probes.get(l.slug);
+  if (!probe) probes.set(l.slug, (probe = build(l)));
+  return probe;
+}
+
+/** The built landmark at the world origin of its own anchor: what is over a point, and its wall solids. */
+function build(l: (typeof landmarks)[number]) {
   const hero = buildPaperHero(l.paper, { paper });
   hero.group.rotation.y = (-l.rotationDeg * Math.PI) / 180;
   hero.group.scale.setScalar(l.scale);
@@ -67,7 +80,7 @@ describe('a saved spot', () => {
       for (let dz = -130; dz <= 130; dz += 4) if (covered(a.x + dx, a.z + dz, true) && !over(dx, dz)) moved.push(`${dx},${dz}`);
     }
     expect(moved.slice(0, 10)).toEqual([]);
-  }, 300_000);
+  }, BUILD_AND_RAY_MS);
 
   it('stays against a wall', () => {
     const { a, covered } = covers('tribhuvan-airport');
@@ -94,5 +107,5 @@ describe('the ground a landmark covers', () => {
       for (let dz = -130; dz <= 130; dz += 4) if (!covered(a.x + dx, a.z + dz) && over(dx, dz)) missed.push(`${dx},${dz}`);
     }
     expect(missed.slice(0, 10)).toEqual([]);
-  }, 300_000);
+  }, BUILD_AND_RAY_MS);
 });

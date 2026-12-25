@@ -22,7 +22,7 @@ export const RING_MAX_M = 60;
 const OUT_M = 80;
 
 /**
- * Whether a walker can leave (x, z) past the walls: a search of 1 m squares, the farthest first. `shut` keeps the squares
+ * Whether a walker can leave (x, z) past the walls: a search of 1 m squares that goes outwards first. `shut` keeps the squares
  * of the courts already found closed, so that one is searched one time.
  */
 function wayOut(covered: Cover, shut: Set<string>, x: number, z: number): boolean {
@@ -30,11 +30,11 @@ function wayOut(covered: Cover, shut: Set<string>, x: number, z: number): boolea
   if (shut.has(key(0, 0))) return false;
   const seen = new Set(['0,0']), open: [number, number][] = [[0, 0]];
   while (open.length) {
-    let far = 0;
-    for (let k = 1; k < open.length; k++) if (Math.hypot(...open[k]!) > Math.hypot(...open[far]!)) far = k;
-    const [i, j] = open.splice(far, 1)[0]!;
+    const [i, j] = open.pop()!;
     if (Math.hypot(i, j) > OUT_M) return true;
-    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]] as const) {
+    // the farthest goes on last, so it comes off first
+    const next: [number, number][] = [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]];
+    for (const [a, b] of next.sort((p, q) => Math.hypot(...p) - Math.hypot(...q))) {
       if (seen.has(`${a},${b}`) || covered(x + a, z + b, true)) continue;
       seen.add(`${a},${b}`);
       open.push([a, b]);

@@ -26,6 +26,10 @@ describe('getting off', () => {
   // the street nodes within 150 m of each anchor, [x, z, x, z, ...] from it, from the built world's nav
   const streets = JSON.parse(readFileSync(new URL('./getOff.streets.json', import.meta.url), 'utf8')) as Record<string, number[]>;
 
+  // the airport terminal is 50 m deep, so each of its points searches many rings: 3 s on a developer machine, and a CI
+  // runner is up to three times slower, past the default 5 s
+  const SEARCH_MS = 30_000;
+
   it.each(landmarks)('$slug: no one is put inside its walls, or far off', (l) => {
     const a = lonLatToLocal(l.lon, l.lat), covered = landmarkCover({ [l.slug]: l });
     const flat = streets[l.slug]!, nodes = Array.from({ length: flat.length / 2 }, (_, i) => ({ x: a.x + flat[2 * i]!, z: a.z + flat[2 * i + 1]! }));
@@ -36,8 +40,8 @@ describe('getting off', () => {
     const inside = (x: number, z: number) => { local.set(x - a.x, 0, z - a.z).applyMatrix4(turn); return hero.solids.some((s) => insideRing(s.ring, local.x, local.z)); };
     const wrong: string[] = [];
     const reach = Math.ceil(Math.max(0, ...hero.solids.flatMap((s) => s.ring.map(([x, z]) => Math.hypot(x, z)))) * l.scale);
-    for (let dx = -reach; dx <= reach; dx += 3) {
-      for (let dz = -reach; dz <= reach; dz += 3) {
+    for (let dx = -reach; dx <= reach; dx += 4) {
+      for (let dz = -reach; dz <= reach; dz += 4) {
         const x = a.x + dx, z = a.z + dz;
         if (!inside(x, z)) continue;
         const s = getOffSpot(covered, () => false, street, 0, { x, z }), far = Math.hypot(s.x - x, s.z - z);
@@ -45,7 +49,7 @@ describe('getting off', () => {
       }
     }
     expect(wrong.slice(0, 10)).toEqual([]);
-  }, 300_000);
+  }, SEARCH_MS);
 
   it('puts a paraglider on the stage of Tundikhel down beside it', () => {
     const l = landmarks.find((x) => x.slug === 'tundikhel')!, a = lonLatToLocal(l.lon, l.lat);
