@@ -12,6 +12,7 @@ import { computeRelief } from './relief.ts';
 import { coverTexturesSliced } from './cover.ts';
 import { markingTris, layerOf, trianglesXZ } from './geometry.ts';
 import { drawMasks, type MaskImage, type MaskInputs } from './masks.ts';
+import { unpackMask } from './maskPack.ts';
 import { createPageMaterial } from './pageMaterial.ts';
 
 const N = HEIGHTMAP_N;
@@ -69,17 +70,28 @@ function dataTexture(data: Uint8Array): THREE.DataTexture {
 }
 
 /**
- * A mask as a texture: bilinear + mipmaps (the shader sharpens the edges and reads the blurred levels), pixels given back once on the GPU.
+ * A mask as a texture: bilinear + mipmaps (the shader sharpens the edges and reads the blurred levels). A packed mask is
+ * unpacked each time the renderer sends it (when its tile first comes into view, and again after a restored context) and
+ * nothing of the unpacked texels is kept; a canvas gives its pixels back once on the GPU.
  * Both masks are two bytes a texel on the GPU, half of RGBA8: mask 2 keeps the two channels it draws in, mask 1 keeps its three
  * with five bits of coverage each.
  */
-function maskTexture(img: MaskImage, format: THREE.PixelFormat, type: THREE.TextureDataType = THREE.UnsignedByteType): THREE.Texture {
-  const t = img instanceof HTMLCanvasElement ? new THREE.CanvasTexture(img) : new THREE.Texture(img);
+export function maskTexture(img: MaskImage, format: THREE.PixelFormat, type: THREE.TextureDataType = THREE.UnsignedByteType): THREE.Texture {
+  let t: THREE.Texture;
+  if ('runs' in img) {
+    t = new THREE.DataTexture(null, img.size, img.size);
+    Object.defineProperty(t.image, 'data', { get: () => {
+      const words = unpackMask(img);
+      return type === THREE.UnsignedByteType ? new Uint8Array(words.buffer) : words;
+    } });
+  } else {
+    t = new THREE.CanvasTexture(img);
+    // a tile's two masks are up to 20 MB: free the CPU side once uploaded
+    t.onUpdate = () => { img.width = img.height = 1; t.onUpdate = () => {}; };
+  }
   t.format = format; t.type = type;
   t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
-  // a tile's two masks are up to 20 MB: free the CPU side once uploaded
-  t.onUpdate = () => { if (img instanceof HTMLCanvasElement) img.width = img.height = 1; else img.close(); t.onUpdate = () => {}; };
   t.needsUpdate = true;
   return t;
 }

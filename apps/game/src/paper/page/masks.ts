@@ -10,6 +10,7 @@
  * worker the same drawing runs on the main thread.
  */
 import { poolSize } from '../../boot/width.ts';
+import type { PackedMask } from './maskPack.ts';
 
 export const TILE_M = 800;
 
@@ -20,8 +21,8 @@ export interface MaskInputs {
   asphalt?: TriList; dirt?: TriList; marks?: TriList; water?: TriList; roofs?: TriList;
 }
 
-/** A drawn mask: an ImageBitmap (worker) or a canvas (main thread). */
-export type MaskImage = ImageBitmap | HTMLCanvasElement;
+/** A drawn mask: packed texels (worker) or a canvas (main thread). */
+export type MaskImage = PackedMask | HTMLCanvasElement;
 export interface MaskResult { mask1?: MaskImage; mask2?: MaskImage; ms: number }
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -65,7 +66,7 @@ export function drawMasksWith<C extends { width: number }>(inp: MaskInputs, size
 
 /** Messages of the mask worker. */
 export interface MaskRequest { id: number; inp: MaskInputs; size1: number; size2: number }
-export interface MaskReply { id: number; mask1?: ImageBitmap; mask2?: ImageBitmap; ms: number }
+export interface MaskReply { id: number; mask1?: PackedMask; mask2?: PackedMask; ms: number }
 
 const mainCanvas = (size: number) => {
   const canvas = document.createElement('canvas');
