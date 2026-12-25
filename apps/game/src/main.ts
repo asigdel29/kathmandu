@@ -881,8 +881,8 @@ async function main(): Promise<void> {
   graph.sync(navTiles());
   // Where a player is put down: on a street or a path, never inside a landmark or under its roofs.
   const covered = landmarkCover(manifest.heroes);
-  const streetSpot = (x: number, z: number, heading: number) =>
-    snapToStreet(x, z, navTiles().flatMap((t) => (t.nav ? [{ origin: tileOrigin(t.id), nodes: t.nav.nodes, edges: t.nav.edges }] : [])), heading, covered);
+  const streetSpot = (x: number, z: number, heading: number, taken = covered) =>
+    snapToStreet(x, z, navTiles().flatMap((t) => (t.nav ? [{ origin: tileOrigin(t.id), nodes: t.nav.nodes, edges: t.nav.edges }] : [])), heading, taken);
   // A start inside a landmark moves out and faces it. A saved spot may be the map view's, on a landmark's anchor: it moves
   // only from inside the walls, so that one reached on foot stays.
   if (walkStart && covered(start.x, start.z, spawn !== undefined && spawn === resume.position)) {
@@ -1015,8 +1015,14 @@ async function main(): Promise<void> {
    */
   const putOnFoot = (yaw: number, y: number | undefined, ...places: [{ x: number; z: number }, ...{ x: number; z: number }[]]) => {
     // the tiles' buildings only: the landmarks' walls are those of their plans, and their meshes do not close
-    const walled = (x: number, z: number) => { const y = groundY(x, z); return [...walk.grids].some(([id, g]) => !id.startsWith('hero:') && g.inside(x, z, y + 0.4, y + 1.8)); };
-    const s = driveKit!.getOffSpot(covered, walled, (x, z) => streetSpot(x, z, 0), yaw, ...places);
+    const walled = (x: number, z: number, room?: number) => {
+      const y = groundY(x, z);
+      return (room !== undefined && !walk.clear(x, z, room, y + 0.4, y + 1.8)) || [...walk.grids].some(([id, g]) => !id.startsWith('hero:') && g.inside(x, z, y + 0.4, y + 1.8));
+    };
+    // a real way out, past the tiles' walls and the landmarks' plans; the street is asked for one too
+    const seen = new Set<number>(), shutIn = (x: number, z: number) => walk.shutIn(x, z, groundY(x, z), groundY, (a, b) => covered(a, b, true) !== undefined, seen);
+    const street = (x: number, z: number) => streetSpot(x, z, 0, (a, b, walls) => covered(a, b, walls) ?? (shutIn(a, b) ? { x: a, z: b } : undefined));
+    const s = driveKit!.getOffSpot(covered, walled, shutIn, street, yaw, ...places);
     player.teleport(s.x, (s.moved || y === undefined ? groundY(s.x, s.z) : y) + CAPSULE_LIFT_M, s.z);
     player.heading = s.yaw;
     player.setActive(true);

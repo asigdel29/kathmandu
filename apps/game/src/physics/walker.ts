@@ -22,6 +22,12 @@ const MAX_SUBSTEP_M = 0.12;
 /** How far past a step the ground is looked at: a step is a step only when there is a landing behind it. */
 const LANDING_M = 0.25;
 
+/** A walker who can get this far from a place, past the walls, is not shut in there, m. */
+export const WAY_OUT_M = 15;
+/** Squares of the search for that way, m: less than twice the body's radius, so it never steps over a wall. */
+const SQUARE_M = 0.6;
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+
 /** World height of the surface under (x, z), or undefined where nothing is loaded. */
 export type GroundFn = (x: number, z: number) => number | undefined;
 
@@ -40,6 +46,49 @@ export class WalkWorld {
   inside(x: number, z: number, yLo: number, yHi: number): boolean {
     for (const g of this.grids.values()) if (g.inside(x, z, yLo, yHi)) return true;
     return false;
+  }
+
+  /** Is the circle (x, z, r) clear of every wall that meets the body span [yLo, yHi]? */
+  clear(x: number, z: number, r: number, yLo: number, yHi: number): boolean {
+    for (const g of this.grids.values()) if (!g.clear(x, z, r, yLo, yHi)) return false;
+    return true;
+  }
+
+  /**
+   * Is a walker at (x, z) shut in: is there no way, past the walls and past what `solid` takes, to a place `WAY_OUT_M` away?
+   * This asks what a player needs, where `inside` only reads outlines, which in the mapped city overlap and do not all close.
+   * The search goes outwards first, so open ground is answered in a few dozen squares. A caller that asks of many places at one
+   * time passes one `shut` set, so that each closed place is searched one time.
+   */
+  shutIn(x: number, z: number, feet: number, ground: GroundFn, solid?: (x: number, z: number) => boolean, shut?: Set<number>): boolean {
+    // one number for the square of the world a place falls in
+    const key = (px: number, pz: number) => Math.round(px / SQUARE_M) * 1e6 + Math.round(pz / SQUARE_M);
+    if (shut?.has(key(x, z))) return true;
+    const n = Math.ceil(WAY_OUT_M / SQUARE_M), w = 2 * n + 3, seen = new Uint8Array(w * w);
+    // a body that overlaps a wall is first pushed to its side of it, as the walker is
+    const from = { x, z };
+    this.push(x, z, WALKER.radius, feet + WALKER.step, feet + WALKER.height, from);
+    const open: [number, number][] = [[0, 0]], all: [number, number][] = [[0, 0]];
+    seen[(n + 1) * w + n + 1] = 1;
+    while (open.length) {
+      const [i, j] = open.pop()!;
+      if (i * i + j * j >= n * n) return false;
+      // the squares that lead away go on the stack last, so they come off first
+      for (const away of [false, true]) for (const [di, dj] of SIDES) {
+        if (di * i + dj * j > 0 !== away) continue;
+        const a = i + di, b = j + dj, k = (a + n + 1) * w + b + n + 1;
+        if (seen[k]) continue;
+        seen[k] = 1;
+        const px = from.x + a * SQUARE_M, pz = from.z + b * SQUARE_M;
+        if (solid?.(px, pz)) continue;
+        const y = ground(px, pz) ?? feet;
+        if (!this.clear(px, pz, WALKER.radius, y + WALKER.step, y + WALKER.height)) continue;
+        open.push([a, b]);
+        all.push([a, b]);
+      }
+    }
+    if (shut) for (const [i, j] of all) shut.add(key(from.x + i * SQUARE_M, from.z + j * SQUARE_M));
+    return true;
   }
 
   /** Push the circle (x, z, r) out of the walls and boxes that meet the body span [yLo, yHi]; the result is written to `out`. */
@@ -92,24 +141,27 @@ export class KinematicWalker {
   /** Body centre, world metres. */
   x = 0; y = 0; z = 0;
   private _grounded = false;
-  /** Set down inside a building: its walls let him through until he has walked out of it, so that no one is shut in at the start. */
+  /** Set down where he is shut in: walls let him through until he is on open ground. */
   private ghost = false;
+  /** Where open ground was last looked for, so that a walk through walls does not search at every stretch. */
+  private lookedX = 0; private lookedZ = 0;
   private out = { x: 0, z: 0 };
 
   constructor(private world: WalkWorld, private ground: GroundFn) {}
 
   get grounded(): boolean { return this._grounded; }
-  /** Standing in a building he was set down in (its walls do not stop him until he is out). */
+  /** Walking out of a place he was set down in and is shut in (walls do not stop him until he is out). */
   get inBuilding(): boolean { return this.ghost; }
 
   /**
-   * Stand the body at (x, y, z). Set down inside a building (a lane that runs under a house, a door on the wrong side of a mapped
-   * outline) he walks through its walls until he is outside, and then they hold.
+   * Stand the body at (x, y, z). Set down where he is shut in (a house, a closed gap between houses) he walks through walls
+   * until he is on open ground, and then they hold.
    */
   set(x: number, y: number, z: number): void {
     this.x = x; this.y = y; this.z = z; this._grounded = false;
     const feet = y - WALKER.centre;
-    this.ghost = this.world.inside(x, z, feet + WALKER.step, feet + WALKER.height);
+    this.ghost = this.world.shutIn(x, z, feet, this.ground);
+    this.lookedX = x; this.lookedZ = z;
   }
 
   /**
@@ -151,12 +203,20 @@ export class KinematicWalker {
       const rise = g - feet;
       if (rise > 0 && !this.climbable(rise, x, z, px, pz, g)) continue;
       this.x = px; this.z = pz;
-      if (this.ghost && !this.world.inside(px, pz, feet + WALKER.step, feet + WALKER.height)) this.ghost = false;
+      if (this.ghost) this.lookForOpenGround(feet);
       // on foot the feet follow the ground up and down (a drop past `snap` is left to the fall); in the air they only rise onto a step
       if (walking) return -rise > WALKER.snap ? feet : g;
       return rise > 0 ? g : feet;
     }
     return feet;
+  }
+
+  /** End the walk through walls at the first place where the body is clear of them and not shut in. */
+  private lookForOpenGround(feet: number): void {
+    const { x, z } = this;
+    if (Math.hypot(x - this.lookedX, z - this.lookedZ) < SQUARE_M || !this.world.clear(x, z, WALKER.radius + WALKER.skin, feet + WALKER.step, feet + WALKER.height)) return;
+    this.lookedX = x; this.lookedZ = z;
+    this.ghost = this.world.shutIn(x, z, feet, this.ground);
   }
 
   /** Is a rise of `rise` metres between (x0, z0) and (x1, z1) a slope or a step the body takes? */

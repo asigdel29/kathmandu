@@ -44,7 +44,7 @@ describe('getting off', () => {
       for (let dz = -reach; dz <= reach; dz += 4) {
         const x = a.x + dx, z = a.z + dz;
         if (!inside(x, z)) continue;
-        const s = getOffSpot(covered, () => false, street, 0, { x, z }), far = Math.hypot(s.x - x, s.z - z);
+        const s = getOffSpot(covered, () => false, () => false, street, 0, { x, z }), far = Math.hypot(s.x - x, s.z - z);
         if (inside(s.x, s.z) || far > RING_MAX_M) wrong.push(`${dx},${dz}: ${far.toFixed(0)} m`);
       }
     }
@@ -53,7 +53,7 @@ describe('getting off', () => {
 
   it('puts a paraglider on the stage of Tundikhel down beside it', () => {
     const l = landmarks.find((x) => x.slug === 'tundikhel')!, a = lonLatToLocal(l.lon, l.lat);
-    const s = getOffSpot(landmarkCover({ tundikhel: l }), () => false, () => ({ x: 0, z: 0, heading: 0 }), 0, a);
+    const s = getOffSpot(landmarkCover({ tundikhel: l }), () => false, () => false, () => ({ x: 0, z: 0, heading: 0 }), 0, a);
     expect(Math.hypot(s.x - a.x, s.z - a.z)).toBeLessThanOrEqual(3);
   });
 
@@ -65,7 +65,7 @@ describe('getting off', () => {
     for (let dx = 62; dx <= 70; dx += 2) {
       for (let dz = -30; dz <= -26; dz += 2) {
         boxes = 0;
-        getOffSpot(covered, () => false, () => ({ x: 0, z: 0, heading: 0 }), 0, { x: a.x + dx, z: a.z + dz });
+        getOffSpot(covered, () => false, () => false, () => ({ x: 0, z: 0, heading: 0 }), 0, { x: a.x + dx, z: a.z + dz });
         worst = Math.max(worst, boxes);
       }
     }
@@ -79,31 +79,36 @@ describe('getting off', () => {
   const open = () => false;
 
   it('keeps an open place and its height', () => {
-    expect(getOffSpot(covered, open, street, 1, { x: 1, z: 2 })).toEqual({ x: 1, z: 2, yaw: 1, moved: false });
+    expect(getOffSpot(covered, open, open, street, 1, { x: 1, z: 2 })).toEqual({ x: 1, z: 2, yaw: 1, moved: false });
   });
   it('takes the other side of a vehicle against a wall', () => {
-    expect(getOffSpot(covered, open, street, 1, { x: -1, z: 0 }, { x: 3, z: 0 })).toEqual({ x: 3, z: 0, yaw: 1, moved: true });
+    expect(getOffSpot(covered, open, open, street, 1, { x: -1, z: 0 }, { x: 3, z: 0 })).toEqual({ x: 3, z: 0, yaw: 1, moved: true });
   });
   it('takes no place inside a building', () => {
     const house = (x: number) => x >= 1 && x < 4;
-    expect(getOffSpot(covered, house, street, 1, { x: 2, z: 0 }, { x: 6, z: 0 })).toEqual({ x: 6, z: 0, yaw: 1, moved: true });
-    expect(getOffSpot(covered, house, street, 1, { x: 2, z: 0 }).moved).toBe(true);
+    expect(getOffSpot(covered, house, open, street, 1, { x: 2, z: 0 }, { x: 6, z: 0 })).toEqual({ x: 6, z: 0, yaw: 1, moved: true });
+    expect(getOffSpot(covered, house, open, street, 1, { x: 2, z: 0 }).moved).toBe(true);
   });
   it('takes the nearest open place beside the walls, out from under their eaves', () => {
-    const s = getOffSpot(covered, open, street, 1, { x: -2, z: 0 });
+    const s = getOffSpot(covered, open, open, street, 1, { x: -2, z: 0 });
     expect(s).toMatchObject({ yaw: 1, moved: true });
     expect(s.x).toBeGreaterThanOrEqual(1);
     expect(Math.hypot(s.x + 2, s.z)).toBeLessThanOrEqual(4.01);
   });
+  it('takes no place it cannot leave, asked for or beside', () => {
+    const shut = (x: number) => x < 3;
+    expect(getOffSpot(covered, open, shut, street, 1, { x: 2, z: 0 }, { x: 5, z: 0 })).toEqual({ x: 5, z: 0, yaw: 1, moved: true });
+    expect(getOffSpot(covered, open, shut, street, 1, { x: 2, z: 0 }).x).toBeGreaterThanOrEqual(3);
+  });
   it('passes over a building that stands there', () => {
-    expect(getOffSpot(covered, (x) => x < 5, street, 1, { x: -2, z: 0 }).x).toBeGreaterThanOrEqual(5);
+    expect(getOffSpot(covered, (x) => x < 5, open, street, 1, { x: -2, z: 0 }).x).toBeGreaterThanOrEqual(5);
   });
   it('passes over a court with no way out', () => {
     const court: Cover = (x, z) => { const r = Math.max(Math.abs(x), Math.abs(z)); return r >= 3 && r <= 10 ? { x: 0, z: 0 } : undefined; };
-    const s = getOffSpot(court, open, street, 1, { x: 4, z: 0 });
+    const s = getOffSpot(court, open, open, street, 1, { x: 4, z: 0 });
     expect(Math.max(Math.abs(s.x), Math.abs(s.z))).toBeGreaterThan(10);
   });
   it('goes to the street with no open place in reach', () => {
-    expect(getOffSpot(() => ({ x: 0, z: 0 }), open, street, 1, { x: -1, z: 0 })).toEqual({ x: 900, z: 900, yaw: Math.PI / 2, moved: true });
+    expect(getOffSpot(() => ({ x: 0, z: 0 }), open, open, street, 1, { x: -1, z: 0 })).toEqual({ x: 900, z: 900, yaw: Math.PI / 2, moved: true });
   });
 });

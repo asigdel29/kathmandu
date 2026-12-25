@@ -149,40 +149,28 @@ export class WallGrid {
   }
 
   /**
-   * Is (x, z) inside the outlines of walls whose span meets [yLo, yHi]? A ray each way counts the walls that it crosses, and three
-   * of the four counts must be odd. One ray is not enough: the outlines of a tile's buildings do not all close, and a ray that
-   * passes such a gap far away reads open ground as a house.
+   * Is (x, z) inside a closed outline of walls whose span meets [yLo, yHi]? Even-odd count of the walls a ray along +x crosses; a wall
+   * is counted in the one cell its crossing falls in, so a wall that spans several cells is counted once.
    */
   inside(x: number, z: number, yLo: number, yHi: number): boolean {
     if (this.outline) return this.outline.inside(x, z, yLo, yHi);
-    if (this.cols === 0 || x < this.minX || x > this.maxX || z < this.minZ || z > this.maxZ) return false;
-    const [east, west] = this.crossings(0, x, z, yLo, yHi), [south, north] = this.crossings(1, z, x, yLo, yHi);
-    return (east & 1) + (west & 1) + (south & 1) + (north & 1) >= 3;
-  }
-
-  /**
-   * The walls crossed past `u` and before it on the line at `v`, along x (`axis` 0, `u` is x) or along z (`axis` 1). A wall is
-   * counted in the one cell its crossing falls in, so a wall that spans several cells is counted once.
-   */
-  private crossings(axis: 0 | 1, u: number, v: number, yLo: number, yHi: number): [number, number] {
-    const s = this.segs, other = 1 - axis;
-    const minU = axis ? this.minZ : this.minX, minV = axis ? this.minX : this.minZ;
-    const cells = axis ? this.rows : this.cols, lines = axis ? this.cols : this.rows;
-    const line = Math.min(lines - 1, Math.floor((v - minV) / CELL_M));
-    let past = 0, before = 0;
-    for (let c = 0; c < cells; c++) {
-      const cell = axis ? c * this.cols + line : line * this.cols + c;
+    if (this.cols === 0 || z < this.minZ || z > this.maxZ || x > this.maxX) return false;
+    const s = this.segs;
+    const row = Math.min(this.rows - 1, Math.floor((z - this.minZ) / CELL_M));
+    let crossings = 0;
+    for (let col = Math.max(0, Math.floor((x - this.minX) / CELL_M)); col < this.cols; col++) {
+      const cell = row * this.cols + col;
       for (let k = this.start[cell]!; k < this.start[cell + 1]!; k++) {
         const o = this.items[k]! * STRIDE;
         if (s[o + 5]! <= yLo || s[o + 4]! >= yHi) continue;
-        const av = s[o + other]!, bv = s[o + 2 + other]!;
-        if ((av > v) === (bv > v)) continue;
-        const iu = s[o + axis]! + ((v - av) / (bv - av)) * (s[o + 2 + axis]! - s[o + axis]!);
-        if (Math.floor((iu - minU) / CELL_M) !== c) continue;
-        if (iu > u) past++; else before++;
+        const az = s[o + 1]!, bz = s[o + 3]!;
+        if ((az > z) === (bz > z)) continue;
+        const ix = s[o]! + ((z - az) / (bz - az)) * (s[o + 2]! - s[o]!);
+        if (ix <= x || Math.min(this.cols - 1, Math.floor((ix - this.minX) / CELL_M)) !== col) continue;
+        crossings++;
       }
     }
-    return [past, before];
+    return (crossings & 1) === 1;
   }
 
   /** Is the circle (x, z, r) clear of every wall whose span meets [yLo, yHi]? */
