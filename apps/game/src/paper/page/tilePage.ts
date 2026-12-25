@@ -7,7 +7,7 @@ import { BASE_ELEVATION_M, HEIGHTMAP_N, HEIGHT_STEP } from '@ktm/geo';
 import type { Nav } from '@ktm/schema';
 import { buildRoadMarkings } from '../../world/roadMarkings.ts';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
-import { type Relief } from './contour.ts';
+import { CONTOUR_STEP_M, type Relief } from './contour.ts';
 import { computeRelief } from './relief.ts';
 import { coverTexturesSliced } from './cover.ts';
 import { markingTris, layerOf, trianglesXZ } from './geometry.ts';
@@ -21,9 +21,9 @@ export const MASK_PX = { 0: { roads: 2048, foot: 1024 }, 1: { roads: 1024, foot:
 
 export interface PageInput {
   id: string; lod: 0 | 1 | 2; zone: string;
-  /** Terrain heights (m above sea level, N x N) of this tile and `neighbour(dc, dr)` of the surrounding tiles, when known. */
+  /** Terrain heights (m above sea level, N x N) of this tile and `neighbour(di, dj)` of the surrounding tiles (grid offsets: j grows north), when known. */
   height: Float32Array;
-  neighbour: (dc: number, dr: number) => Float32Array | undefined;
+  neighbour: (di: number, dj: number) => Float32Array | undefined;
   /** terrain.glb vertex tints (N x N rgb triplets, linear). */
   tints: ArrayLike<number>;
   /** Loaded model files, in tile-local space (not yet added to the scene). */
@@ -44,8 +44,13 @@ export interface TilePage {
   group: THREE.Group;
   relief: Relief;
   stats: PageStats;
-  /** Metres to add to the smooth surface height at tile-local (x, z) to stand on the printed step there (0 off the hills). */
+  /**
+   * Metres from the terrain triangles to `groundY` at tile-local (x, z): what sets the feet of a figure, and a prop's own
+   * height (the pipeline takes it from those triangles), on the printed ground. 0 away from the hills.
+   */
   stepOffset(x: number, z: number): number;
+  /** Height of the printed ground at tile-local (x, z): the higher of the step top there and the page sheet, which slopes down at a hill foot. */
+  groundY(x: number, z: number): number;
   dispose(): void;
 }
 
@@ -104,9 +109,10 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   for (let i = 0; i < N * N; i++) h[i] = inp.height[i]! - BASE_ELEVATION_M;
   // the relief (a tenth of a second of arithmetic) and the masks are drawn in workers, side by side
   let flat: Uint8Array | undefined;
-  if (inp.flat) for (let r = 0; r < N; r++) { for (let c = 0; c < N; c++) if (inp.flat(c * HEIGHT_STEP, r * HEIGHT_STEP)) { flat ??= new Uint8Array(N * N); flat[r * N + c] = 1; } await slice(); }
+  const F = N + 2; // the tile and one ring of points around it
+  if (inp.flat) for (let r = 0; r < F; r++) { for (let c = 0; c < F; c++) if (inp.flat((c - 1) * HEIGHT_STEP, (r - 1) * HEIGHT_STEP)) { flat ??= new Uint8Array(F * F); flat[r * F + c] = 1; } await slice(); }
   const neighbours: (Float32Array | undefined)[] = [];
-  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) neighbours.push(dr === 0 && dc === 0 ? undefined : inp.neighbour(dc, dr));
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) neighbours.push(dr === 0 && dc === 0 ? undefined : inp.neighbour(dc, -dr)); // rows run south, j runs north
   const reliefP = computeRelief({ h, height: inp.height as Float32Array, neighbours, flat, n: N, cellM: HEIGHT_STEP });
 
   // ---- masks
@@ -128,7 +134,12 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   const [relief, drawn] = await Promise.all([reliefP, drawMasks(px.roads ? masks : { ...masks, asphalt: undefined, dirt: undefined, marks: undefined }, px.roads || 1, size2)]);
 
   // ---- the page mesh: the heightfield (lowered under a hill), the pipeline's triangles
-  const pos = new Float32Array(N * N * 3), nor = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2);
+  // After the grid comes a skirt: the border's points once more, one step lower. A tile built before its neighbour's heights
+  // arrived can put the shared edge higher than the neighbour does; the skirt closes that slit. Below ground otherwise.
+  const rim: number[] = []; // the border's vertices, once round, so every skirt face looks out of the tile
+  for (let i = 0; i < N - 1; i++) rim[i] = i, rim[N - 1 + i] = i * N + N - 1, rim[2 * (N - 1) + i] = N * N - 1 - i, rim[3 * (N - 1) + i] = (N - 1 - i) * N;
+  const nPage = N * N + rim.length;
+  const pos = new Float32Array(nPage * 3), nor = new Float32Array(nPage * 3), uv = new Float32Array(nPage * 2);
   const Y = (r: number, c: number) => relief.pageY[Math.min(Math.max(r, 0), N - 1) * N + Math.min(Math.max(c, 0), N - 1)]!;
   for (let r = 0; r < N; r++) { if (!(r & 15)) await slice(); for (let c = 0; c < N; c++) {
     const i = r * N + c, x = c * HEIGHT_STEP, z = r * HEIGHT_STEP;
@@ -137,17 +148,27 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
     nor[i * 3] = nx / l; nor[i * 3 + 1] = 1 / l; nor[i * 3 + 2] = nz / l;
     uv[i * 2] = x / 10; uv[i * 2 + 1] = z / 10;
   } }
+  rim.forEach((v, i) => {
+    const s = N * N + i;
+    pos.set([pos[v * 3]!, pos[v * 3 + 1]! - CONTOUR_STEP_M, pos[v * 3 + 2]!], s * 3);
+    nor.set(nor.subarray(v * 3, v * 3 + 3), s * 3);
+    uv.set(uv.subarray(v * 2, v * 2 + 2), s * 2);
+  });
   await slice();
-  const idx = new Uint32Array((N - 1) * (N - 1) * 6);
+  const idx = new Uint32Array((N - 1) * (N - 1) * 6 + rim.length * 6);
   let o = 0;
   for (let r = 0; r + 1 < N; r++) for (let c = 0; c + 1 < N; c++) {
     const a = r * N + c, b = a + 1, d = a + N, e = d + 1;
     idx[o++] = a; idx[o++] = d; idx[o++] = b; idx[o++] = b; idx[o++] = d; idx[o++] = e;
   }
+  rim.forEach((a, i) => {
+    const j = (i + 1) % rim.length, b = rim[j]!, sa = N * N + i, sb = N * N + j;
+    idx[o++] = a; idx[o++] = b; idx[o++] = sa; idx[o++] = b; idx[o++] = sb; idx[o++] = sa;
+  });
   // One geometry draws the page and the hills on it (they share the material): the page's vertices first, the hills' after, the
   // hills' marked in `aCast` (only they cast shadows: see the depth material below). One draw call for the whole tile's ground.
   const hill = relief.hasHill ? relief.mesh : undefined;
-  const nPage = N * N, nHill = hill ? hill.positions.length / 3 : 0, total = nPage + nHill;
+  const nHill = hill ? hill.positions.length / 3 : 0, total = nPage + nHill;
   const page = new THREE.BufferGeometry();
   const all = (page_: Float32Array, hill_: ArrayLike<number> | undefined, size: number): Float32Array => {
     if (!hill_) return page_;
@@ -189,18 +210,20 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
   if (hill) { pageMesh.castShadow = true; pageMesh.customDepthMaterial = hillDepthMaterial(); }
   group.add(pageMesh);
 
+  /** A vertex field on the triangles the page is drawn with (flat where a triangle is flat), at tile-local (x, z), clamped to the tile. */
+  const onTriangles = (f: Float32Array, x: number, z: number): number => {
+    const fx = Math.min(Math.max(x / HEIGHT_STEP, 0), N - 1), fz = Math.min(Math.max(z / HEIGHT_STEP, 0), N - 1);
+    const c = Math.min(Math.floor(fx), N - 2), r = Math.min(Math.floor(fz), N - 2), tx = fx - c, tz = fz - r;
+    const A = r * N + c, B = A + 1, D = A + N, E = D + 1;
+    return tx + tz <= 1 ? f[A]! + (f[B]! - f[A]!) * tx + (f[D]! - f[A]!) * tz : f[E]! + (f[D]! - f[E]!) * (1 - tx) + (f[B]! - f[E]!) * (1 - tz);
+  };
+  // the sheet can stand above a step top at a hill's edge, where it still rises to the open ground beside it
+  const groundY = (x: number, z: number): number => Math.max(relief.visualY(x, z) ?? -Infinity, onTriangles(relief.pageY, x, z));
   const stats: PageStats = { maskMs: drawn.ms, buildMs: performance.now() - t0, hillLayers: relief.layers, roadTris: (masks.asphalt!.length + masks.dirt!.length) / 6, maskPx: px.roads };
   return {
     group, relief, stats,
-    stepOffset(x, z) {
-      const y = relief.visualY(x, z);
-      if (y === undefined) return 0;
-      const fx = Math.min(Math.max(x / HEIGHT_STEP, 0), N - 1), fz = Math.min(Math.max(z / HEIGHT_STEP, 0), N - 1);
-      const c = Math.min(Math.floor(fx), N - 2), r = Math.min(Math.floor(fz), N - 2), tx = fx - c, tz = fz - r;
-      const A = r * N + c, B = A + 1, D = A + N, E = D + 1;
-      const hh = tx + tz <= 1 ? h[A]! + (h[B]! - h[A]!) * tx + (h[D]! - h[A]!) * tz : h[E]! + (h[D]! - h[E]!) * (1 - tx) + (h[B]! - h[E]!) * (1 - tz);
-      return y - hh;
-    },
+    stepOffset: (x, z) => groundY(x, z) - onTriangles(h, x, z),
+    groundY,
     dispose() {
       page.dispose(); material.dispose();
       for (const t of tex) t.dispose();
