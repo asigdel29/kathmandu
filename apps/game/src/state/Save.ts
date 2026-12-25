@@ -84,6 +84,26 @@ function clear(storage: SaveStorage): void {
   try { storage.removeItem(SAVE_KEY); } catch { /* storage unavailable */ }
 }
 
+/** The URL parameters that name a place: with one of them the saved position stays unused. */
+const PLACE_PARAMS = ['tile', 'x', 'z', 'hero', 'mission', 'place'];
+
+/**
+ * The address for the Reload button. `mode` and `reset=1` go (a reset would clear the save just written). A walker also loses the
+ * camera hash (it opens in Explore and wins over the save) and a link's place, and gets `mode=walk` (a saved walker does not
+ * start in Walk by itself).
+ */
+export function reloadUrl(href: string, walking: boolean): string {
+  const url = new URL(href);
+  url.searchParams.delete('mode');
+  url.searchParams.delete('reset');
+  if (walking) {
+    url.hash = '';
+    for (const k of PLACE_PARAMS) url.searchParams.delete(k);
+    url.searchParams.set('mode', 'walk');
+  }
+  return url.href;
+}
+
 /** What to restore for this page load, given the stored entry and the URL query string. */
 export function loadResume(storage: SaveStorage, search: string): Resume {
   const q = new URLSearchParams(search);
@@ -93,7 +113,7 @@ export function loadResume(storage: SaveStorage, search: string): Resume {
   const save = parseSave(raw);
   if (!save) { if (raw !== null) clear(storage); return {}; }
   const out: Resume = {};
-  const explicitPlace = q.has('tile') || q.has('x') || q.has('z') || q.has('hero') || q.has('mission') || q.has('place');
+  const explicitPlace = PLACE_PARAMS.some((k) => q.has(k));
   if (!explicitPlace) {
     out.position = { x: save.x, y: save.y, z: save.z, heading: save.heading };
     if (save.vehicle && !q.has('vehicle')) out.vehicle = save.vehicle;

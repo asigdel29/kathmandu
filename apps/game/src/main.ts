@@ -34,12 +34,14 @@ import { PhysicsHost } from './physics/PhysicsHost.ts';
 import { KinematicWalker, WalkWorld } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
 import { footLiftAt } from './player/footLift.ts';
-import { loadResume, rememberFirstStep, type SaveData, type SaveStorage, startAutosave, writeSave } from './state/Save.ts';
+import { loadResume, rememberFirstStep, type SaveData, type SaveStorage, reloadUrl, startAutosave, writeSave } from './state/Save.ts';
 import zonesJson from '../../../world/style/zones.json';
 import { Hud, formatClock, relativeBearing, toneFor } from './ui/Hud.ts';
 import { PaperMenus } from './ui/Menus.ts';
 import { CameraUi } from './ui/CameraUi.ts';
 import { ExploreHud } from './ui/ExploreHud.ts';
+import { showDriveFailed } from './ui/driveFailed.ts';
+import { once } from './boot/once.ts';
 import { ModeBar } from './ui/ModeBar.ts';
 import { Layers, loadLayers } from './ui/Layers.ts';
 import { buildPlaceIndex } from './ui/places.ts';
@@ -137,6 +139,10 @@ const WARM_FRAME_MS = 1000;
 const ENTER_RADIUS_M = 3;
 /** The circle around the walker that a hero's walls must not go through. */
 const WALKER_RADIUS_M = 0.5;
+/** A vehicle of the player's this far from him is out of sight and may be moved. */
+const OUT_OF_SIGHT_M = 150;
+/** The most texture the landmarks may hold, on a phone or a device with little memory, and on any other. */
+const PHONE_HERO_BYTES = 150e6, DESKTOP_HERO_BYTES = 600e6;
 /** Walking this near a vehicle starts loading the physics it needs, so that getting in costs no wait. */
 const PRELOAD_RADIUS_M = 10;
 /** A parked vehicle this close to the player (or the vehicle he drives) gets a physics body once the world is up. */
@@ -161,7 +167,7 @@ const REDRAW_MS = 400;
 
 const NO_LIST: ListView = { rows: [], footer: '' };
 /** The keys of the Drive interface (the vehicle, boat and flight pickers): kept until that interface exists. */
-const DRIVE_KEYS = ['KeyG', 'KeyB', 'KeyT'] as const;
+const DRIVE_KEYS = [['KeyG', 'drive'], ['KeyB', 'sail'], ['KeyT', 'fly']] as const;
 type MissionsRuntime = typeof import('./missions/runtime.ts');
 const loadMissions = (): Promise<MissionsRuntime> => loadUi();
 // The parts the first frame does not use: each one chunk, fetched once.
@@ -175,25 +181,18 @@ type StreetKit = typeof import('./late/streetKit.ts');
 type HeroKit = typeof import('./paper/puppet.ts');
 type UiKit = typeof import('./late/uiKit.ts');
 type ControlsContext = import('./late/controlsKit.ts').ControlsContext;
-let driveChunk: Promise<DriveKit> | undefined;
-let ridesChunk: Promise<RidesKit> | undefined;
-let airChunk: Promise<AirKit> | undefined;
-let skyChunk: Promise<SkyKit> | undefined;
-let streetChunk: Promise<StreetKit> | undefined;
-let heroChunk: Promise<HeroKit> | undefined;
-const loadDrive = (): Promise<DriveKit> => (driveChunk ??= import('./late/driveKit.ts'));
-const loadRides = (): Promise<RidesKit> => (ridesChunk ??= import('./late/ridesKit.ts'));
+const loadDrive = once((): Promise<DriveKit> => import('./late/driveKit.ts'));
+const loadRides = once((): Promise<RidesKit> => import('./late/ridesKit.ts'));
 /** The landmarks, search and Photo mode, the maps, the missions and the landmark catalogue: one chunk (`late/uiKit.ts`), three parts of the game. */
-let uiChunk: Promise<UiKit> | undefined;
-const loadUi = (): Promise<UiKit> => (uiChunk ??= import('./late/uiKit.ts'));
+const loadUi = once((): Promise<UiKit> => import('./late/uiKit.ts'));
 const loadExplore = (): Promise<ExploreKit> => loadUi();
 const loadMaps = (): Promise<MapKit> => loadUi();
-const loadAir = (): Promise<AirKit> => (airChunk ??= import('./late/airKit.ts'));
-const loadSky = (): Promise<SkyKit> => (skyChunk ??= import('./sky/SkySystem.ts'));
+const loadAir = once((): Promise<AirKit> => import('./late/airKit.ts'));
+const loadSky = once((): Promise<SkyKit> => import('./sky/SkySystem.ts'));
 /** The whole landmark catalogue (names, notes, facts): with the explore and map chunks, not the first frame, which reads only the places in it (`virtual:hero-places`). */
 const loadHeroesJson = async () => (await loadUi()).heroesJson;
-const loadStreet = (): Promise<StreetKit> => (streetChunk ??= import('./late/streetKit.ts'));
-const loadHeroKit = (): Promise<HeroKit> => (heroChunk ??= import('./paper/puppet.ts'));
+const loadStreet = once((): Promise<StreetKit> => import('./late/streetKit.ts'));
+const loadHeroKit = once((): Promise<HeroKit> => import('./paper/puppet.ts'));
 /** A task of its own: the thread is given back to the page (a frame may be drawn) before what follows runs. */
 const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 /** An idle moment, for what can wait for one. */
@@ -289,7 +288,8 @@ async function main(): Promise<void> {
   const camera = new THREE.PerspectiveCamera(EXPLORE_FOV_DEG, innerWidth / innerHeight, 0.5, 600);
   // The one look: paper (renderer, light rig, lens, moods). The old realistic path is gone.
   // A phone or a tablet draws the lite picture (a smaller shadow map, fewer shadow samples, a lower floor for the dynamic resolution); `?quality=` decides otherwise.
-  const quality = QUALITY[pickQuality({ search: location.search, coarsePointer: matchMedia('(pointer: coarse)').matches, capture: navigator.webdriver || document.body.classList.contains('capture') })];
+  const tier = pickQuality({ search: location.search, coarsePointer: matchMedia('(pointer: coarse)').matches, capture: navigator.webdriver || document.body.classList.contains('capture') });
+  const quality = QUALITY[tier];
   const look = new PaperLook(scene, camera, { quality, diagKey: config.diagKey, exposureScale: config.exposureScale, lowLatency: wantsLowLatency(location.search, navigator.webdriver || document.body.classList.contains('capture')) });
   // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
   // way of the start); a test or a capture prints on this thread, as it always did.
@@ -392,12 +392,27 @@ async function main(): Promise<void> {
   if (!lean) buildStreet(await loadStreet());
   /** Whether the game is up (`handedOff`): from then on the far landmarks are built, and the camera says where the player is. */
   const vehicles: Vehicle[] = []; // declared before the heroes: a hero's walls take away the parked ones they would go through
+  // The player's own vehicles, never taken away: the one he drove last, and the one the run started in.
+  let lastDriven: Vehicle | null = null;
+  let startCar: Vehicle | null = null;
   let isUp = false;
   void handedOff.then(() => { isUp = true; });
   /** Whether the player has been put down at his start. */
   let isPlaced = false;
   /** The circle around a vehicle that walls must not go through. */
   const vehicleRadius = (v: Vehicle): number => Math.hypot(v.tuning.width, v.tuning.length) / 2;
+  /** The vehicles he drove last and started in, while he is not in them. */
+  const ownVehicles = (): Vehicle[] => [...new Set([lastDriven, startCar])].flatMap((v) => (v && !v.occupied && vehicles.includes(v) ? [v] : []));
+  /** The road spot nearest `from`, ring by ring round it, where this type has room and `fits`. */
+  const clearRoadSpot = (type: Vehicle['type'], from: { x: number; z: number }, fits: (s: { x: number; z: number }) => boolean) => {
+    for (let ring = 0; driveKit && ring <= 120; ring += 15) {
+      for (let a = 0; a < 8; a++) {
+        const spot = vehicleSpots().near(type, { x: from.x + ring * Math.cos(a * Math.PI / 4), z: from.z + ring * Math.sin(a * Math.PI / 4) });
+        if (spot && fits(spot)) return spot;
+      }
+    }
+    return undefined;
+  };
   // The paper heroes (the temples) are built by their own chunk, asked for when a hero tile is in or once the first frame is out.
   const heroes = new HeroGate(async () => {
     const { HeroLoader } = await import('./world/HeroLoader.ts');
@@ -408,11 +423,24 @@ async function main(): Promise<void> {
         // Until the game is up the player stands at `start`: the camera is not there yet.
         focus: () => (!isUp ? start : director.drives ? director.view : focusPoint()),
         // Heroes built before he is placed are what his place is chosen on: only those that come after wait for him.
-        bodies: () => (!isPlaced ? [] : driving ? [{ x: driving.group.position.x, z: driving.group.position.z, r: vehicleRadius(driving) }] : [{ x: player.position.x, z: player.position.z, r: WALKER_RADIUS_M }]),
+        // His own vehicles count as him: walls never go through them.
+        bodies: () => (!isPlaced ? [] : [...(driving ? [] : [{ x: player.position.x, z: player.position.z, r: WALKER_RADIUS_M }]),
+          ...[driving, ...ownVehicles()].flatMap((v) => (v ? [{ x: v.group.position.x, z: v.group.position.z, r: vehicleRadius(v) }] : []))]),
+        waiting: (touches) => {
+          const from = focusPoint();
+          for (const v of ownVehicles()) {
+            const p = v.group.position, r = vehicleRadius(v);
+            // Left behind out of sight: it is put down on the nearest road the walls leave clear.
+            if (Math.hypot(p.x - from.x, p.z - from.z) < OUT_OF_SIGHT_M || !touches(p.x, p.z, r)) continue;
+            const spot = clearRoadSpot(v.type, p, (s) => !touches(s.x, s.z, r));
+            if (spot) v.park({ x: spot.x, y: groundY(spot.x, spot.z), z: spot.z }, spot.yaw);
+          }
+        },
+        budget: tier === 'lite' || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? PHONE_HERO_BYTES : DESKTOP_HERO_BYTES,
         clear: (touches) => {
           for (let i = vehicles.length - 1; i >= 0; i--) {
             const v = vehicles[i]!;
-            if (v !== driving && !v.occupied && touches(v.group.position.x, v.group.position.z, vehicleRadius(v))) { v.dispose(); vehicles.splice(i, 1); }
+            if (v !== lastDriven && v !== startCar && !v.occupied && touches(v.group.position.x, v.group.position.z, vehicleRadius(v))) { v.dispose(); vehicles.splice(i, 1); }
           }
         } }) });
   }, manifest);
@@ -467,13 +495,12 @@ async function main(): Promise<void> {
   // The ground under the hero's feet: the terrain and a paper hero's terraces and stairs; nowhere (undefined) until the tile under him is in.
   const walkGround = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : Math.max(h - BASE_ELEVATION_M, heroes.surfaceAt(x, z) ?? -Infinity); };
   const player = new Character(scene, new KinematicWalker(walk, walkGround), start, heroKitNow?.createPuppet('hero', look.paper));
-  let heroP: Promise<void> | undefined;
-  const ensureHero = (): Promise<void> => (heroP ??= (async () => {
+  const ensureHero = once(async (): Promise<void> => {
     const kit = await loadHeroKit();
     if (player.puppet) return;
     await kit.preparePuppet('hero', look.paper);
     player.attachPuppet(kit.createPuppet('hero', look.paper));
-  })());
+  });
   if (!heroNow) defer('hero', 1, ensureHero); // his print goes to the print worker first of all: its queue is in the order the jobs are asked for
   // the people's paper cards (the rider, the walkers on the street): asked for right after his, so the print worker has them before the vehicles' (it takes its jobs in the order they come)
   if (lean) defer('people', 2, async () => {
@@ -529,8 +556,7 @@ async function main(): Promise<void> {
   let menus!: PaperMenus;
   /** The sky card: its own small chunk, after the first frame (or at once when the sky button is pressed before that). */
   let sky: SkyCard | undefined;
-  let skyCard: Promise<SkyCard> | undefined;
-  const loadSkyCard = (): Promise<SkyCard> => (skyCard ??= import('./ui/SkyCard.ts').then(({ SkyCard: Card }) => (sky = new Card(document.getElementById('paper-ui')!, {
+  const loadSkyCard = once((): Promise<SkyCard> => import('./ui/SkyCard.ts').then(({ SkyCard: Card }) => (sky = new Card(document.getElementById('paper-ui')!, {
     onLiveClock: () => clock.goLive(Date.now()),
     onPlayDay: () => clock.playDay(),
     onWeather: (m) => weather.setMode(m),
@@ -792,6 +818,7 @@ async function main(): Promise<void> {
   performance.mark('ktm:vehicles');
   // Paper heroes first: their terraces and stairs are surfaces a start may stand on, and their colliders join the first physics step.
   // A player's start does not wait here: the loading screen gives them a few seconds, and what is not in by then follows in play.
+  renderer.domElement.addEventListener('webglcontextrestored', () => heroes.reprint());
   if (lean) void heroes.update(streamer.loaded()); else await heroes.update(streamer.loaded());
   // Without an explicit spawn, start on the street node nearest the tile centre rather than inside a block.
   // The street view then looks down the longest road leaving that node.
@@ -937,7 +964,7 @@ async function main(): Promise<void> {
   const vehicleSpots = () => (spots ??= driveKit!.vehicleSpots(graph, walk, groundY, driveKit!.tunings.vehicles));
   /** Everything is in place to sit in `v`: it has its body. `felt`: the player pressed E, so the door sounds and the body dips (not when the game seats him). */
   const enter = (v: Vehicle, felt = false) => {
-    driving = v; v.occupied = true;
+    driving = v; lastDriven = v; v.occupied = true;
     player.setActive(false);
     // The figure sits on the vehicle's seat node (the rider's hip on a motorbike) and rolls with the body.
     player.setDriving(v.seatFrame, driveKit!.seatOffset(v.type), seatKind(v.type));
@@ -977,8 +1004,7 @@ async function main(): Promise<void> {
   let perches: PerchField | undefined;
   let pigeons: Pigeons | undefined;
   let skyNow: Sky | undefined;
-  let ridesReady: Promise<RidesKit> | undefined;
-  const ensureRides = (): Promise<RidesKit> => (ridesReady ??= (async () => {
+  const ensureRides = once(async (): Promise<RidesKit> => {
     const R = await loadRides();
     const field = new R.WaterField();
     field.outlet = lonLatToLocal(85.2985, 27.6135); // where the Bagmati leaves the valley: rivers run toward it
@@ -989,7 +1015,7 @@ async function main(): Promise<void> {
     skyNow = R.makeSky(groundY, 12);
     ridesKit = R;
     return R;
-  })());
+  });
   const waterSeen = new Map<string, Float32Array>();
   const syncWater = () => {
     if (!water) return;
@@ -1204,7 +1230,6 @@ async function main(): Promise<void> {
     if (f.kind === 'pigeon') f.update(dt, axes, skyNow!, perches!); else f.update(dt, axes, skyNow!);
   };
 
-  let startCar: Vehicle | null = null;
   /** Where the start vehicle stood with its body: the capture hook's restart puts it back there. */
   let startCarPose: ReturnType<Vehicle['pose0']> | undefined;
   if (startVehicle) {
@@ -1281,11 +1306,11 @@ async function main(): Promise<void> {
       preload: () => { const p = focusPoint(); physics.setFocus(p.x, p.z); physics.preload(); },
     },
     });
-    for (const k of DRIVE_KEYS) input.carry.delete(k);
+    for (const [k] of DRIVE_KEYS) input.carry.delete(k);
     expose({ drive });
     modeBar.replay(); // a tab pressed before the vehicles' code was in
   };
-  if (lean) for (const k of DRIVE_KEYS) input.carry.add(k);
+  if (lean) for (const [k] of DRIVE_KEYS) input.carry.add(k);
   if (driveKit) installDriveUi();
   // The gamepad and the two-thumb touch controls: their code comes with the interface's late chunk. They write the state the keys and
   // the mouse write, at the start of the frame (`Input.poll`), so nothing of them waits a frame.
@@ -1339,13 +1364,33 @@ async function main(): Promise<void> {
     // the loading screen waits for the cards of the vehicles the traffic and the parked vehicles near the start asked for, not for every vehicle's
     if (config.traffic) { await K.vehiclesPreparing(look.paper); prewarmRest(); }
   })(), 'street-paper'));
-  const installDrive = async (): Promise<void> => {
-    driveKit ??= await loadDrive();
+  /** The driving code did not download: its tabs and keys ask for it again, and the player is told. */
+  let driveFailed = false;
+  let clearDriveFailed: (() => void) | undefined;
+  const installDrive = once(async (): Promise<void> => {
+    try { driveKit ??= await loadDrive(); } catch (e) {
+      driveFailed = true;
+      void handedOff.then(() => { // behind the loading screen nobody would see it
+        if (!drive) clearDriveFailed = showDriveFailed(document.getElementById('paper-ui')!, () => {
+          writeSave(storage, snapshot());
+          history.replaceState(null, '', reloadUrl(location.href, director.mode === 'walk'));
+          location.reload();
+        });
+      });
+      throw e;
+    }
+    clearDriveFailed?.();
     makeTraffic(); makePeds();
     installDriveUi();
     traffic?.update(0, focusPoint());
     void park(true);
     void prepareStreetPaper();
+  });
+  modeBar.onWaiting = (m) => {
+    if (!driveFailed) return;
+    // Walk needs none of the driving code, so its tab works without it.
+    if (m !== 'walk') void installDrive().catch((e: unknown) => console.warn('drive:', e));
+    else if (director.mode === 'explore') void toWalk();
   };
   if (!driveKit) defer('drive', 3, installDrive);
   // The audio device opens once the first frame is out (its code is a late part, the last of them: nothing of it shows), not on the first key press in the middle of a walk.
@@ -1503,6 +1548,8 @@ async function main(): Promise<void> {
    */
   const tick = (frameDt: number, forced?: number, riseDt = frameDt, camDt = frameDt) => {
     latency.lapStart();
+    // The pickers' keys (keyboard, pad, touch) press their tabs while the driving code is missing after a failed download.
+    if (driveFailed && !drive) for (const [code, mode] of DRIVE_KEYS) if (input.wasPressed(code)) { input.consume(code); modeBar.button(mode).click(); }
     const dt = Math.min(frameDt, 0.05);
     const cdt = Math.min(camDt, 0.05); // the camera's own step: a held world stands still, the camera does not
     simTime += frameDt;

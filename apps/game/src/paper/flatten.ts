@@ -25,6 +25,8 @@ export const SHEET_PX = 2048;
 const SWEPT_RELIEF = 0.4;
 /** The space between prints on a sheet, as the bake leaves it. */
 const GUTTER_PX = 6;
+/** The side of a landmark's glow sheet against its colour sheet: a sixteenth of the memory for its lit windows. */
+const SHEET_GLOW_SCALE = 0.25;
 
 /** Whether a mesh is a plain printed card, which the bake can put on a sheet: not a cut-out, not see-through, not two-sided, not coloured by its vertices. */
 export function isPlainCard(mesh: THREE.Mesh): boolean {
@@ -48,9 +50,9 @@ function glowOf(cards: readonly THREE.Mesh[]): number {
   return v;
 }
 
-function bake(cards: THREE.Mesh[], paper: PaperTextures, width?: number): Baked {
+function bake(cards: THREE.Mesh[], paper: PaperTextures, width?: number, gutter?: number): Baked {
   const glow = glowOf(cards);
-  const baked = bakeCards(cards, paper, { tintGlow: true, ...(width ? { width } : {}) });
+  const baked = bakeCards(cards, paper, { tintGlow: true, ...(width ? { width, gutter, glowScale: SHEET_GLOW_SCALE } : {}) });
   baked.geometry.dispose(); // the bake's own merge of everything: the callers here join the parts themselves
   baked.material.emissiveIntensity = glow;
   baked.material.normalScale.setScalar(SWEPT_RELIEF); // the relief the cards had: the game's sweep put every card's material on this
@@ -167,13 +169,13 @@ export function sheetsOf(root: THREE.Object3D, paper: PaperTextures, side = SHEE
  * `sheetsOf` a sheet at a time, with `pace` awaited between two sheets (a frame): a landmark of hundreds of cards is
  * some tens of milliseconds of drawing and joining, which must not land in one frame.
  */
-export async function sheetsOfPaced(root: THREE.Object3D, paper: PaperTextures, pace: () => Promise<void>, side = SHEET_PX): Promise<THREE.Group> {
-  const steps = sheetSteps(root, paper, side);
+export async function sheetsOfPaced(root: THREE.Object3D, paper: PaperTextures, pace: () => Promise<void>, side = SHEET_PX, gutter?: number): Promise<THREE.Group> {
+  const steps = sheetSteps(root, paper, side, gutter);
   for (;;) { const s = steps.next(); if (s.done) return s.value; await pace(); }
 }
 
 /** The work of `sheetsOf`, stopping after each sheet. */
-function* sheetSteps(root: THREE.Object3D, paper: PaperTextures, side: number): Generator<void, THREE.Group> {
+function* sheetSteps(root: THREE.Object3D, paper: PaperTextures, side: number, gutter?: number): Generator<void, THREE.Group> {
   root.updateMatrixWorld(true);
   const out = new THREE.Group(); out.name = 'sheets';
   const plain: THREE.Mesh[] = [];
@@ -185,16 +187,19 @@ function* sheetSteps(root: THREE.Object3D, paper: PaperTextures, side: number): 
     copy.name = mesh.name; copy.castShadow = mesh.castShadow; copy.receiveShadow = mesh.receiveShadow; copy.renderOrder = mesh.renderOrder;
     copy.userData = { ...mesh.userData }; // its marks too (a ground page is not counted as a standing card)
     copy.applyMatrix4(mesh.matrixWorld);
+    copies.set(copy, new Set([paper.map, paper.normalMap]));
+    for (const m of ([] as THREE.Material[]).concat(mesh.material)) { const n = (m as THREE.MeshLambertMaterial).normalMap; if (n && n !== paper.normalMap && n.source === paper.normalMap.source) n.userData.shared = true; }
     out.add(copy);
   });
   // cards that throw or take a shadow differently cannot share a mesh
   const kinds = new Map<number, THREE.Mesh[]>();
   for (const c of plain) { const k = (c.castShadow ? 1 : 0) | (c.receiveShadow ? 2 : 0); let l = kinds.get(k); if (!l) { l = []; kinds.set(k, l); } l.push(c); }
   function* lay(cards: THREE.Mesh[]): Generator<void, void> {
-    const baked = bake(cards, paper, side);
+    const baked = bake(cards, paper, side, gutter);
     if (sheetSide(baked) > side && cards.length > 1) { // the shelves ran over: two sheets instead
       for (const p of baked.parts) p.geometry.dispose();
-      baked.material.map?.dispose(); baked.material.emissiveMap?.dispose(); baked.material.dispose();
+      for (const t of [baked.material.map, baked.material.emissiveMap]) if (t) { free(t.image); t.dispose(); }
+      baked.material.dispose();
       const half = cards.length >> 1;
       yield* lay(cards.slice(0, half)); yield* lay(cards.slice(half));
       return;
@@ -212,15 +217,104 @@ function* sheetSteps(root: THREE.Object3D, paper: PaperTextures, side: number): 
   return out;
 }
 
-const NO_PRINT = new THREE.MeshBasicMaterial({ visible: false });
+/** The copies in a group of sheets (the cards that are not plain), with the textures that are the shared paper's. */
+const copies = new WeakMap<THREE.Object3D, ReadonlySet<THREE.Texture>>();
 
-/** Let go of the prints of the plain cards under `root` (their pictures are on the sheets now): the cards keep their shape and place. */
-export function stripPrints(root: THREE.Object3D): void {
-  root.traverse((o) => { const mesh = o as THREE.Mesh; if (mesh.isMesh && isPlainCard(mesh)) mesh.material = NO_PRINT; });
+/** The textures of the copies under `root`, without the shared paper's. */
+function pagesOf(root: THREE.Object3D): Map<THREE.Texture, THREE.Material> {
+  const pages = new Map<THREE.Texture, THREE.Material>();
+  root.traverse((o) => {
+    const stock = copies.get(o);
+    if (!stock) return;
+    for (const m of ([] as THREE.Material[]).concat((o as THREE.Mesh).material)) {
+      const l = m as THREE.MeshLambertMaterial;
+      for (const t of [l.map, l.emissiveMap, l.normalMap]) if (t && !stock.has(t)) pages.set(t, m);
+    }
+  });
+  return pages;
 }
 
-/** Free the sheets under `root` (their textures and materials) when what they draw leaves the world. */
+/** The GPU bytes, mipmaps included, of the own pictures of the cards that are not on a sheet (a site's ground page, its water). */
+export function pageBytes(root: THREE.Object3D): number {
+  let n = 0;
+  for (const t of pagesOf(root).keys()) {
+    const i = t.image as { width?: number; height?: number } | undefined;
+    // a relief that is a copy of the paper's shares its picture, and its upload
+    if (i?.width && !t.userData.shared) n += (i.width * i.height! * 4 * 4) / 3;
+  }
+  return n;
+}
+
+/** The GPU bytes, mipmaps included, of the sheets under `root`, bleed and empty shelf ends too. Before their first upload. */
+export function sheetBytes(root: THREE.Object3D): number {
+  let n = 0;
+  root.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
+    if (!m?.userData?.sheet) return;
+    for (const t of [m.map, m.emissiveMap]) if (t) { const i = t.image as { width: number; height: number }; n += (i.width * i.height * 4 * 4) / 3; }
+  });
+  return n;
+}
+
+/** Print the pages under `root` smaller: none keeps a side above `side` pixels. Before their first upload. */
+export function shrinkPages(root: THREE.Object3D, side: number): void {
+  for (const t of pagesOf(root).keys()) {
+    const big = t.image as HTMLCanvasElement | undefined;
+    if (!big?.getContext || Math.max(big.width, big.height) <= side || t.userData.shared) continue;
+    const k = side / Math.max(big.width, big.height), small = document.createElement('canvas');
+    small.width = Math.round(big.width * k); small.height = Math.round(big.height * k);
+    small.getContext('2d')!.drawImage(big, 0, 0, small.width, small.height);
+    free(big);
+    t.image = small; t.needsUpdate = true;
+  }
+}
+
+const NO_PRINT = new THREE.MeshBasicMaterial({ visible: false });
+
+/** Give a canvas's memory back now: Safari counts it until the collector runs, which is long after. */
+function free(image: unknown): void {
+  const c = image as { width: number; height: number; getContext?: unknown } | null | undefined;
+  if (c?.getContext) c.width = c.height = 1;
+}
+
+/** The pictures a mesh's materials print: their colour and glow maps. */
+function printsOf(o: THREE.Object3D): unknown[] {
+  return ([] as THREE.Material[]).concat((o as THREE.Mesh).material ?? []).flatMap((m) => {
+    const l = m as THREE.MeshLambertMaterial;
+    return [l.map?.image, l.emissiveMap?.image].filter(Boolean);
+  });
+}
+
+/**
+ * Let go of the prints of the plain cards under `root` (their pictures are on the sheets now): the cards keep their shape
+ * and place, and their canvases are freed, except those that `paper` or a mesh under `drawn` still uses.
+ */
+export function stripPrints(root: THREE.Object3D, paper: PaperTextures, drawn: THREE.Object3D): void {
+  const kept = new Set<unknown>([paper.map.image, paper.sheet, paper.normalMap.image]);
+  drawn.traverse((o) => { for (const i of printsOf(o)) kept.add(i); });
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !isPlainCard(mesh)) return;
+    for (const i of printsOf(mesh)) if (!kept.has(i)) free(i);
+    mesh.material = NO_PRINT;
+  });
+}
+
+/**
+ * Free each sheet's canvas once it has been sent to the GPU, which then holds the only copy: a WebGL context that is lost
+ * has nothing to send again, so whoever made the sheets makes them anew.
+ */
+export function freeSheetsAfterUpload(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
+    if (!m || Array.isArray(m) || !m.userData.sheet) return;
+    for (const t of [m.map, m.emissiveMap]) if (t) t.onUpdate = () => { free(t.image); t.onUpdate = null; };
+  });
+}
+
+/** Free the sheets under `root` and the pages beside them (their textures and materials) when what they draw leaves the world. */
 export function releaseSheets(root: THREE.Object3D): void {
+  for (const [t, m] of pagesOf(root)) { t.dispose(); m.dispose(); }
   root.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
     if (!m || Array.isArray(m) || !m.userData.sheet) return;

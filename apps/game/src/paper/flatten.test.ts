@@ -1,8 +1,8 @@
 /** Checks the flattening of paper cards onto shared sheets: the draws, the joins, the glow print and the sheets of a still construction. */
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { installCanvas } from './buildings/testing.ts';
-import { CARD_DRAWS, cardsSetting, flatMaterialOf, flattenCards, isPlainCard, oneDrawPerCard, sheetsOf, sheetsOfPaced } from './flatten.ts';
+import { CARD_DRAWS, cardsSetting, flatMaterialOf, flattenCards, freeSheetsAfterUpload, isPlainCard, oneDrawPerCard, pageBytes, releaseSheets, sheetsOf, shrinkPages, sheetsOfPaced, stripPrints } from './flatten.ts';
 import { makeCard, paperTextures, type PaperTextures } from './lib/paperkit-3d.js';
 
 let paper: PaperTextures;
@@ -216,5 +216,67 @@ describe('oneDrawPerCard (one draw a card, on by default; ?cards=kit opts out, o
     expect(mats.size).toBe(1);
     expect(root.getObjectByName('wheel')).toBe(wheel); // a rig that found its parts by name still finds them
     expect(wheel.parent?.name).toBe('hinge');
+  });
+});
+
+describe('the memory of a still construction', () => {
+  const images = (r: THREE.Object3D): { width: number }[] => meshes(r).flatMap((m) => ([] as THREE.Material[]).concat(m.material).flatMap((x) => { const l = x as THREE.MeshLambertMaterial; return [l.map?.image, l.emissiveMap?.image].filter(Boolean) as { width: number }[]; }));
+
+  it('frees the cards\' canvases once they are on the sheets, and keeps the paper\'s', () => {
+    const root = new THREE.Group(); root.add(card(1, '#ffc45a'), card(2));
+    const prints = images(root).filter((i) => i !== paper.map.image);
+    const sheets = sheetsOf(root, paper);
+    stripPrints(root, paper, sheets);
+    expect(prints.filter((i) => i.width > 1)).toEqual([]);
+    expect((paper.map.image as { width: number }).width).toBeGreaterThan(1);
+    expect(images(sheets).every((i) => i.width > 1)).toBe(true);
+  });
+
+  it('prints the glow at a quarter of the side, and frees each sheet once it is uploaded', () => {
+    const root = new THREE.Group(); root.add(card(1, '#ffc45a'));
+    const sheets = sheetsOf(root, paper);
+    const m = meshes(sheets)[0]!.material as THREE.MeshLambertMaterial;
+    const map = m.map!, glow = m.emissiveMap!;
+    const side = (t: THREE.Texture) => (t.image as { width: number }).width;
+    expect(side(glow)).toBe(Math.ceil(side(map) / 4));
+    freeSheetsAfterUpload(sheets);
+    for (const t of [map, glow]) { t.onUpdate!(t); expect(side(t)).toBe(1); }
+  });
+});
+
+describe('a page that is not a plain card', () => {
+  /** A card beside a ground page with its own print on the shared paper's relief. */
+  const site = () => {
+    const root = new THREE.Group(), tex = new THREE.CanvasTexture(new OffscreenCanvas(2048, 1024) as unknown as HTMLCanvasElement);
+    const page = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), new THREE.MeshLambertMaterial({ map: tex, normalMap: paper.normalMap, alphaTest: 0.5 }));
+    root.add(card(1), page);
+    return { root, tex, mat: page.material };
+  };
+
+  it('has its textures freed with the sheets, but never the shared paper', () => {
+    const live = new Set<object>(), watch = (o: THREE.Texture | THREE.Material) => { live.add(o); (o as THREE.Material).addEventListener('dispose', () => live.delete(o)); };
+    let stock = 0;
+    const gone = () => { stock++; };
+    paper.normalMap.addEventListener('dispose', gone);
+    for (let i = 0; i < 3; i++) { // printed again and again, then removed
+      const { root, tex, mat } = site();
+      const sheets = sheetsOf(root, paper);
+      watch(tex); watch(mat);
+      releaseSheets(sheets);
+    }
+    paper.normalMap.removeEventListener('dispose', gone);
+    expect([live.size, stock]).toEqual([0, 0]);
+  });
+
+  it('is printed smaller where asked, and counted', () => {
+    const { root, tex } = site(), sheets = sheetsOf(root, paper);
+    const full = pageBytes(sheets);
+    expect(full).toBeGreaterThanOrEqual(2048 * 1024 * 4);
+    vi.stubGlobal('document', { createElement: () => new OffscreenCanvas(1, 1) });
+    shrinkPages(sheets, 1024);
+    vi.unstubAllGlobals();
+    expect([(tex.image as { width: number }).width, (tex.image as { height: number }).height]).toEqual([1024, 512]);
+    expect(pageBytes(sheets)).toBe(full / 4);
+    releaseSheets(sheets);
   });
 });

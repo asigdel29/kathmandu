@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadResume, parseSave, rememberFirstStep, SAVE_KEY, type SaveData, type SaveStorage, serialiseSave, startAutosave, writeSave } from './Save.ts';
+import { loadResume, parseSave, rememberFirstStep, SAVE_KEY, type SaveData, type SaveStorage, serialiseSave, reloadUrl, startAutosave, writeSave } from './Save.ts';
 
 class FakeStorage implements SaveStorage {
   readonly map = new Map<string, string>();
@@ -32,6 +32,16 @@ describe('serialise and parse', () => {
   });
   it('drops unknown fields', () => {
     expect(parseSave(JSON.stringify({ ...save, extra: true }))).toEqual(save);
+  });
+});
+
+describe('reloadUrl', () => {
+  it('opens a walker on foot where the save is, whatever place the link named', () => {
+    expect(reloadUrl('https://k.test/?lang=ne&place=boudha&tile=x1_y2&reset=1#@27,85,300', true)).toBe('https://k.test/?lang=ne&mode=walk');
+    expect(reloadUrl('https://k.test/?mode=walk', true)).toBe('https://k.test/?mode=walk');
+  });
+  it('keeps the view in Explore, without the walk or the reset of an earlier address', () => {
+    expect(reloadUrl('https://k.test/?lang=ne&mode=walk&reset=1#@27,85,300', false)).toBe('https://k.test/?lang=ne#@27,85,300');
   });
 });
 
