@@ -21,7 +21,7 @@ describe('pickQuality', () => {
 
 describe('QUALITY', () => {
   it('keeps the full look as the paper spec has it', () => {
-    expect(QUALITY.full).toEqual({ pixelRatioCap: 1.5, dynLevels: [1, 0.75, 0.5], shadowMap: 4096, blockerSamples: 16, filterSamples: 24, msaa: 4, maxTraffic: 60, maxPeople: 120 });
+    expect(QUALITY.full).toEqual({ pixelRatioCap: 1.5, dynLevels: [1, 0.75, 0.5], shadowMap: 4096, blockerSamples: 16, filterSamples: 24, msaa: 4, maxTraffic: 60, maxPeople: 120, printShare: 1 });
   });
   it('makes lite cheaper in every part, and never dearer', () => {
     const f = QUALITY.full, l = QUALITY.lite;
