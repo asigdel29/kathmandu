@@ -356,8 +356,7 @@ export class PropsRenderer {
       if (!kindOf(type)) continue;
       const vi = plan.variant[n]!;
       const px = plan.x[n]!, pz = plan.z[n]!, pRot = plan.rotY[n]!, pScale = plan.scale[n]!;
-      // a companion carries its parent's height, so on a hill it takes the step under its own feet
-      const py = n < plan.kept ? propBaseY(page, type, px, plan.y[n]!, pz) : page?.relief.visualY(px, pz) ?? plan.y[n]!;
+      const py = propBaseY(page, type, px, plan.y[n]!, pz);
       // The variant (its paper is baked on first use) is built when the prop's cell first comes within reach, not when the tile arrives: a tile seen from afar costs no baking.
       let baked: Variant | undefined;
       const v = { get variant(): Variant { return (baked ??= renderer.variant(type, vi)!); } };
