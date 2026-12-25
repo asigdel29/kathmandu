@@ -35,6 +35,20 @@ Each warning is `buildings.glb: empty layer` or `roads.glb: empty layer`: the op
 on that tile (forest, fields, hills). The check reports an empty layer as a warning, not as an error. Run with
 `--warnings` to list them.
 
+## After a publish: move the pinned manifest
+
+`ci / look` and `ci / perf` read the manifest in `tools/world-pin/`, not the live one. After a publish, move the pin
+in a pull request:
+
+```sh
+curl -fsS "${WORLD_BASE_URL}manifest.json" -o tools/world-pin/manifest.json
+```
+
+Then refresh the reference frames that the new map changes (`docs/runbooks/look.md`).
+
+The pin names each tile and landmark file by its hash. A publish adds files and removes none. Do not remove an old
+file from the host while the pin names it: the checks then capture a map with a hole, or fail.
+
 ## Other checks
 
 - Cross-browser smoke (Chrome, Safari, Firefox) and trailer: in their own pull requests.

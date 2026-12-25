@@ -28,6 +28,32 @@ if shot_ms:
 
     Page.screenshot = patched_screenshot
 
+# The pinned manifest answers for the world host's (tools/world-pin): the files it names are asked from the host, each by its hash.
+manifest = os.environ.get('LOOK_WORLD_MANIFEST')
+served = []
+if manifest:
+    from playwright.sync_api import Browser
+    new_page = Browser.new_page
+
+    def answer(route):
+        served.append(route.request.url)
+        route.fulfill(path=manifest, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'})
+
+    def patched_new_page(self, *a, **kw):
+        page = new_page(self, *a, **kw)
+        page.route('**/manifest.json', answer)
+        return page
+
+    Browser.new_page = patched_new_page
+
 kit = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kit', 'capture.py')
 sys.argv = [kit] + sys.argv[1:]
-runpy.run_path(kit, run_name='__main__')
+status = 0
+try:
+    runpy.run_path(kit, run_name='__main__')
+except SystemExit as e:
+    status = e.code
+# A pin that no page asked for is a capture of the live world under the pin's name.
+if manifest and not served and not status and not any(a.endswith(':test') for a in sys.argv): # the test card reads no world
+    status = f'capture_wrap: no page asked for a manifest, so {manifest} was not used'
+sys.exit(status)
