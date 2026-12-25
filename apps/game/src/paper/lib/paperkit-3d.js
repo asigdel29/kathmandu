@@ -494,7 +494,7 @@ export class PaperPost {
     const fovY = THREE.MathUtils.degToRad(camera.fov);
     camera.getWorldDirection(this._fwd);
     const pitch = Math.max(0.05, Math.asin(Math.min(0.999, -this._fwd.y)));
-    u.uKD.value = Math.min(9, 1 / (fovY * (Math.cos(pitch) / Math.sin(pitch))));
+    u.uKD.value = Math.min(3.5, 1 / (fovY * (Math.cos(pitch) / Math.sin(pitch))));
     u.uNear.value = camera.near; u.uFar.value = camera.far;
     u.uDof.value.set(THREE.MathUtils.clamp(p.y * 0.5 + 0.5, 0.1, 0.9), fz, o.focusBand * bs, Math.max(0.02, o.ramp * bs));
     u.uDof2.value.set(o.maxBlur * k, o.nearGain, o.farGain, o.depthWeight);

@@ -67,6 +67,17 @@ export class Physics {
 
   removeHero(slug: string): void { for (const c of this.heroColliders.get(slug) ?? []) this.world.removeCollider(c, false); this.heroColliders.delete(slug); }
 
+  /**
+   * The share (0 to 1) of the way from `from` to `to` that a ball of radius `r` can go before it meets something fixed: the
+   * ground, a building, a landmark. Vehicles move, so they do not count; people, animals and small props have no collider.
+   */
+  free(from: THREE.Vector3, to: THREE.Vector3, r: number): number {
+    const way = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+    const moving = RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS;
+    const hit = this.world.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, way, new RAPIER.Ball(r), 0, 1, false, moving);
+    return hit ? hit.time_of_impact : 1;
+  }
+
   /** World Y of the first surface straight below (x, fromY, z). New colliders join scene queries on the next step(). */
   castDown(x: number, z: number, fromY = 2000): number | undefined {
     const hit = this.world.castRay(new RAPIER.Ray({ x, y: fromY, z }, { x: 0, y: -1, z: 0 }), fromY + 10000, true);

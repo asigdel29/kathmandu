@@ -506,6 +506,11 @@ async function main(): Promise<void> {
   };
   if (!lean) await installSky(); else defer('sky', 5, installSky);
   follow.groundAt = (x, z) => groundAtView(x, z);
+  /** A held camera target set by the hook's look(), cleared by restart(). */
+  let held: { at: THREE.Vector3; dist: number } | null = null;
+  // The camera stays out of buildings; the code comes with the driving chunk. A held view of the capture hook stands where it was asked to.
+  let arm: FollowCamera['clearArm'];
+  follow.clearArm = (cam, target, dt, snap) => (driveKit && !held ? (arm ??= driveKit.followArm(follow, walk, physics, () => driving?.tuning.length ?? 0))(cam, target, dt, snap) : undefined);
   const groundAtView = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? farField.heightAt(x, z) : h - BASE_ELEVATION_M; };
   const director = new CameraDirector(camera, follow, { groundAt: groundAtView });
   director.aspect = innerWidth / innerHeight;
@@ -1482,8 +1487,6 @@ async function main(): Promise<void> {
   let simTime = 0;
   /** false while the capture hook drives the fixed clock. */
   let auto = true;
-  /** A held camera target set by the hook's look(), cleared by restart(). */
-  let held: { at: THREE.Vector3; dist: number } | null = null;
   const focus = new THREE.Vector3();
   const camDir = new THREE.Vector3();
   let minimapAcc = MINIMAP_INTERVAL_S;
