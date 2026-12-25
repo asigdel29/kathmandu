@@ -48,9 +48,12 @@ function retryAfter(r: Response): number {
   return ms > 0 ? Math.min(ms, MAX_AFTER_MS) : 0;
 }
 
+/** A request that left before the game's code ran (index.html asks for the manifest so), with the handle that cuts it. */
+export type Sent = { p: Promise<Response>; cut: AbortController };
+
 /** One request and the read of its body. It is cut after a silence of STALL_MS (see there for whose silence). */
-async function once<T>(url: string, read: (r: Response) => Promise<T>, init?: RequestInit): Promise<{ status: number; body?: T; after: number }> {
-  const cut = new AbortController();
+async function once<T>(url: string, read: (r: Response) => Promise<T>, init?: RequestInit, sent?: Sent): Promise<{ status: number; body?: T; after: number }> {
+  const cut = sent?.cut ?? new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const cutAfter = (ms: number, fire = () => cut.abort()) => { clearTimeout(timer); timer = setTimeout(fire, ms); };
   const alive = () => { lastByte = Date.now(); cutAfter(STALL_MS); };
@@ -62,7 +65,7 @@ async function once<T>(url: string, read: (r: Response) => Promise<T>, init?: Re
   };
   try {
     cutAfter(STALL_MS, unanswered);
-    const r = await fetch(url, { ...init, signal: cut.signal });
+    const r = await (sent?.p ?? fetch(url, { ...init, signal: cut.signal }));
     alive();
     if (!r.ok) return { status: r.status, after: retryAfter(r) };
     const watched = r.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, to) { alive(); to.enqueue(chunk); } }));
@@ -75,15 +78,16 @@ async function once<T>(url: string, read: (r: Response) => Promise<T>, init?: Re
  * there. A network error, a cut body, a stalled request, 408, 429 and 5xx are tried again after a wait that grows, with some
  * randomness, and is not shorter than a `Retry-After` that can be read.
  * Throws when the last try fails, at once for other statuses, and when `wanted` says that nobody needs the file now.
+ * A request that already left (`sent`) is the first try.
  */
-export async function tileFile<T>(url: string, read: (r: Response) => Promise<T>, o: { init?: RequestInit; wanted?: () => boolean } = {}): Promise<T | undefined> {
+export async function tileFile<T>(url: string, read: (r: Response) => Promise<T>, o: { init?: RequestInit; wanted?: () => boolean; sent?: Sent } = {}): Promise<T | undefined> {
   const name = url.slice(url.lastIndexOf('/') + 1);
   for (let n = 1; ; n++) {
     await turn(o.init?.priority === 'high');
     let status: number | undefined, cause: unknown, after = 0;
     try {
       if (o.wanted && !o.wanted()) break;
-      const a = await once(url, read, o.init);
+      const a = await once(url, read, o.init, n === 1 ? o.sent : undefined);
       if (a.body !== undefined) return a.body;
       status = a.status; after = a.after;
     } catch (e) { cause = e; } finally { done(); }

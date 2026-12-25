@@ -65,8 +65,10 @@ done
 # manifest falls back to the remote entry. A manifest entry must never point at objects that are not uploaded.
 cat "$STATE/validate.failed" "$STATE/upload.failed" | while read -r t; do [ -n "$t" ] && rm -rf "$REPO/dist/tiles/$t"; done
 bun run pipeline manifest --merge "${WORLD_BASE_URL}manifest.json" >> "$LOG" 2>&1 && bun run pipeline upload --manifest >> "$LOG" 2>&1 \
-  && echo "$(date -u +%FT%TZ) manifest published" >> "$LOG"
+  && echo "$(date -u +%FT%TZ) manifest published" >> "$LOG" || { echo "$(date -u +%FT%TZ) manifest NOT published" >> "$LOG"; failed=1; }
 # The search list (places.json) comes from the inputs of the build pass: it is published with each world.
 bun run pipeline places >> "$LOG" 2>&1 && bun run pipeline upload --places >> "$LOG" 2>&1 \
-  && echo "$(date -u +%FT%TZ) places published" >> "$LOG" || echo "$(date -u +%FT%TZ) places NOT published" >> "$LOG"
+  && echo "$(date -u +%FT%TZ) places published" >> "$LOG" || { echo "$(date -u +%FT%TZ) places NOT published" >> "$LOG"; failed=1; }
 tail -4 "$LOG"
+# A publish step that failed must not look like a success. What the other steps published stays published.
+[ -z "${failed:-}" ]
