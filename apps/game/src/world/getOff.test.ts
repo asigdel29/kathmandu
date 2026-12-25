@@ -74,7 +74,8 @@ describe('getting off', () => {
   });
 
   const street = () => ({ x: 900, z: 900, heading: 90 });
-  const covered: Cover = (x) => (x < 0 ? { x: 0, z: 0 } : undefined);
+  // walls west of x = 0, their eaves 1 m farther
+  const covered: Cover = (x, _z, walls) => (x < (walls ? 0 : 1) ? { x: 0, z: 0 } : undefined);
   const open = () => false;
 
   it('keeps an open place and its height', () => {
@@ -83,11 +84,16 @@ describe('getting off', () => {
   it('takes the other side of a vehicle against a wall', () => {
     expect(getOffSpot(covered, open, street, 1, { x: -1, z: 0 }, { x: 3, z: 0 })).toEqual({ x: 3, z: 0, yaw: 1, moved: true });
   });
-  it('takes the nearest open place beside the walls, clear of them', () => {
+  it('takes no place inside a building', () => {
+    const house = (x: number) => x >= 1 && x < 4;
+    expect(getOffSpot(covered, house, street, 1, { x: 2, z: 0 }, { x: 6, z: 0 })).toEqual({ x: 6, z: 0, yaw: 1, moved: true });
+    expect(getOffSpot(covered, house, street, 1, { x: 2, z: 0 }).moved).toBe(true);
+  });
+  it('takes the nearest open place beside the walls, out from under their eaves', () => {
     const s = getOffSpot(covered, open, street, 1, { x: -2, z: 0 });
     expect(s).toMatchObject({ yaw: 1, moved: true });
-    expect(s.x).toBeGreaterThanOrEqual(0.5);
-    expect(Math.hypot(s.x + 2, s.z)).toBeLessThanOrEqual(3.01);
+    expect(s.x).toBeGreaterThanOrEqual(1);
+    expect(Math.hypot(s.x + 2, s.z)).toBeLessThanOrEqual(4.01);
   });
   it('passes over a building that stands there', () => {
     expect(getOffSpot(covered, (x) => x < 5, street, 1, { x: -2, z: 0 }).x).toBeGreaterThanOrEqual(5);

@@ -10,7 +10,7 @@ type Ground = { x: number; z: number };
 /** A place to stand. `moved` says that it is none of the places asked for: its height is that of the ground there. */
 export interface FootSpot { x: number; z: number; yaw: number; moved: boolean }
 
-/** How far from the walls a place beside them is, m: the body and a little. */
+/** How far from a building's wall a place beside the landmarks is, m: the body and a little. */
 const CLEAR_M = 0.5;
 /**
  * A place beside the walls is looked for on rings this far apart, out to this far, m. From inside the walls of the 45
@@ -44,27 +44,30 @@ function wayOut(covered: Cover, shut: Set<string>, x: number, z: number): boolea
   return false;
 }
 
-/** The nearest place to `at`, ring by ring, clear of the walls, not `blocked`, and with a way out. */
+/**
+ * The nearest place to `at`, ring by ring, clear of the buildings, out from the walls and from under the eaves (a camera
+ * beside an eave is pulled in until the roof hides the player), and with a way out.
+ */
 function beside(covered: Cover, blocked: (x: number, z: number) => boolean, at: Ground): Ground | undefined {
   const shut = new Set<string>();
   for (let r = RING_M; r <= RING_MAX_M; r += RING_M) {
     const n = Math.max(16, Math.ceil(2 * Math.PI * r));
     for (let k = 0; k < n; k++) {
       const x = at.x + r * Math.sin((k / n) * 2 * Math.PI), z = at.z + r * Math.cos((k / n) * 2 * Math.PI);
-      const clear = [[0, 0], [CLEAR_M, 0], [-CLEAR_M, 0], [0, CLEAR_M], [0, -CLEAR_M]].every(([dx, dz]) => !covered(x + dx!, z + dz!, true));
-      if (clear && !blocked(x, z) && wayOut(covered, shut, x, z)) return { x, z };
+      const clear = !covered(x, z) && [[0, 0], [CLEAR_M, 0], [-CLEAR_M, 0], [0, CLEAR_M], [0, -CLEAR_M]].every(([dx, dz]) => !blocked(x + dx!, z + dz!));
+      if (clear && wayOut(covered, shut, x, z)) return { x, z };
     }
   }
   return undefined;
 }
 
 /**
- * The first of `places` that is outside the walls, facing `yaw`. With all of them inside, the nearest open place beside the
- * first one that is not `blocked` (by a wall of a building, as loaded). With none in reach, the street `street` finds,
- * turned the way it says (degrees clockwise from north).
+ * The first of `places` that is outside the landmarks' walls and not `blocked` (inside a building, as loaded), facing `yaw`.
+ * With none, the nearest open place beside the first one. With none in reach, the street `street` finds, turned the way it
+ * says (degrees clockwise from north).
  */
 export function getOffSpot(covered: Cover, blocked: (x: number, z: number) => boolean, street: (x: number, z: number) => Ground & { heading: number }, yaw: number, ...places: [Ground, ...Ground[]]): FootSpot {
-  const free = places.find((p) => !covered(p.x, p.z, true));
+  const free = places.find((p) => !covered(p.x, p.z, true) && !blocked(p.x, p.z));
   if (free) return { x: free.x, z: free.z, yaw, moved: free !== places[0] };
   const near = beside(covered, blocked, places[0]);
   if (near) return { ...near, yaw, moved: true };

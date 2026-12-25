@@ -1010,11 +1010,12 @@ async function main(): Promise<void> {
     try { await embody(v); if (!driving && !v.occupied && vehicles.includes(v)) enter(v, true); } finally { entering = false; }
   };
   /**
-   * The one place where a player who gets off is put on foot: at the first of `places` outside the landmarks' walls, else on
+   * The one place where a player who gets off is put on foot: at the first of `places` outside walls, else beside them or on
    * a street (`getOffSpot`). `y` is the height of the first place; elsewhere, and without it, he stands on the ground.
    */
   const putOnFoot = (yaw: number, y: number | undefined, ...places: [{ x: number; z: number }, ...{ x: number; z: number }[]]) => {
-    const walled = (x: number, z: number) => walk.inside(x, z, groundY(x, z) + 0.4, groundY(x, z) + 1.8);
+    // the tiles' buildings only: the landmarks' walls are those of their plans, and their meshes do not close
+    const walled = (x: number, z: number) => { const y = groundY(x, z); return [...walk.grids].some(([id, g]) => !id.startsWith('hero:') && g.inside(x, z, y + 0.4, y + 1.8)); };
     const s = driveKit!.getOffSpot(covered, walled, (x, z) => streetSpot(x, z, 0), yaw, ...places);
     player.teleport(s.x, (s.moved || y === undefined ? groundY(s.x, s.z) : y) + CAPSULE_LIFT_M, s.z);
     player.heading = s.yaw;
