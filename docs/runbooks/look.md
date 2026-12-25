@@ -66,6 +66,11 @@ authored 17:45, so the 16:45 frame is the dusk it is meant to be).
 The explicit `x`/`z` spawns put the hero on open ground with the subject in view; without them the start is the nav
 node nearest the tile centre.
 
+## The pinned world
+
+The gate frames come from the manifest in `tools/world-pin/`, so a publish does not change them. After a publish,
+move the pin (`docs/release.md`). `LOOK_WORLD_MANIFEST= bun run look` captures with the live manifest.
+
 ## Measuring
 
 `bun run look` runs all of this for the spec's QA frames (and is the `ci / look` job); the review procedure is in

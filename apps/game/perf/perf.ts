@@ -16,7 +16,7 @@
 //
 // PERF_KEYS=1 adds the cache keys of the programs built; PERF_QUERY=dynres=0 runs the route with the dynamic resolution off (a resolution step resizes the canvas: 50 to 100 ms on a busy GPU).
 // Options: --tile-encoding identity (serve the tile files plain, as the bucket did before they were uploaded gzipped), --root <repo> (measure another checkout, e.g. a worktree of main), --world <dir> (tiles and manifest, default
-// KTM_WORLD_DIR, else <repo>/dist, else the one-tile fixture), --world-url <base> (tiles and manifest from a published
+// KTM_WORLD_DIR, else <repo>/dist, else the one-tile fixture), --manifest <file> (that manifest instead of the world's), --world-url <base> (tiles and manifest from a published
 // bucket instead), --size 1280x720 (legacy route), --runs N (the median of N), --no-build, --headless, --verbose.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -136,6 +136,10 @@ function serve(dist: string, world: string): { url: string; stop: () => void } {
     idleTimeout: 120, // a request waits while the bucket is asked again
     async fetch(req) {
       const path = decodeURIComponent(new URL(req.url).pathname);
+      // `--manifest <file>`: a manifest fixed in the repo stands for the world's, so that a publish does not move the figures (tools/world-pin).
+      if (path === '/world/manifest.json' && opt('manifest')) {
+        return new Response(Bun.gzipSync(readFileSync(resolve(opt('manifest')!))) as unknown as BodyInit, { headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache' } });
+      }
       if (path.startsWith('/world/') && opt('world-url')) {
         // Tiles and the manifest from a published bucket: forwarded, then compressed the way a local file would be.
         // What the bucket gave once is kept on disk (an hour; `--world-cache <dir>` names the folder and keeps it for good), so a run asks it for nothing it
