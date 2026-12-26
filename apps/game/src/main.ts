@@ -33,7 +33,7 @@ import type { ListView, MissionSystem } from './missions/MissionSystem.ts';
 import type { DriveUi } from './activities/Drive.ts';
 import { ACTIVITIES } from './activities/types.ts';
 import { PhysicsHost } from './physics/PhysicsHost.ts';
-import { KinematicWalker, WalkWorld } from './physics/walker.ts';
+import { KinematicWalker, WalkWorld, WALKER } from './physics/walker.ts';
 import { Character, seatKind } from './player/Character.ts';
 import { footLiftAt } from './player/footLift.ts';
 import { loadResume, rememberFirstStep, type SaveData, type SaveStorage, reloadUrl, startAutosave, writeSave } from './state/Save.ts';
@@ -320,6 +320,8 @@ async function main(): Promise<void> {
   // Rigid-body physics (Rapier) is for vehicles and loads on call; the hero on foot needs none of it (physics/walker.ts).
   const physics = new PhysicsHost(() => import('./physics/rapier.ts').catch(lose));
   const walk = new WalkWorld();
+  // the search for a way out comes with the vehicles' chunk; before it, a walker set down is judged by the outlines
+  walk.trapped = (x, z, feet, ground) => driveKit?.shutIn(walk, x, z, feet, ground) ?? walk.inside(x, z, feet + WALKER.step, feet + WALKER.height);
   performance.mark('ktm:physics');
   const clock = createClock({ timeGiven: config.timeGiven, timeOfDay: config.timeOfDay, resumeTime: resume.timeOfDay, date: config.date, frozen: config.freeze, nowMs: startNow });
   const sunNow = () => clock.sunTimes();
@@ -504,7 +506,8 @@ async function main(): Promise<void> {
   await heroKitNow?.preparePuppet('hero', look.paper);
   // The ground under the hero's feet: the terrain and a paper hero's terraces and stairs; nowhere (undefined) until the tile under him is in.
   const walkGround = (x: number, z: number) => { const h = streamer.heightAt(x, z); return h === undefined ? undefined : Math.max(h - BASE_ELEVATION_M, heroes.surfaceAt(x, z) ?? -Infinity); };
-  const player = new Character(scene, new KinematicWalker(walk, walkGround), start, heroKitNow?.createPuppet('hero', look.paper));
+  const walker = new KinematicWalker(walk, walkGround);
+  const player = new Character(scene, walker, start, heroKitNow?.createPuppet('hero', look.paper));
   const ensureHero = once(async (): Promise<void> => {
     const kit = await loadHeroKit();
     if (player.puppet) return;
@@ -882,8 +885,8 @@ async function main(): Promise<void> {
   graph.sync(navTiles());
   // Where a player is put down: on a street or a path, never inside a landmark or under its roofs.
   const covered = landmarkCover(manifest.heroes);
-  const streetSpot = (x: number, z: number, heading: number) =>
-    snapToStreet(x, z, navTiles().flatMap((t) => (t.nav ? [{ origin: tileOrigin(t.id), nodes: t.nav.nodes, edges: t.nav.edges }] : [])), heading, covered);
+  const streetSpot = (x: number, z: number, heading: number, taken = covered) =>
+    snapToStreet(x, z, navTiles().flatMap((t) => (t.nav ? [{ origin: tileOrigin(t.id), nodes: t.nav.nodes, edges: t.nav.edges }] : [])), heading, taken);
   // A start inside a landmark moves out and faces it. A saved spot may be the map view's, on a landmark's anchor: it moves
   // only from inside the walls, so that one reached on foot stays.
   if (walkStart && covered(start.x, start.z, spawn !== undefined && spawn === resume.position)) {
@@ -1011,12 +1014,14 @@ async function main(): Promise<void> {
     try { await embody(v); if (!driving && !v.occupied && vehicles.includes(v)) enter(v, true); } finally { entering = false; }
   };
   /**
-   * The one place where a player who gets off is put on foot: at the first of `places` outside the landmarks' walls, else on
+   * The one place where a player who gets off is put on foot: at the first of `places` outside walls, else beside them or on
    * a street (`getOffSpot`). `y` is the height of the first place; elsewhere, and without it, he stands on the ground.
    */
   const putOnFoot = (yaw: number, y: number | undefined, ...places: [{ x: number; z: number }, ...{ x: number; z: number }[]]) => {
-    const walled = (x: number, z: number) => walk.inside(x, z, groundY(x, z) + 0.4, groundY(x, z) + 1.8);
-    const s = driveKit!.getOffSpot(covered, walled, (x, z) => streetSpot(x, z, 0), yaw, ...places);
+    // a place a wall leaves free, with a real way out; the street is asked for one too
+    const { blocked, shutIn } = driveKit!.footTests(walk, groundY, covered);
+    const street = (x: number, z: number) => streetSpot(x, z, 0, (a, b, walls) => covered(a, b, walls) ?? (shutIn(a, b) ? { x: a, z: b } : undefined));
+    const s = driveKit!.getOffSpot(covered, blocked, shutIn, street, yaw, ...places);
     player.teleport(s.x, (s.moved || y === undefined ? groundY(s.x, s.z) : y) + CAPSULE_LIFT_M, s.z);
     player.heading = s.yaw;
     player.setActive(true);
@@ -1422,6 +1427,7 @@ async function main(): Promise<void> {
       });
       throw e;
     }
+    walker.recheck(); // set down before this code was in, he was judged by the outlines only
     clearDriveFailed?.();
     makeTraffic(); makePeds();
     installDriveUi();
