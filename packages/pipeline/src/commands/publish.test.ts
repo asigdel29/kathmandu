@@ -77,6 +77,8 @@ it('writes the compact manifest beside the full one, and it decodes to the same'
   const read = (name: string) => JSON.parse(readFileSync(`${dist}/${name}`, 'utf8')) as unknown;
   expect(unpackManifest(read('manifest.v2.json'))).toEqual(read('manifest.json'));
   expect(manifestUploads(dist).map((i) => i.key)).toEqual(['manifest.json', 'manifest.v2.json']);
+  // the host sends a file as it is stored: without gzip the player downloads twice the bytes before the first frame
+  expect(manifestUploads(dist).map((i) => i.contentEncoding)).toEqual(['gzip', 'gzip']);
 });
 
 it('merge keeps remote tiles that were not rebuilt and lets local builds win', async () => {

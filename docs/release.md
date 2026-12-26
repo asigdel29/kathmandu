@@ -53,8 +53,8 @@ curl -fsS --compressed "${WORLD_BASE_URL}manifest.json" | cmp - tools/world-pin/
 
 ```sh
 mkdir -p rollback
-curl -fsS "${WORLD_BASE_URL}manifest.json" -o rollback/manifest.json
-curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o rollback/manifest.v2.json
+curl -fsS --compressed "${WORLD_BASE_URL}manifest.json" -o rollback/manifest.json
+curl -fsS --compressed "${WORLD_BASE_URL}manifest.v2.json" -o rollback/manifest.v2.json
 ```
 
 2. Publish: `bun run pipeline upload --manifest`.
@@ -103,8 +103,8 @@ bun install --frozen-lockfile
 test ! -e dist
 # keep the two manifest files of today for the way back
 mkdir -p rollback
-curl -fsS "${WORLD_BASE_URL}manifest.json" -o rollback/manifest.json
-curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o rollback/manifest.v2.json  # fails when the host has none yet
+curl -fsS --compressed "${WORLD_BASE_URL}manifest.json" -o rollback/manifest.json
+curl -fsS --compressed "${WORLD_BASE_URL}manifest.v2.json" -o rollback/manifest.v2.json  # fails when the host has none yet
 # make the mask and the new manifest files (reads one nav file for each tile)
 bun run pipeline manifest --merge "${WORLD_BASE_URL}manifest.json"
 # upload the mask's files first, then the two manifest files
@@ -123,8 +123,8 @@ The way back is the two old files, as in the steps above. The mask stays on the 
 in a pull request:
 
 ```sh
-curl -fsS "${WORLD_BASE_URL}manifest.json" -o tools/world-pin/manifest.json
-curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o tools/world-pin/manifest.v2.json
+curl -fsS --compressed "${WORLD_BASE_URL}manifest.json" -o tools/world-pin/manifest.json
+curl -fsS --compressed "${WORLD_BASE_URL}manifest.v2.json" -o tools/world-pin/manifest.v2.json
 ```
 
 Then refresh the reference frames that the new map changes (`docs/runbooks/look.md`).
