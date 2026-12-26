@@ -34,6 +34,7 @@ interface Known { share: number; depth: number; open: number; why: string }
  */
 const KNOWN: Record<string, Known> = {
   bajrayogini: { share: 0, depth: 1.7, open: 0, why: '#826: the ground rises over one side of a piece' },
+  bungamati: { share: 0, depth: 1.7, open: 0, why: '#826: the ground rises over one side of a piece' },
   'dashrath-rangasala': { share: 0, depth: 0.8, open: 0, why: '#826: the ground rises over one side of a piece' },
   'kaiser-mahal': { share: 0, depth: 0.8, open: 0, why: '#826: the ground rises over one side of a piece' },
   nyatapola: { share: 0, depth: 0.8, open: 0, why: '#826: the ground rises over one side of a piece' },
@@ -41,6 +42,7 @@ const KNOWN: Record<string, Known> = {
   'shahid-gate': { share: 0, depth: 1.9, open: 0, why: '#826: the ground rises over one side of a piece' },
   'singha-durbar': { share: 0, depth: 4, open: 0, why: '#826: the ground rises over one side of a piece' },
   boudhanath: { share: 9, depth: 0.8, open: 0, why: '#826: a card layer stands over the floor' },
+  pashupatinath: { share: 9, depth: 4, open: 0, why: '#826: a card layer stands over the floor' },
   'chobhar-gorge': { share: 14, depth: 2, open: 0, why: '#826: a card layer stands over the floor' },
   dharahara: { share: 0, depth: 0.5, open: 0, why: '#826: the ground rises over one side of a piece' },
   'garden-of-dreams': { share: 6, depth: 0.8, open: 0, why: '#826: a card layer stands over the floor' },
@@ -107,6 +109,21 @@ function treadAt(part: { kit: string; params: object }, piece: THREE.Object3D, p
 }
 
 /**
+ * How far the printed ground stands over each tread of an exact stair, m, at five points across it. A grid over the plan
+ * alone has its points about ten treads apart on a long flight, so a card edge between two of them is not seen.
+ */
+function treadDepths(part: { kit: string; params: object }, piece: THREE.Object3D, ground: ReturnType<typeof groundOf>, base: number): number[] {
+  const { steps, rise = 0.17, run = 0.9, width = 0, headingDeg, fit } = part.params as { steps?: number; rise?: number; run?: number; width?: number; headingDeg?: number; fit?: string };
+  if (part.kit !== 'plinth' || steps === undefined || headingDeg === undefined || fit === 'ground') return [];
+  const heading = (headingDeg * Math.PI) / 180, climb = new THREE.Vector3(Math.sin(heading), 0, -Math.cos(heading)).applyQuaternion(piece.quaternion);
+  return Array.from({ length: steps * 5 }, (_, i) => {
+    const tread = Math.floor(i / 5), along = (tread + 0.5) * run * piece.scale.x, across = ((i % 5) / 4 - 0.5) * width * piece.scale.x;
+    const x = piece.position.x + climb.x * along - climb.z * across, z = piece.position.z + climb.z * along + climb.x * across;
+    return ground(x, z).drawn - base - piece.position.y - (tread + 1) * rise * piece.scale.y;
+  });
+}
+
+/**
  * The deepest that a part of an ensemble lies under the printed ground, m, on a grid of points over its plan. A part that
  * is fitted to the low or the middle of its ground, and a stair that follows it, sink into the higher side by design:
  * for them only ground over the whole plan counts. For each other part the highest ground over its plan counts, and
@@ -130,6 +147,7 @@ function partDepth(h: PlacedHero, ground: ReturnType<typeof groundOf>, base: num
       over.push(ground(point.x, point.z).drawn - base - piece.position.y - treadAt(part, piece, point));
     }
     const sinks = (part.ground === 'fit' && part.fitTo !== 'high') || (part.kit === 'plinth' && part.params.fit === 'ground');
+    over.push(...treadDepths(part, piece, ground, base));
     const found = sinks ? Math.min(...over) : Math.max(...over);
     if (found > LIMIT_M) depth = Math.max(depth, found);
   });
@@ -170,14 +188,17 @@ function faults(h: PlacedHero): { share: number; depth: number; open: number } {
 
 /**
  * Stairs (by part number) that do not meet the rule below, under #826. None of them is from a change to the ground fit: most
- * lead to no walk surface (the stands of the stadium), some start over the ground, and the dais at Patan is under its temple.
+ * lead to no walk surface (the stands of the stadium), some start over the ground, some run under it, and the dais at Patan is
+ * under its temple.
  */
 const KNOWN_STAIRS: Record<string, number[]> = {
   budhanilkantha: [0],
   'dashrath-rangasala': Array.from({ length: 22 }, (_, i) => i),
+  dharahara: [11],
   'garden-of-dreams': [4],
   mahankal: [2],
   'patan-durbar-square': [4],
+  'singha-durbar': [1],
 };
 
 describe('no landmark is under the printed ground or open below', () => {
@@ -224,7 +245,9 @@ describe('no landmark is under the printed ground or open below', () => {
       const before = built.heightAt?.(foot.x - climb.x * near, foot.z - climb.z * near) ?? -Infinity;
       const gap = foot.y - Math.max(ground(foot.x, foot.z).smooth - base, before);
       const platform = built.heightAt?.(foot.x + climb.x * past, foot.z + climb.z * past) ?? -Infinity;
-      found.push(`${i}:${gap > WALKER.step - 2 * rise * piece.scale.y ? 'foot ' + gap.toFixed(1) : ''}${Math.abs(top - platform) > 0.25 ? ' top ' + (top - platform).toFixed(1) : ''}`);
+      // judged for each stair by itself: a known depth of another part would hide it in the landmark's one number
+      const under = Math.max(...treadDepths(part, piece, ground, base));
+      found.push(`${i}:${under > LIMIT_M ? 'under ' + under.toFixed(1) + ' ' : ''}${gap > WALKER.step - 2 * rise * piece.scale.y ? 'foot ' + gap.toFixed(1) : ''}${Math.abs(top - platform) > 0.25 ? ' top ' + (top - platform).toFixed(1) : ''}`);
     });
     const bad = found.filter((f) => !f.endsWith(':'));
     expect(bad.map((f) => Number(f.split(':')[0])), `${h.slug}: ${bad.join(', ')}`).toEqual(KNOWN_STAIRS[h.slug] ?? []);
