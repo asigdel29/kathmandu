@@ -169,8 +169,14 @@ export class TileStreamer {
           if (!tile) return;
           await this.precompile?.(tile.group); // its shader programs are linked in the background before it is shown
           const here = this.tiles.get(id);
-          // a preview lands only while nothing is there; the full tile that follows takes a preview's place at once
-          if (this.want.get(id) === lod && (!here || (here.preview && !tile.preview))) { if (here) this.unload(id, false); this.add(tile); } else this.finish(tile);
+          // a preview lands only while nothing is there; the full tile that follows takes a preview's place at once,
+          // and so does the second print of a tile whose road rule was late
+          if (this.want.get(id) !== lod || (here && !here.roadLate && !(here.preview && !tile.preview))) { this.finish(tile); return; }
+          if (here) this.unload(id, false);
+          const standing = this.standing;
+          if (here?.roadLate) this.standing = true; // it takes the place of the same tile: its buildings do not rise again
+          this.add(tile);
+          this.standing = standing;
         } catch (e) {
           if (this.want.get(id) === lod) { this.retryAt ||= performance.now() + RETRY_LATER_MS * (1 + Math.random()); console.warn(`tile ${id} lod ${lod}:`, e); }
         } finally { this.loading.delete(key); }
@@ -264,6 +270,7 @@ export class TileStreamer {
     { const t = parseTileId(tile.id); this.byIndex.set(indexKey(t.i, t.j), tile); }
     this.scene.add(tile.group);
     this.onPlace?.(tile.group);
+    void tile.roadLate?.then((came) => { if (came && this.tiles.get(tile.id) === tile) void this.fetchTile(tile.id, tile.lod); });
     if (tile.lod === 0) {
       const t0 = performance.now();
       this.physics.addTile(tile); const t1 = performance.now();

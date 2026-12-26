@@ -1,10 +1,7 @@
-import { tileOrigin, type TileId } from '@ktm/geo';
+import { FOOT_CLASSES, isDrivable, tileOrigin, type TileId } from '@ktm/geo';
 import type { Nav } from '@ktm/schema';
 
-/** Edge classes that are pedestrian-only: nav.json carries them with lanes 0, and vehicles never use them. */
-export const FOOT_CLASSES: ReadonlySet<string> = new Set(['footway', 'path', 'pedestrian', 'steps']);
-/** Whether a vehicle may drive on the edge. */
-export const isDrivable = (e: { cls: string; lanes: number }): boolean => e.lanes > 0 && !FOOT_CLASSES.has(e.cls);
+export { FOOT_CLASSES, isDrivable };
 
 /** A nav node in world coordinates. */
 export interface GraphNode { id: string; x: number; y: number; z: number }

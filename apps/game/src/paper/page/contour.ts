@@ -150,7 +150,7 @@ export interface ReliefJob {
   /** The tile's heights as the pipeline has them, and the 8 neighbours' (index (dr + 1) * 3 + (dc + 1)), or undefined where unknown. */
   height: Float32Array;
   neighbours: (Float32Array | undefined)[];
-  /** 1 where the ground is flat by decree (no hill is printed), over the tile and one ring of points around it, (n + 2) x (n + 2); absent when nowhere. */
+  /** 1 where the ground is flat by decree (no hill is printed), 2 where a road made it so (a card beside it ends halfway), over the tile and one ring of points around it, (n + 2) x (n + 2); absent when nowhere. */
   flat?: Uint8Array;
   n: number;
   cellM: number;
@@ -162,7 +162,17 @@ export function reliefOf(job: ReliefJob): ReliefData {
   // one cell more of halo than the prominence needs, so it can also be worked out one ring outside the tile
   const p = padHeights(job.height, n, (dc, dr) => job.neighbours[(dr + 1) * 3 + (dc + 1)], HALO_CELLS + 1);
   const around = prominence({ ...p, pad: p.pad - 1 }, m);
-  if (job.flat) for (let i = 0; i < m * m; i++) if (job.flat[i]) around[i] = 0;
+  const flat = job.flat;
+  if (flat) {
+    for (let i = 0; i < m * m; i++) if (flat[i]) around[i] = 0;
+    // Beside a road's flat ground a hill counts as no higher than flat ground counts as low. So a card ends halfway to the
+    // flat vertex, and its edge is a calm line along the road. With the true values it ends in teeth on a steep side.
+    for (let r = 0; r < m; r++) for (let c = 0; c < m; c++) {
+      if (flat[r * m + c] || around[r * m + c]! <= 2 * HILL_PROMINENCE_M) continue;
+      const beside = [-1, 0, 1].some((dr) => [-1, 0, 1].some((dc) => r + dr >= 0 && r + dr < m && c + dc >= 0 && c + dc < m && flat[(r + dr) * m + c + dc] === 2));
+      if (beside) around[r * m + c] = 2 * HILL_PROMINENCE_M;
+    }
+  }
   const psi = new Float32Array(n * n);
   for (let r = 0; r < n; r++) psi.set(around.subarray((r + 1) * m + 1, (r + 1) * m + 1 + n), r * n);
   const { visualY: _unused, ...data } = buildRelief(job.h, n, psi, job.cellM, { around });

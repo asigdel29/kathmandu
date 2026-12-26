@@ -4,8 +4,10 @@
  * headers of the geometry objects. No `.glb` is downloaded, so a whole valley is checked in minutes; what only a
  * read of the geometry can tell (primitive counts, LOD-1 layer names) stays with `validate` on a local build.
  */
-import { createHash } from 'node:crypto';
 import { Manifest, Nav, PropsFile, TileMeta } from '@ktm/schema';
+import { createHash } from 'node:crypto';
+import { type TileId } from '@ktm/geo';
+import { packRoadBlocks, roadSegments } from '@ktm/geo/road-mask';
 import { lod1Hash } from '../build/lod1.ts';
 import {
   MAX_LOD1_GZIP_BYTES, activityErrors, budgetErrors, heightCheck, issues as describe, kindErrors, navErrors, propErrors, seamErrors,
@@ -16,7 +18,7 @@ import {
 export type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string> }) => Promise<Response>;
 
 /** What a finding is about; the summary counts findings by this. */
-export type IssueKind = 'manifest' | 'object' | 'meta' | 'height' | 'budget' | 'props' | 'words' | 'nav' | 'activity' | 'seam' | 'kind' | 'layer' | 'lod1';
+export type IssueKind = 'manifest' | 'object' | 'meta' | 'height' | 'budget' | 'props' | 'words' | 'nav' | 'activity' | 'seam' | 'kind' | 'layer' | 'lod1' | 'roadflat';
 
 /** One finding on one published tile. */
 export interface TileIssue { tile: string; level: 'error' | 'warning'; kind: IssueKind; message: string }
@@ -102,7 +104,7 @@ function limiter(n: number): <T>(task: () => Promise<T>) => Promise<T> {
 class ObjectError extends Error {}
 
 /** What one tile gave to the run: its findings so far and, when its nav was readable, its border nodes for the seam pass. */
-interface TileOutcome { issues: Omit<TileIssue, 'tile'>[]; border?: Nav; meta?: TileMeta }
+interface TileOutcome { issues: Omit<TileIssue, 'tile'>[]; border?: Nav; meta?: TileMeta; roads?: Float32Array }
 
 /** The nav graph cut to what the seam check reads: the nodes on the tile's border. */
 const borderOnly = (nav: Nav): Nav => ({ nodes: nav.nodes.filter((n) => n.border), edges: [] });
@@ -224,7 +226,7 @@ export async function validateWorld(opts: ValidateWorldOptions): Promise<WorldRe
       const lod1 = await gzipSize(`${opts.baseUrl}tiles/${id}/${entry.lod1}/lod1/buildings.glb`, 'lod1/buildings.glb');
       if (lod1.gzip !== undefined && lod1.gzip > MAX_LOD1_GZIP_BYTES) error('lod1', [`lod1/buildings.glb ${lod1.gzip} B gzipped > ${MAX_LOD1_GZIP_BYTES} B`]);
     }
-    return { issues, meta, border: navR?.success ? borderOnly(navR.data) : undefined };
+    return { issues, meta, border: navR?.success ? borderOnly(navR.data) : undefined, roads: navR?.success ? roadSegments(navR.data) : undefined };
   };
 
   // pass 1: every tile on its own, as many at one time as there are request slots
@@ -253,7 +255,28 @@ export async function validateWorld(opts: ValidateWorldOptions): Promise<WorldRe
     if (o.issues.some((i) => i.level === 'warning')) withWarnings++;
     for (const i of o.issues) issues.push({ tile: id, ...i });
   }
+  // the road mask must be the one that the published nav files give; a run over some tiles only cannot tell
+  if (manifest.roadFlat && !opts.only) {
+    const wrong = (message: string) => issues.push({ tile: 'roadflat', level: 'error', kind: 'roadflat', message });
+    const { hash, blocks } = manifest.roadFlat;
+    const made = packRoadBlocks(ids as TileId[], (id) => outcomes.get(id)?.roads);
+    if (maskName(made) !== hash || [...made.keys()].join(' ') !== blocks) wrong(`the manifest names mask ${hash}, the nav files give ${maskName(made)}`);
+    else for (const [block, bytes] of made) {
+      const file = `roadflat/${hash}/${block}.bin`;
+      try {
+        const res = await request(`${opts.baseUrl}${file}`, file, 'GET');
+        if (!Buffer.from(await res.arrayBuffer()).equals(bytes)) wrong(`${file}: the published bytes are not the ones of this mask`);
+      } catch (e) { wrong((e as Error).message); }
+    }
+  }
   return { baseUrl: opts.baseUrl, tiles: ids.length, ok: ids.length - withErrors, withErrors, withWarnings, byTileKind, issues, requests };
+}
+
+/** The name a road mask is published under: the sha256 of its blocks' names, lengths and bytes. */
+export function maskName(files: ReadonlyMap<string, Uint8Array>): string {
+  const all = createHash('sha256');
+  for (const [block, bytes] of files) all.update(`${block} ${bytes.length}\n`).update(bytes);
+  return all.digest('hex');
 }
 
 /** `n thing` or `n things`. */

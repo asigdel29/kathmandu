@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FarField } from './FarField.ts';
-import { FAR_FROM_M } from './farRange.ts';
+import { FAR_FROM_M } from './FarGate.ts';
 import { FarGate } from './FarGate.ts';
 
 const field = () => ({ update: vi.fn(), heightAt: vi.fn(() => 12) }) as unknown as FarField & { update: ReturnType<typeof vi.fn> };

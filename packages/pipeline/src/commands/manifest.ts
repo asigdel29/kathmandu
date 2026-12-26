@@ -5,6 +5,7 @@ import { Hero, Manifest, PaperRecipe, TileMeta } from '@ktm/schema';
 import { packManifest } from '@ktm/schema/manifest-compact';
 import { PATHS } from '../paths.ts';
 import { readLod1 } from '../build/lod1.ts';
+import { addRoadMask } from '../build/roadflat.ts';
 
 export interface ManifestOptions { tilesDir: string; worldDir: string; baseUrl: string; merge?: Manifest; now?: Date }
 
@@ -46,7 +47,7 @@ export function buildManifest(o: ManifestOptions): Manifest {
         // a hero built from paper publishes no model: the recipe and its footprint travel in the manifest
         const parsed = PaperRecipe.safeParse(JSON.parse(readFileSync(paperPath, 'utf8')));
         if (!parsed.success) throw new Error(`world/heroes/${slug}/paper.json: ${parsed.error.issues.slice(0, 3).map((i) => `${i.path.map(String).join('.')}: ${i.message}`).join('; ')}`);
-        heroes[h.slug] = { tile: heroTile(h), lat: h.lat, lon: h.lon, rotationDeg: h.rotationDeg, scale: h.scale, legacy: false, paper: parsed.data, footprint: footprintInHeroFrame(h.footprint, h, h.rotationDeg) };
+        heroes[h.slug] = { tile: heroTile(h), lat: h.lat, lon: h.lon, rotationDeg: h.rotationDeg, scale: h.scale, legacy: false, paper: parsed.data, footprint: footprintInHeroFrame(h.footprint, h, h.rotationDeg), ...(h.ground ? { ground: h.ground } : {}) };
         continue;
       }
       if (!h.model) continue;
@@ -94,6 +95,8 @@ export async function run(args: string[]): Promise<void> {
     merge = await loadMergeSource(src);
   }
   const manifest = buildManifest({ tilesDir: PATHS.tiles, worldDir: PATHS.world, baseUrl, merge });
+  // made from the nav files that this manifest points at, so the two cannot disagree
+  await addRoadMask(manifest, PATHS.tiles, PATHS.dist);
   const out = writeManifest(manifest, PATHS.dist);
   console.log(`manifest: ${Object.keys(manifest.tiles).length} tiles, ${Object.keys(manifest.heroes).length} heroes`);
   console.log(`output: ${out.join(' ')}`);

@@ -1,7 +1,7 @@
 import { once } from '../boot/once.ts';
 import * as THREE from 'three';
 import { tileGltfLoader } from './tileGltf.ts';
-import { HEIGHTMAP_N, inGrid, parseTileId, TILE_SIZE_M, tileId, tileOrigin, type TileId } from '@ktm/geo';
+import { HEIGHTMAP_N, inGrid, parseTileId, TILE_SIZE_M, tileId, tileOrigin, type TileId, type UnderRoad, roadBlock } from '@ktm/geo';
 import type { LabelsFile, Manifest, Nav, Places, PropsFile, ShopsFile, StopsFile, TileMeta, Transit } from '@ktm/schema';
 import { nextFrame } from '../frame.ts';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
@@ -22,6 +22,8 @@ export type Lod = 0 | 1 | 2; // 0 = everything + physics, 1 = terrain+buildings+
 type TileSchemas = typeof import('./tileSchemas.ts');
 const schemasOnce = once((): Promise<TileSchemas> => import('./tileSchemas.ts'));
 export interface LoadedTile {
+  /** Set when the tile was printed without its road rule, which was late: resolves true when the rule is here (the streamer then prints the tile again). */
+  roadLate?: Promise<boolean>;
   id: TileId; lod: Lod;
   /** Drawn from the tile's LOD-1 variant while the full tile is on its way: standing blocks with printed roofs, no props, nav or physics (`lod` is 1). */
   preview?: boolean;
@@ -107,6 +109,11 @@ export function wetTiles(heroes: Manifest['heroes']): { i: number; j: number }[]
   return Object.values(heroes).filter((h) => (h.paper as { site?: { water?: unknown } } | undefined)?.site?.water).map((h) => parseTileId(h.tile));
 }
 
+/** How long a tile that is ready to print waits for its road mask; after that it prints without, and again when the mask comes. */
+const ROAD_WAIT_MS = 2_000;
+/** The longest that one request for a block of the mask may take, ms. */
+const BLOCK_LIMIT_MS = 8_000;
+
 /** Whether ground flat by decree can lie on a tile: it meets the aerodrome box, or it is a water hero's tile or one next to it. */
 export function decreeReaches(id: TileId, wet: readonly { i: number; j: number }[]): boolean {
   const o = tileOrigin(id), t = parseTileId(id), [x0, z0, x1, z1] = AERODROME_BOX;
@@ -126,6 +133,8 @@ export class TileLoader {
    */
   private decree = once((): Promise<TileWater> => this.importDecree().then((k) => k.groundDecree(this.manifest.heroes ?? {})));
   private wet: { i: number; j: number }[];
+  /** The road rule of each block of tiles, once asked for (`roadRule`). */
+  private roads = new Map<string, Promise<((id: TileId) => UnderRoad) | undefined>>();
   constructor(private base: string, private manifest: Manifest, private surfaces: SurfaceMaterials,
     private importDecree: () => Promise<typeof import('./groundDecree.ts')> = () => import('./groundDecree.ts')) {
     this.wet = wetTiles(manifest.heroes ?? {});
@@ -184,6 +193,27 @@ export class TileLoader {
   }
 
   /**
+   * The road rule of a tile's block (roadFlat.ts), its mask file and its code asked for together by the block's first
+   * full tile. Undefined when the map has no mask. Resolves undefined when the file cannot be read; that answer is kept.
+   */
+  private roadRule(id: TileId): Promise<((id: TileId) => UnderRoad) | undefined> | undefined {
+    const mask = this.manifest.roadFlat;
+    if (!mask) return undefined;
+    const block = roadBlock(id);
+    let p = this.roads.get(block);
+    if (!p) {
+      const file = mask.blocks.split(' ').includes(block)
+        ? tileFile(`${this.base}roadflat/${mask.hash}/${block}.bin`, bytesOf, { init: this.init, limitMs: BLOCK_LIMIT_MS }).then((b) => { if (!b) throw new Error(`${block}: HTTP 404`); return b; })
+        : Promise.resolve(null);
+      p = Promise.all([import('./roadFlat.ts'), file])
+        .then(([k, bytes]) => k.blockGround(bytes, this.manifest.heroes ?? {}))
+        .catch((e: unknown) => { console.warn('road mask:', e); return undefined; });
+      this.roads.set(block, p);
+    }
+    return p;
+  }
+
+  /**
    * Load a tile at a level of detail. `preview` draws the full-detail ring's tile from its LOD-1 variant instead (a first
    * frame that has not waited for the full files); the far ring (lod 1) uses the variant too whenever the tile has one.
    * When `wanted` turns false, no more files are asked for and the load rejects.
@@ -204,16 +234,21 @@ export class TileLoader {
     // The metadata lists the tile's files: an optional one that is not listed is not asked for (a tile with no list is asked for all).
     const metaP = this.json(id, 'meta.json', trustedMeta, wanted);
     const listed = (file: string, m: TileMeta) => !m.bytes || file in m.bytes;
+    // Asked for with the tile's files. A preview asks for no mask and no code for it: the first frame carries neither.
+    const roadsP = preview ? undefined : this.roadRule(id);
     const [meta, height, terrain, water, ...rest] = await Promise.all([
       metaP, this.heightOf(id), this.glb(id, 'terrain.glb', false, wanted),
       metaP.then((m) => (listed('water.glb', m) ? this.glb(id, 'water.glb', false, wanted) : undefined)),
       ...around.map(([dc, dr]) => { const n = tileId(here.i + dc, here.j + dr); return preview ? Promise.resolve(this.heightsIn.get(n)) : this.heightOf(n); }),
     ]);
     if (!height) throw new Error('height.f32: missing');
+    const rule = roadsP && await Promise.race([roadsP, new Promise<'late'>((r) => { setTimeout(r, ROAD_WAIT_MS, 'late'); })]);
+    const underRoad = rule === 'late' ? undefined : rule?.(id);
     const near = new Map<string, Float32Array | undefined>(around.map(([dc, dr], k) => [`${dc},${dr}`, rest[k]]));
     const hw = await this.ground(id), wt = waterTriangles(water, o.x, o.z);
     hw?.dry(id, water);
     const tile: LoadedTile = { id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, meta, height, page: undefined as unknown as TilePage, waterTris: hw ? hw.boats(wt) : wt };
+    if (rule === 'late') tile.roadLate = roadsP!.then((r) => r !== undefined);
     // every mesh of the tile is culled by this sphere: none scans its vertices for its own when it is first in view
     const sphere = tileSphere(height);
     let roads: THREE.Group | undefined, buildings: THREE.Group | undefined;
@@ -255,7 +290,8 @@ export class TileLoader {
     tile.page = await stage(() => timed('page', async () => buildPage({
       id, lod: preview ? 1 : lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
-      flat: hw && ((x, z) => hw.flat(o.x + x, o.z + z)), pause: () => (stagePace.task ? nextTask() : nextFrame()),
+      // no card under a car road (roadFlat.ts), on standing water or on the airfield
+      flat: underRoad || hw ? (x, z) => (underRoad?.(x, z) ? 'road' : hw?.flat(o.x + x, o.z + z) ?? false) : undefined, pause: () => (stagePace.task ? nextTask() : nextFrame()),
     })));
     this.pageStats.set(id, tile.page.stats);
     boundTile(tile.page.group, sphere);

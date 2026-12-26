@@ -10,7 +10,7 @@ import type { Manifest } from '@ktm/schema';
 import { paperMaterial } from '../paper/lib/paperkit-3d.js';
 import { PALETTE } from '../paper/palette.ts';
 import { RETRY_LATER_MS, tileFile } from './tileFetch.ts';
-import { FAR_FROM_M } from './farRange.ts';
+import { FAR_FROM_M } from './FarGate.ts';
 export { FAR_FROM_M };
 /** Tiles fetched at once. */
 const MAX_CONCURRENT = 6;

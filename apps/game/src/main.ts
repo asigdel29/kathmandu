@@ -2107,7 +2107,10 @@ async function main(): Promise<void> {
    */
   const settleAndHandOff = async (screen: BootScreen): Promise<void> => {
     const frames = (n: number): Promise<void> => new Promise<void>((r) => { let i = 0; const f = (): void => { if (++i >= n) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
-    const upTo = <T>(p: Promise<T>, ms: number, what: string): Promise<T | void> => Promise.race([p, new Promise<void>((r) => setTimeout(() => { console.warn(`loading: ${what} not in after ${ms / 1000} s; going on`); r(); }, ms))]);
+    const upTo = <T>(p: Promise<T>, ms: number, what: string): Promise<T | void> => {
+      let late: ReturnType<typeof setTimeout> | undefined; // cleared once `p` is in, so the warning is only for a part that did not come
+      return Promise.race([p, new Promise<void>((r) => { late = setTimeout(() => { console.warn(`loading: ${what} not in after ${ms / 1000} s; going on`); r(); }, ms); })]).finally(() => clearTimeout(late));
+    };
     // the tiles of the first view and the landmarks at the start: the card's limit never opens on a world without them
     const view = firstView(streamer.whenStartSet(), () => heroes.update(streamer.loaded()).then(() => heroes.soon()), upTo);
     // the code of the late parts is the same promises the tiles waited for: the card never opens without the controls

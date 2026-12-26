@@ -52,9 +52,9 @@ curl -fsS --compressed "${WORLD_BASE_URL}manifest.json" | cmp - tools/world-pin/
 1. Before a publish, save the two live files. The second command fails when the host has no compact file.
 
 ```sh
-mkdir -p dist/rollback
-curl -fsS "${WORLD_BASE_URL}manifest.json" -o dist/rollback/manifest.json
-curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o dist/rollback/manifest.v2.json
+mkdir -p rollback
+curl -fsS "${WORLD_BASE_URL}manifest.json" -o rollback/manifest.json
+curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o rollback/manifest.v2.json
 ```
 
 2. Publish: `bun run pipeline upload --manifest`.
@@ -63,18 +63,59 @@ curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o dist/rollback/manifest.v2.json
 To roll back, put the two saved files back:
 
 ```sh
-wrangler r2 object put kathmandu-world/manifest.json --remote --file dist/rollback/manifest.json --content-type application/json --cache-control no-cache
-wrangler r2 object put kathmandu-world/manifest.v2.json --remote --file dist/rollback/manifest.v2.json --content-type application/json --cache-control no-cache
+wrangler r2 object put kathmandu-world/manifest.json --remote --file rollback/manifest.json --content-type application/json --cache-control no-cache
+wrangler r2 object put kathmandu-world/manifest.v2.json --remote --file rollback/manifest.v2.json --content-type application/json --cache-control no-cache
 ```
 
 If you saved no `manifest.v2.json`, put back `manifest.json` and remove the compact file:
 
 ```sh
-wrangler r2 object put kathmandu-world/manifest.json --remote --file dist/rollback/manifest.json --content-type application/json --cache-control no-cache
+wrangler r2 object put kathmandu-world/manifest.json --remote --file rollback/manifest.json --content-type application/json --cache-control no-cache
 wrangler r2 object delete kathmandu-world/manifest.v2.json --remote
 ```
 
 Then run `bun run pipeline validate-all` again.
+
+## The road mask
+
+A road that cars drive on has no contour card under it. The game reads where those roads are from one file, the road
+mask (`roadflat/<hash>/<block>.bin`, `packages/geo/src/roadMask.ts`): one file for each block of 8 x 8 tiles that has a
+car road. The manifest names the set in `roadFlat`.
+
+- `bun run pipeline manifest` makes the mask from the nav files that the manifest points at. It reads a local build
+  when it has one, and the world host for every other tile. It stops when a nav file cannot be read.
+- `bun run pipeline upload --manifest` uploads the mask's files before the manifest. No tile is built or uploaded again.
+- `bun run pipeline validate-all` makes the mask again from the published nav files. It gives an error of kind
+  `roadflat` when the result is not the mask that the manifest names.
+
+A manifest without the key gives the relief without the road rule. An old app ignores the key.
+
+### Publish the mask by hand
+
+A merge does not publish it: the publish workflow has no Cloudflare token and skips each run. Do these steps after
+the new app is deployed. Use a clean checkout of `main`, with no `dist/` folder: the command puts each local build in
+the manifest. `wrangler` must be signed in to the Cloudflare account of the bucket.
+
+```sh
+export WORLD_BASE_URL=https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/
+export WRANGLER='bunx wrangler@4.122.0'
+bun install --frozen-lockfile
+test ! -e dist
+# keep the two manifest files of today for the way back
+mkdir -p rollback
+curl -fsS "${WORLD_BASE_URL}manifest.json" -o rollback/manifest.json
+curl -fsS "${WORLD_BASE_URL}manifest.v2.json" -o rollback/manifest.v2.json  # fails when the host has none yet
+# make the mask and the new manifest files (reads one nav file for each tile)
+bun run pipeline manifest --merge "${WORLD_BASE_URL}manifest.json"
+# upload the mask's files first, then the two manifest files
+bun run pipeline upload --manifest
+bun run pipeline validate-all
+```
+
+The manifest also takes the landmark recipes of the checkout. Compare `dist/manifest.json` with
+`rollback/manifest.json` before the upload.
+
+The way back is the two old files, as in the steps above. The mask stays on the host, and no app reads it then.
 
 ## After a publish: move the pinned manifest
 

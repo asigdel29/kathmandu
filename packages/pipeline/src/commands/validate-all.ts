@@ -38,5 +38,5 @@ export async function run(args: string[]): Promise<void> {
   });
   for (const line of formatReport(report, { warnings: a.warnings })) console.log(line);
   console.log(`time: ${((Date.now() - started) / 1000).toFixed(1)} s`);
-  if (report.withErrors) process.exit(1);
+  if (report.issues.some((i) => i.level === 'error')) process.exit(1);
 }

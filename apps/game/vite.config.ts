@@ -70,6 +70,9 @@ function flightsApi(): Plugin {
 // paperkit-3d re-exports paperkit-cards, which no first-frame code uses.
 const CARDS = /paperkit-cards\.js$/;
 
+// Small modules that the first frame needs: in one file they are one request, and each file less is some 300 B less on the wire.
+const SHARED = /\/(weather\/types|render\/frozen|paper\/palette|vehicles\/driveMath|world\/heroPlace|world\/FarGate|schema\/src\/vehicleTypes)\.ts$/;
+
 // The deploy's name, written into index.html only. The error reports carry it.
 const BUILD = process.env.KTM_BUILD ?? Date.now().toString(36);
 
@@ -86,7 +89,7 @@ export default defineConfig(({ mode, command }) => ({
     rolldownOptions: {
       treeshake: { moduleSideEffects: [{ test: CARDS, sideEffects: false }] },
       // One chunk for the first frame's libraries (build/libraryChunk.ts). Their imports are not pulled in with them: a later part stays later.
-      output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: libraryName(fileURLToPath(new URL('./src/main.ts', import.meta.url)), CARDS) }] } },
+      output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: libraryName(fileURLToPath(new URL('./src/main.ts', import.meta.url)), CARDS) }, { name: 'shared', test: SHARED }] } },
     },
   },
   // Pre-bundled at start-up, so a first load (or a capture run) never hits an "optimized dependencies changed" reload.

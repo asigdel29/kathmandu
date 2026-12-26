@@ -67,6 +67,11 @@ export const Manifest = z.object({
   tileSize: z.literal(800),
   baseUrl: z.url(),
   grid: z.object({ cols: z.number().int(), rows: z.number().int(), xMin: z.number(), zMax: z.number() }),
+  /**
+   * The road mask (`@ktm/geo` roadFlat.ts): the files `roadflat/<hash>/<block>.bin`, `blocks` naming each one that
+   * exists, spaces between. No key: no card is left out for a road.
+   */
+  roadFlat: z.object({ hash: Sha256, blocks: z.string() }).optional(),
   tiles: z.record(TileIdSchema, z.object({
     hash: Sha256, kind: TileKind, zone: ZoneId, buildings: z.number().int(),
     /** Hash of the tile's LOD-1 variant (`tiles/<id>/<lod1>/lod1/buildings.glb`, docs/contracts.md section 10); absent until the variant is published. */
@@ -83,6 +88,8 @@ export const Manifest = z.object({
     paper: PaperRecipe.optional(),
     /** The hero.json footprint ring in the hero's frame, metres [x east, z south] about the anchor (paper heroes only). */
     footprint: z.array(z.tuple([z.number(), z.number()])).min(3).optional(),
+    /** `smooth`: no contour card is printed on or about the footprint. Absent: the cards stay there, also under roads. */
+    ground: z.literal('smooth').optional(),
   }).refine((h) => !!h.paper || (!!h.url && !!h.sha256), { message: 'a hero needs a paper recipe or a published model (url and sha256)' })),
 });
 export type Manifest = z.infer<typeof Manifest>;

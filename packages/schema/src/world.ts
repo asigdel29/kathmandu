@@ -64,6 +64,8 @@ export const Hero = z.object({
   /** lon/lat ring. OSM buildings whose centroid falls inside are removed from the tile. */
   footprint: z.array(z.tuple([z.number(), z.number()])).min(3),
   tile: TileIdSchema.optional(),
+  /** The ground the landmark was made for (docs/contracts.md): `smooth` has no contour card under it. */
+  ground: z.literal('smooth').optional(),
   model: z.object({ sha256: Sha256, triangles: z.number().int().positive() }).optional(),
   references: z.array(z.url()).default([]),
 }).strict();

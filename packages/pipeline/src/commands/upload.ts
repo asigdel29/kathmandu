@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
 import { parseTileId, RANGE_KEYS } from '@ktm/geo';
-import { TileMeta } from '@ktm/schema';
+import { TileMeta, type Manifest } from '@ktm/schema';
 import { PATHS } from '../paths.ts';
 import { lod1Dir, readLod1 } from '../build/lod1.ts';
 
@@ -66,6 +66,12 @@ function rangeBuilt(distDir: string): boolean {
 /** Both manifest files (the game reads the compact one first, so one never goes up without the other), with the far range when it was built: a world rebuild that skipped the range still publishes its manifest. */
 export function manifestUploads(distDir: string = PATHS.dist): UploadItem[] {
   const items = [manifestUpload(distDir), manifestUpload(distDir, 'manifest.v2.json')];
+  // the road mask's files go up before the manifest that names them
+  const { roadFlat } = JSON.parse(readFileSync(items[0]!.file, 'utf8')) as { roadFlat?: Manifest['roadFlat'] };
+  items.unshift(...(roadFlat ? roadFlat.blocks.split(' ') : []).map((block): UploadItem => {
+    const key = `roadflat/${roadFlat!.hash}/${block}.bin`;
+    return { file: `${distDir}/${key}`, key, contentType: 'application/octet-stream', cacheControl: IMMUTABLE, skipIfExists: true, contentEncoding: 'gzip' };
+  }));
   if (rangeBuilt(distDir)) items.push(...rangeUploads(distDir));
   return items;
 }
