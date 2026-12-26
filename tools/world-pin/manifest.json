@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-24T05:23:52.017Z",
+  "generatedAt": "2026-12-26T01:50:56.140Z",
   "tileSize": 800,
   "baseUrl": "https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/",
   "grid": {
@@ -11141,6 +11141,8 @@
               "yawDeg": -69,
               "scale": 1,
               "seedOffset": 0,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 5.4,
                 "tiers": 2,
@@ -11162,6 +11164,8 @@
               "yawDeg": -75,
               "scale": 1,
               "seedOffset": 4,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "height": 1.2
               }
@@ -11175,6 +11179,8 @@
               "yawDeg": -75,
               "scale": 1,
               "seedOffset": 5,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "height": 1.2
               }
@@ -11188,6 +11194,8 @@
               "yawDeg": -75,
               "scale": 1,
               "seedOffset": 6,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 3.6,
                 "height": 6.5,
@@ -11210,6 +11218,8 @@
               "yawDeg": 0,
               "scale": 1,
               "seedOffset": 7,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "height": 7,
                 "gilt": true
@@ -11224,6 +11234,8 @@
               "yawDeg": -75,
               "scale": 1,
               "seedOffset": 0,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 4.4,
                 "tiers": 3,
@@ -11245,6 +11257,8 @@
               "yawDeg": -75,
               "scale": 1,
               "seedOffset": 0,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 3.4,
                 "tiers": 1,
@@ -11266,6 +11280,8 @@
               "yawDeg": -75,
               "scale": 1,
               "seedOffset": 8,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 6.2,
                 "height": 5.5,
@@ -11292,6 +11308,8 @@
               "yawDeg": -75,
               "scale": 1,
               "seedOffset": 0,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 5.2,
                 "tiers": 2,
@@ -11313,6 +11331,8 @@
               "yawDeg": -75,
               "scale": 1,
               "seedOffset": 0,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 5.8,
                 "tiers": 3,
@@ -11458,7 +11478,7 @@
         "site": {
           "kind": "terrace",
           "height": 2,
-          "below": 9,
+          "below": 16,
           "riverHalfWidth": 9
         },
         "kit": "stupa",
@@ -16514,6 +16534,8 @@
               "yawDeg": 12.3,
               "scale": 1,
               "seedOffset": 0,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 12.5,
                 "tiers": 3,
@@ -16540,6 +16562,9 @@
               "yawDeg": -73.4,
               "scale": 1,
               "seedOffset": 10,
+              "ground": "fit",
+              "fitTo": "high",
+              "baseY": -0.1,
               "params": {
                 "width": 8.44,
                 "tiers": 3,
@@ -16566,6 +16591,7 @@
               "yawDeg": 0,
               "scale": 1,
               "seedOffset": 11,
+              "baseY": 0.83,
               "params": {
                 "steps": 36,
                 "width": 3.2,
@@ -16585,6 +16611,8 @@
               "yawDeg": -78.4,
               "scale": 1,
               "seedOffset": 20,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 6,
                 "tiers": 3,
@@ -16605,17 +16633,18 @@
             {
               "kit": "plinth",
               "at": [
-                -52.82,
-                25.65
+                -51.84,
+                25.85
               ],
               "yawDeg": 0,
               "scale": 1,
               "seedOffset": 21,
+              "baseY": 3.09,
               "params": {
-                "steps": 21,
+                "steps": 25,
                 "width": 2.4,
                 "run": 0.25,
-                "rise": 0.2048,
+                "rise": 0.2,
                 "headingDeg": 281.6,
                 "parapet": 0,
                 "fit": "none"
@@ -16630,6 +16659,8 @@
               "yawDeg": 19.6,
               "scale": 1,
               "seedOffset": 30,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 12,
                 "depth": 7,
@@ -16657,6 +16688,8 @@
               "yawDeg": 19.6,
               "scale": 1,
               "seedOffset": 31,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "height": 1.2
               }
@@ -16670,6 +16703,8 @@
               "yawDeg": 19.6,
               "scale": 1,
               "seedOffset": 32,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "height": 1.2
               }
@@ -16683,11 +16718,13 @@
               "yawDeg": -168.42,
               "scale": 1,
               "seedOffset": 40,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "length": 20.93,
                 "depth": 24,
                 "bays": 7,
-                "storeys": 4,
+                "storeys": 3,
                 "storeyHeight": 3.4,
                 "plaster": "brick",
                 "arcade": false
@@ -16702,6 +16739,8 @@
               "yawDeg": -168.42,
               "scale": 1,
               "seedOffset": 41,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "height": 1.5
               }
@@ -16715,6 +16754,8 @@
               "yawDeg": -168.42,
               "scale": 1,
               "seedOffset": 42,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "height": 1.5
               }
@@ -16728,6 +16769,8 @@
               "yawDeg": 103.3,
               "scale": 1,
               "seedOffset": 50,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "length": 36.07,
                 "depth": 12,
@@ -16758,6 +16801,8 @@
               "yawDeg": 10.95,
               "scale": 1,
               "seedOffset": 51,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "length": 31.58,
                 "depth": 14,
@@ -16777,6 +16822,8 @@
               "yawDeg": -168.84,
               "scale": 1,
               "seedOffset": 60,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "length": 36.69,
                 "depth": 17,
@@ -16796,6 +16843,8 @@
               "yawDeg": 7.63,
               "scale": 1,
               "seedOffset": 61,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "length": 54.99,
                 "depth": 13,
@@ -16815,6 +16864,8 @@
               "yawDeg": -170.54,
               "scale": 1,
               "seedOffset": 62,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "length": 34.67,
                 "depth": 12,
@@ -16834,6 +16885,8 @@
               "yawDeg": -79.15,
               "scale": 1,
               "seedOffset": 63,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "length": 38.79,
                 "depth": 10,
@@ -16853,6 +16906,8 @@
               "yawDeg": 102.08,
               "scale": 1,
               "seedOffset": 64,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "length": 40.6,
                 "depth": 18,
@@ -16872,6 +16927,8 @@
               "yawDeg": 100.32,
               "scale": 1,
               "seedOffset": 65,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "length": 30.7,
                 "depth": 32,
@@ -16891,6 +16948,8 @@
               "yawDeg": 10.74,
               "scale": 1,
               "seedOffset": 66,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "length": 33.79,
                 "depth": 38,
@@ -16910,6 +16969,8 @@
               "yawDeg": 11.6,
               "scale": 1,
               "seedOffset": 70,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 9,
                 "tiers": 4,
@@ -19259,9 +19320,10 @@
           "#3F7DB3"
         ],
         "site": {
-          "kind": "terrace",
-          "height": 0.05,
-          "below": 10,
+          "kind": "page",
+          "height": 1,
+          "below": 6,
+          "paving": "#9E9385",
           "riverHalfWidth": 9
         },
         "kit": "ensemble",
@@ -19276,6 +19338,8 @@
               "yawDeg": 0,
               "scale": 1,
               "seedOffset": 10,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 1,
                 "height": 1.1,
@@ -19297,6 +19361,8 @@
               "yawDeg": 0,
               "scale": 1,
               "seedOffset": 11,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 1,
                 "height": 1.1,
@@ -19318,6 +19384,8 @@
               "yawDeg": 0,
               "scale": 1,
               "seedOffset": 12,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 1,
                 "height": 1.1,
@@ -19339,6 +19407,8 @@
               "yawDeg": 0,
               "scale": 1,
               "seedOffset": 13,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 1,
                 "height": 1.1,
@@ -19360,6 +19430,8 @@
               "yawDeg": 0,
               "scale": 1,
               "seedOffset": 14,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "width": 1,
                 "height": 1.1,
@@ -19381,6 +19453,8 @@
               "yawDeg": 0,
               "scale": 1,
               "seedOffset": 20,
+              "ground": "fit",
+              "fitTo": "high",
               "params": {
                 "height": 5.5,
                 "gilt": false
@@ -20743,5 +20817,9 @@
         ]
       ]
     }
+  },
+  "roadFlat": {
+    "hash": "6a40c98b4511659c4b78ad23d8d52907e8b7495cac2e7634003b4c7f804ccb14",
+    "blocks": "0_0 0_1 0_2 0_3 0_4 1_0 1_1 1_2 1_3 1_4 2_0 2_1 2_2 2_3 2_4 3_0 3_1 3_2 3_3 3_4 4_0 4_1 4_2 4_3 4_4 5_0 5_1 5_2 5_3 5_4"
   }
 }
