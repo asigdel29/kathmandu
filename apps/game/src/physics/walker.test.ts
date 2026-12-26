@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { addMeshWalls } from './meshWalls.ts';
 import { KinematicWalker, pushOutOfBox, WALKER, WalkWorld, type GroundFn } from './walker.ts';
+import { shutIn } from './shutIn.ts';
 import { WallBuilder } from './walls.ts';
 
 const flat: GroundFn = () => 0;
@@ -239,6 +240,69 @@ describe('standing inside a building', () => {
     expect(w.inBuilding).toBe(false);
     w.set(32, WALKER.centre, 2); // the plinth is no wall
     expect(w.inBuilding).toBe(false);
+  });
+});
+
+describe('shut in', () => {
+  const world = (...rings: [number, number][][]) => {
+    const b = new WallBuilder();
+    for (const r of rings) b.ring(r, 0, 8);
+    const w = new WalkWorld();
+    w.set('t', b.grid());
+    return searching(w);
+  };
+  /** The walk world as the game has it once the vehicles' chunk is in. */
+  const searching = (w: WalkWorld) => {
+    w.trapped = (x, z, feet, ground) => shutIn(w, x, z, feet, ground);
+    return w;
+  };
+  const square = (r: number): [number, number][] => [[-r, -r], [r, -r], [r, r], [-r, r]];
+
+  it('lets a body out of a closed gap that the outlines read as outside', () => {
+    const w = new KinematicWalker(world(square(2), square(6)), flat); // two outlines round him: even, so "outside"
+    w.set(0, WALKER.centre, 0);
+    expect(w.inBuilding).toBe(true);
+    settle(w);
+    walk(w, 1, 0, 6, 2.2);
+    expect(w.x).toBeGreaterThan(6);
+    expect(w.inBuilding).toBe(false);
+  });
+
+  it('judges a walker set down before the search came in, and moves no one', () => {
+    const g = world(square(2), square(6)); // shut in, but the outlines read it as outside
+    g.trapped = WalkWorld.prototype.trapped;
+    const w = new KinematicWalker(g, flat);
+    w.set(0, WALKER.centre, 0);
+    settle(w);
+    expect(w.inBuilding).toBe(false);
+    w.recheck(); // no search yet: nothing changes
+    expect(w.inBuilding).toBe(false);
+    searching(g);
+    w.recheck();
+    expect(w.inBuilding).toBe(true);
+    expect([w.x, w.y, w.z, w.grounded]).toEqual([0, WALKER.centre, 0, true]);
+  });
+
+  it('holds a body on open ground at a wall, also when one far wall reads as a house round him', () => {
+    const b = new WallBuilder();
+    b.ring([[20, -5], [20, 5]], 0, 8);
+    const g = new WalkWorld();
+    g.set('t', b.grid());
+    const w = new KinematicWalker(searching(g), flat);
+    w.set(0, WALKER.centre, 0);
+    expect(w.inBuilding).toBe(false);
+  });
+
+  it('has a way out of a court with a gap the body passes, and none with a narrower one', () => {
+    const court = (gap: number) => {
+      const b = new WallBuilder();
+      for (const [p, q] of [[[-4, -4], [4, -4]], [[4, -4], [4, 4]], [[4, 4], [-4, 4]], [[-4, 4], [-4, gap / 2]], [[-4, -gap / 2], [-4, -4]]] as const) b.ring([[...p], [...q]], 0, 8);
+      const w = new WalkWorld();
+      w.set('t', b.grid());
+      return w;
+    };
+    expect(shutIn(court(1.6), 0, 0, 0, flat)).toBe(false);
+    expect(shutIn(court(0.5), 0, 0, 0, flat)).toBe(true);
   });
 });
 

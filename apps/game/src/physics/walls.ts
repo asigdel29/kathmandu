@@ -29,8 +29,9 @@ export interface GridParts { minX: number; minZ: number; maxX: number; maxZ: num
 
 export class WallGrid {
   readonly minX: number; readonly minZ: number; readonly maxX: number; readonly maxZ: number;
-  private readonly cols: number; private readonly rows: number;
-  private readonly start: Uint32Array; private readonly items: Uint32Array;
+  /** The index: the segments of the cell at column c and row r are `items[start[r * cols + c]]` up to the next start. */
+  readonly cols: number; readonly rows: number;
+  readonly start: Uint32Array; readonly items: Uint32Array;
 
   /**
    * `segs`: `STRIDE` floats per segment. `outline`: the walls this grid was cut from, which still tell the inside of a building from the outside.

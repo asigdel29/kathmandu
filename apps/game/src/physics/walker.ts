@@ -22,6 +22,9 @@ const MAX_SUBSTEP_M = 0.12;
 /** How far past a step the ground is looked at: a step is a step only when there is a landing behind it. */
 const LANDING_M = 0.25;
 
+/** How far a walk through walls goes before open ground is looked for again, m. */
+const LOOK_M = 0.6;
+
 /** World height of the surface under (x, z), or undefined where nothing is loaded. */
 export type GroundFn = (x: number, z: number) => number | undefined;
 
@@ -40,6 +43,20 @@ export class WalkWorld {
   inside(x: number, z: number, yLo: number, yHi: number): boolean {
     for (const g of this.grids.values()) if (g.inside(x, z, yLo, yHi)) return true;
     return false;
+  }
+
+  /** Is the circle (x, z, r) clear of every wall that meets the body span [yLo, yHi]? */
+  clear(x: number, z: number, r: number, yLo: number, yHi: number): boolean {
+    for (const g of this.grids.values()) if (!g.clear(x, z, r, yLo, yHi)) return false;
+    return true;
+  }
+
+  /**
+   * Is a walker set down at (x, z) shut in there, so that walls must let him through? The outline test until the vehicles' chunk
+   * brings the search for a real way out (`shutIn.ts`), which is too large for the code that loads before the first frame.
+   */
+  trapped(x: number, z: number, feet: number, _ground: GroundFn): boolean {
+    return this.inside(x, z, feet + WALKER.step, feet + WALKER.height);
   }
 
   /** Push the circle (x, z, r) out of the walls and boxes that meet the body span [yLo, yHi]; the result is written to `out`. */
@@ -92,24 +109,34 @@ export class KinematicWalker {
   /** Body centre, world metres. */
   x = 0; y = 0; z = 0;
   private _grounded = false;
-  /** Set down inside a building: its walls let him through until he has walked out of it, so that no one is shut in at the start. */
+  /** Set down where he is shut in: walls let him through until he is on open ground. */
   private ghost = false;
+  /** Where open ground was last looked for, so that a walk through walls does not search at every stretch. */
+  private lookedX = 0; private lookedZ = 0;
   private out = { x: 0, z: 0 };
 
   constructor(private world: WalkWorld, private ground: GroundFn) {}
 
   get grounded(): boolean { return this._grounded; }
-  /** Standing in a building he was set down in (its walls do not stop him until he is out). */
+  /** Walking out of a place he was set down in and is shut in (walls do not stop him until he is out). */
   get inBuilding(): boolean { return this.ghost; }
 
   /**
-   * Stand the body at (x, y, z). Set down inside a building (a lane that runs under a house, a door on the wrong side of a mapped
-   * outline) he walks through its walls until he is outside, and then they hold.
+   * Stand the body at (x, y, z). Set down where he is shut in (a house, a closed gap between houses) he walks through walls
+   * until he is on open ground, and then they hold.
    */
   set(x: number, y: number, z: number): void {
     this.x = x; this.y = y; this.z = z; this._grounded = false;
     const feet = y - WALKER.centre;
-    this.ghost = this.world.inside(x, z, feet + WALKER.step, feet + WALKER.height);
+    this.ghost = this.world.trapped(x, z, feet, this.ground);
+    this.lookedX = x; this.lookedZ = z;
+  }
+
+  /** Judge the place he stands on again, now that a better test is in: he stays put, and walls let him through if he is shut in. */
+  recheck(): void {
+    if (this.ghost) return;
+    this.ghost = this.world.trapped(this.x, this.z, this.y - WALKER.centre, this.ground);
+    this.lookedX = this.x; this.lookedZ = this.z;
   }
 
   /**
@@ -151,12 +178,20 @@ export class KinematicWalker {
       const rise = g - feet;
       if (rise > 0 && !this.climbable(rise, x, z, px, pz, g)) continue;
       this.x = px; this.z = pz;
-      if (this.ghost && !this.world.inside(px, pz, feet + WALKER.step, feet + WALKER.height)) this.ghost = false;
+      if (this.ghost) this.lookForOpenGround(feet);
       // on foot the feet follow the ground up and down (a drop past `snap` is left to the fall); in the air they only rise onto a step
       if (walking) return -rise > WALKER.snap ? feet : g;
       return rise > 0 ? g : feet;
     }
     return feet;
+  }
+
+  /** End the walk through walls at the first place where the body is clear of them and not shut in. */
+  private lookForOpenGround(feet: number): void {
+    const { x, z } = this;
+    if (Math.hypot(x - this.lookedX, z - this.lookedZ) < LOOK_M || !this.world.clear(x, z, WALKER.radius + WALKER.skin, feet + WALKER.step, feet + WALKER.height)) return;
+    this.lookedX = x; this.lookedZ = z;
+    this.ghost = this.world.trapped(x, z, feet, this.ground);
   }
 
   /** Is a rise of `rise` metres between (x0, z0) and (x1, z1) a slope or a step the body takes? */

@@ -49,6 +49,8 @@
 .dev { font: 600 calc(21px * var(--ui-text, 1))/1.25 var(--deva); }
 .latin { font: 600 calc(10.5px * var(--ui-text, 1))/1.3 var(--serif); letter-spacing: .16em; text-transform: uppercase; }
 
+/* a finger held on a button is a press, not a text selection (iOS shows its Copy bar otherwise) */
+button, .btn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .btn {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box;
   font: 600 calc(13px * var(--ui-text, 1))/1 var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
