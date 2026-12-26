@@ -17,6 +17,7 @@ import { buildPaperHero } from '../paper/landmarks/index.ts';
 import { fakePaper } from '../paper/landmarks/testkit.ts';
 import { reliefOf } from '../paper/page/contour.ts';
 import { heroWaters, waterFlat } from './heroWater.ts';
+import { landmarkGround } from './roadFlat.ts';
 import { CELL_M, gridOrigin, HEIGHT_SCALE, inputsOf, patchOf, placeHero, type Patch, type PlacedHero } from './heroGround.ts';
 
 /** Ground this far over a floor or a part is a burial, m. */
@@ -33,26 +34,19 @@ interface Known { share: number; depth: number; open: number; why: string }
  */
 const KNOWN: Record<string, Known> = {
   bajrayogini: { share: 0, depth: 1.7, open: 0, why: '#826: the ground rises over one side of a piece' },
-  bungamati: { share: 0, depth: 1.7, open: 0, why: '#826: the ground rises over one side of a piece' },
-  'dashrath-rangasala': { share: 0, depth: 1.7, open: 0, why: '#826: the ground rises over one side of a piece' },
+  'dashrath-rangasala': { share: 0, depth: 0.8, open: 0, why: '#826: the ground rises over one side of a piece' },
   'kaiser-mahal': { share: 0, depth: 0.8, open: 0, why: '#826: the ground rises over one side of a piece' },
-  mahankal: { share: 0, depth: 0.9, open: 0, why: '#826: the ground rises over one side of a piece' },
-  narayanhiti: { share: 0, depth: 0.6, open: 0, why: '#826: the ground rises over one side of a piece' },
   nyatapola: { share: 0, depth: 0.8, open: 0, why: '#826: the ground rises over one side of a piece' },
   'rani-pokhari': { share: 0, depth: 0.4, open: 0, why: '#826: the ground rises over one side of a piece' },
   'shahid-gate': { share: 0, depth: 1.9, open: 0, why: '#826: the ground rises over one side of a piece' },
-  'singha-durbar': { share: 0, depth: 4.2, open: 0, why: '#826: the ground rises over one side of a piece' },
+  'singha-durbar': { share: 0, depth: 4, open: 0, why: '#826: the ground rises over one side of a piece' },
   boudhanath: { share: 9, depth: 0.8, open: 0, why: '#826: a card layer stands over the floor' },
-  budhanilkantha: { share: 2, depth: 2, open: 0, why: '#826: a card layer stands over the floor' },
   'chobhar-gorge': { share: 14, depth: 2, open: 0, why: '#826: a card layer stands over the floor' },
-  dharahara: { share: 1, depth: 3.6, open: 0, why: '#826: a card layer stands over the floor' },
+  dharahara: { share: 0, depth: 0.5, open: 0, why: '#826: the ground rises over one side of a piece' },
   'garden-of-dreams': { share: 6, depth: 0.8, open: 0, why: '#826: a card layer stands over the floor' },
-  kasthamandap: { share: 77, depth: 4, open: 0, why: '#826: a card layer stands over the floor' },
-  pashupatinath: { share: 9, depth: 4, open: 0, why: '#826: a card layer stands over the floor' },
   'tu-kirtipur': { share: 11, depth: 3.3, open: 0, why: '#826: a card layer stands over the floor' },
   tundikhel: { share: 3, depth: 1.8, open: 0, why: '#826: the README wants the layer behind the stage' },
   'pashupati-ghats': { share: 0, depth: 0.5, open: 0, why: '#826: platforms at fixed heights on a bank that falls' },
-  'kirtipur-bagh-bhairav': { share: 0, depth: 1.4, open: 2.5, why: '#826: the ground falls below the foot of the walls' },
   swayambhunath: { share: 36, depth: 1.2, open: 0, why: '#826: a card layer stands over the floor' },
 };
 
@@ -65,6 +59,7 @@ const stored = read('apps/game/src/world/heroGround.fixture.json') as { inputs: 
 const fixture = stored.patches;
 const worldDir = new URL('world', root).pathname;
 const heroes = paperHeroSlugs(worldDir).map((slug) => placeHero(Hero.parse(read(`world/heroes/${slug}/hero.json`)), PaperRecipe.parse(read(`world/heroes/${slug}/paper.json`))));
+const marks = landmarkGround(Object.fromEntries(heroes.map((h) => [h.slug, h])) as unknown as Parameters<typeof landmarkGround>[0]);
 const waters = heroWaters(Object.fromEntries(heroes.map((h) => [h.slug, h])));
 
 /** The value of a n x n grid at a point in cells, planar on the two triangles of a cell, as the terrain is. */
@@ -81,7 +76,9 @@ function groundOf(h: PlacedHero): (x: number, z: number) => { smooth: number; dr
   const heights = Float32Array.from(new Int16Array(bytes.buffer, bytes.byteOffset, n * n), (v) => v / HEIGHT_SCALE);
   const flat = new Uint8Array((n + 2) * (n + 2));
   for (let r = -1; r <= n; r++) for (let c = -1; c <= n; c++) {
-    if (waterFlat(waters, o.x + (p.col + c) * CELL_M, o.z + (p.row + r) * CELL_M)) flat[(r + 1) * (n + 2) + c + 1] = 1;
+    const x = o.x + (p.col + c) * CELL_M, z = o.z + (p.row + r) * CELL_M;
+    // as the game: 2 where a landmark asks for smooth ground, else 1 for standing water
+    flat[(r + 1) * (n + 2) + c + 1] = marks(x, z) === 'smooth' ? 2 : waterFlat(waters, x, z) ? 1 : 0;
   }
   const relief = reliefOf({ h: heights, height: heights.map((v) => v + BASE_ELEVATION_M), neighbours: [], n, cellM: CELL_M, flat });
   return (x, z) => {
@@ -100,10 +97,20 @@ function within(x: number, z: number, ring: readonly [number, number][]): boolea
   }, false);
 }
 
+/** The height over its foot of an exact stair's tread at a point of the hero's frame, m; 0 for each other part. */
+function treadAt(part: { kit: string; params: object }, piece: THREE.Object3D, point: THREE.Vector3): number {
+  const { steps, rise = 0.17, run = 0.9, headingDeg, fit } = part.params as { steps?: number; rise?: number; run?: number; headingDeg?: number; fit?: string };
+  if (part.kit !== 'plinth' || steps === undefined || headingDeg === undefined || fit === 'ground') return 0;
+  const heading = (headingDeg * Math.PI) / 180, climb = new THREE.Vector3(Math.sin(heading), 0, -Math.cos(heading)).applyQuaternion(piece.quaternion);
+  const along = (point.x - piece.position.x) * climb.x + (point.z - piece.position.z) * climb.z;
+  return Math.min(steps, Math.max(0, Math.floor(along / (run * piece.scale.x)) + 1)) * rise * piece.scale.y;
+}
+
 /**
  * The deepest that a part of an ensemble lies under the printed ground, m, on a grid of points over its plan. A part that
  * is fitted to the low or the middle of its ground, and a stair that follows it, sink into the higher side by design:
- * for them only ground over the whole plan counts. For each other part the highest ground over its plan counts.
+ * for them only ground over the whole plan counts. For each other part the highest ground over its plan counts, and
+ * on a stair the ground counts against the tread that it stands under, so a flight on a slope is judged tread by tread.
  */
 function partDepth(h: PlacedHero, ground: ReturnType<typeof groundOf>, base: number): number {
   if (h.paper.kit !== 'ensemble') return 0;
@@ -120,7 +127,7 @@ function partDepth(h: PlacedHero, ground: ReturnType<typeof groundOf>, base: num
     const over: number[] = [];
     for (let a = 0; a <= 4; a++) for (let c = 0; c <= 4; c++) {
       point.set(box.min.x + ((box.max.x - box.min.x) * a) / 4, 0, box.min.z + ((box.max.z - box.min.z) * c) / 4).applyMatrix4(piece.matrix);
-      over.push(ground(point.x, point.z).drawn - base - piece.position.y);
+      over.push(ground(point.x, point.z).drawn - base - piece.position.y - treadAt(part, piece, point));
     }
     const sinks = (part.ground === 'fit' && part.fitTo !== 'high') || (part.kit === 'plinth' && part.params.fit === 'ground');
     const found = sinks ? Math.min(...over) : Math.max(...over);
@@ -166,7 +173,6 @@ function faults(h: PlacedHero): { share: number; depth: number; open: number } {
  * lead to no walk surface (the stands of the stadium), some start over the ground, and the dais at Patan is under its temple.
  */
 const KNOWN_STAIRS: Record<string, number[]> = {
-  bajrayogini: [5],
   budhanilkantha: [0],
   'dashrath-rangasala': Array.from({ length: 22 }, (_, i) => i),
   'garden-of-dreams': [4],
@@ -212,9 +218,10 @@ describe('no landmark is under the printed ground or open below', () => {
       if (part.kit !== 'plinth' || part.params.headingDeg === undefined || part.params.fit === 'ground') return;
       const piece = pieces[i]!, { steps, rise = 0.17, run = 0.9, headingDeg } = part.params;
       const heading = (headingDeg * Math.PI) / 180, climb = new THREE.Vector3(Math.sin(heading), 0, -Math.cos(heading)).applyQuaternion(piece.quaternion);
-      const foot = piece.position, top = foot.y + steps * rise * piece.scale.y, past = steps * run * piece.scale.x + 0.3;
-      // the floor before the foot: the ground, or a terrace that the stair starts from
-      const before = built.heightAt?.(foot.x - climb.x * 0.3, foot.z - climb.z * 0.3) ?? -Infinity;
+      const foot = piece.position, top = foot.y + steps * rise * piece.scale.y, near = Math.min(0.3, 0.6 * run * piece.scale.x), past = steps * run * piece.scale.x + near;
+      // the floor before the foot: the ground, or a terrace or a lower flight that the stair starts from; a probe stays
+      // inside one tread of a steep stair
+      const before = built.heightAt?.(foot.x - climb.x * near, foot.z - climb.z * near) ?? -Infinity;
       const gap = foot.y - Math.max(ground(foot.x, foot.z).smooth - base, before);
       const platform = built.heightAt?.(foot.x + climb.x * past, foot.z + climb.z * past) ?? -Infinity;
       found.push(`${i}:${gap > WALKER.step - 2 * rise * piece.scale.y ? 'foot ' + gap.toFixed(1) : ''}${Math.abs(top - platform) > 0.25 ? ' top ' + (top - platform).toFixed(1) : ''}`);

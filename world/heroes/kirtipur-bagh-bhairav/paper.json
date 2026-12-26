@@ -5,7 +5,7 @@
   "scale": 1,
   "yawDeg": 0,
   "accents": ["#E8902B", "#3F7DB3"],
-  "site": { "kind": "terrace", "height": 4.6, "below": 5.6, "riverHalfWidth": 9 },
+  "site": { "kind": "terrace", "height": 4.6, "below": 9, "riverHalfWidth": 9 },
   "params": {
     "parts": [
       {

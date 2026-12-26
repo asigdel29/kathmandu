@@ -14,7 +14,7 @@ Sizes in metres. The hero frame has its origin at the anchor, the middle of the 
 | Two-roofed temple | `pagoda`, 2 tiers, gilt roofs, brick | 5.6 by 5.6, 12 m east and 3 m south of the main temple | 9.5 with the finial |
 | Its plinth | the pagoda's `podium`, 1 level | 7.6 by 7.6 | 0.3 |
 | Lions | `lion` pair, 1.2 m | either side of the main temple's south door | on the lid |
-| South stair | `plinth`, 40 steps of 0.2 m, 0.25 m treads, 2.4 m wide, 0.6 m parapets | from the court's south edge down to the south | 8.0 |
+| South stair | two `plinth` flights in line, each 40 steps of 0.2 m, 0.25 m treads, 2.4 m wide, 0.6 m parapets | from the court's south edge down to the hill | 16.0 |
 | North steps | `plinth`, `fit: "ground"`, 0.16 m steps | from the court's north edge to the ground north of it | see Frame and ground |
 
 ## From the references
@@ -29,23 +29,24 @@ Sizes in metres. The hero frame has its origin at the anchor, the middle of the 
 
 - **Main temple**: storeys of 3.6, 2.7 and 2.0 m (`shrink` 0.75), plans of 6.8, 4.2 and 2.6 m (`taper` 0.62), eaves 2.2 m out: roofs of 11.2, 8.6 and 7.0 m, inside the 13.4 by 12.6 m OpenStreetMap outline. A 2.5 m finial.
 - **Two-roofed temple**: storeys of 3.0 and 2.1 m, plans of 5.6 and 3.4 m, eaves 1.8 m out: roofs of 9.2 and 7.0 m. A 1.8 m finial.
-- **Steps**: the plinth levels are 0.3 m (0.24 m rise and the lid card), under the hero's 0.45 m step, so each plinth is its own stair. The south stair has 40 steps of 0.2 m.
+- **Steps**: the plinth levels are 0.3 m (0.24 m rise and the lid card), under the hero's 0.45 m step, so each plinth is its own stair. The south stair has two flights of 40 steps of 0.2 m.
 
 ## Frame and ground
 
 - The anchor (27.7437454, 85.4670493) is the middle of the main temple's OpenStreetMap outline (way 235411214), in the temple compound (way 235411212). The point in `world/heroes/heroes.json` (27.7497, 85.47) is about 720 m north-north-east, on tile `x34_y23`; the temple is on tile `x34_y22`. That file is outside this card's paths.
 - The hill falls to the south: the smooth ground falls 4.6 m across the main temple's plinth and 3.8 m across the smaller temple's. The page prints the hill as card layers every 8 m, and the court is on the edge between two layers: north of a line 1 m to 4 m north of the anchor the layer top is 4.6 m over the anchor's ground, south of it 3.4 m under it.
 - So the court is a `terrace` (as the real court is a levelled terrace on the hillside): its lid is 4.65 m over the anchor's ground, 0.05 m over the upper layer, so the court is level with the ground north of it. On the south side its stone wall stands 8 m over the lower layer and reaches 9 m under the lid into it. The temples and the lions stand on the flat lid, so they need no per-part ground fit.
-- The south stair stands at `baseY` -3.45 (`fit: "none"`, `at` its foot): its foot is 0.06 m in the lower layer (layer top 3.39 m under the anchor's ground), its top tread 0.1 m under the lid at the south edge.
+- The upper flight of the south stair stands at `baseY` -3.45 (`fit: "none"`, `at` its foot): its foot is 0.06 m in the lower layer (layer top 3.39 m under the anchor's ground), its top tread 0.1 m under the lid at the south edge.
+- One flight holds 40 steps at most, so a second flight continues the stair to the hill, from `baseY` -11.45. Its foot is on the next layer and 0.7 m under the ground model, so the hero steps onto it where its treads come out of the ground.
 - The north steps carry the hero from the ground model to the lid. The game walks the hero on the smooth ground model, which is about 2.4 m under the printed layer top at the court's north edge; without the steps the lid is a 2.4 m wall for him, though it looks level. The steps are fitted to the ground model (`fit: "ground"`, rise 0.16 m so the first riser stays under 0.45 m). They are inside the upper layer card, and only their top tread shows, 0.06 m over it, at the court's north edge.
-- The south stair's foot is on the lower layer, 3.9 m over the ground model there. The hero walks down it from the court to the foot; from the lower layer he does not walk up it, as the game puts him on the ground model under the layer.
+- The hero walks up the south stair from the hill to the court, and down it.
 - The footprint is the court round both temples. It stops at the rest houses round the courtyard to the north (ways 235411213 and 344813516) and the buildings south-east of it. The tile build removes the OpenStreetMap outline of the main temple (way 235411214), which the temple replaces. A vertical ray scan over the footprint and along the south stair (1 m and 0.5 m grids) hits no tile building.
 
 ## Estimates (no source gives them)
 
 - The heights of the storeys and finials, the taper and the eave overhangs (from the photos).
 - The place of the smaller temple (from Pruscha's map, set against the OpenStreetMap outline of the main temple).
-- The court's outline, the plinth level heights, and the place and length of the south stair (the real stair comes up the hill from the south-west, longer than the kit's 40 steps).
+- The court's outline, the plinth level heights, and the place and length of the south stair (the real stair comes up the hill from the south-west, longer than these two flights).
 
 ## Not built
 
