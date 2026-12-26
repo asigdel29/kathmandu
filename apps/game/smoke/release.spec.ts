@@ -113,8 +113,14 @@ for (const p of PAGES) {
         const path = name === 'manifest.json' ? MANIFEST : join(dirname(MANIFEST), name);
         return existsSync(path) ? readFileSync(path) : undefined;
       }
-      const r = await page.request.get(new URL(name, world).href);
-      return r.status() === 404 ? undefined : r.body();
+      // a busy host answers with an error page: ask again, then report the status and not a file that cannot be read
+      for (let n = 1; ; n++) {
+        const r = await page.request.get(new URL(name, world).href);
+        if (r.status() === 404) return undefined;
+        if (r.ok()) return r.body();
+        if (n === 4) throw new Error(`${name}: HTTP ${r.status()}`);
+        await page.waitForTimeout(2000 * n);
+      }
     };
     const [full, compact] = [await file('manifest.json'), await file('manifest.v2.json')];
     if (compact && (!full || (JSON.parse(compact.toString()) as { of?: string }).of !== createHash('sha256').update(full).digest('hex'))) errors.push('manifest.v2.json: not made from this manifest.json');
