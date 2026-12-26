@@ -8,6 +8,7 @@
   "rotationDeg": 0,
   "scale": 1,
   "tile": "x20_y20",
+  "ground": "smooth",
   "footprint": [
     [85.3582669, 27.7255007],
     [85.3583988, 27.7255007],
