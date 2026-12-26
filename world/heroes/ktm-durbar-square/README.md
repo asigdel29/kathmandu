@@ -31,9 +31,9 @@ OpenStreetMap outlines; the yaw of each follows its outline (the square's grid i
 | Maju Dega | `pagoda`, 3 tiers, storey 4.41 m | 8.44 square; podium 5 levels of 1.428 m, 24.9 at the foot | 30.0, 29.1, 23.2 |
 | Maju Dega stair | `plinth`, 36 steps of 0.2067 x 0.25 | 3.2 wide, up the east face to the top level (7.44 m) | - |
 | Trailokya Mohan | `pagoda`, 3 tiers, storey 3.0 m | 6 square; podium 5 levels of 0.8 m, 13.1 at the foot | 28.7, 27.9, 22.2 |
-| Trailokya stair | `plinth`, 21 steps of 0.2048 x 0.25 | 2.4 wide, up the east face to the top level (4.3 m) | - |
+| Trailokya stair | `plinth`, 25 steps of 0.2 x 0.25 | 2.4 wide, up the east face to the top level (4.3 m) | - |
 | Shiva-Parvati | `pagoda`, 1 tier, storey 6.0 m (two floors) | 12 x 7; podium 2 levels of 0.5 m; 2 lions | 27.4 |
-| Kumari Ghar | `facade`, brick, 4 storeys of 3.4 m | 20.9 x 24; 2 lions at the north door | flat |
+| Kumari Ghar | `facade`, brick, 3 storeys of 3.4 m | 20.9 x 24; 2 lions at the north door | flat |
 | Gaddi Baithak | `facade`, white, 2 storeys of 5.5 m, arcade, portico of 3 bays, end pavilions | 36.1 x 12, front to the west | flat |
 | Gaddi Baithak south wing | `facade`, white, 2 storeys of 5 m | 31.6 x 14 | flat |
 | Hanuman Dhoka wings (7) | `facade`, brick, 3 storeys of 3.4-3.6 m | on the OSM blocks round Nasal Chowk and Lohan Chowk | flat |
@@ -46,11 +46,9 @@ The hero climbs the Maju Dega stair and the Trailokya stair to the top level of 
 ## Limits
 
 - **The ground is not level.** The terrain grid under the square rises about 5 m from the Maju Dega steps to the Kumari
-  Ghar and to the Taleju plinth. The kit stands every piece at the height of the anchor. The anchor is a low point between
-  the Gaddi Baithak and the palace (0.8 m under the point in `world/heroes/heroes.json`), so no piece floats by more than
-  0.2 m. The higher ground buries the foot of the others: the Taleju podium by 1.4-5.0 m, the Trailokya podium by 1.6-3.9 m,
-  the Kumari Ghar by 3.4-5.0 m. The Kumari Ghar is therefore 4 storeys high in the recipe, so that about 3 storeys
-  (10 m) stand over the ground.
+  Ghar and to the Taleju plinth. Each piece stands on the highest ground under its own plan (`"ground": "fit"`), and a
+  stone skirt closes the gap on the low side. The pieces are thus not at one level, and the skirt shows where the ground
+  falls away. The two stairs have no ground fit and no skirt, because a skirt closes the foot of a stair. A `baseY` puts the foot of each stair on the ground, and its top is level with the platform of its temple. Maju Dega stands 0.1 m lower for that.
 - **Fewer plinth steps.** The kit's podium has at most 5 levels. Taleju (12 stages) and Maju Dega (9 steps) keep the
   height and the width of the real plinth in 5 levels.
 - **Flat roofs on the palace.** The `facade` kit ends in one flat cornice. The real wings of Hanuman Dhoka have tiled

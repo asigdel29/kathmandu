@@ -101,7 +101,7 @@
         }
       },
       {
-        "kit": "pagoda",
+        "kit": "pagoda", "ground": "fit", "fitTo": "high",
         "at": [
           -6.2,
           19.4
@@ -122,7 +122,7 @@
         }
       },
       {
-        "kit": "lion",
+        "kit": "lion", "ground": "fit", "fitTo": "high",
         "at": [
           -0.1,
           19.4
@@ -135,7 +135,7 @@
         }
       },
       {
-        "kit": "lion",
+        "kit": "lion", "ground": "fit", "fitTo": "high",
         "at": [
           -0.9,
           22.3
@@ -148,7 +148,7 @@
         }
       },
       {
-        "kit": "shikhara",
+        "kit": "shikhara", "ground": "fit", "fitTo": "high",
         "at": [
           -7.5,
           33.7
@@ -170,7 +170,7 @@
         }
       },
       {
-        "kit": "column",
+        "kit": "column", "ground": "fit", "fitTo": "high",
         "at": [
           5.2,
           36.5
@@ -184,7 +184,7 @@
         }
       },
       {
-        "kit": "pagoda",
+        "kit": "pagoda", "ground": "fit", "fitTo": "high",
         "at": [
           -0.8,
           45.8
@@ -205,7 +205,7 @@
         }
       },
       {
-        "kit": "pagoda",
+        "kit": "pagoda", "ground": "fit", "fitTo": "high",
         "at": [
           -5.7,
           64.7
@@ -226,7 +226,7 @@
         }
       },
       {
-        "kit": "shikhara",
+        "kit": "shikhara", "ground": "fit", "fitTo": "high",
         "at": [
           -9.9,
           78.5
@@ -252,7 +252,7 @@
         }
       },
       {
-        "kit": "pagoda",
+        "kit": "pagoda", "ground": "fit", "fitTo": "high",
         "at": [
           12.9,
           -12.9
@@ -273,7 +273,7 @@
         }
       },
       {
-        "kit": "pagoda",
+        "kit": "pagoda", "ground": "fit", "fitTo": "high",
         "at": [
           21.5,
           -27.7
