@@ -24,6 +24,8 @@ export interface PlacedHero {
   rotationDeg: number;
   paper: PaperRecipe;
   footprint: [number, number][];
+  /** `smooth`: the game prints no contour card on or about the footprint. */
+  ground?: 'smooth';
   /** A point of the hero's frame (x east, z south, before its rotation) in world metres. */
   world(x: number, z: number): [number, number];
 }
@@ -48,6 +50,7 @@ export function placeHero(hero: Hero, paper: PaperRecipe): PlacedHero {
   return {
     slug: hero.slug, lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg, paper,
     footprint: footprintInHeroFrame(hero.footprint, hero, hero.rotationDeg),
+    ...(hero.ground ? { ground: hero.ground } : {}),
     world: (x, z) => [a.x + x * c + z * s, a.z - x * s + z * c],
   };
 }

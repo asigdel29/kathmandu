@@ -21,7 +21,8 @@
       { "kit": "lion", "at": [-2, 5.9], "yawDeg": 0, "scale": 1, "seedOffset": 3, "params": { "height": 1.2 } },
       { "kit": "lion", "at": [2, 5.9], "yawDeg": 0, "scale": 1, "seedOffset": 7, "params": { "height": 1.2 } },
       { "kit": "plinth", "at": [4, -6.2], "yawDeg": 0, "scale": 1, "seedOffset": 13, "params": { "steps": 16, "width": 3, "run": 0.3, "rise": 0.16, "headingDeg": 180, "parapet": 0, "fit": "ground" } },
-      { "kit": "plinth", "at": [-4.2, 19], "yawDeg": 0, "scale": 1, "seedOffset": 9, "baseY": -3.45, "params": { "steps": 40, "width": 2.4, "run": 0.25, "rise": 0.2, "headingDeg": 0, "parapet": 0.6, "fit": "none" } }
+      { "kit": "plinth", "at": [-4.2, 19], "yawDeg": 0, "scale": 1, "seedOffset": 9, "baseY": -3.45, "params": { "steps": 40, "width": 2.4, "run": 0.25, "rise": 0.2, "headingDeg": 0, "parapet": 0.6, "fit": "none" } },
+      { "kit": "plinth", "at": [-4.2, 29], "yawDeg": 0, "scale": 1, "seedOffset": 11, "baseY": -11.45, "params": { "steps": 40, "width": 2.4, "run": 0.25, "rise": 0.2, "headingDeg": 0, "parapet": 0.6, "fit": "none" } }
     ]
   }
 }
