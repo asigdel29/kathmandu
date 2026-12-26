@@ -44,7 +44,7 @@ export function lod1Uploads(id: string, tilesDir: string = PATHS.tiles): UploadI
 export function manifestUpload(distDir: string = PATHS.dist, key: 'manifest.json' | 'manifest.v2.json' = 'manifest.json'): UploadItem {
   const file = `${distDir}/${key}`;
   if (!existsSync(file)) throw new Error(`no dist/${key}; run: bun run pipeline manifest`);
-  return { file, key, contentType: 'application/json', cacheControl: 'no-cache', skipIfExists: false };
+  return { file, key, contentType: 'application/json', cacheControl: 'no-cache', skipIfExists: false, contentEncoding: 'gzip' };
 }
 
 const RANGE_CACHE = 'public, max-age=3600';
