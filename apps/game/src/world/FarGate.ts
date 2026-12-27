@@ -1,12 +1,11 @@
 import type * as THREE from 'three';
 import type { FarField } from './FarField.ts';
-/** Below this camera distance the far page is not drawn and nothing is fetched. */
+/** From this camera distance the overview's code is not waited for: it is asked for at once. */
 export const FAR_FROM_M = 1500;
 
 /**
- * Stands in for the far valley page. Its code is a chunk of its own: the page is not drawn (nor a byte fetched for it) while the
- * camera is nearer than `FAR_FROM_M`, so a start at the valley's home view needs none of it. The chunk is asked for once the camera
- * first looks from farther (or once the first frame is out, with `prefetch`), and the page takes over from there.
+ * Stands in for the valley overview (FarField), whose code is a chunk of its own: the loading screen waits for none of it. The
+ * chunk is asked for right after the first tiles, or at once when the camera looks from farther than `FAR_FROM_M`.
  */
 export class FarGate {
   private real?: FarField;
@@ -18,7 +17,7 @@ export class FarGate {
   /** The page itself, once its code is in. */
   get field(): FarField | undefined { return this.real; }
 
-  /** Ask for the page's code now (and make the page, which draws nothing until the camera is far). */
+  /** Ask for the page's code now (and make the page, which fetches its picture). */
   load(): Promise<FarField> {
     return (this.pending ??= this.make().then((f) => (this.real = f), (e: unknown) => { this.pending = undefined; this.failed = true; throw e; }));
   }

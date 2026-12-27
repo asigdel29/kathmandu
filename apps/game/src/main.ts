@@ -534,8 +534,8 @@ async function main(): Promise<void> {
   calm?.addEventListener('change', setLead);
   onSettings(setLead);
   const exploreInput = new ExploreInput(renderer.domElement);
-  // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
-  const farField = new FarGate(async () => new (await import('./world/FarField.ts').catch(lose)).FarField(scene, config.worldBase, manifest));
+  // The valley overview: the picture of the whole grid that is drawn wherever a tile is not in.
+  const farField = new FarGate(async () => new (await import('./world/FarField.ts').catch(lose)).FarField(scene, config.worldBase, { maxSharp: tier === 'lite' ? 4 : 9 }));
   if (!lean) await farField.load(); // a test or a capture run has the far page where it always was
   addEventListener('online', () => { streamer.retry(); farField.retry(); heroes.prefetch(); }); // the network is back: the ground that did not come is asked for now
   // The paper sky, the far range (the valley rim and the Himalaya as a smooth surface cut into stepped card layers) and the named peaks: drawn in their own pass, loaded after the first frame and only when a low or high view needs them.

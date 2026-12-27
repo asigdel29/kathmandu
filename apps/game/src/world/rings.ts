@@ -2,13 +2,14 @@ import { inGrid, tileId, type TileId, type TileIndex } from '@ktm/geo';
 import type { Lod } from './TileLoader.ts';
 /** How far out each level of detail reaches (tiles from the centre; -1 = not at all). */
 export type Radii = Record<Lod, number>;
-export const RADIUS: Radii = { 0: 1, 1: 3, 2: 5 };
+export const RADIUS: Radii = { 0: 1, 1: 3, 2: -1 };
 
 /**
  * The free camera streams less detail the farther out it is: full detail only while the view is close, the plain card
- * city while it is over a few kilometres, and from far out nothing but the far valley page (FarField) alone.
+ * city while it is over a few kilometres, and from far out no tile at all. The valley overview (FarField) is drawn past
+ * the last ring of every level.
  */
-export const RING_LEVELS: readonly Radii[] = [RADIUS, { 0: -1, 1: 3, 2: 5 }, { 0: -1, 1: -1, 2: -1 }];
+export const RING_LEVELS: readonly Radii[] = [RADIUS, { 0: -1, 1: 3, 2: -1 }, { 0: -1, 1: -1, 2: -1 }];
 /** Distances (m) where the level steps up; stepping back down happens 15 % earlier, so a camera resting on the line does not reload. */
 export const RING_STEPS_M = [1500, 5000] as const;
 

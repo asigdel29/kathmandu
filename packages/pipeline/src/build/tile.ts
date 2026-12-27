@@ -46,7 +46,7 @@ type NavEdge = Nav['edges'][number];
 const readText = (p: string, dflt: string): string => (existsSync(p) ? readFileSync(p, 'utf8') : dflt);
 const fmt = (n: number): string => n.toLocaleString('en-US');
 
-function greenColor(t: Record<string, string | boolean>): { key: keyof typeof LANDCOVER; trees: number } | null {
+export function greenColor(t: Record<string, string | boolean>): { key: keyof typeof LANDCOVER; trees: number } | null {
   if (t.leisure === 'park' || t.leisure === 'garden') return { key: 'park', trees: 0.5 };
   if (t.landuse === 'forest' || t.natural === 'wood') return { key: 'forest', trees: 0.8 };
   if (t.landuse === 'farmland' || t.landuse === 'orchard') return { key: 'farmland', trees: 0 };
