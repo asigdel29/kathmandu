@@ -9,4 +9,5 @@ const painted = (): Promise<void> => new Promise<void>((resolve) => {
 });
 
 if (!document.documentElement.classList.contains('no-boot')) await painted();
-await import('../main.ts');
+// The game's code did not download: index.html reloads the page one time, then says so.
+try { await import('../main.ts'); } catch (e) { (window as { __ktmNoStart?: () => void }).__ktmNoStart?.(); throw e; }
