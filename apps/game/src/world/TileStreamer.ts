@@ -134,6 +134,9 @@ export class TileStreamer {
   /** Called as a tile of buildings starts to rise or fold (the sound engine's flaps); a gesture is one tile, not one building. */
   onGesture?: (g: { key: string; up: boolean; x: number; z: number; size: number; delay: number }) => void;
 
+  /** Tiles that hold a landmark: kept as bare ground past the rings (`LANDMARK_RING`). */
+  landmarks: ReadonlySet<TileId> = new Set();
+
   constructor(private scene: THREE.Scene, private physics: Pick<PhysicsHost, 'addTile' | 'removeTile'>, private walk: WalkWorld, private props: TileProps, private loader: TileLoader, private buildings?: BuildingPaper) {}
 
   /**
@@ -270,7 +273,7 @@ export class TileStreamer {
    * A tile whose detail changes stays drawn until its replacement has landed; only its physics, walls and props follow the ring at once.
    */
   private reconcile(c: { i: number; j: number }, mode: 'all' | 'nearest' | 'preview'): { center: Promise<void>; all: Promise<void>; preview: Promise<void> } {
-    const want = desiredTiles(c, this.level);
+    const want = desiredTiles(c, this.level, this.landmarks);
     this.want = want;
     this.failed.clear(); // a view that moves on asks again
     const left: TileId[] = [];

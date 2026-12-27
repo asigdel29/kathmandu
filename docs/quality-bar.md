@@ -103,7 +103,7 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | Optimistic UI | Have | `input/Input.ts` (`carry`), `main.ts` (`enterWhenReady`) | A key press before a part loads is kept and applied. |
 | Graceful degradation | Have | `weather/poller.ts`, `world/TileLoader.ts` (`optional`), `main.ts` (`saveStorage`) | No weather, a missing tile file or blocked storage does not stop the game. |
 | Progressive enhancement | Have | `late/uiKit.ts`, `render/quality.ts` (PR #223), `render/lowLatency.ts` | Parts load after the first frame. A phone draws the lite picture. |
-| Skeleton screens / placeholders | Have | `world/FarField.ts`, `world/lod1.ts` | A printed sheet stands in for a tile until the tile arrives. |
+| Skeleton screens / placeholders | Have | `world/FarField.ts`, `world/lod1.ts` | The valley overview shows the roofs, the roads and the relief until the tile arrives. |
 | Instant feedback | Have | `ui/motion.ts` | A key press opens a card in 0 ms. |
 | Debounce / throttle | Have | `main.ts` (`MINIMAP_INTERVAL_S`, `RING_SETTLE_MS`), `audio/paperSfx.ts` | The minimap, the ring level and the flap sounds have rate limits. |
 | Prefetching | Have | `world/HeroLoader.ts` (`prefetch`), `physics/PhysicsHost.ts` (`preload`), `apps/game/build/bootHints.ts` | The physics code loads when the player walks near a vehicle. |
@@ -194,8 +194,8 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | GPU-driven rendering | Not for this game | none | WebGL 2 has no compute stage. |
 | Indirect draws | Not for this game | none | WebGL 2 has no indirect draw. |
 | LOD | Have | `world/lod1.ts`, `world/rings.ts` | The outer ring loads a lighter variant of each tile. |
-| HLOD | Have | `world/FarField.ts` | Each far tile is one small printed sheet. |
-| Impostors | Partial | `world/FarField.ts` | The far sheet shows the ground. Far buildings have no stand-in. |
+| HLOD | Have | `world/FarField.ts` | Past the tile rings, one picture of the valley on a coarse terrain. |
+| Impostors | Have | `world/FarField.ts` | Far buildings are printed roofs in the valley overview. |
 | Culling (frustum, occlusion, distance, small-object) | Partial | `render/dynamicCull.ts`, `render/groupCull.ts`, `world/FarGate.ts` | Frustum culls and distance culls exist. Occlusion culls and small-object culls are absent. |
 | Hierarchical Z-buffer | Not for this game | none | WebGL 2 cannot do this at a useful cost. The lens looks down, so little is hidden. |
 | Streaming | Have | `world/TileStreamer.ts` | Tiles load in rings round the focus. On the ground they fold away behind it; the free camera keeps some that it left. |
