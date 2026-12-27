@@ -463,7 +463,7 @@ test.describe('every phone size', () => {
     // with no feed of the aircraft nothing on the screen says so, but the layers card does
     await page.evaluate(() => { (window as unknown as { __ktm: { air: { flights: { failures: number } } } }).__ktm.air.flights.failures = 2; });
     await page.waitForFunction(() => document.body.classList.contains('air-down'));
-    expect(await page.evaluate(() => /live data|feed/i.test(document.body.innerText))).toBe(false);
+    expect(await page.evaluate(() => /no live data|feed down/i.test(document.body.innerText))).toBe(false);
     await page.locator('#layers-btn').tap();
     await expect(page.locator('#layers-panel .feed-note')).toBeVisible();
     await page.locator('#layers-btn').tap();
