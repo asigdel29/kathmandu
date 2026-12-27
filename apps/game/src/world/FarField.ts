@@ -20,6 +20,8 @@ const MAX_CONCURRENT = 3;
 const DROP_M = 1.5;
 /** Past the edge of the grid the ground goes on this far as a mirror image that fades to plain paper, so a view across the edge has no hole. */
 const MARGIN_M = 12_000;
+/** The print is gone this far past the edge: soon, so that the mirror image is never seen as one. */
+const FADE_M = 900;
 
 const Z_MIN = GRID.zMax - GRID.rows * TILE_SIZE_M;
 const PER_TILE = TILE_SIZE_M / OVERVIEW_SAMPLE_M;
@@ -145,9 +147,10 @@ export class FarField {
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvTile = ( ( modelMatrix * vec4( position, 1.0 ) ).xz - vec2( ${GRID.xMin.toFixed(1)}, ${Z_MIN.toFixed(1)} ) ) / vec2( ${WIDE_M.toFixed(1)}, ${DEEP_M.toFixed(1)} );`);
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vTile;\nuniform sampler2D uTiles;\nuniform vec3 uPlain;')
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nvec2 past = max( max( -vTile, vTile - 1.0 ), 0.0 );\nif ( past.x + past.y == 0.0 && texture2D( uTiles, vTile ).r > 0.5 ) discard;')
-        .replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, uPlain, smoothstep( 0.0, 0.7, length( past * vec2( ${WIDE_M.toFixed(1)}, ${DEEP_M.toFixed(1)} ) ) / ${MARGIN_M.toFixed(1)} ) );`);
+        .replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, uPlain, smoothstep( 0.0, ${FADE_M.toFixed(1)}, length( past * vec2( ${WIDE_M.toFixed(1)}, ${DEEP_M.toFixed(1)} ) ) ) );`);
     };
     m.customProgramCacheKey = () => 'valley-overview';
+    m.userData.paper = true; // the game's paper sweep replaces a material without this mark, and the cut-out with it
     return m;
   }
 

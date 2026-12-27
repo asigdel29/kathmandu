@@ -2,6 +2,7 @@ import { gzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BASE_ELEVATION_M, encodeOverviewHeights, GRID, overviewBlocks, OVERVIEW_COLS, OVERVIEW_ROWS, tileOrigin } from '@ktm/geo';
+import { PaperMaterials } from '../paper/materials.ts';
 import { BASE_FROM_M, FarField, wantedBlocks } from './FarField.ts';
 
 const asked: string[] = [];
@@ -72,6 +73,12 @@ describe('FarField', () => {
     }
     expect(box.min.x).toBeLessThanOrEqual(GRID.xMin - 12_000);
     expect(box.max.z).toBeGreaterThanOrEqual(GRID.zMax + 12_000);
+    f.dispose();
+  });
+  it('keeps its own material, with the cut-out, when the game puts the scene on paper', async () => {
+    const scene = new THREE.Scene(), f = new FarField(scene, 'https://world.test/', { maxSharp: 2 });
+    await vi.waitFor(() => expect(f.builtCount).toBeGreaterThan(0));
+    expect(new PaperMaterials({ map: null, normalMap: null } as never).sweep(scene)).toBe(0);
     f.dispose();
   });
   it('holds no more sharp blocks than it may, and drops the one seen longest ago', async () => {
