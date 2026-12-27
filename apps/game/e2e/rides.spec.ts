@@ -31,3 +31,12 @@ for (const [ride, mode] of [['sail=dunga', 'walk|sail'], ['fly=pigeon', 'fly']] 
     expect(await page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.mode)).toMatch(new RegExp(`^(${mode})$`));
   });
 }
+
+// The launches are far from the usual start: their tiles must not wait for the loading screen, which waits for the ride.
+for (const ride of ['sail=dunga', 'fly=glider']) {
+  test(`a player's link ?${ride} gets past the loading screen`, async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+    await page.goto(`/?${ride}&traffic=0&peds=0&weather=clear`);
+    await page.waitForFunction(() => (window as { __ktmLoaded?: boolean }).__ktmLoaded === true, null, { timeout: READY_MS });
+  });
+}

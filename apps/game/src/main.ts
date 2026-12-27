@@ -252,6 +252,12 @@ async function main(): Promise<void> {
   let releaseRest = (): void => {};
   /** The tiles of the start set, for the page's measures (`window.__ktmStart`). */
   let startIds: TileId[] = [];
+  /** Makes the tiles around a place the ones the loading screen waits for: every other tile waits for the hand-off. */
+  const startAround = (at: { x: number; z: number }): void => {
+    const c = tileIndexAt(at.x, at.z);
+    startIds = [...desiredTiles(c, ringLv).keys()].filter((id) => { const t = parseTileId(id); return Math.max(Math.abs(t.i - c.i), Math.abs(t.j - c.j)) <= 2; });
+    streamer.startSet(new Set(startIds));
+  };
   // The paper test card (the material check) is a QA page, not the game: its code loads only for `?test`.
   if (config.test) { const { runTestCard } = await import('./paper/testScene.ts'); await runTestCard(config); return; }
   if (config.props) { const { runPropsSheet } = await import('./paper/propsSheet.ts'); await runPropsSheet(config); return; }
@@ -808,14 +814,11 @@ async function main(): Promise<void> {
   if (boot) {
     // What the first view shows is what the loading screen waits for (`startSet.ts`): those tiles come first and together, at the detail the ring wants, standing the moment they are in.
     const ring = desiredTiles(tileIndexAt(start.x, start.z), ringLv);
-    const here = tileIndexAt(start.x, start.z);
-    const set = exploreStart ? startSetOf(ring, exploreStart, innerWidth / innerHeight)
-      : new Set([...ring.keys()].filter((id) => { const t = parseTileId(id); return Math.max(Math.abs(t.i - here.i), Math.abs(t.j - here.j)) <= 2; }));
-    streamer.startSet(set); startIds = [...set];
+    if (exploreStart) { const set = startSetOf(ring, exploreStart, innerWidth / innerHeight); streamer.startSet(set); startIds = [...set]; } else startAround(start);
     streamer.holdRest(new Promise<void>((r) => { releaseRest = r; }));
     streamer.previewRing = false; // the first frame stands on the tile under the view's variant, the rest of the ring goes straight to its full files
     streamer.standing = true; loader.priority = 'high';
-    for (const id of set) boot.progress.expect(`tile:${id}`, TILE_KB[ring.get(id)!] * 1024);
+    for (const id of startIds) boot.progress.expect(`tile:${id}`, TILE_KB[ring.get(id)!] * 1024);
     boot.progress.expect('range', 230 * 1024); boot.progress.expect('audio', 24 * 1024);
     streamer.onTileIn = (t) => { boot.progress.finish(`tile:${t.id}`); boot.render(); };
   }
@@ -1140,6 +1143,7 @@ async function main(): Promise<void> {
   const toLaunch = async (at: XZ) => {
     travel = new THREE.Vector3(at.x, 0, at.z);
     player.setActive(false);
+    if (loading) startAround(at); // a link that starts at a launch: the tiles there must not wait for the loading screen, which waits for them
     await streamer.update(travel, true);
     await heroes.update(streamer.loaded(), at);
     syncWater(); syncPerches();
