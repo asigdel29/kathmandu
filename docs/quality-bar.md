@@ -198,7 +198,7 @@ This document compares the game with a list of game-quality terms, and it ranks 
 | Impostors | Partial | `world/FarField.ts` | The far sheet shows the ground. Far buildings have no stand-in. |
 | Culling (frustum, occlusion, distance, small-object) | Partial | `render/dynamicCull.ts`, `render/groupCull.ts`, `world/FarGate.ts` | Frustum culls and distance culls exist. Occlusion culls and small-object culls are absent. |
 | Hierarchical Z-buffer | Not for this game | none | WebGL 2 cannot do this at a useful cost. The lens looks down, so little is hidden. |
-| Streaming | Have | `world/TileStreamer.ts` | Tiles load in rings round the focus and fold away behind it. |
+| Streaming | Have | `world/TileStreamer.ts` | Tiles load in rings round the focus. On the ground they fold away behind it; the free camera keeps some that it left. |
 | Asset compression | Partial | `world/tileGltf.ts` | The tile models use meshopt. The prints are drawn at run time, so no texture format applies. |
 | Shader precompilation / pipeline cache | Have | `render/programWarm.ts` | Programs link behind the loading screen. |
 | Shader permutations | Have | `paper/lib/paperkit-3d.js` (`customProgramCacheKey`) | The paper materials share a small set of programs. |

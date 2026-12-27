@@ -1,9 +1,13 @@
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tileId, tileIndexAt, tileOrigin, type TileId } from '@ktm/geo';
+import type { BuildingPaper } from '../paper/index.ts';
+import { bakeTile } from '../paper/buildings/bake.ts';
+import { syntheticTile } from '../paper/buildings/testing.ts';
 import type { PhysicsHost } from '../physics/PhysicsHost.ts';
 import type { WalkWorld } from '../physics/walker.ts';
 import type { PropsRenderer } from './PropsRenderer.ts';
+import { RADIUS, RING_LEVELS, ringTiles } from './rings.ts';
 import type { LoadedTile, Lod, TileLoader } from './TileLoader.ts';
 import { TileStreamer } from './TileStreamer.ts';
 
@@ -225,5 +229,166 @@ describe('overlapping reconciliations', () => {
     expect(s.loaded().get(here)).not.toBe(first);
     expect(s.loaded().get(here)!.roadLate).toBeUndefined();
     expect(f.log.filter((l) => l === `${here}:0`)).toHaveLength(2);
+  });
+});
+
+/** The free camera after the first view, over the test's centre, with what each part of the game was told. */
+function roaming(o: { spare?: number; variants?: boolean; roam?: boolean } = {}) {
+  const f = fakeLoader(() => o.variants ?? false);
+  const told: string[] = [];
+  const part = (name: string) => ({ addTile: (t: LoadedTile) => { told.push(`${name}+${t.id}`); }, removeTile: (id: TileId) => { told.push(`${name}-${id}`); } });
+  const walk = { set() {}, remove: (id: TileId) => { told.push(`walk-${id}`); } } as unknown as WalkWorld;
+  const scene = new THREE.Scene();
+  const s = new TileStreamer(scene, part('physics') as unknown as PhysicsHost, walk, part('props') as unknown as PropsRenderer, f.loader);
+  s.previews = o.variants ?? false; s.roaming = o.roam ?? true; s.spareTiles = o.spare ?? 0;
+  /** Let every load land that is asked for, until none is left. */
+  const all = async () => { for (let i = 0; i < 400; i++) { if (f.pending.size === 0) { await settle(); if (f.pending.size === 0) return; } for (const name of [...f.pending.keys()]) await f.release(name); } };
+  /** The ground in the scene is that of the loaded tiles, no more and no less: the valley overview is drawn everywhere else. */
+  const agrees = () => scene.children.length === s.loaded().size && [...s.loaded().values()].every((t) => t.group.parent === scene);
+  return { ...f, s, told, all, scene, agrees };
+}
+/** The middle of the tile `di`, `dj` from the test's centre. */
+const at = (di: number, dj = 0): THREE.Vector3 => { const o = tileOrigin(tileId(C.i + di, C.j + dj)); return new THREE.Vector3(o.x + 400, 0, o.z + 400); };
+/** A camera straight above a point that sees about `m` metres each way. */
+const above = (p: THREE.Vector3, m: number): THREE.Camera => {
+  const c = new THREE.OrthographicCamera(-m, m, m, -m, 1, 10_000);
+  c.position.set(p.x, 5000, p.z); c.up.set(0, 0, -1); c.lookAt(p.x, 0, p.z); c.updateMatrixWorld(); c.updateProjectionMatrix();
+  return c;
+};
+
+// with and without an outer ring of bare terrain
+describe.each([5, -1])('a view that moves (terrain ring %i)', (outer) => {
+  const near = RING_LEVELS.slice(0, 2), was = near.map((r) => r[2]);
+  beforeEach(() => { for (const r of near) r[2] = outer; });
+  afterEach(() => { near.forEach((r, i) => { r[2] = was[i]!; }); });
+
+  it.each([true, false])('keeps a tile drawn until the one with the new detail is in, and its part in play ends at once (free camera: %s)', async (roam) => {
+    const { s, all, release, told, pending } = roaming({ roam });
+    void s.update(at(0), false, 0); await all();
+    expect(s.loaded().get(here)?.lod).toBe(0);
+    const full = s.loaded().get(here)!;
+    told.length = 0;
+    void s.update(at(0), false, 1); // the plain card city
+    expect(s.loaded().get(here)?.group).toBe(full.group);
+    expect(full.group.parent).not.toBeNull();
+    expect(s.loaded().get(here)?.lod).toBe(1);
+    expect(s.loaded().get(here)?.nav).toBeUndefined();
+    expect(told).toEqual(expect.arrayContaining([`physics-${here}`, `walk-${here}`, `props-${here}`]));
+    for (let i = 0; i < 50 && !pending.has(`${here}:1`); i++) for (const n of [...pending.keys()]) if (n !== `${here}:1`) await release(n);
+    await release(`${here}:1`);
+    expect(s.loaded().get(here)?.group).not.toBe(full.group);
+    expect(full.group.parent).toBeNull();
+  });
+
+  it('gives a full tile its part in play back at once, with no load', async () => {
+    const { s, all, told, log } = roaming();
+    void s.update(at(0), false, 0); await all();
+    void s.update(at(0), false, 1);
+    told.length = 0; const asked = log.length;
+    void s.update(at(0), false, 0);
+    expect(s.loaded().get(here)?.lod).toBe(0);
+    expect(told).toEqual(expect.arrayContaining([`physics+${here}`, `props+${here}`]));
+    expect(log.slice(asked)).not.toContain(`${here}:0`);
+  });
+
+  it('does not empty the view on the step to a ring with no tiles, and shows them at once on the way back', async () => {
+    const { s, all, log } = roaming();
+    void s.update(at(0), false, 1); await all();
+    const n = s.loaded().size, asked = log.length;
+    void s.update(at(0), false, 2); await all();
+    expect(s.loaded().size).toBe(n);
+    void s.update(at(0), false, 1); await all();
+    expect(log).toHaveLength(asked);
+  });
+
+  it('holds no more tiles than a full ring and the spare ones, and lets the first that left go first', async () => {
+    const { s, all, agrees, pending, release } = roaming({ spare: 10 });
+    for (let step = 0; step <= 4; step++) {
+      void s.update(at(step * 2), false, step === 0 ? 0 : 1);
+      expect(agrees()).toBe(true);
+      await release([...pending.keys()][0]!);
+      expect(agrees()).toBe(true);
+      await all();
+      expect(agrees()).toBe(true);
+      expect(s.loaded().size).toBeLessThanOrEqual(ringTiles() + 10);
+    }
+    expect(s.loaded().size).toBe(ringTiles() + 10);
+    expect(s.loaded().has(tileId(C.i - RADIUS[1], C.j))).toBe(false); // left at the first step
+  });
+
+  it('keeps none once the player is on the ground', async () => {
+    const { s, all } = roaming({ spare: 40 });
+    void s.update(at(0), false, 1); await all();
+    void s.update(at(3), false, 1); await all();
+    expect(s.loaded().size).toBeGreaterThan(ringTiles());
+    s.roaming = false;
+    void s.update(at(3), false, 0); await all();
+    expect(s.loaded().size).toBe(ringTiles());
+    expect(s.lodAt(at(3).x, at(3).z)).toBe(0);
+  });
+
+  it('asks for what the picture shows first, the nearest first, and follows the camera when it moves', async () => {
+    const { s, log, release, pending } = roaming();
+    s.look(above(at(2, 2), 300)); // one tile fills the picture, and it is not the centre of the ring
+    void s.update(at(0), false, 1);
+    expect(log[0]).toBe(`${tileId(C.i + 2, C.j + 2)}:1`);
+    s.look(above(at(-3, 1), 300));
+    const asked = log.length;
+    await release([...pending.keys()][1]!);
+    expect(log[asked]).toBe(`${tileId(C.i - 3, C.j + 1)}:1`);
+  });
+
+  it('does not ask for a tile that the view has left behind', async () => {
+    const { s, log, all } = roaming();
+    void s.update(at(0), false, 1);
+    const first = log.length;
+    void s.update(at(9), false, 1); await all();
+    const gone = tileId(C.i - 3, C.j);
+    expect(log.slice(first).some((l) => l.startsWith(gone))).toBe(false);
+  });
+
+  it('asks again for a tile whose load gave up while the view was elsewhere', async () => {
+    const { s, loader, all } = roaming();
+    const load = loader.load.bind(loader);
+    let giveUp = (): void => {};
+    let first = true;
+    loader.load = (id: TileId, lod: Lod, preview?: boolean, wanted?: () => boolean) => {
+      if (id !== here || !first) return load(id, lod, preview, wanted);
+      first = false;
+      return new Promise((_, no) => { giveUp = () => { if (!wanted!()) no(new Error('no longer wanted')); }; });
+    };
+    void s.update(at(0), false, 1);
+    void s.update(at(20), false, 1); giveUp(); // the ring has gone elsewhere
+    void s.update(at(0), false, 1); await all();
+    expect(s.loaded().get(here)?.lod).toBe(1);
+  });
+
+  it.each([true, false])('buildings stand when they arrive and do not fold away in the free camera only (free camera: %s)', async (roam) => {
+    const scene = new THREE.Scene();
+    const f = fakeLoader(() => false);
+    const load = f.loader.load.bind(f.loader);
+    f.loader.load = (...a) => load(...a).then((t) => ({ ...t!, built: bakeTile(syntheticTile([{ x: 100, z: 100, w: 10, d: 8, levels: 3, style: 0 }]), t!.group.position.x, t!.group.position.z)! }));
+    const s = new TileStreamer(scene, stubs.physics, stubs.walk, stubs.props, f.loader, { rise: { time: { value: 10 } }, active: new Set() } as unknown as BuildingPaper);
+    s.roaming = roam; s.spareTiles = 4;
+    const heard: string[] = [];
+    s.onGesture = (g) => { heard.push(g.key); };
+    void s.update(at(0), false, 0);
+    await f.release(`${here}:0`);
+    expect(s.loaded().get(here)!.built!.endsAt > 10).toBe(!roam); // the rise ends later than now, or there is none
+    void s.update(at(20), false, 0);
+    expect(heard).toEqual(roam ? [] : [`${here}|up`, `${here}|down`]);
+    expect(scene.children).toHaveLength(1); // still folding, or kept
+  });
+
+  it('knows when the picture waits for a tile', async () => {
+    const { s, release, all } = roaming();
+    s.look(above(at(0), 300));
+    void s.update(at(0), false, 1);
+    expect(s.missingInView).toBe(true);
+    await release(`${here}:1`);
+    expect(s.missingInView).toBe(false); // the rest of the ring is off the screen
+    await all();
+    void s.update(at(0), false, 2);
+    expect(s.missingInView).toBe(false);
   });
 });

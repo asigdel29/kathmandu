@@ -72,3 +72,18 @@ export class TooltipTiming {
   opened(id: string): void { this.openId = id; }
   closed(id: string, nowMs: number): void { if (this.openId === id) { this.openId = null; this.closedAt = nowMs; } }
 }
+
+/** A yes or no that must not flicker: it turns on once the input has been on for `onMs`, and off once it has been off for `offMs`. */
+export class Steady {
+  private value = false;
+  private since: number | undefined;
+
+  constructor(private onMs: number, private offMs: number) {}
+
+  read(input: boolean, nowMs: number): boolean {
+    if (input === this.value) { this.since = undefined; return this.value; }
+    this.since ??= nowMs;
+    if (nowMs - this.since >= (input ? this.onMs : this.offMs)) { this.value = input; this.since = undefined; }
+    return this.value;
+  }
+}

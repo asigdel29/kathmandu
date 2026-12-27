@@ -161,6 +161,8 @@ const LEFT_LINK_M = 5;
 const WALK_REACH_M = 120;
 /** Beyond this distance the free camera sees the city too small for traffic and people to matter: they stand still. */
 const RING_NEAR_M = RING_STEPS_M[0];
+/** Tiles the free camera may leave drawn over a full ring's number, so that a view that comes back shows them at once; few where memory is short. */
+const SPARE_TILES = 48, SPARE_TILES_PHONE = 8;
 /** The most the first frame waits for the live weather and air to answer, ms. */
 const LIVE_WAIT_MS = 2000;
 /** Behind the loading screen the textures that arrive are uploaded (and the programs of what arrives linked) in slices of this many ms, this often, ms. */
@@ -1557,6 +1559,7 @@ async function main(): Promise<void> {
     });
   } else releaseTiles();
   streamer.previews = lean;
+  streamer.spareTiles = tier === 'lite' || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? SPARE_TILES_PHONE : SPARE_TILES;
   if (parkLater) void park(driveKit !== undefined);
   let laterAll: Promise<void> = Promise.resolve();
   if (lean) {
@@ -1804,14 +1807,17 @@ async function main(): Promise<void> {
     look.buildings.rise.advance(Math.min(riseDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
     latency.lap('birds, rise clock');
     air?.update(frameDt, simTime, held ? held.at : focus); // aircraft, their tags and the airfield, on the same clock
-    // Stepping out to a thinner ring level unloads at once. Stepping in loads more tiles, so it waits until the camera has stayed
+    // Stepping out to a thinner ring level takes effect at once. Stepping in loads more tiles, so it waits until the camera has stayed
     // in that band for RING_SETTLE_MS: a zoom that flies through the bands never builds the tiles of the ones it passes.
     latency.lap('air');
     const wantLv: 0 | 1 | 2 = modeBusy || director.mode === 'walk' || !director.drives ? 0 : ringLevel(director.dist, ringLv);
     const nowMs = performance.now();
     if (wantLv !== ringWant) { ringWant = wantLv; ringWantSince = nowMs; }
     if (ringWant > ringLv || nowMs - ringWantSince >= RING_SETTLE_MS || modeBusy || director.mode === 'walk') ringLv = ringWant;
+    streamer.roaming = lean && isUp && !modeBusy && director.mode === 'explore';
+    streamer.look(camera);
     void streamer.update(focus, false, ringLv);
+    hud.setLaying(streamer.roaming && streamer.missingInView, nowMs);
     farField.update(focus, director.drives ? director.dist : 0, streamer.loaded());
     streamer.tick();
     void heroes.update(streamer.loaded());
@@ -2090,9 +2096,9 @@ async function main(): Promise<void> {
     const worldHeld = clock.pausedByPlayer || (missions?.listOpen ?? false) || (mapScreen?.isOpen ?? false);
     if (!gate.shouldDraw(now, { hidden: false, held: worldHeld })) {
       if (!gate.uiDue(now)) return;
-      const tiles = streamer.loaded().size;
+      const tiles = streamer.landed;
       tick(0, undefined, 0, 0);
-      if (streamer.loaded().size !== tiles || cameraMoved()) gate.poke(now); // a tile that finished loading stands up; a camera input moved the view
+      if (streamer.landed !== tiles || cameraMoved()) gate.poke(now); // a tile that finished loading stands up; a camera input moved the view
       return;
     }
     if (worldHeld) { tick(0, undefined, frameDt, frameDt); if (cameraMoved()) gate.poke(now, REDRAW_MS); render(); return; }
