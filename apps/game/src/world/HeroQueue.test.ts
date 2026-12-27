@@ -117,6 +117,22 @@ describe('the paper landmarks queue', () => {
     prepare.mockRestore();
   }, 30_000);
 
+  it.each([['a phone', 100e6, true], ['a desktop', 1e9, false]])('on %s asks for a print shared between the workers behind the loading screen of a phone alone, and never in play', async (_, budget, shared) => {
+    const asked: unknown[] = [], prepare = vi.spyOn(prints, 'prepare').mockImplementation((_job, _always, share) => { asked.push(share); return Promise.resolve(undefined); });
+    const one = Manifest.parse({ ...manifest, heroes: { one: at(20) } });
+    let start!: () => void;
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', one, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), budget, later: new Promise<void>((resolve) => { start = resolve; }) });
+    void loader.update(loaded);
+    await vi.waitFor(() => expect(loader.groups().size).toBe(1), { timeout: 20_000 });
+    expect(asked).toEqual([shared]);
+    start();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    loader.reprint(); // the same landmark, now in play
+    await vi.waitFor(() => expect(asked.length).toBeGreaterThan(1), { timeout: 20_000 });
+    expect(asked.slice(1)).not.toContain(true);
+    prepare.mockRestore();
+  }, 50_000);
+
   it('builds one whose cards are in while a nearer print is still open', async () => {
     let answer!: (r: undefined) => void;
     const prepare = vi.spyOn(prints, 'prepare').mockImplementation((job) => ((job as { slug: string }).slug === 'large' ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve(undefined)));

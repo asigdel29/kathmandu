@@ -147,6 +147,7 @@ export class FarField {
     base.repeat.set(b.cols / GRID.cols, b.rows / GRID.rows);
     base.offset.set(b.i / GRID.cols, 1 - (b.row + b.rows) / GRID.rows);
     base.needsUpdate = true;
+    base.onUpdate = () => whole.onUpdate!(whole); // a copy does not take it over, and only the copies are drawn: the first upload is the one for all
     const mesh = new THREE.Mesh(geo, this.material(base));
     const x = GRID.xMin + b.i * TILE_SIZE_M, z = Z_MIN + b.row * TILE_SIZE_M;
     mesh.position.set(x, 0, z);
