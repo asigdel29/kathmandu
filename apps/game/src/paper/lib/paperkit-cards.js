@@ -103,7 +103,7 @@ export function makeCard(pts, { paint = null, paper, thickness = 0.08, edgeWidth
     const backPaint = typeof back === 'function' ? back
       : (P) => { P.fill(mix(avg, '#e8d3ac', 0.45)); P.innerShade('#5a3a20', { alpha: 0.25, blurPx: 10 }); finish(P); };
     // the back is seen only in passing (mid-fold, at a turn): print it at backRes of the front's resolution
-    const backPrint = printCard(pts.map(([x, y]) => [-x, y]), { pxPerUnit: pxPerUnit * backRes, scale: PRINT_SCALE, sheet: paper.sheet, seed: seed + 1, paint: backPaint, bleed, effects: 0, holes: holes && holes.map((h) => h.map(([x, y]) => [-x, y])) });
+    const backPrint = printCard(pts.map(([x, y]) => [-x, y]), { pxPerUnit: pxPerUnit * backRes, scale: PRINT_SCALE, sheet: paper.sheet, seed: seed + 1, paint: backPaint, bleed, effects: 0, back: true, holes: holes && holes.map((h) => h.map(([x, y]) => [-x, y])) });
     mats.push(faceMat(backPrint, true));
     splitLids();
   }

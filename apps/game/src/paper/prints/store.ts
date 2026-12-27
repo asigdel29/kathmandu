@@ -6,13 +6,13 @@
  * visit then decodes pictures instead of painting them. The pictures are kept as WebP (a fifth of the bytes of the raw pixels, and a
  * decode in the background threads); the outline records and numbers go with them as they are. Nothing here runs on the main thread.
  *
- * A job is stored whole or not at all, under a key that names the drawing code: the print worker's own file name, which the bundler
- * makes from a hash of all the code and data in the file. A deploy that leaves that code as it was keeps the pictures. New drawing code
+ * A job is stored whole or not at all (one that several workers shared: each share in an entry of its own), under a key that names the
+ * drawing code: the print worker's own file name, which the bundler makes from a hash of all the code and data in the file. A deploy that leaves that code as it was keeps the pictures. New drawing code
  * finds no entry of the old (they are cleared the first time it stores one), and a job whose inputs changed takes the place of its old
- * entry, so the store holds one entry for each job. A browser without IndexedDB, a full disk or a development server keep nothing.
+ * entry, so the store holds each job one time. A browser without IndexedDB, a full disk or a development server keep nothing.
  */
 import type { Picture, Pixels, PrintRecord } from './replay.ts';
-import { jobKey, type PrintJob } from './jobs.ts';
+import { jobKey, type PrintJob, type Share } from './jobs.ts';
 
 const DB = 'ktm-prints';
 const STORE = 'jobs';
@@ -22,7 +22,7 @@ const QUALITY = 0.94;
 const FORMAT = 'w1';
 
 interface KeptRecord {
-  sig: string; box: PrintRecord['box']; pxPerUnit: number; mean: string; outline?: PrintRecord['outline'];
+  sig: string; at?: number; sheet?: number; box: PrintRecord['box']; pxPerUnit: number; mean: string; outline?: PrintRecord['outline'];
   image?: Blob; glow?: Blob;
 }
 interface Kept { records: KeptRecord[] }
@@ -81,19 +81,41 @@ async function decode(blob: Blob): Promise<Pixels> {
   } finally { bitmap.close(); }
 }
 
-/** A job's records as they were kept, with their pictures decoded again (undefined when the job was not kept, or cannot be read). */
-export async function loadJob(key: string): Promise<PrintRecord[] | undefined> {
+/** The name of the entry that holds a job, or a share of it. */
+const entryName = (key: string, share?: Share): string => (share ? `${key}|${share.part}/${share.of}` : key);
+
+/**
+ * The records of a job, or of a share of it, from the entries kept for it (by name): its own entry, else its part of the whole job, which
+ * another visit may have kept in one piece or in other shares. Undefined when they do not hold all of it.
+ */
+export function keptOf<R extends { at?: number; sheet?: number }>(entries: ReadonlyMap<string, readonly R[]>, key: string, share?: Share): readonly R[] | undefined {
+  const own = entries.get(entryName(key, share));
+  if (own) return own;
+  let whole = entries.get(key);
+  for (const name of entries.keys()) {
+    if (whole) break;
+    const of = Number(name.slice(key.length).split('/')[1]);
+    const shares = Array.from({ length: of || 0 }, (_, part) => entries.get(entryName(key, { part, of })));
+    if (shares.length && shares.every((s) => s)) whole = shares.flatMap((s) => s!).sort((a, b) => a.at! - b.at!);
+  }
+  return share ? whole?.filter((r) => r.sheet! % share.of === share.part) : whole;
+}
+
+/** The records of a job, or of a share of it, as they were kept, with their pictures decoded again (undefined when it was not kept, or cannot be read). */
+export async function loadJob(key: string, share?: Share): Promise<PrintRecord[] | undefined> {
   const db = await open();
   if (!db) return undefined;
   try {
-    const t = db.transaction(STORE), asked = request(t.objectStore(STORE).get(key));
+    const t = db.transaction(STORE), s = t.objectStore(STORE), all = IDBKeyRange.bound(key, `${key}|\uffff`);
+    const names = request(s.getAllKeys(all)), values = request(s.getAll(all) as IDBRequest<Kept[]>);
     // Closed before the caller draws. A job that is not kept is drawn next, for seconds, in the same task as the answer: a read
     // left open that long holds back every other worker's write of what it drew, and every read queued behind those writes.
     await done(t);
-    const kept = await asked as Kept | undefined;
-    if (!kept?.records) return undefined;
-    return await Promise.all(kept.records.map(async (k): Promise<PrintRecord> => ({
-      sig: k.sig, box: k.box, pxPerUnit: k.pxPerUnit, mean: k.mean, outline: k.outline,
+    const found = await values;
+    const kept = keptOf(new Map((await names)?.flatMap((name, i) => { const records = found?.[i]?.records; return records ? [[String(name), records] as const] : []; })), key, share);
+    if (!kept) return undefined;
+    return await Promise.all(kept.map(async (k): Promise<PrintRecord> => ({
+      sig: k.sig, at: k.at, sheet: k.sheet, box: k.box, pxPerUnit: k.pxPerUnit, mean: k.mean, outline: k.outline,
       image: k.image ? await decode(k.image) : undefined,
       glow: k.glow ? await decode(k.glow) : null,
     })));
@@ -114,15 +136,15 @@ export function copyPictures(records: readonly PrintRecord[]): Pictures[] {
 }
 
 let cleared = false;
-/** Keep a job: encode the copies of its pictures and write them in one transaction. Resolves whether it is kept. */
-export async function saveJob(key: string, records: readonly PrintRecord[], pictures: readonly Pictures[]): Promise<boolean> {
+/** Keep a job, or a share of it: encode the copies of its pictures and write them in one transaction. Resolves whether it is kept. */
+export async function saveJob(key: string, records: readonly PrintRecord[], pictures: readonly Pictures[], share?: Share): Promise<boolean> {
   try {
     const db = await open();
     if (!db) return false;
     const kept: KeptRecord[] = [];
     for (let i = 0; i < records.length; i++) {
       const r = records[i]!, p = pictures[i]!;
-      kept.push({ sig: r.sig, box: r.box, pxPerUnit: r.pxPerUnit, mean: r.mean, outline: r.outline, image: p.image ? await encode(p.image) : undefined, glow: p.glow ? await encode(p.glow) : undefined });
+      kept.push({ sig: r.sig, at: r.at, sheet: r.sheet, box: r.box, pxPerUnit: r.pxPerUnit, mean: r.mean, outline: r.outline, image: p.image ? await encode(p.image) : undefined, glow: p.glow ? await encode(p.glow) : undefined });
     }
     const t = db.transaction(STORE, 'readwrite');
     const s = t.objectStore(STORE);
@@ -133,8 +155,10 @@ export async function saveJob(key: string, records: readonly PrintRecord[], pict
       s.delete(IDBKeyRange.lowerBound(`${prefix}\uffff`, true));
     }
     const older = key.slice(0, key.lastIndexOf('|') + 1); // what this job drew from other inputs
-    s.delete(IDBKeyRange.bound(older, `${older}\uffff`));
-    s.put({ records: kept } satisfies Kept, key);
+    s.delete(IDBKeyRange.bound(older, key, false, true));
+    s.delete(IDBKeyRange.bound(`${key}|\uffff`, `${older}\uffff`));
+    if (!share) s.delete(IDBKeyRange.bound(`${key}|`, `${key}|\uffff`)); // shares that never made a whole
+    s.put({ records: kept } satisfies Kept, entryName(key, share));
     return await done(t);
   } catch { return false; }
 }

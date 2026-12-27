@@ -169,3 +169,111 @@ describe('the order of the queue', () => {
     expect(w0!.sent.map((s) => s.job.name)).toEqual(['a', 'c', 'big']); // ahead of e and f, which were asked for first
   });
 });
+
+describe('a job shared between the workers', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  type Sent = { id: number; job: { kind: string; name?: string }; share?: { part: number; of: number } };
+  const hero = { kind: 'hero', slug: 'h' } as unknown as Parameters<Awaited<ReturnType<typeof load>>['prepare']>[0];
+  /** The service with this many workers. */
+  const withWorkers = async (n: number, userAgent = '') => {
+    const prints = await load();
+    vi.stubGlobal('navigator', { hardwareConcurrency: n + 1, userAgent });
+    (await import('../../boot/width.ts')).behindTheScreen.on = true;
+    return prints;
+  };
+  const sent = () => FakeWorker.all.flatMap((w) => (w.sent as Sent[]).map((m) => ({ w, ...m })));
+  const shares = () => sent().filter((m) => m.share);
+  /** Answers a share with its records: sheet n is record n. */
+  const answer = (m: ReturnType<typeof sent>[number], sheets = 5, close = vi.fn()) => {
+    const records = Array.from({ length: sheets }, (_, at) => ({ sig: `s${at}`, at, sheet: at, glow: null, image: { width: 1, height: 1, close } })).filter((r) => r.at % m.share!.of === m.share!.part);
+    m.w.onmessage!({ data: { id: m.id, records, ms: 1 } });
+    return close;
+  };
+  const canvases = () => vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ drawImage: () => {} }) }) });
+
+  it('leaves one worker free, and gives the records back in the order of the build', async () => {
+    const prints = await withWorkers(3);
+    canvases();
+    const asked = prints.prepare(hero, false, true);
+    expect(prints.prepare(hero)).toBe(asked);
+    expect(shares().map((m) => m.share)).toEqual([{ part: 0, of: 2 }, { part: 1, of: 2 }]);
+    void prints.prepare(job('figure'));
+    expect(FakeWorker.all.map((w) => w.sent.map((m) => m.job.kind))).toEqual([['hero'], ['hero'], ['creature']]);
+    for (const m of shares().reverse()) answer(m);
+    expect((await asked)!.map((r) => r.sig)).toEqual(['s0', 's1', 's2', 's3', 's4']);
+  });
+
+  it('leaves that worker free of a second shared job too', async () => {
+    const prints = await withWorkers(3);
+    void prints.prepare(hero, false, true);
+    void prints.prepare({ ...hero, slug: 'other' } as typeof hero, false, true);
+    void prints.prepare(job('wall'));
+    expect(FakeWorker.all.map((w) => w.sent.length)).toEqual([1, 1, 1]);
+    expect(FakeWorker.all[2]!.sent[0]!.job.name).toBe('wall');
+    answer(shares()[0]!);
+    expect(shares()).toHaveLength(3);
+  });
+
+  it.each([1, 2])('is drawn whole, once, with %i worker(s)', async (n) => {
+    const prints = await withWorkers(n);
+    void prints.prepare(hero, false, true);
+    // a pool has two workers at the least, unless one could not start
+    expect(sent().map((m) => [m.job.kind, m.share])).toEqual([['hero', undefined]]);
+  });
+
+  it.each([
+    ['Safari on an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', false],
+    ['Chrome on an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138.0.7204.33 Mobile/15E148 Safari/604.1', false],
+    ['Chrome on an iPad that asks for desktop pages', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138 Version/11.1.1 Safari/605.1.15', false],
+    ['Safari on a Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15', false],
+    ['Chrome on Android', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36', true],
+  ])('is shared in Chromium alone: %s', async (_, userAgent, split) => {
+    const prints = await withWorkers(3, userAgent);
+    void prints.prepare(hero, false, true);
+    expect(sent().map((m) => m.share)).toEqual(split ? [{ part: 0, of: 2 }, { part: 1, of: 2 }] : [undefined]);
+  });
+
+  it('asks for a share that failed one more time, and says so', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prints = await withWorkers(3);
+    canvases();
+    const asked = prints.prepare(hero, false, true);
+    const [a, b] = shares();
+    a!.w.onmessage!({ data: { id: a!.id, ms: 1, error: 'stopped half way' } });
+    answer(b!);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shares()).toHaveLength(3);
+    answer(shares().find((m) => m.id !== a!.id && m.share!.part === 0)!);
+    expect((await asked)!.map((r) => r.sig)).toEqual(['s0', 's1', 's2', 's3', 's4']);
+    expect(warn).toHaveBeenCalledWith('prints: stopped half way');
+  });
+
+  it('gives the share of a worker that hangs to a new one', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prints = await withWorkers(3), { PRINT_LIMIT_MS } = await import('./service.ts');
+    canvases();
+    const asked = prints.prepare(hero, false, true);
+    answer(shares()[1]!);
+    await vi.advanceTimersByTimeAsync(PRINT_LIMIT_MS);
+    expect(FakeWorker.all).toHaveLength(4);
+    answer(shares().at(-1)!);
+    expect((await asked)!).toHaveLength(5);
+  });
+
+  it('fails as a whole when a share fails twice, and lets the other pictures go', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prints = await withWorkers(3), asked = prints.prepare(hero, false, true), close = answer(shares()[1]!);
+    for (let i = 0; i < 2; i++) { const m = shares().filter((x) => x.share!.part === 0).at(-1)!; m.w.onmessage!({ data: { id: m.id, ms: 1, error: 'no' } }); await vi.advanceTimersByTimeAsync(0); }
+    await expect(asked).resolves.toBeUndefined();
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers when the workers cannot run at all', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prints = await withWorkers(3), asked = prints.prepare(hero, false, true);
+    FakeWorker.all[0]!.onerror!();
+    await expect(asked).resolves.toBeUndefined();
+  });
+});
