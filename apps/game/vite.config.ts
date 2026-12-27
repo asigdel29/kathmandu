@@ -71,7 +71,7 @@ function flightsApi(): Plugin {
 const CARDS = /paperkit-cards\.js$/;
 
 // Small modules that the first frame needs: in one file they are one request, and each file less is some 300 B less on the wire.
-const SHARED = /\/(weather\/types|render\/frozen|paper\/palette|vehicles\/driveMath|world\/heroPlace|world\/FarGate|schema\/src\/vehicleTypes)\.ts$/;
+const SHARED = /\/(weather\/types|render\/frozen|paper\/palette|vehicles\/driveMath|world\/heroPlace|world\/FarGate|schema\/src\/vehicleTypes|physics\/walker|physics\/walls|camera\/FollowCamera|traffic\/NavGraph|camera\/view|world\/tileFetch|sky\/skyMoods|paper\/moods|paper\/glow|modes\/launches)\.ts$/;
 
 // The deploy's name, written into index.html only. The error reports carry it.
 const BUILD = process.env.KTM_BUILD ?? Date.now().toString(36);
