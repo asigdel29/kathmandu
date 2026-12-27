@@ -338,6 +338,15 @@ describe.each([5, -1])('a view that moves (terrain ring %i)', (outer) => {
     expect(log[asked]).toBe(`${tileId(C.i - 3, C.j + 1)}:1`);
   });
 
+  it('on the ground, asks for the outer rings once the full tiles are in', async () => {
+    const { s, log, all, release, pending } = roaming({ roam: false });
+    void s.update(at(0), false, 0);
+    for (let i = 0; i < 8; i++) await release([...pending.keys()][0]!);
+    expect(log.every((l) => l.endsWith(':0'))).toBe(true);
+    await all();
+    expect(s.loaded().size).toBe(ringTiles());
+  });
+
   it('does not ask for a tile that the view has left behind', async () => {
     const { s, log, all } = roaming();
     void s.update(at(0), false, 1);

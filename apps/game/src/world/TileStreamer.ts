@@ -331,17 +331,19 @@ export class TileStreamer {
 
   /**
    * The load to start now, chosen again each time a place is free, so the queue follows the camera. In play and behind the loading
-   * screen: the first view's tiles before the others, the full ring's variants (with `previews` on), its full tiles, then the outer
-   * rings, each nearest first. For the free camera: bare ground in the picture first, then what lacks detail there, then the same off the
+   * screen: the first view's tiles before the others, the full ring's variants (with `previews` on), its full tiles, and when those are in
+   * the outer rings, each nearest first. For the free camera: bare ground in the picture first, then what lacks detail there, then the same off the
    * screen, each nearest to the view's centre and to where it is heading.
    */
   private next(): Item | undefined {
     let best: Item | undefined, least = Infinity;
     const roam = this.roaming && this.frustum !== undefined;
     const gentle = this.startIds !== undefined && this.restBusy >= REST_CONCURRENT && performance.now() - this.restSince < REST_GENTLE_MS;
+    // in play the outer rings wait until the full tiles are in: those are what a walker stands on
+    const fulls = !roam && [...this.want].some(([id, lod]) => lod === 0 && this.need(id, 0) !== undefined && !this.failed.has(`${id}:0`));
     for (const [id, lod] of this.want) {
       const need = this.need(id, lod);
-      if (need === undefined) continue;
+      if (need === undefined || (fulls && lod !== 0)) continue;
       const preview = lod === 0 && need === BARE && this.canPreview(id);
       const key = `${id}:${lod}`;
       if (this.loading.has(key) || this.loading.has(`${key}p`) || (!preview && this.failed.has(key))) continue;
