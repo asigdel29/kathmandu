@@ -6,3 +6,4 @@ export * from './heightmap.ts';
 export * from './heroFrame.ts';
 export * from './range.ts';
 export * from './roadFlat.ts';
+export * from './overview.ts';

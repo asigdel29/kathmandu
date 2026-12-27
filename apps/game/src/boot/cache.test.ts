@@ -11,6 +11,7 @@ describe('what the cache keeps', () => {
     expect(isImmutable(`https://b.example/tiles/x14_y17/${HASH}/buildings.glb`)).toBe(true);
     expect(isImmutable(`https://b.example/tiles/x14_y17/${HASH}/lod1/buildings.glb`)).toBe(true);
     expect(isImmutable(`https://b.example/heroes/boudhanath/${HASH}/model.glb`)).toBe(true);
+    expect(isImmutable('https://b.example/overview/b20948f3bd5303ac/3_3.webp')).toBe(true);
   });
   it('leaves the page, the manifest, the sound, the range and the API to the network', () => {
     expect(isImmutable('https://h.example/')).toBe(false);

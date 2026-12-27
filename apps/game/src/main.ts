@@ -536,8 +536,8 @@ async function main(): Promise<void> {
   calm?.addEventListener('change', setLead);
   onSettings(setLead);
   const exploreInput = new ExploreInput(renderer.domElement);
-  // The far valley page: tiles that are not streamed in as full pages, drawn coarse, for a camera kilometres up.
-  const farField = new FarGate(async () => new (await import('./world/FarField.ts').catch(lose)).FarField(scene, config.worldBase, manifest));
+  // The valley overview: the picture of the whole grid that is drawn wherever a tile is not in.
+  const farField = new FarGate(async () => new (await import('./world/FarField.ts').catch(lose)).FarField(scene, config.worldBase, { maxSharp: tier === 'lite' ? 4 : 9, camera }));
   if (!lean) await farField.load(); // a test or a capture run has the far page where it always was
   addEventListener('online', () => { streamer.retry(); farField.retry(); heroes.prefetch(); }); // the network is back: the ground that did not come is asked for now
   // The paper sky, the far range (the valley rim and the Himalaya as a smooth surface cut into stepped card layers) and the named peaks: drawn in their own pass, loaded after the first frame and only when a low or high view needs them.
@@ -802,6 +802,7 @@ async function main(): Promise<void> {
   // its variant's place. A test or a capture run waits for the whole full-detail ring, so its frames do not depend on timing.
   // A start on foot waits for its full tiles and needs no variants first; they join once the first frame is up.
   streamer.previews = lean && Boolean(exploreStart);
+  streamer.landmarks = new Set(Object.values(manifest.heroes).map((h) => h.tile as TileId));
   // The rest of the ring is held back until the first frame is out: until then the one tile has the network and the thread to itself.
   let releaseTiles = (): void => {};
   if (exploreStart && lean) streamer.hold(new Promise<void>((r) => { releaseTiles = r; }));
@@ -1569,9 +1570,10 @@ async function main(): Promise<void> {
     void Promise.race([Promise.all(prefetchLate()), new Promise((r) => setTimeout(r, TILES_WAIT_MS))]).then(() => {
       performance.mark('ktm:tiles-released');
       releaseTiles();
-      // what else asks the network for something goes with the tiles, after the parts' code: the hero's and the far page's chunks, the people's cards
+      // what else asks the network for something goes with the tiles, after the parts' code: the hero's chunk, the people's cards
       heroes.prefetch();
-      void farField.load().catch(() => undefined);
+      // the overview waits until the loading screen is gone, so that its pictures do not hold the first tiles up (a start from far out asks for it at once)
+      void handedOff.then(() => farField.load()).catch(() => undefined);
     });
   } else releaseTiles();
   streamer.previews = lean;
