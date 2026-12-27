@@ -14,6 +14,9 @@ import { freeOfWalls } from './cameraArm.ts';
 import { dioramaPosition, yawOfHeading } from './FollowCamera.ts';
 import type { NavNodes } from './streetSnap.ts';
 
+// for the caller's world: the lakes are read only with the chooser, not before the first frame
+export { heroWaters } from '../world/heroWater.ts';
+
 /** The farthest a start is moved from the one wanted, m: the distance that a landmark's link already stands off. */
 export const MAX_MOVE_M = 60;
 /** Street points are tried this far apart along a way, m. */

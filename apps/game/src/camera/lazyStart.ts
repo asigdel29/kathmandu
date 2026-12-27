@@ -4,10 +4,10 @@
  */
 import type { Start, StartWorld } from './walkStart.ts';
 
-export async function lazyStart(load: () => Promise<typeof import('./walkStart.ts')>, world: () => StartWorld, wanted: Start, dist: number, tilt: number): Promise<Start | undefined> {
+export async function lazyStart(load: () => Promise<typeof import('./walkStart.ts')>, world: (kit: typeof import('./walkStart.ts')) => StartWorld, wanted: Start, dist: number, tilt: number): Promise<Start | undefined> {
   const kit = await load().catch(() => undefined);
   if (!kit) return undefined;
-  const from = performance.now(), start = kit.chooseStart(world(), wanted, dist, tilt);
+  const from = performance.now(), start = kit.chooseStart(world(kit), wanted, dist, tilt);
   performance.measure('ktm:walk-start', { start: from });
   return start;
 }
