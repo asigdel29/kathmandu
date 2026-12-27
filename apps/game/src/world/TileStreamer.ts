@@ -299,7 +299,8 @@ export class TileStreamer {
 
   /** Let tiles go until no more are held than a full ring and `spareTiles`. */
   private trim(): void {
-    while (this.kept.size > 0 && this.want.size + this.kept.size > ringTiles() + this.spareTiles) {
+    const room = Math.max(ringTiles(), this.want.size) + this.spareTiles;
+    while (this.kept.size > 0 && this.want.size + this.kept.size > room) {
       let first: TileId | undefined;
       for (const id of this.kept) { if (!this.inView(id)) { first = id; break; } first ??= id; }
       this.unload(first!, false);
