@@ -6,6 +6,7 @@ import type { PrintReply, PrintRequest } from './printWorker.ts';
 import { jobKey, type PrintJob, type Share } from './jobs.ts';
 import { paceByFrame } from '../../frame.ts';
 import { behindTheScreen, poolSize } from '../../boot/width.ts';
+import { readbackIsSlow } from '../lib/paperkit-2d.js';
 import { prepaint, releasePrints, replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
 
 /** Milliseconds a frame spends copying the worker's pictures onto canvases (the next picture waits for the next frame). */
@@ -153,7 +154,8 @@ class PrintService {
    * The record of a build's prints, drawn in a worker. One caller consumes it (the pictures are released once replayed);
    * asking again for a build that is still in flight returns the same record, so ask once per build.
    * `always` uses the worker even while `enabled` is off: for a build that would stop the page for seconds on this thread.
-   * `shared` draws its prints on several workers at once, all but one of them: for a long job the player waits for.
+   * `shared` draws its prints on several workers at once, all but one of them: for a long job the player waits for. Not in WebKit (every
+   * browser on an iPhone): the memory was higher there at the end of the loading screen, and iOS stops a page that takes too much.
    */
   prepare(job: PrintJob, always = false, shared = false): Promise<PrintRecord[] | undefined> {
     const pool = always || this.enabled ? this.workers() : [];
@@ -161,7 +163,7 @@ class PrintService {
     const key = jobKey(job);
     const have = this.inflight.get(key);
     if (have) return have;
-    const of = shared ? Math.min(MAX_SHARES, pool.length - 1) : 1;
+    const of = shared && !readbackIsSlow() ? Math.min(MAX_SHARES, pool.length - 1) : 1;
     const p = (of > 1 ? this.askShares(job, of) : this.ask(job)).then(async (records) => {
       this.inflight.delete(key);
       // a warm-up that fails (no canvas memory left) must still answer: the caller then builds on its own, or fails alone

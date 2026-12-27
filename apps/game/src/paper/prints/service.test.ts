@@ -177,9 +177,9 @@ describe('a job shared between the workers', () => {
   type Sent = { id: number; job: { kind: string; name?: string }; share?: { part: number; of: number } };
   const hero = { kind: 'hero', slug: 'h' } as unknown as Parameters<Awaited<ReturnType<typeof load>>['prepare']>[0];
   /** The service with this many workers. */
-  const withWorkers = async (n: number) => {
+  const withWorkers = async (n: number, userAgent = '') => {
     const prints = await load();
-    vi.stubGlobal('navigator', { hardwareConcurrency: n + 1 });
+    vi.stubGlobal('navigator', { hardwareConcurrency: n + 1, userAgent });
     (await import('../../boot/width.ts')).behindTheScreen.on = true;
     return prints;
   };
@@ -221,6 +221,18 @@ describe('a job shared between the workers', () => {
     void prints.prepare(hero, false, true);
     // a pool has two workers at the least, unless one could not start
     expect(sent().map((m) => [m.job.kind, m.share])).toEqual([['hero', undefined]]);
+  });
+
+  it.each([
+    ['Safari on an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', false],
+    ['Chrome on an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138.0.7204.33 Mobile/15E148 Safari/604.1', false],
+    ['Chrome on an iPad that asks for desktop pages', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138 Version/11.1.1 Safari/605.1.15', false],
+    ['Safari on a Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15', false],
+    ['Chrome on Android', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36', true],
+  ])('is shared in Chromium alone: %s', async (_, userAgent, split) => {
+    const prints = await withWorkers(3, userAgent);
+    void prints.prepare(hero, false, true);
+    expect(sent().map((m) => m.share)).toEqual(split ? [{ part: 0, of: 2 }, { part: 1, of: 2 }] : [undefined]);
   });
 
   it('asks for a share that failed one more time, and says so', async () => {
