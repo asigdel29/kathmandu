@@ -85,5 +85,4 @@ export class BoatSim {
 
   /** Speed through the water along the heading, m/s. */
   get speed(): number { return this.rower.speed; }
-  get level(): number { return this.water.levelAt(this.x, this.z) ?? 0; }
 }

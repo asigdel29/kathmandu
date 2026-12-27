@@ -12,7 +12,6 @@ describe('BoatSim', () => {
     run(b, 6, { row: true, back: false, turn: 0 });
     expect(b.z).toBeGreaterThan(-25);
     expect(Math.abs(b.x)).toBeLessThan(0.01);
-    expect(b.level).toBe(4);
   });
 
   it('is stopped by a bank it meets square: the hull stays in the water and the way is lost', () => {
