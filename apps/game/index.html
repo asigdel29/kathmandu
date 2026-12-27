@@ -26,6 +26,9 @@ html,body{margin:0;height:100%;background:#d9cbb0;overflow:hidden}
 #boot .slot{position:relative;margin-top:20px;height:12px;border-radius:2px 3px 2px 3px;background:#b9a98a;box-shadow:inset 1px 1px 2px rgb(59 42 31/.65),0 0 0 1px rgb(59 42 31/.7),1px 1px 0 #f8f0de;overflow:hidden}
 #boot .fill{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(#b0533a,#8e3f2d);box-shadow:inset 0 1px 0 rgb(248 240 222/.7);transition:transform 220ms cubic-bezier(.23,1,.32,1)}
 #boot .note{margin:12px 0 0;font:600 10.5px/1.3 Georgia,'Times New Roman',serif;letter-spacing:.16em;text-transform:uppercase;color:#5a3a28}
+/* the start that did not download */
+#boot .note.lost{font-size:14px;letter-spacing:0;text-transform:none}
+#boot button{margin-top:14px;min-width:120px;min-height:44px;font:600 14px/1 Georgia,'Times New Roman',serif;color:#f8f0de;background:#8e3f2d;border:1px solid #3b2a1f;border-radius:3px 4px 3px 5px}
 @media (prefers-reduced-motion:reduce){#boot .fill{transition:none}#boot.gone{transition:opacity 120ms linear}}
 </style>
 <script>
@@ -48,6 +51,41 @@ html,body{margin:0;height:100%;background:#d9cbb0;overflow:hidden}
   window.__ktmTrap = { note: note, attach: function (f) { sink = f; q.splice(0).forEach(function (a) { f(a[0], a[1], a[2]); }); } };
   addEventListener('error', function (e) { if (e instanceof ErrorEvent) note('error', e.error || e.message); });
   addEventListener('unhandledrejection', function (e) { note('rejection', e.reason); });
+})();
+</script>
+<script>
+// A script of the first frame that does not download: the game's own notices are in those scripts, so this one is here (#807). The page
+// reloads by itself one time in a tab's life, never again, and not at all where that cannot be remembered; then a text and a button.
+// The entry script's own failure is an event on its tag, which does not bubble; the game's, imported by the entry, is told by boot/entry.ts.
+(function () {
+  if (document.documentElement.classList.contains('no-boot')) return;
+  var told = false;
+  var say = function () {
+    var boot = document.getElementById('boot'), note = document.getElementById('boot-note'), button = document.createElement('button');
+    boot.setAttribute('role', 'alert');
+    ['label', 'valuemin', 'valuemax', 'valuenow'].forEach(function (a) { boot.removeAttribute('aria-' + a); });
+    boot.querySelector('.slot').remove();
+    note.className += ' lost';
+    note.textContent = 'The game did not load. Check your connection, then reload.';
+    button.type = 'button'; button.textContent = 'Reload';
+    button.onclick = function () { location.reload(); };
+    note.after(button);
+  };
+  window.__ktmNoStart = function () {
+    if (told) return;
+    told = true;
+    try {
+      if (!sessionStorage.getItem('ktm.reloaded')) {
+        sessionStorage.setItem('ktm.reloaded', '1');
+        if (sessionStorage.getItem('ktm.reloaded')) { location.reload(); return; }
+      }
+    } catch (e) { /* no storage: no reload */ }
+    if (document.readyState === 'loading') addEventListener('DOMContentLoaded', say); else say();
+  };
+  addEventListener('error', function (e) {
+    var s = e.target;
+    if (s instanceof HTMLScriptElement && s.type === 'module' && s.src.indexOf(location.origin + '/') === 0) window.__ktmNoStart();
+  }, true);
 })();
 </script>
 <link rel="stylesheet" href="/src/style.css"/></head>

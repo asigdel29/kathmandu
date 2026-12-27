@@ -91,3 +91,39 @@ test('the Nepali words not downloaded, before the game is up, is said once it is
   await blockOnce(page, /\/strings\.ne[^/]*\.(ts|js)(\?.*)?$/, '/?traffic=0&peds=0&lang=ne');
   await expect(notice(page)).toContainText('did not load', { timeout: 300_000 });
 });
+
+/** A player's start, loading screen too, with the files that match never downloaded. Returns how many times the page was loaded. */
+const neverLoads = async (page: Page, file: RegExp): Promise<() => number> => {
+  let loads = 0;
+  page.on('request', (r) => { if (r.isNavigationRequest()) loads++; });
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+  await page.route(file, (route) => route.abort());
+  return () => loads;
+};
+const ENTRY = /\/src\/boot\/entry\.ts/, GAME = /\/src\/main\.ts/;
+
+for (const [what, file] of [['the entry script', ENTRY], ['the game', GAME]] as const) {
+  test(`${what} not downloaded at the start: one reload by itself, then a text and a button (#807)`, async ({ page }) => {
+    test.setTimeout(420_000);
+    const loads = await neverLoads(page, file);
+    await page.goto('/?traffic=0&peds=0');
+    const button = page.locator('#boot button');
+    await expect(button).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('#boot')).toContainText('The game did not load');
+    await page.waitForTimeout(3000);
+    expect(loads(), 'page loads').toBe(2);
+    // the button starts the game once the file can be had
+    await page.unroute(file);
+    await button.click();
+    await page.waitForFunction(() => (window as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 300_000 });
+  });
+}
+
+test('without a session storage a start that did not download is said at once, with no reload (#807)', async ({ page }) => {
+  const loads = await neverLoads(page, GAME);
+  await page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get: () => { throw new DOMException('denied', 'SecurityError'); } }));
+  await page.goto('/?traffic=0&peds=0');
+  await expect(page.locator('#boot button')).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(3000);
+  expect(loads(), 'page loads').toBe(1);
+});
