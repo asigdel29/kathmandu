@@ -1213,6 +1213,8 @@ async function main(): Promise<void> {
   // Ahead of the rides: a link that starts a ride runs `doAction` before the frame loop, and it needs these made by then.
   let modeBusy = false;
   let queuedMode: 'walk' | 'explore' | undefined;
+  /** Whether the walk that waits in `queuedMode` was asked for, so that its start may move. */
+  let queuedChoose = true;
   const showMode = (m: 'explore' | 'walk') => {
     cameraUi.setMode(m); menus.setCameraMode(m);
     // A manual reload comes back as the Reload button does: on foot where the walker is, or in the view (#788).
@@ -1223,10 +1225,10 @@ async function main(): Promise<void> {
   /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
   const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
   /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
-  const toWalk = async (): Promise<void> => {
+  const toWalk = async (choose = true): Promise<void> => {
     if (director.mode !== 'explore') return;
     pendingExplore = undefined; // back on foot: what waited for the map camera is not wanted any more
-    if (modeBusy || director.flying) { queuedMode = 'walk'; return; }
+    if (modeBusy || director.flying) { queuedMode = 'walk'; queuedChoose = choose; return; }
     modeBusy = true;
     try {
       const v = { ...director.view };
@@ -1241,7 +1243,8 @@ async function main(): Promise<void> {
       const gy0 = groundY(v.x, v.z);
       // he stands on the nearest street or path when the point under the centre is inside a block
       const street = streetSpot(v.x, v.z, v.heading);
-      const better = await betterStart(street, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG);
+      // only a walk asked for is moved: a vehicle starts where the player pointed
+      const better = choose ? await betterStart(street, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG) : undefined;
       if (director.mode !== 'explore' || director.flying) return;
       const at = better ?? street;
       const gy = better || street.moved > 0 ? groundY(at.x, at.z) : gy0;
@@ -1259,10 +1262,10 @@ async function main(): Promise<void> {
    */
   const ensureWalk = async (landed = true): Promise<void> => {
     if (director.mode !== 'explore') return;
-    await toWalk();
+    await toWalk(false);
     for (let i = 0; i < 250 && (director.mode === 'explore' || modeBusy || (landed && director.flying)); i++) {
       await new Promise<void>((r) => setTimeout(r, 40));
-      if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk();
+      if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk(false);
     }
   };
   /** Exit: the camera moves back out to the map camera over the same spot and heading. */
@@ -1752,7 +1755,7 @@ async function main(): Promise<void> {
       if (!menuOpen && !busy) { if (director.mode === 'explore') void toWalk(); else toExplore(); }
     }
     // a button pressed in the middle of a hand-off waits for it to land, then goes
-    if (queuedMode && !director.flying && !modeBusy) { const q = queuedMode; queuedMode = undefined; if (q === 'walk' && director.mode === 'explore') void toWalk(); else if (q === 'explore' && director.mode === 'walk') toExplore(); }
+    if (queuedMode && !director.flying && !modeBusy) { const q = queuedMode; queuedMode = undefined; if (q === 'walk' && director.mode === 'explore') void toWalk(queuedChoose); else if (q === 'explore' && director.mode === 'walk') toExplore(); }
     const written = director.hashToWrite(performance.now());
     // the map camera's own actions: what waited for it, the tour, and Photo mode's lens limits
     if (pendingExplore) {
