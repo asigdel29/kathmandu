@@ -957,13 +957,7 @@ async function main(): Promise<void> {
   // Parked vehicles at the taxi_spawn props of the loaded lod-0 tiles, else one of each type near the spawn.
   const spawnParked = async () => {
     const K = driveKit!;
-    const spawnTiles = [...streamer.loaded().values()].flatMap((t) => (t.lod === 0 && t.props ? [{ origin: tileOrigin(t.id), props: t.props.props }] : []));
-    const spawns = K.propSpawns(spawnTiles, start);
-    const spawnList = spawns.length > 0 ? spawns : K.fallbackSpawns(start, lookAt);
-    await Promise.all([...new Set(spawnList.map((s) => s.type))].map((type) => K.prepareVehicleType(type, look.paper, K.tunings.vehicles[type]))); // their cards, printed in the print worker
-    for (const s of spawnList) {
-      vehicles.push(new K.Vehicle(scene, s.type, K.tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
-    }
+    vehicles.push(...await K.standVehicles(K.parkedSpawns(streamer.loaded().values(), start, lookAt), scene, look.paper, groundY));
   };
   // The first frame stands on the tile's LOD-1 variant, which has no props: the parked vehicles are set out once the full tile
   // is in (the player is in Explore until then, and Walk waits for that tile).
@@ -976,8 +970,7 @@ async function main(): Promise<void> {
     // the roster line-up: one parked vehicle of each named type in a row across the view
     const K = driveKit;
     const kinds = config.garage.map((type) => ({ type, width: K.tunings.vehicles[type].width }));
-    await Promise.all([...new Set(config.garage)].map((type) => K.prepareVehicleType(type, look.paper, K.tunings.vehicles[type])));
-    for (const s of K.lineupSpawns(start, lookAt, kinds)) vehicles.push(new K.Vehicle(scene, s.type, K.tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
+    vehicles.push(...await K.standVehicles(K.lineupSpawns(start, lookAt, kinds), scene, look.paper, groundY));
   }
 
   // What stops the hero on foot besides walls: the cars of the traffic and the vehicles parked or left standing.
