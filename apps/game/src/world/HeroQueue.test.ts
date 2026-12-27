@@ -7,7 +7,7 @@ import boudhanath from '../../../../world/heroes/boudhanath/paper.json';
 import { fakePaper } from '../paper/landmarks/testkit.ts';
 import { prints } from '../paper/prints/service.ts';
 import { behindTheScreen } from '../boot/width.ts';
-import { heroReach, HeroLoader, NEAR_HERO_M, SOON_HERO_M } from './HeroLoader.ts';
+import { heroReach, HeroLoader, NEAR_HERO_M, PRINT_PAUSE_MS, SOON_HERO_M } from './HeroLoader.ts';
 
 const at = (x: number) => ({ tile: 'x12_y18', ...localToLonLat(x, 0), rotationDeg: 0, scale: 1, paper: boudhanath });
 const manifest = Manifest.parse({
@@ -90,6 +90,31 @@ describe('the paper landmarks queue', () => {
     prepare.mockRestore();
     vi.unstubAllGlobals();
     behindTheScreen.on = false;
+  }, 30_000);
+
+  it('on a phone asks for the two around the player together behind the loading screen, and builds them without a pause', async () => {
+    const answers: (() => void)[] = [];
+    const prepare = vi.spyOn(prints, 'prepare').mockImplementation(() => new Promise((resolve) => { answers.push(() => resolve(undefined)); }));
+    const two = Manifest.parse({ ...manifest, heroes: { one: at(20), two: at(SOON_HERO_M - 100) } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', two, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), budget: 100e6, later: new Promise<void>(() => {}) });
+    void loader.update(loaded);
+    await vi.waitFor(() => expect(answers.length).toBe(2));
+    expect(loader.groups().size).toBe(0);
+    const t0 = Date.now();
+    for (const answer of answers) answer();
+    await vi.waitFor(() => expect(loader.groups().size).toBe(2), { timeout: 20_000 });
+    expect(Date.now() - t0).toBeLessThan(PRINT_PAUSE_MS);
+    prepare.mockRestore();
+  }, 30_000);
+
+  it('on a phone prints one landmark at a time once the game is up', async () => {
+    const prepare = vi.spyOn(prints, 'prepare').mockImplementation(() => new Promise(() => {}));
+    const two = Manifest.parse({ ...manifest, heroes: { one: at(20), two: at(SOON_HERO_M - 100) } });
+    const loader = new HeroLoader(new THREE.Scene(), 'https://example.com/world/', two, () => 1400, { paper: fakePaper(), focus: () => ({ x: 0, z: 0 }), budget: 100e6 });
+    void loader.update(loaded);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(prepare).toHaveBeenCalledTimes(1);
+    prepare.mockRestore();
   }, 30_000);
 
   it('builds one whose cards are in while a nearer print is still open', async () => {
