@@ -56,6 +56,7 @@ html,body{margin:0;height:100%;background:#d9cbb0;overflow:hidden}
 <script>
 // A script of the first frame that does not download: the game's own notices are in those scripts, so this one is here (#807). The page
 // reloads by itself one time in a tab's life, never again, and not at all where that cannot be remembered; then a text and a button.
+// It asks for itself first: on a dead line a reload loses the page (Chromium) or leaves it as it is, with no word (WebKit).
 // The entry script's own failure is an event on its tag, which does not bubble; the game's, imported by the entry, is told by boot/entry.ts.
 (function () {
   if (document.documentElement.classList.contains('no-boot')) return;
@@ -71,16 +72,27 @@ html,body{margin:0;height:100%;background:#d9cbb0;overflow:hidden}
     button.onclick = function () { location.reload(); };
     note.after(button);
   };
+  var later = function () { if (document.readyState === 'loading') addEventListener('DOMContentLoaded', say); else say(); };
   window.__ktmNoStart = function () {
     if (told) return;
     told = true;
     try {
       if (!sessionStorage.getItem('ktm.reloaded')) {
         sessionStorage.setItem('ktm.reloaded', '1');
-        if (sessionStorage.getItem('ktm.reloaded')) { location.reload(); return; }
+        if (sessionStorage.getItem('ktm.reloaded')) {
+          var asked = Date.now();
+          fetch(location.href, { cache: 'reload', signal: AbortSignal.timeout(30000) }).then(function (r) {
+            if (!r.ok) throw r.status;
+            return r.text();
+          }).then(function () {
+            location.reload();
+            setTimeout(later, 10000 + 2 * (Date.now() - asked)); // the line went after the answer: a reload that comes takes this page, and the timer, away
+          }).catch(later);
+          return;
+        }
       }
     } catch (e) { /* no storage: no reload */ }
-    if (document.readyState === 'loading') addEventListener('DOMContentLoaded', say); else say();
+    later();
   };
   addEventListener('error', function (e) {
     var s = e.target;

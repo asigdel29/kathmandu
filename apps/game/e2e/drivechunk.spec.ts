@@ -127,3 +127,14 @@ test('without a session storage a start that did not download is said at once, w
   await page.waitForTimeout(3000);
   expect(loads(), 'page loads').toBe(1);
 });
+
+test('a connection that drops while the game is on its way is said at once, on the page (#807)', async ({ page, context }) => {
+  let loads = 0;
+  page.on('request', (r) => { if (r.isNavigationRequest()) loads++; });
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+  await page.route(GAME, async (route) => { await context.setOffline(true); await route.abort(); });
+  await page.goto('/?traffic=0&peds=0');
+  await expect(page.locator('#boot button')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#boot')).toContainText('The game did not load');
+  expect(loads, 'page loads').toBe(1);
+});
