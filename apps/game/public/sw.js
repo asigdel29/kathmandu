@@ -1,8 +1,8 @@
 // The cache of what never changes under its name: the game's code (`/assets/<name>-<hash>.js`), the tiles (`/tiles/<id>/<64-hex inputs hash>/...`)
-// and the paper heroes (`/heroes/<slug>/<64-hex>/...`). A file like that is the same bytes forever, so it is read from the cache before the network:
+// the paper heroes (`/heroes/<slug>/<64-hex>/...`) and the valley overview (`/overview/<16-hex>/...`). A file like that is the same bytes forever, so it is read from the cache before the network:
 // a repeat visit takes the whole start set from here. The manifest, the page and the API are never cached: they always go to the network.
 const CACHE = 'ktm-immutable-v1';
-const IMMUTABLE = /\/(?:assets\/[^/]+-[\w-]{6,}\.(?:js|css)|tiles\/x\d+_y\d+\/[0-9a-f]{64}\/.+|heroes\/[^/]+\/[0-9a-f]{64}\/.+)$/;
+const IMMUTABLE = /\/(?:assets\/[^/]+-[\w-]{6,}\.(?:js|css)|tiles\/x\d+_y\d+\/[0-9a-f]{64}\/.+|heroes\/[^/]+\/[0-9a-f]{64}\/.+|overview\/[0-9a-f]{16}\/.+)$/;
 
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (event) => {

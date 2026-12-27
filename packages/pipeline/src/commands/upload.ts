@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
-import { parseTileId, RANGE_KEYS } from '@ktm/geo';
+import { OVERVIEW, overviewBlocks, parseTileId, RANGE_KEYS } from '@ktm/geo';
 import { TileMeta, type Manifest } from '@ktm/schema';
 import { PATHS } from '../paths.ts';
 import { lod1Dir, readLod1 } from '../build/lod1.ts';
@@ -61,6 +61,15 @@ export function rangeUploads(distDir: string = PATHS.dist): UploadItem[] {
 
 function rangeBuilt(distDir: string): boolean {
   return existsSync(`${distDir}/range/range.bin.gz`) && existsSync(`${distDir}/range/peaks.json`);
+}
+
+/** The valley overview the game reads (`bun run pipeline overview`), under its hash: heights, the whole picture and every block. */
+export function overviewUploads(distDir: string = PATHS.dist): UploadItem[] {
+  const dir = `overview/${OVERVIEW.hash}`;
+  return ['heights.bin', 'base.webp', ...overviewBlocks().map((b) => `${b.key}.webp`)].map((f) => {
+    if (!existsSync(`${distDir}/${dir}/${f}`)) throw new Error(`${dir}/${f} is missing: run bun run pipeline overview`);
+    return { file: `${distDir}/${dir}/${f}`, key: `${dir}/${f}`, contentType: f.endsWith('.webp') ? 'image/webp' : 'application/octet-stream', cacheControl: IMMUTABLE, skipIfExists: true };
+  });
 }
 
 /** Both manifest files (the game reads the compact one first, so one never goes up without the other), with the far range when it was built: a world rebuild that skipped the range still publishes its manifest. */
@@ -177,6 +186,7 @@ export async function run(args: string[]): Promise<void> {
     return upload(rangeUploads());
   }
   if (a === '--places') return upload([placesUpload()]);
+  if (a === '--overview') return upload(overviewUploads());
   if (a === '--lod1') {
     const ids = args.slice(1);
     if (!ids.length) throw new Error('usage: bun run pipeline upload --lod1 <tile> [<tile> ...]');
@@ -196,6 +206,6 @@ export async function run(args: string[]): Promise<void> {
     console.log(`${slug}: model ${model.sha256}, ${model.triangles} triangles recorded in hero.json`);
     return;
   }
-  if (!a || a.startsWith('--')) throw new Error('usage: bun run pipeline upload <tile> [<tile> ...] | --lod1 <tile> [<tile> ...] | --manifest | --range | --places | --inputs <tile> | --hero <slug>');
+  if (!a || a.startsWith('--')) throw new Error('usage: bun run pipeline upload <tile> [<tile> ...] | --lod1 <tile> [<tile> ...] | --manifest | --range | --overview | --places | --inputs <tile> | --hero <slug>');
   return upload(args.flatMap((id) => tileUploads(id)));
 }
