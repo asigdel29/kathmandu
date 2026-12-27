@@ -5,7 +5,7 @@ export const FAR_FROM_M = 1500;
 
 /**
  * Stands in for the valley overview (FarField), whose code is a chunk of its own: the loading screen waits for none of it. The
- * chunk is asked for right after the first tiles, or at once when the camera looks from farther than `FAR_FROM_M`.
+ * chunk is asked for when the loading screen has gone, or at once when the camera looks from farther than `FAR_FROM_M`.
  */
 export class FarGate {
   private real?: FarField;

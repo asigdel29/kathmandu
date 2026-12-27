@@ -7,6 +7,12 @@ it('wants 3x3 at lod0, 7x7 at lod1 and leaves the rest to the overview, clipped 
   expect(d.get('x14_y17')).toBe(0); expect(d.get('x16_y17')).toBe(1); expect(d.has('x18_y17')).toBe(false);
   expect([...desiredTiles({ i: 0, j: 0 }).keys()]).toHaveLength(16);
 });
+it('keeps a landmark tile as bare ground out to five tiles, and lets it go with the rest from far out', () => {
+  const c = { i: 14, j: 17 }, marks = new Set(['x19_y17', 'x20_y17', 'x14_y18'] as const);
+  const d = desiredTiles(c, 0, marks);
+  expect(d.get('x19_y17')).toBe(2); expect(d.has('x20_y17')).toBe(false); expect(d.get('x14_y18')).toBe(0);
+  expect(desiredTiles(c, 2, marks).size).toBe(0);
+});
 it('thins the rings for a far camera: no full-detail tiles from 1.5 km, nothing at all from 5 km', () => {
   const c = { i: 14, j: 17 };
   const mid = desiredTiles(c, 1);

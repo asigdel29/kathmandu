@@ -1,8 +1,11 @@
-import { inGrid, tileId, type TileId, type TileIndex } from '@ktm/geo';
+import { inGrid, parseTileId, tileId, type TileId, type TileIndex } from '@ktm/geo';
 import type { Lod } from './TileLoader.ts';
 /** How far out each level of detail reaches (tiles from the centre; -1 = not at all). */
 export type Radii = Record<Lod, number>;
 export const RADIUS: Radii = { 0: 1, 1: 3, 2: -1 };
+
+/** Tiles with a landmark reach farther out, as bare ground: a landmark stands only on a tile that is in, and it shows from far. */
+export const LANDMARK_RING = 5;
 
 /**
  * The free camera streams less detail the farther out it is: full detail only while the view is close, the plain card
@@ -19,7 +22,7 @@ export function ringLevel(dist: number, previous = 0): 0 | 1 | 2 {
   return level as 0 | 1 | 2;
 }
 
-export function desiredTiles(c: TileIndex, level = 0): Map<TileId, Lod> {
+export function desiredTiles(c: TileIndex, level = 0, landmarks?: ReadonlySet<TileId>): Map<TileId, Lod> {
   const r = RING_LEVELS[level] ?? RADIUS;
   const reach = Math.max(r[0], r[1], r[2]);
   const out = new Map<TileId, Lod>();
@@ -27,6 +30,10 @@ export function desiredTiles(c: TileIndex, level = 0): Map<TileId, Lod> {
     if (!inGrid(c.i + di, c.j + dj)) continue;
     const d = Math.max(Math.abs(di), Math.abs(dj));
     out.set(tileId(c.i + di, c.j + dj), d <= r[0] ? 0 : d <= r[1] ? 1 : 2);
+  }
+  if (reach >= 0) for (const id of landmarks ?? []) {
+    const t = parseTileId(id);
+    if (!out.has(id) && Math.max(Math.abs(t.i - c.i), Math.abs(t.j - c.j)) <= LANDMARK_RING) out.set(id, 2);
   }
   return out;
 }

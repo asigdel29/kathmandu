@@ -4,7 +4,7 @@
  */
 
 /** The files that never change under their name (the same rule as the worker's): the game's code, the tiles, the paper heroes. */
-export const IMMUTABLE = /\/(?:assets\/[^/]+-[\w-]{6,}\.(?:js|css)|tiles\/x\d+_y\d+\/[0-9a-f]{64}\/.+|heroes\/[^/]+\/[0-9a-f]{64}\/.+)$/;
+export const IMMUTABLE = /\/(?:assets\/[^/]+-[\w-]{6,}\.(?:js|css)|tiles\/x\d+_y\d+\/[0-9a-f]{64}\/.+|heroes\/[^/]+\/[0-9a-f]{64}\/.+|overview\/[0-9a-f]{16}\/.+)$/;
 
 export const isImmutable = (url: string): boolean => {
   try { return IMMUTABLE.test(new URL(url, 'http://x/').pathname); } catch { return false; }

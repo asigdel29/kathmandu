@@ -86,7 +86,7 @@ export function gridHeights(read: (id: string) => Float32Array | undefined, step
 
 /**
  * `overview` paints the picture of the whole valley that the game lays over a coarse terrain wherever a tile is not in
- * (docs/contracts.md section 11): roofs, roads, water, green land and the relief, from the same features as the tiles.
+ * (docs/contracts.md section 16): roofs, roads, water, green land and the relief, from the same features as the tiles.
  *   dist/overview/<hash>/heights.bin   the terrain, a sample every 100 m
  *   dist/overview/<hash>/base.webp     the whole valley in one picture
  *   dist/overview/<hash>/<c>_<r>.webp  one block of 5 x 5 tiles, sharper

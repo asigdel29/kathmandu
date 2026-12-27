@@ -1,7 +1,7 @@
 /**
  * The valley overview: one picture of the whole grid (roofs, roads, water, relief) laid over a coarse terrain, drawn wherever a
  * tile is not in. It is what the free camera sees of ground that has not arrived yet and of everything beyond the rings, so the
- * page is never empty. The files are painted by `bun run pipeline overview` (docs/contracts.md section 11): the heights and one
+ * page is never empty. The files are painted by `bun run pipeline overview` (docs/contracts.md section 16): the heights and one
  * picture of the whole valley come first and stay, and the sharper pictures of the blocks near the view come and go.
  */
 import * as THREE from 'three';
@@ -16,6 +16,10 @@ export { FAR_FROM_M };
 export const BASE_FROM_M = 14_000;
 /** Block pictures asked for at one time. */
 const MAX_CONCURRENT = 3;
+/** The wanted blocks are worked out this often, ms. */
+const LOOK_MS = 200;
+/** Half the height that one tile's ground may span, for the test of what the camera sees. */
+const RELIEF_M = 250;
 /** The overview lies this much under the tiles' ground, so that a tile's edge is never cut by it. */
 const DROP_M = 1.5;
 /** Past the edge of the grid the ground goes on this far as a mirror image that fades to plain paper, so a view across the edge has no hole. */
@@ -27,14 +31,26 @@ const Z_MIN = GRID.zMax - GRID.rows * TILE_SIZE_M;
 const PER_TILE = TILE_SIZE_M / OVERVIEW_SAMPLE_M;
 const WIDE_M = GRID.cols * TILE_SIZE_M, DEEP_M = GRID.rows * TILE_SIZE_M;
 
-interface Block extends OverviewBlock { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; base: THREE.Texture; x: number; z: number; sharp?: THREE.Texture; used: number }
+interface Block extends OverviewBlock { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; base: THREE.Texture; x: number; z: number; sharp?: THREE.Texture; used: number; /** When it is asked for again after a failure (`performance.now`, ms). */ notBefore: number }
 
-/** The blocks whose own picture the view wants, nearest first: those within reach of the point it looks at, `max` at most. */
-export function wantedBlocks<T extends { x: number; z: number; cols: number; rows: number }>(blocks: readonly T[], at: { x: number; z: number }, dist: number, max: number): T[] {
+/**
+ * The blocks whose own picture the view wants, nearest first and `max` at most: those with a tile's place that `bare` says shows the
+ * overview, within reach of the point the camera looks at.
+ */
+export function wantedBlocks<T extends { x: number; z: number; cols: number; rows: number }>(blocks: readonly T[], at: { x: number; z: number }, dist: number, max: number, bare: (x: number, z: number) => boolean): T[] {
   if (dist <= 0 || dist > BASE_FROM_M) return [];
-  const reach = Math.max(1500, dist * 1.1);
-  const off = (b: T) => Math.hypot(Math.max(b.x - at.x, 0, at.x - b.x - b.cols * TILE_SIZE_M), Math.max(b.z - at.z, 0, at.z - b.z - b.rows * TILE_SIZE_M));
-  return blocks.map((b) => [b, off(b)] as const).filter(([, d]) => d <= reach).sort((a, b) => a[1] - b[1]).slice(0, max).map(([b]) => b);
+  const reach = Math.max(1500, dist * 1.5), out: { b: T; d: number }[] = [];
+  const off = (x: number, z: number, w: number, h: number) => Math.hypot(Math.max(x - at.x, 0, at.x - x - w), Math.max(z - at.z, 0, at.z - z - h));
+  for (const b of blocks) {
+    if (off(b.x, b.z, b.cols * TILE_SIZE_M, b.rows * TILE_SIZE_M) > reach) continue;
+    let d = Infinity;
+    for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) {
+      const x = b.x + c * TILE_SIZE_M, z = b.z + r * TILE_SIZE_M, o = off(x, z, TILE_SIZE_M, TILE_SIZE_M);
+      if (o <= reach && o < d && bare(x, z)) d = o;
+    }
+    if (d < Infinity) out.push({ b, d });
+  }
+  return out.sort((p, q) => p.d - q.d).slice(0, max).map(({ b }) => b);
 }
 
 async function picture(url: string): Promise<THREE.Texture> {
@@ -43,6 +59,7 @@ async function picture(url: string): Promise<THREE.Texture> {
   const t = new THREE.Texture(bitmap);
   t.flipY = false; // the bitmap is turned already: a turn at the upload is slow
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  t.onUpdate = () => { bitmap.close(); t.onUpdate = () => {}; }; // on the graphics chip now: the copy in memory is let go
   t.needsUpdate = true;
   return t;
 }
@@ -53,18 +70,23 @@ export class FarField {
   private margin = new THREE.Group();
   private blocks: Block[] = [];
   private heights?: Float32Array;
+  /** The picture of the whole valley, kept from a start whose heights did not come. */
+  private whole?: THREE.Texture;
   /** One texel per tile: 255 where the tile's own ground is drawn. */
   private mask = new THREE.DataTexture(new Uint8Array(GRID.cols * GRID.rows), GRID.cols, GRID.rows, THREE.RedFormat);
   private masked = new Set<string>();
   private starting = false;
   private asking = new Set<string>();
-  /** When what did not come is asked for again (`performance.now`, ms). */
-  private notBefore = 0;
+  /** When a start that failed is tried again (`performance.now`, ms). */
+  private startAt = 0;
   private tick = 0;
+  /** When the wanted blocks are worked out next (`performance.now`, ms). */
+  private nextLook = 0;
+  private want: Block[] = [];
   private readonly dir: string;
 
-  /** `maxSharp`: block pictures held at once (about 5 MB of graphics memory each). */
-  constructor(scene: THREE.Scene, base: string, private opts: { maxSharp: number }) {
+  /** `maxSharp`: block pictures held at once (about 5 MB of graphics memory each). `camera`: only what it sees is worth a block's own picture. */
+  constructor(scene: THREE.Scene, base: string, private opts: { maxSharp: number; camera: THREE.Camera }) {
     this.dir = `${base}overview/${OVERVIEW.hash}/`;
     this.group.name = 'valley-overview';
     this.mask.unpackAlignment = 1;
@@ -83,19 +105,26 @@ export class FarField {
     if (this.starting || this.blocks.length) return;
     this.starting = true;
     try {
-      const [bytes, base] = await Promise.all([
-        tileFile(`${this.dir}heights.bin`, (r) => new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
-        picture(`${this.dir}base.webp`),
-      ]);
-      if (!bytes) throw new Error('heights.bin: 404');
-      this.heights = decodeOverviewHeights(bytes);
-      for (const b of overviewBlocks()) this.blocks.push(this.build(b, this.heights, base));
-    } catch (e) { this.lost('valley overview', e); } finally { this.starting = false; }
+      // each is kept when the other fails, so a second try asks only for what is missing
+      const [a, b] = await Promise.allSettled([this.heights ?? this.loadHeights(), this.whole ?? picture(`${this.dir}base.webp`)]);
+      if (a.status === 'fulfilled') this.heights = a.value;
+      if (b.status === 'fulfilled') this.whole = b.value;
+      if (a.status === 'rejected') throw a.reason;
+      if (b.status === 'rejected') throw b.reason;
+      for (const block of overviewBlocks()) this.blocks.push(this.build(block, a.value, b.value));
+    } catch (e) { this.startAt = this.lost('valley overview', e); } finally { this.starting = false; }
   }
 
-  private lost(what: string, e: unknown): void {
-    this.notBefore = performance.now() + RETRY_LATER_MS * (1 + Math.random());
+  private async loadHeights(): Promise<Float32Array> {
+    const bytes = await tileFile(`${this.dir}heights.bin`, (r) => new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    if (!bytes) throw new Error('heights.bin: 404');
+    return decodeOverviewHeights(bytes);
+  }
+
+  /** Says what did not come, and when to ask for it again. */
+  private lost(what: string, e: unknown): number {
     console.warn(`${what}:`, e instanceof Error ? e.message : e);
+    return performance.now() + RETRY_LATER_MS * (1 + Math.random());
   }
 
   private build(b: OverviewBlock, h: Float32Array, whole: THREE.Texture): Block {
@@ -133,7 +162,7 @@ export class FarField {
       twin.updateMatrixWorld(); twin.matrixAutoUpdate = false;
       this.margin.add(twin);
     }
-    return { ...b, mesh, base, x, z, used: 0 };
+    return { ...b, mesh, base, x, z, used: 0, notBefore: 0 };
   }
 
   /** The paper material, cut out where a tile stands. */
@@ -174,12 +203,26 @@ export class FarField {
       for (const id of this.masked) { const { i, j } = parseTileId(id); px[(GRID.rows - 1 - j) * GRID.cols + i] = 255; }
       this.mask.needsUpdate = true;
     }
-    if (performance.now() < this.notBefore) return;
-    if (!this.blocks.length) { void this.start(); return; }
-    const want = wantedBlocks(this.blocks, target, viewDist, this.opts.maxSharp);
+    const now = performance.now();
+    if (!this.blocks.length) { if (now >= this.startAt) void this.start(); return; }
+    if (now >= this.nextLook) { this.nextLook = now + LOOK_MS; this.want = wantedBlocks(this.blocks, target, viewDist, this.opts.maxSharp, this.bare()); }
     this.tick++;
-    for (const b of want) b.used = this.tick;
-    for (const b of want) if (!b.sharp && !this.asking.has(b.key) && this.asking.size < MAX_CONCURRENT) void this.sharpen(b);
+    for (const b of this.want) b.used = this.tick;
+    for (const b of this.want) if (now >= b.notBefore && !b.sharp && !this.asking.has(b.key) && this.asking.size < MAX_CONCURRENT) void this.sharpen(b);
+  }
+
+  /** Says if the overview itself shows in the picture on a tile's place: the tile is not in, and the camera sees the ground there. */
+  private bare(): (x: number, z: number) => boolean {
+    const { camera } = this.opts;
+    camera.updateMatrixWorld();
+    const sees = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), box = new THREE.Box3();
+    const mask = this.mask.image.data as Uint8Array;
+    return (x, z) => {
+      if (mask[Math.round((z - Z_MIN) / TILE_SIZE_M) * GRID.cols + Math.round((x - GRID.xMin) / TILE_SIZE_M)]) return false;
+      const y = this.heightAt(x + TILE_SIZE_M / 2, z + TILE_SIZE_M / 2) ?? 0;
+      box.min.set(x, y - RELIEF_M, z); box.max.set(x + TILE_SIZE_M, y + RELIEF_M, z + TILE_SIZE_M);
+      return sees.intersectsBox(box);
+    };
   }
 
   private async sharpen(b: Block): Promise<void> {
@@ -190,16 +233,16 @@ export class FarField {
       // the block that was looked at longest ago gives its picture up
       const held = this.blocks.filter((o) => o.sharp).sort((p, q) => p.used - q.used);
       while (held.length > this.opts.maxSharp) this.blur(held.shift()!);
-    } catch (e) { this.lost(`valley overview ${b.key}`, e); } finally { this.asking.delete(b.key); }
+    } catch (e) { b.notBefore = this.lost(`valley overview ${b.key}`, e); } finally { this.asking.delete(b.key); }
   }
 
   private blur(b: Block): void {
     b.mesh.material.map = b.base;
-    (b.sharp!.image as ImageBitmap).close(); b.sharp!.dispose(); b.sharp = undefined;
+    b.sharp!.dispose(); b.sharp = undefined;
   }
 
   /** Ask again for what did not come, at the next `update`. */
-  retry(): void { this.notBefore = 0; }
+  retry(): void { this.startAt = 0; for (const b of this.blocks) b.notBefore = 0; }
 
   dispose(): void {
     for (const b of this.blocks) { if (b.sharp) this.blur(b); b.base.dispose(); b.mesh.geometry.dispose(); b.mesh.material.dispose(); }

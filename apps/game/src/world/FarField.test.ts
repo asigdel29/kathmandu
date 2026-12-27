@@ -21,8 +21,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const centre = new THREE.Vector3(GRID.xMin + 18_000, 0, GRID.zMax - 13_600);
+/** Looks straight down on the whole grid. */
+const camera = new THREE.PerspectiveCamera(90, 1, 1, 1e6);
+camera.position.set(centre.x, 60_000, centre.z); camera.lookAt(centre);
 const up = async (maxSharp = 4) => {
-  const f = new FarField(new THREE.Scene(), 'https://world.test/', { maxSharp });
+  const f = new FarField(new THREE.Scene(), 'https://world.test/', { maxSharp, camera });
   await vi.waitFor(() => expect(f.builtCount).toBe(overviewBlocks().length));
   return f;
 };
@@ -30,13 +33,18 @@ const up = async (maxSharp = 4) => {
 describe('wantedBlocks', () => {
   const blocks = overviewBlocks().map((b) => ({ ...b, x: b.i * 800, z: b.row * 800 }));
   it('asks for none on foot or from so far that the whole picture is sharp enough', () => {
-    expect(wantedBlocks(blocks, { x: 9000, z: 9000 }, 0, 9)).toEqual([]);
-    expect(wantedBlocks(blocks, { x: 9000, z: 9000 }, BASE_FROM_M + 1, 9)).toEqual([]);
+    expect(wantedBlocks(blocks, { x: 9000, z: 9000 }, 0, 9, () => true)).toEqual([]);
+    expect(wantedBlocks(blocks, { x: 9000, z: 9000 }, BASE_FROM_M + 1, 9, () => true)).toEqual([]);
   });
   it('takes the block under the view first and never more than the limit', () => {
-    const got = wantedBlocks(blocks, { x: 9000, z: 9000 }, 8000, 4);
+    const got = wantedBlocks(blocks, { x: 9000, z: 9000 }, 8000, 4, () => true);
     expect(got[0]!.key).toBe('2_2');
     expect(got).toHaveLength(4);
+  });
+  it('leaves a block out when tiles cover its ground or the camera does not see it', () => {
+    const at = { x: 9000, z: 9000 };
+    expect(wantedBlocks(blocks, at, 2000, 9, () => false)).toEqual([]);
+    expect(wantedBlocks(blocks, at, 2000, 9, (x) => x >= 12_000).map((b) => b.key)).toEqual(['3_2']);
   });
 });
 
@@ -76,7 +84,7 @@ describe('FarField', () => {
     f.dispose();
   });
   it('keeps its own material, with the cut-out, when the game puts the scene on paper', async () => {
-    const scene = new THREE.Scene(), f = new FarField(scene, 'https://world.test/', { maxSharp: 2 });
+    const scene = new THREE.Scene(), f = new FarField(scene, 'https://world.test/', { maxSharp: 2, camera });
     await vi.waitFor(() => expect(f.builtCount).toBeGreaterThan(0));
     expect(new PaperMaterials({ map: null, normalMap: null } as never).sweep(scene)).toBe(0);
     f.dispose();
@@ -94,7 +102,7 @@ describe('FarField', () => {
   it('asks again after the network was gone, only on retry', async () => {
     broken = true;
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const f = new FarField(new THREE.Scene(), 'https://world.test/', { maxSharp: 2 });
+    const f = new FarField(new THREE.Scene(), 'https://world.test/', { maxSharp: 2, camera });
     await vi.waitFor(() => { expect(warn).toHaveBeenCalled(); expect(f.inflightCount).toBe(0); });
     const n = asked.length;
     f.update(centre, 1000, new Map());

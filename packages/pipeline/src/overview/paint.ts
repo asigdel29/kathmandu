@@ -21,20 +21,21 @@ export interface PaintJob { shapes: BlockShapes; px: { w: number; h: number }; s
 
 /** Paints the block, adds it to the page's `#base` canvas, and gives it back as a WebP data URL. */
 export function paintOverviewBlock({ shapes: s, px, scale, quality, base }: PaintJob): string {
-  const GREEN: Record<string, string> = { park: '#B3B27F', forest: '#7F8C5B', farmland: '#C2B37C', grass: '#BCB986', scrub: '#AEA77F' };
+  // the ground colours of the tiles' own print (PAGE_COLORS of the game), so a tile that arrives does not change the colour of the land
+  const GREEN: Record<string, string> = { park: '#BDB88E', forest: '#8E9668', farmland: '#ADA868', grass: '#C4BE94', scrub: '#BBB08C' };
   const ROOFS = [['#A8553C', '#9A4B35', '#B5634A'], ['#D8CDB6', '#CBBFA6', '#E2D8C3'], ['#A9A294', '#B7AE9C', '#9C9688']];
   const big = document.createElement('canvas');
   big.width = px.w * scale; big.height = px.h * scale;
   const g = big.getContext('2d', { willReadFrequently: true })!;
   const k = big.width / s.widthM;
-  g.fillStyle = '#D3C4A6';
+  g.fillStyle = '#D6C8AB';
   g.fillRect(0, 0, big.width, big.height);
   const trace = (q: ArrayLike<number>, from: number, dx = 0, dz = 0) => {
     for (let n = from; n + 1 < q.length; n += 2) { const x = (q[n]! + dx) * k, y = (q[n + 1]! + dz) * k; if (n === from) g.moveTo(x, y); else g.lineTo(x, y); }
   };
   for (const a of s.greens) { g.fillStyle = GREEN[a[0]] ?? '#BCB986'; g.beginPath(); trace(a as unknown as number[], 1); g.fill(); }
 
-  // the relief: hills green with height, each side lit from the north-west, with the printed steps of the contour cards
+  // the relief: each side a little lit from the north-west (the game lights the terrain itself as well), with the printed steps of the contour cards
   const img = g.getImageData(0, 0, big.width, big.height), d = img.data, cell = s.widthM / (s.hCols - 1);
   for (let y = 0; y < big.height; y++) for (let x = 0; x < big.width; x++) {
     const fx = Math.min((x + 0.5) / k / cell, s.hCols - 1.001), fz = Math.min((y + 0.5) / k / cell, s.hRows - 1.001);
@@ -42,12 +43,10 @@ export function paintOverviewBlock({ shapes: s, px, scale, quality, base }: Pain
     const a = s.h[o]!, b = s.h[o + 1]!, e = s.h[o + s.hCols]!, f = s.h[o + s.hCols + 1]!;
     const h = (a * (1 - u) + b * u) * (1 - v) + (e * (1 - u) + f * u) * v;
     const gx = ((b - a) * (1 - v) + (f - e) * v) / cell, gz = ((e - a) * (1 - u) + (f - b) * u) / cell, slope = Math.hypot(gx, gz);
-    const hill = Math.min(1, Math.max(0, (slope - 0.06) / 0.2)), high = Math.min(1, Math.max(0, (h - 1420) / 500));
-    const light = Math.max(0.72, Math.min(1.16, 1 + (gx + gz) * 0.42));
-    const m = Math.max(hill * 0.55, high * 0.75), n = (y * big.width + x) * 4;
+    const light = Math.max(0.86, Math.min(1.08, 1 + (gx + gz) * 0.18)), n = (y * big.width + x) * 4;
     // a thin darker line each 20 m of height, no wider than a pixel or two, where the ground is steep enough to print steps
-    const near = slope > 0.05 ? Math.abs(h / 20 - Math.round(h / 20)) * 20 / slope : 99, ink = near < 1.6 / k ? 0.86 : 1;
-    d[n] = (d[n]! * (1 - m) + 132 * m) * light * ink; d[n + 1] = (d[n + 1]! * (1 - m) + 142 * m) * light * ink; d[n + 2] = (d[n + 2]! * (1 - m) + 98 * m) * light * ink;
+    const near = slope > 0.05 ? Math.abs(h / 20 - Math.round(h / 20)) * 20 / slope : 99, ink = near < 1.6 / k ? 0.8 : 1;
+    d[n]! *= light * ink; d[n + 1]! *= light * ink; d[n + 2]! *= light * ink;
   }
   g.putImageData(img, 0, 0);
 

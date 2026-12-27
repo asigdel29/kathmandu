@@ -99,6 +99,9 @@ export class TileStreamer {
   /** Called as a tile of buildings starts to rise or fold (the sound engine's flaps); a gesture is one tile, not one building. */
   onGesture?: (g: { key: string; up: boolean; x: number; z: number; size: number; delay: number }) => void;
 
+  /** Tiles that hold a landmark: kept as bare ground past the rings (`LANDMARK_RING`). */
+  landmarks: ReadonlySet<TileId> = new Set();
+
   constructor(private scene: THREE.Scene, private physics: Pick<PhysicsHost, 'addTile' | 'removeTile'>, private walk: WalkWorld, private props: TileProps, private loader: TileLoader, private buildings?: BuildingPaper) {}
 
   /**
@@ -193,7 +196,7 @@ export class TileStreamer {
    * variants come next (nearest first), then the full tiles (nearest first), each replacing its variant.
    */
   private reconcile(c: { i: number; j: number }, mode: 'all' | 'nearest' | 'preview'): { center: Promise<void>; all: Promise<void>; preview: Promise<void> } {
-    const want = desiredTiles(c, this.level);
+    const want = desiredTiles(c, this.level, this.landmarks);
     this.want = want;
     // a tile that leaves the ring folds away; one that only changes detail (its replacement shows the same buildings) goes at once.
     // A preview stands in for a full tile, so it stays while the ring wants that tile at full detail.
