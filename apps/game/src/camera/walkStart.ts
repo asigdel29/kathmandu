@@ -23,6 +23,8 @@ const FACE_M = 200;
 const CROWN_M = 3, CROWN_TOP_M = 7;
 /** Kept between the player and a wall, m. */
 const CLEAR_M = 0.5;
+/** A pitched roof rises this far above the top of its walls, m: the walls' grid does not know roofs. */
+const ROOF_M = 2;
 /** Above the ground: the point the camera looks at, and the start of its arm (`cameraArm.ts`), m. */
 const LOOK_M = 1, EYE_M = 2.1;
 
@@ -71,6 +73,8 @@ export function chooseStart(world: StartWorld, wanted: Start, dist: number, tilt
     }
   }
 
+  // the walls as built, with their passages shut: a passage lets a walker through, and its roof still hides him
+  const built = { grids: new Map([...walk.grids].map(([id, g]) => [id, g.full])) };
   const eye = new THREE.Vector3(), cam = new THREE.Vector3(), look = new THREE.Vector3();
   const seen = (x: number, z: number, heading: number): boolean => {
     const y = ground(x, z);
@@ -83,7 +87,11 @@ export function chooseStart(world: StartWorld, wanted: Start, dist: number, tilt
       if (Math.hypot(x + dx * s - t.x, z + dz * s - t.z) < CROWN_M * t.scale && EYE_M + rise * s * flat < CROWN_TOP_M * t.scale) return false;
     }
     for (let d = 1; d <= flat; d++) if (covered(x + (dx * d) / flat, z + (dz * d) / flat, true)) return false;
-    return freeOfWalls(walk, eye, cam) === 1;
+    if (freeOfWalls(built, eye, cam) < 1) return false;
+    // a second line, lower by a roof's height, meets the walls of a roof that the first one would pass into
+    eye.y -= ROOF_M;
+    cam.y -= ROOF_M;
+    return freeOfWalls(built, eye, cam) === 1;
   };
   const stands = (x: number, z: number) => !covered(x, z) && !blocked(x, z, CLEAR_M);
 

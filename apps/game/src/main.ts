@@ -899,7 +899,9 @@ async function main(): Promise<void> {
   const landmarks = Object.values(manifest.heroes).map((h) => lonLatToLocal(h.lon, h.lat));
   const betterStart = async (at: { x: number; z: number; heading: number }, dist: number, tilt: number) => {
     const { chooseStart } = await import('./camera/walkStart.ts').catch(lose);
-    return chooseStart({ walk, ground: groundY, covered, tiles: navTiles(), landmarks }, at, dist, tilt);
+    const from = performance.now(), start = chooseStart({ walk, ground: groundY, covered, tiles: navTiles(), landmarks }, at, dist, tilt);
+    performance.measure('ktm:walk-start', { start: from });
+    return start;
   };
   if (walkStart && (target || placeAt) && !startVehicle) {
     const at = await betterStart({ x: start.x, z: start.z, heading: headingOfYaw(follow.yaw) }, follow.dist, follow.pitch);

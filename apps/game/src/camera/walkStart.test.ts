@@ -32,6 +32,12 @@ describe('chooseStart', () => {
     // good for the chooser: a second ask keeps it
     expect(chooseStart(w, at, 14, 38)).toBeUndefined();
   });
+  it('does not look through a roof that rises above its walls', () => {
+    const low = Float32Array.from([o.x + 90, o.z + 103, o.x + 110, o.z + 103, 0, 3]);
+    const w = world([]);
+    w.walk.set(id, new WallGrid(low));
+    expect(chooseStart(w, wanted, 14, 38)).toBeDefined();
+  });
   it('takes a tree behind the player as it takes a wall', () => {
     expect(chooseStart(world([], [{ type: 'tree', x: 100, z: 104, scale: 1 }]), wanted, 14, 38)).toBeDefined();
   });
