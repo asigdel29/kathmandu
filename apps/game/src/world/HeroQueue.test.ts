@@ -7,7 +7,7 @@ import boudhanath from '../../../../world/heroes/boudhanath/paper.json';
 import { fakePaper } from '../paper/landmarks/testkit.ts';
 import { prints } from '../paper/prints/service.ts';
 import { behindTheScreen } from '../boot/width.ts';
-import { heroReach, HeroLoader, NEAR_HERO_M, PRINT_PAUSE_MS, SOON_HERO_M } from './HeroLoader.ts';
+import { heroReach, HeroLoader, NEAR_HERO_M, SOON_HERO_M } from './HeroLoader.ts';
 
 const at = (x: number) => ({ tile: 'x12_y18', ...localToLonLat(x, 0), rotationDeg: 0, scale: 1, paper: boudhanath });
 const manifest = Manifest.parse({
@@ -100,10 +100,10 @@ describe('the paper landmarks queue', () => {
     void loader.update(loaded);
     await vi.waitFor(() => expect(answers.length).toBe(2));
     expect(loader.groups().size).toBe(0);
-    const t0 = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now()); // it stands still, so a pause would never end, however long the builds take
     for (const answer of answers) answer();
     await vi.waitFor(() => expect(loader.groups().size).toBe(2), { timeout: 20_000 });
-    expect(Date.now() - t0).toBeLessThan(PRINT_PAUSE_MS);
+    clock.mockRestore();
     prepare.mockRestore();
   }, 30_000);
 

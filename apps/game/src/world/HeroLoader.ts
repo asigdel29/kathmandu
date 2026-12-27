@@ -470,7 +470,7 @@ export class HeroLoader {
       const at = lonLatToLocal(hero.lon, hero.lat);
       const tiles = this.grounds.get(slug)?.tiles ?? this.opts.heights?.(at.x, at.z, HERO_GROUND_M);
       this.ground(slug).tiles = tiles;
-      return prints.prepare({ kind: 'hero', slug, recipe: recipe.data, footprint: hero.footprint as [number, number][] | undefined, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles, ...(detail === undefined ? {} : { detail }) }, this.opts.worker);
+      return prints.prepare({ kind: 'hero', slug, recipe: recipe.data, footprint: hero.footprint as [number, number][] | undefined, frame: { lat: hero.lat, lon: hero.lon, rotationDeg: hero.rotationDeg }, tiles, ...(detail === undefined ? {} : { detail }) }, this.opts.worker, !!this.standIns && !this.up); // the loading screen of a phone waits for it: shared between the workers
     })().catch((e) => { console.warn(`hero ${slug}: ${e instanceof Error ? e.message : String(e)}`); return undefined; });
     printed = asked;
     this.printing.set(slug, printed);
