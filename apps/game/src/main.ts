@@ -1211,6 +1211,7 @@ async function main(): Promise<void> {
   /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
   const toWalk = async (): Promise<void> => {
     if (director.mode !== 'explore') return;
+    pendingExplore = undefined; // back on foot: what waited for the map camera is not wanted any more
     if (modeBusy || director.flying) { queuedMode = 'walk'; return; }
     modeBusy = true;
     try {

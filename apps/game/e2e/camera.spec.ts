@@ -106,15 +106,17 @@ test('the Walk button and the compass are on screen and work by pointer', async 
   await expect.poll(async () => (await view(page)).heading, { timeout: 30_000 }).toBeLessThan(1); // 300 ms of game time; software rendering is slow
 });
 
+/** A slow device: each frame comes 0.7 s late, and the flight between Walk and the map camera needs at least 12 of them. */
+const slowFrames = (page: Page) => page.evaluate(() => {
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (f) => window.setTimeout(() => raf(f), 700);
+});
+
 test('Photo pressed on foot opens photo mode, also when the flight to the map camera takes longer than 5 s (#779)', async ({ page }) => {
   await page.goto('/?traffic=0&peds=0&reset=1&mode=walk');
   await ready(page);
   await expect(page.locator('button[aria-label^="Photo"]')).toBeVisible({ timeout: 60_000 });
-  // a slow device: each frame comes 0.7 s late, and the flight needs at least 12 of them
-  await page.evaluate(() => {
-    const raf = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (f) => window.setTimeout(() => raf(f), 700);
-  });
+  await slowFrames(page);
   const t0 = Date.now();
   await page.locator('button[aria-label^="Photo"]').click();
   await expect.poll(() => mode(page), { timeout: 60_000 }).toBe('explore');
@@ -122,3 +124,33 @@ test('Photo pressed on foot opens photo mode, also when the flight to the map ca
   expect(Date.now() - t0, 'the flight was slow').toBeGreaterThan(5000);
   await expect(page.locator('#photo-ui .ex-note')).toBeVisible({ timeout: 20_000 });
 });
+
+/** The page's own handles to what waits for the map camera. */
+interface ExploreWindow { __ktm: { explore: { ui?: { photoOn: boolean; handlers: { photo(on: boolean): void; tourStart(): void; go(e: object): void } }; tour?: { active: boolean } } } }
+
+for (const what of ['photo mode', 'the tour', 'a search'] as const) {
+  test(`${what} asked for on foot is forgotten when the player goes back on foot before it opens (#779)`, async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.goto('/?traffic=0&peds=0&reset=1&mode=walk');
+    await ready(page);
+    await page.waitForFunction(() => Boolean((window as unknown as ExploreWindow).__ktm.explore.ui), null, { timeout: 60_000 });
+    await slowFrames(page);
+    const far = { x: -6000, z: -300 };
+    await page.evaluate(([w, at]) => {
+      const { handlers } = (window as unknown as ExploreWindow).__ktm.explore.ui!;
+      if (w === 'photo mode') handlers.photo(true); else if (w === 'the tour') handlers.tourStart(); else handlers.go({ kind: 'place', name: 'far', ...(at as object) });
+    }, [what, far] as const);
+    await expect.poll(() => mode(page), { timeout: 60_000 }).toBe('explore');
+    await page.keyboard.press('v');
+    await expect.poll(() => mode(page), { timeout: 60_000 }).toBe('walk');
+    await page.waitForFunction(() => !(window as unknown as KtmWindow).__ktm!.director.flying, null, { timeout: 120_000 });
+    await page.waitForTimeout(3000);
+    await page.keyboard.press('v');
+    await expect.poll(() => mode(page), { timeout: 60_000 }).toBe('explore');
+    await page.waitForFunction(() => !(window as unknown as KtmWindow).__ktm!.director.flying, null, { timeout: 120_000 });
+    await page.waitForTimeout(3000); // some frames: what still waited would run now
+    const v = await view(page);
+    expect(await page.evaluate(() => { const e = (window as unknown as ExploreWindow).__ktm.explore; return { photo: e.ui!.photoOn, tour: e.tour!.active }; })).toEqual({ photo: false, tour: false });
+    expect(Math.hypot(v.x - far.x, v.z - far.z), 'the view stays where the walker is, not at the place searched for (m)').toBeGreaterThan(100);
+  });
+}
