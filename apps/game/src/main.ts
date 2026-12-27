@@ -45,7 +45,6 @@ import { ExploreHud } from './ui/ExploreHud.ts';
 import { showLoadFailed } from './ui/loadFailed.ts';
 import { once } from './boot/once.ts';
 import { ModeBar } from './ui/ModeBar.ts';
-import { Layers, loadLayers } from './ui/Layers.ts';
 import { buildPlaceIndex } from './ui/places.ts';
 import { keymap } from './input/keymap.ts';
 import { motionNow, onSettings, startSettings } from './state/settings.ts';
@@ -469,19 +468,20 @@ async function main(): Promise<void> {
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
   // Live aircraft over the valley, the Tribhuvan airfield they use, and the layers switch that turns them on and off.
-  const layers = loadLayers(storage, location.search);
-  let airOn = layers.air;
   let air: AirTraffic | undefined;
   // The airfield is laid again when ground arrives under it, not whenever any tile anywhere does.
   const installAir = async (): Promise<void> => {
     const kit = await loadAir();
+    const layers = kit.loadLayers(storage, location.search);
     const airfieldAt = kit.airfieldCentre();
     const made = new kit.AirTraffic(
       { scene, camera, paper: look.paper, materials: look.materials, heightAt: (x, z) => streamer.heightAt(x, z), loadedTiles: () => streamer.countNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800),
         terrain: () => streamer.heightsNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800) },
-      { enabled: airOn, fixtureUrl: config.flights ? `${import.meta.env.BASE_URL}${config.flights.replace(/^\//, '')}` : undefined },
+      { enabled: layers.air, fixtureUrl: config.flights ? `${import.meta.env.BASE_URL}${config.flights.replace(/^\//, '')}` : undefined },
     );
     air = made;
+    await langReady; // the switch is in the player's language
+    new kit.Layers(document.body, layers, (s) => made.setEnabled(s.air), storage);
     debug.air = made.debug;
     expose({ air: made });
   };
@@ -586,8 +586,6 @@ async function main(): Promise<void> {
     onClearAir: (on) => weather.setClearAir(on),
   }))));
   await langReady;
-  // the layers switch (air traffic), in the player's language
-  new Layers(document.body, layers, (s) => { airOn = s.air; air?.setEnabled(s.air); }, storage);
   const hud = new Hud(document.getElementById('hud')!, {
     onPause: () => { menus.markPointer(); clock.togglePause(); },
     onSound: () => { audio.toggleMute(); },
