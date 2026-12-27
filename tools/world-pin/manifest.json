@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-26T01:50:56.140Z",
+  "generatedAt": "2026-12-26T23:49:10.385Z",
   "tileSize": 800,
   "baseUrl": "https://pub-df2d6eb6805a419e86048072c49bc1c8.r2.dev/",
   "grid": {
@@ -11830,12 +11830,32 @@
               "kit": "plinth",
               "at": [
                 -4.2,
-                19
+                19.8
               ],
               "yawDeg": 0,
               "scale": 1,
               "seedOffset": 9,
               "baseY": -3.45,
+              "params": {
+                "steps": 40,
+                "width": 2.4,
+                "run": 0.27,
+                "rise": 0.2,
+                "headingDeg": 0,
+                "parapet": 0.6,
+                "fit": "none"
+              }
+            },
+            {
+              "kit": "plinth",
+              "at": [
+                -4.2,
+                29.8
+              ],
+              "yawDeg": 0,
+              "scale": 1,
+              "seedOffset": 11,
+              "baseY": -11.45,
               "params": {
                 "steps": 40,
                 "width": 2.4,
@@ -12860,7 +12880,8 @@
           -5.5,
           -14.7
         ]
-      ]
+      ],
+      "ground": "smooth"
     },
     "bungamati": {
       "tile": "x13_y06",
@@ -14579,7 +14600,8 @@
           -21,
           15.5
         ]
-      ]
+      ],
+      "ground": "smooth"
     },
     "garden-of-dreams": {
       "tile": "x15_y18",
@@ -16016,7 +16038,8 @@
           -7.3,
           -11
         ]
-      ]
+      ],
+      "ground": "smooth"
     },
     "kathmandu-view-tower": {
       "tile": "x15_y17",
@@ -16266,7 +16289,7 @@
         "site": {
           "kind": "terrace",
           "height": 4.6,
-          "below": 5.6,
+          "below": 9,
           "riverHalfWidth": 9
         },
         "kit": "ensemble",
@@ -16342,7 +16365,8 @@
           -3.9,
           -11
         ]
-      ]
+      ],
+      "ground": "smooth"
     },
     "kopan": {
       "tile": "x21_y22",
@@ -17475,7 +17499,8 @@
           -3.5,
           -7
         ]
-      ]
+      ],
+      "ground": "smooth"
     },
     "narayanhiti": {
       "tile": "x15_y18",
