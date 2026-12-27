@@ -1,10 +1,11 @@
 /** The start chooser on made walls: a lane that hides the player, one that shows him, and the things that block the view. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BASE_ELEVATION_M, tileOrigin } from '@ktm/geo';
 import { WalkWorld } from '../physics/walker.ts';
 import { WallGrid } from '../physics/walls.ts';
-import { lazyStart } from './lazyStart.ts';
-import { chooseStart, MAX_MOVE_M, type StartWorld } from './walkStart.ts';
+import { LOAD_LIMIT_MS, lazyStart } from './lazyStart.ts';
+import * as kit from './walkStart.ts';
+import { chooseStart, MAX_MOVE_M, type StartHost, type StartWorld } from './walkStart.ts';
 
 const id = 'x29_y12' as const, o = tileOrigin(id);
 /** A wall from (ax, az) to (bx, bz), tile-local, ground to 20 m, in the layout of `WallGrid`. */
@@ -88,8 +89,55 @@ describe('chooseStart', () => {
     expect(chooseStart({ ...world(across), printed: buried }, wanted, 14, 38)).toBeDefined();
     expect(chooseStart({ ...world([]), waters: [lake], printed: () => 0 }, wanted, 14, 38)).toBeDefined();
   });
+  /** A court of low walls round the wanted start: the camera sees over them, and a walker cannot leave. */
+  const [c0, c1] = [wanted.x - 4, wanted.x + 4], [d0, d1] = [wanted.z - 4, wanted.z + 4];
+  const court = [[c0, d0, c1, d0], [c1, d0, c1, d1], [c1, d1, c0, d1], [c0, d1, c0, d0]].flatMap((side) => [...side, 0, 1.5]);
+  it('moves a start that is shut in, to a point that is not', () => {
+    const w = world([]);
+    // a landmark's walls, which do not read as a house
+    w.walk.set('hero:court' as typeof id, new WallGrid(Float32Array.from(court)));
+    const at = chooseStart(w, wanted, 14, 38)!;
+    expect(at).toBeDefined();
+    expect(at.x > c1 || at.x < c0 || at.z > d1 || at.z < d0).toBe(true);
+  });
+  it('moves no start farther than the limit', () => {
+    const way = (x: number) => [{ id, nav: { nodes: [{ id: 'a', x, z: 100 }, { id: 'b', x, z: 90 }], edges: [{ from: 'a', to: 'b' }] } }];
+    const at = (x: number) => chooseStart({ ...world(across), landmarks: [], tiles: way(x) }, wanted, 14, 38);
+    expect(at(100 + MAX_MOVE_M - 10)).toBeDefined();
+    expect(at(100 + MAX_MOVE_M + 10)).toBeUndefined();
+  });
+  it('keeps a start in a lake whose water is below the ground there', () => {
+    expect(chooseStart({ ...world([]), waters: [{ ...lake, elevation: BASE_ELEVATION_M - 1 }] }, wanted, 14, 38)).toBeUndefined();
+  });
+  it('keeps a start where the camera looks over the crown of a small tree', () => {
+    expect(chooseStart(world([], [{ type: 'tree', x: 100, z: 106, scale: 0.3 }]), wanted, 14, 38)).toBeUndefined();
+  });
+  it('does not look through a wall that starts above the ground', () => {
+    const beam = world([]);
+    beam.walk.set(id, new WallGrid(Float32Array.from([o.x + 90, o.z + 103, o.x + 110, o.z + 103, 3, 20])));
+    expect(chooseStart(beam, wanted, 14, 38)).toBeDefined();
+  });
+
+  /** The made world as the game holds it. */
+  const host = (walls: number[]): StartHost => {
+    const { walk, ground, covered } = world(walls);
+    return { walk, ground, covered, heroes: {}, streamer: { loaded: () => new Map([[id, { id, lod: 0, nav }]]) as never, printedGroundAt: () => undefined } };
+  };
+  it('chooses in the world of the game, when the file of the chooser comes', async () => {
+    await expect(lazyStart(async () => kit, host(across), wanted, 14, 38)).resolves.toBeDefined();
+  });
   it('keeps the start, and says nothing, when the file of the chooser does not come', async () => {
     const lost = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module'));
-    await expect(lazyStart(lost, () => world(across), wanted, 14, 38)).resolves.toBeUndefined();
+    await expect(lazyStart(lost, host(across), wanted, 14, 38)).resolves.toBeUndefined();
+  });
+  it('waits for that file a short time only', async () => {
+    vi.useFakeTimers();
+    let answer: unknown = 'none yet';
+    void lazyStart(() => new Promise(() => {}), host(across), wanted, 14, 38).then((a) => { answer = a; });
+    await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS - 1);
+    expect(answer).toBe('none yet');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(answer).toBeUndefined();
+    vi.useRealTimers();
   });
 });

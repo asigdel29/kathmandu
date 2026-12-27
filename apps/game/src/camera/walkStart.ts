@@ -5,17 +5,16 @@
  */
 import * as THREE from 'three';
 import type { TileId } from '@ktm/geo';
-import { BASE_ELEVATION_M, tileOrigin } from '@ktm/geo';
+import { BASE_ELEVATION_M, lonLatToLocal, tileOrigin } from '@ktm/geo';
+import type { Manifest } from '@ktm/schema';
+import type { TileStreamer } from '../world/TileStreamer.ts';
 import type { WalkWorld } from '../physics/walker.ts';
 import type { Cover } from '../world/landmarkPlan.ts';
 import { footTests } from '../world/getOff.ts';
-import { heroWaterAt, type HeroWater } from '../world/heroWater.ts';
+import { heroWaterAt, heroWaters, type HeroWater } from '../world/heroWater.ts';
 import { freeOfWalls } from './cameraArm.ts';
 import { dioramaPosition, yawOfHeading } from './FollowCamera.ts';
 import type { NavNodes } from './streetSnap.ts';
-
-// for the caller's world: the lakes are read only with the chooser, not before the first frame
-export { heroWaters } from '../world/heroWater.ts';
 
 /** The farthest a start is moved from the one wanted, m: the distance that a landmark's link already stands off. */
 export const MAX_MOVE_M = 60;
@@ -48,6 +47,27 @@ export interface StartWorld {
   waters?: readonly HeroWater[];
   /** The ground as printed, where loaded: on a lake's bank its cards stand above the walked ground. */
   printed?: (x: number, z: number) => number | undefined;
+}
+
+/** What the game holds, as it holds it. The chooser's world is read from it here, so that the first frame carries none of that. */
+export interface StartHost {
+  walk: WalkWorld;
+  ground: StartWorld['ground'];
+  covered: Cover;
+  streamer: Pick<TileStreamer, 'loaded' | 'printedGroundAt'>;
+  heroes: Manifest['heroes'];
+}
+
+/** `chooseStart` in the game's world, as loaded now. */
+export function startFor({ walk, ground, covered, streamer, heroes }: StartHost, wanted: Start, dist: number, tilt: number): Start | undefined {
+  const from = performance.now();
+  const start = chooseStart({
+    walk, ground, covered, tiles: [...streamer.loaded().values()].filter((t) => t.lod === 0),
+    landmarks: Object.values(heroes ?? {}).map((h) => lonLatToLocal(h.lon, h.lat)),
+    waters: heroWaters(heroes), printed: (x, z) => streamer.printedGroundAt(x, z),
+  }, wanted, dist, tilt);
+  performance.measure('ktm:walk-start', { start: from });
+  return start;
 }
 
 const bearing = (ax: number, az: number, bx: number, bz: number) => ((Math.atan2(bx - ax, -(bz - az)) * 180) / Math.PI + 360) % 360;
@@ -112,7 +132,7 @@ export function chooseStart(world: StartWorld, wanted: Start, dist: number, tilt
     cam.y -= ROOF_M;
     return freeOfWalls(built, eye, cam) === 1;
   };
-  const stands = (x: number, z: number) => !covered(x, z) && !drowned(x, z) && !blocked(x, z, CLEAR_M);
+  const stands = (x: number, z: number) => !drowned(x, z) && !blocked(x, z, CLEAR_M);
 
   if (stands(wanted.x, wanted.z) && seen(wanted.x, wanted.z, wanted.heading) && !shutIn(wanted.x, wanted.z)) return undefined;
   let face: { x: number; z: number } | undefined, near = FACE_M;
