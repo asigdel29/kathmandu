@@ -32,6 +32,8 @@ export function paperSheet(opts?: { size?: number; color?: string; seed?: number
 export interface PrintOptions {
   pxPerUnit?: number; scale?: number; sheet?: HTMLCanvasElement | OffscreenCanvas | null; seed?: number; paint?: ((P: any) => void) | null; maxPx?: number;
   bleed?: string | null; tooth?: number; effects?: number; holes?: Pt[][] | null;
+  /** Game addition: the back of the card printed just before, in that print's colour (`Share`). */
+  back?: boolean;
 }
 export interface PrintResult { canvas: HTMLCanvasElement | OffscreenCanvas; box: { x0: number; y0: number; x1: number; y1: number; w: number; h: number }; pxPerUnit: number; mean: string; glow: HTMLCanvasElement | OffscreenCanvas | null }
 export function printCard(pts: Pt[], opts?: PrintOptions): PrintResult;

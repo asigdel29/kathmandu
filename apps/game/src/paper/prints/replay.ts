@@ -14,7 +14,8 @@
  */
 import type { PrintOptions, PrintResult } from '../lib/paperkit-2d.js';
 import type { DrawingOptions } from '../lib/paperkit-2d.js';
-import { readbackIsSlow, setDrawingHook, setPrintHook } from '../lib/paperkit-2d.js';
+import type { Share } from './jobs.ts';
+import { bbox, readbackIsSlow, setDrawingHook, setPrintHook } from '../lib/paperkit-2d.js';
 
 type Pt = readonly [number, number];
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -48,6 +49,8 @@ export interface PrintRecord {
   image?: Picture; glow: Picture | null;
   outline?: Pt[];
   box: PrintResult['box']; pxPerUnit: number; mean: string;
+  /** Its place among all the records of the build, and its sheet's (`Share`): the records of several shares are put in order with them. */
+  at?: number; sheet?: number;
   /** The pictures already drawn onto canvases (`prepaint`): the replay then takes them as they are. */
   canvas?: AnyCanvas; glowCanvas?: AnyCanvas;
   /** Answered a print already (a replay kept for the next step of a build done in slices). */
@@ -79,21 +82,37 @@ export const detachBitmap: Detach = (c) => (c as OffscreenCanvas).transferToImag
 /**
  * Run `fn` and record every print it makes. Used in the worker. The pictures are taken after `fn` returns, so the build
  * can go on using its canvases (as textures, as the faces of layered cards) until it is done.
+ * With a `share`, only its sheets are drawn and recorded: the build gets blank ones for the rest. A back is drawn where its front is,
+ * whose colour it takes. Outlines are traced in every share, as the build goes on from them.
  */
-export function recordPrints<T>(fn: () => T, detach: Detach = detachOffscreen): { result: T; records: PrintRecord[] } {
-  const live: { sig: string; r?: PrintResult; outline?: Pt[] }[] = [];
-  setPrintHook((pts, opts, draw) => { const r = draw(pts, opts); live.push({ sig: printSig(pts, opts), r }); return r; });
-  setDrawingHook((draw, opts, trace) => { const outline = trace(draw, opts); live.push({ sig: drawingSig(opts), outline: outline.map((p) => [p[0], p[1]] as const) }); return outline; });
+export function recordPrints<T>(fn: () => T, detach: Detach = detachOffscreen, share?: Share): { result: T; records: PrintRecord[] } {
+  const live: { sig: string; r?: PrintResult; outline?: Pt[]; at: number; sheet: number }[] = [];
+  let at = -1, sheet = -1;
+  const mine = (): boolean => !share || sheet % share.of === share.part;
+  setPrintHook((pts, opts, draw) => {
+    at++;
+    if (!opts.back) sheet++;
+    if (!mine()) return { canvas: mainCanvas(1, 1), glow: null, box: bbox(pts), pxPerUnit: 1, mean: '#000000' };
+    const r = draw(pts, opts); live.push({ sig: printSig(pts, opts), r, at, sheet }); return r;
+  });
+  setDrawingHook((draw, opts, trace) => {
+    at++; sheet++;
+    const outline = trace(draw, opts);
+    if (mine()) live.push({ sig: drawingSig(opts), outline: outline.map((p) => [p[0], p[1]] as const), at, sheet });
+    return outline;
+  });
   canvasHook = (key, w, h, draw) => {
+    at++; sheet++;
+    if (!mine()) return mainCanvas(1, 1);
     const c = mainCanvas(w, h); draw(c);
-    live.push({ sig: `canvas:${key}:${w}x${h}`, r: { canvas: c, glow: null, box: NO_BOX, pxPerUnit: 1, mean: '#000' } as PrintResult });
+    live.push({ at, sheet, sig: `canvas:${key}:${w}x${h}`, r: { canvas: c, glow: null, box: NO_BOX, pxPerUnit: 1, mean: '#000' } as PrintResult });
     return c;
   };
   let result: T;
   try { result = fn(); } finally { setPrintHook(null); setDrawingHook(null); canvasHook = null; }
-  const records = live.map(({ sig, r, outline }): PrintRecord => r
-    ? { sig, image: detach(r.canvas), glow: r.glow ? detach(r.glow) : null, box: r.box, pxPerUnit: r.pxPerUnit, mean: r.mean }
-    : { sig, outline, glow: null, box: NO_BOX, pxPerUnit: 1, mean: '#000' });
+  const records = live.map(({ sig, r, outline, at, sheet }): PrintRecord => r
+    ? { sig, at, sheet, image: detach(r.canvas), glow: r.glow ? detach(r.glow) : null, box: r.box, pxPerUnit: r.pxPerUnit, mean: r.mean }
+    : { sig, at, sheet, outline, glow: null, box: NO_BOX, pxPerUnit: 1, mean: '#000' });
   return { result, records };
 }
 
