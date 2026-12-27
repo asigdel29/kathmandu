@@ -228,8 +228,9 @@ describe('a job shared between the workers', () => {
     ['Chrome on an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138.0.7204.33 Mobile/15E148 Safari/604.1', false],
     ['Chrome on an iPad that asks for desktop pages', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138 Version/11.1.1 Safari/605.1.15', false],
     ['Safari on a Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15', false],
+    ['Firefox on Android', 'Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0', true],
     ['Chrome on Android', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36', true],
-  ])('is shared in Chromium alone: %s', async (_, userAgent, split) => {
+  ])('is shared outside WebKit alone: %s', async (_, userAgent, split) => {
     const prints = await withWorkers(3, userAgent);
     void prints.prepare(hero, false, true);
     expect(sent().map((m) => m.share)).toEqual(split ? [{ part: 0, of: 2 }, { part: 1, of: 2 }] : [undefined]);
@@ -264,7 +265,9 @@ describe('a job shared between the workers', () => {
 
   it('fails as a whole when a share fails twice, and lets the other pictures go', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const prints = await withWorkers(3), asked = prints.prepare(hero, false, true), close = answer(shares()[1]!);
+    const prints = await withWorkers(3);
+    canvases();
+    const asked = prints.prepare(hero, false, true), close = answer(shares()[1]!);
     for (let i = 0; i < 2; i++) { const m = shares().filter((x) => x.share!.part === 0).at(-1)!; m.w.onmessage!({ data: { id: m.id, ms: 1, error: 'no' } }); await vi.advanceTimersByTimeAsync(0); }
     await expect(asked).resolves.toBeUndefined();
     expect(close).toHaveBeenCalledTimes(2);

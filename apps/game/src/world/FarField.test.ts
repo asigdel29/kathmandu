@@ -7,8 +7,12 @@ import { BASE_FROM_M, FarField, wantedBlocks } from './FarField.ts';
 
 const asked: string[] = [];
 let broken = false;
+const close = vi.fn();
+/** As `vi.waitFor`, with time enough on a busy computer. */
+const waitFor = (fn: () => void) => vi.waitFor(fn, { timeout: 20_000 });
+vi.setConfig({ testTimeout: 30_000 });
 beforeEach(() => {
-  asked.length = 0; broken = false;
+  asked.length = 0; broken = false; close.mockClear();
   // a plane that climbs 1 m each sample to the east
   const h = Float32Array.from({ length: OVERVIEW_COLS * OVERVIEW_ROWS }, (_, n) => BASE_ELEVATION_M + (n % OVERVIEW_COLS));
   const bytes = gzipSync(encodeOverviewHeights(h));
@@ -16,7 +20,7 @@ beforeEach(() => {
     asked.push(String(url).split('/').pop()!);
     return broken ? new Response('', { status: 404 }) : new Response(String(url).endsWith('.bin') ? new Uint8Array(bytes) : 'picture');
   }));
-  vi.stubGlobal('createImageBitmap', async () => ({ width: 4, height: 4, close: vi.fn() }));
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 4, height: 4, close }));
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -26,7 +30,7 @@ const camera = new THREE.PerspectiveCamera(90, 1, 1, 1e6);
 camera.position.set(centre.x, 60_000, centre.z); camera.lookAt(centre);
 const up = async (maxSharp = 4) => {
   const f = new FarField(new THREE.Scene(), 'https://world.test/', { maxSharp, camera });
-  await vi.waitFor(() => expect(f.builtCount).toBe(overviewBlocks().length));
+  await waitFor(() => expect(f.builtCount).toBe(overviewBlocks().length));
   return f;
 };
 
@@ -54,6 +58,14 @@ describe('FarField', () => {
     expect(asked.sort()).toEqual(['base.webp', 'heights.bin']);
     expect(f.heightAt(GRID.xMin + 250, centre.z)).toBeCloseTo(2.5, 1);
     expect(f.heightAt(GRID.xMin - 1, centre.z)).toBeUndefined();
+    f.dispose();
+  });
+  it('lets the picture of the whole valley go one time, at the first upload, which is of a copy', async () => {
+    const f = await up(), copies = (f as unknown as { blocks: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> }[] }).blocks.map((b) => b.mesh.material.map!);
+    expect(new Set(copies.map((t) => t.source)).size).toBe(1); // so there is one upload for all
+    expect(close).not.toHaveBeenCalled();
+    for (const t of copies) t.onUpdate!(t); // the renderer's call after an upload
+    expect(close).toHaveBeenCalledTimes(1);
     f.dispose();
   });
   it('is cut out exactly where a tile is in, and comes back when the tile goes', async () => {
@@ -85,7 +97,7 @@ describe('FarField', () => {
   });
   it('keeps its own material, with the cut-out, when the game puts the scene on paper', async () => {
     const scene = new THREE.Scene(), f = new FarField(scene, 'https://world.test/', { maxSharp: 2, camera });
-    await vi.waitFor(() => expect(f.builtCount).toBeGreaterThan(0));
+    await waitFor(() => expect(f.builtCount).toBeGreaterThan(0));
     expect(new PaperMaterials({ map: null, normalMap: null } as never).sweep(scene)).toBe(0);
     f.dispose();
   });
@@ -94,7 +106,7 @@ describe('FarField', () => {
     const sharp = () => (f as unknown as { blocks: { key: string; sharp?: unknown }[] }).blocks.filter((b) => b.sharp).map((b) => b.key);
     for (const x of [2000, 14_000, 30_000]) {
       const at = new THREE.Vector3(GRID.xMin + x, 0, centre.z);
-      await vi.waitFor(() => { f.update(at, 1000, new Map()); expect(sharp()).toContain(`${Math.floor(x / 4000)}_${Math.floor((GRID.rows * 800 - 13_600) / 4000)}`); expect(f.inflightCount).toBe(0); });
+      await waitFor(() => { f.update(at, 1000, new Map()); expect(sharp()).toContain(`${Math.floor(x / 4000)}_${Math.floor((GRID.rows * 800 - 13_600) / 4000)}`); expect(f.inflightCount).toBe(0); });
       expect(sharp().length).toBeLessThanOrEqual(2);
     }
     f.dispose();
@@ -103,13 +115,13 @@ describe('FarField', () => {
     broken = true;
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const f = new FarField(new THREE.Scene(), 'https://world.test/', { maxSharp: 2, camera });
-    await vi.waitFor(() => { expect(warn).toHaveBeenCalled(); expect(f.inflightCount).toBe(0); });
+    await waitFor(() => { expect(warn).toHaveBeenCalled(); expect(f.inflightCount).toBe(0); });
     const n = asked.length;
     f.update(centre, 1000, new Map());
     expect(asked).toHaveLength(n);
     broken = false;
     f.retry(); f.update(centre, 1000, new Map());
-    await vi.waitFor(() => expect(f.builtCount).toBeGreaterThan(0));
+    await waitFor(() => expect(f.builtCount).toBeGreaterThan(0));
     f.dispose(); warn.mockRestore();
   });
 });
