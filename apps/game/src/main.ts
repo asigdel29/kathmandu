@@ -6,6 +6,7 @@ import { LazyAudio } from './audio/lazy.ts';
 import type { AudioState } from './audio/Audio.ts';
 import { CameraDirector } from './camera/Director.ts';
 import { snapToStreet } from './camera/streetSnap.ts';
+import { lazyStart } from './camera/lazyStart.ts';
 import { landmarkCover } from './world/landmarkPlan.ts';
 import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
 import { latency } from './perf/latency.ts';
@@ -18,7 +19,7 @@ import { setPrintShare, useFullPrints } from './paper/phonePrints.ts';
 import { pickQuality, QUALITY } from './render/quality.ts';
 import { DIORAMA_DIST_M, FollowCamera, headingOfYaw, PITCH_DEFAULT_DEG, yawOfHeading } from './camera/FollowCamera.ts';
 import { shakeOnImpacts } from './camera/impactShake.ts';
-import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, type View } from './camera/view.ts';
+import { clampView, EXPLORE_FOV_DEG, formatHash, HOME_VIEW, parseHash, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG, type View } from './camera/view.ts';
 import { readConfig } from './config.ts';
 import type { Trap } from './boot/errorTrap.ts';
 import { Input, type DriveAxes } from './input/Input.ts';
@@ -904,6 +905,18 @@ async function main(): Promise<void> {
     player.heading = Math.PI - (at.heading * Math.PI) / 180;
     follow.yaw = player.heading + Math.PI;
   }
+  // A walk that a link or a pick begins moves to where the camera can see him (`walkStart.ts`).
+  const startHost = { walk, ground: groundY, covered, streamer, heroes: manifest.heroes };
+  const betterStart = (at: { x: number; z: number; heading: number }, dist: number, tilt: number) =>
+    lazyStart(() => import('./camera/walkStart.ts'), startHost, at, dist, tilt);
+  if (walkStart && (target || placeAt) && !startVehicle) {
+    const at = await betterStart({ x: start.x, z: start.z, heading: headingOfYaw(follow.yaw) }, follow.dist, follow.pitch);
+    if (at) {
+      start.x = at.x; start.z = at.z;
+      player.heading = Math.PI - (at.heading * Math.PI) / 180;
+      follow.yaw = player.heading + Math.PI;
+    }
+  }
   // The traffic, the people, the vehicles and the Drive interface come with the vehicles' chunk (`driveKit`): before the first frame
   // for a link that starts in a vehicle and for a test or a capture run, else just after it.
   let traffic: Traffic | undefined;
@@ -1200,6 +1213,8 @@ async function main(): Promise<void> {
   // Ahead of the rides: a link that starts a ride runs `doAction` before the frame loop, and it needs these made by then.
   let modeBusy = false;
   let queuedMode: 'walk' | 'explore' | undefined;
+  /** Drive, Sail and Fly presses that are putting the hero down: a vehicle starts where the player pointed, so his start does not move, also when Walk is pressed meanwhile. */
+  let drops = 0;
   const showMode = (m: 'explore' | 'walk') => {
     cameraUi.setMode(m); menus.setCameraMode(m);
     // A manual reload comes back as the Reload button does: on foot where the walker is, or in the view (#788).
@@ -1227,8 +1242,11 @@ async function main(): Promise<void> {
       if (director.mode !== 'explore' || director.flying) return;
       const gy0 = groundY(v.x, v.z);
       // he stands on the nearest street or path when the point under the centre is inside a block
-      const at = streetSpot(v.x, v.z, v.heading);
-      const gy = at.moved > 0 ? groundY(at.x, at.z) : gy0;
+      const street = streetSpot(v.x, v.z, v.heading);
+      const better = drops ? undefined : await betterStart(street, WALK_DEFAULT_DIST_M, WALK_DEFAULT_TILT_DEG);
+      if (director.mode !== 'explore' || director.flying) return;
+      const at = better ?? street;
+      const gy = better || street.moved > 0 ? groundY(at.x, at.z) : gy0;
       player.teleport(at.x, gy + CAPSULE_LIFT_M, at.z);
       player.heading = Math.PI - (at.heading * Math.PI) / 180; // faces the way the camera looks, turned to the lane when he was moved onto one
       player.mesh.visible = true; player.setActive(true);
@@ -1243,11 +1261,14 @@ async function main(): Promise<void> {
    */
   const ensureWalk = async (landed = true): Promise<void> => {
     if (director.mode !== 'explore') return;
-    await toWalk();
-    for (let i = 0; i < 250 && (director.mode === 'explore' || modeBusy || (landed && director.flying)); i++) {
-      await new Promise<void>((r) => setTimeout(r, 40));
-      if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk();
-    }
+    drops++;
+    try {
+      await toWalk();
+      for (let i = 0; i < 250 && (director.mode === 'explore' || modeBusy || (landed && director.flying)); i++) {
+        await new Promise<void>((r) => setTimeout(r, 40));
+        if (director.mode === 'explore' && !director.flying && !modeBusy && !queuedMode) await toWalk();
+      }
+    } finally { drops--; }
   };
   /** Exit: the camera moves back out to the map camera over the same spot and heading. */
   const toExplore = (): void => {
