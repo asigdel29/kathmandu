@@ -613,6 +613,8 @@ async function main(): Promise<void> {
   let tour: Tour | undefined;
   let places: PlaceSearch | undefined;
   let exploreUi: ExploreUi | undefined;
+  /** Says that ground in the picture is on its way; undefined until the late UI is in. */
+  let laying: InstanceType<ExploreKit['LayingTag']> | undefined;
   let exploreFns: { capturePhoto(): HTMLCanvasElement; linkNow(): string } | undefined;
   let photoOn = false;
   let placeLatin = '';
@@ -680,6 +682,7 @@ async function main(): Promise<void> {
       const sky = weather.mode === 'live' ? kit.presetFor(weather.state(Date.now())) : weather.mode;
       return kit.buildLinkUrl(`${location.origin}${location.pathname}`, location.search, { view: director.view, timeOfDay: clock.time, weather: sky }, stops);
     };
+    laying = new kit.LayingTag(document.getElementById('hud')!);
     const ui: ExploreUi = new kit.ExploreUi(document.getElementById('paper-ui')!, document.getElementById('hud')!, stops, {
       query: (q) => search.query(q),
       go: goTo,
@@ -1820,7 +1823,7 @@ async function main(): Promise<void> {
     stagePace.roam = streamer.roaming;
     streamer.look(camera);
     void streamer.update(focus, false, ringLv);
-    hud.setLaying(streamer.roaming && streamer.missingInView, nowMs);
+    laying?.set(streamer.roaming && streamer.missingInView, nowMs);
     farField.update(focus, director.drives ? director.dist : 0, streamer.loaded());
     streamer.tick();
     void heroes.update(streamer.loaded());

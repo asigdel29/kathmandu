@@ -155,7 +155,7 @@ export class TileStreamer {
     const key = `${c.i},${c.j},${level},${this.roaming}`;
     if (key !== this.wantKey) {
       this.wantKey = key;
-      const { center, all, preview } = this.reconcile(c, awaitCenter === 'preview' ? 'preview' : awaitCenter === 'nearest' ? 'nearest' : 'all');
+      const { center, all, preview } = this.reconcile(awaitCenter === 'preview' ? 'preview' : awaitCenter === 'nearest' ? 'nearest' : 'all');
       this.centerP = center; this.allP = all; this.previewP = preview;
     }
     return awaitCenter === 'preview' ? this.previewP : awaitCenter === 'nearest' ? this.nearest() : awaitCenter ? this.centerP : this.allP;
@@ -194,9 +194,12 @@ export class TileStreamer {
     return false;
   }
 
+  /** The tile under the view; undefined past the edge of the grid. */
+  private here(): TileId | undefined { return inGrid(this.at.i, this.at.j) ? tileId(this.at.i, this.at.j) : undefined; }
+
   /** The tile under the view at full detail (a preview there is replaced as it lands); settled at once when it is not wanted or already in. */
   private nearest(): Promise<void> {
-    const c = this.at, here = inGrid(c.i, c.j) ? tileId(c.i, c.j) : undefined;
+    const here = this.here();
     return here && this.want.get(here) === 0 && this.tiles.get(here)?.lod !== 0 ? this.fetchTile(here, 0) : Promise.resolve();
   }
 
@@ -272,25 +275,22 @@ export class TileStreamer {
    *
    * A tile whose detail changes stays drawn until its replacement has landed; only its physics, walls and props follow the ring at once.
    */
-  private reconcile(c: { i: number; j: number }, mode: 'all' | 'nearest' | 'preview'): { center: Promise<void>; all: Promise<void>; preview: Promise<void> } {
-    const want = desiredTiles(c, this.level, this.landmarks);
+  private reconcile(mode: 'all' | 'nearest' | 'preview'): { center: Promise<void>; all: Promise<void>; preview: Promise<void> } {
+    const want = desiredTiles(this.at, this.level, this.landmarks);
     this.want = want;
     this.failed.clear(); // a view that moves on asks again
-    const left: TileId[] = [];
-    for (const [id, tile] of this.tiles) {
+    // of tiles that leave together the last to come in are the first to go: those are the farthest, with the least on them
+    for (const [id, tile] of [...this.tiles].reverse()) {
       const lod = want.get(id);
       if (lod === undefined && !this.roaming) { this.unload(id, true); continue; } // it folds away
       if (lod === 0) this.makeFull(id); else if (tile.lod === 0) this.makePlain(tile);
-      if (lod !== undefined) this.kept.delete(id); else if (!this.kept.has(id)) left.push(id);
+      if (lod === undefined) this.kept.add(id); else this.kept.delete(id);
     }
-    const dist = (id: TileId) => { const t = parseTileId(id); return Math.max(Math.abs(t.i - c.i), Math.abs(t.j - c.j)); };
-    // of tiles that leave together, those with the least on them and the farthest are the first to go
-    for (const id of left.sort((a, b) => this.tiles.get(b)!.lod - this.tiles.get(a)!.lod || dist(b) - dist(a))) this.kept.add(id);
     this.trim();
 
     // The tile under the view alone: when the caller waits for it (a first frame, a hand-off to Walk) it goes first and
     // the rest of the ring starts once it has landed.
-    const here = inGrid(c.i, c.j) ? tileId(c.i, c.j) : undefined;
+    const here = this.here();
     const lead = mode !== 'all' && here && want.get(here) === 0 && this.need(here, 0) !== undefined ? this.fetchTile(here, 0, mode === 'preview' && this.canPreview(here)) : undefined;
     this.lead = lead;
     void lead?.then(() => { if (this.lead === lead) { this.lead = undefined; this.pump(); } });
@@ -329,8 +329,7 @@ export class TileStreamer {
   }
 
   private canPreview(id: TileId): boolean {
-    const here = inGrid(this.at.i, this.at.j) ? tileId(this.at.i, this.at.j) : undefined;
-    return this.previews && !this.tiles.has(id) && this.loader.hasVariant(id) && !this.failed.has(`${id}:0p`) && (this.previewRing || this.roaming || id === here);
+    return this.previews && !this.tiles.has(id) && this.loader.hasVariant(id) && !this.failed.has(`${id}:0p`) && (this.previewRing || this.roaming || id === this.here());
   }
 
   /**

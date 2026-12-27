@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dampedDrag, flickDismiss, PausableTimer, Steady, TooltipTiming, VisibleClock } from './timing.ts';
+import { dampedDrag, flickDismiss, PausableTimer, TooltipTiming, VisibleClock } from './timing.ts';
 
 describe('flick dismissal', () => {
   it('dismisses past the distance, or faster than 0.11 px/ms whatever the distance', () => {
@@ -49,20 +49,5 @@ describe('tooltips', () => {
     expect(tip.enter('drive', 900)).toEqual({ delayMs: 0, instant: true });
     tip.opened('drive'); tip.closed('drive', 1000);
     expect(tip.enter('sail', 2000)).toEqual({ delayMs: 500, instant: false });
-  });
-});
-
-describe('a sign that must not flicker', () => {
-  it('comes after a wait that lasts and goes after a pause that lasts', () => {
-    const s = new Steady(400, 500);
-    expect(s.read(true, 0)).toBe(false);
-    expect(s.read(true, 399)).toBe(false);
-    expect(s.read(false, 400)).toBe(false); // over before it was due
-    expect(s.read(true, 410)).toBe(false);
-    expect(s.read(true, 810)).toBe(true);
-    expect(s.read(false, 820)).toBe(true);
-    expect(s.read(true, 1000)).toBe(true); // a gap of a moment
-    expect(s.read(false, 1100)).toBe(true);
-    expect(s.read(false, 1600)).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 /** The turns of the build steps of several tiles on the main thread (`stage`, TileLoader.ts). */
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { nextFrame } from '../frame.ts';
 import { stage, stagePace } from './TileLoader.ts';
 
 afterEach(() => { stagePace.roam = false; });
@@ -25,9 +26,11 @@ it('for the free camera, a step that waits for its worker does not hold the turn
 
 it('in play and in a capture run, one stage is over before the next one starts', async () => {
   const { log, answer, first, second } = two();
-  await new Promise((r) => { setTimeout(r, 30); });
-  expect(log).toEqual(['a asks']);
+  await vi.waitFor(() => { expect(log).toEqual(['a asks']); }, 4000);
+  for (let i = 0; i < 5; i++) await nextFrame(); // the second had its chance to start
+  const meanwhile = [...log];
   answer(); await Promise.all([first, second]);
+  expect(meanwhile).toEqual(['a asks']);
   expect(log).toEqual(['a asks', 'a has it', 'b asks']);
 });
 

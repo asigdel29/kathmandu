@@ -5,11 +5,8 @@ import { distance, num, t } from './strings.ts';
 import { Card, h, pressable } from './Cards.ts';
 import { arrowIcon, cloudIcon, pauseIcon, skyIcon, skyPhase, soundIcon, type SkyPhase } from './icons.ts';
 import type { Place } from './places.ts';
-import { Steady } from './timing.ts';
 
 const UPDATE_INTERVAL_S = 0.25;
-/** Ground in view must be missing this long before the HUD says so, and be there this long before the words go, ms: they never flicker. */
-const LAYING_AFTER_MS = 400, LAYING_GONE_MS = 500;
 
 export function formatClock(timeOfDay: number): string {
   const mins = Math.round((((timeOfDay % 24) + 24) % 24) * 60) % (24 * 60);
@@ -62,8 +59,6 @@ export class Hud {
   private readonly extra = h('span', { class: 'extra' });
   private readonly speed = h('div', { class: 'tag speed', hidden: '' }, this.speedNum, h('span', { class: 'unit', text: t('hud.kmh') }), this.extra);
   private readonly placeTag = h('div', { class: 'tag place', 'aria-live': 'polite' }, h('span', { class: 'hole' }), this.dev, this.latin);
-  private readonly laying = h('div', { class: 'tag laying', role: 'status', hidden: '' });
-  private readonly layingShown = new Steady(LAYING_AFTER_MS, LAYING_GONE_MS);
   private phase: SkyPhase | undefined;
   private muted: boolean | undefined;
   private paused: boolean | undefined;
@@ -76,7 +71,6 @@ export class Hud {
       h('div', { class: 'hud-tl' }, this.placeTag),
       h('div', { class: 'hud-tr' }, clock, this.pauseBtn, this.soundBtn, this.skyBtn),
       h('div', { class: 'hud-br' }, this.speed),
-      this.laying,
       this.debugEl,
     );
     this.skyBtn.innerHTML = cloudIcon();
@@ -98,14 +92,6 @@ export class Hud {
     if (this.extra.textContent !== text) this.extra.textContent = text;
     const hide = text === '';
     if (this.extra.hidden !== hide) this.extra.hidden = hide; // an attribute written with its own value is still a DOM write
-  }
-
-  /** Told each frame whether a part of the picture still waits for its tiles; the tag comes and goes in place, and only for a wait that lasts. */
-  setLaying(waiting: boolean, nowMs: number): void {
-    const show = this.layingShown.read(waiting, nowMs);
-    if (this.laying.hidden === !show) return;
-    this.laying.textContent = show ? t('hud.laying') : ''; // a text that changes is what a screen reader hears
-    this.laying.hidden = !show;
   }
 
   /** The name tag. Changes in place, instantly. */
