@@ -86,7 +86,8 @@ export function chooseStart(world: StartWorld, wanted: Start, dist: number, tilt
       const s = Math.max(0, Math.min(1, ((t.x - x) * dx + (t.z - z) * dz) / (flat * flat)));
       if (Math.hypot(x + dx * s - t.x, z + dz * s - t.z) < CROWN_M * t.scale && EYE_M + rise * s * flat < CROWN_TOP_M * t.scale) return false;
     }
-    for (let d = 1; d <= flat; d++) if (covered(x + (dx * d) / flat, z + (dz * d) / flat, true)) return false;
+    // eaves count here: a roof that a walker stands under still hides him
+    for (let d = 0; d <= flat; d++) if (covered(x + (dx * d) / flat, z + (dz * d) / flat)) return false;
     if (freeOfWalls(built, eye, cam) < 1) return false;
     // a second line, lower by a roof's height, meets the walls of a roof that the first one would pass into
     eye.y -= ROOF_M;
