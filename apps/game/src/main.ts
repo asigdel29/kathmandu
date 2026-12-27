@@ -621,11 +621,11 @@ async function main(): Promise<void> {
     const s = stopBySlug.get(slug);
     return s !== undefined && heroes.surfaceAt(x, z) !== undefined && Math.hypot(s.x - x, s.z - z) < 160;
   };
-  /** Something to do once the camera is the map camera again (a search from Walk, the tour started from Walk). */
-  let pendingExplore: { run: () => void; until: number } | undefined;
+  /** Something to do once the camera is the map camera again (a search from Walk, the tour started from Walk). `left`: how long it still waits, in seconds of the camera's own time, so that slow frames do not end the wait before the flight (#779). */
+  let pendingExplore: { run: () => void; left: number } | undefined;
   const whenExplore = (run: () => void): void => {
     if (director.mode === 'explore' && !director.handingOff && !modeBusy) { run(); return; }
-    pendingExplore = { run, until: performance.now() + 5000 };
+    pendingExplore = { run, left: 5 };
     if (director.mode === 'walk') toExplore();
   };
   // The keys of the search, the Landmarks card and Photo mode, pressed before their code has arrived.
@@ -1738,7 +1738,7 @@ async function main(): Promise<void> {
     // the map camera's own actions: what waited for it, the tour, and Photo mode's lens limits
     if (pendingExplore) {
       if (director.mode === 'explore' && !director.handingOff && !modeBusy) { const p = pendingExplore; pendingExplore = undefined; p.run(); }
-      else if (performance.now() > pendingExplore.until) pendingExplore = undefined;
+      else if ((pendingExplore.left -= cdt) <= 0) pendingExplore = undefined;
     }
     const tourNow = tour, ui = exploreUi, visits = tracker, kit = exploreKit;
     if (tourNow && ui && visits && kit) {
