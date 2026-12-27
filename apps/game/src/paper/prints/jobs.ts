@@ -6,6 +6,9 @@ import type { TileHeights } from '../../world/heroFrame.ts';
 
 export type CreatureName = 'dog' | 'dogLying' | 'cow';
 
+/** One worker's share of a build whose prints several workers draw: sheet n (a card with its back, or a canvas) is drawn where `n % of` is `part`. */
+export interface Share { part: number; of: number }
+
 export type PrintJob =
   | { kind: 'vehicle'; type: VehicleType; variant: VariantIndex; tuning: VehicleTuning }
   /** `frame` and `tiles`: where the hero stands and the terrain around it, so its stairs and terraces are printed on the ground they will stand on (flat without them). */

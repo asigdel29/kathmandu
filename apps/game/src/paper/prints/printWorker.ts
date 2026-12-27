@@ -6,10 +6,10 @@ import { runJob } from './run.ts';
 import { readbackIsSlow } from '../lib/paperkit-2d.js';
 import { detachBitmap, recordPrints, transferablesOf, type PrintRecord } from './replay.ts';
 import { copyPictures, loadJob, saveJob, storeKey } from './store.ts';
-import type { PrintJob } from './jobs.ts';
+import type { PrintJob, Share } from './jobs.ts';
 
-/** `keep: false` leaves the job out of the store (a page that wants every print drawn fresh). */
-export interface PrintRequest { id: number; job: PrintJob; keep?: boolean }
+/** `keep: false` leaves the job out of the store (a page that wants every print drawn fresh). `share`: only these of its prints. */
+export interface PrintRequest { id: number; job: PrintJob; keep?: boolean; share?: Share }
 /** `cached`: the pictures were read from the store, not drawn. A second reply, `stored`, follows when the job has been kept for the next visit. */
 export interface PrintReply { id: number; records?: PrintRecord[]; ms: number; error?: string; cached?: boolean; stored?: boolean }
 
@@ -24,7 +24,7 @@ let paper: ReturnType<typeof stockTextures> | undefined;
 const code = import.meta.env.DEV ? undefined : (self as unknown as { location: Location }).location.pathname.split('/').pop();
 
 scope.onmessage = async (e) => {
-  const { id, job, keep = true } = e.data;
+  const { id, job, keep = true, share } = e.data;
   const t0 = performance.now();
   try {
     // In WebKit a landmark's cards (hundreds) are handed over as bitmaps: reading each back would hold the GPU process, which the
@@ -32,15 +32,15 @@ scope.onmessage = async (e) => {
     const bitmaps = job.kind === 'hero' && readbackIsSlow();
     // a job printed for where the player stands now (a density for each card) is not worth keeping
     const key = keep && !bitmaps && !(job.kind === 'hero' && Array.isArray(job.detail)) ? storeKey(job, code) : undefined;
-    const kept = key ? await loadJob(key) : undefined;
+    const kept = key ? await loadJob(key, share) : undefined;
     if (kept) { scope.postMessage({ id, records: kept, ms: performance.now() - t0, cached: true }, transferablesOf(kept)); return; }
     paper ??= stockTextures({ capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer);
-    const { records } = recordPrints(() => runJob(job, paper!), bitmaps ? detachBitmap : undefined);
+    const { records } = recordPrints(() => runJob(job, paper!), bitmaps ? detachBitmap : undefined, share);
     const pictures = key ? copyPictures(records) : undefined;
     const ms = performance.now() - t0;
     const outline = records.map((r) => ({ ...r, image: undefined, glow: null }));
     scope.postMessage({ id, records, ms }, transferablesOf(records));
-    if (key && pictures) { const ok = await saveJob(key, outline, pictures); if (ok) scope.postMessage({ id, ms: 0, stored: true }, []); }
+    if (key && pictures) { const ok = await saveJob(key, outline, pictures, share); if (ok) scope.postMessage({ id, ms: 0, stored: true }, []); }
   } catch (err) {
     scope.postMessage({ id, ms: performance.now() - t0, error: `${jobKey(job)}: ${err instanceof Error ? err.message : String(err)}` }, []);
   }

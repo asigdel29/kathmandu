@@ -3,7 +3,7 @@
  * there is no worker or it failed, in which case the caller builds and prints on the spot as before).
  */
 import type { PrintReply, PrintRequest } from './printWorker.ts';
-import { jobKey, type PrintJob } from './jobs.ts';
+import { jobKey, type PrintJob, type Share } from './jobs.ts';
 import { paceByFrame } from '../../frame.ts';
 import { behindTheScreen, poolSize } from '../../boot/width.ts';
 import { prepaint, releasePrints, replayPrints, type PrintRecord, type ReplayStats } from './replay.ts';
@@ -14,6 +14,9 @@ const PREPAINT_SLICE_MS = 3;
 const PREPAINT_SLICE_BEHIND_MS = 24;
 /** Jobs a worker holds at once: the one it draws and the next, so that it never waits for the main thread (busy building) to hand it work. */
 const PER_WORKER = 2;
+
+/** The most shares a job's prints are drawn in: every share builds the whole job, so more of them gain less and less. */
+const MAX_SHARES = 4;
 
 /** A job a worker has had this long without an answer is taken for lost (ms of a visible page): the worker is replaced and the build draws its own cards. */
 export const PRINT_LIMIT_MS = 120_000;
@@ -40,6 +43,8 @@ class PrintService {
   private held = new Map<Worker, Set<number>>();
   /** The jobs held that take seconds: nothing is given to wait behind one. */
   private long = new Set<number>();
+  /** The jobs held that are shares of one. They leave a worker free, for the player's figure and the walls. */
+  private sharing = new Set<number>();
   private inflight = new Map<string, Promise<PrintRecord[] | undefined>>();
   readonly totals: PrintTotals = { jobs: 0, workerMs: 0, megapixels: 0, cached: 0, stored: 0, hit: 0, miss: 0, failed: 0, byKind: {} };
   /** Off for tests and captures: every print is then drawn on the spot, exactly as before. */
@@ -65,7 +70,7 @@ class PrintService {
     w.onmessage = (e: MessageEvent<PrintReply>) => {
       if (e.data.stored) { this.totals.stored++; return; } // a job kept for the next visit (the job itself was answered already)
       const done = this.pending.get(e.data.id), held = this.held.get(w);
-      this.pending.delete(e.data.id); this.long.delete(e.data.id);
+      this.pending.delete(e.data.id); this.long.delete(e.data.id); this.sharing.delete(e.data.id);
       const wasFirst = held?.values().next().value === e.data.id;
       held?.delete(e.data.id);
       const next = held?.values().next().value;
@@ -95,10 +100,14 @@ class PrintService {
         if (n < PER_WORKER && (!best || n < this.held.get(best)!.size)) best = w;
       }
       if (!best) return;
-      const req = this.queue.shift()!;
+      const full = this.sharing.size >= Math.max(1, pool.length - 1);
+      const at = this.queue.findIndex((q) => !q.share || !full);
+      if (at < 0) return;
+      const [req] = this.queue.splice(at, 1) as [PrintRequest];
       const done = this.waiting.get(req.id)!; this.waiting.delete(req.id);
       this.pending.set(req.id, done); this.held.get(best)!.add(req.id);
       if (weight(req.job) === 2) this.long.add(req.id);
+      if (req.share) this.sharing.add(req.id);
       if (this.held.get(best)!.size === 1) this.watch(req.id); // one behind another is not started yet
       best.postMessage(req);
     }
@@ -127,7 +136,7 @@ class PrintService {
     try { this.pool.push(this.spawn()); } catch { /* one worker fewer */ }
     for (const job of lost) {
       const done = this.pending.get(job);
-      this.pending.delete(job); this.long.delete(job);
+      this.pending.delete(job); this.long.delete(job); this.sharing.delete(job);
       done?.({ id: job, ms, error: 'no answer from the worker' });
     }
     if (!this.pool.length) { // nobody left to take them
@@ -144,34 +153,52 @@ class PrintService {
    * The record of a build's prints, drawn in a worker. One caller consumes it (the pictures are released once replayed);
    * asking again for a build that is still in flight returns the same record, so ask once per build.
    * `always` uses the worker even while `enabled` is off: for a build that would stop the page for seconds on this thread.
+   * `shared` draws its prints on several workers at once, all but one of them: for a long job the player waits for.
    */
-  prepare(job: PrintJob, always = false): Promise<PrintRecord[] | undefined> {
+  prepare(job: PrintJob, always = false, shared = false): Promise<PrintRecord[] | undefined> {
     const pool = always || this.enabled ? this.workers() : [];
     if (!pool.length) return Promise.resolve(undefined);
     const key = jobKey(job);
     const have = this.inflight.get(key);
     if (have) return have;
+    const of = shared ? Math.min(MAX_SHARES, pool.length - 1) : 1;
+    const p = (of > 1 ? this.askShares(job, of) : this.ask(job)).then(async (records) => {
+      this.inflight.delete(key);
+      // a warm-up that fails (no canvas memory left) must still answer: the caller then builds on its own, or fails alone
+      try { if (records) await this.warm(records); return records; } catch (e) { releasePrints(records!); console.warn(`prints: ${e instanceof Error ? e.message : String(e)}`); return undefined; }
+    });
+    this.inflight.set(key, p);
+    return p;
+  }
+
+  /** The records of a job, or of a share of it, from one worker; undefined when it failed (it is said in the console). */
+  private ask(job: PrintJob, share?: Share): Promise<PrintRecord[] | undefined> {
+    if (!this.pool?.length) return Promise.resolve(undefined);
     const id = this.next++;
-    const p = new Promise<PrintRecord[] | undefined>((resolve) => {
+    return new Promise((resolve) => {
       this.waiting.set(id, (r) => {
-        this.inflight.delete(key);
         if (r.records) {
           this.totals.jobs++; this.totals.workerMs += r.ms; if (r.cached) this.totals.cached++;
           for (const x of r.records) this.totals.megapixels += ((x.image?.width ?? 0) * (x.image?.height ?? 0) + (x.glow?.width ?? 0) * (x.glow?.height ?? 0)) / 1e6;
           const now = performance.now(), k = (this.totals.byKind[job.kind] ??= { n: 0, ms: 0, first: now, last: now });
           k.n++; k.ms += r.ms; k.last = now;
-          const records = r.records;
-          // a warm-up that fails (no canvas memory left) must still answer: the caller then builds on its own, or fails alone
-          void this.warm(records).then(() => resolve(records), (e) => { releasePrints(records); console.warn(`prints: ${e instanceof Error ? e.message : String(e)}`); resolve(undefined); });
-        } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); resolve(undefined); }
+        } else { this.totals.failed++; console.warn(`prints: ${r.error ?? 'failed'}`); }
+        resolve(r.records);
       });
       // the player's figure and the buildings first, then the longest jobs ahead of the short ones that wait (the last job to finish decides when the start is in), the rest in the order they were asked for
       const at = this.queue.findIndex((q) => weight(q.job) < weight(job));
-      this.queue.splice(at < 0 ? this.queue.length : at, 0, { id, job, keep: this.keep });
+      this.queue.splice(at < 0 ? this.queue.length : at, 0, { id, job, keep: this.keep, ...(share && { share }) });
       this.dispatch();
     });
-    this.inflight.set(key, p);
-    return p;
+  }
+
+  /** The records of a job drawn in `of` shares, in the order of the build. A share that fails is asked for one more time; without it the job has failed. */
+  private async askShares(job: PrintJob, of: number): Promise<PrintRecord[] | undefined> {
+    const shares = await Promise.all(Array.from({ length: of }, async (_, part) => (await this.ask(job, { part, of })) ?? this.ask(job, { part, of })));
+    const records = shares.flatMap((r) => r ?? []);
+    if (shares.every((r) => r)) return records.sort((a, b) => a.at! - b.at!);
+    releasePrints(records);
+    return undefined;
   }
 
   /** The pictures of a record put on canvases a few at a time, a frame apart: the build that replays them then only assembles. */
