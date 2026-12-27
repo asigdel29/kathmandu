@@ -79,3 +79,31 @@ test('reload resumes the saved position, time and vehicle', async ({ page }) => 
   if (left !== null) expect((JSON.parse(left) as Save).x).not.toBeCloseTo(planted.x, 1);
   expect(errors, 'page errors').toEqual([]);
 });
+
+test('a reload after a place link comes back to the spot walked to (#804)', async ({ page }) => {
+  test.setTimeout(420_000); // the late parts are slow on a software renderer
+  // A player, not a test run; the page's first script still reads a test run, so there is no loading screen to wait for.
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => !document.documentElement?.classList.contains('no-boot') });
+  });
+  await page.goto('/?traffic=0&peds=0&place=-6169,-463&mode=walk');
+  await ready(page);
+  // At the start the address is still the link.
+  await page.waitForTimeout(1000);
+  expect(new URL(page.url()).searchParams.get('place')).toBe('-6169,-463');
+
+  const linked = await state(page);
+  await page.evaluate(() => {
+    const { player } = (window as unknown as { __ktm: { player: { position: { x: number; y: number; z: number }; teleport(x: number, y: number, z: number): void } } }).__ktm;
+    const p = player.position;
+    player.teleport(p.x + 13, p.y + 1, p.z);
+  });
+  await page.waitForTimeout(3000); // down on the ground
+  const walked = await state(page);
+  expect(Math.hypot(walked.x - linked.x, walked.z - linked.z)).toBeGreaterThan(10);
+
+  await page.reload();
+  await ready(page);
+  const back = await state(page);
+  expect(Math.hypot(back.x - walked.x, back.z - walked.z), 'distance after reload (m)').toBeLessThan(1);
+});

@@ -155,6 +155,8 @@ const CAPSULE_LIFT_M = 1.2;
 const LOST_BELOW_Y = -500;
 const MINIMAP_INTERVAL_S = 1 / 15;
 const RESUME_LOOK_M = 20;
+/** A walker this far from the start of a link has left it: a reload keeps his own spot. */
+const LEFT_LINK_M = 5;
 /** How far around the view's centre the full-detail tiles must be in before the hero is set down (the street he snaps to may lie across a tile edge, and he walks into the buildings there). */
 const WALK_REACH_M = 120;
 /** Beyond this distance the free camera sees the city too small for traffic and people to matter: they stand still. */
@@ -1202,6 +1204,8 @@ async function main(): Promise<void> {
     // A manual reload comes back as the Reload button does: on foot where the walker is, or in the view (#788).
     if (lean) history.replaceState(history.state, '', reloadUrl(location.href, m === 'walk'));
   };
+  /** The address still names the spot of the link this visit started from on foot or in a vehicle, and a reload would go back there (#804). A mission link stays: a reload starts its mission again. */
+  let atLink = lean && walkStart && !resume.position && !config.mission;
   /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
   const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
   /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
@@ -1879,6 +1883,10 @@ async function main(): Promise<void> {
     }
     // Missions follow the hero (or his vehicle), not the free camera: panning over a marker completes nothing.
     const actor = car ? car.group.position : player.position;
+    if (atLink && director.mode === 'walk' && !sailing && !flight && Math.hypot(actor.x - start.x, actor.z - start.z) > LEFT_LINK_M) {
+      atLink = false;
+      history.replaceState(history.state, '', reloadUrl(location.href, true));
+    }
     missions?.tick({ dt: steps * STEP, x: actor.x, z: actor.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed && !exploring, timeOfDay: clock.time });
     markers?.update(dt, groundY);
     // Landmarks visited on foot (or in a vehicle): within 60 m of the anchor, or on its plinth. The map camera visits nothing by panning.
