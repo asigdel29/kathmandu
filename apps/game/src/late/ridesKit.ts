@@ -12,4 +12,4 @@ export { Pigeons } from '../fly/Pigeons.ts';
 export { preparePigeon } from '../fly/paperFlyers.ts';
 export { makeSky } from '../fly/sky.ts';
 export { seededThermals } from '../fly/thermals.ts';
-export { downhillYaw, GLIDE_LAUNCHES, launchXZ, SAIL_LAUNCHES, waterStart } from '../modes/launches.ts';
+export { downhillYaw, waterStart } from '../modes/launches.ts';
