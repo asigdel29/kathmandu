@@ -155,6 +155,8 @@ const CAPSULE_LIFT_M = 1.2;
 const LOST_BELOW_Y = -500;
 const MINIMAP_INTERVAL_S = 1 / 15;
 const RESUME_LOOK_M = 20;
+/** A walker this far from the start of a link has left it: a reload keeps his own spot. */
+const LEFT_LINK_M = 5;
 /** How far around the view's centre the full-detail tiles must be in before the hero is set down (the street he snaps to may lie across a tile edge, and he walks into the buildings there). */
 const WALK_REACH_M = 120;
 /** Beyond this distance the free camera sees the city too small for traffic and people to matter: they stand still. */
@@ -619,11 +621,11 @@ async function main(): Promise<void> {
     const s = stopBySlug.get(slug);
     return s !== undefined && heroes.surfaceAt(x, z) !== undefined && Math.hypot(s.x - x, s.z - z) < 160;
   };
-  /** Something to do once the camera is the map camera again (a search from Walk, the tour started from Walk). */
-  let pendingExplore: { run: () => void; until: number } | undefined;
+  /** Something to do once the camera is the map camera again (a search from Walk, the tour started from Walk). `left`: how long it still waits, in seconds of the camera's own time, so that slow frames do not end the wait before the flight (#779). */
+  let pendingExplore: { run: () => void; left: number } | undefined;
   const whenExplore = (run: () => void): void => {
     if (director.mode === 'explore' && !director.handingOff && !modeBusy) { run(); return; }
-    pendingExplore = { run, until: performance.now() + 5000 };
+    pendingExplore = { run, left: 5 };
     if (director.mode === 'walk') toExplore();
   };
   // The keys of the search, the Landmarks card and Photo mode, pressed before their code has arrived.
@@ -1202,11 +1204,14 @@ async function main(): Promise<void> {
     // A manual reload comes back as the Reload button does: on foot where the walker is, or in the view (#788).
     if (lean) history.replaceState(history.state, '', reloadUrl(location.href, m === 'walk'));
   };
+  /** The address still names the spot of the link this visit started from on foot or in a vehicle, and a reload would go back there (#804). A mission link stays: a reload starts its mission again. */
+  let atLink = lean && walkStart && !resume.position && !config.mission;
   /** The hero is not in the world: hidden, off the physics, the mouse free for dragging. */
   const heroAway = () => { player.setActive(false); player.mesh.visible = false; input.lockEnabled = false; input.releasePointer(); };
   /** Walk: the hero is dropped at the ground under the view's centre and the camera moves in behind him. */
   const toWalk = async (): Promise<void> => {
     if (director.mode !== 'explore') return;
+    pendingExplore = undefined; // back on foot: what waited for the map camera is not wanted any more
     if (modeBusy || director.flying) { queuedMode = 'walk'; return; }
     modeBusy = true;
     try {
@@ -1734,7 +1739,7 @@ async function main(): Promise<void> {
     // the map camera's own actions: what waited for it, the tour, and Photo mode's lens limits
     if (pendingExplore) {
       if (director.mode === 'explore' && !director.handingOff && !modeBusy) { const p = pendingExplore; pendingExplore = undefined; p.run(); }
-      else if (performance.now() > pendingExplore.until) pendingExplore = undefined;
+      else if ((pendingExplore.left -= cdt) <= 0) pendingExplore = undefined;
     }
     const tourNow = tour, ui = exploreUi, visits = tracker, kit = exploreKit;
     if (tourNow && ui && visits && kit) {
@@ -1879,6 +1884,10 @@ async function main(): Promise<void> {
     }
     // Missions follow the hero (or his vehicle), not the free camera: panning over a marker completes nothing.
     const actor = car ? car.group.position : player.position;
+    if (atLink && director.mode === 'walk' && !sailing && !flight && Math.hypot(actor.x - start.x, actor.z - start.z) > LEFT_LINK_M) {
+      atLink = false;
+      history.replaceState(history.state, '', reloadUrl(location.href, true));
+    }
     missions?.tick({ dt: steps * STEP, x: actor.x, z: actor.z, speed: car ? Math.abs(car.speedMs) : player.speed, photo: input.photoPressed && !exploring, timeOfDay: clock.time });
     markers?.update(dt, groundY);
     // Landmarks visited on foot (or in a vehicle): within 60 m of the anchor, or on its plinth. The map camera visits nothing by panning.
