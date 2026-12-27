@@ -16,7 +16,7 @@ import { airlinePrefix } from './classify.ts';
 import { guardGrid, type HeightAt } from './ground.ts';
 import { LiveFlights, type LiveAircraft, type RouteInfo } from './LiveFlights.ts';
 import { AIR_SCALE, Plane } from './paperPlane.ts';
-import { HealthTag, MAX_TAGS, TAG_HIDE_ABOVE_M, TagLayer } from './tags.ts';
+import { MAX_TAGS, TAG_HIDE_ABOVE_M, TagLayer } from './tags.ts';
 import { airfieldCentre, snapToAirfield } from './tia.ts';
 import type { FlightsResponse } from './types.ts';
 
@@ -62,7 +62,6 @@ export class AirTraffic {
   readonly debug: AirDebug = { enabled: false, aircraft: 0, planes: 0, tags: 0, healthDown: false, fixture: false, callsigns: [], positions: [], terminals: 0, airfield: false, mode: 'stopped' };
   private readonly planes = new Map<string, Live>();
   private readonly tags: TagLayer;
-  private readonly health: HealthTag;
   private readonly group = new THREE.Group();
   private readonly t0: number;
   private fixture: FixtureFile | undefined;
@@ -89,7 +88,6 @@ export class AirTraffic {
       ...(fixtureMode ? { poll: false, routeEndpoint: null } : {}),
     });
     this.tags = new TagLayer(ui, (hex) => this.follow(this.followed === hex ? null : hex));
-    this.health = new HealthTag(ui);
     this.debug.fixture = fixtureMode;
     if (fixtureMode) this.fixtureReady = this.loadFixture(opts.fixtureUrl!);
     if (this.enabled) this.flights.start(this.t0);
@@ -125,11 +123,17 @@ export class AirTraffic {
 
   follow(hex: string | null): void { this.followed = hex; this.flights.follow(hex); }
 
+  /** No feed: nothing on the screen says so but a line in the layers card (air/layers.css). */
+  private feedDown(down: boolean): void {
+    if (this.debug.healthDown !== down) document.body.classList.toggle('air-down', down);
+    this.debug.healthDown = down;
+  }
+
   private clearPlanes(): void {
     for (const l of this.planes.values()) this.group.remove(l.plane.root);
     this.planes.clear();
     this.tags.show([], true);
-    this.health.set(false);
+    this.feedDown(false);
   }
 
   /** The capture hook's restart: planes fold flat, the clock returns to its start, a fixture plays again from its first fix. */
@@ -148,7 +152,7 @@ export class AirTraffic {
     this.airfield.update(dt);
     this.debug.airfield = this.airfield.built; this.debug.terminals = this.airfield.pieces;
     this.debug.enabled = this.enabled;
-    if (!this.enabled) { this.debug.aircraft = 0; this.debug.planes = 0; this.debug.tags = 0; this.debug.healthDown = false; this.debug.mode = 'stopped'; return; }
+    if (!this.enabled) { this.debug.aircraft = 0; this.debug.planes = 0; this.debug.tags = 0; this.debug.mode = 'stopped'; return; }
 
     const far = Math.hypot(focus.x - this.centre.x, focus.z - this.centre.z) > IDLE_RANGE_M;
     this.flights.setIdle(far || document.hidden);
@@ -158,8 +162,7 @@ export class AirTraffic {
     this.debug.aircraft = list.length; this.debug.mode = hs.mode;
     this.debug.callsigns = list.map((a) => a.callsign || a.hex);
     this.debug.positions = list.map((a) => ({ callsign: a.callsign || a.hex, x: Math.round(a.x), y: Math.round(a.altM - BASE_ELEVATION_M), z: Math.round(a.z), phase: a.phase }));
-    this.debug.healthDown = !this.debug.fixture && !hs.ok;
-    this.health.set(this.debug.healthDown);
+    this.feedDown(!this.debug.fixture && !hs.ok);
 
     // planes in range stand up; ones that left (or left the feed) fold flat and go
     const seen = new Set<string>();

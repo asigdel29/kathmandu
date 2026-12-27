@@ -1,5 +1,5 @@
 /*
- * Live aircraft (src/air): the paper tags over the planes and the feed-health tag.
+ * Live aircraft (src/air): the paper tags over the planes.
  * Built on the paper UI's tokens (ui/paperUi.css): cream card with a quiet fibre, a thin dark cut edge with a pale
  * lip on the lit side, a contact shadow and a wide cast shadow tinted by the light of the hour.
  * Interface motion (docs/paper-spec.md): enter 140 ms ease-out, transform and opacity only, nothing repeats.
@@ -24,12 +24,5 @@
 .air-tag .alt { color: var(--timber); font-style: italic; font-variant-numeric: tabular-nums; }
 .air-tag.followed { box-shadow: var(--lift-small), 0 0 0 2px var(--marigold); }
 
-.air-health {
-  position: fixed; right: 18px; bottom: 20px; z-index: 4; padding: 6px 12px; pointer-events: none;
-  background: var(--paper), var(--face); color: var(--brick); border-radius: 3px 5px 4px 6px; box-shadow: var(--lift-small);
-  font: 700 10.5px/1.2 var(--serif); letter-spacing: .12em; text-transform: uppercase; transform: rotate(.6deg);
-}
 @media (prefers-reduced-motion: reduce) { .air-tag { transition: none; } }
-body.map-open #air-tags, body.map-open .air-health { visibility: hidden; }
-/* capture frames (?capture) hold no overlay; a feed that fails while the game loads must not print on one */
-body.capture .air-health { display: none; }
+body.map-open #air-tags { visibility: hidden; }

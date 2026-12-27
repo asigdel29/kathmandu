@@ -11,7 +11,7 @@ const all = CREDITS.flatMap((s) => s.credits);
 describe('the credits the screen lists', () => {
   it('names every source the release must credit', () => {
     const who = all.map((c) => c.who).join(' | ');
-    for (const name of ['OpenStreetMap contributors', 'Overture Maps Foundation', 'Google Open Buildings v3', 'Mapzen/AWS Terrain Tiles', 'Open-Meteo.com', 'adsb.lol', 'adsb.fi', 'The OpenSky Network', 'adsbdb', 'DeVern', 'Shikhar', 'Georgia']) {
+    for (const name of ['OpenStreetMap contributors', 'Overture Maps Foundation', 'Google Open Buildings v3', 'Mapzen/AWS Terrain Tiles', 'Open-Meteo.com', 'adsb.lol', 'adsb.fi', 'adsbdb', 'DeVern', 'Shikhar', 'Georgia']) {
       expect(who, name).toContain(name);
     }
   });

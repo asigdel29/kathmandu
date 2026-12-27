@@ -25,8 +25,7 @@ export const CREDITS: readonly CreditSection[] = [
     credits: [
       { what: 'Weather and air quality', who: 'Open-Meteo.com', licence: 'CC BY 4.0', url: 'https://open-meteo.com/' },
       { what: 'Aircraft', who: 'adsb.lol', licence: 'ODbL 1.0', url: 'https://api.adsb.lol' },
-      { what: 'Aircraft', who: 'adsb.fi open data', url: 'https://opendata.adsb.fi' },
-      { what: 'Aircraft', who: 'The OpenSky Network', url: 'https://opensky-network.org' },
+      { what: 'Aircraft', who: 'adsb.fi open data', url: 'https://adsb.fi' },
       { what: 'Flight routes', who: 'adsbdb', url: 'https://api.adsbdb.com' },
     ],
   },

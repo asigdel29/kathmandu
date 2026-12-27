@@ -91,6 +91,15 @@ describe('store', () => {
     lf.tick(61_000);
     expect(lf.aircraft(61_000)).toHaveLength(0);
   });
+  it('puts a plane from an older answer where it is now, and drops it 90 s after its last fix', () => {
+    const lf = new LiveFlights({ fetchFn: rig().fetchFn, poll: false }); lf.start(0);
+    lf.ingest({ ...resp(feed({ hex: 'aaa111', track: 90, gs: 200, seen_pos: 10 })), age: 40 }, 0);
+    expect(lf.aircraft(0)[0]!.x - lonLatToLocal(85.3, 27.6).x).toBeCloseTo(200 * KT_MS * 50, 0);
+    expect(lf.aircraft(40_000)).toHaveLength(1);
+    expect(lf.aircraft(41_000)).toHaveLength(0);
+    lf.ingest({ ...resp(feed({ hex: 'bbb222', seen_pos: 10 })), age: 81 }, 0);
+    expect(lf.aircraft(0).map((a) => a.hex)).toEqual(['aaa111']);
+  });
   it('classifies, scales and calls the phase from the feed', () => {
     const lf = new LiveFlights({ fetchFn: rig().fetchFn }); lf.start(0);
     lf.ingest(resp(feed({ hex: 'b1', t: 'AT75', flight: 'BHA953' }), feed({ hex: 'b2', t: 'B407', category: 'A7' }), feed({ hex: 'b3', t: 'A320', alt_baro: 'ground' })), 0);

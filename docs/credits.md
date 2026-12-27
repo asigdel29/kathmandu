@@ -162,15 +162,17 @@ Nepali calendar, 2026 to 2032.
 ## Live aircraft feeds (`apps/game/functions/api/flights.ts`, `apps/game/src/air/`)
 
 Aircraft positions are read at play time through the game's own `/api/flights` function, which asks one public
-ADS-B source after another and caches the answer for 10 s. Nothing is bundled; no key is used. Callsign routes come
+ADS-B source after another and uses an answer for 30 s. Nothing is bundled; no key is used. Callsign routes come
 from the public route lookup named below, at most two requests in flight, cached in the player's browser session.
 
 | Source | Used for | Terms |
 |---|---|---|
-| adsb.lol (https://api.adsb.lol), community ADS-B network | first source: aircraft within 45 NM of Tribhuvan | open data (ODbL 1.0), no key |
-| adsb.fi open data (https://opendata.adsb.fi) | second source when the first does not answer | open data for non-commercial use, no key |
-| OpenSky Network (https://opensky-network.org) | last source (`states/all` with a bounding box) | research and non-commercial use, credit "The OpenSky Network, https://opensky-network.org" |
+| adsb.lol (https://api.adsb.lol), community ADS-B network | first source: aircraft within 45 NM of Tribhuvan | open data (ODbL 1.0), available to everyone; with no key, 500 requests a day for each address |
+| adsb.fi open data (https://adsb.fi) | second source when the first does not answer | personal, non-commercial use only; credit adsb.fi with a link to its home page; 1 request a second, no key |
 | adsbdb (https://api.adsbdb.com) | callsign to route (from, to, airline name) | free public API, no key |
+
+The terms were read on 2026-12-27. Neither adsb.lol nor adsb.fi says that a server must not ask it. The OpenSky Network is not
+a source: its terms permit non-profit research and education only, and use of its REST API in a live product needs a written licence.
 
 Aerodrome geometry (runway 02/20, taxiways, aprons, terminals, tower, gates) is derived from OpenStreetMap
 (https://www.openstreetmap.org/copyright, ODbL 1.0, OpenStreetMap contributors) by `tools/tia/extract.ts` into
