@@ -6,6 +6,8 @@ import { LazyAudio } from './audio/lazy.ts';
 import type { AudioState } from './audio/Audio.ts';
 import { CameraDirector } from './camera/Director.ts';
 import { snapToStreet } from './camera/streetSnap.ts';
+import { lazyStart } from './camera/lazyStart.ts';
+import { heroWaters } from './world/heroWater.ts';
 import { landmarkCover } from './world/landmarkPlan.ts';
 import { ExploreInput, type Gestures } from './camera/ExploreInput.ts';
 import { latency } from './perf/latency.ts';
@@ -899,12 +901,9 @@ async function main(): Promise<void> {
   }
   // A walk that a link or a pick begins moves to where the camera can see him (`walkStart.ts`).
   const landmarks = Object.values(manifest.heroes).map((h) => lonLatToLocal(h.lon, h.lat));
-  const betterStart = async (at: { x: number; z: number; heading: number }, dist: number, tilt: number) => {
-    const { chooseStart } = await import('./camera/walkStart.ts').catch(lose);
-    const from = performance.now(), start = chooseStart({ walk, ground: groundY, covered, tiles: navTiles(), landmarks }, at, dist, tilt);
-    performance.measure('ktm:walk-start', { start: from });
-    return start;
-  };
+  const waters = heroWaters(manifest.heroes);
+  const betterStart = (at: { x: number; z: number; heading: number }, dist: number, tilt: number) =>
+    lazyStart(() => import('./camera/walkStart.ts'), () => ({ walk, ground: groundY, covered, tiles: navTiles(), landmarks, waters, printed: (x, z) => streamer.printedGroundAt(x, z) }), at, dist, tilt);
   if (walkStart && (target || placeAt) && !startVehicle) {
     const at = await betterStart({ x: start.x, z: start.z, heading: headingOfYaw(follow.yaw) }, follow.dist, follow.pitch);
     if (at) {

@@ -5,10 +5,11 @@
  */
 import * as THREE from 'three';
 import type { TileId } from '@ktm/geo';
-import { tileOrigin } from '@ktm/geo';
+import { BASE_ELEVATION_M, tileOrigin } from '@ktm/geo';
 import type { WalkWorld } from '../physics/walker.ts';
 import type { Cover } from '../world/landmarkPlan.ts';
 import { footTests } from '../world/getOff.ts';
+import { heroWaterAt, type HeroWater } from '../world/heroWater.ts';
 import { freeOfWalls } from './cameraArm.ts';
 import { dioramaPosition, yawOfHeading } from './FollowCamera.ts';
 import type { NavNodes } from './streetSnap.ts';
@@ -40,6 +41,10 @@ export interface StartWorld {
   covered: Cover;
   tiles: Iterable<StartTile>;
   landmarks: readonly { x: number; z: number }[];
+  /** The landmarks' lakes and tanks: a point on the bed of one is under water, not a place to start. */
+  waters?: readonly HeroWater[];
+  /** The ground as printed, where loaded: on a lake's bank its cards stand above the walked ground. */
+  printed?: (x: number, z: number) => number | undefined;
 }
 
 const bearing = (ax: number, az: number, bx: number, bz: number) => ((Math.atan2(bx - ax, -(bz - az)) * 180) / Math.PI + 360) % 360;
@@ -73,6 +78,12 @@ export function chooseStart(world: StartWorld, wanted: Start, dist: number, tilt
     }
   }
 
+  const drowned = (x: number, z: number) => {
+    const water = heroWaterAt(world.waters ?? [], x, z);
+    return water !== undefined && ground(x, z) < water.elevation - BASE_ELEVATION_M;
+  };
+  const afloat = drowned(wanted.x, wanted.z);
+
   // the walls as built, with their passages shut: a passage lets a walker through, and its roof still hides him
   const built = { grids: new Map([...walk.grids].map(([id, g]) => [id, g.full])) };
   const eye = new THREE.Vector3(), cam = new THREE.Vector3(), look = new THREE.Vector3();
@@ -87,14 +98,18 @@ export function chooseStart(world: StartWorld, wanted: Start, dist: number, tilt
       if (Math.hypot(x + dx * s - t.x, z + dz * s - t.z) < CROWN_M * t.scale && EYE_M + rise * s * flat < CROWN_TOP_M * t.scale) return false;
     }
     // eaves count here: a roof that a walker stands under still hides him
-    for (let d = 0; d <= flat; d++) if (covered(x + (dx * d) / flat, z + (dz * d) / flat)) return false;
+    for (let d = 0; d <= flat; d++) {
+      const px = x + (dx * d) / flat, pz = z + (dz * d) / flat;
+      // from a start in a lake the next points are its banks: there the printed ground must not bury the line to his middle
+      if (covered(px, pz) || (afloat && (world.printed?.(px, pz) ?? -Infinity) > y + LOOK_M + ((cam.y - y - LOOK_M) * d) / flat)) return false;
+    }
     if (freeOfWalls(built, eye, cam) < 1) return false;
     // a second line, lower by a roof's height, meets the walls of a roof that the first one would pass into
     eye.y -= ROOF_M;
     cam.y -= ROOF_M;
     return freeOfWalls(built, eye, cam) === 1;
   };
-  const stands = (x: number, z: number) => !covered(x, z) && !blocked(x, z, CLEAR_M);
+  const stands = (x: number, z: number) => !covered(x, z) && !drowned(x, z) && !blocked(x, z, CLEAR_M);
 
   if (stands(wanted.x, wanted.z) && seen(wanted.x, wanted.z, wanted.heading) && !shutIn(wanted.x, wanted.z)) return undefined;
   let face: { x: number; z: number } | undefined, near = FACE_M;

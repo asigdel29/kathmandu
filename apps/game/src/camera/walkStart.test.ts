@@ -1,8 +1,9 @@
 /** The start chooser on made walls: a lane that hides the player, one that shows him, and the things that block the view. */
 import { describe, expect, it } from 'vitest';
-import { tileOrigin } from '@ktm/geo';
+import { BASE_ELEVATION_M, tileOrigin } from '@ktm/geo';
 import { WalkWorld } from '../physics/walker.ts';
 import { WallGrid } from '../physics/walls.ts';
+import { lazyStart } from './lazyStart.ts';
 import { chooseStart, MAX_MOVE_M, type StartWorld } from './walkStart.ts';
 
 const id = 'x29_y12' as const, o = tileOrigin(id);
@@ -45,5 +46,50 @@ describe('chooseStart', () => {
     const box = [wall(99, 99, 101, 99), wall(101, 99, 101, 101), wall(101, 101, 99, 101), wall(99, 101, 99, 99)].flat();
     const w = world(box);
     expect(chooseStart({ ...w, tiles: [] }, wanted, 14, 38)).toBeUndefined();
+  });
+
+  /** A short wall along the way, 0.4 m beside the wanted start: it is in the body's way and not in the camera's. */
+  const beside = wall(100.4, 99, 100.4, 101);
+  const stands = (w: StartWorld, at: { x: number; z: number }) => w.walk.clear(at.x, at.z, 0.5, 0.45, 1.8);
+
+  it('moves a start that is in a wall, to the nearest point that is not', () => {
+    const w = world(beside), at = chooseStart(w, wanted, 14, 38)!;
+    expect(at).toBeDefined();
+    expect(stands(w, at)).toBe(true);
+    expect(Math.hypot(at.x - wanted.x, at.z - wanted.z)).toBeLessThanOrEqual(4.5);
+  });
+  it('faces the landmark from the new point, and the way asked for when there is none', () => {
+    const w = world(beside), south = { x: o.x + 100, z: o.z + 160 };
+    expect(chooseStart({ ...w, landmarks: [south] }, wanted, 14, 38)!.heading).toBeCloseTo(180, 0);
+    expect(chooseStart({ ...w, landmarks: [] }, { ...wanted, heading: 180 }, 14, 38)!.heading).toBeCloseTo(180, 0);
+    expect(chooseStart({ ...w, landmarks: [] }, wanted, 14, 38)!.heading).toBeCloseTo(0, 0);
+  });
+  it('counts an eave on the sight line, where no wall stands', () => {
+    const eave: StartWorld['covered'] = (x, z, walls) => (!walls && Math.abs(x - wanted.x) < 2 && z > o.z + 103 && z < o.z + 105 ? { x, z } : undefined);
+    expect(chooseStart({ ...world([]), covered: eave }, wanted, 14, 38)).toBeDefined();
+  });
+  it('does not look through a passage: its walls are open to a walker, and its roof still hides him', () => {
+    const w = world([]);
+    w.walk.set(id, new WallGrid(new Float32Array(), new WallGrid(Float32Array.from(across))));
+    expect(chooseStart(w, wanted, 14, 38)).toBeDefined();
+  });
+  const [x0, z0, x1, z1] = [wanted.x - 3, wanted.z - 3, wanted.x + 3, wanted.z + 3];
+  const lake = { slug: 't', elevation: BASE_ELEVATION_M + 1, ring: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as [number, number][], box: { x0, z0, x1, z1 } };
+
+  it('refuses the bed of a lake', () => {
+    const at = chooseStart({ ...world([]), waters: [lake] }, wanted, 14, 38)!;
+    expect(at).toBeDefined();
+    expect(at.x > x1 || at.x < x0 || at.z > z1 || at.z < z0).toBe(true);
+  });
+  it('takes no bank that the printed ground buries, and asks a dry start no such thing', () => {
+    const buried = () => 1000;
+    expect(chooseStart({ ...world([]), waters: [lake], printed: buried }, wanted, 14, 38)).toBeUndefined();
+    // a dry start behind a wall still moves: its points are not asked about the printed ground
+    expect(chooseStart({ ...world(across), printed: buried }, wanted, 14, 38)).toBeDefined();
+    expect(chooseStart({ ...world([]), waters: [lake], printed: () => 0 }, wanted, 14, 38)).toBeDefined();
+  });
+  it('keeps the start, and says nothing, when the file of the chooser does not come', async () => {
+    const lost = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module'));
+    await expect(lazyStart(lost, () => world(across), wanted, 14, 38)).resolves.toBeUndefined();
   });
 });
