@@ -1815,6 +1815,7 @@ async function main(): Promise<void> {
     if (wantLv !== ringWant) { ringWant = wantLv; ringWantSince = nowMs; }
     if (ringWant > ringLv || nowMs - ringWantSince >= RING_SETTLE_MS || modeBusy || director.mode === 'walk') ringLv = ringWant;
     streamer.roaming = lean && isUp && !modeBusy && director.mode === 'explore';
+    stagePace.roam = streamer.roaming;
     streamer.look(camera);
     void streamer.update(focus, false, ringLv);
     hud.setLaying(streamer.roaming && streamer.missingInView, nowMs);
