@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Prop } from '@ktm/schema';
-import { fallbackSpawns, fixedSteps, nearestWithin, propSpawns, yawTowards, lineupSpawns } from './Garage.ts';
+import { fixedSteps, nearestWithin, yawTowards } from './Garage.ts';
+import { fallbackSpawns, lineupSpawns, propSpawns } from './parkSpawns.ts';
 
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 

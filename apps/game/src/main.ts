@@ -51,7 +51,7 @@ import { keymap } from './input/keymap.ts';
 import { motionNow, onSettings, startSettings } from './state/settings.ts';
 import { LANG_KEY, pickLang, t as tr, useLang, type Key, type Vars } from './ui/strings.ts';
 import { parkedOnce } from './vehicles/parkedOnce.ts';
-import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
+import { fixedSteps, nearestWithin, yawTowards } from './vehicles/Garage.ts';
 import type { Vehicle } from './vehicles/Vehicle.ts';
 import { msToKmh } from './vehicles/driveMath.ts';
 import { ImpactBus } from './vehicles/impactBus.ts';
@@ -161,8 +161,8 @@ const LEFT_LINK_M = 5;
 const WALK_REACH_M = 120;
 /** Beyond this distance the free camera sees the city too small for traffic and people to matter: they stand still. */
 const RING_NEAR_M = RING_STEPS_M[0];
-/** Tiles the free camera may leave drawn over a full ring's number, so that a view that comes back shows them at once; few where memory is short. */
-const SPARE_TILES = 48, SPARE_TILES_PHONE = 8;
+/** Tiles the free camera may leave drawn over a full ring's number, so that a view that comes back shows them at once; none where memory is short. */
+const SPARE_TILES = 48;
 /** The most the first frame waits for the live weather and air to answer, ms. */
 const LIVE_WAIT_MS = 2000;
 /** Behind the loading screen the textures that arrive are uploaded (and the programs of what arrives linked) in slices of this many ms, this often, ms. */
@@ -958,8 +958,8 @@ async function main(): Promise<void> {
   const spawnParked = async () => {
     const K = driveKit!;
     const spawnTiles = [...streamer.loaded().values()].flatMap((t) => (t.lod === 0 && t.props ? [{ origin: tileOrigin(t.id), props: t.props.props }] : []));
-    const spawns = propSpawns(spawnTiles, start);
-    const spawnList = spawns.length > 0 ? spawns : fallbackSpawns(start, lookAt);
+    const spawns = K.propSpawns(spawnTiles, start);
+    const spawnList = spawns.length > 0 ? spawns : K.fallbackSpawns(start, lookAt);
     await Promise.all([...new Set(spawnList.map((s) => s.type))].map((type) => K.prepareVehicleType(type, look.paper, K.tunings.vehicles[type]))); // their cards, printed in the print worker
     for (const s of spawnList) {
       vehicles.push(new K.Vehicle(scene, s.type, K.tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
@@ -977,7 +977,7 @@ async function main(): Promise<void> {
     const K = driveKit;
     const kinds = config.garage.map((type) => ({ type, width: K.tunings.vehicles[type].width }));
     await Promise.all([...new Set(config.garage)].map((type) => K.prepareVehicleType(type, look.paper, K.tunings.vehicles[type])));
-    for (const s of lineupSpawns(start, lookAt, kinds)) vehicles.push(new K.Vehicle(scene, s.type, K.tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
+    for (const s of K.lineupSpawns(start, lookAt, kinds)) vehicles.push(new K.Vehicle(scene, s.type, K.tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
   }
 
   // What stops the hero on foot besides walls: the cars of the traffic and the vehicles parked or left standing.
@@ -1564,7 +1564,7 @@ async function main(): Promise<void> {
     });
   } else releaseTiles();
   streamer.previews = lean;
-  streamer.spareTiles = tier === 'lite' || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? SPARE_TILES_PHONE : SPARE_TILES;
+  streamer.spareTiles = tier === 'lite' || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? 0 : SPARE_TILES;
   if (parkLater) void park(driveKit !== undefined);
   let laterAll: Promise<void> = Promise.resolve();
   if (lean) {

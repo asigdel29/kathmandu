@@ -110,13 +110,18 @@ export class TileStreamer {
    * folds away, the tiles the picture shows come first (`look`), and those that leave the ring stay for a while (`spareTiles`).
    */
   roaming = false;
-  /** While `roaming`: tiles that may be held over a full ring's number. The one that left first goes first, off the screen before on it. */
+  /**
+   * While `roaming`: tiles that may be held over a full ring's number. The one that left first goes first, off the screen before on it.
+   * 0 means that memory is short: then a full tile that serves as a plain one goes as soon as it is off the screen (`look`).
+   */
   spareTiles = 0;
   /** Tiles that are drawn though the ring no longer has them, the one that left first in front. */
   private kept = new Set<TileId>();
   /** The full tiles that serve as plain ones now (no physics, walls or props), by id: one is whole again at once when the ring wants it so. */
   private plain = new Map<TileId, LoadedTile>();
-  /** Loads that ended without a tile, by key: not asked for again before `retry`. */
+  /** Tiles held but not drawn: past the last ring step the valley overview is the picture. They stand again at once on the way back. */
+  private aside: LoadedTile[] = [];
+  /** Loads that ended without a tile, by key: not asked for again before the next reconciliation. */
   private failed = new Set<string>();
   /** Set while the tile under the view is loaded ahead of everything else (`update` with 'nearest' or 'preview'). */
   private lead?: Promise<void>;
@@ -162,7 +167,7 @@ export class TileStreamer {
   }
 
   /** Ask again for the tiles that did not come, at the next `update` (the network is back, or the wait is over). */
-  retry(): void { if (this.retryAt) { this.retryAt = 0; this.wantKey = ''; this.failed.clear(); } }
+  retry(): void { if (this.retryAt) { this.retryAt = 0; this.wantKey = ''; } }
 
   /** Take the view's new place, and from its speed the point it is heading for. */
   private follow(pos: THREE.Vector3): void {
@@ -179,6 +184,7 @@ export class TileStreamer {
   /** What the camera shows now: the queue takes those tiles first. Called each frame, after the camera has moved. */
   look(camera: THREE.Camera): void {
     (this.frustum ??= new THREE.Frustum()).setFromProjectionMatrix(_matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (this.roaming && !this.spareTiles) for (const id of this.plain.keys()) if (!this.inView(id)) { this.unload(id, false); this.pump(); }
   }
 
   private inView(id: TileId): boolean {
@@ -251,7 +257,7 @@ export class TileStreamer {
           this.standing = standing;
         } catch (e) {
           if (!dropped && this.want.get(id) === lod) { this.failed.add(key); this.retryAt ||= performance.now() + RETRY_LATER_MS * (1 + Math.random()); console.warn(`tile ${id} lod ${lod}:`, e); }
-        } finally { this.loading.delete(key); this.settle(); }
+        } finally { this.loading.delete(key); this.settle(); this.pump(); }
       })();
       this.loading.set(key, p);
     }
@@ -279,6 +285,7 @@ export class TileStreamer {
     const want = desiredTiles(this.at, this.level, this.landmarks);
     this.want = want;
     this.failed.clear(); // a view that moves on asks again
+    for (const tile of this.aside.splice(0)) this.show(tile);
     // of tiles that leave together the last to come in are the first to go: those are the farthest, with the least on them
     for (const [id, tile] of [...this.tiles].reverse()) {
       const lod = want.get(id);
@@ -287,6 +294,13 @@ export class TileStreamer {
       if (lod === undefined) this.kept.add(id); else this.kept.delete(id);
     }
     this.trim();
+    if (this.roaming && want.size === 0) for (const [id, tile] of this.tiles) {
+      if (!this.spareTiles && this.plain.has(id)) { this.unload(id, false); continue; }
+      this.drop(id);
+      this.onRemove?.(tile.group);
+      this.scene.remove(tile.group);
+      this.aside.push(tile);
+    }
 
     // The tile under the view alone: when the caller waits for it (a first frame, a hand-off to Walk) it goes first and
     // the rest of the ring starts once it has landed.
@@ -297,6 +311,7 @@ export class TileStreamer {
     const wait = (items: [TileId, Lod][]) => new Promise<void>((done) => { this.waits.push({ items, done }); });
     const center = wait([...want].filter(([, lod]) => lod === 0)), all = wait([...want]);
     this.settle();
+    this.fill();
     return { center, all, preview: lead ?? Promise.resolve() };
   }
 
@@ -335,8 +350,9 @@ export class TileStreamer {
   /**
    * The load to start now, chosen again each time a place is free, so the queue follows the camera. In play and behind the loading
    * screen: the first view's tiles before the others, the full ring's variants (with `previews` on), its full tiles, and when those are in
-   * the outer rings, each nearest first. For the free camera: bare ground in the picture first, then what lacks detail there, then the same off the
-   * screen, each nearest to the view's centre and to where it is heading.
+   * the outer rings, each nearest first. For the free camera: bare ground in the picture first, then what lacks detail there, then
+   * the full tiles there that a lighter one replaces (they hold the most memory), then the same off the screen, each nearest to
+   * the view's centre and to where it is heading.
    */
   private next(): Item | undefined {
     let best: Item | undefined, least = Infinity;
@@ -357,18 +373,25 @@ export class TileStreamer {
       let rank: number;
       if (roam) {
         const o = tileOrigin(id);
-        rank = (need === SPARE ? 4 : (seen ? 0 : 2) + need) * 1e6 + Math.hypot(o.x + TILE_SIZE_M / 2 - this.ahead.x, o.z + TILE_SIZE_M / 2 - this.ahead.z);
+        rank = ((seen ? 0 : 3) + need) * 1e6 + Math.hypot(o.x + TILE_SIZE_M / 2 - this.ahead.x, o.z + TILE_SIZE_M / 2 - this.ahead.z);
       } else {
         const t = parseTileId(id);
-        rank = (need === SPARE ? 3 : preview ? 0 : lod === 0 ? 1 : 2) * 1e6 + (start ? 0 : 1e3) + Math.max(Math.abs(t.i - this.at.i), Math.abs(t.j - this.at.j));
+        rank = (preview ? 0 : lod === 0 ? 1 : 2) * 1e6 + (start ? 0 : 1e3) + Math.max(Math.abs(t.i - this.at.i), Math.abs(t.j - this.at.j));
       }
       if (rank < least) { least = rank; best = { id, lod, preview, rest: !seen }; }
     }
     return best;
   }
 
+  /**
+   * Start loads on a task of their own. Those who waited for a tile go on first: at the start that can hold the thread for
+   * seconds, and a request sent before it would run out of time with its answer unread.
+   */
+  private pump(): void { this.due ||= setTimeout(() => { this.due = undefined; this.fill(); }); }
+  private due?: ReturnType<typeof setTimeout>;
+
   /** Start loads while there is room for them. */
-  private pump(): void {
+  private fill(): void {
     if (this.held || this.lead) return;
     const room = this.roaming ? MAX_CONCURRENT_ROAM : this.startIds ? MAX_CONCURRENT_START : MAX_CONCURRENT;
     while (this.active < room) {
@@ -380,14 +403,13 @@ export class TileStreamer {
     }
   }
 
-  /** A load is over or the ring has changed: those who waited for it go on, and the next load starts. */
+  /** A load is over or the ring has changed: those who waited for it go on. */
   private settle(): void {
     this.waits = this.waits.filter((w) => {
       w.items = w.items.filter(([id, lod]) => this.want.get(id) === lod && this.need(id, lod) !== undefined && !this.failed.has(`${id}:${lod}`));
       if (w.items.length) return true;
       w.done(); return false;
     });
-    this.pump();
   }
 
   private now(): number { return this.buildings?.rise.time.value ?? 0; }
@@ -416,11 +438,8 @@ export class TileStreamer {
   private add(tile: LoadedTile): void {
     // a tile that is still folding away under the same id leaves the scene before its replacement stands up
     this.folding = this.folding.filter((f) => { if (f.tile.id !== tile.id) return true; this.finish(f.tile); return false; });
-    this.put(tile);
-    this.landed++;
+    this.show(tile);
     if (!tile.preview) this.onTileIn?.(tile);
-    this.scene.add(tile.group);
-    this.onPlace?.(tile.group);
     this.watchRoad(tile);
     if (tile.lod === 0) {
       this.enterPlay(tile);
@@ -442,6 +461,21 @@ export class TileStreamer {
     this.byIndex.set(indexKey(t.i, t.j), tile);
   }
 
+  /** Its ground stands in the scene from now on. */
+  private show(tile: LoadedTile): void {
+    this.put(tile);
+    this.landed++;
+    this.scene.add(tile.group);
+    this.onPlace?.(tile.group);
+  }
+
+  /** No tile is the one drawn at its place. */
+  private drop(id: TileId): void {
+    this.tiles.delete(id);
+    const t = parseTileId(id);
+    this.byIndex.delete(indexKey(t.i, t.j));
+  }
+
   /** A full tile takes part in play: its colliders, the walls a walker meets, its props. */
   private enterPlay(tile: LoadedTile): void {
     const t0 = performance.now();
@@ -459,8 +493,7 @@ export class TileStreamer {
     const tile = this.tiles.get(id);
     if (!tile) return;
     if (tile.lod === 0) this.leavePlay(id);
-    this.tiles.delete(id); this.kept.delete(id); this.plain.delete(id);
-    { const t = parseTileId(id); this.byIndex.delete(indexKey(t.i, t.j)); }
+    this.drop(id); this.kept.delete(id); this.plain.delete(id);
     // buildings fold flat the way they rose (farthest first); the tile leaves once the last one has landed
     if (fold && tile.built && this.buildings) { this.folding.push({ tile, endsAt: armFold(tile.built, this.now()) }); this.announce(tile, false, 0); }
     else this.finish(tile);

@@ -14,9 +14,11 @@ import { TileStreamer } from './TileStreamer.ts';
 const C = { i: 14, j: 17 };
 const centre = (): THREE.Vector3 => { const o = tileOrigin(tileId(C.i, C.j)); return new THREE.Vector3(o.x + 400, 0, o.z + 400); };
 
-/** A loader that answers when told to: every load is a call in `log` that settles when its `release` runs. */
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+/** A loader that answers when told to: every load is a call in `log` that settles when its `release` runs; `freed` has the tiles whose memory was let go. */
 function fakeLoader(variants: (id: TileId) => boolean) {
-  const log: string[] = [];
+  const log: string[] = [], freed: string[] = [];
   const pending = new Map<string, () => void>();
   const loader = {
     hasVariant: variants,
@@ -26,19 +28,18 @@ function fakeLoader(variants: (id: TileId) => boolean) {
       return new Promise((resolve) => {
         pending.set(name, () => {
           const group = new THREE.Group();
-          resolve({ id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, height: new Float32Array(65 * 65), page: { group, dispose() {}, stepOffset: () => 0, relief: undefined, stats: undefined } } as unknown as LoadedTile);
+          resolve({ id, lod: preview ? 1 : lod, ...(preview ? { preview } : {}), group, height: new Float32Array(65 * 65), page: { group, dispose() { freed.push(name); }, stepOffset: () => 0, relief: undefined, stats: undefined } } as unknown as LoadedTile);
         });
       });
     },
   };
-  const release = async (name: string) => { for (let i = 0; i < 20 && !pending.has(name); i++) await new Promise((r) => setTimeout(r, 0)); pending.get(name)!(); pending.delete(name); await new Promise((r) => setTimeout(r, 0)); };
-  return { loader: loader as unknown as TileLoader, log, release, pending };
+  const release = async (name: string) => { for (let i = 0; i < 20 && !pending.has(name); i++) await new Promise((r) => setTimeout(r, 0)); pending.get(name)!(); pending.delete(name); await settle(); await settle(); }; // it lands, and the next loads start on a task after it
+  return { loader: loader as unknown as TileLoader, log, release, pending, freed };
 }
 
 const stubs = { physics: { addTile() {}, removeTile() {} } as unknown as PhysicsHost, walk: { set() {}, remove() {} } as unknown as WalkWorld, props: { addTile() {}, removeTile() {} } as unknown as PropsRenderer };
 const streamerOf = (loader: TileLoader, previews: boolean) => { const s = new TileStreamer(new THREE.Scene(), stubs.physics, stubs.walk, stubs.props, loader); s.previews = previews; return s; };
 const here = tileId(C.i, C.j);
-const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe('tiles that did not come', () => {
   it('are asked for again after a while, though the view stands still', async () => {
@@ -189,6 +190,39 @@ describe('previews', () => {
   });
 });
 
+describe('the loading screen', () => {
+  it('has the network for the first view: the rest of the ring waits until it goes, and then comes two at a time', async () => {
+    const f = fakeLoader(() => false);
+    const s = streamerOf(f.loader, false);
+    s.startSet(new Set([here]));
+    let gone = (): void => {};
+    s.holdRest(new Promise<void>((r) => { gone = r; }));
+    void s.update(centre(), false, 0);
+    await f.release(`${here}:0`);
+    expect(f.log).toEqual([`${here}:0`]);
+    gone(); await settle(); await settle();
+    expect(f.pending.size).toBe(2);
+    await f.release([...f.pending.keys()][0]!);
+    expect(f.pending.size).toBe(2);
+  });
+
+  it('those who waited for a tile go on before the next loads start', async () => {
+    const f = fakeLoader(() => false);
+    const s = streamerOf(f.loader, false);
+    let asked = 0;
+    const full = s.update(centre(), true, 0).then(() => { asked = f.log.length; });
+    for (let i = 0; i < 9; i++) {
+      const name = [...f.pending.keys()].find((n) => n.endsWith(':0'))!;
+      if (i < 8) { await f.release(name); continue; }
+      f.pending.get(name)!(); f.pending.delete(name);
+      await full;
+    }
+    expect(asked).toBe(9); // the full tiles alone
+    await settle(); await settle();
+    expect(f.log.length).toBeGreaterThan(9);
+  });
+});
+
 describe('overlapping reconciliations', () => {
   it('fetch a tile once: one that landed while it waited in a later queue is not fetched again', async () => {
     const f = fakeLoader(() => false);
@@ -291,14 +325,77 @@ describe.each([5, -1])('a view that moves (terrain ring %i)', (outer) => {
     expect(log.slice(asked)).not.toContain(`${here}:0`);
   });
 
-  it('does not empty the view on the step to a ring with no tiles, and shows them at once on the way back', async () => {
-    const { s, all, log } = roaming();
+  it('past the last ring step leaves the picture to the valley overview, and stands every tile again at once on the way back', async () => {
+    const { s, all, log, freed, agrees } = roaming({ spare: 10 });
     void s.update(at(0), false, 1); await all();
-    const n = s.loaded().size, asked = log.length;
-    void s.update(at(0), false, 2); await all();
-    expect(s.loaded().size).toBe(n);
-    void s.update(at(0), false, 1); await all();
+    const asked = log.length;
+    for (const di of [0, 1]) {
+      void s.update(at(di), false, 2); await all();
+      expect(s.loaded().size).toBe(0);
+      expect(agrees()).toBe(true);
+    }
+    expect(s.heightAt(at(0).x, at(0).z)).toBeUndefined();
+    expect(freed).toEqual([]);
+    const landed = s.landed;
+    void s.update(at(0), false, 1);
+    expect(s.loaded().size).toBe(ringTiles());
+    expect(agrees()).toBe(true);
+    expect(s.landed).toBeGreaterThan(landed); // a held picture is drawn again
+    await all();
     expect(log).toHaveLength(asked);
+  });
+
+  it('where memory is short, lets a full tile that serves as a plain one go as soon as it is off the screen', async () => {
+    for (const spare of [0, 10]) {
+      const { s, all, freed, agrees } = roaming({ spare });
+      s.look(above(at(0), 300));
+      void s.update(at(0), false, 0); await all();
+      void s.update(at(0), false, 1);
+      expect(freed).toEqual([]);
+      s.look(above(at(0), 300)); // the centre is the one on the screen
+      expect(freed).toHaveLength(spare ? 0 : 8);
+      expect(freed).not.toContain(`${here}:0`);
+      expect(agrees()).toBe(true);
+      await all();
+      expect(s.loaded().size).toBe(ringTiles()); // each has its lighter print now
+    }
+  });
+
+  it('where memory is short, holds no full tile past the last ring step', async () => {
+    const { s, all, freed } = roaming();
+    void s.update(at(0), false, 0); await all();
+    void s.update(at(0), false, 2);
+    expect(freed.sort()).toEqual([...freed].filter((n) => n.endsWith(':0')));
+    expect(freed).toHaveLength(9);
+  });
+
+  it('replaces a full tile on the screen by its lighter print before it loads anything off the screen', async () => {
+    const { s, all, log } = roaming({ spare: 10 });
+    s.look(above(at(0), 300));
+    void s.update(at(0), false, 0); await all();
+    const asked = log.length;
+    void s.update(at(3), false, 1); // seven new columns of the ring are bare, none of them on the screen
+    expect(log[asked]).toBe(`${here}:1`);
+  });
+
+  it('frees the memory of each tile that it lets go, once', async () => {
+    const { s, all, freed, log } = roaming({ spare: 5 });
+    for (let step = 0; step <= 3; step++) { void s.update(at(step * 3), false, step % 2); await all(); }
+    expect(new Set(freed).size).toBe(freed.length);
+    expect(log).toHaveLength(freed.length + s.loaded().size);
+  });
+
+  it('lets a tile off the screen go before one on it', async () => {
+    const { s, all } = roaming({ spare: 1 });
+    void s.update(at(0), false, 1); await all();
+    const seen = tileId(C.i - RADIUS[1], C.j);
+    s.look(above(at(-RADIUS[1]), 300));
+    void s.update(at(1), false, 1);
+    if (outer < 0) expect(s.loaded().has(seen)).toBe(true); // the only one of its column that is left
+    await all();
+    for (let di = 2; di < 5; di++) { void s.update(at(di), false, 1); await all(); }
+    expect(s.loaded().has(tileId(C.i - Math.max(outer, RADIUS[1]), C.j + 1))).toBe(false);
+    expect(s.loaded().has(seen)).toBe(true);
   });
 
   it('holds no more tiles than a full ring and the spare ones, and lets the first that left go first', async () => {
@@ -314,6 +411,16 @@ describe.each([5, -1])('a view that moves (terrain ring %i)', (outer) => {
     }
     expect(s.loaded().size).toBe(ringTiles() + 10);
     expect(s.loaded().has(tileId(C.i - RADIUS[1], C.j))).toBe(false); // left at the first step
+  });
+
+  it('lets the kept tiles go when play starts at the same place and ring', async () => {
+    const { s, all } = roaming({ spare: 40 });
+    void s.update(at(0), false, 0); await all();
+    void s.update(at(3), false, 0); await all();
+    expect(s.loaded().size).toBeGreaterThan(ringTiles());
+    s.roaming = false;
+    void s.update(at(3), false, 0);
+    expect(s.loaded().size).toBe(ringTiles());
   });
 
   it('keeps none once the player is on the ground', async () => {
