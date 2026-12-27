@@ -61,7 +61,7 @@ const PHONE_FULL = 2, HELD_EDGE_M = 50;
 /**
  * A phone sharpens only the landmark the player is at, and no further than this; it starts a print no sooner than
  * `PRINT_PAUSE_MS` after the last, except to build that one. One print costs some hundred MB until it is collected,
- * and prints in a row stack.
+ * and prints in a row stack. Neither rule applies behind the loading screen: the first builds are small (`FAR_DETAIL`), and the screen waits for them.
  */
 export const PHONE_SHARPEST = DETAILS[1], PRINT_PAUSE_MS = 5000;
 /** A stand-in gets its walls this near: a fast car can reach it before the landmark is built (m). */
@@ -397,11 +397,11 @@ export class HeroLoader {
     // the far ones wait while one around the player is still to come: it gets the workers and this thread
     const next = () => (this.up && !this.urgent.size ? this.queue : this.urgent);
     for (let from = next(); from.size; from = next()) {
-      if (!this.standIns) this.printAhead(from); // a phone prints one at a time
+      if (!this.standIns || !this.up) this.printAhead(from); // in play a phone prints one at a time; the loading screen waits for these, so they go side by side
       const slug = await this.readiest(from);
       if (slug === undefined) continue;
       const wait = this.printedAt + PRINT_PAUSE_MS - Date.now(), player = this.opts.focus?.();
-      if (this.standIns && wait > 0 && player && this.gap(slug, player) > NEAR_HERO_M) {
+      if (this.standIns && this.up && wait > 0 && player && this.gap(slug, player) > NEAR_HERO_M) {
         // until the pause is over, or the queue changes: the player may have come to one
         await new Promise<void>((resolve) => { const t = setTimeout(resolve, wait); this.wake = () => { clearTimeout(t); resolve(); }; });
         continue;
