@@ -162,7 +162,7 @@ const WALK_REACH_M = 120;
 /** Beyond this distance the free camera sees the city too small for traffic and people to matter: they stand still. */
 const RING_NEAR_M = RING_STEPS_M[0];
 /** Tiles the free camera may leave drawn over a full ring's number, so that a view that comes back shows them at once; none where memory is short. */
-const SPARE_TILES = 48;
+const SPARE_TILES = 24;
 /** The most the first frame waits for the live weather and air to answer, ms. */
 const LIVE_WAIT_MS = 2000;
 /** Behind the loading screen the textures that arrive are uploaded (and the programs of what arrives linked) in slices of this many ms, this often, ms. */

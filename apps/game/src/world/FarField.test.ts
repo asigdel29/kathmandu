@@ -70,12 +70,14 @@ describe('FarField', () => {
   });
   it('is cut out exactly where a tile is in, and comes back when the tile goes', async () => {
     const f = await up();
-    const mask = (f as unknown as { mask: THREE.DataTexture }).mask.image.data as Uint8Array;
+    const cut = (f as unknown as { mask: THREE.DataTexture }).mask, mask = cut.image.data as Uint8Array, sent = cut.version;
     f.update(centre, 0, new Map([['x02_y03', 1]]));
+    expect(cut.version).toBe(sent + 1); // the graphics chip gets it
     const o = tileOrigin('x02_y03'), at = ((o.z - (GRID.zMax - GRID.rows * 800)) / 800) * GRID.cols + (o.x - GRID.xMin) / 800;
     expect(mask[at]).toBe(255);
     expect(mask.reduce((a, b) => a + b, 0)).toBe(255);
     f.update(centre, 0, new Map());
+    expect(cut.version).toBe(sent + 2);
     expect(mask.some(Boolean)).toBe(false);
     f.dispose();
   });

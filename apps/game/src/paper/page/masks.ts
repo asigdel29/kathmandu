@@ -85,7 +85,10 @@ function getWorkers(): Worker[] {
   try {
     for (let i = 0; i < count; i++) {
       const w = new Worker(new URL('./maskWorker.ts', import.meta.url), { type: 'module' });
-      w.onmessage = (e: MessageEvent<MaskReply>) => { const done = pending.get(e.data.id); pending.delete(e.data.id); done?.(e.data); };
+      w.onmessage = (e: MessageEvent<MaskReply>) => {
+        const done = pending.get(e.data.id); pending.delete(e.data.id);
+        if (done) done(e.data); else { e.data.mask1?.close(); e.data.mask2?.close(); } // the main thread has drawn this tile already
+      };
       // a worker that fails to start hands all its work back to the main thread
       w.onerror = () => { for (const x of workers ?? []) x.terminate(); workers = []; const stuck = [...pending.values()]; pending.clear(); for (const f of stuck) f({ id: -1, ms: -1 }); };
       workers.push(w);
