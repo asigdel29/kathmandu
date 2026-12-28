@@ -37,6 +37,8 @@ export const BUILD_RANGE_M = 3000;
 export const CULL_MARGIN_M = 600;
 /** The airfield's prints leave the GPU when none of it has been in view for this long (s). */
 export const UNSEEN_FREE_S = 10;
+/** The same where memory is short (s): the prints are about 60 MB, and a player who looks round fast is at the next heavy place within ten seconds. */
+export const SHORT_FREE_S = 3;
 
 const COLORS = {
   turf: '#C4BE94',          // GROUND_BY_COVER.grass: the airfield's mown turf
@@ -237,6 +239,8 @@ export class Airfield {
   private readonly ball = new THREE.Sphere();
   /** How long none of the airfield has been in view (s). */
   private unseenS = 0;
+  /** True where memory is short (a phone): the prints leave the GPU after `SHORT_FREE_S`. */
+  shortMemory = false;
 
   /** Takes the airfield's own prints off the GPU. Their pictures stay here, and the renderer sends one again when it next draws it. */
   private freePrints(): void {
@@ -255,7 +259,8 @@ export class Airfield {
   update(dt: number): void {
     this.clock += dt;
     const unseen = this.group.visible ? 0 : this.unseenS + dt;
-    if (this.unseenS <= UNSEEN_FREE_S && unseen > UNSEEN_FREE_S) this.freePrints();
+    const limit = this.shortMemory ? SHORT_FREE_S : UNSEEN_FREE_S;
+    if (this.unseenS <= limit && unseen > limit) this.freePrints();
     this.unseenS = unseen;
     if (this.still) return;
     let moving = false;

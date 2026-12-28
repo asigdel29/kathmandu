@@ -309,6 +309,8 @@ async function main(): Promise<void> {
   // A phone or a tablet draws the lite picture (a smaller shadow map, fewer shadow samples, a lower floor for the dynamic resolution); `?quality=` decides otherwise.
   const tier = pickQuality({ search: location.search, coarsePointer: matchMedia('(pointer: coarse)').matches, capture: navigator.webdriver || document.body.classList.contains('capture') });
   const quality = QUALITY[tier];
+  /** A phone, or another device with little memory. */
+  const shortMemory = tier === 'lite' || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
   const look = new PaperLook(scene, camera, { quality, diagKey: config.diagKey, exposureScale: config.exposureScale, lowLatency: wantsLowLatency(location.search, navigator.webdriver || document.body.classList.contains('capture')) });
   // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
   // way of the start); a test or a capture prints on this thread, as it always did.
@@ -458,7 +460,7 @@ async function main(): Promise<void> {
             if (spot) v.park({ x: spot.x, y: groundY(spot.x, spot.z), z: spot.z }, spot.yaw);
           }
         },
-        budget: tier === 'lite' || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? PHONE_HERO_BYTES : DESKTOP_HERO_BYTES,
+        budget: shortMemory ? PHONE_HERO_BYTES : DESKTOP_HERO_BYTES,
         clear: (touches) => {
           for (let i = vehicles.length - 1; i >= 0; i--) {
             const v = vehicles[i]!;
@@ -481,6 +483,7 @@ async function main(): Promise<void> {
       { enabled: layers.air, fixtureUrl: config.flights ? `${import.meta.env.BASE_URL}${config.flights.replace(/^\//, '')}` : undefined },
     );
     air = made;
+    made.airfield.shortMemory = shortMemory;
     await langReady; // the switch is in the player's language
     new kit.Layers(document.body, layers, (s) => made.setEnabled(s.air), storage);
     debug.air = made.debug;
@@ -1580,7 +1583,7 @@ async function main(): Promise<void> {
     });
   } else releaseTiles();
   streamer.previews = lean;
-  streamer.spareTiles = tier === 'lite' || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? 0 : SPARE_TILES;
+  streamer.spareTiles = shortMemory ? 0 : SPARE_TILES;
   if (parkLater) void park(driveKit !== undefined);
   let laterAll: Promise<void> = Promise.resolve();
   if (lean) {

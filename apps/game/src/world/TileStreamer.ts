@@ -112,7 +112,8 @@ export class TileStreamer {
   roaming = false;
   /**
    * While `roaming`: tiles that may be held over a full ring's number. The one that left first goes first, off the screen before on it.
-   * 0 means that memory is short: then a full tile that serves as a plain one goes as soon as it is off the screen (`look`).
+   * 0 means that memory is short: then a full tile that serves as a plain one goes as soon as it is off the screen (`look`), and of the
+   * tiles set `aside` only those in the picture come back.
    */
   spareTiles = 0;
   /** Tiles that are drawn though the ring no longer has them, the one that left first in front. */
@@ -285,7 +286,10 @@ export class TileStreamer {
     const want = desiredTiles(this.at, this.level, this.landmarks);
     this.want = want;
     this.failed.clear(); // a view that moves on asks again
-    for (const tile of this.aside.splice(0)) this.show(tile);
+    for (const tile of this.aside.splice(0)) {
+      this.show(tile);
+      if (this.roaming && !this.spareTiles && !this.inView(tile.id)) this.unload(tile.id, false); // its print is on the GPU; one that loads again sends it when it is seen
+    }
     // of tiles that leave together the last to come in are the first to go: those are the farthest, with the least on them
     for (const [id, tile] of [...this.tiles].reverse()) {
       const lod = want.get(id);

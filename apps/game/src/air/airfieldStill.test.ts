@@ -6,7 +6,7 @@ import { installCanvas } from '../paper/buildings/testing.ts';
 import { paperTextures, type PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { PaperMaterials } from '../paper/materials.ts';
 import { isFrozen } from '../render/frozen.ts';
-import { Airfield, UNSEEN_FREE_S } from './airfield.ts';
+import { Airfield, SHORT_FREE_S, UNSEEN_FREE_S } from './airfield.ts';
 import { airfieldCentre } from './tia.ts';
 
 let paper: PaperTextures;
@@ -80,13 +80,14 @@ describe('the airfield at rest', () => {
     expect(isFrozen(field.group)).toBe(false); // the terminals are rising
   }, 120_000);
 
-  it('takes its prints off the GPU once when it is out of view for a time, and keeps its pieces', () => {
+  it.each([[false, UNSEEN_FREE_S], [true, SHORT_FREE_S]])('takes its prints off the GPU once when it is out of view for a time, and keeps its pieces (short memory: %s)', (short, limit) => {
     const { field } = laid();
+    field.shortMemory = short;
     const pieces = field.pieces;
     let freed = 0;
     field.group.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat() as THREE.MeshLambertMaterial[]) if (m.map && m.map !== paper.map) m.map.addEventListener('dispose', () => freed++); });
     field.cullTo(new THREE.Frustum(...Array.from({ length: 6 }, () => new THREE.Plane(new THREE.Vector3(1, 0, 0), -1e9)) as ConstructorParameters<typeof THREE.Frustum>));
-    field.update(UNSEEN_FREE_S - 1);
+    field.update(limit - 1);
     expect(freed).toBe(0);
     field.update(2);
     const once = freed;

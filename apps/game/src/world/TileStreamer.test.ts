@@ -361,6 +361,21 @@ describe.each([5, -1])('a view that moves (terrain ring %i)', (outer) => {
     }
   });
 
+  it.each([0, 10])('on the way back from the valley overview, with short memory only the tiles in the picture stand at once and the others load again (spare %i)', async (spare) => {
+    const { s, all, agrees } = roaming({ spare });
+    s.look(above(at(0), 300));
+    void s.update(at(0), false, 1); await all();
+    const before = new Map([...s.loaded()].map(([id, t]) => [id, t.group]));
+    void s.update(at(0), false, 2);
+    expect(s.loaded().size).toBe(0);
+    void s.update(at(0), false, 1);
+    expect(s.loaded().get(here)?.group).toBe(before.get(here));
+    expect(s.loaded().size).toBe(spare ? before.size : 1);
+    expect(agrees()).toBe(true);
+    await all();
+    expect([...s.loaded().keys()].sort()).toEqual([...before.keys()].sort());
+  });
+
   it('where memory is short, holds no full tile past the last ring step', async () => {
     const { s, all, freed } = roaming();
     void s.update(at(0), false, 0); await all();
