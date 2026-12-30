@@ -100,7 +100,8 @@ for (const mode of ['', 'mode=explore&']) {
 }
 
 test('a boat on water waits at its launch behind the loading screen', async ({ page }) => {
-  const { poses } = await openAsPlayer(page, 'sail=dunga', LAUNCH_TILE['sail=dunga'], 'water');
+  // the water made here has no current, so only the oars move the boat: `autodrive` holds "row"
+  const { poses } = await openAsPlayer(page, 'sail=dunga&autodrive=1', LAUNCH_TILE['sail=dunga'], 'water');
   expect(await page.evaluate(() => (window as unknown as KtmWindow).__ktmDebug?.mode)).toBe('sail');
   expect(poses.length, 'poses seen behind the loading screen').toBeGreaterThan(1);
   expect(poses.at(-1), 'the boat waits for the player').toEqual(poses[0]);
