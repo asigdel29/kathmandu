@@ -6,20 +6,22 @@ licences: `docs/credits.md`. Look: `docs/paper-spec.md`.
 ## The feed: `GET /api/flights`
 
 `apps/game/functions/api/flights.ts`, a Cloudflare Pages Function. It asks, in order, adsb.lol
-(`/v2/point/27.6966/85.3591/45`) and adsb.fi (`/api/v2/lat/27.6966/lon/85.3591/dist/45`), each with a time limit of 2 s, and
+(`/v2/point/27.6966/85.3591/45`) and adsb.fi (`/api/v3/lat/27.6966/lon/85.3591/dist/45`), each with a time limit of 2 s, and
 returns the first answer in one shape:
 
 ```json
-{ "now": 1796049734067, "source": "adsb.lol", "age": 4,
+{ "now": 1796049734067, "source": "adsb.lol", "age": 4.3,
   "ac": [{ "hex": "70aea9", "flight": "BHA808", "r": "9N-AJL", "t": "AT75", "lat": 27.5286, "lon": 85.2825,
            "alt_baro": 8900, "gs": 136, "track": 20.7, "baro_rate": -640, "seen_pos": 0 }] }
 ```
 
-`alt_baro` is feet or `"ground"`, `gs` knots, `baro_rate` ft/min. `age` is the number of seconds since the source answered. The
+`alt_baro` is feet or `"ground"`, `gs` knots, `baro_rate` ft/min. `age` is the number of seconds since the source answered, with one decimal. The
 game adds it to `seen_pos`, so an older answer puts each plane where it is now.
 
 The function keeps one record in the Cache API: the last good answer, and the time until which each failed source is left alone.
-The players of one data centre share the record; other data centres have their own.
+The players of one data centre share the record; other data centres have their own. A request that asked a source reads the record
+again before it writes, and keeps the newer answer and the longer rest of each source. The cache has no lock, so a write in the
+moment between that read and the write is lost.
 
 | Rule | Value | Why |
 |---|---|---|

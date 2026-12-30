@@ -46,7 +46,8 @@ const stalls: Act = (_, res) => { res.writeHead(200); res.write('{"now":'); };
 describe('the function, against sources on this machine', () => {
   const act: Record<string, Act> = {};
   let asked: string[] = [], lines: string[] = [], now = 0, port = 0;
-  let store = new Map<string, Response>();
+  /** The platform's cache: an entry is gone when its own max-age is over. */
+  let store = new Map<string, { res: Response; until: number }>();
   const server = createServer((req, res) => { const name = req.url!.slice(1); asked.push(name); act[name]!(req, res); });
   beforeAll(async () => { await new Promise<void>((r) => { server.listen(0, '127.0.0.1', r); }); port = (server.address() as AddressInfo).port; });
   afterAll(() => { server.closeAllConnections(); server.close(); });
@@ -59,7 +60,8 @@ describe('the function, against sources on this machine', () => {
       { request: new Request('https://x.test/api/flights?cb=1', { headers: { 'CF-Connecting-IP': '203.0.113.9' } }), waitUntil: (p) => { jobs.push(p); } },
       {
         fetchFn: (url, init) => fetch(`http://127.0.0.1:${port}/${SOURCES.find((s) => s.url === url)!.name}`, init),
-        cache: { match: async (k) => store.get(k.url)?.clone(), put: async (k, r) => { store.set(k.url, r); } },
+        cache: { match: async (k) => { const e = store.get(k.url); return e && now < e.until ? e.res.clone() : undefined; },
+          put: async (k, r) => { store.set(k.url, { res: r, until: now + Number(/max-age=(\d+)/.exec(r.headers.get('Cache-Control')!)![1]) * 1000 }); } },
         log: (l) => { lines.push(l); }, clock: () => now, timeoutMs,
       },
     );
@@ -79,7 +81,7 @@ describe('the function, against sources on this machine', () => {
     expect(second.headers.get('X-Flights-Cache')).toBe('HIT');
     expect(asked).toEqual(['adsb.lol']);
     now += 1000;
-    await ask();
+    expect((await ask()).body.age).toBe(0); // the new answer, not the kept one
     expect(asked).toEqual(['adsb.lol', 'adsb.lol']);
   });
 
@@ -133,6 +135,35 @@ describe('the function, against sources on this machine', () => {
     expect((await ask()).status).toBe(502);
   });
 
+  it('keeps the answer of another player when its own request is refused at the same moment', async () => {
+    let n = 0;
+    act['adsb.lol'] = refuses(429, '3600');
+    act['adsb.fi'] = (req, res) => { if (n++) setTimeout(() => refuses(429)(req, res), 100); else gives(fi)(req, res); };
+    const both = await Promise.all([ask(), ask()]);
+    expect(asked).toHaveLength(4); // neither saw the record of the other before it asked
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    now += 40_000;
+    expect(await ask()).toMatchObject({ status: 200, body: { source: 'adsb.fi', age: 40 } });
+    expect(asked).toHaveLength(4); // both rests are in the record
+  });
+
+  it('keeps the rest that another request wrote when its own answer comes later', async () => {
+    let n = 0;
+    act['adsb.lol'] = (req, res) => { if (n++) refuses(429, '3600')(req, res); else setTimeout(() => gives(lol)(req, res), 100); };
+    act['adsb.fi'] = refuses(503);
+    await Promise.all([ask(), ask()]);
+    now += FRESH_MS;
+    expect(await ask()).toMatchObject({ status: 200, body: { source: 'adsb.lol', age: 30 } });
+    expect(asked).toEqual(['adsb.lol', 'adsb.lol', 'adsb.fi']);
+  });
+
+  it('gives the age to a tenth of a second', async () => {
+    act['adsb.lol'] = gives(lol);
+    await ask();
+    now += 4260;
+    expect((await ask()).body.age).toBe(4.3);
+  });
+
   it('gives a source that never answers, or stops in the middle, its time and no more', async () => {
     act['adsb.lol'] = never; act['adsb.fi'] = stalls;
     const t0 = performance.now();
@@ -152,7 +183,7 @@ describe('the function, against sources on this machine', () => {
     act['adsb.lol'] = refuses(429, '600'); act['adsb.fi'] = (req) => { req.socket.destroy(); };
     await ask();
     expect(lines).toEqual(['flights: adsb.lol status 429, left alone for 600 s', 'flights: adsb.fi network error, left alone for 60 s']);
-    expect(JSON.stringify([...lines, ...await Promise.all([...store.values()].map((r) => r.clone().text()))])).not.toContain('203.0.113.9');
+    expect(JSON.stringify([...lines, ...await Promise.all([...store.values()].map((e) => e.res.clone().text()))])).not.toContain('203.0.113.9');
   });
 
   it('asks no source whose terms forbid a live game', () => {

@@ -84,12 +84,12 @@ The mission prompt, the mission banner and the activity tag use the same row, in
 The step tag takes the row from the activity tag until you do the step. The mission banner takes the row from the step tag
 and from the activity tag. Upright, the mission prompt moves below the activity tag. On its side, the prompt takes the row,
 and the activity tag does not show. A tablet on its side that is less than 700 px high does the same.
-The banner of the aircraft feed does not show. The Air traffic row of Layers says `feed down`.
+When there is no aircraft feed, no message shows. The Air traffic row of Layers says `no live data`.
 At less than 360 px of height and 600 px or less of width, the clock also goes while a message shows.
 The pickers use the full height at the right side.
 
 On a tablet, the mission cards, the activity tag and the step tag have rows below the mode bar. The prompt is below the activity tag. Layers is beside the compass.
-The banner of the aircraft feed is below the camera cluster. Up to 900 px of width, the clock shows the time only.
+Up to 900 px of width, the clock shows the time only.
 
 On a touch screen, the controls card lists the moves of the thumbs and no keys.
 A keyboard or a mouse on a touch screen does not put key names in the tags.

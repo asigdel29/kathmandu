@@ -25,9 +25,10 @@ const REST_MAX_MS = 86_400_000;
 export const SOURCE_TIMEOUT_MS = 2000;
 const LAT = 27.6966, LON = 85.3591, DIST_NM = 45;
 
+/** The sources, in the order in which they are asked. To stop the use of one, take its line out. */
 export const SOURCES = [
   { name: 'adsb.lol', url: `https://api.adsb.lol/v2/point/${LAT}/${LON}/${DIST_NM}` },
-  { name: 'adsb.fi', url: `https://opendata.adsb.fi/api/v2/lat/${LAT}/lon/${LON}/dist/${DIST_NM}` },
+  { name: 'adsb.fi', url: `https://opendata.adsb.fi/api/v3/lat/${LAT}/lon/${LON}/dist/${DIST_NM}` },
 ] as const;
 type SourceName = (typeof SOURCES)[number]['name'];
 
@@ -60,7 +61,7 @@ function pick(a: Record<string, unknown>): FeedAircraft | undefined {
   return out;
 }
 
-/** The adsb.lol and adsb.fi shape: `ac` (or `aircraft`) with `now` in ms (adsb.lol) or fractional seconds (adsb.fi). */
+/** The adsb.lol and adsb.fi shape: `ac` (or `aircraft`) with `now` in ms, or in seconds in the older adsb.fi form. */
 export function normalizeAdsb(json: unknown, source: SourceName = 'adsb.lol', nowMs = Date.now()): FlightsResponse | undefined {
   const j = rec(json);
   const list = j && (Array.isArray(j.ac) ? j.ac : Array.isArray(j.aircraft) ? j.aircraft : undefined);
@@ -102,23 +103,30 @@ export async function askSources(feed: Feed, fetchFn: FetchFn, log: (line: strin
   }
 }
 
+/** Take over what other requests wrote to the record while this one waited for a source: the newer answer, and the longer rest of each source. */
+function takeOver(feed: Feed, other: Feed): void {
+  if (other.good && other.good.at > (feed.good?.at ?? 0)) feed.good = other.good;
+  for (const { name } of SOURCES) feed.rest[name] = Math.max(feed.rest[name] ?? 0, other.rest[name] ?? 0);
+}
+
 export interface FlightsDeps { fetchFn: FetchFn; cache: CacheLike; log: (line: string) => void; clock?: () => number; timeoutMs?: number }
 
 /** The handler with its dependencies passed in, so tests need neither network nor the Workers runtime. */
 export async function handleFlights(ctx: Ctx, { fetchFn, cache, log, clock = Date.now, timeoutMs }: FlightsDeps): Promise<Response> {
   const key = new Request(new URL('/api/flights/kept', ctx.request.url).toString());
-  const kept = await cache.match(key);
-  const feed: Feed = kept ? await kept.json() as Feed : { rest: {} };
+  const read = async (): Promise<Feed> => { const kept = await cache.match(key); return kept ? await kept.json() as Feed : { rest: {} }; };
+  const feed = await read();
   const age = () => (feed.good ? clock() - feed.good.at : Infinity);
   // ponytail: requests that arrive while a source is being asked ask it too; a lock across requests needs a paid store
   const ask = age() >= FRESH_MS && SOURCES.some(({ name }) => (feed.rest[name] ?? 0) <= clock());
   if (ask) {
     await askSources(feed, fetchFn, log, clock, timeoutMs);
+    takeOver(feed, await read()); // a write between this read and the next line is still lost: the cache has no lock
     ctx.waitUntil(cache.put(key, new Response(JSON.stringify(feed), { headers: { 'Cache-Control': `public, max-age=${REST_MAX_MS / 1000}` } })));
   }
   const ok = age() <= LAST_GOOD_MS;
   // the age is right only now: no browser and no edge may keep this answer
-  return new Response(JSON.stringify(ok ? { ...feed.good!.data, age: Math.round(age() / 1000) } : { error: 'feeds unavailable' }), {
+  return new Response(JSON.stringify(ok ? { ...feed.good!.data, age: Math.round(age() / 100) / 10 } : { error: 'feeds unavailable' }), {
     status: ok ? 200 : 502,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', 'X-Flights-Cache': ask ? 'MISS' : 'HIT' },
   });
