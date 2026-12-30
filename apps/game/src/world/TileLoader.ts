@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { tileGltfLoader } from './tileGltf.ts';
 import { HEIGHTMAP_N, inGrid, parseTileId, TILE_SIZE_M, tileId, tileOrigin, type TileId, type UnderRoad, roadBlock } from '@ktm/geo';
 import type { LabelsFile, Manifest, Nav, Places, PropsFile, ShopsFile, StopsFile, TileMeta, Transit } from '@ktm/schema';
-import { nextFrame } from '../frame.ts';
+import { nextFrame, paceByFrame } from '../frame.ts';
 import { buildPage, type BuildingPaper, type BuiltTile, type PageStats, type PaperMaterials, type TilePage } from '../paper/index.ts';
 import type { PaperTextures } from '../paper/lib/paperkit-3d.js';
 import { waterTriangles } from '../sail/waterTris.ts';
@@ -69,19 +69,37 @@ function tintsOf(terrain: THREE.Group | undefined): Float32Array {
   return out;
 }
 
-/**
- * One heavy build stage at a time, each starting on a frame of its own: when several tiles arrive together their prints
- * and buildings are built one after another between rendered frames, never stacked into a single long one. A hidden tab
- * (no frames) goes on after 100 ms.
- */
 let gate: Promise<void> = Promise.resolve();
-/** Behind the loading screen no frame is in the way: a heavy stage starts on the next task, not on the next frame. */
-export const stagePace = { task: false };
+/**
+ * `task`: behind the loading screen no frame is in the way, so a heavy stage starts on the next task, not on the next frame.
+ * `roam`: the player looks round with the free camera and waits for ground, so the stages of several tiles overlap. In play and in
+ * a capture run they do not: the outer rings would take the time that the hero, the traffic and the landmarks need.
+ */
+export const stagePace = { task: false, roam: false };
 const nextTask = (): Promise<void> => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
-export function stage<T>(fn: () => Promise<T>): Promise<T> {
+/** How much of a frame the tiles' steps may use before the next one waits for another frame, ms. */
+const STAGE_SLICE_MS = 6;
+const stageTurn = paceByFrame(STAGE_SLICE_MS);
+/**
+ * The next turn to build on this thread, one caller after another: what the caller does up to its next `await` is over before
+ * the next turn is given. A long step has a frame of its own and short ones share one. Nobody holds the turn while a worker
+ * draws for it, so the workers of several tiles run side by side. A hidden tab (no frames) goes on after 100 ms.
+ */
+function turn(): Promise<void> {
+  const mine = gate.then(stageTurn);
+  gate = mine.then(nextTask);
+  return mine;
+}
+/**
+ * A heavy build stage, started on a turn of its own; `fn` awaits the pause it is given between its steps. For the free camera a pause
+ * gives the turn away (`turn`). Else one stage is over before the next one starts, each on a new frame. The way is chosen here, once:
+ * a stage that holds the turn must never ask for another when the camera changes halfway.
+ */
+export function stage<T>(fn: (pause: () => Promise<void>) => Promise<T>): Promise<T> {
   // behind the loading screen no frame is waiting: the stages of several tiles overlap (their workers draw side by side), each still starting on a task of its own
-  if (stagePace.task) return nextTask().then(fn);
-  const run = gate.then(nextFrame).then(fn);
+  if (stagePace.task) return nextTask().then(() => fn(() => (stagePace.task ? nextTask() : nextFrame())));
+  if (stagePace.roam) return turn().then(() => fn(turn));
+  const run = gate.then(nextFrame).then(() => fn(nextFrame));
   gate = run.then(() => undefined, () => undefined);
   return run;
 }
@@ -256,6 +274,9 @@ export class TileLoader {
     const files = full ? Promise.all([this.json(id, 'props.json', trustedProps, wanted), this.json(id, 'nav.json', trustedNav, wanted)]) : undefined;
     files?.catch(() => undefined);
     const dressed: DressOut = {};
+    // the view may have moved on while the files came: what nobody wants is not built
+    const stillWanted = (): void => { if (wanted && !wanted()) throw new Error(`${id}: no longer wanted`); };
+    stillWanted();
     if (lod <= 1) {
       [buildings, roads] = await models!;
       // A variant the manifest lists but the bucket does not have (an upload still in flight): the far ring takes the full file, a preview waits for its tile.
@@ -286,12 +307,13 @@ export class TileLoader {
         extra('shops.json', (s) => s.ShopsFile), extra('stops.json', (s) => s.StopsFile), extra('labels.json', (s) => s.LabelsFile),
       ]);
     }
+    stillWanted();
     // The page prints the ground, roads, river and markings from the model files' geometry; those files are not drawn as meshes.
-    tile.page = await stage(() => timed('page', async () => buildPage({
+    tile.page = await stage((pause) => timed('page', async () => buildPage({
       id, lod: preview ? 1 : lod, zone: meta.zone, height, neighbour: (dc, dr) => near.get(`${dc},${dr}`), tints: tintsOf(terrain),
       roads, water, buildings, nav: tile.nav, paper: this.surfaces.paper,
       // no card under a car road (roadFlat.ts), on standing water or on the airfield
-      flat: underRoad || hw ? (x, z) => (underRoad?.(x, z) ? 'road' : hw?.flat(o.x + x, o.z + z) ?? false) : undefined, pause: () => (stagePace.task ? nextTask() : nextFrame()),
+      flat: underRoad || hw ? (x, z) => (underRoad?.(x, z) ? 'road' : hw?.flat(o.x + x, o.z + z) ?? false) : undefined, pause,
     })));
     this.pageStats.set(id, tile.page.stats);
     boundTile(tile.page.group, sphere);

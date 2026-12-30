@@ -197,6 +197,13 @@ describe('a tile whose files fail at first', () => {
     expect(asked).not.toContain('water.glb');
   });
 
+  it('is not built when nobody wants it once its files are in', async () => {
+    const asked = host(['height.f32', 'terrain.glb', 'water.glb'], 0);
+    const l = loader();
+    await expect(l.load(T, 2, false, () => !asked.includes('water.glb'))).rejects.toThrow('no longer wanted');
+    expect(l.pageStats.has(T)).toBe(false);
+  });
+
   it('asks again for a height that never came', async () => {
     host(['height.f32'], TRIES);
     vi.useFakeTimers();

@@ -1,8 +1,11 @@
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE_ELEVATION_M, HEIGHTMAP_N } from '@ktm/geo';
 import type { PaperTextures } from '../lib/paperkit-3d.js';
+import { drawMasks, type MaskImage } from './masks.ts';
 import { buildPage } from './tilePage.ts';
+
+vi.mock('./masks.ts', async (real) => { const m = await real<typeof import('./masks.ts')>(); return { ...m, drawMasks: vi.fn(m.drawMasks) }; });
 
 const N = HEIGHTMAP_N;
 const paper = { map: new THREE.Texture(), normalMap: new THREE.Texture(), sheet: {} } as unknown as PaperTextures;
@@ -109,5 +112,40 @@ describe('a tile page built in slices', () => {
     expect(a.geometry.getAttribute('position').count).toBe(b.geometry.getAttribute('position').count);
     expect([...a.geometry.getAttribute('position').array.slice(0, 600)]).toEqual([...b.geometry.getAttribute('position').array.slice(0, 600)]);
     sliced.dispose(); whole.dispose();
+  });
+});
+
+describe('the pictures of the masks', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** A page whose masks came from the worker as pictures, with its mask textures. */
+  const printed = async (names: ('mask1' | 'mask2')[]) => {
+    vi.stubGlobal('HTMLCanvasElement', class {});
+    const close = { mask1: vi.fn(), mask2: vi.fn() };
+    vi.mocked(drawMasks).mockResolvedValueOnce({ ms: 0, ...Object.fromEntries(names.map((n) => [n, { width: 4, height: 4, close: close[n] } as unknown as MaskImage])) });
+    const page = await build(false), shader = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: '', fragmentShader: '' };
+    ((page.group.children[0] as THREE.Mesh).material as THREE.Material).onBeforeCompile(shader as never, undefined as never);
+    return { page, close, textures: [shader.uniforms.uMask1!.value, shader.uniforms.uMask2!.value] as THREE.Texture[] };
+  };
+
+  it('are let go with a page that was never drawn', async () => {
+    const { page, close } = await printed(['mask1', 'mask2']);
+    expect(close.mask1).not.toHaveBeenCalled();
+    page.dispose();
+    expect(close.mask1).toHaveBeenCalledTimes(1);
+    expect(close.mask2).toHaveBeenCalledTimes(1);
+  });
+  it('are let go one time where the page was drawn', async () => {
+    const { page, close, textures } = await printed(['mask1', 'mask2']);
+    for (const t of textures) t.onUpdate!(t); // the renderer's call after an upload
+    page.dispose();
+    expect(close.mask1).toHaveBeenCalledTimes(1);
+    expect(close.mask2).toHaveBeenCalledTimes(1);
+  });
+  it('leave the black texel that all pages share alone', async () => {
+    const { page, close, textures } = await printed(['mask1']), freed = vi.fn();
+    textures[1]!.addEventListener('dispose', freed);
+    page.dispose();
+    expect(close.mask1).toHaveBeenCalledTimes(1);
+    expect(freed).not.toHaveBeenCalled();
   });
 });

@@ -454,6 +454,15 @@ test.describe('every phone size', () => {
     expect(left).toEqual(['toast 1', 'toast 3', 'toast 4']);
   });
 
+  test('where memory is short, no spare tile is kept and the airfield lets its prints go sooner', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 4 }));
+    await load(page);
+    await expect.poll(() => page.evaluate(() => {
+      const { streamer, air } = (window as unknown as { __ktm: { streamer: { spareTiles: number }; air?: { airfield: { shortMemory: boolean } } } }).__ktm;
+      return [streamer.spareTiles, air?.airfield.shortMemory];
+    })).toEqual([0, true]);
+  });
+
   test('no key is named on a touch screen, and at a short height the mode bar still picks a vehicle', async ({ page }) => {
     test.setTimeout(420_000);
     await page.setViewportSize({ width: 568, height: 320 });
