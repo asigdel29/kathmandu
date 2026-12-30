@@ -42,6 +42,7 @@ export const EN = {
   'ctl.north': 'Face north',
   'ctl.home': 'Home view',
   'ctl.walkHere': 'Walk here',
+  'hud.laying': 'Laying out the city',
   'hud.sky': 'Sky and weather',
   'hud.pause': 'Pause ({k})',
   'hud.sound': 'Sound ({k})',

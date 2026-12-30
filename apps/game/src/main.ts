@@ -46,13 +46,12 @@ import { ExploreHud } from './ui/ExploreHud.ts';
 import { showLoadFailed } from './ui/loadFailed.ts';
 import { once } from './boot/once.ts';
 import { ModeBar } from './ui/ModeBar.ts';
-import { Layers, loadLayers } from './ui/Layers.ts';
 import { buildPlaceIndex } from './ui/places.ts';
 import { keymap } from './input/keymap.ts';
 import { motionNow, onSettings, startSettings } from './state/settings.ts';
 import { LANG_KEY, pickLang, t as tr, useLang, type Key, type Vars } from './ui/strings.ts';
 import { parkedOnce } from './vehicles/parkedOnce.ts';
-import { fallbackSpawns, fixedSteps, lineupSpawns, nearestWithin, propSpawns, yawTowards } from './vehicles/Garage.ts';
+import { fixedSteps, nearestWithin, yawTowards } from './vehicles/Garage.ts';
 import type { Vehicle } from './vehicles/Vehicle.ts';
 import { msToKmh } from './vehicles/driveMath.ts';
 import { ImpactBus } from './vehicles/impactBus.ts';
@@ -163,6 +162,8 @@ const LEFT_LINK_M = 5;
 const WALK_REACH_M = 120;
 /** Beyond this distance the free camera sees the city too small for traffic and people to matter: they stand still. */
 const RING_NEAR_M = RING_STEPS_M[0];
+/** Tiles the free camera may leave drawn over a full ring's number, so that a view that comes back shows them at once; none where memory is short. */
+const SPARE_TILES = 24;
 /** The most the first frame waits for the live weather and air to answer, ms. */
 const LIVE_WAIT_MS = 2000;
 /** Behind the loading screen the textures that arrive are uploaded (and the programs of what arrives linked) in slices of this many ms, this often, ms. */
@@ -304,6 +305,8 @@ async function main(): Promise<void> {
   // A phone or a tablet draws the lite picture (a smaller shadow map, fewer shadow samples, a lower floor for the dynamic resolution); `?quality=` decides otherwise.
   const tier = pickQuality({ search: location.search, coarsePointer: matchMedia('(pointer: coarse)').matches, capture: navigator.webdriver || document.body.classList.contains('capture') });
   const quality = QUALITY[tier];
+  /** A phone, or another device with little memory. */
+  const shortMemory = tier === 'lite' || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
   const look = new PaperLook(scene, camera, { quality, diagKey: config.diagKey, exposureScale: config.exposureScale, lowLatency: wantsLowLatency(location.search, navigator.webdriver || document.body.classList.contains('capture')) });
   // A player's paper is printed in the print worker once the first frame is up (the worker's script stays out of the
   // way of the start); a test or a capture prints on this thread, as it always did.
@@ -453,7 +456,7 @@ async function main(): Promise<void> {
             if (spot) v.park({ x: spot.x, y: groundY(spot.x, spot.z), z: spot.z }, spot.yaw);
           }
         },
-        budget: tier === 'lite' || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? PHONE_HERO_BYTES : DESKTOP_HERO_BYTES,
+        budget: shortMemory ? PHONE_HERO_BYTES : DESKTOP_HERO_BYTES,
         clear: (touches) => {
           for (let i = vehicles.length - 1; i >= 0; i--) {
             const v = vehicles[i]!;
@@ -464,19 +467,21 @@ async function main(): Promise<void> {
   const target = config.hero ? manifest.heroes[config.hero] : undefined;
   if (config.hero && !target) console.warn(`hero ${config.hero}: not in manifest`);
   // Live aircraft over the valley, the Tribhuvan airfield they use, and the layers switch that turns them on and off.
-  const layers = loadLayers(storage, location.search);
-  let airOn = layers.air;
   let air: AirTraffic | undefined;
   // The airfield is laid again when ground arrives under it, not whenever any tile anywhere does.
   const installAir = async (): Promise<void> => {
     const kit = await loadAir();
+    const layers = kit.loadLayers(storage, location.search);
     const airfieldAt = kit.airfieldCentre();
     const made = new kit.AirTraffic(
       { scene, camera, paper: look.paper, materials: look.materials, heightAt: (x, z) => streamer.heightAt(x, z), loadedTiles: () => streamer.countNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800),
         terrain: () => streamer.heightsNear(airfieldAt.x, airfieldAt.z, airfieldAt.radius + 800) },
-      { enabled: airOn, fixtureUrl: config.flights ? `${import.meta.env.BASE_URL}${config.flights.replace(/^\//, '')}` : undefined },
+      { enabled: layers.air, fixtureUrl: config.flights ? `${import.meta.env.BASE_URL}${config.flights.replace(/^\//, '')}` : undefined },
     );
     air = made;
+    made.airfield.shortMemory = shortMemory;
+    await langReady; // the switch is in the player's language
+    new kit.Layers(document.body, layers, (s) => made.setEnabled(s.air), storage);
     debug.air = made.debug;
     expose({ air: made });
   };
@@ -585,8 +590,6 @@ async function main(): Promise<void> {
     onClearAir: (on) => weather.setClearAir(on),
   }))));
   await langReady;
-  // the layers switch (air traffic), in the player's language
-  new Layers(document.body, layers, (s) => { airOn = s.air; air?.setEnabled(s.air); }, storage);
   const hud = new Hud(document.getElementById('hud')!, {
     onPause: () => { menus.markPointer(); clock.togglePause(); },
     onSound: () => { audio.toggleMute(); },
@@ -618,6 +621,8 @@ async function main(): Promise<void> {
   let tour: Tour | undefined;
   let places: PlaceSearch | undefined;
   let exploreUi: ExploreUi | undefined;
+  /** Says that ground in the picture is on its way; undefined until the late UI is in. */
+  let laying: InstanceType<ExploreKit['LayingTag']> | undefined;
   let exploreFns: { capturePhoto(): HTMLCanvasElement; linkNow(): string } | undefined;
   let photoOn = false;
   let placeLatin = '';
@@ -685,6 +690,7 @@ async function main(): Promise<void> {
       const sky = weather.mode === 'live' ? kit.presetFor(weather.state(Date.now())) : weather.mode;
       return kit.buildLinkUrl(`${location.origin}${location.pathname}`, location.search, { view: director.view, timeOfDay: clock.time, weather: sky }, stops);
     };
+    laying = new kit.LayingTag(document.getElementById('hud')!);
     const ui: ExploreUi = new kit.ExploreUi(document.getElementById('paper-ui')!, document.getElementById('hud')!, stops, {
       query: (q) => search.query(q),
       go: goTo,
@@ -971,13 +977,7 @@ async function main(): Promise<void> {
   // Parked vehicles at the taxi_spawn props of the loaded lod-0 tiles, else one of each type near the spawn.
   const spawnParked = async () => {
     const K = driveKit!;
-    const spawnTiles = [...streamer.loaded().values()].flatMap((t) => (t.lod === 0 && t.props ? [{ origin: tileOrigin(t.id), props: t.props.props }] : []));
-    const spawns = propSpawns(spawnTiles, start);
-    const spawnList = spawns.length > 0 ? spawns : fallbackSpawns(start, lookAt);
-    await Promise.all([...new Set(spawnList.map((s) => s.type))].map((type) => K.prepareVehicleType(type, look.paper, K.tunings.vehicles[type]))); // their cards, printed in the print worker
-    for (const s of spawnList) {
-      vehicles.push(new K.Vehicle(scene, s.type, K.tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
-    }
+    vehicles.push(...await K.standVehicles(K.parkedSpawns(streamer.loaded().values(), start, lookAt), scene, look.paper, groundY));
   };
   // The first frame stands on the tile's LOD-1 variant, which has no props: the parked vehicles are set out once the full tile
   // is in (the player is in Explore until then, and Walk waits for that tile).
@@ -990,8 +990,7 @@ async function main(): Promise<void> {
     // the roster line-up: one parked vehicle of each named type in a row across the view
     const K = driveKit;
     const kinds = config.garage.map((type) => ({ type, width: K.tunings.vehicles[type].width }));
-    await Promise.all([...new Set(config.garage)].map((type) => K.prepareVehicleType(type, look.paper, K.tunings.vehicles[type])));
-    for (const s of lineupSpawns(start, lookAt, kinds)) vehicles.push(new K.Vehicle(scene, s.type, K.tunings.vehicles[s.type], new THREE.Vector3(s.x, groundY(s.x, s.z), s.z), s.yaw, look.paper));
+    vehicles.push(...await K.standVehicles(K.lineupSpawns(start, lookAt, kinds), scene, look.paper, groundY));
   }
 
   // What stops the hero on foot besides walls: the cars of the traffic and the vehicles parked or left standing.
@@ -1594,6 +1593,7 @@ async function main(): Promise<void> {
     });
   } else releaseTiles();
   streamer.previews = lean;
+  streamer.spareTiles = shortMemory ? 0 : SPARE_TILES;
   if (parkLater) void park(driveKit !== undefined);
   let laterAll: Promise<void> = Promise.resolve();
   if (lean) {
@@ -1841,14 +1841,18 @@ async function main(): Promise<void> {
     look.buildings.rise.advance(Math.min(riseDt, 0.25)); // the rise clock: buildings stand up and fold on the fixed timeline
     latency.lap('birds, rise clock');
     air?.update(frameDt, simTime, held ? held.at : focus); // aircraft, their tags and the airfield, on the same clock
-    // Stepping out to a thinner ring level unloads at once. Stepping in loads more tiles, so it waits until the camera has stayed
+    // Stepping out to a thinner ring level takes effect at once. Stepping in loads more tiles, so it waits until the camera has stayed
     // in that band for RING_SETTLE_MS: a zoom that flies through the bands never builds the tiles of the ones it passes.
     latency.lap('air');
     const wantLv: 0 | 1 | 2 = modeBusy || director.mode === 'walk' || !director.drives ? 0 : ringLevel(director.dist, ringLv);
     const nowMs = performance.now();
     if (wantLv !== ringWant) { ringWant = wantLv; ringWantSince = nowMs; }
     if (ringWant > ringLv || nowMs - ringWantSince >= RING_SETTLE_MS || modeBusy || director.mode === 'walk') ringLv = ringWant;
+    streamer.roaming = lean && isUp && !modeBusy && director.mode === 'explore';
+    stagePace.roam = streamer.roaming;
+    streamer.look(camera);
     void streamer.update(focus, false, ringLv);
+    laying?.set(streamer.roaming && streamer.missingInView, nowMs);
     farField.update(focus, director.drives ? director.dist : 0, streamer.loaded());
     streamer.tick();
     void heroes.update(streamer.loaded());
@@ -2128,9 +2132,9 @@ async function main(): Promise<void> {
     const worldHeld = clock.pausedByPlayer || (missions?.listOpen ?? false) || (mapScreen?.isOpen ?? false);
     if (!gate.shouldDraw(now, { hidden: false, held: worldHeld })) {
       if (!gate.uiDue(now)) return;
-      const tiles = streamer.loaded().size;
+      const tiles = streamer.landed;
       tick(0, undefined, 0, 0);
-      if (streamer.loaded().size !== tiles || cameraMoved()) gate.poke(now); // a tile that finished loading stands up; a camera input moved the view
+      if (streamer.landed !== tiles || cameraMoved()) gate.poke(now); // a tile that finished loading stands up; a camera input moved the view
       return;
     }
     if (worldHeld) { tick(0, undefined, frameDt, frameDt); if (cameraMoved()) gate.poke(now, REDRAW_MS); render(); return; }

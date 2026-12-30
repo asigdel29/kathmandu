@@ -12,3 +12,4 @@ export { parseLandmarks, tourOrder, tourStops, VisitTracker } from '../explore/l
 export { buildLinkUrl, placeView, presetFor, resolvePlace, walkSpawn } from '../explore/link.ts';
 export { creditText, drawCreditStrip, hexRgba, PHOTO_H, PHOTO_W, photoFileName, photoView, sameView } from '../explore/photo.ts';
 export { flySeconds, Tour } from '../explore/tour.ts';
+export { LayingTag } from '../ui/LayingTag.ts';

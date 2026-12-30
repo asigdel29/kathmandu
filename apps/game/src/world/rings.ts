@@ -16,6 +16,9 @@ export const RING_LEVELS: readonly Radii[] = [RADIUS, { 0: -1, 1: 3, 2: -1 }, { 
 /** Distances (m) where the level steps up; stepping back down happens 15 % earlier, so a camera resting on the line does not reload. */
 export const RING_STEPS_M = [1500, 5000] as const;
 
+/** The tiles of the widest ring, away from the edge of the grid. */
+export const ringTiles = (): number => (2 * Math.max(...RING_LEVELS.flatMap((r) => Object.values(r))) + 1) ** 2;
+
 export function ringLevel(dist: number, previous = 0): 0 | 1 | 2 {
   let level = 0;
   for (let i = 0; i < RING_STEPS_M.length; i++) if (dist > RING_STEPS_M[i]! * (previous > i ? 0.85 : 1)) level = i + 1;

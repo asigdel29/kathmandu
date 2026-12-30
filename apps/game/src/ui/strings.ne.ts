@@ -34,6 +34,7 @@ export const NE: Table = {
   'ctl.north': 'उत्तरतिर फर्काउने',
   'ctl.home': 'सुरुको दृश्य',
   'ctl.walkHere': 'यहाँ हिँड्ने',
+  'hud.laying': 'सहर बिछाइँदै छ',
   'hud.sky': 'आकाश र मौसम',
   'hud.pause': 'विराम ({k})',
   'hud.sound': 'आवाज ({k})',

@@ -227,8 +227,8 @@ export async function buildPage(inp: PageInput): Promise<TilePage> {
     dispose() {
       page.dispose(); material.dispose();
       for (const t of tex) t.dispose();
-      if (m1 !== blank) m1.dispose();
-      if (m2 !== blank) m2.dispose();
+      // the picture of a mask that was never drawn is still open: no upload has let it go
+      for (const t of [m1, m2]) if (t !== blank) { t.onUpdate?.(t); t.dispose(); }
     },
   };
 }
