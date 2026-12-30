@@ -92,6 +92,7 @@ import type { BoatKind } from './sail/boat.ts';
 import type { GliderSession, PigeonSession } from './fly/FlightSession.ts';
 import type { PerchField, Perch, Sky } from './fly/flight.ts';
 import type { Pigeons } from './fly/Pigeons.ts';
+import { GLIDE_LAUNCHES, launchXZ, SAIL_LAUNCHES } from './modes/launches.ts';
 import { modeOf, type Mode } from './modes/modes.ts';
 import type { Action } from './modes/pickers.ts';
 import type { SkyCard } from './ui/SkyCard.ts';
@@ -254,12 +255,6 @@ async function main(): Promise<void> {
   let releaseRest = (): void => {};
   /** The tiles of the start set, for the page's measures (`window.__ktmStart`). */
   let startIds: TileId[] = [];
-  /** Makes the tiles around a place the ones the loading screen waits for: every other tile waits for the hand-off. */
-  const startAround = (at: { x: number; z: number }): void => {
-    const c = tileIndexAt(at.x, at.z);
-    startIds = [...desiredTiles(c, ringLv).keys()].filter((id) => { const t = parseTileId(id); return Math.max(Math.abs(t.i - c.i), Math.abs(t.j - c.j)) <= 2; });
-    streamer.startSet(new Set(startIds));
-  };
   // The paper test card (the material check) is a QA page, not the game: its code loads only for `?test`.
   if (config.test) { const { runTestCard } = await import('./paper/testScene.ts'); await runTestCard(config); return; }
   if (config.props) { const { runPropsSheet } = await import('./paper/propsSheet.ts'); await runPropsSheet(config); return; }
@@ -274,9 +269,10 @@ async function main(): Promise<void> {
   const resume = loadResume(storage, location.search);
   // The camera opens in Explore (the free camera over the valley) unless the URL names a spawn, a vehicle, a hero or a
   // mission, or asks for `mode=walk`, or the save was left in a vehicle: then it opens on foot, as those links always did.
-  const walkStart = config.mode === 'walk' || (config.mode !== 'explore' && Boolean(config.spawn || config.vehicle || config.activity || config.hero || config.autodrive || config.mission || config.ride || resume.vehicle));
+  // A ride starts from the ground, so its link opens on foot too, whatever `mode` says.
+  const walkStart = config.mode === 'walk' || config.ride !== undefined || (config.mode !== 'explore' && Boolean(config.spawn || config.vehicle || config.activity || config.hero || config.autodrive || config.mission || resume.vehicle));
   const startNow = Date.now();
-  const startVehicle = config.vehicle ?? (walkStart ? resume.vehicle : undefined);
+  const startVehicle = config.vehicle ?? (walkStart && !config.ride ? resume.vehicle : undefined); // a ride leaves the saved vehicle where it is
   // What a link needs before the first frame: a start in a vehicle or an activity, a ride, a named place.
   const driveNow = !lean || Boolean(startVehicle || config.activity || config.garage.length > 0 || config.ride);
   const ridesNow = !lean || Boolean(config.ride);
@@ -510,8 +506,12 @@ async function main(): Promise<void> {
             : config.tileGiven ? { ...HOME_VIEW, x: centre.x, z: centre.z, dist: 900 } : HOME_VIEW);
     exploreStart = clampView(at);
   }
+  /** The launch that the link's ride names: the page starts there, so one place loads and the loading screen waits for the right tiles. */
+  const launch = [...SAIL_LAUNCHES, ...GLIDE_LAUNCHES].find((l) => l.id === (config.ride as { launch?: string } | undefined)?.launch);
+  /** The saved place of a player whose link started at a launch: the save keeps it until he steps off the ride. */
+  let keptPlace = launch && resume.position ? { ...resume.position, vehicle: resume.vehicle ?? null } : undefined;
   // A hero target overrides tile centre and spawn: start just south of its anchor, facing it. The Explore view's centre is where the hero stands.
-  const spawn = exploreStart ? { x: exploreStart.x, z: exploreStart.z } : target ? heroSpawn(target) : config.spawn ?? (placeAt ? exploreKit!.walkSpawn(placeAt) : undefined) ?? resume.position;
+  const spawn = exploreStart ? { x: exploreStart.x, z: exploreStart.z } : launch ? launchXZ(launch) : target ? heroSpawn(target) : config.spawn ?? (placeAt ? exploreKit!.walkSpawn(placeAt) : undefined) ?? resume.position;
   const start = new THREE.Vector3(spawn?.x ?? centre.x, 200, spawn?.z ?? centre.z);
   // The hero's paper model (his cards are printed in the print worker before he is made). A start in Explore leaves him hidden:
   // its first frame is drawn without him, and he is made once that frame is out, or when the first step on foot asks.
@@ -820,8 +820,11 @@ async function main(): Promise<void> {
   if (lean) propsGate.budgetMs = 8;
   if (boot) {
     // What the first view shows is what the loading screen waits for (`startSet.ts`): those tiles come first and together, at the detail the ring wants, standing the moment they are in.
-    const ring = desiredTiles(tileIndexAt(start.x, start.z), ringLv);
-    if (exploreStart) { const set = startSetOf(ring, exploreStart, innerWidth / innerHeight); streamer.startSet(set); startIds = [...set]; } else startAround(start);
+    const c = tileIndexAt(start.x, start.z);
+    const ring = desiredTiles(c, ringLv);
+    const set = exploreStart ? startSetOf(ring, exploreStart, innerWidth / innerHeight)
+      : new Set([...ring.keys()].filter((id) => { const t = parseTileId(id); return Math.max(Math.abs(t.i - c.i), Math.abs(t.j - c.j)) <= 2; }));
+    streamer.startSet(set); startIds = [...set];
     streamer.holdRest(new Promise<void>((r) => { releaseRest = r; }));
     streamer.previewRing = false; // the first frame stands on the tile under the view's variant, the rest of the ring goes straight to its full files
     streamer.standing = true; loader.priority = 'high';
@@ -1123,6 +1126,7 @@ async function main(): Promise<void> {
   const rideYaw = (): number | undefined => sailing ? sailing.sim.yaw : flight ? flight.pose.yaw : undefined;
 
   const enterFoot = (x: number, z: number, yaw: number) => {
+    keptPlace = undefined; // off the ride: the save follows him from here
     putOnFoot(yaw, undefined, { x, z });
     follow.dist = DIORAMA_DIST_M;
     follow.snap();
@@ -1155,17 +1159,23 @@ async function main(): Promise<void> {
   const toLaunch = async (at: XZ) => {
     travel = new THREE.Vector3(at.x, 0, at.z);
     player.setActive(false);
-    if (loading) startAround(at); // a link that starts at a launch: the tiles there must not wait for the loading screen, which waits for them
     await streamer.update(travel, true);
+    // A link to a launch whose ground did not come: the page starts again without the ride, at the usual start.
+    if (loading && streamer.heightAt(at.x, at.z) === undefined) {
+      const url = new URL(location.href);
+      for (const k of ['sail', 'fly', 'launch']) url.searchParams.delete(k); // by name as read, also when the link spells it in code
+      location.replace(url.href);
+      await new Promise(() => {});
+    }
     await heroes.update(streamer.loaded(), at);
     syncWater(); syncPerches();
   };
   const startSail = async (boat: BoatKind, launchId: string) => {
     const R = await ensureRides();
-    const l = R.SAIL_LAUNCHES.find((s) => s.id === launchId); if (!l) return;
+    const l = SAIL_LAUNCHES.find((s) => s.id === launchId); if (!l) return;
     leaveAll();
     lastFoot.copy(player.position);
-    const at = R.launchXZ(l);
+    const at = launchXZ(l);
     await toLaunch(at);
     const st = R.waterStart(water!, at);
     travel = null;
@@ -1197,11 +1207,11 @@ async function main(): Promise<void> {
   /** The paraglider from a hill launch, or (a review frame) already aloft at `air`: a point, its height above the ground and a heading. */
   const startGlider = async (launchId: string, air?: { x: number; z: number; agl: number; yaw: number }) => {
     const R = await ensureRides();
-    const l = R.GLIDE_LAUNCHES.find((s) => s.id === launchId);
+    const l = GLIDE_LAUNCHES.find((s) => s.id === launchId);
     if (!l && !air) return;
     leaveAll();
     lastFoot.copy(player.position);
-    const at = air ?? R.launchXZ(l!);
+    const at = air ?? launchXZ(l!);
     await toLaunch(at);
     travel = null;
     const sky = R.makeSky(groundY, clock.time);
@@ -1604,7 +1614,7 @@ async function main(): Promise<void> {
   const snapshot = (): SaveData => {
     const car: Vehicle | null = driving;
     const p = car ? car.group.position : sailing || flight ? lastFoot : player.position;
-    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : { ...(firstStep && firstStep !== 'move' ? { firstStep } : {}), ...(stepTag?.shownS ? { stepTime: Math.round(stepTag.shownS) } : {}) }), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
+    return { version: 1, ...(keptPlace ?? { x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, vehicle: car ? car.type : null }), timeOfDay: clock.time, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : { ...(firstStep && firstStep !== 'move' ? { firstStep } : {}), ...(stepTag?.shownS ? { stepTime: Math.round(stepTag.shownS) } : {}) }), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
 
@@ -1659,8 +1669,8 @@ async function main(): Promise<void> {
         // Every vehicle needs its controller updated each step; unoccupied ones ignore the input and hold the handbrake.
         for (const v of vehicles) v.controls(axes, STEP);
         if (!exploring && !busy && flight?.kind !== 'pigeon') player.update(STEP, input, camera); // while driving this only ticks the seated pose
-        if (sailing) sailing.update(STEP, axes);
-        if (flight) stepFlight(STEP, axes);
+        if (sailing && !loading) sailing.update(STEP, axes); // a ride waits at its launch until the player sees it
+        if (flight && !loading) stepFlight(STEP, axes);
         physics.step(STEP);
         // a crash of the driven vehicle: a sudden loss of speed between two steps is one impact event (the sound, the camera and the haptics read it)
         const driven: Vehicle | null = driving;
@@ -2083,6 +2093,7 @@ async function main(): Promise<void> {
     /** The nearest seeded thermal to a point: its centre, radius and cloud base (a review frame flies into it). */
     thermalNear: (x: number, z: number) => ridesKit!.seededThermals(THERMAL_SEED, { x, z }, 1500).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0],
     groundAt: (x: number, z: number) => groundY(x, z),
+    sailNow: () => sailing && { x: sailing.sim.x, z: sailing.sim.z, yaw: sailing.sim.yaw },
     flightNow: () => flight && { kind: flight.kind, ...flight.pose, clouds: flight.kind === 'glider' ? flight.cloudCount : 0 },
     pigeonAt: async (x: number, z: number, facing?: number) => { await ensureWalk(); await toLaunch({ x, z }); travel = null; startPigeon({ x, z }, facing); },
     mode: () => ({ mode: debug.mode, water: water?.tileCount ?? 0, perches: perches?.count ?? 0, pigeons: pigeons?.count ?? 0 }),
