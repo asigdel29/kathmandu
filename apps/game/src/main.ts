@@ -1171,7 +1171,7 @@ async function main(): Promise<void> {
     const st = R.waterStart(water!, at);
     travel = null;
     if (!st) { player.setActive(true); enterFoot(lastFoot.x, lastFoot.z, player.heading); say('say.noWater', { place: l.name }); return; }
-    const s = new R.SailSession(scene, boat, water!, st, rideSeed++, look.paper, (x, z) => groundY(x, z));
+    const s = new R.SailSession(scene, boat, water!, st, rideSeed++, look.paper, (x, z) => streamer.printedGroundAt(x, z));
     sailing = s;
     player.setDriving(s.rig.seatFrame, ZERO, 'car');
     player.teleport(st.x, groundY(st.x, st.z) + CAPSULE_LIFT_M, st.z);
