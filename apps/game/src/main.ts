@@ -271,7 +271,7 @@ async function main(): Promise<void> {
   // A ride starts from the ground, so its link opens on foot too, whatever `mode` says.
   const walkStart = config.mode === 'walk' || config.ride !== undefined || (config.mode !== 'explore' && Boolean(config.spawn || config.vehicle || config.activity || config.hero || config.autodrive || config.mission || resume.vehicle));
   const startNow = Date.now();
-  const startVehicle = config.vehicle ?? (walkStart ? resume.vehicle : undefined);
+  const startVehicle = config.vehicle ?? (walkStart && !config.ride ? resume.vehicle : undefined); // a ride leaves the saved vehicle where it is
   // What a link needs before the first frame: a start in a vehicle or an activity, a ride, a named place.
   const driveNow = !lean || Boolean(startVehicle || config.activity || config.garage.length > 0 || config.ride);
   const ridesNow = !lean || Boolean(config.ride);
@@ -503,6 +503,8 @@ async function main(): Promise<void> {
   }
   /** The launch that the link's ride names: the page starts there, so one place loads and the loading screen waits for the right tiles. */
   const launch = [...SAIL_LAUNCHES, ...GLIDE_LAUNCHES].find((l) => l.id === (config.ride as { launch?: string } | undefined)?.launch);
+  /** The saved place of a player whose link started at a launch: the save keeps it until he steps off the ride. */
+  let keptPlace = launch && resume.position ? { ...resume.position, vehicle: resume.vehicle ?? null } : undefined;
   // A hero target overrides tile centre and spawn: start just south of its anchor, facing it. The Explore view's centre is where the hero stands.
   const spawn = exploreStart ? { x: exploreStart.x, z: exploreStart.z } : launch ? launchXZ(launch) : target ? heroSpawn(target) : config.spawn ?? (placeAt ? exploreKit!.walkSpawn(placeAt) : undefined) ?? resume.position;
   const start = new THREE.Vector3(spawn?.x ?? centre.x, 200, spawn?.z ?? centre.z);
@@ -1125,6 +1127,7 @@ async function main(): Promise<void> {
   const rideYaw = (): number | undefined => sailing ? sailing.sim.yaw : flight ? flight.pose.yaw : undefined;
 
   const enterFoot = (x: number, z: number, yaw: number) => {
+    keptPlace = undefined; // off the ride: the save follows him from here
     putOnFoot(yaw, undefined, { x, z });
     follow.dist = DIORAMA_DIST_M;
     follow.snap();
@@ -1160,7 +1163,9 @@ async function main(): Promise<void> {
     await streamer.update(travel, true);
     // A link to a launch whose ground did not come: the page starts again without the ride, at the usual start.
     if (loading && streamer.heightAt(at.x, at.z) === undefined) {
-      location.replace(location.href.replace(/\b(sail|fly|launch)=[^&#]*/g, ''));
+      const url = new URL(location.href);
+      for (const k of ['sail', 'fly', 'launch']) url.searchParams.delete(k); // by name as read, also when the link spells it in code
+      location.replace(url.href);
       await new Promise(() => {});
     }
     await heroes.update(streamer.loaded(), at);
@@ -1609,7 +1614,7 @@ async function main(): Promise<void> {
   const snapshot = (): SaveData => {
     const car: Vehicle | null = driving;
     const p = car ? car.group.position : sailing || flight ? lastFoot : player.position;
-    return { version: 1, x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, timeOfDay: clock.time, vehicle: car ? car.type : null, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : { ...(firstStep && firstStep !== 'move' ? { firstStep } : {}), ...(stepTag?.shownS ? { stepTime: Math.round(stepTag.shownS) } : {}) }), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
+    return { version: 1, ...(keptPlace ?? { x: p.x, y: p.y, z: p.z, heading: car ? car.yaw : rideYaw() ?? player.heading, vehicle: car ? car.type : null }), timeOfDay: clock.time, savedAt: Date.now(), ...(controlsSeen ? { controlsSeen: true } : { ...(firstStep && firstStep !== 'move' ? { firstStep } : {}), ...(stepTag?.shownS ? { stepTime: Math.round(stepTag.shownS) } : {}) }), ...(clock.mode === 'play' ? { playing: true } : {}), ...(tracker ? (tracker.count > 0 ? { visited: tracker.list() } : {}) : resume.visited && resume.visited.length > 0 ? { visited: resume.visited } : {}) };
   };
   startAutosave({ storage, snapshot, target: document });
 
@@ -2084,6 +2089,7 @@ async function main(): Promise<void> {
     /** The nearest seeded thermal to a point: its centre, radius and cloud base (a review frame flies into it). */
     thermalNear: (x: number, z: number) => ridesKit!.seededThermals(THERMAL_SEED, { x, z }, 1500).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0],
     groundAt: (x: number, z: number) => groundY(x, z),
+    sailNow: () => sailing && { x: sailing.sim.x, z: sailing.sim.z, yaw: sailing.sim.yaw },
     flightNow: () => flight && { kind: flight.kind, ...flight.pose, clouds: flight.kind === 'glider' ? flight.cloudCount : 0 },
     pigeonAt: async (x: number, z: number, facing?: number) => { await ensureWalk(); await toLaunch({ x, z }); travel = null; startPigeon({ x, z }, facing); },
     mode: () => ({ mode: debug.mode, water: water?.tileCount ?? 0, perches: perches?.count ?? 0, pigeons: pigeons?.count ?? 0 }),
