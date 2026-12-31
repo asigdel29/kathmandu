@@ -71,7 +71,7 @@ describe('FarField', () => {
   it('is cut out exactly where a tile is in, and comes back when the tile goes', async () => {
     const f = await up();
     const cut = (f as unknown as { mask: THREE.DataTexture }).mask, mask = cut.image.data as Uint8Array, sent = cut.version;
-    f.update(centre, 0, new Map([['x02_y03', 1]]));
+    f.update(centre, 0, new Map([['x02_y03', { lod: 1, group: new THREE.Group() }]]));
     expect(cut.version).toBe(sent + 1); // the graphics chip gets it
     const o = tileOrigin('x02_y03'), at = ((o.z - (GRID.zMax - GRID.rows * 800)) / 800) * GRID.cols + (o.x - GRID.xMin) / 800;
     expect(mask[at]).toBe(255);
@@ -79,6 +79,21 @@ describe('FarField', () => {
     f.update(centre, 0, new Map());
     expect(cut.version).toBe(sent + 2);
     expect(mask.some(Boolean)).toBe(false);
+    f.dispose();
+  });
+  it('takes the place of a bare landmark tile for the free camera, and gives it back on foot', async () => {
+    const f = await up(), mask = (f as unknown as { mask: THREE.DataTexture }).mask.image.data as Uint8Array, cut = () => mask.filter(Boolean).length;
+    const bare = { lod: 2, group: new THREE.Group() }, town = { lod: 1, group: new THREE.Group() }, loaded = new Map([['x02_y03', bare], ['x03_y03', town]]);
+    f.update(centre, 3000, loaded);
+    expect([cut(), bare.group.visible, town.group.visible]).toEqual([1, false, true]);
+    f.update(centre, 0, loaded);
+    expect([cut(), bare.group.visible, town.group.visible]).toEqual([2, true, true]);
+    f.dispose();
+  });
+  it('leaves a bare landmark tile in the picture until it stands itself', () => {
+    const f = new FarField(new THREE.Scene(), 'https://world.test/', { maxSharp: 2, camera }), bare = { lod: 2, group: new THREE.Group() };
+    f.update(centre, 3000, new Map([['x02_y03', bare]]));
+    expect(bare.group.visible).toBe(true);
     f.dispose();
   });
   it('goes on past every edge of the grid for the free camera, edge to edge, and not on foot', async () => {

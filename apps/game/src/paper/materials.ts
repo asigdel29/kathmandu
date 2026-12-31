@@ -10,6 +10,14 @@ import { PALETTE } from './palette.ts';
 
 /** Strength of the lit panes and lamp glows (0 by day, ~1.6 at full night); the light moods drive it. */
 export const PANE_GLOW = { value: 0 };
+/**
+ * How far the flat roofs have turned to their far colour (0 near, 1 far). From far out the pale slab is the colour of the ground and the
+ * shadows are smaller than a pixel, so a district would read as an empty page. It follows the free camera's distance, not the pixel's:
+ * a street view, with its far houses, never changes.
+ */
+export const FAR_ROOF = { value: 0 };
+/** The free camera's distances (m) between which the flat roofs turn. */
+export const FAR_ROOF_M = [700, 1500] as const;
 
 
 const vec3 = (hex: string) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };

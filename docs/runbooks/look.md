@@ -146,6 +146,9 @@ storey band repeated, the parapet band under the roof), the roof picks poured sl
   own base edge and falls inward, outer face up; the roof lid closes straight down last. Nearest the hero first, 0.07 s
   apart; fold is the reverse. The streamer arms a tile when it is added and folds it when it is unloaded; far-ring
   tiles (lod 1) get plain card and do not rise.
+- Roofs from far out (`FAR_ROOF` in `materials.ts`): a flat roof is as pale as the ground, and past 320 m there is no cast
+  shadow. So the flat roofs turn to `PALETTE.roofFar` while the free camera goes from 700 m to 1500 m. Walk, drive and
+  the near free camera keep the pale slab. The painter of the valley overview uses the same colour: change the two together.
 - Frames: `time=0.12` and `time=0.2` shots show a tile mid-rise (the spring is at its first peak by 0.3 s, so the
   `midrise` shot at 0.8 s shows only the quiver); `restart()` re-arms every tile on the rise clock's zero.
 - Tests: `prints.test.ts` (value steps, accent colour and pane mask per style and variant), `rise.test.ts` (curve,

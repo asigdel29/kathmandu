@@ -22,6 +22,8 @@ const LOOK_MS = 200;
 const RELIEF_M = 250;
 /** The overview lies this much under the tiles' ground, so that a tile's edge is never cut by it. */
 const DROP_M = 1.5;
+/** What the overview reads of a tile that is in. */
+export interface FarTile { lod: number; group: THREE.Object3D }
 /** Past the edge of the grid the ground goes on this far as a mirror image that fades to plain paper, so a view across the edge has no hole. */
 const MARGIN_M = 12_000;
 /** The print is gone this far past the edge: soon, so that the mirror image is never seen as one. */
@@ -192,15 +194,24 @@ export class FarField {
     return (h[k]! * (1 - u) + h[k + 1]! * u) * (1 - v) + (h[k + OVERVIEW_COLS]! * (1 - u) + h[k + OVERVIEW_COLS + 1]! * u) * v - BASE_ELEVATION_M;
   }
 
+  /**
+   * Says if a tile takes the overview's place, and shows or hides it. A tile that is in for its landmark alone (lod 2) is bare ground: from the
+   * free camera the overview, with the roofs, is the better ground, and the landmark stands on that.
+   */
+  private covers(t: FarTile, viewDist: number): boolean {
+    return t.group.visible = t.lod < 2 || viewDist === 0 || !this.blocks.length;
+  }
+
   /** Once per frame: cuts the picture out under the tiles that are in, and fetches the sharper blocks near the view. `viewDist` 0 is the Walk camera, which asks for none. */
-  update(target: THREE.Vector3, viewDist: number, loaded: ReadonlyMap<string, unknown>): void {
+  update(target: THREE.Vector3, viewDist: number, loaded: ReadonlyMap<string, FarTile>): void {
     this.margin.visible = viewDist > 0;
-    let same = loaded.size === this.masked.size;
-    if (same) for (const id of loaded.keys()) if (!this.masked.has(id)) { same = false; break; }
+    let n = 0, same = true;
+    for (const [id, t] of loaded) if (this.covers(t, viewDist)) { n++; same &&= this.masked.has(id); }
+    same &&= n === this.masked.size;
     if (!same) {
       const px = this.mask.image.data as Uint8Array;
       px.fill(0);
-      this.masked = new Set(loaded.keys());
+      this.masked = new Set([...loaded].filter(([, t]) => t.group.visible).map(([id]) => id));
       for (const id of this.masked) { const { i, j } = parseTileId(id); px[(GRID.rows - 1 - j) * GRID.cols + i] = 255; }
       this.mask.needsUpdate = true;
     }

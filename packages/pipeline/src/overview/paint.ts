@@ -23,7 +23,8 @@ export interface PaintJob { shapes: BlockShapes; px: { w: number; h: number }; s
 export function paintOverviewBlock({ shapes: s, px, scale, quality, base }: PaintJob): string {
   // the ground colours of the tiles' own print (PAGE_COLORS of the game), so a tile that arrives does not change the colour of the land
   const GREEN: Record<string, string> = { park: '#BDB88E', forest: '#8E9668', farmland: '#ADA868', grass: '#C4BE94', scrub: '#BBB08C' };
-  const ROOFS = [['#A8553C', '#9A4B35', '#B5634A'], ['#D8CDB6', '#CBBFA6', '#E2D8C3'], ['#A9A294', '#B7AE9C', '#9C9688']];
+  // tile, then slab and tin: around the colour that the game gives a flat roof from far out (`roofFar` in its palette), so a tile that arrives does not change the town
+  const TILE = ['#A8553C', '#9A4B35', '#B5634A'], FLAT = ['#A08B70', '#978267', '#A99479'];
   const big = document.createElement('canvas');
   big.width = px.w * scale; big.height = px.h * scale;
   const g = big.getContext('2d', { willReadFrequently: true })!;
@@ -64,7 +65,7 @@ export function paintOverviewBlock({ shapes: s, px, scale, quality, base }: Pain
   // every roof with a short shadow to the south-east, so a town reads as houses and not as a colour
   g.fillStyle = 'rgba(70,48,34,0.42)';
   for (const a of s.buildings) { g.beginPath(); trace(a, 2, 2.6, 2.6); g.fill(); }
-  for (const a of s.buildings) { const t = ROOFS[a[0]!]!; g.fillStyle = t[Math.floor(a[1]! * t.length) % t.length]!; g.beginPath(); trace(a, 2); g.fill(); }
+  for (const a of s.buildings) { const t = a[0] ? FLAT : TILE; g.fillStyle = t[Math.floor(a[1]! * t.length) % t.length]!; g.beginPath(); trace(a, 2); g.fill(); }
 
   const out = document.createElement('canvas');
   out.width = px.w; out.height = px.h;

@@ -10,6 +10,7 @@ export const PALETTE = {
   timber: '#5A3A28', // dark timber
   kraft: '#8F7259', // tile roofs: kraft card (STOCK line), a value step under the brick
   plaster: '#EFE3C9', // cream, never white
+  roofFar: '#A08B70', // flat roofs from far out: a value step under the ground (the overview's painter has its own copy)
   rcc: '#C9C2B4', // unfinished grey-beige concrete
   marigold: '#E8902B', // accent 1
   flagBlue: '#3F7DB3', // accent 2

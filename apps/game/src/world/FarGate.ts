@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { FarField } from './FarField.ts';
+import type { FarField, FarTile } from './FarField.ts';
 /** From this camera distance the overview's code is not waited for: it is asked for at once. */
 export const FAR_FROM_M = 1500;
 
@@ -22,7 +22,7 @@ export class FarGate {
     return (this.pending ??= this.make().then((f) => (this.real = f), (e: unknown) => { this.pending = undefined; this.failed = true; throw e; }));
   }
 
-  update(target: THREE.Vector3, viewDist: number, loaded: ReadonlyMap<string, unknown>): void {
+  update(target: THREE.Vector3, viewDist: number, loaded: ReadonlyMap<string, FarTile>): void {
     if (this.real) this.real.update(target, viewDist, loaded);
     else if (!this.failed && viewDist >= FAR_FROM_M) void this.load().catch(() => undefined);
   }

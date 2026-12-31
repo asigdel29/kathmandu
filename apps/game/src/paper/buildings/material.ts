@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { paperMaterial, type PaperTextures } from '../lib/paperkit-3d.js';
 import styles from '../../../../../world/style/building-styles.json';
 import { PALETTE, PRACTICALS } from '../palette.ts';
-import { PANE_GLOW } from '../materials.ts';
+import { FAR_ROOF, PANE_GLOW } from '../materials.ts';
 import { CURVE_HZ, CURVE_N, LID_LAG_S, LID_LIFT_M, WALL_LIFT_M, WALL_LIFT_SPREAD_M, type RiseClock } from './rise.ts';
 import { BANDS, CELL_M, FACADE_STYLES, PARAPET_M, ROOF_KINDS, STOREY_M, VARIANTS } from './prints.ts';
 import type { PrintAtlas } from './atlas.ts';
@@ -179,10 +179,12 @@ export function facadeRoofMaterial(paper: PaperTextures, atlas: PrintAtlas, rise
     base.call(m, shader, renderer);
     uniformsOf(shader, rise);
     shader.uniforms.uRoofs = { value: atlas.roofs };
+    shader.uniforms.uFarRoof = FAR_ROOF;
     patchVertex(shader, 'roof');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform highp sampler2DArray uRoofs;
+uniform float uFarRoof;
 ${FRAG_HASH}
 ${VARYINGS}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -194,7 +196,9 @@ ${VARYINGS}`)
   float cellHash = bHash( vec3( floor( g ), vBhg.w * 13.0 ) );
   int variantHere = ( variant + int( cellHash * ${VARIANTS}.0 ) ) % ${VARIANTS};
   vec4 tex = textureGrad( uRoofs, vec3( g, float( kind * ${VARIANTS} + variantHere ) ), dFdx( g ), dFdy( g ) );
-  diffuseColor.rgb *= tex.rgb * ( 1.0 + ( vBhg.w - 0.5 ) * 0.1 );
+  vec3 c = tex.rgb * ( 1.0 + ( vBhg.w - 0.5 ) * 0.1 );
+  if ( s != ${idx('tile_roof')} ) c = mix( c, ${vec3(PALETTE.roofFar)}, uFarRoof );
+  diffuseColor.rgb *= c;
 }`);
   };
   m.customProgramCacheKey = () => 'paper-facade-roof';
@@ -227,12 +231,13 @@ export function plainBuildingMaterial(paper: PaperTextures): THREE.MeshLambertMa
   const table = NAMES.map((s, i) => `${i === 0 ? '' : 'else '}if ( s == ${i} ) c = ${vec3(PLAIN_COLORS[s] ?? PALETTE.plaster)};`).join('\n    ');
   m.onBeforeCompile = (shader, renderer) => {
     base.call(m, shader, renderer);
+    shader.uniforms.uFarRoof = FAR_ROOF;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float _style;\nvarying float vStyleP;\nvarying vec3 vWNP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStyleP = _style; vWNP = normalize( mat3( modelMatrix ) * objectNormal );');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-varying float vStyleP; varying vec3 vWNP;
+varying float vStyleP; varying vec3 vWNP; uniform float uFarRoof;
 vec3 plainColor( int s ) {
     vec3 c = ${vec3(PALETTE.plaster)};
     ${table}
@@ -242,7 +247,7 @@ vec3 plainColor( int s ) {
 {
   int s = int( vStyleP + 0.5 );
   vec3 c = plainColor( s );
-  if ( vWNP.y > 0.5 && s != ${idx('tile_roof')} ) c = ${vec3('#D2CBBB')};
+  if ( vWNP.y > 0.5 && s != ${idx('tile_roof')} ) c = mix( ${vec3('#D2CBBB')}, ${vec3(PALETTE.roofFar)}, uFarRoof );
   diffuseColor.rgb *= c;
 }`);
   };

@@ -24,7 +24,7 @@ describe('FarGate', () => {
     gate.update(at, FAR_FROM_M * 2, new Map());
     await gate.load();
     expect(make).toHaveBeenCalledTimes(1);
-    const loaded = new Map([['x14_y17', 1]]);
+    const loaded = new Map([['x14_y17', { lod: 1, group: {} as never }]]);
     gate.update(at, 100, loaded);
     expect(real.update).toHaveBeenCalledWith(at, 100, loaded); // once there, every update is the page's (it puts itself away near the ground)
     expect(gate.heightAt(1, 2)).toBe(12);

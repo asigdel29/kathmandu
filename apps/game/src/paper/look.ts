@@ -11,7 +11,7 @@ import type { SkyLight } from '../sky/SkySystem.ts';
 import { MOON_DISC_ELEV_DEG } from '../sky/skyMoods.ts';
 import { adjustHaze, type WeatherLook } from '../weather/mapping.ts';
 import { PAGE_LIGHT } from './page/pageMaterial.ts';
-import { PANE_GLOW, PaperMaterials } from './materials.ts';
+import { FAR_ROOF, FAR_ROOF_M, PANE_GLOW, PaperMaterials } from './materials.ts';
 import { BuildingPaper } from './buildings/index.ts';
 import { PALETTE } from './palette.ts';
 import { stockTextures, UNIT } from './stock.ts';
@@ -250,14 +250,15 @@ export class PaperLook {
    * Place the key and the fill and centre the shadow box on what the camera looks at, snapped to whole shadow texels so
    * the soft edges do not crawl. In the game the key is world-fixed (the sun's place for the game hour: shadows do not
    * swing while the camera orbits) and only the fill, which keeps camera-facing cards from going grey, turns with the
-   * camera. `viewDist` (the free camera's distance to its target, 0 for the chase camera) widens the shadow box; the
-   * soft edges keep their width in metres. The test card sets `worldKey = false` and gets the old camera-relative key.
+   * camera. `viewDist` (the free camera's distance to its target, 0 for the chase camera) widens the shadow box and
+   * turns the flat roofs to their far colour; the soft edges keep their width in metres. The test card sets `worldKey = false` and gets the old camera-relative key.
    */
   follow(cameraYaw: number, lookAt: THREE.Vector3, viewDist = 0): void {
     this.back.set(Math.sin(cameraYaw), 0, Math.cos(cameraYaw));
     this.right.set(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
     const k = this.lights.key, f = this.lights.fill, d = this.dirCam;
     const world = (x: number, y: number, z: number, out: THREE.Vector3) => out.set(0, y, 0).addScaledVector(this.right, x).addScaledVector(this.back, z).normalize();
+    FAR_ROOF.value = THREE.MathUtils.smoothstep(viewDist, ...FAR_ROOF_M);
     const extent = THREE.MathUtils.clamp(viewDist * 0.8, SHADOW_EXTENT_M, SHADOW_EXTENT_MAX_M);
     if (extent !== this.shadowExtent) {
       this.shadowExtent = extent;

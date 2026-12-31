@@ -7,7 +7,7 @@ import { HEIGHTMAP_N, TILE_SIZE_M } from './constants.ts';
 
 export const OVERVIEW = {
   /** The published picture the game reads, `overview/<hash>/` in the world bucket. Changes with every new painting. */
-  hash: '6b1cb36bf878f8c5',
+  hash: 'a9571e19930d2e0c',
   /** Tiles along each side of a block. */
   blockTiles: 5,
   /** Keep one height of this many of the tiles' own samples: 100 m apart. */

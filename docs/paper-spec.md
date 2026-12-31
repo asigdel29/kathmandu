@@ -30,6 +30,7 @@ PALETTE    ground light   #D9CBB0  (dust-ochre valley page)        ground dark  
            accent 1       #E8902B  (marigold)                       accent 2      #3F7DB3  (prayer-flag blue)
            gilt           #C9A24A  (printed matte gold)             moss green    #5E7A4C  (tree crowns), #A3A85A (farmland)
            ink / cut edge #2E2520 / #3B2A1F                          shadow tint   day #B98753, dusk #9B6E8A, night #2B3556
+           far roof       #A08B70  (flat roofs from the free camera past 1.5 km, and in the valley overview)
            haze           #E6D6BC (day), #C9A48C (golden hour), #3A4466 (night)   water  #7E8468 (Bagmati wash)
            Saturation 0.50-0.65 by day (a colourful but dusty brief), 0.35 at night. Every piece carries one of the
            two accents against its base; cream rivets on brick, red leaves never (this is not autumn in Vermont).
