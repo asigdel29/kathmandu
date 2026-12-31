@@ -135,9 +135,11 @@ export class LiveFlights {
   /** Apply a response: the same path a successful poll takes (fixtures and tests call it directly). */
   ingest(resp: FlightsResponse, nowMs: number): void {
     this.source = resp.source ?? this.source;
-    for (const a of resp.ac) {
+    for (const item of resp.ac) {
+      const seen = (item.seen_pos ?? 0) + (resp.age ?? 0); // the position is as old as the answer that brought it, too
+      const a = { ...item, seen_pos: seen };
       if (typeof a.lat !== 'number' || typeof a.lon !== 'number' || !a.hex) continue;
-      if ((a.seen_pos ?? 0) * 1000 > this.maxAgeMs) continue;
+      if (seen * 1000 > this.maxAgeMs) continue;
       const fix = fixFromFeed(a, nowMs, lonLatToLocal);
       const callsign = (a.flight ?? '').trim();
       let e = this.entries.get(a.hex);
@@ -148,7 +150,7 @@ export class LiveFlights {
       }
       e.callsign = callsign || e.callsign; e.reg = a.r ?? e.reg;
       e.phase = flightPhase(a as FeedAircraft);
-      e.lastFixMs = nowMs;
+      e.lastFixMs = nowMs - seen * 1000;
       e.blend.push(fix, nowMs);
       if (e.callsign) this.queueRoute(e.callsign, nowMs);
     }

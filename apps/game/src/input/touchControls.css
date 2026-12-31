@@ -155,7 +155,7 @@
   /* the mission prompt is a message too: small, in the same slot, and a toast takes its place for a moment */
   body #mission :is(.prompt-wrap, .banner-wrap) { position: fixed; display: flex; justify-content: center; }
   body .tag.prompt :is(.m-title, .m-count, .m-time) { font-size: calc(11px * var(--ui-text, 1)); }
-  body .tag.prompt .m-pips, body .air-health { display: none; }
+  body .tag.prompt .m-pips { display: none; }
   body:has(#toasts .toast) :is(.tag.prompt, .activity-wrap, .banner-wrap) { visibility: hidden; }
   body #toasts, body .tag.step { width: auto; max-width: none; transform: none; }
   /* one toast after the other: a toast that waits is not drawn, and its time does not run (Toaster.tick) */
@@ -217,12 +217,10 @@
   body .tag.step { top: calc(156px + var(--safe-t)); }
   body #layers-btn { right: 86px; top: 80px; }
   body #layers-panel { right: 86px; top: 130px; }
-  body .air-health { top: 276px; bottom: auto; }
 }
-/* a tall tablet has the second row, and the feed banner steps below it */
+/* a tall tablet has the second row */
 @media (pointer: coarse) and (min-width: 601px) and (min-height: 700px) {
   body:has(.activity-wrap[data-open='true']) #mission .prompt-wrap { margin-top: 136px; }
-  body:has(.activity-wrap[data-open='true']) .air-health { top: 296px; }
 }
 /* up to 900px wide the clock shows the time alone, so the landmark counter has room */
 @media (pointer: coarse) and (min-width: 601px) and (max-width: 900px) and (min-height: 501px) {

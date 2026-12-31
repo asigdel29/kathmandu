@@ -86,15 +86,3 @@ export class TagLayer {
   get visibleCount(): number { return this.pool.filter((p) => p.shown).length; }
   dispose(): void { this.root.remove(); }
 }
-
-/** The small paper tag shown when the feed is down. */
-export class HealthTag {
-  private readonly el: HTMLElement;
-  constructor(parent: HTMLElement) {
-    this.el = document.createElement('div'); this.el.id = 'air-health'; this.el.className = 'air-health'; this.el.hidden = true;
-    this.el.textContent = 'Air traffic: feed down, retrying';
-    parent.appendChild(this.el);
-  }
-  set(down: boolean): void { if (this.el.hidden === !down) return; this.el.hidden = !down; }
-  get visible(): boolean { return !this.el.hidden; }
-}

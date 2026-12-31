@@ -40,7 +40,7 @@ function overlaps(page: Page, selectors: string[]): Promise<string[]> {
   }, selectors);
 }
 
-const HUD = ['#hud .tag.place', '#hud .tag.clock', '.hud-tr .btn', '.hud-cam .btn', '.ex-counter', '#modebar', '#layers-btn', '#mission .tag.idle', '#mission .tag.prompt', '#minimap', '#waypoint .tag', '.hud-br .tag', '.hud-bc .tag', '.tag.activity', '.banner-stack .sheet.front', '#air-health', '.touch-btn', '.touch-stick-hint'];
+const HUD = ['#hud .tag.place', '#hud .tag.clock', '.hud-tr .btn', '.hud-cam .btn', '.ex-counter', '#modebar', '#layers-btn', '#mission .tag.idle', '#mission .tag.prompt', '#minimap', '#waypoint .tag', '.hud-br .tag', '.hud-bc .tag', '.tag.activity', '.banner-stack .sheet.front', '.touch-btn', '.touch-stick-hint'];
 
 /** A panel fits the screen; whatever it cannot show, a finger can scroll to. */
 async function fits(page: Page, selector: string): Promise<void> {
@@ -299,8 +299,6 @@ test.describe('every phone size', () => {
     await page.goto(`${QUERY}&lang=ne`);
     await page.waitForFunction(() => (window as unknown as { __ktmReady?: boolean }).__ktmReady === true, null, { timeout: 150_000 });
     const parts = [...HUD, '#toasts .toast', '#hud .tag.step'];
-    // the feed of the aircraft is taken to be down, so its banner is one of the parts
-    await page.locator('#air-health').evaluate((tag) => { tag.removeAttribute('hidden'); Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
     const bad: string[] = [];
     const cdp = await page.context().newCDPSession(page);
     let notch = '';
@@ -466,12 +464,15 @@ test.describe('every phone size', () => {
   test('no key is named on a touch screen, and at a short height the mode bar still picks a vehicle', async ({ page }) => {
     test.setTimeout(420_000);
     await page.setViewportSize({ width: 568, height: 320 });
+    await page.route('**/api/flights', (r) => r.fulfill({ status: 502, json: {} }));
     await load(page);
     await page.keyboard.press('Shift'); // a key the browser trusts, as from a paired or an on-screen keyboard
     await page.waitForTimeout(1000);
     await expect(page.locator('#hud .tag.reach')).toBeHidden();
-    // the feed's banner does not show on a phone: the layers card says it
-    await page.locator('#air-health').evaluate((tag) => { tag.removeAttribute('hidden'); Object.defineProperty(tag, 'hidden', { get: () => false, set: () => {} }); });
+    // with no feed of the aircraft nothing on the screen says so, but the layers card does
+    await page.evaluate(() => { (window as unknown as { __ktm: { air: { flights: { failures: number } } } }).__ktm.air.flights.failures = 2; });
+    await page.waitForFunction(() => document.body.classList.contains('air-down'));
+    expect(await page.evaluate(() => /no live data|feed down/i.test(document.body.innerText))).toBe(false);
     await page.locator('#layers-btn').tap();
     await expect(page.locator('#layers-panel .feed-note')).toBeVisible();
     await page.locator('#layers-btn').tap();

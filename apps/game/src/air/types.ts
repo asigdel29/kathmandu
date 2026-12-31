@@ -33,9 +33,10 @@ export interface FeedAircraft {
   category?: string;
 }
 
-/** The proxy's JSON body. `now` is epoch milliseconds on the server's clock; `source` names the feed that answered. */
+/** The proxy's JSON body. `now` is epoch milliseconds on the server's clock; `source` names the feed that answered; `age` is how many seconds ago it did. */
 export interface FlightsResponse {
   now: number;
   ac: FeedAircraft[];
-  source?: 'adsb.lol' | 'adsb.fi' | 'opensky';
+  source?: 'adsb.lol' | 'adsb.fi';
+  age?: number;
 }

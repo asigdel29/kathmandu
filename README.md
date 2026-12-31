@@ -268,7 +268,7 @@ The game shows the same list in Pause, then Credits. `docs/credits.md` gives the
 ### Live data
 
 - Weather and air quality: Open-Meteo.com (CC BY 4.0). https://open-meteo.com/
-- Aircraft: adsb.lol (ODbL 1.0, https://api.adsb.lol), adsb.fi open data (https://opendata.adsb.fi) and The OpenSky Network (https://opensky-network.org).
+- Aircraft: adsb.lol (ODbL 1.0, https://api.adsb.lol) and adsb.fi open data (https://adsb.fi).
 - Flight routes: adsbdb. https://api.adsbdb.com
 
 ### Assets

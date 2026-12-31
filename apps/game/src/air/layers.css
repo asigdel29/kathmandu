@@ -1,6 +1,6 @@
 /*
  * The layers switch (ui/Layers.ts): a paper tag under the clock and a small card of switches. Part of the interface at the first
- * frame, so these rules are in the core stylesheet; the aircraft's tags and the feed-health tag are in air/air.css, with the air chunk.
+ * frame, so these rules are in the core stylesheet; the aircraft's tags are in air/air.css, with the air chunk.
  */
 
 /* the layers switch: a paper tag under the clock, and a small card of switches */
@@ -17,8 +17,8 @@
 }
 #layers-panel .title { font: 700 10.5px/1 var(--serif); letter-spacing: .16em; text-transform: uppercase; margin-bottom: 7px; color: var(--brick); }
 #layers-panel .row { display: flex; gap: 9px; align-items: center; cursor: pointer; }
-#layers-panel .feed-note { display: none; color: var(--brick); font-style: italic; }
-body:has(#air-health:not([hidden])) #layers-panel .feed-note { display: inline; }
+#layers-panel .feed-note { display: none; color: var(--timber); font-style: italic; }
+body.air-down #layers-panel .feed-note { display: inline; }
 #layers-panel input { accent-color: var(--brick-lit); margin: 0; width: 15px; height: 15px; }
 @media (prefers-reduced-motion: reduce) { #layers-btn { transition: none; } #layers-btn:active { transform: none; } }
 body.map-open #layers-btn, body.map-open #layers-panel { visibility: hidden; }

@@ -60,6 +60,6 @@
 .ex-photo-row { display: flex; gap: 10px; }
 .ex-photo .btn { padding: 11px 14px; }
 body.photo #hud, body.photo #modebar, body.photo #mission, body.photo #missions, body.photo #minimap, body.photo #waypoint, body.photo #road-names,
-body.photo #toasts, body.photo #air-tags, body.photo #layers-btn, body.photo #layers-panel, body.photo .air-health, body.photo .activity-wrap,
+body.photo #toasts, body.photo #air-tags, body.photo #layers-btn, body.photo #layers-panel, body.photo .activity-wrap,
 body.photo .drive-wrap, body.photo .picker, body.photo .map-pop { display: none !important; }
 body.photo #paper-ui > :not(#photo-ui) { display: none !important; }
